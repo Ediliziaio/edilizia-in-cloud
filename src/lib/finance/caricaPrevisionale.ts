@@ -38,7 +38,7 @@ import {
 
 export interface ReadResult {
   data: unknown[] | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
 }
 export interface ReadQuery extends PromiseLike<ReadResult> {
   select(columns: string): ReadQuery;
@@ -82,6 +82,7 @@ export interface ForecastDataset {
   companyId: string;
   today: string;
   opening: OpeningBalance;
+  loans?: ForecastSources["loans"];
   movements: ForecastMovement[];
   collected: ForecastMovement[];
   issues: string[];
@@ -128,11 +129,30 @@ export async function loadForecastDataset(
   today: string,
   client: ReadClient,
   horizon: 180 | 365 = 180,
+  lettureUniche = false,
+  incremental?: <T>(name: string, fetch: () => Promise<T[]>) => Promise<T[]>,
 ): Promise<ForecastDataset> {
   if (!companyId)
     throw new Error("Seleziona un’azienda per vedere il previsionale.");
   const s = emptyForecastSources();
   const issues: string[] = [];
+  // Solo il browser autenticato usa i blocchi. Le funzioni di servizio
+  // conservano il percorso originario. null significa oltre soglia, [] è definitivo.
+  function leggi<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
+    const fetch = () => leggiFonte<T>(fonte, build);
+    return incremental ? incremental(fonte, fetch) : fetch();
+  }
+  async function leggiFonte<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
+    if (lettureUniche && ["residui", "items", "installments", "incassiRate"].includes(fonte)) {
+      const { data, error } = await client.rpc("previsionale_letture_uniche", {
+        p_company_id: companyId, p_fonte: fonte,
+      });
+      if (!error && Array.isArray(data)) return data as T[];
+      // Un endpoint non ancora disponibile non deve bloccare un vecchio ambiente.
+      if (error && !["PGRST202", "42883"].includes(error.code ?? "")) throw new Error(error.message);
+    }
+    return readForecastPages<T>(build);
+  }
   const year = Number(today.slice(0, 4));
   const scoped = (table: string, columns: string) =>
     client.from(table).select(columns).eq("company_id", companyId).order("id");
@@ -419,6 +439,24 @@ export async function loadForecastDataset(
   ];
   let primaNota: { saldo?: number; entry_count?: number } | null = null;
   let compensazioni: CostPaymentRow[] = [];
+  // Ogni lettura dipendente può partire appena è pronta la propria fonte.
+  // Il registro resta atomico anche se un'altra fonte risponde più tardi.
+  let saldo: OpeningBalance | undefined;
+  async function completaRate() {
+    if (s.supplierInstallments.some(r => r.stato !== "pagata" && r.stato !== "stornata")) {
+      try {
+        const rate = await leggi<{id:string; residuo:number|null}>("residui", () =>
+          client.rpc("scadenzario_rate_fornitori",{p_company_id:companyId}).order("id"));
+        const residui = new Map(rate.map(r => [r.id,r.residuo]));
+        const aperte = s.supplierInstallments.filter(r => r.stato !== "pagata" && r.stato !== "stornata" && r.importo != null);
+        const incompleti = new Set(aperte.filter(r => residui.get(r.id) == null).map(r => r.company_cost_id));
+        if (incompleti.size) issues.push("Residui fornitori da verificare");
+        for (const r of aperte) if (!incompleti.has(r.company_cost_id)) r.residuo = residui.get(r.id);
+      } catch {
+        issues.push("Residui dello scadenzario fornitori");
+      }
+    }
+  }
   await Promise.all([
     (async () => {
       // Assegni ed effetti in attesa (28/11/2026): spostano l'uscita/entrata alla data dell'assegno.
@@ -431,13 +469,16 @@ export async function loadForecastDataset(
     })(),
     ...sources.map(async (source) => {
       try {
-        const rows = await readForecastPages(source.build);
+        const rows = await leggi(source.key, source.build);
         Object.assign(s, {
           [source.key]: source.key === "invoices" ? (rows as InvoiceRow[]).map(fatturaCanonicaForecast) : rows,
         });
       } catch {
         issues.push(source.label);
+        return;
       }
+      if (source.key === "banks") saldo = await loadOpeningBalance(client, companyId, today, s.banks);
+      if (source.key === "supplierInstallments") await completaRate();
     }),
     (async () => {
       try {
@@ -499,19 +540,6 @@ export async function loadForecastDataset(
       }
     })(),
   ]);
-  if (s.supplierInstallments.some(r => r.stato !== "pagata" && r.stato !== "stornata")) {
-    try {
-      const rate = await readForecastPages<{id:string; residuo:number|null}>(() =>
-        client.rpc("scadenzario_rate_fornitori",{p_company_id:companyId}).order("id"));
-      const residui = new Map(rate.map(r => [r.id,r.residuo]));
-      const aperte = s.supplierInstallments.filter(r => r.stato !== "pagata" && r.stato !== "stornata" && r.importo != null);
-      const incompleti = new Set(aperte.filter(r => residui.get(r.id) == null).map(r => r.company_cost_id));
-      if (incompleti.size) issues.push("Residui fornitori da verificare");
-      for (const r of aperte) if (!incompleti.has(r.company_cost_id)) r.residuo = residui.get(r.id);
-    } catch {
-      issues.push("Residui dello scadenzario fornitori");
-    }
-  }
   Object.assign(s, scadenzeCanonicheForecast(s.deadlines, s.invoices));
   // Le righe della funzione sono piatte: la commessa torna nell'oggetto `order` come prima.
   s.installments = (s.installments as unknown as Array<Record<string, unknown>>).map((r) =>
@@ -529,7 +557,7 @@ export async function loadForecastDataset(
           },
         } as unknown as ForecastSources["installments"][number]),
   );
-  let opening = await loadOpeningBalance(client, companyId, today, s.banks);
+  let opening = saldo ?? resolveOpeningBalance(s.banks, []);
   s.costPayments = [...(s.costPayments ?? []), ...compensazioni];
   // The full server aggregate, not the 12 months of detail used for collections.
   const pn = primaNota as { saldo?: number; entry_count?: number } | null;
@@ -550,6 +578,7 @@ export async function loadForecastDataset(
     today,
     opening,
     ...ledger,
+    ...(lettureUniche ? { loans: s.loans ?? [] } : {}),
     issues: issues.sort(),
     updatedAt: new Date().toISOString(),
   };

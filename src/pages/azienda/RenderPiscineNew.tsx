@@ -1,3 +1,5 @@
+import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
+import type {RenderBox} from "../../../shared/render-quality/regions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { prendiDaPianta } from "@/lib/planimetrie/render/fotoDaPianta";
 import { useNavigate } from "react-router-dom";
@@ -73,7 +75,7 @@ export default function RenderPiscineNew() {
   const [contactId, setContactId] = useState<string | null>(null);
   const [opportunityId, setOpportunityId] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [config, setConfig] = useState<ConfigurazionePiscine>(DEFAULT_PISCINE_CONFIG);
+  const [config, setConfig, resetConfig, historyControls] = useRenderHistory<ConfigurazionePiscine & {zone_foto?:RenderBox[]}>(DEFAULT_PISCINE_CONFIG);
   const [generating, setGenerating] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [dots, setDots] = useState(0);
@@ -107,6 +109,7 @@ export default function RenderPiscineNew() {
       toast.error(t("File troppo grande (max 20 MB)"));
       return;
     }
+    resetConfig(c=>({...c,zone_foto:undefined}));
     setPhoto(file);
     setPhotoPreview(URL.createObjectURL(file));
     setSessionId(null);
@@ -309,7 +312,7 @@ export default function RenderPiscineNew() {
     setPhotoPath(null);
     setSessionId(null);
     setResultUrls([]);
-    setConfig(DEFAULT_PISCINE_CONFIG);
+    resetConfig(DEFAULT_PISCINE_CONFIG);
   };
 
   // A ogni passo si riparte dalla testata (prima si restava a metà pagina).
@@ -415,11 +418,8 @@ export default function RenderPiscineNew() {
 
       {step === 2 && (
         <div className="space-y-4 max-md:space-y-3">
-          {photoPreview && (
-            <div className="rounded-lg overflow-hidden max-h-56">
-              <img loading="lazy" src={photoPreview} alt={t("Foto piscina")} className="w-full h-full object-cover" />
-            </div>
-          )}
+          {photoPreview && <ZoneFoto moduleId="piscine" key={photoPreview} url={photoPreview} zones={config.zone_foto}
+            onChange={zone_foto=>setConfig(c=>({...c,zone_foto}))} history={historyControls} disabled={generating}/>}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4 max-md:gap-3">
             <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
               <CardHeader className="max-md:hidden">

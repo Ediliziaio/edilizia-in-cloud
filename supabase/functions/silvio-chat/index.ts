@@ -1,4 +1,5 @@
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
+import { correzioni, selezionaRicordi } from "../_shared/memorySelection.ts";
 import { publicSilvioReply } from "../_shared/silvioPublicReply.ts";
 import { silvioQuestionPermissionIssue } from "../_shared/silvioDataPermission.ts";
 /**
@@ -506,7 +507,7 @@ serve(async (req: Request) => {
       // erogava chiamate AI a pagamento senza alcun controllo sul metodo di
       // pagamento — i cap di budget intervenivano solo a costi già sostenuti.
       // Demo company e aziende comped restano esenti (logica nel gate).
-      gateAiPayment(supabaseAdmin, companyId, corsHeaders),
+      gateAiPayment(supabaseAdmin, companyId, corsHeaders, "silvio"),
       verificaCreditoSilvio(supabaseAdmin, companyId),
       supabaseAdmin
         .from("internal_chat_members")
@@ -680,7 +681,7 @@ serve(async (req: Request) => {
       }),
     );
     const personaMemoryPromise = Promise.resolve(supabaseAdmin.rpc("silvio_recall_persona_memory", {
-      p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 5,
+      p_company_id: companyId, p_user_id: userId, p_persona_key: PERSONA_KEY, p_limit: 20,
     }));
     const historyPromise = Promise.resolve(
       supabaseAdmin
@@ -884,7 +885,15 @@ serve(async (req: Request) => {
     } catch (e) {
       console.warn("[silvio-chat] memory context fetch failed:", e);
     }
-    const { data: personaMemories, error: personaMemoryError } = await personaMemoryPromise;
+    const { data: candidati, error: personaMemoryError } = await personaMemoryPromise;
+    const { data: historyRaw } = await historyPromise;
+    const regoleSessione = correzioni([
+      ...(historyRaw ?? []).filter((m:{sender_id:string})=>m.sender_id===userId).slice().reverse()
+        .map((m:{content:string})=>({role:"user",content:m.content})),
+      {role:"user",content:userMessage},
+    ]);
+    if (regoleSessione.size) memoryContextPrompt += "\nPreferenze esplicite di questa sessione: "+[...regoleSessione.values()].join(", ");
+    const personaMemories = selezionaRicordi(personaMemoryError ? [] : candidati ?? [], userMessage, regoleSessione);
     if (personaMemoryError) console.warn("[silvio-chat] persona memory unavailable", personaMemoryError.message);
     if (!personaMemoryError && Array.isArray(personaMemories) && personaMemories.length) {
       memoryStats.persona_count = personaMemories.length;
@@ -981,8 +990,6 @@ serve(async (req: Request) => {
 
     // ── 6) Carica history (ultimi 12 msg dalla chat) ────────────────────
     // Partita in 4.bis insieme alle altre letture.
-    const { data: historyRaw } = await historyPromise;
-
     const history = silvioHistoryMessages((historyRaw ?? []).filter((m: {sender_id:string}) => !usaPermessiStaff(primaryRole) || m.sender_id === userId).slice().reverse(), {
       assistantSenderId: SILVIO_SENDER_ID,
       currentSenderId: userId,

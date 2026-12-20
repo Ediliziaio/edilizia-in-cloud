@@ -78,6 +78,10 @@ export type VerticalWizardAiProps<T> = {
   context: (draft: T, query?: string) => NativeContext;
   /** Finché c'è una frase, il campo di scrittura è fermo e la mostra (es. «Carico il listino…»): meglio che far fallire il messaggio. */
   loadingNote?: string | null;
+  /** Frasi d'esempio per cominciare: si vedono finché la chat è vuota, un tocco le mette nel campo. */
+  esempi?: string[];
+  /** Cosa c'è già nel preventivo, in una riga (es. «2 serramenti · 1 servizio»). */
+  giaNelPreventivo?: string | null;
   applyProposal: (
     draft: T,
     proposal: NativeTurn,
@@ -520,7 +524,7 @@ export default function VerticalWizardAiDialog<T>(
           <div>
             <DialogTitle>Silvio AI · {props.title}</DialogTitle>
             <DialogDescription>
-              {t("Configuratore originale, dati tecnici completi e stesso modello del preventivo.")}
+              {t("Scrivi, detta o allega il rilievo: Silvio prepara le righe col tuo listino e tu le controlli prima di applicarle.")}
             </DialogDescription>
           </div>
           <span className="quote-wizard-ai-badge">{t("Bozza di lavoro")}</span>
@@ -576,6 +580,39 @@ export default function VerticalWizardAiDialog<T>(
                         ))}
                     </article>
                   ))}
+                  {messages.length === 1 && !pending && !busy && !cad && (
+                    <section aria-label={t("Come cominciare")} className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                      {props.giaNelPreventivo && (
+                        <p className="text-xs text-slate-600">
+                          <span className="font-semibold text-slate-800">{t("Nel preventivo adesso:")}</span> {props.giaNelPreventivo}
+                        </p>
+                      )}
+                      <ul className="grid gap-2 text-xs text-slate-600 sm:grid-cols-3">
+                        <li className="rounded-lg border bg-white p-2.5"><strong className="block text-slate-900">{t("Scrivi")}</strong>{t("Tipo, misure e quantità, anche tutto in una frase.")}</li>
+                        <li className="rounded-lg border bg-white p-2.5"><strong className="block text-slate-900">{t("Detta")}</strong>{t("Col microfono: riascolti, poi Silvio trascrive.")}</li>
+                        <li className="rounded-lg border bg-white p-2.5"><strong className="block text-slate-900">{t("Allega")}</strong>{t("Foto del rilievo, PDF o disegno: con la graffetta.")}</li>
+                      </ul>
+                      {!!props.esempi?.length && (
+                        <div>
+                          <p className="mb-1.5 text-xs font-semibold text-slate-800">{t("Prova con un esempio")}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {props.esempi.map((e) => (
+                              <button
+                                key={e}
+                                type="button"
+                                disabled={applying || conflict || !!props.loadingNote}
+                                onClick={() => setInput(e)}
+                                className="rounded-full border border-orange-200 bg-white px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-orange-50 disabled:opacity-50"
+                              >
+                                {e}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="mt-1.5 text-[11px] text-slate-500">{t("L'esempio va nel campo qui sotto: lo correggi e lo invii tu.")}</p>
+                        </div>
+                      )}
+                    </section>
+                  )}
                   {cad && <QuoteCadCard cad={cad} disabled={busy || applying || conflict} onAction={text => void send(text)} />}
                   {pending && (
                     <section

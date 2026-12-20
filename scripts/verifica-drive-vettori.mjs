@@ -1,0 +1,44 @@
+import {PGlite} from '@electric-sql/pglite';
+import {vector} from '@electric-sql/pglite-pgvector';
+import {readFileSync} from 'node:fs';
+import {strict as assert} from 'node:assert';
+const {indicizzaDrive}=await import(process.cwd()+'/supabase/functions/entity-embed-batch/drive.ts');
+const db =new PGlite({extensions:{vector}});
+try {
+await db.exec(`
+create extension vector;
+create schema private;
+create role anon;
+create role authenticated;
+create role service_role bypassrls;
+create table companies(id uuid primary key);
+create table orders(id uuid primary key,company_id uuid,order_code text,description text,work_description text,deleted_at timestamptz);
+create view orders_visibili as select * from orders where order_code<>'C1' and company_id=md5('demo')::uuid;
+grant select on orders_visibili to authenticated;
+grant select,update on orders to service_role;
+insert into companies values(md5('demo')::uuid),(md5('other')::uuid);
+insert into orders select md5(i::text)::uuid,md5(case when i=502 then 'other' else 'demo' end)::uuid,'C'||i,'Cantiere',case when i=501 then 'fotovoltaico' else 'infissi' end,null from generate_series(1,502)i;
+`);
+await db.exec(readFileSync('supabase/migrations/20291215191000_drive_commesse_codici_pagina.sql','utf8').split('-- DRIVE VECTORS')[1]);
+await db.exec('set role service_role');
+const pending=async()=> (await db.query("select * from drive_vector_pending(md5('demo')::uuid)")).rows;
+const save=async rows=>(await db.query("select drive_vector_save(md5('demo')::uuid,$1) as n",[JSON.stringify(rows)])).rows[0].n;
+const vectorOf=t=>Array.from({length:1536},(_,i)=>Number(i===(t.includes('fotovoltaico')?0:1)));
+const run=()=>indicizzaDrive(pending, async texts=>texts.map(vectorOf),save);
+await assert.rejects(indicizzaDrive(pending,async()=>[],save));
+assert.deepEqual(await run(),{processed:320,more:true});
+assert.deepEqual(await run(),{processed:181,more:false});
+assert.deepEqual(await run(),{processed:0,more:false});
+await db.exec('set role authenticated');
+const search=async term=>(await db.query("select * from drive_match_orders(md5('demo')::uuid,$1,25,0.5)",[JSON.stringify(vectorOf(term))])).rows;
+assert.equal((await search("fotovoltaico")).length,1);
+assert.equal((await db.query("select count(*)::int as n from drive_order_vectors")).rows[0].n,500);
+await assert.rejects(pending());
+await db.exec("reset role; update orders set description='Nuova' where order_code='C501'; set role authenticated");
+assert.equal((await search('fotovoltaico')).length,0);
+await db.exec("set role service_role");
+const [old]=await pending();
+await db.exec("reset role; update orders set deleted_at=now() where order_code='C501'; set role service_role");
+assert.equal(await save([{...old,embedding:vectorOf('fotovoltaico')}]),0);
+console.log("pgvector OK · 501 indicizzate, 500 accessibili, ricerca, ripresa, scarto duplicati, revoca e aggiornamenti concorrenti");
+}finally{await db.close()}

@@ -27,6 +27,10 @@ import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const ListinoFornitoreAnalisi = lazy(() => import("./ListinoFornitoreAnalisi"));
 
+/** Segna il costo scritto direttamente nella riga, senza comporre le risorse. */
+const FONTE_A_MANO = "Scritto a mano";
+const FONTE_RICARICO = "Stima dal ricarico";
+
 type Selezione = { tipo: "voce" | "fase" | "generale" | "totale" | "calendario"; id: string };
 type RevisioneAnalisi = { id: string; nome: string; analisi: AnalisiCosti; voci: VoceAnalisi[]; imponibile: number };
 type Props = {
@@ -68,7 +72,7 @@ export default function AnalisiCostiDialog(props: Props) {
     onPrezzo: undefined, ambitoConsuntivo: undefined, onScegliAlternativa: undefined, onScaricaCliente: undefined, contestoStima: undefined, voceIniziale: undefined } : props;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(900px,94dvh)] w-[min(1280px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex h-auto max-h-[min(900px,94dvh)] min-h-[min(520px,94dvh)] w-[min(1280px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="shrink-0 border-b bg-slate-50 px-4 py-3 pr-12 sm:px-6 sm:pr-12">
           <DialogTitle className="flex items-center gap-2"><Calculator className="h-5 w-5 text-blue-700" />{tr("Analisi costi")}</DialogTitle>
           <DialogDescription>{[props.numero, title, contenuto.revisione].filter(Boolean).join(" · ")}</DialogDescription>
@@ -103,6 +107,7 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
   const [obiettivo, cambiaObiettivo] = useState("20");
   const [confermaPrezzo, chiediConferma] = useState<number | null>(null);
   const [nuova, setNuova] = useState(false);
+  const [ricaricoUnico, setRicaricoUnico] = useState("30");
   const [nome, setNome] = useState("");
   const [quantita, setQuantita] = useState("1");
   const [unita, setUnita] = useState("a corpo");
@@ -188,8 +193,8 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
     const scelte = righe.filter(r => selezionate.has(r.voce.id)).length;
     return scelte > 0 && scelte < righe.length ? "indeterminate" : scelte > 0;
   }
-  function apriProposte(azione: RichiestaProposteCosti["azione"], fase?: string) {
-    const incluse = fase === undefined ? destinazioni : voci.filter(r => r.fase === fase);
+  function apriProposte(azione: RichiestaProposteCosti["azione"], fase?: string, elenco?: typeof voci) {
+    const incluse = elenco ?? (fase === undefined ? destinazioni : voci.filter(r => r.fase === fase));
     if (!onSave || comandiTabellaBloccati || !incluse.length || (azione === "storico" && !contestoStima)) return;
     setRichiesta({ azione, fase, voci: incluse, tutte: voci, imponibile, analisi, contesto: contestoStima, onListino });
     seleziona(null);
@@ -214,6 +219,36 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
       if (costi && date) toast.success(tr("Costi e date salvati"));
       else if (date) toast.success(tr("Date salvate"));
       else toast.success(proposte.length === 1 ? tr("Costo salvato") : tr("Costi salvati per {n} voci", { n: proposte.length }));
+    });
+  }
+  function salvaCostoInRiga(voce: VoceAnalisi, testo: string) {
+    if (!onSave || busy) return;
+    const pulito = testo.trim();
+    const n = pulito ? numeroCosto(pulito) : null;
+    if (pulito && n === null) { toast.error(tr("Scrivi il costo in numeri, per esempio 70 o 12,50.")); return; }
+    const aMisura = voce.quantita !== null && voce.quantita > 0;
+    const righe: RisorsaCosto[] = n === null ? [] : [{ ...risorsaVuota("altro"), nome: tr("Costo complessivo"), unita: aMisura ? voce.unita.slice(0, 32) : "",
+      prezzo: String(n), base: aMisura ? "unitaria" : "totale", fonte: FONTE_A_MANO }];
+    void esegui(async () => {
+      await onSave({ ...analisi, voci: { ...analisi.voci, [voce.id]: righe } });
+      toast.success(tr("Costo salvato"));
+    });
+  }
+  function applicaRicarico() {
+    const r = numeroCosto(ricaricoUnico);
+    if (!onSave || busy || r === null) { if (r === null) toast.error(tr("Scrivi il ricarico in percentuale, per esempio 30.")); return; }
+    const nuove = { ...analisi.voci };
+    let quante = 0;
+    for (const riga of calcolo.righe) {
+      const v = riga.voce;
+      if (!v.inclusa || v.vendita === null || v.vendita <= 0 || (analisi.voci[v.id] ?? []).length || costoCompletoVoce(riga, quote.get(v.id)) !== null) continue;
+      nuove[v.id] = [{ ...risorsaVuota("altro"), nome: tr("Costo complessivo"), prezzo: String(soldi(centesimiCosto(v.vendita / (1 + r / 100)))), fonte: `${FONTE_RICARICO} ${r}%` }];
+      quante++;
+    }
+    if (!quante) { toast.info(tr("Nessuna voce senza costo con un prezzo di vendita.")); return; }
+    void esegui(async () => {
+      await onSave({ ...analisi, voci: nuove });
+      toast.success(quante === 1 ? tr("Costo salvato") : tr("Costi salvati per {n} voci", { n: quante }));
     });
   }
   async function scaricaAnalisi() {
@@ -282,11 +317,14 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
   const prezziMancanti = incluse.filter(r => r.voce.vendita === null).length;
   const haCosti = calcolo.costo !== 0 || incluse.some(r => r.costo !== null && !r.incompleto);
   const margineDisponibile = !calcolo.incompleto && incluse.length > 0;
-  const riepilogo = [
-    [tr("Vendita netta"), incluse.length && prezziMancanti < incluse.length ? formato(imponibile) : "—"],
-    [tr("Costo stimato"), haCosti ? euro(calcolo.costo) : "—"],
-    [tr("Margine previsto"), margineDisponibile ? euro(calcolo.margine) : "—"],
+  const marginePct = margineDisponibile && imponibile > 0 ? soldi(calcolo.margine) / imponibile * 100 : null;
+  const tonoMargine = marginePct == null ? "" : marginePct < 10 ? "text-red-700" : marginePct < 20 ? "text-amber-700" : "text-emerald-700";
+  const riepilogo: [string, string, string, string][] = [
+    [tr("Vendita netta"), incluse.length && prezziMancanti < incluse.length ? formato(imponibile) : "—", "", ""],
+    [tr("Costo stimato"), haCosti ? euro(calcolo.costo) : "—", "", haCosti && costiMancanti > 0 ? tr("parziale") : ""],
+    [tr("Margine previsto"), margineDisponibile ? euro(calcolo.margine) : "—", tonoMargine, marginePct == null ? "" : pct(marginePct)],
   ];
+  const daStimare = voci.filter(v => v.inclusa && calcolo.righe.some(r => r.voce.id === v.id && r.incompleto));
   const titoloPannello = corrente ? nomeVoce(corrente.voce) : selezione?.tipo === "fase" ? selezione.id
     : selezione?.tipo === "totale" ? tr("Simula il prezzo del preventivo") : selezione?.tipo === "calendario" ? tr("Calendario del preventivo") : tr("Costi dell’intero preventivo");
   const costoPannello = corrente ? costoCorrente : selezione?.tipo === "fase"
@@ -299,7 +337,7 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
       {props.erroreRevisioni && <p role="status" className="mx-4 mt-3 text-sm text-slate-600">{props.erroreRevisioni}</p>}
       {props.attesa ? <p role="status" className="p-4 text-sm">{tr("Caricamento analisi…")}</p> : richiesta
         ? <ProposteCostiMultiple richiesta={richiesta} busy={busy} applica={salvaProposte} chiudi={chiudiProposte} /> : <>
-        <div className={`shrink-0 space-y-2 border-b px-3 pb-3 pt-3 sm:px-5 ${pannelloAperto ? "max-lg:hidden" : ""}`}>
+        <div className={`shrink-0 space-y-2 border-b px-3 pb-2.5 pt-3 sm:px-5 ${pannelloAperto ? "max-lg:hidden" : ""}`}>
           {!!props.revisioni?.length && <label className="flex flex-wrap items-center gap-2 text-xs">
             {tr("Versione dell’analisi")}
             <select className={stileSelect} value={props.versioneSelezionata} disabled={comandiTabellaBloccati} onChange={e => props.onRevisione(e.target.value)}>
@@ -307,45 +345,27 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
               {props.revisioni.map(r => <option key={r.id} value={r.id}>{r.nome}</option>)}
             </select>
           </label>}
-          <dl className="grid grid-cols-3 divide-x divide-slate-200">
-            {riepilogo.map(([nome, valore]) => <div key={nome} className="min-w-0 px-2 py-1 first:pl-0 last:pr-0 sm:px-4">
-              <dt className="text-xs font-medium text-slate-600">{nome}</dt><dd className="mt-0.5 break-words text-sm font-semibold tabular-nums sm:text-lg">{valore}</dd>
+          <dl className="grid grid-cols-3 gap-2">
+            {riepilogo.map(([nome, valore, tono, extra]) => <div key={nome} className="min-w-0 rounded-lg border bg-slate-50/70 px-2.5 py-2 sm:px-3.5">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{nome}</dt>
+              <dd className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 break-words text-sm font-semibold tabular-nums sm:text-xl ${tono}`}>{valore}{extra && <span className="text-xs font-medium opacity-80">{extra}</span>}</dd>
             </div>)}
           </dl>
-          {(costiMancanti > 0 || prezziMancanti > 0) && <p role="status" className="text-xs text-amber-800">
-            {tr("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}
-          </p>}
+          {!!incluse.length && <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-slate-200" aria-hidden="true"><div className={`h-full rounded-full ${analizzate === incluse.length ? "bg-emerald-500" : "bg-blue-600"}`} style={{ width: `${Math.round(analizzate / incluse.length * 100)}%` }} /></div>
+            {costiMancanti > 0 || prezziMancanti > 0
+              ? <p role="status" className="min-w-0 text-xs text-amber-800 sm:max-w-[60%]">{tr("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}</p>
+              : <span className="shrink-0 text-xs tabular-nums text-slate-600">{tr("{n} di {totale} con i costi", { n: analizzate, totale: incluse.length })}</span>}
+            {onSave && contestoStima && daStimare.length > 0 && <Button type="button" size="sm" className="h-8 shrink-0 gap-1.5" disabled={comandiTabellaBloccati} onClick={() => apriProposte("storico", undefined, daStimare)}>
+              <Sparkles className="h-4 w-4" aria-hidden="true" />{tr("Stima i costi mancanti")}
+            </Button>}
+            {onSave && costiMancanti > 0 && <form className="flex shrink-0 items-center gap-1.5" onSubmit={e => { e.preventDefault(); applicaRicarico(); }}>
+              <label className="flex items-center gap-1 text-xs text-slate-600">{tr("Ricarico")}
+                <Input aria-label={tr("Ricarico in percentuale")} className="h-8 w-14 px-2 text-right tabular-nums" inputMode="decimal" maxLength={6} value={ricaricoUnico} disabled={comandiTabellaBloccati} onChange={e => setRicaricoUnico(e.target.value)} />%</label>
+              <Button type="submit" size="sm" variant="outline" className="h-8" disabled={comandiTabellaBloccati} title={tr("Calcola un costo indicativo dal prezzo di vendita per le voci senza costo")}>{tr("Applica alle voci senza costo")}</Button>
+            </form>}
+          </div>}
           {props.ambitoConsuntivo && <ConfrontoConsuntivoCosti ambito={props.ambitoConsuntivo} previsto={calcolo.costiIncompleti || !incluse.length ? null : soldi(calcolo.costo)} puoVedereCosti={true} />}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-slate-600">
-              {analizzate === 1 ? tr("1 voce analizzata") : tr("{n} voci analizzate", { n: analizzate })} · {tr("{n} da completare", { n: calcolo.mancanti })}
-              {!calcolo.incompleto && calcolo.ricarico !== null && <> · {tr("Ricarico {pct}", { pct: pct(calcolo.ricarico) })}</>}
-            </span>
-            <details className="group relative">
-              <summary className="cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">{tr("Altre opzioni")}</summary>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border bg-white p-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={comandiTabellaBloccati}>
-                    <Layers className="h-4 w-4" />{tr("Costi comuni")} <span className="hidden sm:inline">{euro(calcolo.comuni)}</span><ChevronDown className="h-3.5 w-3.5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-w-[85vw]">
-                  <DropdownMenuItem onSelect={() => apri({ tipo: "generale", id: "" })}>{tr("Intero preventivo")} · {euro(calcolo.generali.costo)}</DropdownMenuItem>
-                  {calcolo.fasi.map(f => <DropdownMenuItem key={f.fase} onSelect={() => apri({ tipo: "fase", id: f.fase })}>{f.fase} · {euro(f.costo)}</DropdownMenuItem>)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button type="button" variant="outline" size="sm" className="h-8" disabled={comandiTabellaBloccati} onClick={e => apri({ tipo: "totale", id: "" }, e.currentTarget)}>{tr("Simula totale")}</Button>
-              {(contestoStima || ultimaFine) && <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
-                disabled={comandiTabellaBloccati} onClick={e => apri({ tipo: "calendario", id: "" }, e.currentTarget)}>
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />{tr("Calendario")}
-              </Button>}
-              {props.onNuovaVoce && <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={comandiTabellaBloccati} onClick={() => setNuova(!nuova)}>
-                <Plus className="h-4 w-4" />{tr("Nuova lavorazione dai costi")}
-              </Button>}
-              </div>
-            </details>
-          </div>
           {ultimaFine && <p className="text-xs text-slate-600">
             {tr("Tempistiche salvate per {n} di {totale} lavorazioni incluse · ultima fine stimata {data}", { n: vociConTempi.length, totale: voci.filter(v => v.inclusa).length, data: formatoDataStima(ultimaFine) })}
           </p>}
@@ -368,7 +388,32 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
               <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={soloMancanti} onChange={e => filtra(e.target.checked)} />{tr("Da completare")}</label>
               {contestoStima && <label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={soloDaPianificare}
                 onChange={e => filtraTempi(e.target.checked)} />{tr("Da pianificare")}</label>}
-              <span className="ml-auto text-xs tabular-nums text-slate-600">{risultati.length === 1 ? tr("1 lavorazione") : tr("{n} lavorazioni", { n: risultati.length })}</span>
+              <span className="ml-auto text-xs tabular-nums text-slate-600">{risultati.length === 1 ? tr("1 lavorazione") : tr("{n} lavorazioni", { n: risultati.length })}
+                {!calcolo.incompleto && calcolo.ricarico !== null && <> · {tr("Ricarico {pct}", { pct: pct(calcolo.ricarico) })}</>}</span>
+            <details className="group relative shrink-0">
+              <summary className="cursor-pointer rounded-md px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">{tr("Altre opzioni")}</summary>
+              <div className="absolute right-0 top-full z-20 mt-1 flex w-max max-w-[85vw] flex-wrap items-center gap-1.5 rounded-lg border bg-white p-2 shadow-lg">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={comandiTabellaBloccati}>
+                    <Layers className="h-4 w-4" />{tr("Costi comuni")} <span className="hidden sm:inline">{euro(calcolo.comuni)}</span><ChevronDown className="h-3.5 w-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-w-[85vw]">
+                  <DropdownMenuItem onSelect={() => apri({ tipo: "generale", id: "" })}>{tr("Intero preventivo")} · {euro(calcolo.generali.costo)}</DropdownMenuItem>
+                  {calcolo.fasi.map(f => <DropdownMenuItem key={f.fase} onSelect={() => apri({ tipo: "fase", id: f.fase })}>{f.fase} · {euro(f.costo)}</DropdownMenuItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button type="button" variant="outline" size="sm" className="h-8" disabled={comandiTabellaBloccati} onClick={e => apri({ tipo: "totale", id: "" }, e.currentTarget)}>{tr("Simula totale")}</Button>
+              {(contestoStima || ultimaFine) && <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
+                disabled={comandiTabellaBloccati} onClick={e => apri({ tipo: "calendario", id: "" }, e.currentTarget)}>
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />{tr("Calendario")}
+              </Button>}
+              {props.onNuovaVoce && <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" disabled={comandiTabellaBloccati} onClick={() => setNuova(!nuova)}>
+                <Plus className="h-4 w-4" />{tr("Nuova lavorazione dai costi")}
+              </Button>}
+              </div>
+            </details>
             </div>
             {onSave && !!destinazioni.length && <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-blue-100 bg-blue-50 px-3 py-2 sm:px-5">
               <span className="text-xs font-semibold text-blue-950">{destinazioni.length === 1 ? tr("1 voce selezionata") : tr("{n} voci selezionate", { n: destinazioni.length })}</span>
@@ -387,14 +432,14 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
             {!!risultati.length && <div className="min-h-0 overflow-auto">
               <table className="w-full table-fixed text-left text-xs sm:min-w-[550px] sm:table-auto sm:text-sm">
                 <thead className="sticky top-0 z-[1] bg-slate-50 text-xs text-slate-600"><tr>
-                  <th scope="col" className="w-[40%] py-2 pl-3 font-medium sm:w-[38%] sm:pl-5">
+                  <th scope="col" className="w-[31%] py-2 pl-3 font-medium sm:w-[38%] sm:pl-5">
                     <span className="flex items-center gap-2">{onSave && <Checkbox aria-label={tr("Seleziona tutte le voci visibili")} checked={statoGruppo(risultati)}
                       disabled={comandiTabellaBloccati} onCheckedChange={attivo => selezionaGruppo(risultati, attivo === true)} />}{tr("Lavorazione")}</span>
                   </th>
                   <th scope="col" className="hidden px-2 py-2 font-medium sm:table-cell">{tr("Quantità")}</th>
-                  <th scope="col" className="px-1 py-2 font-medium sm:px-2"><span className="sm:hidden">{tr("Costo")}</span><span className="hidden sm:inline">{tr("Costo completo")}</span></th>
-                  <th scope="col" className="px-1 py-2 font-medium sm:px-2"><span className="sm:hidden">{tr("Vendita")}</span><span className="hidden sm:inline">{tr("Vendita netta")}</span></th>
-                  <th scope="col" className="px-1 py-2 font-medium sm:px-2">{tr("Margine")}</th>
+                  <th scope="col" className="w-[23%] px-1 py-2 font-medium sm:w-auto sm:px-2"><span className="sm:hidden">{tr("Costo")}</span><span className="hidden sm:inline">{tr("Costo completo")}</span></th>
+                  <th scope="col" className="w-[23%] px-1 py-2 font-medium sm:w-auto sm:px-2"><span className="sm:hidden">{tr("Vendita")}</span><span className="hidden sm:inline">{tr("Vendita netta")}</span></th>
+                  <th scope="col" className="w-[23%] px-1 py-2 font-medium sm:w-auto sm:px-2">{tr("Margine")}</th>
                   <th scope="col" className="hidden px-2 py-2 font-medium sm:table-cell">{tr("Stato")}</th>
                 </tr></thead>
                 <tbody className="divide-y">{[...gruppi].map(([fase, righe]) => <Fragment key={fase}>
@@ -417,6 +462,8 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
                   const tempistiche = analisi.tempistiche?.[r.voce.id];
                   const pieno = costoCompletoVoce(r, quota);
                   const margine = pieno === null || r.voce.vendita == null ? null : centesimiCosto(r.voce.vendita) - pieno;
+                  const proprie = analisi.voci[r.voce.id] ?? [];
+                  const daRicarico = proprie.length === 1 && proprie[0].fonte.startsWith(FONTE_RICARICO);
                   return <tr key={r.voce.id} className={attiva ? "bg-blue-50" : "hover:bg-slate-50"}>
                     <td className="max-w-[15rem] px-3 py-2 sm:pl-5">
                       <div className="flex min-w-0 items-start gap-2">
@@ -452,14 +499,34 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
                       </div>
                     </td>
                     <td className="hidden whitespace-nowrap px-2 py-2 sm:table-cell">{r.voce.quantita ?? "—"} {r.voce.unita}</td>
-                    <td className="whitespace-nowrap px-1 py-2 tabular-nums sm:px-2">{euro(pieno)}</td>
+                    <td className="whitespace-nowrap px-1 py-2 tabular-nums sm:px-2">{(() => {
+                      const aMano = proprie.length === 1 && proprie[0].fonte === FONTE_A_MANO ? proprie[0] : null;
+                      if (!onSave || !(aMano || daRicarico || (!proprie.length && pieno === null))) return euro(pieno);
+                      const aMisura = aMano ? aMano.base === "unitaria" : r.voce.quantita !== null && r.voce.quantita > 0;
+                      const totaleRicarico = daRicarico ? numeroCosto(proprie[0].prezzo) : null;
+                      const iniziale = aMano ? aMano.prezzo.replace(".", ",")
+                        : totaleRicarico === null ? "" : String(Math.round(totaleRicarico / (aMisura ? r.voce.quantita! : 1) * 100) / 100).replace(".", ",");
+                      return <><span className="sm:hidden">{euro(pieno)}</span><span className="hidden items-center gap-1.5 sm:flex">
+                        <CostoInRiga key={iniziale} iniziale={iniziale} disabled={comandiTabellaBloccati}
+                          etichetta={tr("Costo di {voce}", { voce: nomeVoce(r.voce) })} segnaposto={aMisura && r.voce.unita ? `€/${r.voce.unita}` : "€"} onSalva={t => salvaCostoInRiga(r.voce, t)} />
+                        {pieno !== null && aMisura && <span className="text-xs text-slate-500">= {euro(pieno)}</span>}
+                      </span></>;
+                    })()}</td>
                     <td className="whitespace-nowrap px-1 py-2 tabular-nums sm:px-2">{formato(r.voce.vendita)}</td>
-                    <td className={`whitespace-nowrap px-1 py-2 tabular-nums sm:px-2 ${(margine ?? 0) < 0 ? "font-semibold text-red-700" : ""}`}>{euro(margine)}</td>
-                    <td className="hidden whitespace-nowrap px-2 py-2 sm:table-cell"><Badge variant={r.incompleto || quota?.parziale ? "outline" : "secondary"}>
-                      {!r.voce.inclusa ? tr("Fuori dal totale") : r.incompleto ? tr("Da completare") : quota?.parziale ? tr("Costi parziali") : tr("Analizzata")}
+                    <td className={`whitespace-nowrap px-1 py-2 tabular-nums sm:px-2 ${(margine ?? 0) < 0 ? "font-semibold text-red-700" : ""}`}>{euro(margine)}{margine !== null && r.voce.vendita ? <span className="ml-1.5 hidden text-xs text-slate-500 sm:inline">{pct(soldi(margine) / r.voce.vendita * 100)}</span> : null}</td>
+                    <td className="hidden whitespace-nowrap px-2 py-2 sm:table-cell"><Badge variant="outline" className={!r.voce.inclusa ? "border-slate-200 bg-slate-50 text-slate-600" : r.incompleto || quota?.parziale ? "border-amber-200 bg-amber-50 text-amber-900" : daRicarico ? "border-blue-200 bg-blue-50 text-blue-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}>
+                      {!r.voce.inclusa ? tr("Fuori dal totale") : r.incompleto ? tr("Da completare") : quota?.parziale ? tr("Costi parziali") : daRicarico ? tr("Stimata dal ricarico") : tr("Analizzata")}
                     </Badge></td>
                   </tr>;
                 })}</Fragment>)}</tbody>
+                <tfoot className="sticky bottom-0 border-t-2 bg-slate-50 text-xs font-semibold sm:text-sm"><tr>
+                  <td className="px-3 py-2 sm:pl-5">{tr("Totale preventivo")}</td>
+                  <td className="hidden sm:table-cell" />
+                  <td className="whitespace-nowrap px-1 py-2 tabular-nums sm:px-2">{riepilogo[1][1]}{riepilogo[1][3] && <span className="ml-1.5 hidden text-xs font-normal text-slate-500 sm:inline">{riepilogo[1][3]}</span>}</td>
+                  <td className="whitespace-nowrap px-1 py-2 tabular-nums sm:px-2">{riepilogo[0][1]}</td>
+                  <td className={`whitespace-nowrap px-1 py-2 tabular-nums sm:px-2 ${tonoMargine}`}>{riepilogo[2][1]}{riepilogo[2][3] && <span className="ml-1.5 hidden text-xs font-normal sm:inline">{riepilogo[2][3]}</span>}</td>
+                  <td className="hidden sm:table-cell" />
+                </tr></tfoot>
               </table>
             </div>}
           </section>
@@ -635,6 +702,13 @@ function ContenutoAnalisi(props: Props & { versioneSelezionata: string; onRevisi
       </>}
     </footer>}
   </>;
+}
+
+function CostoInRiga({ iniziale, etichetta, segnaposto, disabled, onSalva }: { iniziale: string; etichetta: string; segnaposto: string; disabled?: boolean; onSalva: (testo: string) => void }) {
+  const [testo, setTesto] = useState(iniziale);
+  const conferma = () => { if (testo.trim() !== iniziale.trim()) onSalva(testo); };
+  return <Input aria-label={etichetta} className="h-8 w-24 px-2 text-right tabular-nums" inputMode="decimal" maxLength={20} placeholder={segnaposto} value={testo} disabled={disabled}
+    onChange={e => setTesto(e.target.value)} onBlur={conferma} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />;
 }
 
 function DatoCosto({ nome, valore }: { nome: string; valore: string }) {

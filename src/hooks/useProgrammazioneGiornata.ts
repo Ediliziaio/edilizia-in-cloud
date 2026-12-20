@@ -1,3 +1,4 @@
+import { tariffePersonaleVisibili } from "@/lib/authorization/consultazioniAccess";
 import {useModalita} from "./useModalitaProgrammazione";
 import { inizializza } from "@/lib/programmazione/modalita";
 /**
@@ -213,7 +214,7 @@ export function useFasiAssistenze(companyId: string | null, giorno: string, tick
     queryFn: async ({ signal }) => {
       signal.throwIfAborted();
       // I tipi del database saranno rigenerati dopo la migrazione.
-      const db = supabase as any;
+      const db = dbLibero;
       const disponibilita = await db.rpc("programmazione_fasi_servizio_disponibili").setHeader("x-azienda-scheda", companyId!).abortSignal(signal);
       signal.throwIfAborted();
       if (disponibilita.error || disponibilita.data !== true) throw disponibilita.error ?? new Error("Il servizio lavorazioni non è aggiornato.");
@@ -421,15 +422,16 @@ export interface PersonaExtra {
  * programmazione_persone_extra (migrazione). Senza, niente abilitazioni né costi.
  */
 function usePersoneExtra(companyId: string | null) {
+  const mostraCosti = tariffePersonaleVisibili(usePermissions());
   return useQuery({
-    queryKey: ["programmazione", "persone-extra", companyId],
+    queryKey: ["programmazione", "persone-extra", companyId, mostraCosti],
     queryFn: async (): Promise<Map<string, PersonaExtra> | null> => {
       if (programmazioneAssente()) return null;
       const { data, error } = await dbLibero.rpc("programmazione_persone_extra", { p_company_id: companyId });
       if (error) { if (funzioneMancante(error)) segnaProgrammazioneAssente(); return null; }
       const out = new Map<string, PersonaExtra>();
       for (const r of (data ?? []) as { hr_profilo_id: string; titoli: string[] | null; ha_app: boolean; telefono: string | null; costo_orario: number | null }[]) {
-        out.set(r.hr_profilo_id, { abilitazioni: abilitazioniDaTitoli(r.titoli ?? []), haApp: r.ha_app, telefono: r.telefono, costoOrario: r.costo_orario });
+        out.set(r.hr_profilo_id, { abilitazioni: abilitazioniDaTitoli(r.titoli ?? []), haApp: r.ha_app, telefono: r.telefono, costoOrario: mostraCosti ? r.costo_orario : null });
       }
       return out;
     },
@@ -578,7 +580,7 @@ export interface GiornataServer {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dbLibero = supabase as any;
 
-async function leggiProgramma(companyId: string | null, giorno: string, signal?: AbortSignal) {
+export async function leggiProgramma(companyId: string | null, giorno: string, signal?: AbortSignal) {
   function leggi(nome: string) {
     const richiesta = dbLibero.rpc(nome, { p_company_id: companyId, p_giorno: giorno });
     return signal ? richiesta.setHeader("x-azienda-scheda", companyId!).abortSignal(signal) : richiesta;
@@ -1015,6 +1017,8 @@ export function useBozzaGiornata(giorno: string) {
       void qc.invalidateQueries({ queryKey: ["programmazione", "riepilogo", companyId] });
       return data;
     } finally {
+      // Una risposta persa può seguire un commit riuscito. Rileggi anche le conferme di lettura.
+      void qc.invalidateQueries({queryKey:chiaveServer(companyId,giorno,ambito)});
       setPubblicando(false);
     }
   }, [ambito, config, companyId, nelDatabase, giornata, server?.esiste, server?.completa, mia, recuperabile, salvaOra, qc, giorno]);
@@ -1088,7 +1092,7 @@ export function useBozzaGiornata(giorno: string) {
  * calendario). Punti vicini (~1 km) condividono la richiesta. Solo da oggi a
  * 16 giorni: oltre non ci sono previsioni.
  */
-export function useMeteoPunti(punti: Punto[], giorno: string): Map<string, WeatherDay> {
+export function useMeteoPunti(punti: Punto[], giorno: string): Map<string, WeatherDay> & { perData?:(chiave:string,data:string)=>WeatherDay|undefined } {
   const oggi = oggiRoma();
   const attivo = siteForecastAvailable(giorno, oggi);
   const chiavi = [...new Set(punti.map(chiaveMeteo))].slice(0, 30);
@@ -1116,7 +1120,7 @@ export function useMeteoPunti(punti: Punto[], giorno: string): Map<string, Weath
     const d = risposte[idx]?.data?.get(giorno);
     if (d) out.set(k, d);
   });
-  return out;
+  return Object.assign(out,{perData:(chiave:string,data:string)=>risposte[chiavi.indexOf(chiave)]?.data?.get(data)});
 }
 
 export function chiaveMeteo(p: Punto): string {

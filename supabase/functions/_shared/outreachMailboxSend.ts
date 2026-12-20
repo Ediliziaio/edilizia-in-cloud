@@ -70,6 +70,7 @@ export interface NativeSendResult {
   /** true = e' la CASELLA che non puo' spedire (token, credenziali, quota), non il destinatario. */
   accountFailure?: boolean;
   suppressed?: boolean;
+  deliveryUnknown?: boolean;
 }
 
 interface OauthTokens {
@@ -196,6 +197,7 @@ async function gmailSend(accessToken: string, rfc822: string, threadId?: string 
   });
   if (!res.ok) throw new Error(`gmail_send_${res.status}: ${(await res.text()).slice(0, 300)}`);
   const j = await res.json() as { id: string; threadId?: string };
+  if (!j?.id) throw new Error("gmail_confirmation_missing");
   return { id: j.id, threadId: j.threadId ?? null };
 }
 
@@ -235,18 +237,19 @@ export async function sendViaNativeSender(admin: any, sender: NativeSender, msg:
 
   // 0. suppression list (stessa di sendEmailUnified)
   try {
-    const sup = await getSuppressedEmailMap(admin, [to], msg.companyId, stream);
+    const sup = await getSuppressedEmailMap(admin, [to], msg.companyId, stream, true);
     const hit = sup.get(normalizeEmailAddress(to));
     if (hit) {
       await log("failed", null, `Destinatario in suppression list (${hit.reason})`, { suppressed: true, suppression_reason: hit.reason });
       return { ok: false, status: 400, messageId: null, threadId: null, providerUsed: provider, error: `suppressed: ${hit.reason}`, suppressed: true };
     }
-  } catch (e) { console.warn("[outreachMailboxSend] suppression check saltato:", e instanceof Error ? e.message : e); }
+  } catch { throw new Error("suppression_check_unavailable"); }
 
   const messageId = nuovoMessageId(sender.email);
   const headers: Record<string, string> = { ...(msg.headers ?? {}) };
   if (msg.replyTo && msg.replyTo.toLowerCase() !== sender.email.toLowerCase()) headers["Reply-To"] = msg.replyTo;
 
+  let oauthStarted = false;
   try {
     if (provider === "smtp") {
       if (!sender.secret_ref || !sender.smtp_host || !sender.smtp_port) throw new Error("smtp_config_missing: casella senza host/porta/password");
@@ -268,16 +271,24 @@ export async function sendViaNativeSender(admin: any, sender: NativeSender, msg:
       inReplyTo: msg.inReplyTo ?? null, references: msg.references ?? [], messageId, headers,
     });
     if (provider === "gmail") {
+      oauthStarted = true;
       const sent = await gmailSend(accessToken, rfc822, msg.threadIdHint ?? null);
       const realId = (await gmailMessageIdHeader(accessToken, sent.id)) ?? messageId;
       await log("sent", sent.id, null, { gmail_thread_id: sent.threadId });
       return { ok: true, status: 200, messageId: realId, threadId: sent.threadId, providerUsed: provider };
     }
+    oauthStarted = true;
     await outlookSendMime(accessToken, rfc822);
     await log("sent", messageId, null);
     return { ok: true, status: 200, messageId, threadId: null, providerUsed: provider };
   } catch (e) {
     const err = e instanceof Error ? e.message : String(e);
+    const rejected = /^(gmail|outlook)_send_4(?!08)\d\d:/.test(err);
+    if (err === "smtp_acceptance_unknown" || (oauthStarted && !rejected)) {
+      const error = "Esito incerto. Verifica la consegna prima di riprovare.";
+      await log("failed", null, error, { delivery_unknown: true });
+      return { ok: false, status: 409, messageId: null, threadId: null, providerUsed: provider, error, deliveryUnknown: true };
+    }
     const cls = classificaErrore(err);
     await log("failed", null, err, { account_failure: cls.accountFailure, transient: cls.transient });
     // Transitorio (rete, 5xx, 4xx SMTP): si LANCIA, cosi' il dispatcher ritenta con backoff.

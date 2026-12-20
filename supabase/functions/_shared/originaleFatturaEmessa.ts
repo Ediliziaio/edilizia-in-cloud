@@ -50,8 +50,13 @@ export function originaleCorrispondeAllaFattura(archiviata: Record<string, unkno
 }
 
 /** File nuovo e non sovrascrivibile, nella cartella privata dell'azienda. */
-export async function archiviaOriginaleEmessa(client: OriginaliClient, companyId: string, originale: Uint8Array): Promise<string> {
-  const percorso = `${companyId}/emesse-importate/${crypto.randomUUID()}.${originale[0] === 0x30 ? "xml.p7m" : "xml"}`;
+export async function archiviaOriginaleEmessa(client: OriginaliClient, companyId: string, originale: Uint8Array, nome?: unknown): Promise<string> {
+  const id = crypto.randomUUID();
+  const firmato = originale[0] === 0x30;
+  const valido = typeof nome === "string" && /^[a-z]{2}[a-z0-9]{2,28}_[a-z0-9]{1,5}\.xml(?:\.p7m)?$/i.test(nome)
+    && firmato === /\.p7m$/i.test(nome);
+  const file = valido ? id + "/" + nome : id + (firmato ? ".xml.p7m" : ".xml");
+  const percorso = `${companyId}/emesse-importate/${file}`;
   const { error } = await client.storage.from("fatture-xml").upload(percorso,
     new Blob([new Uint8Array(originale)], { type: originale[0] === 0x30 ? "application/pkcs7-mime" : "application/xml" }), { upsert: false });
   if (error) throw new Error("Impossibile conservare il file originale della fattura. Riprova: nessuna nuova fattura è stata registrata.");

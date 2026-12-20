@@ -125,8 +125,9 @@ describe("fotovoltaico PDF template", () => {
   });
   it('risolve i campi del contratto anche nell’anteprima locale senza invocare il server',()=>{
     const data=basePdfData();
-    data.template={...data.template,condizioni_legali_attivo:true,condizioni_legali_testo:'<p>Cliente {{cliente.nome_completo}} · Preventivo {{preventivo.numero}}</p>'};
+    data.template={...data.template,condizioni_legali_attivo:true,condizioni_legali_testo:'<p>Cliente {{cliente.nome_completo}} · Preventivo {{preventivo.numero}} (IVA {{preventivo.iva}})</p>'};
     const html=renderFvPdfHtml(data);
+    expect(html).toContain(`(IVA ${data.costi.iva_perc}%)`);
     expect(html).not.toContain('{{cliente.nome_completo}}');
     expect(html).not.toContain('{{preventivo.numero}}');
     expect(html).toContain(`${data.cliente.nome} ${data.cliente.cognome}`);
@@ -688,11 +689,20 @@ describe("fotovoltaico PDF — copertina e testata", () => {
     expect(copertina).not.toContain("A cura di");
   });
 
+  it("applica le misure salvate e usa il nome in testata se il logo manca", () => {
+    const d = conLogo();
+    d.template!.pdf_blocchi = { logo_copertina_mm: 23, logo_testata_mm: 8 };
+    const html = renderFvPdfHtml(d);
+    expect(html).toContain(".page .cover-brand .logo-img { height: 23mm;");
+    expect(html).toContain(".page-header .brand-logo { height: 8mm;");
+    expect(renderFvPdfHtml(basePdfData())).toContain('<div class="brand"><span>Demo Solar</span></div>');
+  });
+
   it("la testata di ogni pagina dice azienda e numero del preventivo, mai il nome del cliente", () => {
     const testate = renderFvPdfHtml(conLogo()).match(/<div[^>]*class="page-header">[\s\S]*?<div class="ref">[\s\S]*?<\/div>\s*<\/div>/g) ?? [];
     expect(testate.length).toBeGreaterThan(5);
     for (const t of testate) {
-      expect(t).toContain('<div class="brand"><div class="brand-icon">☀</div><span>Demo Solar</span></div>');
+      expect(t).toContain('<img class="brand-logo" src="data:image/png;base64,iVBORw0KGgo=" alt="Demo Solar"/>');
       expect(t).toContain('<div class="ref">Preventivo <strong>FV-TEST</strong></div>');
       expect(t).not.toMatch(/Mario|Rossi/);
     }
@@ -814,13 +824,13 @@ describe("fotovoltaico PDF — le pagine: un elenco solo, e i blocchi", () => {
     expect(ordine[ordine.length - 1]).toBe("decisione");
   });
 
-  it("«Come funziona» accesa prima dell'anteprima; le pagine che promettono, accese prima di domande e firma", () => {
+  it("«Come funziona» accesa prima dell'anteprima; documenti e diario disponibili su richiesta", () => {
     const ordine = ids(FV_PDF_PAGES_DEFAULT);
     expect(ordine[ordine.indexOf("anteprima") - 1]).toBe("come_funziona");
     // Rispondono ai dubbi quando il cliente decide, non in testa con la fiducia.
     // Poi «Dicono di noi» (22/09/2026): il voto, le parole dei clienti, gli impianti fatti.
     expect(ordine.slice(ordine.indexOf("bollette_240") + 1, ordine.indexOf("faq"))).toEqual(["protezione", "controlli", "documenti", "diario", "recensioni"]);
-    for (const id of ["come_funziona", "protezione", "controlli", "documenti", "diario"]) expect(visibile(FV_PDF_PAGES_DEFAULT, id)).toBe(true);
+    for (const id of ["come_funziona", "protezione", "controlli", "documenti", "diario"]) expect(visibile(FV_PDF_PAGES_DEFAULT, id)).toBe(!["documenti", "diario"].includes(id));
   });
 
   it("un ordine salvato prima dei blocchi li riceve al loro posto, non in fondo dopo la firma", () => {
@@ -843,8 +853,8 @@ describe("fotovoltaico PDF — le pagine: un elenco solo, e i blocchi", () => {
     expect(fotoBlocchiDalSito("https://app.example.it/", template).comeFunziona[0]).toEqual({
       src: "https://app.example.it/pdf-stock/fotovoltaico/tavola-giorno-e-sera.jpg", diSerie: true,
     });
-    // di serie accese tutte: le foto di tutti i blocchi
-    expect(Object.keys(fotoDeiBlocchiFv({})).sort()).toEqual(["comeFunziona", "controlli", "diario", "documenti", "protezione"]);
+    // Nessuna foto delle pagine disattivate
+    expect(Object.keys(fotoDeiBlocchiFv({})).sort()).toEqual(["comeFunziona", "controlli", "protezione"]);
     for (const file of Object.values(fotoDeiBlocchiFv({ pdf_pages_order: tutteAccese() })).flat()) {
       expect(existsSync(resolve(process.cwd(), `public${file}`))).toBe(true);
     }
@@ -861,8 +871,8 @@ describe("fotovoltaico PDF — le pagine: un elenco solo, e i blocchi", () => {
     expect(come).toContain("Immagini indicative");
     expect(come).toContain("<svg");
     // senza foto il blocco esce coi soli testi, e senza la nota
-    const sicurezza = pagina(html, "In sicurezza");
-    expect(sicurezza).toContain("Lavoriamo sul tuo tetto");
+    const sicurezza = pagina(html, "Prima dei lavori");
+    expect(sicurezza).toContain("La posizione dei componenti");
     expect(sicurezza).not.toContain("<img");
     expect(sicurezza).not.toContain("Immagini indicative");
     // il conteggio delle pagine resta quello disegnato
@@ -1129,7 +1139,7 @@ it("il tetto dalla mappa esce in pianta e 3D anche con anteprima satellitare dis
   const conFoto = {...d,satellite_tetto:foto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:{satellite:true,pianta:true,treD:true}}}};
   const htmlFoto = renderFvPdfHtml(conFoto);
   expect(htmlFoto).toContain("I pannelli,<br/>sul tuo tetto.");
-  expect(htmlFoto.match(/data-fv-satellite-panel=/g)).toHaveLength(18);
+  expect(htmlFoto.match(/data-fv-satellite-panel=/g)).toHaveLength(54);
   expect(getFvPdfRenderedPagesCount(conFoto)).toBe(getFvPdfRenderedPagesCount(d)+1);
   const automatico = {...conFoto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:undefined as typeof piano.vistePdf,schema3d:undefined as typeof piano.schema3d}}};
   const htmlAutomatico = renderFvPdfHtml(automatico);
@@ -1149,4 +1159,11 @@ it("il tetto dalla mappa esce in pianta e 3D anche con anteprima satellitare dis
   expect(getFvPdfRenderedPagesCount(soloFoto)).toBe((htmlSoloFoto.match(/class="page"/g)??[]).length);
   const nessuna = {...soloFoto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:{satellite:false,pianta:false,treD:false}}}};
   expect(renderFvPdfHtml(nessuna)).not.toContain('data-fv-section="piano_tetto"');
+});
+
+it.each([0,4,10,22])("preserva l'IVA %s nel primo passaggio server delle condizioni FV",async percentuale=>{
+  const {contestoCondizioniFv}=await import("../../../supabase/functions/_shared/fvHtmlTemplate");
+  const {buildMergeContext,substituteMergeTags}=await import("../../../supabase/functions/_shared/quoteTemplateComposer");
+  const ctx=contestoCondizioniFv(buildMergeContext({quote:{total:4340.60}}),percentuale);
+  expect(substituteMergeTags("{{preventivo.totale}} (IVA {{preventivo.iva}})",ctx)).toBe(`4.340,60 € (IVA ${percentuale}%)`);
 });

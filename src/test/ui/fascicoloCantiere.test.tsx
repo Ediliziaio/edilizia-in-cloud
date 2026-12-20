@@ -642,3 +642,15 @@ describe("Chiusura sicura del modulo documento", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
+
+it("assegna più addetti attivi alla stessa commessa con una sola richiesta",async()=>{
+  state.workers=["Ada","Luca"].map((nome,i)=>({id:"o"+i,nome,cognome:"Prova",attivo:true,mansione:"Posa",subappaltatore_id:"sub"}));
+  open(<OperaiSubappaltatore companyId="az" subId="sub"/>);
+  fireEvent.click(screen.getAllByRole("button",{name:"Assegna"})[0]);
+  fireEvent.click(screen.getByText(/Assegna anche altri/));
+  fireEvent.click(screen.getByRole("checkbox",{name:/Luca Prova/}));
+  changeFormControl(screen.getByLabelText("Commessa"),{target:{value:"c1"}});
+  fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+  await waitFor(()=>expect(state.salva).toHaveBeenCalledWith(expect.objectContaining({squadra:["o0","o1"],order_id:"c1"})));
+  expect(state.salva).toHaveBeenCalledTimes(1);
+});

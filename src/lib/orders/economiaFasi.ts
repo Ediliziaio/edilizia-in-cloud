@@ -160,6 +160,7 @@ interface Somme {
   voci: { n: number; lavoro: number; materiali: number; senzaCosto: number };
   incompleto?: boolean;
   pianoParziale?: boolean;
+  materialiDaVerificare?: boolean;
 }
 
 const vuote = (importo: number | null = null): Somme => ({
@@ -347,7 +348,11 @@ export function economiaFasi(input: {
     const prezzo = vendutoRiga(r);
     s.vendutoRighe += prezzo;
     if (prezzo > 0) s.righePrezzate += 1;
-    s.previsto.materiali += costoPrevistoRiga(r);
+    const costoArticolo = costoPrevistoRiga(r);
+    // Una voce venduta può rappresentare solo lavoro. Le righe di solo
+    // consumo, invece, richiedono un costo oppure la copertura del computo.
+    if (prezzo === 0 && numero(r.quantity) > 0 && costoArticolo <= 0) s.materialiDaVerificare = true;
+    s.previsto.materiali += costoArticolo;
     s.righe += 1;
     const costo = consuntivoRighe.get(r.id) ?? 0;
     const posa = input.posaPerFase?.get(r.id);
@@ -406,7 +411,8 @@ export function economiaFasi(input: {
   }
   for (const [fase, s] of [...somme, ["", fuori] as const]) {
     // Il lavoro non scritto nelle assegnazioni e voci senza costo: il previsto è parziale.
-    s.incompleto = !!s.pianoParziale || (s.voci.senzaCosto > 0 && !(s.previsto.manodopera + s.previsto.ditte > 0));
+    s.incompleto = !!s.pianoParziale ||
+      (!!s.materialiDaVerificare && (s.previsto.materiali > 0 || s.voci.materiali <= 0)) || (s.voci.senzaCosto > 0 && !(s.previsto.manodopera + s.previsto.ditte > 0));
     if (s.previsto.manodopera + s.previsto.ditte > 0) s.fonte.lavoro = "assegnazioni";
     else if (s.voci.lavoro > 0) {
       // Senza IVA, come sul preventivo: non si divide come i costi scritti sulle ditte.

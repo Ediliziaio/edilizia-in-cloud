@@ -41,11 +41,11 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const enriched = await enrichPiscinePdf(data);
   if (networkAttempts) throw new Error(`Local enrichment attempted ${networkAttempts} remote operations`);
   const images = enriched.template as unknown as { pdf_blocchi_foto: Record<string, FotoBloccoPronta[]>; pdf_pagine_foto: Record<string, string> };
-  for (const key of ["comeFunziona", "compreso", "protezione", "controlli", "documenti", "diario"]) {
+  for (const key of ["comeFunziona", "compreso", "protezione", "controlli"]) {
     if (!images.pdf_blocchi_foto[key]?.some(photo => photo.src.startsWith("data:image/"))) throw new Error(`Missing rendered block image: ${key}`);
   }
   if (!images.pdf_pagine_foto.chiusura?.startsWith("data:image/")) throw new Error("Missing closing photograph");
-  if (module.id === "accessori" && images.pdf_blocchi_foto.documenti[0].src === images.pdf_blocchi_foto.diario[0].src) throw new Error("Accessory diary duplicates the documents photograph");
+  if (images.pdf_blocchi_foto.documenti?.length || images.pdf_blocchi_foto.diario?.length) throw new Error("Unexpected photos for disabled pages");
   if (Object.values(images.pdf_blocchi_foto).flat().some(photo => photo.src === images.pdf_pagine_foto.chiusura)) throw new Error("Native renderer would suppress the duplicate closing photograph");
   if (template.cover_image_url !== PSC_MODULE_COVERS[module.id]) throw new Error("Catalogue and native cover differ");
   // Verify actual enriched page images, not merely entries in the editor library.
@@ -66,7 +66,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const text = extracted.replace(/\s+/g, " ");
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   for (const item of template.faq) if (!text.includes(item.domanda)) throw new Error(`FAQ missing from PDF: ${item.domanda}`);
   // Built-in Piscine FAQs fit on one page: keep all eight questions together
   // after the timeline instead of producing a sparse 4+4 continuation.

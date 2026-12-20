@@ -82,7 +82,7 @@ it("riprende gli allegati senza duplicare testo, file completati o upload già r
   fireEvent.click(screen.getByRole("button", { name: "Crea ticket" }));
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Il ticket è già stato creato"));
   expect(api.upload).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole("button", { name: "Completa ticket" }));
+  fireEvent.click(screen.getByRole("button", { name: "Riprova mancanti" }));
   await waitFor(() => expect(api.created).toHaveBeenCalledExactlyOnceWith("ticket-1"));
   expect(api.ticketWrites).toHaveBeenCalledOnce();
   expect(api.upload).toHaveBeenCalledTimes(2);

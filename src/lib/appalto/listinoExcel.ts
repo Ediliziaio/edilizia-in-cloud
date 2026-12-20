@@ -12,6 +12,7 @@ export interface RigaListino {
   tipo: string;
   unita_misura: string;
   prezzo_unitario: number;
+  scontoPct?: number;
   codice: string | null;
   qualifica: string | null;
   note: string | null;
@@ -27,7 +28,8 @@ const chiave = (v: unknown) => pulito(v).toLowerCase().normalize("NFD").replace(
 
 const COLONNE: Record<string, string[]> = {
   descrizione: ["descrizione", "voce", "lavorazione", "articolo", "descrizione voce"],
-  prezzo: ["prezzo", "prezzo unitario", "importo", "tariffa", "€", "euro", "prezzo €", "prezzo (€)"],
+  sconto: ["sconto", "sconto %", "sconto (%)", "sconto%", "sconto percentuale"],
+  prezzo: ["prezzo di vendita", "prezzo vendita", "prezzo listino", "prezzo", "prezzo unitario", "importo", "tariffa", "€", "euro", "prezzo €", "prezzo (€)"],
   unita: ["unita", "um", "u m", "unita di misura", "misura"],
   tipo: ["tipo", "categoria"],
   codice: ["codice", "cod", "art", "codice voce"],
@@ -75,6 +77,32 @@ function prezzoDaTesto(testo: string): number {
 
 const PREZZO_MASSIMO = 9_999_999_999;
 
+export function percentualeListino(valore: string): number | null {
+  const testo = valore.trim();
+  if (!testo) return 0;
+  if (!/^\d{1,3}(?:[.,]\d{1,2})?\s*%?$/.test(testo)) return null;
+  const n = Number(testo.replace("%", "").replace(",", "."));
+  return n <= 100 ? n : null;
+}
+
+export function prezzoScontato(prezzo: number, pct: number) {
+  if (!Number.isFinite(prezzo) || prezzo < 0 || !Number.isFinite(pct) || pct < 0 || pct > 100) throw new RangeError("Prezzo o sconto non valido");
+  const punti = BigInt(10000 - Math.round(pct * 100));
+  const base = BigInt(Math.round(prezzo * 10000));
+  return Number((base * punti + 5000n) / 10000n) / 10000;
+}
+
+// Il listino del committente conserva quattro decimali. Il netto parte sempre
+// dal prezzo del file, anche quando si cambia la percentuale in anteprima.
+export function nettoCommittente(r: RigaListino, generale: number): RigaListino {
+  const pct = r.scontoPct ?? generale;
+  if (!pct || r.problema) return r;
+  const prezzo = r.prezzo_unitario;
+  const netto = prezzoScontato(prezzo, pct);
+  const traccia = 'Listino ' + String(prezzo).replace(".", ",") + ' € · −' + String(pct).replace(".", ",") + '%';
+  return { ...r, prezzo_unitario: netto, note: [r.note, traccia].filter(Boolean).join(" · ") };
+}
+
 export function interpretaListino(tabella: unknown[][]): { righe: RigaListino[]; senzaIntestazione: boolean; colonneDoppie?: string } {
   const posizione = (intestazione: unknown[], nomi: string[]) => intestazione.findIndex((c) => nomi.includes(chiave(c)));
   const indice = tabella.findIndex((r) => posizione(r, COLONNE.descrizione) >= 0 && posizione(r, COLONNE.prezzo) >= 0);
@@ -94,6 +122,8 @@ export function interpretaListino(tabella: unknown[][]): { righe: RigaListino[];
   tabella.slice(indice + 1).forEach((r, i) => {
     if (r.every((c) => pulito(c) === "")) return;
     const descrizione = pulito(leggi(r, "descrizione"));
+    const valoreSconto = pulito(leggi(r, "sconto"));
+    const pct = percentualeListino(valoreSconto);
     const grezzo = leggi(r, "prezzo");
     const prezzo = typeof grezzo === "number" ? grezzo : pulito(grezzo) === "" ? Number.NaN : prezzoDaTesto(pulito(grezzo));
     const unitaScritta = pulito(leggi(r, "unita"));
@@ -104,6 +134,7 @@ export function interpretaListino(tabella: unknown[][]): { righe: RigaListino[];
     const voce = `${chiave(descrizione)}|${unita}`;
     let problema: string | null = null;
     if (r.slice(testa.length).some((c) => pulito(c) !== "")) problema = "Più colonne dell'intestazione: controlla le virgole";
+    else if (pct === null || testa.some((c,j) => /scont/i.test(pulito(c)) && j !== col.sconto && pulito(r[j]))) problema = "Sconto non valido. Usa una sola colonna Sconto % con valori da 0 a 100.";
     else if (!descrizione) problema = "Manca la descrizione";
     else if (!Number.isFinite(prezzo)) problema = pulito(grezzo) ? `Prezzo non leggibile: «${pulito(grezzo)}»` : "Manca il prezzo";
     else if (prezzo < 0) problema = "Il prezzo non può essere negativo";
@@ -115,6 +146,7 @@ export function interpretaListino(tabella: unknown[][]): { righe: RigaListino[];
     if (codice) codiciVisti.add(codice);
     if (!problema) vociViste.add(voce);
     righe.push({
+      ...(valoreSconto && pct !== null ? { scontoPct: pct } : {}),
       riga: indice + i + 2,
       descrizione,
       tipo: tipo ?? TIPO_SENZA_INDICAZIONE,
@@ -207,7 +239,14 @@ export async function leggiFoglio(file: File): Promise<unknown[][]> {
   // Anche le righe vuote, così «Riga 12» è la riga 12 del foglio.
   ws.eachRow({ includeEmpty: true }, (row) => {
     const valori = row.values as unknown[];
-    tabella.push(valori.slice(1).map(testoCella));
+    tabella.push(valori.slice(1).map((v, i) => {
+      const dato = testoCella(v);
+      if (typeof dato === "number" && row.getCell(i + 1).numFmt?.includes("%")) {
+        return String(Number((dato * 100).toFixed(8))) + "%";
+      }
+      if (dato === "" && v && typeof v === "object" && ("formula" in v || "sharedFormula" in v || "error" in v)) return "#ERRORE";
+      return dato;
+    }));
   });
   return tabella;
 }
@@ -218,7 +257,7 @@ export async function scaricaModelloListino(): Promise<void> {
   const ws = wb.addWorksheet("Listino");
   ws.columns = [
     { header: "Descrizione", width: 38 }, { header: "Unità", width: 12 }, { header: "Prezzo", width: 12 },
-    { header: "Tipo", width: 14 }, { header: "Codice", width: 12 }, { header: "Qualifica", width: 22 }, { header: "Note", width: 30 },
+    { header: "Tipo", width: 14 }, { header: "Codice", width: 12 }, { header: "Qualifica", width: 22 }, { header: "Note", width: 30 }, { header: "Sconto %", width: 14 },
   ];
   ws.getRow(1).font = { bold: true };
   ws.addRow(["Operaio specializzato", "ora", 32.5, "Manodopera", "", "3° livello", ""]);

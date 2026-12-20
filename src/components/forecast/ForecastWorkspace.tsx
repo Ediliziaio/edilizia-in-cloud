@@ -1,3 +1,4 @@
+import { LiquidityWindows } from "./LiquidityWindows";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -357,6 +358,7 @@ export function ForecastWorkspace({
     setParams(
       (prev) => {
         const next = new URLSearchParams();
+        if (prev.get("tab")==="previsioni") next.set("tab","previsioni");
         const tab = prev.get("scheda");
         if (tab) next.set("scheda", tab);
         return next;
@@ -1227,6 +1229,14 @@ export function ForecastWorkspace({
 
         {/* ── Panoramica ── */}
         <TabsContent value="panoramica" className="mt-4 space-y-4">
+          <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
+            partial={filtered || !!data.issues.length || !!projection.undated.length}
+            select={(days,delay)=>{
+              setPeriod(null);
+              setChartPeriod(null);
+              if (days) setGranularity("giorni");
+              setFilter(days ? {giorni:String(days)} : {scenario:delay ? String(delay) : null});
+            }} />
           {issues}
           <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5 xl:gap-3">
             {(

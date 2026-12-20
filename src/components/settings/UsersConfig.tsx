@@ -1,3 +1,4 @@
+import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -546,11 +547,7 @@ export function UsersConfig() {
       const shouldFetchRoles = rpcProfiles.length === 0;
       const [rolesResult, sessionsResult] = await Promise.all([
         shouldFetchRoles
-          ? readUsersOptionalRows<{ user_id: string; role: string }>(supabase
-            .from("user_roles")
-            .select("user_id, role")
-            .in("user_id", userIds)
-            .limit(5000), "Ruoli utenti", 15_000)
+          ? readUsersOptionalRows<{ user_id: string; role: string }>(ruoliPerProfili(userIds).then(data => ({ data, error: null as null })), "Ruoli utenti", 15_000)
           : Promise.resolve({ rows: [] as { user_id: string; role: string }[] }),
         readUsersOptionalRows<{ user_id: string; last_active_at: string | null }>(supabase
           .from("user_sessions")

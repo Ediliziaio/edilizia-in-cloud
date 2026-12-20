@@ -10,9 +10,12 @@
  * I numeri li calcola commessa_quadro_pagamenti() (vedi la migrazione
  * 20281031250000): le stesse regole di chi registra i pagamenti.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
+import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { Link } from 'react-router-dom';
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, Paperclip, Receipt, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
@@ -23,11 +26,26 @@ import {
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { IvaCommessa } from "./IvaCommessa";
 import { PurchasePaymentsDialog } from "./PurchasePaymentsDialog";
-import { RiquadroCommessa, TabellaCommessa } from "./TabellaCommessa";
+import { RiquadroCommessa, TabellaCommessa, inserisciDopo, type ColonnaTabella } from "./TabellaCommessa";
+import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato, useNomeConto, type PillolaFiltro } from "./VisteCosti";
+import { NuovoCostoDialog, useCostiCommessa, type CostoCommessa } from "./OrderCostiCommessa";
+import { SchedaCommessaDialog } from "@/components/sicurezza/SchedaCommessaDialog";
+import { usePermissions } from "@/hooks/usePermissions";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { SENZA_CONTO, contoDiUscita, riepilogoPerConto, uscitaNelConto, type ContoUscita } from "@/lib/orders/contoCostoUscita";
+import { useDettagliCosti } from "./dettagliCostiCommessa";
+
+// La fattura si apre qui sopra, in finestra: per correggere un conto non si lascia la commessa.
+const RiepilogoFatturaRicevuta = lazy(() => import("@/components/fatturazione/RiepilogoFatturaRicevuta").then((m) => ({ default: m.RiepilogoFatturaRicevuta })));
+function FatturaInFinestra({ fatturaId, onClose }: { fatturaId: string; onClose: () => void }) {
+  const { effectiveCompany } = useAuth();
+  return <Suspense fallback={null}><RiepilogoFatturaRicevuta fatturaId={fatturaId} companyId={effectiveCompany?.id} onClose={onClose} /></Suspense>;
+}
 
 // La funzione è nuova: non ancora nei tipi generati.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -126,129 +144,215 @@ export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, 
 }
 
 /** Fatture e costi → Tutte: ogni uscita della commessa, in una tabella con la stessa veste delle altre viste. */
-/**
- * La data della fattura dei costi (07/12/2026): il quadro dei pagamenti dà numero, importi e
- * scadenze ma non la data del documento. Per i costi si legge dal costo stesso o dalla fattura
- * ricevuta collegata; per ordini e subappalti non c'è una fattura sola.
- */
-function useDateFattureCosti(idCosti: string[]) {
+const ORDINE_STATO_USCITA: Record<string, number> = { scaduto: 0, da_pagare: 1, parziale: 2, fattura_da_arrivare: 3, da_maturare: 4, pagato: 5 };
+
+/** I contratti dei subappalti, per aprire la scheda SAL e pagamenti della ditta giusta in pop-up. */
+function useContrattiSubappalto(orderId: string, companyId: string | undefined) {
   return useQuery({
-    queryKey: ["order-supplier-payments", "date-fatture", idCosti.join(",")],
-    enabled: idCosti.length > 0,
+    queryKey: ["order-supplier-payments", "subappalti-contratti", companyId, orderId],
+    enabled: !!companyId && !!orderId,
     staleTime: 60_000,
-    queryFn: async () => {
-      const date = new Map<string, string>();
-      for (let i = 0; i < idCosti.length; i += 100) {
-        const blocco = idCosti.slice(i, i + 100);
-        const [costi, fatture] = await Promise.all([
-          supabase.from("company_costs").select("id, documento_data").in("id", blocco),
-          supabase.from("fatture_ricevute").select("company_cost_id, data_fattura").in("company_cost_id", blocco),
-        ]);
-        // Senza queste letture la colonna resta vuota: il resto della tabella non ne dipende.
-        for (const f of (fatture.data ?? []) as Array<{ company_cost_id: string | null; data_fattura: string | null }>) {
-          if (f.company_cost_id && f.data_fattura) date.set(f.company_cost_id, f.data_fattura.slice(0, 10));
-        }
-        for (const c of (costi.data ?? []) as Array<{ id: string; documento_data: string | null }>) {
-          if (c.documento_data && !c.documento_data.startsWith("9999")) date.set(c.id, c.documento_data.slice(0, 10));
-        }
-      }
-      return date;
+    queryFn: async (): Promise<Array<{ id: string; subappaltatore_id: string | null }>> => {
+      const { data, error } = await db.from("contratti_subappalto").select("id, subappaltatore_id").eq("company_id", companyId).eq("order_id", orderId);
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }
 
-const ORDINE_STATO_USCITA: Record<string, number> = { scaduto: 0, da_pagare: 1, parziale: 2, fattura_da_arrivare: 3, da_maturare: 4, pagato: 5 };
-
-export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi }: {
+export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModificare = false, colonneExtra }: {
   orderId: string;
-  /** Apre la vista dei subappalti (contratti e SAL passivi). */
+  /** Apre la vista dei subappalti (contratti e SAL passivi): solo se la scheda della ditta non si può aprire qui. */
   onApriSubappalti?: () => void;
   /** Porta ai mezzi del cantiere, dove si gestiscono noleggi e spese. */
   onApriMezzi?: () => void;
+  /** Può modificare i costi senza fattura: il clic sulla riga apre il modulo del costo. */
+  puoModificare?: boolean;
+  /** Colonne in più dopo «Conto di costo» (es. «Voce di cantiere»). */
+  colonneExtra?: ColonnaTabella<Uscita>[];
 }) {
   const t = useT();
+  const { effectiveCompany } = useAuth();
+  const permessi = usePermissions();
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, refetch } = useQuadroPagamenti(orderId);
   const [filtro, setFiltro] = useState<FiltroUscite>("aperte");
   const [costoAperto, setCostoAperto] = useState<string | null>(null);
   const [odaAperto, setOdaAperto] = useState<string | null>(null);
+  const [costoInModifica, setCostoInModifica] = useState<CostoCommessa | null>(null);
+  const [schedaDitta, setSchedaDitta] = useState<string | null>(null);
   const uscite = useMemo(() => data?.uscite ?? [], [data]);
   const totali = useMemo(() => totaliQuadro({ rate: [], uscite }), [uscite]);
   const categorie = useMemo(() => riepilogoCategorie(uscite), [uscite]);
-  const righe = useMemo(() => filtraUscite(uscite, filtro), [uscite, filtro]);
+  const [ricerca, setRicerca] = useState("");
+  const [fatturaAperta, setFatturaAperta] = useState<string | null>(null);
+  const [conto, setConto] = useState<string | null>(null);
+  const telefono = useIsMobile(640);
+  // Sotto i 1536 px (un portatile da 1280 o 1440) partono spente le colonne che non decidono: si riaccendono da «Colonne».
+  const stretto = useIsMobile(1536);
   const idCosti = useMemo(() => uscite.filter((u) => u.origine_tipo === "costo").map((u) => u.origine_id).sort(), [uscite]);
-  const dateFatture = useDateFattureCosti(idCosti);
-  const dataFattura = (u: Uscita) => (u.origine_tipo === "costo" ? dateFatture.data?.get(u.origine_id) ?? null : null);
+  const dettagli = useDettagliCosti(orderId, idCosti);
+  const costiCommessa = useCostiCommessa(orderId);
+  const contratti = useContrattiSubappalto(orderId, effectiveCompany?.id);
+  const conti = useMemo(() => Object.fromEntries(uscite.map((u) => [u.chiave,
+    contoDiUscita(u, dettagli.data?.conti.get(u.origine_id), dettagli.data?.fattureId.get(u.origine_id) ?? null)])) as Record<string, ContoUscita>,
+  [uscite, dettagli.data]);
+  const righeFiltro = useMemo(() => {
+    const termini = terminiRicercaRicevute(ricerca);
+    return filtraUscite(uscite, filtro).filter(u => corrispondeRicercaRicevute(termini,
+      [u.fatture, u.controparte, u.riferimento, u.descrizione]));
+  }, [uscite, filtro, ricerca]);
+  const perConto = useMemo(() => riepilogoPerConto(righeFiltro, conti), [righeFiltro, conti]);
+  // Un conto scelto che col nuovo filtro non c'è più non deve lasciare l'elenco vuoto.
+  const contoAttivo = conto && perConto.some((c) => c.conto === conto) ? conto : null;
+  const righe = useMemo(() => (contoAttivo ? righeFiltro.filter((u) => uscitaNelConto(conti[u.chiave], contoAttivo)) : righeFiltro), [righeFiltro, conti, contoAttivo]);
+  const costoNetto = (u: Uscita) => u.origine_tipo === "costo" ? dettagli.data?.netti.get(u.origine_id) : undefined;
+  const dataFattura = (u: Uscita) => (u.origine_tipo === "costo" ? dettagli.data?.date.get(u.origine_id) ?? null : null);
+  const nome = useNomeConto();
 
   if (isError) return <ErroreLettura onRiprova={() => void refetch()} />;
   if (isLoading || !data) return <Skeleton className="h-48 w-full" />;
 
   const scaduteUscite = uscite.filter((u) => u.stato === "scaduto").length;
+  const aperte = uscite.filter((u) => u.stato !== "pagato").length;
   const [noleggiPrima, noleggiDopo = ""] = t("I noleggi si collegano ai mezzi in {link}.").split("{link}");
-  const azione = (u: Uscita) => u.origine_tipo === "costo" ? () => setCostoAperto(u.origine_id)
-    : u.origine_tipo === "oda" ? () => setOdaAperto(u.origine_id)
-    : u.origine_tipo === "subappalto" ? onApriSubappalti : undefined;
+  const contoDi = (u: Uscita) => conti[u.chiave] ?? contoDiUscita(u);
+  /** Quello che da telefono sta su più righe sotto il nome, qui in una riga sola; intero al passaggio del mouse. */
+  const dettaglioUscita = (u: Uscita) => [
+    descrizioneSenzaControparte(u.descrizione, u.controparte),
+    u.riferimento,
+    u.ripartito ? t("quota {pct}%", { pct: u.quota_pct.toLocaleString(intlCampo()) }) : null,
+    u.origine_tipo === "subappalto" && u.contratto != null ? t("Contratto {contratto} · maturato {maturato}", { contratto: formatCurrency(u.contratto), maturato: formatCurrency(u.maturato_lordo ?? 0) }) : null,
+    u.origine_tipo === "subappalto" && u.contratto != null && u.contratto - (u.maturato_lordo ?? 0) > 0.01 ? t("ancora da maturare {importo}", { importo: formatCurrency(u.contratto - (u.maturato_lordo ?? 0)) }) : null,
+    u.ritenute ? t("ritenute {importo}", { importo: formatCurrency(u.ritenute) }) : null,
+    (u.origine_tipo === "subappalto" || u.origine_tipo === "ditta") && u.iva_pct != null ? (u.reverse_charge ? t("reverse charge") : t("IVA {pct}% inclusa", { pct: Number(u.iva_pct).toLocaleString(intlCampo()) })) : null,
+  ].filter(Boolean).join(" · ");
+  /** La scheda SAL e pagamenti della ditta, in pop-up: serve il contratto per sapere quale ditta. */
+  const schedaDi = (u: Uscita) => {
+    if (u.origine_tipo !== "subappalto" || !contratti.isSuccess || !permessi.canViewSubappaltatori) return null;
+    const c = contratti.data.find((x) => x.id === u.origine_id);
+    const ditta = c ? c.subappaltatore_id : u.origine_id;
+    return ditta ? `/azienda/subappaltatori/${ditta}?tab=contabilita${c ? `&contratto=${c.id}` : ""}` : null;
+  };
+  /** Il pulsante in fondo alla riga: registra un pagamento, o apre i SAL. */
+  const azione = (u: Uscita) => {
+    if (u.origine_tipo === "costo") return () => setCostoAperto(u.origine_id);
+    if (u.origine_tipo === "oda") return () => setOdaAperto(u.origine_id);
+    if (u.origine_tipo === "subappalto") { const s = schedaDi(u); return s ? () => setSchedaDitta(s) : onApriSubappalti; }
+    return undefined;
+  };
+  /**
+   * Il clic sulla riga apre la voce, sempre in pop-up (18/12/2026): la fattura col suo riepilogo,
+   * il costo senza fattura nel suo modulo (se si può ancora modificare), l'ordine e il subappalto
+   * nei loro registri. Il pulsante in fondo resta per registrare il pagamento.
+   */
+  const apriRiga = (u: Uscita) => {
+    if (u.origine_tipo === "costo") {
+      const fattura = dettagli.data?.fattureId.get(u.origine_id);
+      if (fattura) { setFatturaAperta(fattura); return; }
+      const costo = costiCommessa.data?.costi.find((c) => c.id === u.origine_id);
+      if (puoModificare && costo && !costo.is_paid && costo.documento !== "fattura") { setCostoInModifica(costo); return; }
+    }
+    azione(u)?.();
+  };
+  const pillole: PillolaFiltro[] = [
+    { chiave: "aperte", etichetta: t("Da pagare"), valore: aperte, sempre: true },
+    { chiave: "scadute", etichetta: t("Scaduti"), valore: scaduteUscite, avviso: true },
+    ...categorie.map((c) => ({ chiave: c.value, etichetta: t(c.label), valore: c.residuo > 0 ? formatCurrency(c.residuo) : c.voci })),
+    { chiave: "tutte", etichetta: t("Tutti ({n})", { n: uscite.length }), sempre: true },
+  ];
+  const colonne: ColonnaTabella<Uscita>[] = [
+    { titolo: t("Data fattura"), chiave: "data_fattura", valore: dataFattura, cella: (u) => <span className="whitespace-nowrap">{dataFattura(u) ? dataIt(dataFattura(u)!) : "—"}</span> },
+    // Telefono: una scheda per uscita. Computer: una riga sola, una colonna per informazione.
+    telefono
+      ? { titolo: t("A chi"), chiave: "a_chi", principale: true, valore: (u) => u.controparte, cella: (u) => <CellaUscita u={u} netto={costoNetto(u)} /> }
+      : { titolo: t("Fornitore"), chiave: "a_chi", principale: true, valore: (u) => u.controparte,
+          cella: (u) => <Troncato testo={u.controparte ?? t("Senza fornitore")} className="max-w-[10rem] font-medium 2xl:max-w-[16rem]" /> },
+    { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, valore: (u) => nome(contoDi(u).parti[0].conto), cella: (u) => <ChipConto conto={contoDi(u)} onApriFattura={setFatturaAperta} /> },
+    { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, cella: (u) => <VoceCantiereDelConto conto={contoDi(u)} /> },
+    { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (u) => u.descrizione,
+      cella: (u) => <Troncato testo={dettaglioUscita(u)} className="max-w-[10rem] text-xs text-muted-foreground 2xl:max-w-[20rem]" /> },
+    { titolo: t("Documento"), chiave: "documento", valore: (u) => u.fatture, cella: (u) => telefono
+      ? <span className="text-xs">{documentoUscita(u)}{u.ha_ricevuta && !u.senza_fattura && <span className="block text-muted-foreground"><Paperclip className="mr-1 inline h-3 w-3" aria-hidden="true" />{t("Ricevuta allegata")}</span>}</span>
+      : <span className="commessa-troncato max-w-[8.5rem] text-xs 2xl:max-w-[13rem]" title={documentoUscita(u)}>{u.ha_ricevuta && !u.senza_fattura && <Paperclip className="mr-1 inline h-3 w-3" aria-label={t("Ricevuta allegata")} />}{documentoUscita(u)}</span> },
+    { titolo: t("Costo netto"), chiave: "costo_netto", destra: true, soloComputer: true, valore: (u) => costoNetto(u) ?? null,
+      cella: (u) => <span className="whitespace-nowrap">{costoNetto(u) != null ? formatCurrency(costoNetto(u)!) : "—"}</span> },
+    { titolo: t("Importo totale"), chiave: "importo", destra: true, valore: (u) => u.importo, cella: (u) => <span className="whitespace-nowrap">{formatCurrency(u.importo)}</span> },
+    { titolo: t("Pagato"), chiave: "pagato", destra: true, soloComputer: true, spenta: stretto, valore: (u) => u.pagato, cella: (u) => <span className="whitespace-nowrap">{u.pagato > 0 ? formatCurrency(u.pagato) : "—"}</span> },
+    { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (u) => (u.stato === "fattura_da_arrivare" ? null : u.residuo), cella: (u) => <span className="whitespace-nowrap font-medium">{u.stato === "fattura_da_arrivare" ? "—" : formatCurrency(u.residuo)}</span> },
+    { titolo: t("Scadenza"), chiave: "scadenza", valore: (u) => (u.stato === "pagato" ? u.pagato_il : u.scadenza), cella: (u) => <CellaScadenza u={u} oggi={data.oggi} /> },
+    { titolo: t("Stato"), chiave: "stato", soloComputer: true, spenta: stretto, valore: (u) => ORDINE_STATO_USCITA[u.stato] ?? 9, cella: (u) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATO_USCITA[u.stato].classe}`}>{t(STATO_USCITA[u.stato].label)}</span> },
+    { titolo: t("Categoria"), chiave: "categoria", soloComputer: true, spenta: true, valore: (u) => u.categoria,
+      cella: (u) => { const l = CATEGORIE.find((c) => c.value === u.categoria)?.label; return l ? t(l) : u.categoria; } },
+    { titolo: t("Pagato il"), chiave: "pagato_il", soloComputer: true, spenta: true, valore: (u) => u.pagato_il,
+      cella: (u) => <span className="whitespace-nowrap">{u.pagato_il ? dataIt(u.pagato_il) : "—"}</span> },
+    { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (u) => { const fai = azione(u); return fai ? (
+      <Button size="sm" variant="outline" className="commessa-azione h-7 whitespace-nowrap px-2 text-xs" onClick={fai}
+        aria-label={u.origine_tipo !== "subappalto" && u.stato !== "pagato" ? t("Registra pagamento") : undefined}
+        title={u.origine_tipo !== "subappalto" && u.stato !== "pagato" ? t("Registra pagamento") : undefined}>
+        {u.origine_tipo === "subappalto" ? t("Apri SAL") : u.stato === "pagato" ? t("Pagamenti") : telefono ? t("Registra pagamento") : t("Registra")}</Button>
+    ) : null; } },
+  ];
 
   return (
     <>
       {costoAperto && <ExpensePaymentDialog key={costoAperto} costId={costoAperto} onClose={() => setCostoAperto(null)} />}
       {odaAperto && <PurchasePaymentsDialog orderId={odaAperto} onClose={() => setOdaAperto(null)} />}
+      {fatturaAperta && <FatturaInFinestra fatturaId={fatturaAperta} onClose={() => { setFatturaAperta(null); void dettagli.refetch(); void refetch(); }} />}
+      {schedaDitta && effectiveCompany?.id && (
+        <SchedaCommessaDialog key={schedaDitta} destinazione={{ to: schedaDitta }} companyId={effectiveCompany.id} orderId={orderId}
+          onClose={() => { setSchedaDitta(null); void queryClient.invalidateQueries({ queryKey: ["order-supplier-payments"] }); }} />
+      )}
+      {costoInModifica && effectiveCompany?.id && (
+        <NuovoCostoDialog orderId={orderId} companyId={effectiveCompany.id} fasi={costiCommessa.data?.fasi ?? []} costo={costoInModifica}
+          onClose={() => setCostoInModifica(null)}
+          onSalvato={() => { refreshFinancialQueries(queryClient); void refetch(); }} />
+      )}
       <RiquadroCommessa
         icona={<Receipt className="h-5 w-5 text-primary" aria-hidden="true" />}
         descrizione={t("Importi pagati e residui, con scadenze e movimenti riconciliati.")}
         titolo={t("Pagamenti della commessa")} conteggio={uscite.length}
         riassunto={scaduteUscite > 0 ? <span className="font-medium text-red-700">{t("{n} scaduti", { n: scaduteUscite })}</span> : undefined}
-        numeri={<>
-          <dl className="commessa-totali grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 sm:max-w-xl">
-            <NumeroUscite titolo={t("Pagato")} valore={totali.pagato} />
-            <NumeroUscite titolo={t("Da pagare")} valore={totali.daPagare} evidenza={totali.pagamentoScaduto > 0 ? "rosso" : totali.daPagare > 0 ? "ambra" : undefined}
-              nota={[totali.pagamentoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.pagamentoScaduto) }) : null,
-                totali.impegnato > 0 ? t("+ {importo} ordinati senza fattura", { importo: formatCurrency(totali.impegnato) }) : null].filter(Boolean).join(" · ") || undefined} />
-          </dl>
-          {uscite.length > 0 && (
-            // Telefono: una riga che scorre di lato, non tre righe di bottoni.
-            <div className="commessa-payment-filters flex flex-wrap gap-1.5 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none]" role="group" aria-label={t("Filtra i pagamenti")}>
-              <Filtro attivo={filtro === "aperte"} onClick={() => setFiltro("aperte")}>{t("Da pagare")}</Filtro>
-              {scaduteUscite > 0 && <Filtro attivo={filtro === "scadute"} onClick={() => setFiltro("scadute")}>{t("Scaduti ({n})", { n: scaduteUscite })}</Filtro>}
-              {categorie.map((c) => (
-                <Filtro key={c.value} attivo={filtro === c.value} onClick={() => setFiltro(c.value)}>
-                  {t(c.label)} · {c.residuo > 0 ? formatCurrency(c.residuo) : c.voci}
-                </Filtro>
-              ))}
-              <Filtro attivo={filtro === "tutte"} onClick={() => setFiltro("tutte")}>{t("Tutti ({n})", { n: uscite.length })}</Filtro>
-            </div>
-          )}
-        </>}
+        numeri={<NumeriCosti etichetta={t("Totali dei pagamenti")} voci={[
+          { titolo: t("Pagato"), valore: totali.pagato },
+          { titolo: t("Da pagare"), valore: totali.daPagare, tono: totali.daPagare > 0 ? "ambra" : undefined },
+          { titolo: t("Scaduto"), valore: totali.pagamentoScaduto, tono: totali.pagamentoScaduto > 0 ? "rosso" : undefined },
+          { titolo: t("Ordinato senza fattura"), valore: totali.impegnato },
+        ]} />}
       >
-        <div className="space-y-3">
+        <div className="space-y-2">
           {uscite.length === 0 ? (
             <div className="commessa-empty space-y-1 text-sm text-muted-foreground">
               <p>{t("Niente da pagare qui: nessuna fattura di fornitore, ordine d’acquisto, subappalto o ditta su questa commessa.")}</p>
               <p className="text-xs">{t("I costi interni — manodopera, mezzi, rimborsi — non sono pagamenti a terzi: si vedono in Economia → Margini e costi.")}</p>
             </div>
-          ) : righe.length === 0 ? (
-            <p className="commessa-empty commessa-empty-success rounded-md bg-green-50 p-3 text-sm text-green-800">{t("Niente da pagare qui: tutto saldato.")}</p>
           ) : (
             <TabellaCommessa nome="pagamenti" ordinamentoIniziale={{ chiave: "data_fattura", crescente: false }} etichetta={t("Pagamenti della commessa")} righe={righe} chiave={(u) => u.chiave}
-              /* Clic sulla riga: apre quello che apre il pulsante in fondo (26/11/2026).
-                 Chi guarda l'elenco vuole vedere il costo o l'ordine, e doveva arrivare
-                 fino in fondo alla riga per riuscirci. */
-              onRiga={(u) => azione(u)?.()} colonne={[
-              { titolo: t("Data fattura"), chiave: "data_fattura", valore: dataFattura, cella: (u) => <span className="whitespace-nowrap">{dataFattura(u) ? dataIt(dataFattura(u)!) : "—"}</span> },
-              { titolo: t("A chi"), chiave: "a_chi", principale: true, valore: (u) => u.controparte, cella: (u) => <CellaUscita u={u} /> },
-              { titolo: t("Documento"), chiave: "documento", soloComputer: true, valore: (u) => u.fatture, cella: (u) => <span className="text-xs">{documentoUscita(u)}{u.ha_ricevuta && !u.senza_fattura && <span className="block text-muted-foreground"><Paperclip className="mr-1 inline h-3 w-3" aria-hidden="true" />{t("Ricevuta allegata")}</span>}</span> },
-              { titolo: t("Scadenza"), chiave: "scadenza", valore: (u) => (u.stato === "pagato" ? u.pagato_il : u.scadenza), cella: (u) => <CellaScadenza u={u} oggi={data.oggi} /> },
-              { titolo: t("Importo"), chiave: "importo", destra: true, soloComputer: true, valore: (u) => u.importo, cella: (u) => formatCurrency(u.importo) },
-              { titolo: t("Pagato"), chiave: "pagato", destra: true, soloComputer: true, valore: (u) => u.pagato, cella: (u) => (u.pagato > 0 ? formatCurrency(u.pagato) : "—") },
-              { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (u) => (u.stato === "fattura_da_arrivare" ? null : u.residuo), cella: (u) => <span className="font-medium">{u.stato === "fattura_da_arrivare" ? "—" : formatCurrency(u.residuo)}</span> },
-              { titolo: t("Stato"), chiave: "stato", soloComputer: true, valore: (u) => ORDINE_STATO_USCITA[u.stato] ?? 9, cella: (u) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATO_USCITA[u.stato].classe}`}>{t(STATO_USCITA[u.stato].label)}</span> },
-              { titolo: t("Categoria"), chiave: "categoria", soloComputer: true, spenta: true, valore: (u) => u.categoria,
-                cella: (u) => { const l = CATEGORIE.find((c) => c.value === u.categoria)?.label; return l ? t(l) : u.categoria; } },
-              { titolo: t("Pagato il"), chiave: "pagato_il", soloComputer: true, spenta: true, valore: (u) => u.pagato_il,
-                cella: (u) => <span className="whitespace-nowrap">{u.pagato_il ? dataIt(u.pagato_il) : "—"}</span> },
-              { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (u) => { const fai = azione(u); return fai ? (
-                <Button size="sm" variant="outline" onClick={fai}>{u.origine_tipo === "subappalto" ? t("Apri SAL") : u.stato === "pagato" ? t("Pagamenti") : t("Registra pagamento")}</Button>
-              ) : null; } },
-            ]} />
+              barra={<>
+                <FiltriPillola etichetta={t("Filtra i pagamenti")} attivo={filtro} voci={pillole}
+                  onScegli={(c) => setFiltro((c ?? "aperte") as FiltroUscite)} />
+                <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />
+              </>}
+              vuoto={!righe.length && ricerca.trim() ? (
+                <div role="status" className="commessa-empty text-sm text-muted-foreground">
+                  {t("Nessun risultato")}
+                  {filtro !== "tutte" && <Button variant="link" className="h-auto py-0" onClick={() => setFiltro("tutte")}>{t("Tutti ({n})", { n: uscite.length })}</Button>}
+                </div>
+              ) : <p className="commessa-empty commessa-empty-success rounded-md bg-green-50 p-3 text-sm text-green-800">{t("Niente da pagare qui: tutto saldato.")}</p>}
+              /* Clic sulla riga: apre la voce in pop-up (la fattura, il costo, l'ordine, i SAL). */
+              onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />
+          )}
+          {/* La divisione per conto di costo delle uscite mostrate: un tocco e resta solo quel conto. */}
+          {perConto.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-muted-foreground max-sm:hidden" role="group" aria-label={t("Filtra per conto di costo")}>
+              <span className="mr-1 font-medium text-foreground">{t("Per conto di costo")}</span>
+              {perConto.map((c) => (
+                <button key={c.conto} type="button" aria-pressed={contoAttivo === c.conto} onClick={() => setConto(contoAttivo === c.conto ? null : c.conto)}
+                  className={`rounded px-1.5 py-0.5 hover:bg-slate-100 ${contoAttivo === c.conto ? "bg-slate-200 text-foreground" : ""} ${c.conto === SENZA_CONTO ? "text-amber-800" : ""}`}>
+                  {nome(c.conto)} <span className="tabular-nums text-foreground">{formatCurrency(c.importo)}</span>
+                </button>
+              ))}
+            </div>
           )}
           {data.mezzi_stimati?.costo ? (
             <p className="text-xs text-muted-foreground">
@@ -256,22 +360,12 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi }: {
             </p>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            {t("Importi IVA inclusa, tranne i subappalti in reverse charge: lì alla ditta va l'imponibile.")}
+            <strong>{t("Pagamenti")}</strong> · {t("Importi IVA inclusa, tranne i subappalti in reverse charge: lì alla ditta va l'imponibile.")}
             {onApriMezzi && <>{" "}{noleggiPrima}<button type="button" className="font-medium text-primary underline underline-offset-2" onClick={onApriMezzi}>{t("Cantiere → Lavorazioni")}</button>{noleggiDopo}</>}
           </p>
         </div>
       </RiquadroCommessa>
     </>
-  );
-}
-
-function NumeroUscite({ titolo, valore, nota, evidenza }: { titolo: string; valore: number; nota?: string; evidenza?: "rosso" | "ambra" }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{titolo}</dt>
-      <dd className={`mt-1 text-sm font-semibold tabular-nums ${evidenza === "rosso" ? "text-red-700" : evidenza === "ambra" ? "text-amber-700" : ""}`}>{formatCurrency(valore)}</dd>
-      {nota && <dd className="text-xs text-muted-foreground">{nota}</dd>}
-    </div>
   );
 }
 
@@ -284,7 +378,7 @@ export function descrizioneSenzaControparte(descrizione: string | null | undefin
   return d.replace(coda, "").trim() || d;
 }
 
-function CellaUscita({ u }: { u: Uscita }) {
+function CellaUscita({ u, netto }: { u: Uscita; netto?: number }) {
   const t = useT();
   const etichettaCategoria = CATEGORIE.find((c) => c.value === u.categoria)?.label;
   const categoria = etichettaCategoria ? t(etichettaCategoria) : u.categoria;
@@ -298,6 +392,7 @@ function CellaUscita({ u }: { u: Uscita }) {
       <p className="text-xs text-muted-foreground">
         {categoria}{u.riferimento ? ` · ${u.riferimento}` : ""}{u.ripartito ? ` · ${t("quota {pct}%", { pct: u.quota_pct.toLocaleString(intlCampo()) })}` : ""}
       </p>
+      {netto != null && <p className="text-xs">{t("Costo netto")} · {formatCurrency(netto)}</p>}
       {u.origine_tipo === "subappalto" && u.contratto != null && (
         <p className="text-xs text-muted-foreground">
           {t("Contratto {contratto} · maturato {maturato}", { contratto: formatCurrency(u.contratto), maturato: formatCurrency(u.maturato_lordo ?? 0) })}
@@ -323,11 +418,15 @@ function CellaScadenza({ u, oggi }: { u: Uscita; oggi: string }) {
   const scaduta = u.stato === "scaduto";
   const giorni = oggi ? Math.round((Date.parse(u.scadenza) - Date.parse(oggi)) / 86_400_000) : null;
   return (
-    <span className={`block text-xs ${scaduta ? "font-medium text-red-700" : "text-muted-foreground"}`}>
+    <span className={`block text-xs sm:whitespace-nowrap ${scaduta ? "font-medium text-red-700" : "text-muted-foreground"}`}>
       {scaduta && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden="true" />}
       {/* Subappalto: la data è quando il SAL è maturato; i termini di pagamento stanno nel contratto. */}
       {u.origine_tipo === "oda" ? t("Consegna prevista") : u.origine_tipo === "subappalto" ? t("SAL da pagare dal") : ""} <span className="whitespace-nowrap">{dataIt(u.scadenza)}</span>
-      {giorni != null && u.origine_tipo !== "oda" && u.origine_tipo !== "subappalto" ? <span className="block whitespace-nowrap">{giorni < 0 ? t("scaduta da {n} giorni", { n: -giorni }) : giorni === 0 ? t("oggi") : t("tra {n} giorni", { n: giorni })}</span> : null}
+      {giorni != null && u.origine_tipo !== "oda" && u.origine_tipo !== "subappalto" ? <>
+        {/* Computer: i giorni in breve sulla stessa riga; la frase intera resta per telefono e lettori di schermo. */}
+        <span className="block whitespace-nowrap sm:sr-only">{giorni < 0 ? t("scaduta da {n} giorni", { n: -giorni }) : giorni === 0 ? t("oggi") : t("tra {n} giorni", { n: giorni })}</span>
+        <span className="ml-1 whitespace-nowrap max-sm:hidden" aria-hidden="true">· {giorni < 0 ? `−${-giorni} gg` : giorni === 0 ? t("oggi") : `+${giorni} gg`}</span>
+      </> : null}
     </span>
   );
 }
@@ -386,14 +485,5 @@ function Kpi({ icona, titolo, valore, nota, tono }: { icona: ReactNode; titolo: 
       <p className={`mt-1 text-lg font-semibold tabular-nums ${colore}`}>{formatCurrency(valore)}</p>
       {nota && <p className={`text-xs ${tono === "rosso" ? "text-red-700" : "text-muted-foreground"}`}>{nota}</p>}
     </div>
-  );
-}
-
-function Filtro({ attivo, onClick, children }: { attivo: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={attivo}
-      className={`min-h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-medium ${attivo ? "border-primary bg-primary text-primary-foreground" : "bg-white text-slate-700 hover:bg-muted"}`}>
-      {children}
-    </button>
   );
 }

@@ -52,7 +52,14 @@ vi.mock("@/integrations/supabase/client", () => {
     b.then = (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => quando().then(risposta).then(ok, ko);
     return b;
   };
-  return { supabase: { from: (t: string) => costruttore(t), functions: { invoke: finto.invoke } } };
+  return { supabase: { from: (t: string) => costruttore(t), functions: {
+    // Il controllo di stato WhatsApp in lettura avviene anche senza conferma.
+    // Ogni altra chiamata resta sorvegliata da finto.invoke.
+    invoke: (name: string, options?: { body?: { action?: string } }) =>
+      name === "company-openwa" && options?.body?.action === "status"
+        ? Promise.resolve({ data: { connected: false }, error: null })
+        : finto.invoke(name, options),
+  } } };
 });
 
 import { toast } from "sonner";
@@ -98,6 +105,7 @@ async function confermaCommessa() {
   await waitFor(() => expect(conferma).toBeEnabled());
   expect(finto.invoke).not.toHaveBeenCalled();
   fireEvent.click(conferma);
+  await waitFor(() => expect(finto.invoke).toHaveBeenCalledTimes(1));
 }
 
 describe("dettaglio preventivo accettato: una commessa sola", () => {

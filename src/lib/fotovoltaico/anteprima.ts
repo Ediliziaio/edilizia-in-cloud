@@ -81,7 +81,7 @@ export interface DatiAnteprimaFv extends ConfigurazioneComponentiFv {
   sconto_tipo: "pct" | "importo";
   sconto_valore: number | null;
   manodopera_righe: Array<{ descrizione: string; ore: number; tariffa_oraria_netta: number; tariffa_oraria_vendita: number }>;
-  servizi_righe: Array<{ descrizione: string; quantita: number; prezzo_netto: number; prezzo_vendita: number }>;
+  servizi_righe: Array<{ note_operative?:string|null; descrizione: string; quantita: number; prezzo_netto: number; prezzo_vendita: number }>;
 }
 
 export interface OpzioniAnteprimaFv {
@@ -161,8 +161,7 @@ function detrazioneDelCalcolo(scenario: Record<string, unknown>): DetrazioneAnte
   };
 }
 
-export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaFv): AnteprimaPreventivo {
-  const oggi = opzioni.oggi ?? new Date();
+export function economiaOffertaFv(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaFv) {
   const ivaAliquota = aliquotaIvaFv(d.iva_aliquota);
 
   const componenti = righeComponentiFv(d, opzioni.listino);
@@ -188,6 +187,13 @@ export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAntepr
     margineMinPct: regole.margineMinPct,
     ivaAliquota,
   });
+
+  return { ivaAliquota, componenti, manodopera, servizi, haQualcosaDaSommare, prezzo };
+}
+
+export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaFv): AnteprimaPreventivo {
+  const oggi = opzioni.oggi ?? new Date();
+  const { ivaAliquota, componenti, manodopera, servizi, haQualcosaDaSommare, prezzo } = economiaOffertaFv(d, opzioni);
 
   // ── righe ──
   const impianto = componenti.filter((r) => !(r.categoria === "altro" && r.unita_misura !== "kit"));
@@ -217,7 +223,7 @@ export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAntepr
         titolo: x.descrizione?.trim() || "Servizio",
         dettaglio: null,
         quantita: num(x.quantita),
-        unita: null,
+        unita: x.note_operative?.startsWith("Unità di misura: ") ? x.note_operative.split(": ")[1] : null,
         prezzoUnitario: num(x.prezzo_vendita),
         totale: num(x.quantita) * num(x.prezzo_vendita),
         costo: costoDellaRiga(num(x.quantita), num(x.prezzo_netto)),

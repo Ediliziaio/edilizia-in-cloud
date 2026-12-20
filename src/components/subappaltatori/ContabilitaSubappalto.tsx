@@ -14,7 +14,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { TabellaCommessa } from "@/components/orders/TabellaCommessa";
 import { euroSub } from "@/lib/subappaltatori/lavoriMisure";
 import type {
   SALSubappaltatore,
@@ -76,7 +75,7 @@ function Numero({ titolo, valore, nota, evidenza }: { titolo: string; valore: nu
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{titolo}{nota && <span className="sr-only"> ({nota})</span>}</dt>
-      <dd className={`mt-1 text-sm font-semibold tabular-nums ${evidenza && valore > 0.005 ? "text-amber-700" : ""}`}>{euroSub(valore)}</dd>
+      <dd className={`mt-1 break-words text-sm font-semibold tabular-nums ${evidenza && valore > 0.005 ? "text-amber-700" : ""}`}>{euroSub(valore)}</dd>
     </div>
   );
 }
@@ -183,12 +182,28 @@ export function SALContabilita({
     );
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-4">
-        <Numero titolo={t("Lordo SAL")} valore={somma(validi, "importo_lordo")} nota={t("Esclusi i contestati")} />
-        <Numero titolo={t("Ritenute")} valore={somma(validi, "ritenuta_importo")} />
-        <Numero titolo={t("Pagato")} valore={validi.reduce((sum, s) => sum + pagatoSal(s), 0)} />
-        <Numero titolo={t("Da pagare")} valore={validi.reduce((sum, s) => sum + residuoSal(s), 0)} evidenza />
-      </dl>
+      <div className="rounded-xl border bg-card p-4">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Numero titolo={t("Lordo SAL")} valore={somma(validi,"importo_lordo")} />
+          <Numero titolo={t("Ritenute")} valore={somma(validi,"ritenuta_importo")} />
+          <Numero titolo={t("Pagato")} valore={validi.reduce((sum,s)=>sum+pagatoSal(s),0)} />
+          <Numero titolo={t("Da pagare")} valore={validi.reduce((sum,s)=>sum+residuoSal(s),0)} evidenza />
+        </dl>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3 text-xs text-muted-foreground">
+          <span>{t("Totali del contratto")}</span>
+          {Object.entries(statiSAL).map(([v,label])=>{
+            const n=sal.filter(x=>x.stato===v).length;
+            if(!n)return null;
+            return <button type="button" key={v} aria-pressed={stato===v}
+              className="rounded-md border px-2.5 py-1.5 font-medium text-foreground hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              onClick={()=>{setStato(stato===v?"tutti":v);setRicerca("")}}>
+              {t(label)} · {n}
+            </button>
+          })}
+          {sal.length!==validi.length&&<span>{t("I SAL contestati sono esclusi dai totali.")}</span>}
+          {stato!=="tutti"&&<Button size="sm" variant="link" onClick={()=>setStato("tutti")}>{t("Tutti gli stati")}</Button>}
+        </div>
+      </div>
       {/* Con uno o due SAL cercare non serve: si leggono a colpo d'occhio. */}
       {sal.length > 2 && <>
         <Filtri
@@ -208,35 +223,38 @@ export function SALContabilita({
           }}
         />
       ) : (
-        <TabellaCommessa etichetta={t("SAL del contratto")} righe={filtrati} chiave={(s) => s.id} colonne={[
-          { titolo: "SAL", principale: true, cella: (s) => (
-            <button
-              type="button"
-              aria-label={t("Apri SAL {numero_sal}", { numero_sal: String(s.numero_sal ?? "") })}
-              className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-2 hover:underline"
-              onClick={(event) => {
-                apertura.current = event.currentTarget;
-                setSelezionato(s.id);
-              }}
-            >
-              {t("SAL #{numero_sal}", { numero_sal: String(s.numero_sal ?? "") })}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          ) },
-          { titolo: t("Data"), cella: (s) => <span className="whitespace-nowrap">{data(s.data_emissione)}</span> },
-          { titolo: t("Lordo"), destra: true, cella: (s) => euroSub(Number(s.importo_lordo)) },
-          { titolo: t("Ritenuta"), destra: true, cella: (s) => <>{euroSub(Number(s.ritenuta_importo))}<span className="block text-xs text-muted-foreground">{s.ritenuta_pct}%</span></> },
-          { titolo: t("Netto"), destra: true, cella: (s) => <span className="font-medium">{euroSub(Number(s.importo_netto))}</span> },
-          { titolo: t("Pagato"), destra: true, cella: (s) => euroSub(pagatoSal(s)) },
-          { titolo: t("Da pagare"), destra: true, cella: (s) => s.stato === "contestato" ? "—" : <span className="font-medium">{euroSub(residuoSal(s))}</span> },
-          { titolo: t("Stato"), cella: (s) => <Stato stato={s.stato}>{t(statiSAL[s.stato])}</Stato> },
-          { titolo: t("Azioni"), destra: true, cella: (s) => (
-            <div className="flex flex-wrap justify-end gap-1">
-              <Button size="sm" variant="ghost" aria-label={t("Verbale del SAL {numero_sal}", { numero_sal: String(s.numero_sal ?? "") })} onClick={() => onVerbale(s)}><FileText className="h-4 w-4" /></Button>
-              {canWrite && s.stato === "ricevuto" && <Button size="sm" variant="outline" disabled={approvazioneInCorso} onClick={() => onApprova(s)}>{t("Approva")}</Button>}
-              {canWrite && s.stato === "verificato" && <Button size="sm" variant="outline" onClick={() => onPagamento(s)}>{t("Paga")}</Button>}
-            </div>
-          ) },
-        ]} />
+        <ul aria-label={t("SAL del contratto")} className="space-y-3">
+          {filtrati.map(s=>{
+            const residuo=residuoSal(s),pagato=pagatoSal(s);
+            const parziale=s.stato==="verificato"&&pagato>0&&residuo>0;
+            return <li key={s.id} className="min-w-0 overflow-hidden rounded-xl border bg-card">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <button type="button" aria-label={t("Apri SAL {numero_sal}",{numero_sal:String(s.numero_sal)})} className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    onClick={event=>{apertura.current=event.currentTarget;setSelezionato(s.id)}}>
+                    {t("SAL #{numero_sal}",{numero_sal:String(s.numero_sal)})}<ArrowUpRight className="size-4" aria-hidden="true"/>
+                  </button>
+                  <span className="text-sm text-muted-foreground">{data(s.data_emissione)}</span>
+                  <Stato stato={s.stato}>{parziale?t("Pagamento parziale"):t(statiSAL[s.stato])}</Stato>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" aria-label={t("Verbale del SAL {numero_sal}",{numero_sal:String(s.numero_sal)})} onClick={()=>onVerbale(s)}><FileText className="mr-1.5 size-4"/>{t("Verbale")}</Button>
+                  {canWrite&&s.stato==="verificato"&&residuo>0&&<Button size="sm" onClick={()=>onPagamento(s)}>{t("Registra versamento")}</Button>}
+                  <Button size="sm" variant={canWrite&&s.stato==="ricevuto"?"default":"outline"} onClick={e=>{apertura.current=e.currentTarget;setSelezionato(s.id)}}>{canWrite&&s.stato==="ricevuto"?t("Verifica SAL"):t("Dettagli")}</Button>
+                </div>
+              </div>
+              <dl className="grid grid-cols-2 gap-3 border-t bg-muted/25 px-4 py-3 md:grid-cols-5">
+                <Numero titolo={t("Lordo")} valore={Number(s.importo_lordo)}/>
+                <Numero titolo={t("Ritenuta")+" ("+s.ritenuta_pct+"%)"} valore={Number(s.ritenuta_importo)}/>
+                <Numero titolo={t("Netto")} valore={Number(s.importo_netto)}/>
+                <Numero titolo={t("Pagato")} valore={pagato}/>
+                {s.stato==="contestato"?<div><dt className="text-xs text-muted-foreground">{t("Da pagare")}</dt><dd>—</dd></div>:<Numero titolo={t("Da pagare")} valore={residuo} evidenza/>}
+              </dl>
+              {s.stato==="ricevuto"&&<p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("In attesa di verifica. Il pagamento si registra dopo l’approvazione.")}</p>}
+              {s.stato==="contestato"&&s.note&&<p className="line-clamp-2 break-words border-t px-4 py-2 text-sm">{s.note}</p>}
+            </li>
+          })}
+        </ul>
       )}
       <Dialog
         open={!!corrente}
@@ -251,7 +269,7 @@ export function SALContabilita({
           }}
           className="flex max-h-[90dvh] max-w-2xl flex-col gap-0 overflow-hidden p-0"
         >
-          <DialogHeader className="border-b p-5 pr-12">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("SAL #{numero_sal}", { numero_sal: String(corrente?.numero_sal ?? "") })}</DialogTitle>
             <DialogDescription>
               {contratto} · {corrente && data(corrente.data_emissione)}
@@ -259,8 +277,12 @@ export function SALContabilita({
           </DialogHeader>
           {corrente && (
             <>
-              <div className="space-y-5 overflow-y-auto p-5">
-                <Stato stato={corrente.stato}>{t(statiSAL[corrente.stato])}</Stato>
+              <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Stato stato={corrente.stato}>{t(statiSAL[corrente.stato])}</Stato>
+                  {corrente.stato!=="contestato"&&<strong className="text-sm tabular-nums">{t("Da pagare")} · {euroSub(residuoSal(corrente))}</strong>}
+                </div>
+                {corrente.stato==="ricevuto"&&<p className="text-sm">{t("Controlla importi, note e verbale. Puoi approvare il SAL oppure contestarlo indicando il motivo.")}</p>}
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Importo
                     titolo={t("Lordo")}
@@ -336,7 +358,7 @@ export function SALContabilita({
                       </Button>
                     </>
                   )}
-                  {canWrite && corrente.stato === "verificato" && (
+                  {canWrite && corrente.stato === "verificato" && residuoSal(corrente)>0 && (
                     <Button onClick={() => onPagamento(corrente)}>
                       {t("Registra pagamento")}
                     </Button>
@@ -492,7 +514,7 @@ export function RitenuteContabilita({
           }}
           className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0"
         >
-          <DialogHeader className="border-b p-5 pr-12">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Ritenuta di garanzia")}</DialogTitle>
             <DialogDescription>
               {contratto}

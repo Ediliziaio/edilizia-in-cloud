@@ -195,6 +195,7 @@ export interface RiepilogoIVA {
 }
 
 export interface ScadenzaPagamento {
+  anticipo_xml?: boolean;
   numero_rata: number;
   data_scadenza: string;
   importo: number;

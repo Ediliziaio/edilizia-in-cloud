@@ -19,7 +19,7 @@
 // con cast `as unknown as ...` per bypassare il tipo legacy.
 // ============================================================================
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -65,6 +65,7 @@ import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { formatError } from "@/lib/errors";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { MOTIVO_ETICHETTA, avvisoRimozione } from "@/components/admin/outreach/blocklistOutreach";
 
 // ── Tipi locali (types.ts legacy, non rigenerato) ───────────────────────────
 type SuppressionReason =
@@ -87,14 +88,7 @@ interface SuppressionRow {
   companies?: { name: string | null } | null;
 }
 
-const REASON_LABEL: Record<SuppressionReason, string> = {
-  hard_bounce:     "Hard bounce",
-  spam_complaint:  "Spam complaint",
-  unsubscribe:     "Unsubscribe",
-  manual:          "Manuale",
-  invalid:         "Email non valida",
-  legal:           "Legale",
-};
+const REASON_LABEL: Record<SuppressionReason, string> = MOTIVO_ETICHETTA;
 
 const REASON_VARIANT: Record<SuppressionReason, "default" | "destructive" | "secondary" | "outline"> = {
   hard_bounce:     "destructive",
@@ -106,7 +100,8 @@ const REASON_VARIANT: Record<SuppressionReason, "default" | "destructive" | "sec
 };
 
 type ReasonFilter = "all" | SuppressionReason;
-type ScopeFilter = "all" | "global" | "company";
+/** «outreach» = le righe che il motore dell'outreach legge: quelle della piattaforma e quelle globali. */
+type ScopeFilter = "all" | "global" | "company" | "outreach";
 
 const PAGE_SIZE = 25;
 const EXPORT_CAP = 10000;
@@ -124,37 +119,46 @@ function escapeIlike(term: string): string {
 
 /** Applica i filtri correnti a una query PostgREST (server-side). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function applyFilters<T extends { ilike: any; eq: any; is: any; not: any }>(
+function applyFilters<T extends { ilike: any; eq: any; is: any; not: any; or: any }>(
   q: T,
   search: string,
   reason: ReasonFilter,
   scope: ScopeFilter,
+  aziendaOutreach?: string,
 ): T {
   let out = q;
   if (search) out = out.ilike("email", `%${escapeIlike(search)}%`);
   if (reason !== "all") out = out.eq("reason", reason);
   if (scope === "global") out = out.is("company_id", null);
   if (scope === "company") out = out.not("company_id", "is", null);
+  if (scope === "outreach" && aziendaOutreach) out = out.or(`company_id.eq.${aziendaOutreach},company_id.is.null`);
   return out;
 }
 
-export function EmailSuppressionsTable() {
+/**
+ * `aziendaOutreach`: nella scheda dell'outreach si parte dalle righe che il motore
+ * dell'outreach legge davvero (quelle dell'azienda di piattaforma), con un filtro
+ * apposta; nelle impostazioni email resta la vista di tutta la piattaforma.
+ */
+export function EmailSuppressionsTable({ aziendaOutreach }: { aziendaOutreach?: string } = {}) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [reasonFilter, setReasonFilter] = useState<ReasonFilter>("all");
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(aziendaOutreach ? "outreach" : "all");
   const [page, setPage] = useState(0);
   const debouncedSearch = useDebounce(search.trim(), 350);
 
   // KPI globali (non filtrati): head-count exact paralleli.
+  // Seguono l'ambito scelto (non ricerca e motivo): «quanti rimbalzi ha l'outreach».
   const kpiQuery = useQuery({
-    queryKey: ["admin-email-suppressions-kpi"],
+    queryKey: ["admin-email-suppressions-kpi", scopeFilter, aziendaOutreach ?? null],
     staleTime: 60_000,
     queryFn: async () => {
       const head = (reason?: SuppressionReason) => {
-        let q = supabase
-          .from("email_suppressions")
-          .select("id", { count: "exact", head: true });
+        let q = applyFilters(
+          supabase.from("email_suppressions").select("id", { count: "exact", head: true }),
+          "", "all", scopeFilter, aziendaOutreach,
+        );
         if (reason) q = q.eq("reason", reason);
         return q;
       };
@@ -177,14 +181,14 @@ export function EmailSuppressionsTable() {
 
   // Lista paginata con filtri server-side + count exact filtrato (stessa query).
   const query = useQuery({
-    queryKey: ["admin-email-suppressions", debouncedSearch, reasonFilter, scopeFilter, page],
+    queryKey: ["admin-email-suppressions", debouncedSearch, reasonFilter, scopeFilter, aziendaOutreach ?? null, page],
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     queryFn: async () => {
       const base = supabase
         .from("email_suppressions")
         .select(SELECT_COLUMNS, { count: "exact" });
-      const { data, error, count } = await applyFilters(base, debouncedSearch, reasonFilter, scopeFilter)
+      const { data, error, count } = await applyFilters(base, debouncedSearch, reasonFilter, scopeFilter, aziendaOutreach)
         .order("suppressed_at", { ascending: false })
         .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
 
@@ -197,17 +201,23 @@ export function EmailSuppressionsTable() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase
+    mutationFn: async ({ id }: { id: string; ultimaDellaPagina: boolean }) => {
+      const { data, error } = await supabase
         .from("email_suppressions")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
       if (error) throw error;
+      // Zero righe = la regola l'ha rifiutata o era già stata tolta: non è un «fatto».
+      if (!data || data.length === 0) throw new Error("la voce non c'è più o non hai i permessi per toglierla");
     },
-    onSuccess: () => {
-      toast.success("Soppressione rimossa. L'indirizzo riceverà di nuovo email.");
+    onSuccess: (_d, v) => {
+      toast.success("Tolto dalla blocklist: l'indirizzo riceverà di nuovo email.");
+      // Tolta l'ultima voce della pagina: si torna a quella prima, invece di una pagina vuota.
+      if (v.ultimaDellaPagina) setPage((p) => Math.max(0, p - 1));
       queryClient.invalidateQueries({ queryKey: ["admin-email-suppressions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-email-suppressions-kpi"] });
+      queryClient.invalidateQueries({ queryKey: ["outreach-count", "suppressed"] });
     },
     onError: (err) => {
       const msg = err instanceof Error ? err.message : "Errore imprevisto";
@@ -221,9 +231,6 @@ export function EmailSuppressionsTable() {
   // Paginazione server-side sul count exact filtrato.
   const totalPages = Math.max(1, Math.ceil(filteredCount / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
-  useEffect(() => {
-    if (page !== safePage) setPage(safePage);
-  }, [page, safePage]);
 
   const [exporting, setExporting] = useState(false);
   // CSV: la pagina corrente ha solo 25 righe \u2014 l'export rif\u00E0 la query filtrata
@@ -233,19 +240,19 @@ export function EmailSuppressionsTable() {
     setExporting(true);
     try {
       const base = supabase.from("email_suppressions").select(SELECT_COLUMNS);
-      const { data, error } = await applyFilters(base, debouncedSearch, reasonFilter, scopeFilter)
+      const { data, error } = await applyFilters(base, debouncedSearch, reasonFilter, scopeFilter, aziendaOutreach)
         .order("suppressed_at", { ascending: false })
         .limit(EXPORT_CAP);
       if (error) throw error;
       const allRows = ((data ?? []) as unknown) as SuppressionRow[];
 
-      const headers = ["Email", "Motivo", "Scope", "Provider", "Data", "Note"];
+      const headers = ["Email", "Motivo", "Ambito", "Provider", "Data", "Note"];
       const escape = (v: string | null | undefined) => escapeCsvCell(v, ",");
       const rows = allRows.map((r) =>
         [
           escape(r.email),
           escape(REASON_LABEL[r.reason]),
-          escape(r.company_id === null ? "globale" : "per-azienda"),
+          escape(r.company_id === null ? "globale" : r.company_id === aziendaOutreach ? "outreach" : (r.companies?.name ?? "per-azienda")),
           escape(r.source_provider),
           escape(format(new Date(r.suppressed_at), "yyyy-MM-dd HH:mm")),
           escape(r.notes),
@@ -256,7 +263,7 @@ export function EmailSuppressionsTable() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `email-suppressions-${format(new Date(), "yyyy-MM-dd")}.csv`;
+      a.download = `blocklist-${scopeFilter === "outreach" ? "outreach-" : ""}${format(new Date(), "yyyy-MM-dd")}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success(
@@ -301,80 +308,37 @@ export function EmailSuppressionsTable() {
 
   return (
     <div className="space-y-4">
-      {/* KPI breakdown per motivo */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-              Totale
-            </p>
-            <p className="text-2xl font-bold mt-1">
-              {totalSuppressed.toLocaleString("it-IT")}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-              Hard bounce
-            </p>
-            <p
-              className={`text-2xl font-bold mt-1 ${
-                hardBounce > 0 ? "text-destructive" : ""
-              }`}
-            >
-              {hardBounce.toLocaleString("it-IT")}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-              Spam complaint
-            </p>
-            <p
-              className={`text-2xl font-bold mt-1 ${
-                spam > 0 ? "text-destructive" : ""
-              }`}
-            >
-              {spam.toLocaleString("it-IT")}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-              Unsubscribe
-            </p>
-            <p className="text-2xl font-bold mt-1">
-              {unsubscribe.toLocaleString("it-IT")}
-            </p>
-          </CardContent>
-        </Card>
+      {/* Conteggi per motivo, in una riga: nell'ambito scelto. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-xs">
+        <span><strong className="text-base tabular-nums">{totalSuppressed.toLocaleString("it-IT")}</strong> <span className="text-muted-foreground">bloccati</span></span>
+        <span className={hardBounce > 0 ? "text-destructive" : "text-muted-foreground"}><strong className="tabular-nums">{hardBounce.toLocaleString("it-IT")}</strong> rimbalzi</span>
+        <span className={spam > 0 ? "text-destructive" : "text-muted-foreground"}><strong className="tabular-nums">{spam.toLocaleString("it-IT")}</strong> segnalazioni spam</span>
+        <span className="text-muted-foreground"><strong className="tabular-nums text-foreground">{unsubscribe.toLocaleString("it-IT")}</strong> disiscritti</span>
+        {kpiQuery.isFetching && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-label="Aggiornamento…" />}
       </div>
 
     <Card>
-      <CardHeader>
+      <CardHeader className="p-4 pb-2">
         <CardTitle className="text-base flex items-center gap-2">
           <Ban className="h-4 w-4" />
-          Lista soppressioni email
+          Indirizzi bloccati
         </CardTitle>
         <CardDescription>
-          Indirizzi bloccati dall'invio — hard bounce e spam complaint sono globali,
-          unsubscribe è per-azienda.
-          Rimuovere una voce sblocca immediatamente il destinatario.
+          {aziendaOutreach
+            ? "Chi l'outreach non contatta più: rimbalzi, disiscritti, segnalazioni e blocchi a mano, dell'outreach e globali. Le disiscrizioni dalle email di un'azienda cliente valgono solo per lei."
+            : "Indirizzi bloccati dall'invio: rimbalzi e segnalazioni spam sono globali, le disiscrizioni valgono per l'azienda. Togliere una voce sblocca subito il destinatario."}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3 p-4 pt-0">
         {/* Toolbar filtri */}
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Cerca per email…"
+              placeholder="Cerca un'email o un @dominio…"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-              className="pl-8"
+              className="h-9 pl-8"
             />
           </div>
 
@@ -382,17 +346,14 @@ export function EmailSuppressionsTable() {
             value={reasonFilter}
             onValueChange={(v) => { setReasonFilter(v as ReasonFilter); setPage(0); }}
           >
-            <SelectTrigger className="w-full sm:w-[200px]">
+            <SelectTrigger className="h-9 w-full sm:w-[180px]" aria-label="Motivo">
               <SelectValue placeholder="Motivo" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tutti i motivi</SelectItem>
-              <SelectItem value="hard_bounce">Hard bounce</SelectItem>
-              <SelectItem value="spam_complaint">Spam complaint</SelectItem>
-              <SelectItem value="unsubscribe">Unsubscribe</SelectItem>
-              <SelectItem value="manual">Manuale</SelectItem>
-              <SelectItem value="invalid">Email non valida</SelectItem>
-              <SelectItem value="legal">Legale</SelectItem>
+              {(Object.keys(REASON_LABEL) as SuppressionReason[]).map((r) => (
+                <SelectItem key={r} value={r}>{REASON_LABEL[r]}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
 
@@ -400,13 +361,14 @@ export function EmailSuppressionsTable() {
             value={scopeFilter}
             onValueChange={(v) => { setScopeFilter(v as ScopeFilter); setPage(0); }}
           >
-            <SelectTrigger className="w-full sm:w-[180px]">
-              <SelectValue placeholder="Scope" />
+            <SelectTrigger className="h-9 w-full sm:w-[180px]" aria-label="Ambito">
+              <SelectValue placeholder="Ambito" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tutti gli scope</SelectItem>
-              <SelectItem value="global">Solo globali</SelectItem>
-              <SelectItem value="company">Solo per-azienda</SelectItem>
+              {aziendaOutreach && <SelectItem value="outreach">Outreach</SelectItem>}
+              <SelectItem value="global">Globali</SelectItem>
+              <SelectItem value="company">Per azienda</SelectItem>
+              <SelectItem value="all">Tutti</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -447,13 +409,13 @@ export function EmailSuppressionsTable() {
           <div className="overflow-x-auto border rounded-md">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
-                <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-2 px-3">Email</th>
-                  <th className="py-2 px-3">Motivo</th>
-                  <th className="py-2 px-3">Scope</th>
-                  <th className="py-2 px-3">Provider</th>
-                  <th className="py-2 px-3">Data</th>
-                  <th className="py-2 px-3 text-right">Azioni</th>
+                <tr className="text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <th className="py-1.5 px-3">Email</th>
+                  <th className="py-1.5 px-3">Motivo</th>
+                  <th className="py-1.5 px-3 max-sm:hidden">Ambito</th>
+                  <th className="py-1.5 px-3 max-sm:hidden">Origine</th>
+                  <th className="py-1.5 px-3">Data</th>
+                  <th className="py-1.5 px-3 text-right"><span className="sr-only">Azioni</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -461,8 +423,9 @@ export function EmailSuppressionsTable() {
                   <SuppressionRowView
                     key={r.id}
                     row={r}
-                    onDelete={() => deleteMutation.mutate(r.id)}
-                    isDeleting={deleteMutation.isPending && deleteMutation.variables === r.id}
+                    aziendaOutreach={aziendaOutreach}
+                    onDelete={() => deleteMutation.mutate({ id: r.id, ultimaDellaPagina: pageRows.length === 1 })}
+                    isDeleting={deleteMutation.isPending && deleteMutation.variables?.id === r.id}
                   />
                 ))}
               </tbody>
@@ -505,31 +468,36 @@ export function EmailSuppressionsTable() {
 // ── Row ───────────────────────────────────────────────────────────────────────
 function SuppressionRowView({
   row,
+  aziendaOutreach,
   onDelete,
   isDeleting,
 }: {
   row: SuppressionRow;
+  aziendaOutreach?: string;
   onDelete: () => void;
   isDeleting: boolean;
 }) {
-  const dateFormatted = format(new Date(row.suppressed_at), "dd/MM/yyyy HH:mm", { locale: it });
+  const dateFormatted = format(new Date(row.suppressed_at), "dd/MM/yy HH:mm", { locale: it });
   const isGlobal = row.company_id === null;
+  const isOutreach = !!aziendaOutreach && row.company_id === aziendaOutreach;
 
   return (
     <tr className="border-t hover:bg-muted/20">
-      <td className="py-2 px-3 font-mono text-xs truncate max-w-[280px]">
-        {row.email}
+      <td className="py-1.5 px-3 font-mono text-xs max-w-[160px] sm:max-w-[300px]">
+        <span className="block truncate" title={row.email}>{row.email}</span>
         {row.notes && (
-          <p className="text-xs text-muted-foreground italic truncate">{row.notes}</p>
+          <span className="block truncate font-sans text-[11px] text-muted-foreground" title={row.notes}>{row.notes}</span>
         )}
       </td>
-      <td className="py-2 px-3">
+      <td className="py-1.5 px-3">
         <Badge variant={REASON_VARIANT[row.reason]} className="text-xs font-normal">
           {REASON_LABEL[row.reason]}
         </Badge>
       </td>
-      <td className="py-2 px-3">
-        {isGlobal ? (
+      <td className="py-1.5 px-3 max-sm:hidden">
+        {isOutreach ? (
+          <span className="text-xs text-foreground">Outreach</span>
+        ) : isGlobal ? (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Globe className="h-3 w-3" />
             Globale
@@ -543,11 +511,11 @@ function SuppressionRowView({
           </div>
         )}
       </td>
-      <td className="py-2 px-3 text-xs text-muted-foreground">
+      <td className="py-1.5 px-3 text-xs text-muted-foreground max-sm:hidden">
         {row.source_provider ?? "—"}
       </td>
-      <td className="py-2 px-3 text-xs font-mono">{dateFormatted}</td>
-      <td className="py-2 px-3 text-right">
+      <td className="whitespace-nowrap py-1.5 px-3 text-xs tabular-nums">{dateFormatted}</td>
+      <td className="py-1.5 px-3 text-right">
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
@@ -555,7 +523,8 @@ function SuppressionRowView({
               size="sm"
               className="h-7 w-7 p-0 text-destructive hover:text-destructive"
               disabled={isDeleting}
-              aria-label={`Rimuovi soppressione per ${row.email}`}
+              aria-label={`Togli ${row.email} dalla blocklist`}
+              title="Togli dalla blocklist"
             >
               {isDeleting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -566,12 +535,9 @@ function SuppressionRowView({
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Rimuovere la soppressione?</AlertDialogTitle>
+              <AlertDialogTitle>Togliere <span className="font-mono">{row.email}</span> dalla blocklist?</AlertDialogTitle>
               <AlertDialogDescription>
-                L'indirizzo <strong className="font-mono">{row.email}</strong> tornerà
-                a ricevere email {isGlobal ? "da tutte le aziende" : "da questa azienda"}.
-                Usa con cautela: se era un hard bounce, l'invio successivo fallirà e danneggerà
-                la reputazione del dominio.
+                {avvisoRimozione(row.reason, isGlobal)}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -580,7 +546,7 @@ function SuppressionRowView({
                 onClick={onDelete}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
-                Rimuovi
+                Togli dalla blocklist
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

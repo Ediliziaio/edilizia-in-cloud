@@ -1,28 +1,28 @@
 import { arruolaPagine } from "@/components/admin/outreach/enrollPages";
 /**
- * CrmMapTab — tab "Mappa" della dashboard commerciale CRM.
+ * CrmMapTab — tab "Mappa" della dashboard commerciale CRM (Leaflet puro:
+ * react-leaflet@5 crasha su React 18).
  *
- * Mappa d'Italia (Leaflet VANILLA — react-leaflet@5 crasha su React 18) SCALABILE
- * a 100k+ aziende: NON carica tutti i punti nel browser, ma interroga il DB per
- * il solo riquadro visibile (viewport) via RPC:
- *  • molti punti nel riquadro → CLUSTER aggregati lato server (bolle col numero,
- *    click per zoomare);
- *  • pochi punti (zoom alto) → PIN singoli con popup/dettaglio.
- * Rendering su canvas. VERDE = clienti, ROSSO = prospect.
- *
- * Funzioni: filtri (client-side sui pin visibili), layer, azioni popup
- * (Email/WhatsApp/Chiama), selezione ad area → CSV, heatmap (densità).
+ * Quattro livelli, uno alla volta:
+ *  • Trattative aperte, Lead arrivati, Clienti: pochi nomi, caricati interi
+ *    (useCrmMappaLivelli). Filtri, ricerca ed elenco valgono a ogni zoom.
+ *  • Rubrica: 96.000 nomi di liste. Il database li raggruppa per riquadro
+ *    (useCrmMapViewport); sotto POINT_THRESHOLD arrivano i singoli nomi.
+ * Prima era tutto insieme, e i pochi che contano sparivano sotto la rubrica.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "leaflet.heat";
+import { useNavigate } from "react-router-dom";
 import {
-  useCrmMapCells, useCrmMapPointsBbox, useCrmRegionStats, precFromZoom,
-  type CrmMapPoint, type BBox,
+  useCrmMapCells, useCrmMapPointsBbox, useCrmRegionStats, precFromZoom, type BBox,
 } from "@/hooks/useCrmMapViewport";
-import { ITALY_CENTER, REGION_CENTROIDS } from "@/lib/crm/provinceCentroids";
+import { COLORI, useCrmMappaLivello, type Livello, type PuntoMappa, type SenzaZona } from "@/hooks/useCrmMappaLivelli";
+import { REGION_CENTROIDS, resolveCoord } from "@/lib/crm/provinceCentroids";
+import { nomeProvincia, nomeRegione, trovaProvincia } from "@/lib/crm/provinceItalia";
+import { diametroBolla, raggruppa } from "@/lib/crm/mappaCrm";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,7 +33,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
-import { Loader2, Search, MapPin, AlertTriangle, RefreshCw, Filter, Download, X, Crosshair, Flame, SlidersHorizontal, Eraser, Target, Send, Navigation, BarChart3, ChevronDown } from "lucide-react";
+import { Loader2, Search, AlertTriangle, RefreshCw, Filter, Download, X, Crosshair, Flame, Eraser, Target, Send, Navigation, Maximize, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -45,17 +45,22 @@ const heatLayer = (L as any).heatLayer as (latlngs: Array<[number, number, numbe
 /** Sotto questa soglia di punti nel riquadro → pin dettagliati; sopra → cluster. */
 const POINT_THRESHOLD = 800;
 
-const COLOR = { cliente: "#16a34a", prospect: "#dc2626" } as const;
+/** Distanza minima in pixel fra due bolle: più del diametro massimo, così non si coprono. */
+const DISTANZA_BOLLE = 52;
+/** Da qui in poi ogni nome ha il suo segno, anche se vicino a un altro. */
+const ZOOM_SINGOLI = 13;
+const ITALIA: L.LatLngBoundsLiteral = [[36.4, 6.6], [47.1, 18.6]];
+const VOCI_ELENCO = 100;
+
+const LIVELLI: Array<{ v: Livello; nome: string; legenda: Array<[string, string]> }> = [
+  { v: "trattative", nome: "Trattative aperte", legenda: [[COLORI.arancio, "azione scaduta"], [COLORI.blu, "in corso"]] },
+  { v: "lead", nome: "Lead arrivati", legenda: [[COLORI.arancio, "ultimi 30 giorni"], [COLORI.blu, "prima"]] },
+  { v: "clienti", nome: "Clienti e prove", legenda: [[COLORI.verde, "attive"], [COLORI.ambra, "in prova"], [COLORI.blu, "gratuite"], [COLORI.grigio, "scadute o sospese"]] },
+  { v: "rubrica", nome: "Rubrica", legenda: [[COLORI.grigio, "nomi delle liste"]] },
+];
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-function tempColor(t: string): string {
-  const k = t.toLowerCase();
-  if (k.includes("hot") || k.includes("cald")) return "#dc2626";
-  if (k.includes("warm") || k.includes("tiep")) return "#f59e0b";
-  if (k.includes("cold") || k.includes("fred")) return "#3b82f6";
-  return "#64748b";
 }
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // Mappa i tipi attività reali (eventi CRM) → icona + etichetta leggibile.
@@ -100,53 +105,43 @@ function fmtN(n: number): string {
   return n >= 1000 ? `${(n / 1000).toLocaleString("it-IT", { maximumFractionDigits: 1 })}k` : String(n);
 }
 
-function popupHtml(p: CrmMapPoint): string {
-  const dot = `<span style="display:inline-block;width:9px;height:9px;border-radius:9999px;background:${COLOR[p.tipo]};margin-right:6px"></span>`;
-  const tipoLabel = p.tipo === "cliente" ? "Cliente" : "Prospect";
-  const tipoBadge = `<span style="display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;background:${p.tipo === "cliente" ? "#dcfce7" : "#fee2e2"};color:${p.tipo === "cliente" ? "#166534" : "#991b1b"}">${tipoLabel}</span>`;
-  const tempBadge = p.temperatura
-    ? `<span style="display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:4px;background:${tempColor(p.temperatura)}22;color:${tempColor(p.temperatura)}">${escapeHtml(cap(p.temperatura))}</span>`
-    : "";
-  const rows: string[] = [];
-  const row = (label: string, value: string) =>
-    `<div style="margin-top:3px"><span style="color:#94a3b8">${label}:</span> <span style="color:#334155">${value}</span></div>`;
-  if (p.categoria) rows.push(row("Categoria", escapeHtml(p.categoria)));
-  if (p.stato) rows.push(row("Stato", escapeHtml(cap(p.stato))));
+function popupHtml(p: PuntoMappa): string {
+  const righe: string[] = [];
+  const riga = (label: string, value: string) =>
+    `<div style="margin-top:3px"><span style="color:#64748b">${label}:</span> <span style="color:#1e293b">${value}</span></div>`;
+  if (p.nota) righe.push(`<div style="margin-top:3px;color:${p.urgente ? COLORI.arancio : "#1e293b"};font-weight:${p.urgente ? 600 : 400}">${escapeHtml(p.nota)}</div>`);
+  if (p.categoria) righe.push(riga("Categoria", escapeHtml(p.categoria)));
   const fatt = fmtEuro(p.fatturato);
-  if (fatt) rows.push(row("Fatturato", escapeHtml(fatt)));
-  const luogo = [p.citta, p.provincia].filter(Boolean).map((x) => escapeHtml(String(x))).join(" · ");
-  if (luogo) rows.push(row("Zona", `${luogo}${p.regione ? ` (${escapeHtml(p.regione)})` : ""}`));
-  if (p.indirizzo) rows.push(row("Indirizzo", escapeHtml(p.indirizzo)));
+  if (fatt) righe.push(riga("Fatturato", escapeHtml(fatt)));
+  const luogo = [p.citta, p.provincia ? nomeProvincia(p.provincia) : null].filter((x, i, a): x is string => !!x && a.findIndex((y) => y?.toLowerCase() === x.toLowerCase()) === i);
+  if (luogo.length) righe.push(riga("Zona", luogo.map(escapeHtml).join(" · ")));
+  if ((p.indirizzo ?? "").trim().length > 3) righe.push(riga("Indirizzo", escapeHtml(p.indirizzo!)));
   const acts = Object.entries(p.attivita || {}).filter(([, n]) => Number(n) > 0);
   if (acts.length) {
-    const tot = acts.reduce((s, e) => s + Number(e[1]), 0);
-    const chips = acts
-      .sort((a, b) => Number(b[1]) - Number(a[1]))
-      .map(([t, n]) => { const m = actMeta(t); return `<span title="${escapeHtml(m.lab)}">${m.ic} ${Number(n)}</span>`; })
-      .join(" · ");
-    rows.push(row(`Attività (${tot})`, chips));
+    const chips = acts.sort((a, b) => Number(b[1]) - Number(a[1]))
+      .map(([t, n]) => { const m = actMeta(t); return `<span title="${escapeHtml(m.lab)}">${m.ic} ${Number(n)}</span>`; }).join(" · ");
+    righe.push(riga("Attività", chips));
   }
-
   const btn = (href: string, label: string, blank = false) =>
-    `<a href="${href}"${blank ? ' target="_blank" rel="noopener"' : ""} style="display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;background:#f1f5f9;color:#334155;text-decoration:none">${label}</a>`;
-  const actions: string[] = [];
-  if (p.email) actions.push(btn(`mailto:${escapeHtml(p.email)}`, "✉️ Email"));
-  if (p.telefono) actions.push(btn(waLink(p.telefono), "💬 WhatsApp", true));
-  if (p.telefono) actions.push(btn(`tel:${escapeHtml(p.telefono)}`, "📞 Chiama"));
-
-  // Conversione diretta dalla mappa: solo per i prospect (contatti mkt-*).
-  const clientBtn = (p.tipo === "prospect" && p.id.startsWith("mkt-"))
-    ? `<button data-crm-client="${escapeHtml(p.id)}" style="margin-top:7px;width:100%;cursor:pointer;font-size:11px;font-weight:600;padding:5px 8px;border-radius:6px;background:${COLOR.cliente};color:#fff;border:none">✓ Segna come cliente</button>`
+    `<a href="${href}"${blank ? ' target="_blank" rel="noopener"' : ""} style="font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px;background:#f1f5f9;color:#334155;text-decoration:none">${label}</a>`;
+  const azioni: string[] = [];
+  if (p.telefono) azioni.push(btn(`tel:${escapeHtml(p.telefono)}`, "Chiama"));
+  if (p.telefono) azioni.push(btn(waLink(p.telefono), "WhatsApp", true));
+  if (p.email) azioni.push(btn(`mailto:${escapeHtml(p.email)}`, "Email"));
+  const apri = p.href
+    ? `<button data-crm-apri="${escapeHtml(p.href)}" style="margin-top:8px;width:100%;cursor:pointer;font-size:12px;font-weight:600;padding:6px 8px;border-radius:6px;background:#173b67;color:#fff;border:none">${p.id.startsWith("opp-") ? "Apri trattativa" : "Apri scheda"}</button>`
     : "";
-
+  const segna = p.id.startsWith("mkt-")
+    ? `<button data-crm-client="${escapeHtml(p.id)}" style="margin-top:5px;width:100%;cursor:pointer;font-size:12px;padding:5px 8px;border-radius:6px;background:#fff;color:#166534;border:1px solid #86efac">Segna come cliente</button>`
+    : "";
   return `
-    <div style="min-width:200px;max-width:280px;font-size:12px;line-height:1.35">
-      <div style="font-weight:600;margin-bottom:3px">${dot}${escapeHtml(p.nome)}</div>
-      <div>${tipoBadge}${tempBadge}</div>
-      ${rows.join("")}
-      ${actions.length ? `<div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:5px">${actions.join("")}</div>` : ""}
-      ${clientBtn}
-      ${!p.precise ? `<div style="margin-top:5px;font-style:italic;color:#d97706;font-size:10px">Posizione approssimata (provincia)</div>` : ""}
+    <div style="min-width:210px;max-width:280px;font-size:12.5px;line-height:1.4">
+      <div style="font-weight:600;font-size:13.5px;padding-right:12px">${escapeHtml(p.nome)}</div>
+      ${p.stato ? `<div style="margin-top:2px;color:${p.colore};font-weight:600">${escapeHtml(cap(p.stato))}</div>` : ""}
+      ${righe.join("")}
+      ${azioni.length ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:5px">${azioni.join("")}</div>` : ""}
+      ${apri}${segna}
+      ${!p.precise ? `<div style="margin-top:6px;color:#b45309;font-size:11px">Posizione indicativa: si conosce solo la provincia</div>` : ""}
     </div>`;
 }
 
@@ -160,7 +155,9 @@ const FATT_OPTS = [
 ];
 
 export function CrmMapTab({ companyId }: { companyId: string }) {
-  const [tipo, setTipo] = useState<"tutti" | "cliente" | "prospect">("tutti");
+  const navigate = useNavigate();
+  const [livello, setLivello] = useState<Livello>("trattative");
+  const [pannello, setPannello] = useState<"zone" | "elenco" | "senza">("zone");
   const [provincia, setProvincia] = useState("tutte");
   const [categoria, setCategoria] = useState("tutte");
   const [temperatura, setTemperatura] = useState("tutte");
@@ -175,7 +172,6 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [heatMode, setHeatMode] = useState(false);
-  const [showRegions, setShowRegions] = useState(true);
   const [viewport, setViewport] = useState<{ bbox: BBox | null; zoom: number }>({ bbox: null, zoom: 6 });
 
   const mapElRef = useRef<HTMLDivElement | null>(null);
@@ -184,33 +180,70 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
   const heatRef = useRef<L.Layer | null>(null);
 
   const prec = precFromZoom(viewport.zoom);
-  const cellsQ = useCrmMapCells(companyId, viewport.bbox, prec);
-  const cells = useMemo(() => cellsQ.data ?? [], [cellsQ.data]);
-  const totalInView = useMemo(() => cells.reduce((s, c) => s + Number(c.n), 0), [cells]);
-  const pointMode = totalInView > 0 && totalInView <= POINT_THRESHOLD;
-  const pointsQ = useCrmMapPointsBbox(companyId, viewport.bbox, pointMode);
-  const points = useMemo(() => pointsQ.data ?? [], [pointsQ.data]);
-  const regionQ = useCrmRegionStats(companyId);
-  const regionStats = useMemo(() => (regionQ.data ?? []).filter((r) => r.n > 0), [regionQ.data]);
-  const regionMax = useMemo(() => Math.max(1, ...regionStats.map((r) => Number(r.n))), [regionStats]);
-  // Totali globali su tutta la mappa (le stats regione sommano l'intero dataset geolocalizzato).
-  const totals = useMemo(() => regionStats.reduce(
-    (a, r) => ({ n: a.n + Number(r.n), cli: a.cli + Number(r.n_clienti), pro: a.pro + Number(r.n_prospect) }),
-    { n: 0, cli: 0, pro: 0 },
-  ), [regionStats]);
+  const inRubrica = livello === "rubrica";
+  const cellsQ = useCrmMapCells(companyId, viewport.bbox, prec, inRubrica);
+  // «n_prospect»: la funzione conta nello stesso mucchio anche le aziende iscritte, che qui hanno il loro livello.
+  const cells = useMemo(() => (inRubrica ? cellsQ.data ?? [] : []).filter((c) => Number(c.n_prospect) > 0), [cellsQ.data, inRubrica]);
+  const totalInView = useMemo(() => cells.reduce((s, c) => s + Number(c.n_prospect), 0), [cells]);
+  const rubricaSingoli = inRubrica && totalInView > 0 && totalInView <= POINT_THRESHOLD;
+  const pointsQ = useCrmMapPointsBbox(companyId, viewport.bbox, rubricaSingoli);
 
-  /** Centra la mappa sulla regione (se ne conosciamo il centroide). */
-  const flyToRegion = (regione: string) => {
-    const c = REGION_CENTROIDS[regione.trim().toLowerCase()];
-    if (c && mapRef.current) mapRef.current.setView(c, 8, { animate: true });
+  const trattativeQ = useCrmMappaLivello(companyId, "trattative");
+  const leadQ = useCrmMappaLivello(companyId, "lead");
+  const clientiQ = useCrmMappaLivello(companyId, "clienti");
+  const livelloQ = { trattative: trattativeQ, lead: leadQ, clienti: clientiQ, rubrica: null }[livello];
+  const datiLivello = livelloQ?.data;
+
+  /** Ci sono nomi singoli da filtrare, elencare e selezionare (non solo bolle contate dal database). */
+  const pointMode = !inRubrica || rubricaSingoli;
+  const points = useMemo<PuntoMappa[]>(() => {
+    if (!inRubrica) return datiLivello?.punti ?? [];
+    if (!rubricaSingoli) return [];
+    return (pointsQ.data ?? []).filter((p) => p.tipo === "prospect").map((p): PuntoMappa => {
+      // Senza indirizzo il server li mette tutti sullo stesso punto, il capoluogo: si sparpagliano un poco.
+      const pos = p.precise ? null : resolveCoord(p.id, null, null, trovaProvincia(p.provincia, p.citta)?.sigla, p.regione);
+      return {
+        ...p, ...(pos ? { lat: pos.lat, lng: pos.lng } : {}), regione: p.regione ? nomeRegione(p.regione) : null,
+        contactId: p.id.slice(4), colore: COLORI.grigio, href: `/admin/marketing/contatti/${p.id.slice(4)}`, nota: null, urgente: false,
+      };
+    });
+  }, [inRubrica, datiLivello, rubricaSingoli, pointsQ.data]);
+  const senzaZona = useMemo<SenzaZona[]>(() => (inRubrica ? [] : datiLivello?.senzaZona ?? []), [inRubrica, datiLivello]);
+
+  const regionQ = useCrmRegionStats(companyId);
+  const rubricaPerRegione = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of regionQ.data ?? []) if (Number(r.n_prospect)) m.set(nomeRegione(r.regione), (m.get(nomeRegione(r.regione)) ?? 0) + Number(r.n_prospect));
+    return m;
+  }, [regionQ.data]);
+  const rubricaTotale = useMemo(() => [...rubricaPerRegione.values()].reduce((s, n) => s + n, 0), [rubricaPerRegione]);
+  const rubricaSenza = rubricaPerRegione.get("Sconosciuta") ?? 0;
+
+  const quanti = (l: Livello): number | null => {
+    if (l === "rubrica") return regionQ.data ? rubricaTotale : null;
+    const d = { trattative: trattativeQ, lead: leadQ, clienti: clientiQ }[l].data;
+    return d ? d.punti.length + d.senzaZona.length : null;
   };
 
-  const isLoading = cellsQ.isLoading || (pointMode && pointsQ.isLoading);
-  const isError = cellsQ.isError || pointsQ.isError;
-  const isFetching = cellsQ.isFetching || pointsQ.isFetching;
+  const tuttaItalia = () => mapRef.current?.fitBounds(ITALIA, { animate: false });
+  const flyToRegion = (nome: string) => {
+    const c = REGION_CENTROIDS[nome.toLowerCase()];
+    if (c && mapRef.current) mapRef.current.setView(c, 8, { animate: false });
+  };
+  /** Porta la mappa su un nome dell'elenco e ne apre il riquadro. */
+  const mostra = (p: PuntoMappa) => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.setView([p.lat, p.lng], Math.max(map.getZoom(), 11), { animate: false });
+    L.popup({ maxWidth: 300 }).setLatLng([p.lat, p.lng]).setContent(popupHtml(p)).openOn(map);
+  };
+
+  const isLoading = inRubrica ? cellsQ.isLoading || (rubricaSingoli && pointsQ.isLoading) : !!livelloQ?.isLoading;
+  const isError = inRubrica ? cellsQ.isError || pointsQ.isError : !!livelloQ?.isError;
+  const isFetching = inRubrica ? cellsQ.isFetching || pointsQ.isFetching : !!livelloQ?.isFetching;
 
   const { province, categorie, temperature, stati, regioni } = useMemo(() => {
-    const u = (sel: (p: CrmMapPoint) => string | null) => {
+    const u = (sel: (p: PuntoMappa) => string | null) => {
       const s = new Set<string>();
       points.forEach((p) => { const v = sel(p); if (v) s.add(v); });
       return Array.from(s).sort();
@@ -225,7 +258,6 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     const q = search.trim().toLowerCase();
     const minTier = Number(fattMin);
     return points.filter((p) => {
-      if (tipo !== "tutti" && p.tipo !== tipo) return false;
       if (provincia !== "tutte" && p.provincia !== provincia) return false;
       if (categoria !== "tutte" && p.categoria !== categoria) return false;
       if (temperatura !== "tutte" && p.temperatura !== temperatura) return false;
@@ -235,10 +267,59 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
       if (soloEmail && !p.email) return false;
       if (soloContattabili && !p.email && !p.telefono) return false;
       if (soloEsatti && !p.precise) return false;
-      if (q && !p.nome.toLowerCase().includes(q) && !(p.categoria ?? "").toLowerCase().includes(q)) return false;
+      if (q && !`${p.nome} ${p.categoria ?? ""} ${p.citta ?? ""} ${p.provincia ? nomeProvincia(p.provincia) : ""} ${p.email ?? ""} ${p.telefono ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [points, tipo, provincia, categoria, temperatura, stato, regione, fattMin, soloEmail, soloContattabili, soloEsatti, search]);
+  }, [points, provincia, categoria, temperatura, stato, regione, fattMin, soloEmail, soloContattabili, soloEsatti, search]);
+
+  const inVista = useMemo(() => {
+    const b = viewport.bbox;
+    return filtered
+      .filter((p) => !b || (p.lat >= b.minLat && p.lat <= b.maxLat && p.lng >= b.minLng && p.lng <= b.maxLng))
+      .sort((a, z) => Number(z.urgente) - Number(a.urgente) || a.nome.localeCompare(z.nome, "it"));
+  }, [filtered, viewport.bbox]);
+  const perRegione = useMemo(() => {
+    const m = new Map<string, number>();
+    if (inRubrica) rubricaPerRegione.forEach((n, r) => { if (r !== "Sconosciuta") m.set(r, n); });
+    else for (const p of filtered) if (p.regione) m.set(p.regione, (m.get(p.regione) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [inRubrica, rubricaPerRegione, filtered]);
+
+  // Nella rubrica la ricerca interroga il database: 96.000 nomi non stanno nel browser.
+  const [cercato, setCercato] = useState("");
+  useEffect(() => { const t = setTimeout(() => setCercato(search.trim()), 400); return () => clearTimeout(t); }, [search]);
+  const chiave = cercato.replace(/[%,()"\\*]/g, " ").trim();
+  const cercaQ = useQuery({
+    queryKey: ["crm-map-cerca", companyId, chiave],
+    enabled: inRubrica && !rubricaSingoli && chiave.length >= 3,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async (): Promise<PuntoMappa[]> => {
+      const { data, error } = await supabase.from("marketing_contacts")
+        .select("id,company_name,first_name,last_name,email,phone,city,province,region,address,lat,lng,fatturato,ai_score_tier")
+        .eq("company_id", companyId).is("deleted_at", null).ilike("company_name", `%${chiave}%`).limit(30);
+      if (error) throw error;
+      return (data ?? []).flatMap((c): PuntoMappa[] => {
+        const prov = trovaProvincia(c.province, c.city);
+        const pos = resolveCoord(`mkt-${c.id}`, c.lat, c.lng, prov?.sigla, c.region);
+        if (!pos) return [];
+        return [{
+          id: `mkt-${c.id}`, contactId: c.id, tipo: "prospect" as const, nome: c.company_name || "Contatto", categoria: null, stato: null,
+          temperatura: c.ai_score_tier, fatturato: c.fatturato, email: c.email, telefono: c.phone, citta: c.city, provincia: prov?.sigla ?? null,
+          regione: prov?.regione ?? null, indirizzo: c.address, ...pos, attivita: {}, colore: COLORI.grigio,
+          href: `/admin/marketing/contatti/${c.id}`, nota: null, urgente: false,
+        }];
+      });
+    },
+  });
+  const cercaNelDatabase = inRubrica && !rubricaSingoli && chiave.length >= 3;
+  const elenco = cercaNelDatabase ? cercaQ.data ?? [] : inVista;
+
+  const cambiaLivello = (l: Livello) => {
+    setLivello(l); setSelectedIds(new Set()); setSelectMode(false); setSearch(""); resetFilters();
+    if (pannello === "senza") setPannello("zone");
+    mapRef.current?.closePopup();
+  };
 
   const filteredRef = useRef(filtered);
   useEffect(() => { filteredRef.current = filtered; }, [filtered]);
@@ -247,10 +328,12 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19 });
-    const light = L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", { attribution: '&copy; OpenStreetMap &copy; <a href="https://carto.com/attributions">CARTO</a>', maxZoom: 20, subdomains: "abcd" });
+// CARTO ora stampa «API KEY REQUIRED» sulle tessere: lo sfondo chiaro è OpenStreetMap schiarito.
+    const light = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19, className: "saturate-50 opacity-60" });
     const satellite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles &copy; Esri", maxZoom: 19 });
-    const map = L.map(mapElRef.current, { center: ITALY_CENTER, zoom: 6, scrollWheelZoom: true, layers: [street], preferCanvas: true });
-    L.control.layers({ Stradale: street, Chiara: light, Satellite: satellite }, {}, { position: "topright" }).addTo(map);
+    const map = L.map(mapElRef.current, { scrollWheelZoom: true, layers: [light], preferCanvas: true, minZoom: 5, zoomSnap: 0.5, maxBounds: [[33, 1], [50, 24]], maxBoundsViscosity: 0.8 });
+    map.fitBounds(ITALIA);
+    L.control.layers({ Chiara: light, Stradale: street, Satellite: satellite }, {}, { position: "topright" }).addTo(map);
     renderRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
@@ -264,9 +347,11 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     let t: ReturnType<typeof setTimeout>;
     const onMoveEnd = () => { clearTimeout(t); t = setTimeout(readViewport, 300); };
     map.on("moveend", onMoveEnd);
-    const t0 = setTimeout(() => { map.invalidateSize(); readViewport(); }, 80);
+    const t0 = setTimeout(() => { map.invalidateSize(); map.fitBounds(ITALIA, { animate: false }); readViewport(); }, 80);
+    const misura = new ResizeObserver(() => { map.invalidateSize(); onMoveEnd(); });
+    misura.observe(mapElRef.current);
     return () => {
-      clearTimeout(t); clearTimeout(t0); map.off("moveend", onMoveEnd);
+      clearTimeout(t); clearTimeout(t0); misura.disconnect(); map.off("moveend", onMoveEnd);
       map.remove(); mapRef.current = null; renderRef.current = null; heatRef.current = null;
     };
   }, []);
@@ -282,38 +367,49 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     if (heatMode) {
       const heatData: Array<[number, number, number]> = pointMode
         ? filtered.map((p) => [p.lat, p.lng, 0.4])
-        : cells.map((c) => [c.clat, c.clng, Math.min(1, 0.25 + Math.log10(Number(c.n) + 1) * 0.2)]);
+        : cells.map((c) => [c.clat, c.clng, Math.min(1, 0.25 + Math.log10(Number(c.n_prospect) + 1) * 0.2)]);
       heatRef.current = heatLayer(heatData, { radius: 26, blur: 18, maxZoom: 12, minOpacity: 0.35 }).addTo(map);
       return;
     }
 
+    const zoom = map.getZoom();
+    const px = (lat: number, lng: number) => map.project([lat, lng], zoom);
+    const bolla = (lat: number, lng: number, n: number, colore: string, titolo: string, click: () => void, scadute = 0) => {
+      const d = diametroBolla(n);
+      const icon = L.divIcon({
+        html: `<div style="width:${d}px;height:${d}px;border-radius:9999px;background:${colore};opacity:.92;border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.35);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:${n > 999 ? 11 : 12}px">${fmtN(n)}</div>${scadute ? `<span style="position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:${COLORI.arancio};border:1.5px solid #fff;color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center">${scadute}</span>` : ""}`,
+        className: "", iconSize: [d, d],
+      });
+      L.marker([lat, lng], { icon, title: titolo, alt: titolo }).on("click", click).addTo(layer);
+    };
+
     if (pointMode) {
-      for (const p of filtered) {
-        const ring = p.temperatura ? tempColor(p.temperatura) : "#ffffff";
-        const cm = L.circleMarker([p.lat, p.lng], {
-          radius: 6 + pesoTier(p.fatturato) * 2, color: ring, weight: p.temperatura ? 2.5 : 1.5,
-          fillColor: COLOR[p.tipo], fillOpacity: p.precise ? 0.9 : 0.6,
-        }).bindPopup(popupHtml(p), { maxWidth: 300, minWidth: 200 });
-        cm.on("mouseover", () => cm.openPopup());
-        cm.addTo(layer);
+      const segno = (p: PuntoMappa) => {
+        L.circleMarker([p.lat, p.lng], {
+          radius: 7 + pesoTier(p.fatturato), weight: 2, color: p.precise ? "#ffffff" : p.colore,
+          fillColor: p.colore, fillOpacity: p.precise ? 0.95 : 0.35,
+        }).bindTooltip(escapeHtml(p.nome), { direction: "top", offset: [0, -6] }).bindPopup(() => popupHtml(p), { maxWidth: 300, minWidth: 210 }).addTo(layer);
+      };
+      if (zoom >= ZOOM_SINGOLI) { filtered.forEach(segno); return; }
+      for (const g of raggruppa(filtered.map((p) => ({ ...px(p.lat, p.lng), n: 1, p })), DISTANZA_BOLLE * 0.8)) {
+        if (g.membri.length === 1) { segno(g.seme.p); continue; }
+        const urgenti = g.membri.filter((m) => m.p.urgente).length;
+        const scadute = livello === "trattative" ? urgenti : 0;
+        const conta = new Map<string, number>();
+        for (const m of g.membri) conta.set(m.p.colore, (conta.get(m.p.colore) ?? 0) + 1);
+        const colore = [...conta.entries()].sort((a, b) => b[1] - a[1])[0][0];
+        bolla(g.seme.p.lat, g.seme.p.lng, g.n, colore, `${g.n} nomi${scadute ? `, ${scadute} con azione scaduta` : ""}: clicca per avvicinarti`, () =>
+          map.fitBounds(L.latLngBounds(g.membri.map((m) => [m.p.lat, m.p.lng] as [number, number])).pad(0.2), { maxZoom: Math.max(ZOOM_SINGOLI, zoom + 1) }), scadute);
       }
       return;
     }
 
-    // Cluster-bolle dal server (tanti punti nel riquadro)
-    for (const c of cells) {
-      const total = Number(c.n);
-      const color = (c.n_clienti >= c.n_prospect) ? COLOR.cliente : COLOR.prospect;
-      const size = 34 + Math.min(28, Math.log10(total + 1) * 16);
-      const icon = L.divIcon({
-        html: `<div style="width:${size}px;height:${size}px;border-radius:9999px;background:${color}dd;border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.35);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:${total > 999 ? 11 : 13}px">${fmtN(total)}</div>`,
-        className: "", iconSize: [size, size],
-      });
-      const mk = L.marker([c.clat, c.clng], { icon });
-      mk.on("click", () => map.setView([c.clat, c.clng], Math.min(map.getZoom() + 3, 16)));
-      mk.addTo(layer);
+    // Rubrica: celle contate dal database, unite finché non si coprono.
+    for (const g of raggruppa(cells.map((c) => ({ ...px(c.clat, c.clng), n: Number(c.n_prospect), c })), DISTANZA_BOLLE)) {
+      bolla(g.seme.c.clat, g.seme.c.clng, g.n, COLORI.grigio, `${g.n.toLocaleString("it-IT", { useGrouping: "always" })} nomi: clicca per avvicinarti`, () =>
+        map.setView([g.seme.c.clat, g.seme.c.clng], Math.min(zoom + 2, 16)));
     }
-  }, [cells, filtered, pointMode, heatMode]);
+  }, [cells, filtered, pointMode, heatMode, livello, viewport.zoom]);
 
   // Selezione ad area (solo in point mode: seleziona i pin dentro il rettangolo).
   useEffect(() => {
@@ -350,12 +446,10 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     const body = selectedPoints.map((p) =>
       [p.tipo, p.nome, p.categoria, p.stato, p.temperatura, fmtEuro(p.fatturato), p.citta, p.provincia, p.regione, p.indirizzo, p.email, p.telefono].map(csvCell).join(";"));
     const url = URL.createObjectURL(new Blob(["﻿" + [header.join(";"), ...body].join("\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a"); a.href = url; a.download = `aziende-mappa-${selectedPoints.length}.csv`; a.click(); URL.revokeObjectURL(url);
+    const a = document.createElement("a"); a.href = url; a.download = `mappa-${livello}-${selectedPoints.length}.csv`; a.click(); URL.revokeObjectURL(url);
   };
 
   const selCls = (v: string) => (v && v !== "tutte" && v !== "tutti" && v !== "0" ? "border-orange-300 bg-orange-50" : "");
-  const shownClienti = filtered.filter((p) => p.tipo === "cliente").length;
-  const shownProspect = filtered.length - shownClienti;
   const activeAdv = [
     provincia !== "tutte", regione !== "tutte", categoria !== "tutte",
     temperatura !== "tutte", stato !== "tutti", fattMin !== "0", soloEmail, soloContattabili, soloEsatti,
@@ -369,10 +463,13 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
   // ── Azioni outreach dalla selezione ────────────────────────────────────
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [sequenceId, setSequenceId] = useState("");
-  // Solo i prospect (i clienti sono già acquisiti). id "mkt-<uuid>" → uuid.
-  const selProspectIds = selectedPoints
-    .filter((p) => p.tipo === "prospect" && p.id.startsWith("mkt-"))
-    .map((p) => p.id.slice(4));
+  // I clienti sono già acquisiti, e chi ha una trattativa aperta non se ne vede creare una seconda.
+  const selContatti = livello === "clienti" ? [] : [...new Map(selectedPoints.filter((p) => p.contactId).map((p) => [p.contactId!, p])).values()];
+  const selProspectIds = selContatti.map((p) => p.contactId!);
+  const conTrattativa = useMemo(() => new Set((trattativeQ.data?.punti ?? []).map((p) => p.contactId)), [trattativeQ.data]);
+  const senzaTrattativa = selContatti.filter((p) => !conTrattativa.has(p.contactId));
+  const [oppOpen, setOppOpen] = useState(false);
+  const [pipelineId, setPipelineId] = useState("");
 
   const pipelineQ = useQuery({
     queryKey: ["crm-map-pipeline", companyId],
@@ -381,13 +478,15 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("marketing_pipelines")
-        .select("id, marketing_pipeline_stages(id, position)")
-        .eq("company_id", companyId).order("position").limit(1);
+        .select("id, name, marketing_pipeline_stages(id, name, position)")
+        .eq("company_id", companyId).order("position");
       if (error) throw error;
-      const p = (data?.[0] ?? null) as unknown as { id: string; marketing_pipeline_stages: Array<{ id: string; position: number }> } | null;
-      if (!p) return null;
-      const stages = [...(p.marketing_pipeline_stages ?? [])].sort((a, b) => a.position - b.position);
-      return { pipelineId: p.id, stageId: (stages[0]?.id ?? null) as string | null };
+      return ((data ?? []) as unknown as Array<{ id: string; name: string | null; marketing_pipeline_stages: Array<{ id: string; name: string | null; position: number }> }>)
+        .map((p) => {
+          const primo = [...(p.marketing_pipeline_stages ?? [])].sort((a, b) => a.position - b.position)[0];
+          return { id: p.id, nome: p.name ?? "—", stageId: primo?.id ?? null, stadio: primo?.name ?? "" };
+        })
+        .filter((p) => p.stageId);
     },
   });
 
@@ -402,23 +501,30 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     },
   });
 
+  const queryClient = useQueryClient();
+  // Invalida (→ refetch) tutte le query della mappa: cells, points, region-stats.
+  const refreshMap = useCallback(() => {
+    queryClient.invalidateQueries({
+      predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("crm-map-"),
+    });
+  }, [queryClient]);
+
   const createOpp = useMutation({
     mutationFn: async () => {
-      const pl = pipelineQ.data;
-      if (!pl?.pipelineId || !pl?.stageId) throw new Error("Nessuna pipeline/fase configurata per creare opportunità");
-      const rows = selectedPoints
-        .filter((p) => p.tipo === "prospect" && p.id.startsWith("mkt-"))
-        .map((p) => ({
-          contact_id: p.id.slice(4), company_id: companyId,
-          pipeline_id: pl.pipelineId, stage_id: pl.stageId,
-          name: p.nome, value: p.fatturato ?? 0, status: "open", source: "mappa",
-        }));
-      if (!rows.length) throw new Error("Nessun prospect selezionato");
+      const pl = pipelineQ.data?.find((p) => p.id === pipelineId);
+      if (!pl?.stageId) throw new Error("Scegli la pipeline");
+      if (!trattativeQ.data) throw new Error("Non riesco a controllare chi ha già una trattativa aperta");
+      // Il valore resta vuoto: prima ci finiva il fatturato dell'azienda, che non è il valore della trattativa.
+      const rows = senzaTrattativa.map((p) => ({
+        contact_id: p.contactId!, company_id: companyId, pipeline_id: pl.id, stage_id: pl.stageId,
+        name: p.nome, status: "open", source: "mappa",
+      }));
+      if (!rows.length) throw new Error("Chi hai selezionato ha già una trattativa aperta");
       const { error } = await supabase.from("marketing_opportunities").insert(rows as never);
       if (error) throw error;
       return rows.length;
     },
-    onSuccess: (n) => { toast.success(`${n} opportunità create dai prospect selezionati`); setSelectedIds(new Set()); },
+    onSuccess: (n) => { toast.success(n === 1 ? "Trattativa creata" : `${n} trattative create`); setOppOpen(false); setSelectedIds(new Set()); refreshMap(); },
     onError: (e: unknown) => toast.error(messaggioErrore(e)),
   });
 
@@ -452,33 +558,24 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
       if (g > 0) toast.success(`${g} indirizzi geocodificati${rem ? ` · ${rem} ancora da fare (premi di nuovo)` : " · completato"}`);
       else if (rem > 0) toast.warning(`Nessun indirizzo risolto in questo blocco · ${rem} rimasti`);
       else toast.success("Tutti gli indirizzi disponibili sono già geocodificati");
-      cellsQ.refetch(); pointsQ.refetch();
+      refreshMap();
     },
     onError: (e: unknown) => toast.error(messaggioErrore(e)),
   });
 
-  const queryClient = useQueryClient();
-  // Invalida (→ refetch) tutte le query della mappa: cells, points, region-stats.
-  const refreshMap = useCallback(() => {
-    queryClient.invalidateQueries({
-      predicate: (q) => typeof q.queryKey[0] === "string" && (q.queryKey[0] as string).startsWith("crm-map-"),
-    });
-  }, [queryClient]);
-
-  // "Segna come cliente" dal popup → il prospect diventa cliente (pin verde).
+  // "Segna come cliente" dal popup: il nome passa tra le aziende clienti.
   const markClient = useMutation({
     mutationFn: async (contactUuid: string) => {
       const { error } = await supabase.from("marketing_contacts")
         .update({ contact_type: "cliente" }).eq("id", contactUuid).eq("company_id", companyId);
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Segnata come cliente 🟢 · la mappa si aggiorna"); refreshMap(); },
+    onSuccess: () => { toast.success("Segnata come cliente: la trovi in «Clienti e prove»"); refreshMap(); },
     onError: (e: unknown) => toast.error(messaggioErrore(e)),
   });
 
   // Aggiornamento in tempo reale: quando un'opportunità cambia (es. diventa "vinta"
   // → il contatto è cliente) la mappa si ri-sincronizza da sola.
-  const [liveOn, setLiveOn] = useState(false);
   useEffect(() => {
     if (!companyId) return;
     let t: ReturnType<typeof setTimeout>;
@@ -486,7 +583,7 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     const ch = supabase
       .channel(`crm-map-${companyId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "marketing_opportunities", filter: `company_id=eq.${companyId}` }, bump)
-      .subscribe((status) => setLiveOn(status === "SUBSCRIBED"));
+      .subscribe();
     return () => { clearTimeout(t); supabase.removeChannel(ch); };
   }, [companyId, refreshMap]);
 
@@ -495,6 +592,8 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     const el = mapElRef.current;
     if (!el) return;
     const onClick = (ev: MouseEvent) => {
+      const apri = (ev.target as HTMLElement | null)?.closest("[data-crm-apri]")?.getAttribute("data-crm-apri");
+      if (apri) { navigate(apri); return; }
       const btn = (ev.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-crm-client]");
       if (!btn) return;
       const cid = btn.getAttribute("data-crm-client") || "";
@@ -502,63 +601,61 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
     };
     el.addEventListener("click", onClick);
     return () => el.removeEventListener("click", onClick);
-  }, [markClient]);
+  }, [markClient, navigate]);
+
+  const infoLivello = LIVELLI.find((l) => l.v === livello)!;
+  const collocati = inRubrica ? rubricaTotale - rubricaSenza : points.length;
+  const massimo = Math.max(1, ...perRegione.map(([, n]) => n));
+  const nSenza = inRubrica ? rubricaSenza : senzaZona.length;
+  const schedaPannello = (v: typeof pannello, nome: string, n: number | null) => (
+    <button key={v} type="button" aria-pressed={pannello === v} onClick={() => setPannello(v)}
+      className={"flex-1 whitespace-nowrap border-b-2 px-2 py-2 text-xs font-medium " + (pannello === v ? "border-orange-500 text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+      {nome}{n != null && <span className="ml-1 tabular-nums text-muted-foreground">{n.toLocaleString("it-IT", { useGrouping: "always" })}</span>}
+    </button>
+  );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <Card>
-        <CardContent className="space-y-2 p-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input className="pl-8" placeholder="Cerca azienda o categoria…" value={search} onChange={(e) => setSearch(e.target.value)} disabled={!pointMode} />
+        <CardContent className="space-y-2 p-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5" role="group" aria-label="Cosa mostrare sulla mappa">
+              {LIVELLI.map((l) => (
+                <button key={l.v} type="button" aria-pressed={livello === l.v} onClick={() => cambiaLivello(l.v)}
+                  className={"shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm " + (livello === l.v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                  {l.nome} <span className="tabular-nums text-muted-foreground">{quanti(l.v)?.toLocaleString("it-IT", { useGrouping: "always" }) ?? "…"}</span>
+                </button>
+              ))}
             </div>
-            <Select value={tipo} onValueChange={(v) => setTipo(v as typeof tipo)}>
-              <SelectTrigger className={`w-full sm:w-36 ${selCls(tipo)}`}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="tutti">Tutti</SelectItem>
-                <SelectItem value="cliente">🟢 Clienti</SelectItem>
-                <SelectItem value="prospect">🔴 Prospect</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant={showAdv ? "default" : "outline"} onClick={() => setShowAdv((v) => !v)} className="shrink-0" disabled={!pointMode}>
-              <Filter className="h-4 w-4 sm:mr-1.5" /> <span className="hidden sm:inline">Filtri</span>
-              {activeAdv > 0 && (
-                <span className="ml-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1 text-[11px] font-bold text-white">{activeAdv}</span>
-              )}
-            </Button>
-            <Button variant={selectMode ? "default" : "outline"} onClick={() => setSelectMode((v) => !v)} className="shrink-0" disabled={!pointMode} title="Seleziona un'area (zoom su pochi punti)">
-              <Crosshair className="h-4 w-4 sm:mr-1.5" /> <span className="hidden sm:inline">{selectMode ? "Trascina…" : "Seleziona area"}</span>
-            </Button>
-            <Button variant={heatMode ? "default" : "outline"} onClick={() => setHeatMode((v) => !v)} className="shrink-0" title="Vista densità (heatmap)">
-              <Flame className="h-4 w-4 sm:mr-1.5" /> <span className="hidden sm:inline">Heatmap</span>
-            </Button>
-            <Button variant="outline" onClick={() => geocodeBatch.mutate()} disabled={geocodeBatch.isPending} className="shrink-0" title="Posiziona alla via reale gli indirizzi ancora sul centroide provincia">
-              {geocodeBatch.isPending ? <Loader2 className="h-4 w-4 animate-spin sm:mr-1.5" /> : <Navigation className="h-4 w-4 sm:mr-1.5" />}
-              <span className="hidden sm:inline">Geocodifica</span>
-            </Button>
-            <Button variant="outline" size="icon" onClick={() => { cellsQ.refetch(); pointsQ.refetch(); }} disabled={isFetching} title="Aggiorna" className="shrink-0">
-              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-            </Button>
+            <div className="relative min-w-[180px] flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input className="h-9 pl-8" aria-label="Cerca sulla mappa" placeholder={inRubrica && !pointMode ? "Cerca un'azienda nella rubrica…" : "Cerca nome, città, telefono…"} value={search}
+                onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) setPannello("elenco"); }} />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Button size="sm" variant={showAdv ? "default" : "outline"} className="h-9" onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv}>
+                <Filter className="mr-1.5 h-4 w-4" aria-hidden="true" /> Filtri{activeAdv > 0 && ` · ${activeAdv}`}
+              </Button>
+              <Button size="sm" variant={selectMode ? "default" : "outline"} className="h-9" onClick={() => setSelectMode((v) => !v)} disabled={!pointMode} aria-pressed={selectMode}
+                title={pointMode ? "Trascina un rettangolo sulla mappa" : "Avvicinati finché compaiono i singoli nomi"}>
+                <Crosshair className="mr-1.5 h-4 w-4" aria-hidden="true" /> {selectMode ? "Fine" : "Seleziona"}
+              </Button>
+              <Button size="icon" variant={heatMode ? "default" : "outline"} className="h-9 w-9" onClick={() => setHeatMode((v) => !v)} aria-pressed={heatMode} aria-label="Mostra la densità" title="Mostra la densità">
+                <Flame className="h-4 w-4" aria-hidden="true" />
+              </Button>
+              <Button size="icon" variant="outline" className="h-9 w-9" onClick={refreshMap} disabled={isFetching} aria-label="Aggiorna la mappa" title="Aggiorna la mappa">
+                <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+              </Button>
+            </div>
           </div>
 
-          {showAdv && pointMode && (
-            <div className="rounded-lg border bg-muted/30 p-2.5">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <SlidersHorizontal className="h-3.5 w-3.5" /> Filtri avanzati
-                  {activeAdv > 0 && <span className="text-orange-600">· {activeAdv} attivi</span>}
-                </span>
-                {activeAdv > 0 && (
-                  <Button variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground hover:text-foreground" onClick={resetFilters}>
-                    <Eraser className="mr-1 h-3.5 w-3.5" /> Azzera
-                  </Button>
-                )}
-              </div>
+          {showAdv && (
+            <div className="border-t pt-2">
+              {pointMode ? (
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={provincia} onValueChange={setProvincia}>
                   <SelectTrigger className={`h-9 w-44 ${selCls(provincia)}`}><SelectValue placeholder="Provincia" /></SelectTrigger>
-                  <SelectContent><SelectItem value="tutte">Tutte le province</SelectItem>{province.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                  <SelectContent><SelectItem value="tutte">Tutte le province</SelectItem>{province.map((p) => <SelectItem key={p} value={p}>{nomeProvincia(p)}</SelectItem>)}</SelectContent>
                 </Select>
                 <Select value={regione} onValueChange={setRegione}>
                   <SelectTrigger className={`h-9 w-44 ${selCls(regione)}`}><SelectValue placeholder="Regione" /></SelectTrigger>
@@ -594,149 +691,161 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
                   <Checkbox checked={soloEsatti} onCheckedChange={(v) => setSoloEsatti(v === true)} /> Solo indirizzo esatto
                 </label>
               </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">I filtri della rubrica valgono sui singoli nomi: avvicinati finché nel riquadro ce ne sono al massimo {POINT_THRESHOLD}.</p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {activeAdv > 0 && <Button variant="ghost" size="sm" className="h-8" onClick={resetFilters}><Eraser className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Azzera i filtri</Button>}
+                <Button variant="ghost" size="sm" className="h-8" onClick={() => geocodeBatch.mutate()} disabled={geocodeBatch.isPending} title="Cerca le coordinate della via per 40 indirizzi alla volta">
+                  {geocodeBatch.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Navigation className="mr-1 h-3.5 w-3.5" aria-hidden="true" />} Trova le vie esatte (40 alla volta)
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
       </Card>
 
-      {totals.n > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-1 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border bg-background px-2.5 py-1 font-medium">
-            <MapPin className="h-3.5 w-3.5 text-orange-500" /> {fmtN(totals.n)} sulla mappa
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium" style={{ borderColor: "#bbf7d0", background: "#f0fdf4", color: "#166534" }}>
-            <span className="h-2 w-2 rounded-full" style={{ background: COLOR.cliente }} /> {fmtN(totals.cli)} clienti
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium" style={{ borderColor: "#fecaca", background: "#fef2f2", color: "#991b1b" }}>
-            <span className="h-2 w-2 rounded-full" style={{ background: COLOR.prospect }} /> {fmtN(totals.pro)} prospect
-          </span>
-          {liveOn && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700" title="La mappa si aggiorna automaticamente quando un'azienda diventa cliente">
-              <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" /></span>
-              Live
-            </span>
-          )}
-        </div>
-      )}
-
       {selectedIds.size > 0 && (
         <Card className="border-orange-200 bg-orange-50">
-          <CardContent className="flex flex-wrap items-center gap-2 p-3">
-            <span className="text-sm font-semibold text-orange-800">
-              {selectedPoints.length} selezionate{selProspectIds.length > 0 ? ` · ${selProspectIds.length} prospect` : ""}
-            </span>
-            <Button size="sm" variant="outline" onClick={exportCsv} className="hidden sm:inline-flex"><Download className="mr-1.5 h-4 w-4" /> CSV</Button>
-            <Button size="sm" onClick={() => createOpp.mutate()} disabled={!selProspectIds.length || createOpp.isPending || !pipelineQ.data?.stageId} title={!pipelineQ.data?.stageId ? "Nessuna pipeline configurata" : ""}>
-              {createOpp.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Target className="mr-1.5 h-4 w-4" />} Crea opportunità
-            </Button>
-            <Button size="sm" onClick={() => setEnrollOpen(true)} disabled={!selProspectIds.length}>
-              <Send className="mr-1.5 h-4 w-4" /> Aggiungi a sequenza
-            </Button>
-            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelectedIds(new Set())}><X className="mr-1 h-4 w-4" /> Svuota</Button>
+          <CardContent className="flex flex-wrap items-center gap-2 p-2">
+            <span className="px-1 text-sm font-semibold text-orange-900">{selectedPoints.length === 1 ? "1 selezionata" : `${selectedPoints.length} selezionate`}</span>
+            <Button size="sm" variant="outline" onClick={exportCsv}><Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> CSV</Button>
+            {livello !== "clienti" && livello !== "trattative" && (
+              <Button size="sm" onClick={() => { setPipelineId(""); setOppOpen(true); }} disabled={!selProspectIds.length}>
+                <Target className="mr-1.5 h-4 w-4" aria-hidden="true" /> Crea trattative
+              </Button>
+            )}
+            {livello !== "clienti" && (
+              <Button size="sm" onClick={() => setEnrollOpen(true)} disabled={!selProspectIds.length}>
+                <Send className="mr-1.5 h-4 w-4" aria-hidden="true" /> Aggiungi a sequenza
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelectedIds(new Set())}><X className="mr-1 h-4 w-4" aria-hidden="true" /> Svuota</Button>
           </CardContent>
         </Card>
       )}
 
-      <Card className="overflow-hidden">
-        <div className="relative h-[68vh] min-h-[460px] w-full">
+      <Card className="grid overflow-hidden lg:h-[calc(100dvh-22rem)] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="relative isolate h-[60dvh] min-h-[380px] lg:h-full">
           <div ref={mapElRef} className="h-full w-full" />
-
+          <Button size="sm" variant="outline" className="absolute left-14 top-2.5 z-[1000] h-8 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:text-slate-900" onClick={tuttaItalia}>
+            <Maximize className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" /> Italia
+          </Button>
           {!isError && (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-xs shadow-md backdrop-blur">
-              <div className="mb-1 flex items-center gap-1.5 font-semibold text-slate-700">
-                <MapPin className="h-3.5 w-3.5 text-orange-500" /> {pointMode ? "Aziende (dettaglio)" : "Aziende (cluster)"}
-              </div>
-              {pointMode ? (
-                <>
-                  <div className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR.cliente }} /> Clienti <span className="font-semibold text-slate-800">{shownClienti}</span></div>
-                  <div className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: COLOR.prospect }} /> Prospect <span className="font-semibold text-slate-800">{shownProspect}</span></div>
-                  <div className="mt-1 text-[10px] text-slate-400">Pin: dimensione = fatturato · anello = temperatura</div>
-                </>
-              ) : (
-                <>
-                  <div className="font-semibold text-slate-800">{fmtN(totalInView)} aziende nel riquadro</div>
-                  <div className="mt-0.5 text-[10px] text-slate-400">Zooma o clicca un cluster per il dettaglio</div>
-                </>
-              )}
+            <div className="pointer-events-none absolute bottom-3 left-3 z-[1000] flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-white/95 px-2.5 py-1.5 text-xs text-slate-700 shadow">
+              {infoLivello.legenda.map(([colore, nome]) => (
+                <span key={nome} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colore }} /> {nome}</span>
+              ))}
+              {pointMode && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-slate-500 bg-slate-200" /> posizione indicativa</span>}
             </div>
           )}
-
           {selectMode && (
             <div className="pointer-events-none absolute left-1/2 top-3 z-[1000] -translate-x-1/2 rounded-full bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white shadow-lg">
-              Trascina per selezionare un'area
+              Trascina un rettangolo sulla mappa
             </div>
           )}
-          {isFetching && !isError && (
-            <div className="pointer-events-none absolute right-3 top-3 z-[1000] rounded-full bg-white/90 px-2.5 py-1 text-xs text-slate-500 shadow"><Loader2 className="inline h-3 w-3 animate-spin" /> aggiorno…</div>
-          )}
           {isLoading && !isError && (
-            <div className="absolute inset-0 z-[999] flex items-center justify-center bg-background/70 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Caricamento…</div>
+            <div role="status" className="absolute inset-0 z-[999] flex items-center justify-center bg-background/70 text-sm text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden="true" /> Carico la mappa…</div>
           )}
           {isError && (
-            <div className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-3 bg-background/85 text-muted-foreground">
-              <AlertTriangle className="h-6 w-6 text-amber-500" />
-              <span className="text-sm">Impossibile caricare i dati della mappa.</span>
-              <Button variant="outline" size="sm" onClick={() => { cellsQ.refetch(); pointsQ.refetch(); }}><RefreshCw className="mr-1.5 h-4 w-4" /> Riprova</Button>
+            <div role="alert" className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-3 bg-background/85 text-muted-foreground">
+              <AlertTriangle className="h-6 w-6 text-amber-500" aria-hidden="true" />
+              <span className="text-sm">Non riesco a caricare la mappa.</span>
+              <Button variant="outline" size="sm" onClick={refreshMap}><RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" /> Riprova</Button>
             </div>
           )}
         </div>
+
+        <div className="flex min-h-0 flex-col border-t lg:border-l lg:border-t-0">
+          <div className="flex border-b px-1">
+            {schedaPannello("zone", "Regioni", null)}
+            {schedaPannello("elenco", cercaNelDatabase ? "Trovate" : "In vista", cercaNelDatabase ? elenco.length : pointMode ? inVista.length : totalInView)}
+            {schedaPannello("senza", "Senza zona", nSenza)}
+          </div>
+          <div className="max-h-80 min-h-0 flex-1 overflow-y-auto p-1.5 lg:max-h-none">
+            {pannello === "zone" && (
+              <>
+                <p className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">{collocati.toLocaleString("it-IT", { useGrouping: "always" })} sulla mappa{nSenza > 0 && `, ${nSenza.toLocaleString("it-IT", { useGrouping: "always" })} senza una zona`}.</p>
+                {perRegione.map(([nome, n]) => (
+                  <button key={nome} type="button" onClick={() => { flyToRegion(nome); if (!inRubrica) setPannello("elenco"); }} className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-muted">
+                    <span className="flex justify-between gap-2 text-sm"><span>{nome}</span><span className="tabular-nums text-muted-foreground">{n.toLocaleString("it-IT", { useGrouping: "always" })}</span></span>
+                    <span className="mt-1 block h-1 rounded-full bg-muted"><span className="block h-1 rounded-full bg-eic-navy-deep dark:bg-blue-400" style={{ width: `${Math.max(1, (n / massimo) * 100)}%` }} /></span>
+                  </button>
+                ))}
+                {!isLoading && perRegione.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">Nessun nome con questi filtri.</p>}
+              </>
+            )}
+            {pannello === "elenco" && (
+              !pointMode && !cercaNelDatabase ? (
+                <p className="p-4 text-center text-sm text-muted-foreground">{totalInView.toLocaleString("it-IT", { useGrouping: "always" })} nomi nel riquadro. Avvicinati, oppure cerca un'azienda per nome: sotto i {POINT_THRESHOLD} compaiono uno per uno.</p>
+              ) : cercaNelDatabase && cercaQ.isLoading ? (
+                <p role="status" className="p-4 text-center text-sm text-muted-foreground">Cerco…</p>
+              ) : cercaNelDatabase && cercaQ.isError ? (
+                <p role="alert" className="p-4 text-center text-sm text-muted-foreground">La ricerca non è riuscita. Prova con un nome più preciso.</p>
+              ) : elenco.length === 0 ? (
+                <p className="p-4 text-center text-sm text-muted-foreground">{cercaNelDatabase ? "Nessuna azienda con questo nome e una zona." : "Nessun nome in questa zona della mappa."}</p>
+              ) : (
+                <>
+                  {elenco.slice(0, VOCI_ELENCO).map((p) => (
+                    <button key={p.id} type="button" onClick={() => mostra(p)} className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted">
+                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: p.colore }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{p.nome}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{[p.citta || (p.provincia && nomeProvincia(p.provincia)), p.stato].filter(Boolean).join(" · ")}</span>
+                        {p.nota && <span className={"block truncate text-xs " + (p.urgente ? "font-medium text-orange-700 dark:text-orange-400" : "text-muted-foreground")}>{p.nota}</span>}
+                      </span>
+                    </button>
+                  ))}
+                  {cercaNelDatabase && <p className="p-2 text-center text-xs text-muted-foreground">Al massimo 30 nomi con una zona: se manca, scrivi un nome più preciso.</p>}
+                  {elenco.length > VOCI_ELENCO && <p className="p-2 text-center text-xs text-muted-foreground">Primi {VOCI_ELENCO} di {elenco.length}: avvicinati o filtra.</p>}
+                </>
+              )
+            )}
+            {pannello === "senza" && (
+              inRubrica ? (
+                <p className="p-4 text-center text-sm text-muted-foreground">{rubricaSenza.toLocaleString("it-IT", { useGrouping: "always" })} nomi della rubrica non hanno né provincia né regione, quindi non sono sulla mappa.</p>
+              ) : senzaZona.length === 0 ? (
+                <p className="p-4 text-center text-sm text-muted-foreground">Hanno tutti una zona.</p>
+              ) : (
+                <>
+                  <p className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">Non hanno una provincia, quindi non compaiono sulla mappa. Aprili per aggiungerla.</p>
+                  {senzaZona.map((v) => (
+                    <button key={v.id} type="button" disabled={!v.href} onClick={() => v.href && navigate(v.href)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{v.nome}</span>
+                        {v.nota && <span className="block truncate text-xs text-muted-foreground">{v.nota}</span>}
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    </button>
+                  ))}
+                </>
+              )
+            )}
+          </div>
+        </div>
       </Card>
 
-      {regionStats.length > 0 && (
-        <Card>
-          <button
-            type="button"
-            onClick={() => setShowRegions((v) => !v)}
-            className="flex w-full items-center justify-between gap-2 p-3 text-left"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <BarChart3 className="h-4 w-4 shrink-0 text-orange-500" />
-              <span className="text-sm font-semibold">Analisi per regione</span>
-              <span className="hidden truncate text-xs text-muted-foreground sm:inline">· dove concentrare l'outreach</span>
-            </span>
-            <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showRegions ? "rotate-180" : ""}`} />
-          </button>
-          {showRegions && (
-            <CardContent className="space-y-1 p-3 pt-0">
-              {regionStats.slice(0, 12).map((r) => {
-                const pct = r.n > 0 ? Math.round((Number(r.n_clienti) / Number(r.n)) * 100) : 0;
-                const cliW = (Number(r.n_clienti) / regionMax) * 100;
-                const proW = (Number(r.n_prospect) / regionMax) * 100;
-                const zoomable = !!REGION_CENTROIDS[r.regione.trim().toLowerCase()];
-                return (
-                  <button
-                    key={r.regione}
-                    type="button"
-                    disabled={!zoomable}
-                    onClick={() => flyToRegion(r.regione)}
-                    className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs ${zoomable ? "hover:bg-muted/60" : "cursor-default"}`}
-                    title={zoomable ? `Centra la mappa su ${r.regione}` : undefined}
-                  >
-                    <span className="w-24 shrink-0 truncate font-medium sm:w-32">{r.regione}</span>
-                    <span className="relative flex h-3 flex-1 overflow-hidden rounded-full bg-muted">
-                      <span className="h-full" style={{ width: `${cliW}%`, background: COLOR.cliente }} />
-                      <span className="h-full" style={{ width: `${proW}%`, background: COLOR.prospect }} />
-                    </span>
-                    <span className="w-9 shrink-0 text-right font-semibold tabular-nums">{fmtN(Number(r.n))}</span>
-                    <span className="hidden w-24 shrink-0 text-right text-[10px] text-muted-foreground sm:inline">
-                      {fmtN(Number(r.n_clienti))} cli · {fmtN(Number(r.n_prospect))} pro
-                    </span>
-                    <span className="w-9 shrink-0 text-right text-[10px] font-medium text-emerald-600">{pct}%</span>
-                  </button>
-                );
-              })}
-              <div className="pt-1 text-[10px] text-muted-foreground">
-                Barra: <span style={{ color: COLOR.cliente }}>■</span> clienti · <span style={{ color: COLOR.prospect }}>■</span> prospect · % = penetrazione clienti. Clicca una regione per centrarla.
-              </div>
-            </CardContent>
-          )}
-        </Card>
-      )}
-
-      <p className="px-1 text-xs text-muted-foreground">
-        Aggregazione lato server per riquadro visibile: la mappa scala a 100k+ aziende.
-        {!pointMode && " Zooma per vedere i singoli pin, i filtri e la selezione."}
-      </p>
+      <Dialog open={oppOpen} onOpenChange={setOppOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Crea trattative</DialogTitle>
+            <DialogDescription>
+              {senzaTrattativa.length === 1 ? "Nasce 1 trattativa" : `Nascono ${senzaTrattativa.length} trattative`} nel primo stadio della pipeline scelta.
+              {selContatti.length > senzaTrattativa.length && ` Esclusi ${selContatti.length - senzaTrattativa.length} che ne hanno già una aperta.`}
+            </DialogDescription>
+          </DialogHeader>
+          <Select value={pipelineId} onValueChange={setPipelineId}>
+            <SelectTrigger aria-label="Pipeline"><SelectValue placeholder={pipelineQ.isLoading ? "Carico…" : "Scegli la pipeline"} /></SelectTrigger>
+            <SelectContent>{(pipelineQ.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} · {p.stadio}</SelectItem>)}</SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOppOpen(false)}>Annulla</Button>
+            <Button onClick={() => createOpp.mutate()} disabled={!pipelineId || !senzaTrattativa.length || createOpp.isPending}>
+              {createOpp.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />} Crea {senzaTrattativa.length}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={enrollOpen} onOpenChange={setEnrollOpen}>
         <DialogContent className="max-w-sm">

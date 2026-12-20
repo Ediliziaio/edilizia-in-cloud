@@ -1,3 +1,4 @@
+import { stimaTrasferta } from "@/lib/marketing/agendaCommerciale";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -485,11 +486,13 @@ export default function MappaOperativa({
     setGpsScelto(null);
     chiudiPosizione();
   };
+  const [tariffaKm, setTariffaKm] = useState("");
   const valoriTratte = percorso?.tratte ?? [];
   const totali = valoriTratte.reduce((totale, t) => ({
     metri: totale.metri + (t?.metri ?? 0), secondi: totale.secondi + (t?.secondi ?? 0),
   }), { metri: 0, secondi: 0 });
   const ultimaTratta = haRientro ? valoriTratte.at(-1) : null;
+  const costoTrasferta = stimaTrasferta(totali.metri, tariffaKm);
   const stimaArrivo = haRientro ? stimaRientro(impegni, valoriTratte, haPartenza) : null;
   const arrivoRientro = stimaArrivo?.arrivoMinuti;
   const opzioniTeam = ambito !== "vendite";
@@ -533,6 +536,12 @@ export default function MappaOperativa({
         </span>
         <ChevronDown aria-hidden="true" className={`mt-1 size-3.5 shrink-0 text-muted-foreground ${attivo ? "rotate-180" : ""}`} />
       </button>
+      {v.indirizzoSuggerito && <div className="px-3 pb-2 text-xs">
+        <span className="text-muted-foreground">{t("Dal titolo, da verificare")} · </span>
+        {v.indirizzoSuggerito}
+        {onScheda && modifica && <button type="button" className="ml-2 font-medium text-primary hover:underline"
+          onClick={() => onScheda(v.id)}>{t("Completa indirizzo")}</button>}
+      </div>}
       {attivo && <div className="space-y-2 px-3 pb-3 text-xs">
         <p className="break-words text-muted-foreground">{[v.cliente, v.indirizzo || (v.motivo && t(v.motivo)) || t("Indirizzo mancante")].filter(Boolean).join(" · ")}</p>
         {avvisi.some(avviso => avviso !== "Indirizzo mancante") &&
@@ -546,6 +555,12 @@ export default function MappaOperativa({
           {p.nome ?? t("Operaio")} · {t(statoPresenza(p.tipo))} · {partiNelFuso(p.ora).ora} · {p.fonte}
         </p>)}
         <div className="flex flex-wrap gap-1">
+          {ambito === "vendite" && !v.escluso && v.punto && <>
+            <a className="rounded border p-2 text-xs" target="_blank" rel="noopener noreferrer"
+              href={`https://www.google.com/maps/dir/?api=1&destination=${v.punto.lat},${v.punto.lng}`}>Google Maps ↗</a>
+            <a className="rounded border p-2 text-xs" target="_blank" rel="noopener noreferrer"
+              href={`https://www.waze.com/ul?ll=${v.punto.lat},${v.punto.lng}&navigate=yes`}>Waze ↗</a>
+          </>}
           {v.link && <Button asChild size="sm" variant="outline"><Link to={v.link}>{t("Apri commessa")} <ArrowUpRight className="size-3.5" /></Link></Button>}
           {vista === "problemi" && v.link && ambito === "lavori" && modifica && orario &&
             <Button asChild size="sm" variant="outline"><Link to={`${v.link}?tab=cantiere&vista_cantiere=cronoprogramma`}>{t("Rivedi orari")}</Link></Button>}
@@ -594,11 +609,22 @@ export default function MappaOperativa({
         if (ordini.length) { void presenze.refetch(); if (!personale && lavori) void assegnati.refetch(); } }}>{t("Riprova")}</button>
     </p>}
     <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(17rem,1fr)]">
-      <CartografiaOperativa pin={pin} selezionato={selezione} percorso={vista === "percorso" ? linee : nessuna}
+      {ambito === "vendite" && vista === "giornata" && !pin.length && !attesaPunti && !erroreDati && !posiziona && !bozza && filtrate.length > 0 ? (
+        <div className="flex min-h-40 flex-col items-center justify-center gap-3 rounded-lg border bg-muted/25 p-5 text-center">
+          <MapPin className="size-7 text-muted-foreground" />
+          <h3 className="font-semibold">{t("Nessuna tappa da mostrare")}</h3>
+          <p className="text-sm text-muted-foreground">{t("Da remoto")} · {filtrate.filter(v => v.motivo === "Appuntamento da remoto").length}
+            {" · "}{t("Posizioni da completare")} · {posizioniDaCompletare}</p>
+          {posizioniDaCompletare > 0 && <Button type="button" variant="outline" onClick={() => {
+            preferisci({ vista: "problemi", filtroProblemi: "tutti" });
+            setElencoAperto(true);
+          }}>{t("Verifica posizioni")}</Button>}
+        </div>
+      ) : <CartografiaOperativa pin={pin} selezionato={selezione} percorso={vista === "percorso" ? linee : nessuna}
         trattaSelezionata={vista === "percorso" ? indiceTratta : null} onTratta={mostraTratta}
         tileConsentito={tilesConfermati === `${company}:${user?.id}:${ambito}`} erroreTiles={erroreTiles}
         bozza={bozza} attesaPunti={vistaMezzi ? mezzi.isPending : attesaPunti}
-        contesto={`${giorno}:${vista}`} inquadratura={inquadratura} onInquadratura={salvaInquadratura} onSeleziona={aggiornaSelezione} onPunto={posiziona ? setBozza : undefined} />
+        contesto={`${giorno}:${vista}`} inquadratura={inquadratura} onInquadratura={salvaInquadratura} onSeleziona={aggiornaSelezione} onPunto={posiziona ? setBozza : undefined} />}
       <div className="min-w-0 rounded-lg border bg-background">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
           <span className="text-xs text-muted-foreground">{vistaMezzi ? t("{n} {tipo} · {m} sulla mappa", { n: mezziVisibili.length, tipo: t(tipoRisorse[mezziVisibili.length === 1 ? 0 : 1]), m: mezziInMappa }) :
@@ -703,6 +729,13 @@ export default function MappaOperativa({
               {percorso && <div aria-live="polite" className="space-y-2 text-sm">
                 <p className="font-semibold">{valoriTratte.some(Boolean) ? `${routing ? (calcoloAttuale?.dati ? t("Totale parziale · in calcolo") : t("Ultima stima · aggiornamento in corso")) : giroFiltrato ? (valoriTratte.some(tr => !tr) ? t("Totale del giro filtrato · parziale") : t("Totale del giro filtrato")) :
                   valoriTratte.some(tr => !tr) ? t("Totale parziale") : t("Totale stimato")} · ${formatoKm(totali.metri)} · ${Math.round(totali.secondi / 60)} min` : t("Stima stradale non disponibile")}</p>
+                {ambito === "vendite" && !routing && valoriTratte.length > 0 && valoriTratte.every(Boolean) &&
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-xs">
+                    <label>{t("Simula costo · €/km")} <input inputMode="decimal" placeholder="0,00" className="w-20 rounded border bg-background p-1"
+                      value={tariffaKm} onChange={e=>setTariffaKm(e.target.value)}/></label>
+                    <output>{costoTrasferta == null ? tariffaKm ? t("Verifica tariffa") : "—" :
+                      t("Tratte mostrate")+" · "+costoTrasferta.toLocaleString(intlCampo(),{style:"currency",currency:"EUR"})}</output>
+                  </div>}
                 {haRientro && <dl className="space-y-1 rounded-md border px-2 py-1.5 text-xs">
                   {valoriTratte.slice(0, -1).some(Boolean) && <div className="flex flex-wrap justify-between gap-x-2">
                     <dt>{valoriTratte.slice(0, -1).some(tr => !tr) ? t("Fino all’ultima tappa · parziale") : t("Fino all’ultima tappa")}</dt>

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import {
   Mailbox, Send, Loader2, Sparkles, PenSquare, ChevronsUpDown, Check, User2, Building2, Mail, X,
 } from "lucide-react";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useComposeEmail, contactName, type ComposeContact } from "./useOutreachConversations";
 
 /**
@@ -36,7 +37,6 @@ export function OutreachNewMailDialog({
   trigger?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const compose = useComposeEmail(companyId, open);
 
   const [senderId, setSenderId] = useState("");
   const [contactId, setContactId] = useState<string | null>(null);
@@ -44,25 +44,28 @@ export function OutreachNewMailDialog({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [cerca, setCerca] = useState("");
+  const ricerca = useDebounce(cerca, 300);
+  const compose = useComposeEmail(companyId, open, ricerca);
+  // Resta quello scelto anche quando la ricerca cambia l'elenco.
+  const [scelto, setScelto] = useState<ComposeContact | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
-  const selectedContact = useMemo(
-    () => compose.contacts.find((c) => c.id === contactId) ?? null,
-    [compose.contacts, contactId],
-  );
+  const selectedContact = contactId ? scelto : null;
 
   // Reset completo alla chiusura (handler, niente setState-in-effect).
   const handleOpenChange = (v: boolean) => {
     setOpen(v);
     if (!v) {
       setSenderId(""); setContactId(null); setTo(""); setSubject(""); setBody("");
-      setPickerOpen(false);
+      setPickerOpen(false); setCerca(""); setScelto(null);
     }
   };
 
   // Sceglie un contatto dalla rubrica: precompila il destinatario con la sua email.
   const pickContact = (c: ComposeContact) => {
     setContactId(c.id);
+    setScelto(c);
     if (c.email) setTo(c.email);
     setPickerOpen(false);
   };
@@ -147,7 +150,7 @@ export function OutreachNewMailDialog({
                       compose.senders.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
                           {s.display_name ? `${s.display_name} · ${s.email}` : s.email}
-                          {s.status === "warming" && <span className="ml-1 text-[10px] text-amber-600">(warming)</span>}
+                          {s.status === "warming" && <span className="ml-1 text-[10px] text-amber-600">(in riscaldamento)</span>}
                         </SelectItem>
                       ))
                     )}
@@ -190,6 +193,9 @@ export function OutreachNewMailDialog({
                       open={pickerOpen}
                       onOpenChange={setPickerOpen}
                       onPick={pickContact}
+                      cerca={cerca}
+                      onCerca={setCerca}
+                      cercando={compose.contactsLoading || cerca !== ricerca}
                     />
                   </div>
                 )}
@@ -273,12 +279,16 @@ const VARIABLES: { label: string; token: string }[] = [
    Sceglie un destinatario dalla rubrica; in alternativa si scrive l'email a mano.
    ────────────────────────────────────────────────────────────────────────── */
 function ContactPicker({
-  contacts, open, onOpenChange, onPick,
+  contacts, open, onOpenChange, onPick, cerca, onCerca, cercando,
 }: {
   contacts: ComposeContact[];
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onPick: (c: ComposeContact) => void;
+  /** La ricerca la fa il database, su tutta la rubrica. */
+  cerca: string;
+  onCerca: (v: string) => void;
+  cercando: boolean;
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -292,21 +302,16 @@ function ContactPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[320px] p-0" align="end">
-        <Command
-          filter={(value, search) => {
-            // value = stringa ricca per ogni item; match case-insensitive a sottostringa.
-            return value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-          }}
-        >
-          <CommandInput placeholder="Cerca nome, azienda o email…" className="text-sm" />
+        <Command shouldFilter={false}>
+          <CommandInput value={cerca} onValueChange={onCerca} placeholder="Cerca nome, azienda o email…" className="text-sm" />
           <CommandList>
             <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-              {contacts.length === 0 ? "Nessun contatto in rubrica." : "Nessun contatto trovato."}
+              {cercando ? "Cerco…" : "Nessun contatto trovato."}
             </CommandEmpty>
             <CommandGroup>
               {contacts.map((c) => {
                 const name = contactName(c, c.email);
-                const value = [name, c.company_name, c.email].filter(Boolean).join(" ");
+                const value = c.id;
                 return (
                   <CommandItem
                     key={c.id}

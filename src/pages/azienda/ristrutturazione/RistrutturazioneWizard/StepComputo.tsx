@@ -4,7 +4,7 @@
  * Integra il `ComputoEditor` (Fase 3): carica le voci del progetto come stato
  * controllato iniziale e le salva in modo DEBOUNCED via `useSaveComputo`
  * (replace bulk con ricalcolo importi lato hook). Mostra un indicatore di
- * salvataggio e un hint se il listino lavorazioni è vuoto (link alle Impostazioni).
+ * salvataggio e un hint se in «Manodopera e servizi» non ci sono voci dell'area (link lì).
  * I totali non sono qui: li mostra l'anteprima a destra del preventivo, che riceve
  * le voci a ogni modifica (`onVociChange`).
  *
@@ -13,6 +13,7 @@
  * le voci iniziali una sola volta. L'autosave invalida la query ma NON rimonta
  * (la key è l'id stabile del progetto), così le modifiche locali non si perdono.
  */
+import { percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import type { NativeComputoAiContext } from "@/components/quotes/NativeComputoAiDialog";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
@@ -31,6 +32,7 @@ import type { RstComputoVoce, RstProgettoMedia, RstUnitaMisura } from "@/types/r
 import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/ristrutturazione/ComputoEditor/ComputoEditor";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
+import { ConfiguraServizio } from "@/components/moduli/ConfiguraServizio";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
@@ -52,8 +54,7 @@ interface Props {
   media?: RstProgettoMedia[];
 }
 
-const LISTINO_SETTINGS_HREF =
-  "/azienda/ristrutturazione/listino";
+const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("rst");
 
 export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
   const t = useT();
@@ -212,7 +213,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
     if (dirty) return { icon: "dot" as const, text: t("Modifiche non salvate"), cls: "text-amber-600" };
     if (savedOnce) return { icon: "ok" as const, text: t("Computo salvato"), cls: "text-emerald-600" };
     return null;
-  }, [saveMut.isPending, dirty, savedOnce]);
+  }, [saveMut.isPending, dirty, savedOnce, t]);
 
   return (
     // Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima.
@@ -236,6 +237,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         )}
       </div>
 
+      {model && companyId && <ConfiguraServizio key={companyId+":"+progettoId+":"+model.id} id={model.id} azienda={companyId} progetto={progettoId} righe={computo} aggiungi={handleChange} />}
       {model && <LavorazioniDelModello intervento={model} />}
       {/* Hint listino vuoto */}
       {/* Telefono no: il listino si imposta da computer, e le voci libere ci sono comunque. */}
@@ -243,15 +245,15 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
         <div className="flex items-start gap-2.5 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5 max-sm:hidden">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
           <div className="flex-1 text-[11px] text-blue-900">
-            <p className="font-medium">{t("Il tuo listino lavorazioni è ancora vuoto.")}</p>
+            <p className="font-medium">{t("In «Manodopera e servizi» non ci sono ancora voci di quest'area.")}</p>
             <p className="text-blue-800/80">
-              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, popola il listino lavorazioni nelle impostazioni.")}
+              {t("Puoi comunque comporre il computo con voci libere o prodotti/manodopera. Per velocizzare, aggiungi le lavorazioni in «Manodopera e servizi» con quest'area: compaiono qui da sole.")}
             </p>
             <Link
               to={LISTINO_SETTINGS_HREF}
               className="mt-1 inline-flex items-center gap-1 font-medium text-blue-700 underline-offset-2 hover:underline"
             >
-              <Settings2 className="h-3 w-3" /> {t("Vai al listino lavorazioni")}
+              <Settings2 className="h-3 w-3" /> {t("Apri Manodopera e servizi")}
             </Link>
           </div>
         </div>
@@ -260,6 +262,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
         <ComputoEditor
+          kitDove="ristrutturazione"
           value={computo}
           onChange={handleChange}
           progettoId={progettoId}

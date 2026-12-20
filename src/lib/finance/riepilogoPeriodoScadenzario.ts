@@ -102,18 +102,23 @@ export function filtriPeriodo(f: ScadenzarioFilters): ScadenzarioFilters {
 }
 
 export async function leggi(companyId: string, filtri: ScadenzarioFilters): Promise<{ righe: RigaRiepilogo[]; troncato: boolean }> {
-  // Senza count esatto (non serve) e con le pagine dopo la prima in parallelo: ogni pagina rifà la
-  // costruzione dello scadenzario (~1 s), in sequenza sarebbero 5-6 secondi su un'azienda piena.
+  // Prima verifica la seconda pagina. Poi al massimo due richieste insieme.
   const pagina = async (from: number) => {
-    const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { conteggio: false }).select(COLONNE), filtri)
+    const { data, error } = await filtraScadenzario(queryFontiScadenzario(companyId, { periodo: filtri, conteggio: false, cartella: filtri.cartella, search: filtri.search }).select(COLONNE), filtri)
       .order("id").range(from, from + PAGINA - 1);
     if (error) throw error;
     return (data ?? []) as unknown as RigaRiepilogo[];
   };
   const righe: RigaRiepilogo[] = await pagina(0);
-  if (righe.length === PAGINA) {
-    const altre = await Promise.all(Array.from({ length: TETTO_RIGHE_RIEPILOGO / PAGINA }, (_, i) => pagina((i + 1) * PAGINA)));
-    for (const blocco of altre) { righe.push(...blocco); if (blocco.length < PAGINA) break; }
+  let prossima = PAGINA;
+  while (righe.length === prossima && prossima <= TETTO_RIGHE_RIEPILOGO) {
+    const n = prossima === PAGINA ? 1 : Math.min(2, 1 + (TETTO_RIGHE_RIEPILOGO - prossima) / PAGINA);
+    const altre = await Promise.all(Array.from({ length: n }, (_, i) => pagina(prossima + i * PAGINA)));
+    for (const blocco of altre) {
+      righe.push(...blocco);
+      if (blocco.length < PAGINA) break;
+    }
+    prossima += n * PAGINA;
   }
   const troncato = righe.length > TETTO_RIGHE_RIEPILOGO;
   return { righe: troncato ? righe.slice(0, TETTO_RIGHE_RIEPILOGO) : righe, troncato };
@@ -139,7 +144,7 @@ export async function caricaRiepilogoPeriodo(companyId: string, filtriBase: Scad
 /** Chiave stabile: solo i campi che cambiano la lettura, in ordine fisso. */
 export function chiaveRiepilogo(companyId: string | undefined, f: ScadenzarioFilters) {
   return ["scadenzario", "riepilogo-periodo", companyId, f.dateFrom ?? null, f.dateTo ?? null, f.search?.trim() || null, f.tipo ?? null,
-    f.metodo ?? null, f.supplierId ?? null, f.orderId ?? null, f.orderCostIds?.join(",") ?? null, f.includiSenzaData ?? false,
+    f.metodo ?? null, f.supplierId ?? null, f.cartella ?? null, f.orderId ?? null, f.orderCostIds?.join(",") ?? null, f.includiSenzaData ?? false,
     f.importoMin ?? null, f.importoMax ?? null, f.soloConNote ?? false, f.soloConDocumento ?? false] as const;
 }
 

@@ -32,3 +32,8 @@ describe('ITALA centrale',()=>{
     expect(screen.getByRole('button',{name:'Collega il recupero fatture'})).toBeDisabled();
   });
 });
+it("il censimento sul portale fiscale da solo non attiva ITALA",async()=>{
+  view();
+  expect(await screen.findByText(/Recupero ITALA non collegato/)).toBeVisible();
+  expect(invoke.mock.calls.every(([,o])=>o.body.action==="itala_platform_status")).toBe(true);
+});

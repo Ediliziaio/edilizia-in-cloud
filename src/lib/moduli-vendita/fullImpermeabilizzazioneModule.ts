@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 const cover = "/module-art/tetti-impermeabilizzazione-cover.jpg";
 export const impermeabilizzazioneContent: TetEditorialContent = {
-  title: "La protezione continua.\nAnche nei dettagli.",
+  title: "Impermeabilizzazione\ndella copertura",
   subtitle: "Superfici, risvolti e scarichi: una proposta chiara per la tua copertura piana o il tuo terrazzo.",
   eyebrow: "COPERTURE PIANE E TERRAZZI", cover,
   journeyPhoto: "/pdf-stock/comune/domande.jpg",
@@ -53,7 +53,7 @@ export const impermeabilizzazioneContent: TetEditorialContent = {
     ["Le foto mostrano la soluzione esatta?", "Le immagini illustrative aiutano a riconoscere il tipo di intervento. Prodotti, strati, dettagli e finiture validi per la tua proposta sono quelli descritti e confermati."],
   ],
   blocks: {
-    comeFunziona: { title: "Una superficie. *Tanti punti da definire*.", intro: "Il piano impermeabile comprende dettagli da valutare insieme al supporto. La foto è illustrativa: non prescrive strati, altezze o prodotti per il tuo immobile.", photo: cover, items: [
+    comeFunziona: { title: "Una superficie. *Tanti punti da definire*.", intro: "Due coperture della stessa superficie possono richiedere lavorazioni diverse. Scarichi, bordi e raccordi con le pareti incidono sul numero dei dettagli da realizzare.", photo: cover, items: [
       ["Supporto", "Stato delle parti accessibili e preparazioni previste dalla soluzione scelta."],
       ["Superficie", "Sistema, quantità e strati descritti per la zona oggetto della proposta."],
       ["Raccordi", "Bordi, attraversamenti, soglie e scarichi identificati nel computo."],

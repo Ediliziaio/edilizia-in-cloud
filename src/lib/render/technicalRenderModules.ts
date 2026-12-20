@@ -16,6 +16,7 @@ export const TECHNICAL_RENDER_MODULE_IDS = [
 export type TechnicalRenderModuleId = typeof TECHNICAL_RENDER_MODULE_IDS[number];
 
 export interface TechnicalRenderConfig {
+  zone_foto?: import("../../../shared/render-quality/regions.ts").RenderBox[];
   qualita_render?: "standard" | "alta";
   interventionPreset: string;
   targetArea: string;
@@ -220,6 +221,14 @@ export const technicalRenderModuleSpecs: Record<TechnicalRenderModuleId, Technic
       {
         value: "rasomuro", label: "Rasomuro", description: "Coprifili assenti o minimi e integrazione filo parete.",
         testi: { materialOrSystem: "porta blindata rasomuro filo parete", colorAndFinish: "rovere naturale" },
+      },
+      {
+        value: "con_sopraluce", label: "Sopraluce", description: "Vetro fisso sopra l’anta singola per un ingresso alto.",
+        testi: {materialOrSystem:"porta blindata ad anta singola con sopraluce vetrato",colorAndFinish:"rovere naturale"},
+      },
+      {
+        value: "doppia_asimmetrica", label: "Doppia asimmetrica", description: "Anta principale larga e anta secondaria stretta per ingressi ampi.",
+        testi: {materialOrSystem:"porta blindata a due ante asimmetriche opache",colorAndFinish:"antracite opaco"},
       },
       {
         value: "con_fiancoluce", label: "Con fiancoluce", description: "Fiancoluce proporzionato solo se il vano lo consente.",

@@ -44,7 +44,7 @@ for (const variant of ["base", "sconto-100", "prezzo-manuale", "molte-voci"] as 
   const text = extracted.replace(/\s+/g, " ");
   if (/\b(?:NaN|Infinity|undefined)\b/.test(text)) throw new Error("Invalid value printed in PDF");
   if (!text.includes("NON COMPRESO")) throw new Error("Exclusions missing from PDF");
-  if (!text.includes("FIRMA DEL CLIENTE")) throw new Error("Signature missing from PDF");
+  if (!text.replace(/\s/g, "").includes("FIRMADELCLIENTE")) throw new Error("Signature missing from PDF");
   // These native fixtures have eight short FAQs: the final renderer should
   // keep their heading and all answers together rather than split them 4+4.
   const faqPages = extracted.split("\f").map(page => page.replace(/\s+/g, " "));

@@ -1003,7 +1003,7 @@ function VersamentoCollegato({ companyId, id }: { companyId: string; id: string 
  * delle addizionali, «non so come crearli». Basta il nome e il mastro: codice, natura e voce CEE
  * vengono dal mastro, come gli altri conti sotto di lui.
  */
-function NuovoContoVeloce({ companyId, tutti, nome, onCreato, onAnnulla }: {
+export function NuovoContoVeloce({ companyId, tutti, nome, onCreato, onAnnulla }: {
   companyId: string; tutti: ContoContabile[]; nome: string; onCreato: (id: string) => void; onAnnulla: () => void;
 }) {
   const t = useT();
@@ -1626,6 +1626,9 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   }
   return (
     <div className="space-y-3">
+      {(conto.codice_standard ?? conto.codice) === "13.31" && elenco.some(s => s.origine === "cedolini" && s.contabilita_righe?.some(r => r.conto_id === conto.id)) && (
+        <p className="text-sm text-muted-foreground">{tTesto("Per le righe dei cedolini, le altre trattenute sono il lordo meno contributi del dipendente, IRPEF e netto. Verifica il dettaglio nel prospetto paghe prima di attribuire il residuo.")}</p>
+      )}
       <DettaglioScrittura dettaglio={elencoCompleto.find(s => s.id === dettaglioId)} companyId={companyId} nomi={nomi}
         numeroGiornale={dettaglioId ? nGiornaleM.get(dettaglioId) : undefined}
         nota={notaStoricoScrittura(elencoCompleto.find(s => s.id === dettaglioId), elencoCompleto, stornateM, nGiornaleM, tTesto)}

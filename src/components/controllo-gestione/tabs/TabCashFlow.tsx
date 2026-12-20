@@ -107,8 +107,6 @@ function vistaSalvata(): Vista {
 export function TabCashFlow({ anno }: Props) {
   const t = useT();
   const q = useRendicontoCassa(anno);
-  // L'anno prima, solo per il confronto nella vista per categorie (consuntivo, già in cache se aperto).
-  const qPrima = useRendicontoCassa(anno - 1);
   const companyId = useEffectiveCompanyId();
   const isMobile = useIsMobile();
   const [ipotesi, setIpotesi] = useState<IpotesiRendiconto>({
@@ -127,6 +125,7 @@ export function TabCashFlow({ anno }: Props) {
     try { localStorage.setItem(CHIAVE_VISTA, v); } catch { /* preferenza facoltativa */ }
   };
   const catalogo = useCatalogoCassa(companyId);
+  const qPrima = useRendicontoCassa(anno - 1, !!q.data && vista === "categorie" && !!catalogo.data?.length);
   const permessi = usePermissions();
   const soglia = useMemo(() => sogliaSalvata(companyId), [companyId]);
 
@@ -153,7 +152,7 @@ export function TabCashFlow({ anno }: Props) {
     [r, catalogo.data],
   );
   const confronto = useMemo(() => {
-    if (!qPrima.data || !catalogo.data?.length) return null;
+    if (vista !== "categorie" || !qPrima.data || !catalogo.data?.length) return null;
     const rp = costruisciRendiconto({
       anno: anno - 1,
       today: qPrima.data.today,
@@ -168,14 +167,42 @@ export function TabCashFlow({ anno }: Props) {
     // Un anno senza movimenti non è un confronto: colonna nascosta.
     if (!rp.dettagli.size) return null;
     return { anno: anno - 1, totali: totaliPerChiave(vistaPerCategorie(rp, catalogo.data)), netto: rp.flussoNetto.reduce((x, c) => x + c, 0) };
-  }, [qPrima.data, catalogo.data, anno, ipotesi, soglia]);
+  }, [vista, qPrima.data, catalogo.data, anno, ipotesi, soglia]);
   const qualita = useMemo(() => (r ? qualitaClassificazione(r) : null), [r]);
   // Senza catalogo (non ancora letto o non disponibile) resta il riassunto.
   const vistaAttiva: Vista = vista === "categorie" && perCategorie ? "categorie" : "riassunto";
 
+  if (q.isLoading && q.anteprima) {
+    const { bancaForseDoppi } = q.anteprima;
+    const registrato = costruisciRendiconto({ ...q.anteprima, anno, ipotesi });
+    if (!registrato.registratiScartati && (registrato.entrateRegistrate.some(Boolean) || registrato.usciteRegistrate.some(Boolean))) {
+      const entrate = registrato.entrateRegistrate.reduce((a, b) => a + b, 0);
+      const uscite = registrato.usciteRegistrate.reduce((a, b) => a + b, 0);
+      return (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+            <strong>{t("Consuntivo")} · {anno}</strong>
+            <span className="text-muted-foreground">{t("Previsionale")} · {t("Aggiornamento in corso")}</span>
+          </div>
+          {bancaForseDoppi.numero > 0 && (
+            <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+              {t("{numero} movimenti da verificare per una possibile doppia registrazione (netto {cents}). I totali includono entrambe le righe fino al collegamento.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Riquadro label={t("Entrate")} value={euro(entrate)} />
+            <Riquadro label={t("Uscite")} value={euro(uscite)} />
+            <Riquadro label={t("Flusso netto")} value={euro(entrate - uscite)} />
+          </div>
+          <Skeleton className="h-96 w-full rounded-xl" />
+        </div>
+      );
+    }
+  }
   if (q.isLoading)
     return (
-      <div className="space-y-3" aria-label={t("Caricamento del rendiconto di cassa")}>
+      <div className="space-y-3" role="status">
+        <p className="text-sm text-muted-foreground">{t("Caricamento del rendiconto di cassa")} · {anno}</p>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
         </div>
@@ -509,7 +536,7 @@ function Avvisi({ r, daBanca, bancaForseDoppi, onClassifica, onIncludiGiaInBanca
   if (daBanca)
     righe.push({ chiave: "banca", testo: t("{n} movimenti di banca non ancora registrati in prima nota sono contati nel consuntivo: sono soldi già passati dal conto.", { n: daBanca }) });
   if (bancaForseDoppi?.numero)
-    righe.push({ chiave: "banca-doppi", testo: <>{t("{numero} movimenti di banca (netto {cents}) hanno una scrittura di prima nota con lo stesso importo, nello stesso verso e a pochi giorni, non collegata: conto solo quella. Collegale in Tesoreria per toglierle da qui.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}</> });
+    righe.push({ chiave: "banca-doppi", testo: <>{t("{numero} movimenti da verificare per una possibile doppia registrazione (netto {cents}). I totali includono entrambe le righe fino al collegamento.", { numero: String(bancaForseDoppi.numero ?? ""), cents: euro(bancaForseDoppi.cents) })}</> });
   if (r.registratiScartati)
     righe.push({ chiave: "scartati", testo: t("{n} movimenti di prima nota con importo o data da verificare non sono contati.", { n: r.registratiScartati }) });
   if (r.registratiFuturi)
@@ -1007,3 +1034,5 @@ function DettaglioSheet({ r, selezione, onClose, onClassifica }: { r: Rendiconto
     </Sheet>
   );
 }
+
+export default TabCashFlow;

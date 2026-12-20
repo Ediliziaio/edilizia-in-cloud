@@ -18,6 +18,7 @@ import type {
 import {
   STANDARD_IMPIANTI, STANDARD_INTERVENTI, STANDARD_TARIFFE_LISTINO,
 } from "../presets";
+import { chiave as chiaveNome, totaleImportazione, type PianoImportazione } from "../importaCsv";
 
 export function useListinoData(companyId: string | undefined) {
   const queryClient = useQueryClient();
@@ -271,7 +272,103 @@ export function useListinoData(companyId: string | undefined) {
     }
   };
 
+  /**
+   * Esegue il piano di «Importa da CSV» (importaCsv.ts): prima impianti e interventi nuovi (i prezzi li citano per id),
+   * poi gli aggiornamenti, poi i prezzi. Non cancella niente. Un aggiornamento che il database rifiuta in silenzio
+   * (zero righe) è contato come non riuscito, non come fatto.
+   */
+  const importaDaCsv = async (piano: PianoImportazione): Promise<boolean> => {
+    if (!companyId) return false;
+    const senzaVuoti = <T extends object>(o: T) =>
+      Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
+    const nonRiusciti: string[] = [];
+    const aggiorna = async (tabella: "tipi_impianto" | "tipi_intervento" | "listino_prezzi", id: string, campi: object, nome: string) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.from(tabella) as any)
+        .update(campi).eq("id", id).eq("company_id", companyId).select("id");
+      if (error || !data || data.length === 0) nonRiusciti.push(nome);
+    };
+    try {
+      const impPerNome = new Map((tipiImpiantoQuery.data ?? []).map((t) => [chiaveNome(t.nome), t.id]));
+      const intPerNome = new Map((tipiInterventoQuery.data ?? []).map((t) => [chiaveNome(t.nome), t.id]));
+
+      if (piano.impiantiNuovi.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await (supabase.from("tipi_impianto") as any).insert(
+          piano.impiantiNuovi.map((t) => ({ company_id: companyId, nome: t.nome, icona: t.icona ?? null, ordine: t.ordine ?? null, attivo: t.attivo ?? true })),
+        ).select("id, nome");
+        if (error) throw error;
+        for (const t of (data ?? []) as { id: string; nome: string }[]) impPerNome.set(chiaveNome(t.nome), t.id);
+      }
+      if (piano.interventiNuovi.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await (supabase.from("tipi_intervento") as any).insert(
+          piano.interventiNuovi.map((t) => ({
+            company_id: companyId, nome: t.nome, categoria: t.categoria ?? "manutenzione_ordinaria",
+            durata_stimata_h: t.durata_stimata_h ?? null, attivo: t.attivo ?? true,
+          })),
+        ).select("id, nome");
+        if (error) throw error;
+        for (const t of (data ?? []) as { id: string; nome: string }[]) intPerNome.set(chiaveNome(t.nome), t.id);
+      }
+      for (const { id, nome: _nome, ...campi } of piano.impiantiAggiornati) await aggiorna("tipi_impianto", id, senzaVuoti(campi), _nome);
+      for (const { id, nome: _nome, ...campi } of piano.interventiAggiornati) await aggiorna("tipi_intervento", id, senzaVuoti(campi), _nome);
+
+      const prezziNuovi = piano.prezziNuovi.map((p) => {
+        const { impianto, intervento, ...campi } = p;
+        const tipo_impianto_id = impPerNome.get(chiaveNome(impianto));
+        const tipo_intervento_id = intPerNome.get(chiaveNome(intervento));
+        if (!tipo_impianto_id || !tipo_intervento_id) { nonRiusciti.push(`${impianto} · ${intervento}`); return null; }
+        return { company_id: companyId, tipo_impianto_id, tipo_intervento_id, attivo: true, ...senzaVuoti(campi) };
+      }).filter((p): p is NonNullable<typeof p> => p !== null);
+      if (prezziNuovi.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { error } = await (supabase.from("listino_prezzi") as any).insert(prezziNuovi);
+        if (error) throw error;
+      }
+      for (const { id, impianto, intervento, ...campi } of piano.prezziAggiornati) {
+        await aggiorna("listino_prezzi", id, senzaVuoti(campi), `${impianto} · ${intervento}`);
+      }
+
+      const fatti = totaleImportazione(piano) - nonRiusciti.length;
+      if (nonRiusciti.length > 0) {
+        toast.error(`Righe importate: ${fatti}. Non salvate (${nonRiusciti.length}): ${nonRiusciti.slice(0, 5).join(", ")}${nonRiusciti.length > 5 ? "…" : ""}`);
+      } else {
+        toast.success(`Righe importate: ${fatti}`);
+      }
+      return nonRiusciti.length === 0;
+    } catch (err) {
+      toast.error(testoErrore(err, "Importazione non riuscita."));
+      return false;
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ["tipi-impianto", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["tipi-intervento", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["listino-prezzi", companyId] });
+    }
+  };
+
+  /** L'interruttore della prima colonna, come in Manodopera: accende o spegne senza aprire la finestra. */
+  const CHIAVI_TABELLA = { tipi_impianto: "tipi-impianto", tipi_intervento: "tipi-intervento", listino_prezzi: "listino-prezzi" } as const;
+  const toggleAttivoMutation = useMutation({
+    mutationFn: async ({ tabella, id, attivo }: { tabella: keyof typeof CHIAVI_TABELLA; id: string; attivo: boolean }) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.from(tabella) as any)
+        .update({ attivo }).eq("id", id).eq("company_id", companyId).select("id");
+      if (error) throw error;
+      // Una regola che non lascia scrivere non dà errore: zero righe. Senza questo controllo l'interruttore tornerebbe indietro in silenzio.
+      if (!data || data.length === 0) throw new Error("Non hai il permesso di cambiare questa riga.");
+      return { tabella, attivo };
+    },
+    onSuccess: ({ tabella, attivo }) => {
+      queryClient.invalidateQueries({ queryKey: [CHIAVI_TABELLA[tabella], companyId] });
+      toast.success(attivo ? "Riattivato" : "Disattivato");
+    },
+    onError: (err: unknown) => toast.error(testoErrore(err, "Stato non cambiato.")),
+  });
+
   return {
+    toggleAttivoMutation,
+    importaDaCsv,
     tipiImpianto: tipiImpiantoQuery.data ?? [],
     tipiIntervento: tipiInterventoQuery.data ?? [],
     listino: listinoQuery.data ?? [],

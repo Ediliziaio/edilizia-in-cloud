@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({ query: vi.fn(), exported: vi.fn(), mobile: fal
 // Senza catalogo la tabella resta il «Riassunto» (i test qui sotto); con il
 // catalogo si legge per categorie (in fondo).
 vi.mock('@/lib/finance/cassaVoci', () => ({ useCatalogoCassa: () => ({ data: state.catalogo }) }));
-vi.mock('@/hooks/controlloGestione/useRendicontoCassa', () => ({ useRendicontoCassa: (anno: number) => state.query(anno) }));
+vi.mock('@/hooks/controlloGestione/useRendicontoCassa', () => ({ useRendicontoCassa: (anno: number, attivo = true) => attivo ? state.query(anno) : { isLoading: false } }));
 vi.mock('@/hooks/useEffectiveCompanyId', () => ({ useEffectiveCompanyId: () => 'azienda-1' }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => state.mobile }));
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ canViewTesoreria: true, canReconcileBankTransactions: true }) }));
@@ -229,4 +229,28 @@ describe('cash flow per le categorie del catalogo', () => {
     expect(within(barra).getByText(/stimato dalla prima nota/)).toBeInTheDocument();
     expect(within(barra).getByRole('button', { name: /Migliora la classificazione/ })).toBeInTheDocument();
   });
+});
+
+it("rimanda il confronto finché manca il rendiconto corrente e lo evita nel riassunto", () => {
+  state.query.mockClear();
+  state.catalogo = [{}];
+  state.query.mockReturnValue({ isLoading: true });
+  const vista = apri();
+  expect(screen.getByRole("status").textContent).toContain("2026");
+  expect(state.query).not.toHaveBeenCalledWith(2025);
+  state.catalogo = undefined;
+  state.query.mockReturnValue({ data: dati(), isLoading: false, isError: false });
+  vista.rerender(<MemoryRouter><TabCashFlow anno={2026} /></MemoryRouter>);
+  expect(state.query).not.toHaveBeenCalledWith(2025);
+});
+
+it("mostra solo i flussi registrati durante il calcolo del previsionale", () => {
+  state.query.mockReturnValue({ isLoading: true, anteprima: { ...dati(), previsti: null, saldoOggiCents: null, bancaForseDoppi: { numero: 1, cents: 100 } } });
+  apri();
+  expect(screen.getByRole("status").textContent).toContain("Consuntivo");
+  expect(screen.getByRole("alert").textContent).toContain("entrambe le righe");
+  expect(screen.getByText("Flusso netto")).toBeTruthy();
+  expect(screen.getByText(/59[. ]626/)).toBeTruthy();
+  expect(screen.queryByText("Saldo di cassa oggi")).toBeNull();
+  expect(screen.queryByText(/Saldo previsto/)).toBeNull();
 });

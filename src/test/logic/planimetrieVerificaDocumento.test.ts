@@ -3,7 +3,7 @@ import { bagnoDaVerificare, bagnoVerificatoSintetico } from "../fixtures/bagnoDa
 import { confermaVerifica, controlloPrimaDellUso, esigiVerificaDocumento, firmaVerifica, revocaVerifica, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 import { validaPlanimetria } from "../../../shared/planimetrie/modello.ts";
 import { applicaQuotaDocumento } from "@/lib/planimetrie/confermaQuoteDocumento";
-import { aPlanimetria, daPlanimetria } from "@/components/planimetrie/editor/adattatore";
+import { aPlanimetria, daPlanimetria, quantitaLocale } from "@/components/planimetrie/editor/adattatore";
 import { annulla, esegui, nuovaStoria } from "@/components/planimetrie/editor/storia";
 import { caricaPiantaDelRender } from "../../../supabase/functions/generate-room-render/pianta.ts";
 import { generaPlanimetria } from "../../../supabase/functions/planimetria-genera/genera.ts";
@@ -59,6 +59,13 @@ describe("documento, quote e utilizzi della pianta", () => {
     expect(controlloPrimaDellUso(riaperta, "pdf").ok).toBe(true);
     expect(firmaVerifica(riaperta, verificheDelDocumento(riaperta)[0])).toBe(firmaVerifica(d, verificheDelDocumento(d)[0]));
   });
+  it("la misura già uguale al disegno si conferma anche se attraversa più lati", () => {
+    const prima = bagnoDaVerificare();
+    const v = verificheDelDocumento(prima)[0];
+    const d = applicaQuotaDocumento(prima, "lettura-1", valoreSulDisegno(prima, v)!);
+    expect(verificaConfermata(d, verificheDelDocumento(d)[0])).toBe(true);
+    expect(d.livelli).toEqual(prima.livelli);
+  });
   it("non allarga una porta oltre l'angolo e non la sposta per farla entrare", () => {
     const d = bagnoDaVerificare(); const prima = JSON.stringify(d);
     expect(() => applicaQuotaDocumento(d, "lettura-2", 140)).toThrow(/supererebbe l'angolo/);
@@ -92,5 +99,21 @@ describe("documento, quote e utilizzi della pianta", () => {
     const company = "22222222-2222-4222-8222-222222222222";
     const db = { from: (table: string) => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ error: null as null, data: table === "planimetrie" ? { company_id: company, versione_corrente: 1, deleted_at: null as null } : { documento: d } }) }; return q; } };
     await expect(caricaPiantaDelRender(db as never, company, { planimetria_id: "11111111-1111-4111-8111-111111111111", versione: 1, livello_id: d.livelli[0].id, locale_id: d.livelli[0].fatto.locali[0].id, ambito: "fatto" }, () => undefined)).rejects.toThrow(/Prima di Render AI/);
+  });
+});
+
+describe("misura del foglio che è un tratto del lato", () => {
+  it("un tratto già presente sul disegno (fino alla rientranza) si conferma con la nota, senza accorciare la parete", () => {
+    const prima = bagnoDaVerificare();
+    const v = verificheDelDocumento(prima).find((x) => x.riferimento?.campo === "profondita")!;
+    const totale = valoreSulDisegno(prima, v)!;
+    const p = daPlanimetria(prima);
+    const c = p.locali[0];
+    const q = quantitaLocale(p, c);
+    const tratti = c.contorno.flatMap((a, i) => { const b = c.contorno[(i + 1) % c.contorno.length]; return Math.abs(b.x - a.x) < 0.5 && Math.abs(q.lati[i] - totale) > 1 ? [q.lati[i]] : []; });
+    expect(tratti.length).toBeGreaterThan(0); // il bagno di prova ha la rientranza
+    const d = applicaQuotaDocumento(prima, v.id, Math.round(tratti[0] * 10) / 10);
+    expect(verificheDelDocumento(d).find((x) => x.id === v.id)!.conferma?.nota).toMatch(/è un tratto/);
+    expect(valoreSulDisegno(d, v)).toBe(totale);
   });
 });

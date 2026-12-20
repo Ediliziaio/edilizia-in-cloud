@@ -94,6 +94,8 @@ export interface Permissions {
   canViewScadenzario: boolean;
   canViewPrimaNota: boolean;
   canViewCosts: boolean;
+  /** La RPC dei debiti di commessa richiede entrambi i permessi espliciti. */
+  canViewOrderPayables?: boolean;
   /** Visibilità MARGINI (margine €/%, provvigioni). Distinto da canViewCosts:
    *  un commerciale può vedere costi senza margini o viceversa. */
   canViewMargins: boolean;
@@ -334,7 +336,7 @@ export const ALL_PERMISSIONS: Permissions = {
   canViewMarketing: true, canEditMarketing: true,
   canViewCruscotto: true,
   canViewBilling: true, canViewScadenzario: true,
-  canViewPrimaNota: true, canViewCosts: true, canViewMargins: true,
+  canViewPrimaNota: true, canViewCosts: true, canViewOrderPayables: true, canViewMargins: true,
   canViewPrevisionale: true, canViewTesoreria: true, canViewBankBalances: true, canReconcileBankTransactions: true,
   canViewPersone: true, canEditPersone: true,
   canViewFormazione: true, canManagePortal: true, canCreateCourses: true,
@@ -390,7 +392,7 @@ const NO_PERMISSIONS: Permissions = {
   canViewMarketing: false, canEditMarketing: false,
   canViewCruscotto: false,
   canViewBilling: false, canViewScadenzario: false,
-  canViewPrimaNota: false, canViewCosts: false, canViewMargins: false,
+  canViewPrimaNota: false, canViewCosts: false, canViewOrderPayables: false, canViewMargins: false,
   canViewPrevisionale: false, canViewTesoreria: false, canViewBankBalances: false, canReconcileBankTransactions: false,
   canViewPersone: false, canEditPersone: false,
   canViewFormazione: false, canManagePortal: false, canCreateCourses: false,
@@ -457,6 +459,7 @@ const COMMERCIALISTA_PERMISSIONS: Permissions = {
   canViewScadenzario: true,
   canViewPrimaNota: true,
   canViewCosts: true,
+  canViewOrderPayables: false,
   canViewMargins: true,
   canViewPrevisionale: true,
   canViewTesoreria: true, canViewBankBalances: true, canReconcileBankTransactions: false,
@@ -597,6 +600,7 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canViewScadenzario: g("can_view_scadenzario"),
     canViewPrimaNota:   g("can_view_prima_nota"),
     // Chi fa gli ordini vede i costi: senza non potrebbe comprare.
+    canViewOrderPayables: g("can_view_orders") && g("can_view_costs"),
     canViewCosts:       g("can_view_costs") || g("can_manage_purchasing"),
     canViewMargins:     g("can_view_margins"),
     canViewPrevisionale: g("can_view_forecast") && g("can_view_bank_balances"),
@@ -937,10 +941,14 @@ function usePermessiGrezzi(): Permissions {
     });
   }, [watchedId, effectiveCompanyId, queryClient]);
 
-  const permissionsLoadError = permissionsIsError
+  // Solo se non c'è niente di già letto (18/12/2026): la rilettura ogni 30 secondi che fallisce per un attimo
+  // di rete sostituiva tutta la pagina con «Permessi non verificati», e si portava via i pop-up aperti.
+  // Con permessi già letti si resta su quelli; i cambi veri arrivano dal canale in tempo reale e dalla
+  // rilettura successiva, e il database controlla comunque ogni scrittura.
+  const permissionsLoadError = permissionsIsError && !permissions
     ? (permissionsError instanceof Error ? permissionsError.message : "Errore nella verifica permessi")
     : null;
-  const viewAsLoadError = viewAsIsError
+  const viewAsLoadError = viewAsIsError && !viewAsPermsRow
     ? (viewAsError instanceof Error ? viewAsError.message : "Errore nella verifica permessi simulati")
     : null;
 

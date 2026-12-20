@@ -12,7 +12,7 @@ describe("Ripasso: edizione originale completa", () => {
     const t = createFullTettiTemplate(base, "ripasso");
     expect(isFullTettiTemplate(t)).toBe(true);
     expect(t.logo_url).toBe(base.logo_url);
-    expect(t.pdf_ordine_capitoli?.every(p => p.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.pdf_ordine_capitoli!.findIndex(p => p.chiave === "piano")).toBeLessThan(t.pdf_ordine_capitoli!.findIndex(p => p.chiave === "investimento"));
     expect(t.faq.length).toBeGreaterThanOrEqual(7);
     expect(t.percorso).toHaveLength(4);
@@ -29,7 +29,7 @@ describe("Ripasso: edizione originale completa", () => {
     expect(leggiBlocco("comeFunziona", "tetti", blocks).titolo).toContain("Recuperare");
     expect(leggiBlocco("comeFunziona", "tetti", blocks).foto).toEqual(["/module-art/tetti-ripasso-dettagli.jpg"]);
     expect(leggiFotoPagina("computo", "tetti", { modulo_defaults: blocks.modulo_defaults })).toBeNull();
-    expect(fotoDellaLibreria("tetti", blocks).every(f => /^\/(module-art|pdf-stock\/(tetti|comune))\//.test(f.url))).toBe(true);
+    expect(fotoDellaLibreria("tetti", blocks).every(f => f.url === "/pdf-stock/edizioni/ripasso.jpg" || /^\/(module-art|pdf-stock\/(tetti|comune))\//.test(f.url))).toBe(true);
     expect(eTavola("/module-art/tetti-ripasso-dettagli.jpg")).toBeCloseTo(2 / 3);
   });
   it("aggiorna solo i default invariati, mantenendo titoli, blocchi e ordine personalizzati", () => {

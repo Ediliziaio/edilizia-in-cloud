@@ -51,7 +51,7 @@ export function TabellaPianoPdf({ titolo, righe, totale, costi }: {
       {/* Il titolo resta attaccato alla testata; la testata (fixed) si ripete su ogni pagina in cui la tabella continua. */}
       <Text style={s.label} minPresenceAhead={60}>{titolo}</Text>
       <View style={s.thead} fixed>
-        {["Voce", "Previsto", "Reale", "A finire", "Stima finale", "Scostamento"].map((t, i) => (
+        {["Voce", "Previsto", "Fatturato", "A finire", "Stima finale", "Differenza"].map((t, i) => (
           <Text key={t} style={[s.th, { width: W[i] }, i > 0 ? s.destra : {}]}>{t}</Text>
         ))}
       </View>

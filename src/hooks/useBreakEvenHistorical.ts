@@ -1,174 +1,122 @@
 import { useQuery } from "@tanstack/react-query";
-import { eSubappaltatore } from "@/lib/costoPersonale";
-import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { calculateNetFromGross } from "@/lib/vatUtils";
-import { recurrenceMultiplier } from "@/lib/forecastTypes";
 import { queryKeys } from "@/lib/queryKeys";
+import { readAllOrderRows } from "@/lib/orders/listScope";
+import { loadArchivedOrderIds } from "@/lib/orders/archivedOrderScope";
+import { COLONNE_MARGINI_COMMESSE, leggiEconomiaCommesse } from "@/lib/economiaCommesse";
+import { percentuale, rapporto } from "@/lib/kpi/definizioniComuni";
 
 export interface BreakEvenYear {
   year: number;
+  /** Venduto dell'anno: valore delle commesse create nell'anno, IVA esclusa. */
   totalRevenue: number;
+  /** Margine sui totali delle commesse con ricavo e costi registrati; `null` se non ce ne sono. */
+  marginPercent: number | null;
+  /** Vecchio nome: 0 quando il margine non è calcolabile. Usare `marginPercent`. */
   avgMarginPercent: number;
   fixedCostsAnnual: number;
+  /** Pareggio dell'anno; `null` se il margine non è positivo o mancano i dati. */
+  breakEven: number | null;
+  /** Vecchio nome: 0 quando il pareggio non è calcolabile. Usare `breakEven`. */
   breakEvenAnnual: number;
+  /** Mese (1–12) in cui il venduto medio copre i costi fissi; 13 = non raggiunto o non calcolabile. */
   breakEvenMonthOfYear: number;
   reachedBreakEven: boolean;
 }
 
-export function useBreakEvenHistorical() {
+export interface RigaStorico {
+  anno: number;
+  venduto: number;
+  costi: number;
+  margine: number;
+}
+
+/**
+ * Storico annuale del pareggio, con la STESSA formula del riquadro (18/12/2026):
+ * margine sui totali delle sole commesse con ricavo e costi registrati, dai numeri
+ * di `economia_commesse`. Prima era una quarta formula (articoli + squadre esterne
+ * rilette a mano), contava le commesse nel cestino, si fermava alle prime 1.000
+ * e dava «pareggio raggiunto» anche senza un pareggio calcolabile.
+ */
+export function storicoPareggio(righe: ReadonlyArray<RigaStorico>, costiFissiAnnui: number): BreakEvenYear[] {
+  const anni = new Map<number, { venduto: number; ricaviValutabili: number; margineValutabili: number }>();
+  for (const r of righe) {
+    const a = anni.get(r.anno) ?? { venduto: 0, ricaviValutabili: 0, margineValutabili: 0 };
+    a.venduto += r.venduto;
+    if (r.venduto > 0 && r.costi > 0) {
+      a.ricaviValutabili += r.venduto;
+      a.margineValutabili += r.margine;
+    }
+    anni.set(r.anno, a);
+  }
+  return [...anni.entries()].sort(([a], [b]) => a - b).map(([year, a]) => {
+    const marginPercent = percentuale(a.margineValutabili, a.ricaviValutabili);
+    const breakEven = marginPercent !== null && marginPercent > 0 && costiFissiAnnui > 0
+      ? rapporto(costiFissiAnnui, marginPercent / 100)
+      : null;
+    const contributoMensile = marginPercent !== null ? (a.venduto / 12) * (marginPercent / 100) : 0;
+    const breakEvenMonthOfYear = breakEven !== null && contributoMensile > 0
+      ? Math.min(13, Math.ceil(costiFissiAnnui / contributoMensile))
+      : 13;
+    return {
+      year,
+      totalRevenue: a.venduto,
+      marginPercent,
+      avgMarginPercent: marginPercent ?? 0,
+      fixedCostsAnnual: costiFissiAnnui,
+      breakEven,
+      breakEvenAnnual: breakEven ?? 0,
+      breakEvenMonthOfYear,
+      reachedBreakEven: breakEven !== null && a.venduto >= breakEven,
+    };
+  });
+}
+
+/**
+ * @param costiFissiMensili i costi fissi del riquadro (`useMarginData().totalFixedCostsMonthly`):
+ *   una sola fonte, così lo storico e il riquadro non danno due pareggi diversi.
+ * @param attivo lo storico sta in un riquadro richiudibile: si legge solo quando lo si apre.
+ */
+export function useBreakEvenHistorical({ costiFissiMensili, attivo = true }: { costiFissiMensili: number; attivo?: boolean }) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id || null;
 
-  const { data: ordersRaw, isLoading: loadingOrders } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: queryKeys.breakEven.orders(companyId),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, total_amount, vat_rate, created_at")
-        .eq("company_id", companyId!)
-        .order("created_at", { ascending: true });
-      if (error) throw error;
-      return data;
+    queryFn: async (): Promise<RigaStorico[]> => {
+      const [ordini, archiviate] = await Promise.all([
+        readAllOrderRows<{ id: string; created_at: string | null }>((from, to) => supabase.from("orders")
+          .select("id, created_at")
+          .eq("company_id", companyId!)
+          .is("deleted_at", null)
+          .order("id")
+          .range(from, to)),
+        loadArchivedOrderIds(companyId!),
+      ]);
+      const fuori = new Set(archiviate);
+      const anno = new Map<string, number>();
+      for (const o of ordini) {
+        if (fuori.has(o.id) || !o.created_at) continue;
+        anno.set(o.id, new Date(o.created_at).getFullYear());
+      }
+      type Riga = { id: string; preventivo_totale: number | null; consuntivo: number | null; margine: number | null };
+      const economia = await leggiEconomiaCommesse<Riga>([...anno.keys()], { colonne: COLONNE_MARGINI_COMMESSE });
+      return economia.flatMap((e) => {
+        const a = anno.get(e.id);
+        return a === undefined ? [] : [{
+          anno: a,
+          venduto: Number(e.preventivo_totale) || 0,
+          costi: Number(e.consuntivo) || 0,
+          margine: Number(e.margine) || 0,
+        }];
+      });
     },
-    enabled: !!companyId,
+    enabled: !!companyId && attivo,
     staleTime: 5 * 60 * 1000,
   });
 
-  const orderIds = (ordersRaw || []).map(o => o.id);
-
-  const { data: orderItems, isLoading: loadingItems } = useQuery({
-    queryKey: queryKeys.breakEven.items(companyId, orderIds.length),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("order_items")
-        .select("order_id, purchase_price, quantity, vat_rate")
-        .in("order_id", orderIds);
-      if (error) throw error;
-      return data;
-    },
-    enabled: orderIds.length > 0,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: externalTeams, isLoading: loadingTeams } = useQuery({
-    queryKey: queryKeys.breakEven.teams(companyId, orderIds.length),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("order_external_teams")
-        .select("order_id, total_cost, vat_rate")
-        .in("order_id", orderIds);
-      if (error) throw error;
-      return data;
-    },
-    enabled: orderIds.length > 0,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: fixedCostsRaw, isLoading: loadingFC } = useQuery({
-    queryKey: queryKeys.breakEven.fixedCosts(companyId),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("company_costs")
-        .select("amount, category, recurrence, vat_rate, ripartizione_categorie")
-        .eq("company_id", companyId!)
-        .eq("cost_type", "fixed");
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const { data: employees, isLoading: loadingEmp } = useQuery({
-    queryKey: queryKeys.breakEven.employees(companyId),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("employees")
-        .select("gross_salary, role_type")
-        .eq("company_id", companyId!)
-        .eq("is_active", true);
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const isLoading = loadingOrders || loadingItems || loadingTeams || loadingFC || loadingEmp;
-
-  // Fixed costs (current structure as proxy)
-  const fixedCostsMonthlyByCat = new Map<string, number>();
-  (fixedCostsRaw || []).forEach(cost => {
-    const vat = cost.vat_rate ?? 22;
-    const { netAmount } = calculateNetFromGross(cost.amount, vat);
-    const monthly = netAmount * recurrenceMultiplier(cost.recurrence);
-    for (const p of partiPerCategoria(cost, monthly)) {
-      const cat = p.categoria || "Altro";
-      fixedCostsMonthlyByCat.set(cat, (fixedCostsMonthlyByCat.get(cat) || 0) + p.importo);
-    }
-  });
-  const totalFixedCostsMonthly =
-    Array.from(fixedCostsMonthlyByCat.values()).reduce((s, v) => s + v, 0) +
-    (employees || []).filter((e) => !eSubappaltatore(e)).reduce((s, e) => s + (e.gross_salary || 0), 0);
-  const fixedCostsAnnual = totalFixedCostsMonthly * 12;
-
-  // Group orders by year
-  const yearMap = new Map<number, { revenue: number; totalVariableCosts: number; orderCount: number }>();
-
-  (ordersRaw || []).forEach(order => {
-    const year = new Date(order.created_at ?? new Date()).getFullYear();
-    const totalAmount = order.total_amount || 0;
-
-    const items = (orderItems || []).filter(i => i.order_id === order.id);
-    const itemsCostNet = items.reduce((sum, item) => {
-      const gross = (item.purchase_price || 0) * (item.quantity || 1);
-      const { netAmount } = calculateNetFromGross(gross, item.vat_rate ?? 22);
-      return sum + netAmount;
-    }, 0);
-
-    const teams = (externalTeams || []).filter(t => t.order_id === order.id);
-    const teamsCostNet = teams.reduce((sum, team) => {
-      const { netAmount } = calculateNetFromGross(team.total_cost || 0, team.vat_rate ?? 0);
-      return sum + netAmount;
-    }, 0);
-
-    const totalVariableCosts = itemsCostNet + teamsCostNet;
-
-    if (!yearMap.has(year)) {
-      yearMap.set(year, { revenue: 0, totalVariableCosts: 0, orderCount: 0 });
-    }
-    const entry = yearMap.get(year)!;
-    entry.revenue += totalAmount;
-    entry.totalVariableCosts += totalVariableCosts;
-    entry.orderCount++;
-  });
-
-  // Build historical array
-  const historicalData: BreakEvenYear[] = Array.from(yearMap.entries())
-    .sort(([a], [b]) => a - b)
-    .map(([year, { revenue, totalVariableCosts }]) => {
-      const grossMargin = revenue - totalVariableCosts;
-      const avgMarginPercent = revenue > 0 ? (grossMargin / revenue) * 100 : 0;
-      const breakEvenAnnual = avgMarginPercent > 0 ? fixedCostsAnnual / (avgMarginPercent / 100) : 0;
-
-      const monthlyRevenue = revenue / 12;
-      const monthlyContrib = monthlyRevenue * (avgMarginPercent / 100);
-      const breakEvenMonthOfYear = monthlyContrib > 0
-        ? Math.min(13, Math.ceil(fixedCostsAnnual / monthlyContrib))
-        : 13;
-
-      return {
-        year,
-        totalRevenue: revenue,
-        avgMarginPercent,
-        fixedCostsAnnual,
-        breakEvenAnnual,
-        breakEvenMonthOfYear,
-        reachedBreakEven: revenue >= breakEvenAnnual && breakEvenAnnual > 0,
-      };
-    });
-
-  return { historicalData, isLoading, fixedCostsAnnual };
+  const fixedCostsAnnual = (costiFissiMensili || 0) * 12;
+  const historicalData = storicoPareggio(data ?? [], fixedCostsAnnual);
+  return { historicalData, isLoading: attivo && isLoading, isError, fixedCostsAnnual };
 }

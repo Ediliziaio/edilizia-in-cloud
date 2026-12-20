@@ -1,3 +1,4 @@
+import { ReportMensile } from "./ReportMensile";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams, type To } from "react-router-dom";
 import { FiltroAttivo, IndicatoreScheda } from "../design/ElementiScheda";
@@ -223,7 +224,17 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
       </div>}
     </section>
 
-    {senzaFonti ? <PrimoPasso puoModificare={puoModificare} onNuova={nuova} /> : <>
+    {senzaFonti ? <>
+      <PrimoPasso puoModificare={puoModificare} onNuova={nuova} />
+      {riepilogo.permessi.importi && riepilogo.permessi.costi && <div className="space-y-2">
+        <Button type="button" variant="outline" aria-expanded={vista==="rendiconti"}
+          onClick={()=>cambiaVista(vista==="rendiconti" ? "fonti" : "rendiconti")}>
+          {vista==="rendiconti" ? t("Chiudi rendiconto mensile") : t("Rendiconto mensile")}
+        </Button>
+        {vista==="rendiconti" && <ReportMensile key={parametri.get("rendiconto-mese") ?? ""}
+          riepilogo={riepilogo} meseIniziale={parametri.get("rendiconto-mese") ?? undefined} />}
+      </div>}
+    </> : <>
     <div className="generale-panel flex flex-wrap gap-1 p-1.5" role="group" aria-label={t("Viste investitori")}>
       {VISTE.map(({ id, nome, Icona }) => <Button type="button" key={id} size="sm" variant={vista === id ? "secondary" : "ghost"}
         className="h-8 gap-1.5" aria-pressed={vista === id} onClick={() => cambiaVista(id)}>
@@ -240,6 +251,13 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
     {(inv.pianoVuoto || inv.pianoInBozza) && <p className="rounded-md border bg-muted/25 px-3 py-2 text-xs text-muted-foreground">
       {inv.pianoVuoto ? t("Completa {modello} per vedere fabbisogno e rientri stimati.", { modello: String(nomePiano(g.modello) ?? "") }) : t("Le stime usano una versione del piano in bozza.")}
     </p>}
+    {vista === "fonti" && conti.fonti.some(c => c.fonte.impegno > 0 && c.versato === 0) &&
+      <div className="rounded-lg border border-amber-300 p-3 text-sm">
+        <strong>Impegni senza versamenti registrati</strong>
+        <p>Questi importi non sono liquidità disponibile. Controlla i movimenti prima di registrare un versamento.</p>
+        <ul>{conti.fonti.filter(c => c.fonte.impegno > 0 && c.versato === 0).map(c =>
+          <li key={c.fonte.id}>{c.fonte.nome} · {euro(c.fonte.impegno)}</li>)}</ul>
+      </div>}
     {(vista === "fonti" || vista === "analisi") && conti.avvisi.length > 0 && <div role="alert"
       className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
       <p className="flex items-start gap-2"><AlertTriangle className="size-4 shrink-0" aria-hidden="true" />{conti.avvisi[0]}</p>
@@ -427,8 +445,10 @@ function descrizioneFonte(f: Fonte, t: ReturnType<typeof useT>): string {
   else {
     if (f.tassoPct !== null) parti.push(t("{perc} annuo", { perc: percento(f.tassoPct / 100, 2) }));
     if (f.rimborso && f.rimborso !== "scadenza") parti.push(NOMI_RIMBORSO[f.rimborso].nome.toLowerCase());
+    if (f.dataInizio) parti.push(t("Dal") + " " + dataBreve(f.dataInizio));
     if (f.scadenza) parti.push(t("scade il {data}", { data: dataBreve(f.scadenza) }));
   }
+  if (f.assicurato != null) parti.push(f.assicurato ? "Assicurato" : "Non assicurato");
   return parti.join(" · ");
 }
 
@@ -456,7 +476,7 @@ function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movi
             <Icona className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0">
               <span className="block truncate font-medium">{c.fonte.nome}</span>
-              <span className="block truncate text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
+              <span className="block whitespace-normal text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
             </span>
           </button>
         </td>
@@ -478,7 +498,7 @@ function RigaFonte({ c, aperta, onApri, children, analitica, haPiano, oggi, movi
             <Icona className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0">
               <span className="block truncate font-medium">{c.fonte.nome}</span>
-              <span className="block truncate text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
+              <span className="block whitespace-normal text-xs text-muted-foreground">{descrizioneFonte(c.fonte, t)}</span>
             </span>
           </button>
         </td>),
@@ -586,6 +606,11 @@ function DettaglioFonte({
       </div>
       <div className="space-y-3 text-sm">
         <p className="text-muted-foreground">{c.regola}</p>
+        {c.fonte.garanzia && <p className="break-words">Garanzie · {c.fonte.garanzia}</p>}
+        {c.fonte.scadenzaPolizza && <p className={c.fonte.scadenzaPolizza < oggi ? "text-destructive" : ""}>
+          {c.fonte.scadenzaPolizza < oggi ? "Polizza scaduta" : "Scadenza polizza"} · {dataBreve(c.fonte.scadenzaPolizza)}
+        </p>}
+        {c.versato === 0 && c.fonte.impegno > 0 && <p className="text-amber-700">Nessun versamento registrato. L’impegno non è liquidità disponibile.</p>}
         {c.interessiMaturati !== null && (
           <p>{tr("Interessi maturati fino a oggi:")} <span className="font-medium tabular-nums">{euro(c.interessiMaturati)}</span></p>
         )}

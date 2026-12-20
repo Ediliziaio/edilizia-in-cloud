@@ -72,32 +72,33 @@ export function pianoDaCronoprogrammaComputo(raw: unknown): { piano: FasePiano[]
 // Le date si contano in UTC: «aaaa-mm-gg» resta lo stesso giorno in ogni fuso.
 const daTesto = (iso: string) => { const [a, m, g] = iso.split("-").map(Number); return new Date(Date.UTC(a, m - 1, g)); };
 const aTesto = (d: Date) => d.toISOString().slice(0, 10);
+type Calendario = (iso: string) => boolean;
 const lavorativo = (d: Date) => d.getUTCDay() !== 0 && d.getUTCDay() !== 6;
 
 /** Il primo giorno lavorativo da `iso` in poi (se è sabato o domenica, il lunedì dopo). */
-export function primoGiornoLavorativo(iso: string): string {
+export function primoGiornoLavorativo(iso: string, calendario?: Calendario): string {
   const d = daTesto(iso);
-  while (!lavorativo(d)) d.setUTCDate(d.getUTCDate() + 1);
+  while (!(calendario?.(aTesto(d)) ?? lavorativo(d))) d.setUTCDate(d.getUTCDate() + 1);
   return aTesto(d);
 }
 
 /** `iso` più `n` giorni lavorativi (n = 0 → lo stesso giorno, che deve essere lavorativo). */
-export function piuGiorniLavorativi(iso: string, n: number): string {
-  const d = daTesto(primoGiornoLavorativo(iso));
+export function piuGiorniLavorativi(iso: string, n: number, calendario?: Calendario): string {
+  const d = daTesto(primoGiornoLavorativo(iso, calendario));
   let restanti = n;
   while (restanti > 0) {
     d.setUTCDate(d.getUTCDate() + 1);
-    if (lavorativo(d)) restanti--;
+    if (calendario?.(aTesto(d)) ?? lavorativo(d)) restanti--;
   }
   return aTesto(d);
 }
 
 /** Le date di ogni fase, con il cantiere che parte il giorno `inizio` (aaaa-mm-gg). */
-export function datePerFasi(piano: FasePiano[], inizio: string): Array<{ nome: string; inizio: string; fine: string }> {
-  const giorno1 = primoGiornoLavorativo(inizio);
+export function datePerFasi(piano: FasePiano[], inizio: string, calendario?: Calendario): Array<{ nome: string; inizio: string; fine: string }> {
+  const giorno1 = primoGiornoLavorativo(inizio, calendario);
   return piano.map(f => {
-    const da = piuGiorniLavorativi(giorno1, f.giornoInizio - 1);
-    return { nome: f.nome, inizio: da, fine: piuGiorniLavorativi(da, f.giorni - 1) };
+    const da = piuGiorniLavorativi(giorno1, f.giornoInizio - 1, calendario);
+    return { nome: f.nome, inizio: da, fine: piuGiorniLavorativi(da, f.giorni - 1, calendario) };
   });
 }
 
@@ -169,7 +170,7 @@ async function pianoDalleVociDellaCommessa(orderId: string): Promise<PianoDellaC
     (voci as { phase_id: string; descrizione: string; unita: string | null; quantita: number | null; costo_manodopera: number | null; importo: number | null }[])
       .filter((v) => nome.has(v.phase_id) && Number(v.importo ?? 0) >= 0)
       .map((v) => ({ fase: nome.get(v.phase_id)!, descrizione: v.descrizione, unita: v.unita, quantita: v.quantita, costo_manodopera: v.costo_manodopera, importo: v.importo })));
-  const piano = pianoDalleStime(stime);
+  const piano = pianoDalleStime(stime.map(s => s.giorni === 0 && !s.tuttoIlCantiere ? { ...s, giorni: 1 } : s));
   if (!piano.length) return null;
   const senzaDurata = stime.filter((s) => !s.tuttoIlCantiere && s.giorni === 0).map((s) => s.nome);
   return { origine: "computo della commessa (rese di partenza, da confermare)", piano, senzaDurata, inizioSuggerito: null };
@@ -178,9 +179,9 @@ async function pianoDalleVociDellaCommessa(orderId: string): Promise<PianoDellaC
 export interface EsitoPianificazione { datate: number; aggiunte: number; saltate: number; inizio: string | null; fine: string | null }
 
 /** Scrive le date sulle fasi della commessa, in una volta sola (vedi commessa_pianifica_fasi). */
-export async function pianificaFasiDellaCommessa(orderId: string, piano: FasePiano[], inizio: string, sovrascrivi = false): Promise<EsitoPianificazione> {
+export async function pianificaFasiDellaCommessa(orderId: string, piano: FasePiano[], inizio: string, sovrascrivi = false, calendario?: Calendario): Promise<EsitoPianificazione> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any).rpc("commessa_pianifica_fasi", { p_order_id: orderId, p_piano: datePerFasi(piano, inizio), p_sovrascrivi: sovrascrivi });
+  const { data, error } = await (supabase as any).rpc("commessa_pianifica_fasi", { p_order_id: orderId, p_piano: datePerFasi(piano, inizio, calendario), p_sovrascrivi: sovrascrivi });
   if (error) throw new Error(error.message || "Pianificazione non riuscita: riprova.");
   return data as EsitoPianificazione;
 }

@@ -1,3 +1,11 @@
+import { addMonths, startOfMonth, differenceInCalendarDays, format, parseISO, isValid } from "date-fns";
+import { percentuale, rapporto } from "@/lib/kpi/definizioniComuni";
+
+/** Un decimale; `null` resta `null` (nessun dato). */
+function arrotondaUno(v: number | null): number | null {
+  return v === null ? null : Math.round(v * 10) / 10;
+}
+
 export interface CommercialContactRow {
   id: string;
   created_at?: string | null;
@@ -11,6 +19,7 @@ export interface CommercialContactRow {
   call_center_id?: string | null;
   stato?: string | null;
   tags?: string[] | null;
+  last_score_update?: string | null;
   icp_score?: number | string | null;
   lead_score?: number | string | null;
   ai_score?: number | string | null;
@@ -53,6 +62,8 @@ export interface CommercialQuoteRow {
 }
 
 export interface CommercialOpportunityRow {
+  name?: string | null;
+  pipeline_id?: string | null;
   id: string;
   contact_id?: string | null;
   assigned_to?: string | null;
@@ -77,6 +88,8 @@ export interface CommercialOpportunityRow {
 }
 
 export interface CommercialOrderRow {
+  order_code?: string | null;
+  opportunity_id?: string | null;
   id: string;
   quote_id?: string | null;
   quote_number?: string | null;
@@ -132,7 +145,8 @@ export interface CommercialPerformanceReport {
     acceptedValueCents: number;
     rejectedValueCents: number;
     averageValueCents: number;
-    acceptanceRate: number;
+    /** Accettati ogni 100 emessi. `null` senza preventivi emessi: non è uno 0%. */
+    acceptanceRate: number | null;
     avgAppointmentToQuoteDays: number | null;
     avgQuoteToSaleDays: number | null;
   };
@@ -185,7 +199,11 @@ export interface CommercialPerformanceReport {
   }>;
 }
 
-const ACCEPTED_QUOTE_STATUSES = new Set(["accettata", "accepted", "firmata", "signed", "won", "vinta"]);
+// Gli stati veri di `quotes.status` sono bozza, inviata, accettata, rifiutata,
+// scaduta, convertita (`@/lib/quoteStatus`). «convertita» è un preventivo
+// accettato e già diventato commessa: mancava, e i convertiti senza firma
+// digitale (più della metà) non contavano né come accettati né come aperti.
+const ACCEPTED_QUOTE_STATUSES = new Set(["accettata", "convertita", "accepted", "firmata", "signed", "won", "vinta"]);
 const REJECTED_QUOTE_STATUSES = new Set(["rifiutata", "rejected", "refused", "persa", "lost"]);
 const OPEN_QUOTE_STATUSES = new Set(["bozza", "draft", "inviata", "sent", "aperta", "open", "scaduta", "expired"]);
 
@@ -244,8 +262,8 @@ export function buildCommercialPerformanceReport(input: CommercialPerformanceRep
       totalValueCents: totalQuoteValueCents,
       acceptedValueCents: acceptedQuoteValueCents,
       rejectedValueCents: rejectedQuoteValueCents,
-      averageValueCents: quotes.length ? Math.round(totalQuoteValueCents / quotes.length) : 0,
-      acceptanceRate: issuedQuotes.length ? roundOne((acceptedQuotes.length / issuedQuotes.length) * 100) : 0,
+      averageValueCents: Math.round(rapporto(totalQuoteValueCents, quotes.length) ?? 0),
+      acceptanceRate: arrotondaUno(percentuale(acceptedQuotes.length, issuedQuotes.length)),
       avgAppointmentToQuoteDays: averageNullable(appointmentToQuoteDays),
       avgQuoteToSaleDays: averageNullable(quoteToSaleDays),
     },
@@ -524,12 +542,19 @@ function ratePct(numerator: number, denominator: number) {
   return Math.round((Math.max(0, numerator) / denominator) * 100);
 }
 
+export function giorniChiusura(data: string | null | undefined, oggi: Date) {
+  if (!data) return null;
+  const giorno = parseISO(data);
+  return isValid(giorno) ? differenceInCalendarDays(giorno, oggi) : null;
+}
+
 function buildForecast(
   openOpportunities: CommercialOpportunityRow[],
   allOpportunities: CommercialOpportunityRow[],
   now: Date,
   monthlyTargetCents: number | null,
 ): CommercialPerformanceReport["forecast"] {
+  let weightedMonth = 0;
   let weighted30Cents = 0;
   let weighted60Cents = 0;
   let weighted90Cents = 0;
@@ -539,23 +564,23 @@ function buildForecast(
   for (const opportunity of openOpportunities) {
     const valueCents = opportunityValueCents(opportunity);
     const weightedCents = Math.round(valueCents * forecastProbability(opportunity));
-    const expectedDate = parseDate(opportunity.expected_close_date);
-    const days = expectedDate ? diffDays(now, expectedDate) : null;
-
     if (!hasNextStep(opportunity, todayIso)) openWithoutNextStep += 1;
-    if (days !== null && days >= 0 && days <= 30) weighted30Cents += weightedCents;
-    else if (days !== null && days <= 60) weighted60Cents += weightedCents;
-    else if (days !== null && days <= 90) weighted90Cents += weightedCents;
+    const days = giorniChiusura(opportunity.expected_close_date, now);
+    if (days === null || days < 0) continue;
+    if (opportunity.expected_close_date?.slice(0,7) === todayIso.slice(0,7)) weightedMonth += weightedCents;
+    if (days <= 30) weighted30Cents += weightedCents;
+    else if (days <= 60) weighted60Cents += weightedCents;
+    else if (days <= 90) weighted90Cents += weightedCents;
   }
 
   const wonThisMonthCents = sum(
     allOpportunities
       // Una vendita è datata da won_at e basta (vendite_una_definizione): updated_at si
       // muove a ogni modifica e spostava le vinte vecchie nel mese corrente.
-      .filter((opportunity) => isWonStatus(opportunity.status) && isSameMonth(opportunity.won_at, now))
+      .filter((opportunity) => isWonStatus(opportunity.status) && isSameMonth(opportunity.won_at, now) && Date.parse(opportunity.won_at!) <= now.getTime())
       .map((opportunity) => opportunityValueCents(opportunity)),
   );
-  const projectedMonthCents = wonThisMonthCents + weighted30Cents;
+  const projectedMonthCents = wonThisMonthCents + weightedMonth;
   const monthlyTargetGapCents = monthlyTargetCents === null ? null : Math.max(0, monthlyTargetCents - projectedMonthCents);
 
   return {
@@ -623,7 +648,7 @@ function buildMargin(quotes: CommercialQuoteRow[]): CommercialPerformanceReport[
 
   return {
     estimatedMarginCents,
-    averageMarginPct: knownValueCents > 0 ? roundOne((estimatedMarginCents / knownValueCents) * 100) : null,
+    averageMarginPct: arrotondaUno(percentuale(estimatedMarginCents, knownValueCents)),
     marginKnownCount,
     quoteCount,
     coveragePct: quoteCount > 0 ? Math.round((marginKnownCount / quoteCount) * 100) : 0,
@@ -711,7 +736,7 @@ function opportunityValueCents(opportunity: CommercialOpportunityRow) {
   return toCents(opportunity.value);
 }
 
-function quoteMarginCents(quote: CommercialQuoteRow) {
+export function quoteMarginCents(quote: CommercialQuoteRow) {
   const valueCents = quoteValueCents(quote);
   const internalCost = toCents(quote.totale_costo_interno);
   const overhead = toCents(quote.totale_overhead);
@@ -766,8 +791,13 @@ function computeTargetRisk(projectedMonthCents: number, monthlyTargetCents: numb
   return "rischio";
 }
 
-function isAcceptedQuote(quote: CommercialQuoteRow) {
+/** Un preventivo accettato dal cliente: stato accettata/convertita, oppure firmato. Una sola regola per report e funnel. */
+export function preventivoAccettato(quote: { status?: string | null; signed_at?: string | null }): boolean {
   return ACCEPTED_QUOTE_STATUSES.has(normalizeLookup(quote.status)) || Boolean(quote.signed_at);
+}
+
+function isAcceptedQuote(quote: CommercialQuoteRow) {
+  return preventivoAccettato(quote);
 }
 
 function isRejectedQuote(quote: CommercialQuoteRow) {
@@ -809,7 +839,7 @@ function isDisqualifiedLead(contact: CommercialContactRow) {
   return /scart|non qualific|fuori zona|non idone/.test(`${status} ${tags}`);
 }
 
-function normalizeLossReason(value: string | null | undefined) {
+export function normalizeLossReason(value: string | null | undefined) {
   const normalized = normalizeLookup(value);
   if (!normalized) return "non indicato";
   if (/prezz|cost|budget|caro/.test(normalized)) return "prezzo";
@@ -848,7 +878,7 @@ function isSameMonth(value: string | null | undefined, now: Date) {
 }
 
 function isoDate(date: Date) {
-  return date.toISOString().slice(0, 10);
+  return format(date, "yyyy-MM-dd");
 }
 
 function sortDatesAsc(a: Date | null, b: Date | null) {
@@ -904,4 +934,22 @@ function normalizeLookup(value: unknown) {
     .toLowerCase()
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ");
+}
+
+export function preventiviInAttesa(quotes: CommercialQuoteRow[], orders: CommercialOrderRow[], opportunities: CommercialOpportunityRow[]) {
+  const convertiti = new Set(orders.map(o=>o.quote_id));
+  const aperte = new Set(opportunities.filter(o=>isOpenOpportunity(o.status)).map(o=>o.id));
+  return quotes.filter(q=>isOpenQuote(q) && !!q.sent_at && Number.isFinite(Date.parse(q.sent_at)) &&
+    !convertiti.has(q.id) && (!q.opportunity_id || aperte.has(q.opportunity_id)))
+    .sort((a,b)=>Date.parse(a.sent_at!)-Date.parse(b.sent_at!) || a.id.localeCompare(b.id));
+}
+
+export function previsioneMensile(righe: Array<{expected_close_date:string|null;value:number;value_visible?:boolean;probability?:number|null;fase?:{win_probability:number|null}|null}>,oggi:Date) {
+  return [0,1,2].map(n=>{
+    const mese=format(addMonths(startOfMonth(oggi),n),"yyyy-MM");
+    const valide=righe.filter(r=>r.expected_close_date?.startsWith(mese) && (giorniChiusura(r.expected_close_date,oggi)??-1)>=0);
+    const oscurato=valide.some(r=>r.value_visible===false || r.value==null);
+    const somma=(pesa:boolean)=>oscurato?null:valide.reduce((s,r)=>s+Math.round(r.value*100*(pesa?forecastProbability({probability:r.probability,stage_win_probability:r.fase?.win_probability}):1)),0)/100;
+    return {forecast_month:mese+"-01",expected_revenue:somma(false),weighted_revenue:somma(true),opportunity_count:valide.length};
+  });
 }

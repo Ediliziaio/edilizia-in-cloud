@@ -10,6 +10,7 @@
 // etichette configurabili. Nessuna dipendenza oltre a React.
 
 import React from "react"
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile"
 
 export type IconaSvg = React.ComponentType<{ width?: number | string; height?: number | string; strokeWidth?: number | string }>
 export type InkFeatureCopy = { title: string; description: string }
@@ -168,6 +169,7 @@ export default function InkOrbitFeatures({
   const dark = theme === "auto" ? schemaScuro : theme === "dark"
 
   const [featRef, featIn] = useInView(0.12)
+  const attiva = useAnimazioneVisibile(featRef)
 
   return (
     <div className={"ib-root " + className} data-theme={dark ? "dark" : "light"} style={{ ...(palette as React.CSSProperties), ...style }}>
@@ -180,8 +182,8 @@ export default function InkOrbitFeatures({
               <Title text={F.title} />
             </div>
             <div className="ib-bento">
-              <FlowCard chip={chip} mark={mark} logo={logo} team={team} features={F} labels={L} start={reportStart} uid={uid} reduced={reduced} inView={featIn} />
-              <IntegrationsCard copy={F.integrations} labels={L} mark={mark} reduced={reduced} />
+              <FlowCard chip={chip} mark={mark} logo={logo} team={team} features={F} labels={L} start={reportStart} uid={uid} reduced={reduced} inView={featIn && attiva} />
+              <IntegrationsCard copy={F.integrations} labels={L} mark={mark} reduced={reduced} attiva={attiva} />
               <InsightsCard copy={F.insights} labels={L} uid={uid} reduced={reduced} />
             </div>
           </div>
@@ -513,14 +515,14 @@ function FlowCard({ chip, mark, logo, team, features, labels, start, uid, reduce
   )
 }
 
-function IntegrationsCard({ copy, labels, mark, reduced }: { copy: InkFeatures["integrations"]; labels: InkLabels; mark?: IconaSvg; reduced: boolean }) {
+function IntegrationsCard({ copy, labels, mark, reduced, attiva }: { attiva: boolean; copy: InkFeatures["integrations"]; labels: InkLabels; mark?: IconaSvg; reduced: boolean }) {
   const [hover, setHover] = React.useState(-1)
   const [auto, setAuto] = React.useState(0)
   React.useEffect(() => {
-    if (reduced || hover >= 0) return
+    if (!attiva || reduced || hover >= 0) return
     const t = setInterval(() => setAuto((a) => (a + 1) % 4), 1700)
     return () => clearInterval(t)
-  }, [reduced, hover])
+  }, [attiva, reduced, hover])
   const on = hover >= 0 ? hover : reduced ? -1 : auto
   const tiles = [
     { x: 66, y: 34 },

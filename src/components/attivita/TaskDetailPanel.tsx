@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import {TaskContext,TaskHistory} from "./TaskDocuments";
 import { useState, useMemo } from "react";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -555,9 +556,10 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
   };
 
   // Build correlations list from FK fields
+  const crmBase = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/marketing" : "/azienda/marketing";
   const correlations = task
     ? [
-        task.order_id && {
+        task.order_id && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && {
           icon: Briefcase,
           label:
             task.order?.order_code ||
@@ -571,14 +573,14 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
           icon: Users,
           label: `${task.contact.first_name} ${task.contact.last_name}`,
           tipo: "Contatto",
-          to: linkContatto("/azienda/marketing", task.contact_id),
+          to: linkContatto(crmBase, task.contact_id),
           fkField: "contact_id",
         },
         task.opportunity && {
           icon: TrendingUp,
           label: task.opportunity.name,
           tipo: "Opportunità",
-          to: linkOpportunita("/azienda/marketing", task.opportunity_id),
+          to: linkOpportunita(crmBase, task.opportunity_id),
           fkField: "opportunity_id",
         },
         task.stock_item && {

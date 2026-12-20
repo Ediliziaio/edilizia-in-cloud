@@ -25,9 +25,10 @@ const ROOT = process.cwd();
 function tabelleConAzienda(): Set<string> {
   const tipi = readFileSync(join(ROOT, "src/integrations/supabase/types.ts"), "utf8");
   const tabelle = new Set<string>();
-  const blocco = /\n {6}([a-z0-9_]+): \{\n {8}Row: \{([\s\S]*?)\n {8}\}/g;
+  // Una Row scritta su una riga sola non deve «mangiarsi» la tabella dopo (era successo a invoices).
+  const blocco = /\n {6}([a-z0-9_]+): \{\n {8}Row: \{([^\n]+\}(?=\n)|\n[\s\S]*?\n {8}\})/g;
   for (const m of tipi.matchAll(blocco)) {
-    if (/\n {10}company_id\??:/.test(m[2])) tabelle.add(m[1]);
+    if (/(?:\n {10}|[ ;{,])company_id\??:/.test(m[2])) tabelle.add(m[1]);
   }
   return tabelle;
 }
@@ -58,7 +59,6 @@ const ECCEZIONI: Record<string, string> = {
   "src/hooks/useFeatureBundles.ts|feature_bundles": "catalogo della piattaforma",
   "src/hooks/useHealthScores.ts|company_health_scores": "usato solo dal pannello admin",
   "src/hooks/useSaasMetrics.ts|subscription_logs": "metriche della piattaforma, solo admin",
-  "src/hooks/useAdminSidebarBadges.ts|support_conversations": "badge del pannello admin",
   "src/hooks/useAdminSidebarBadges.ts|failure_alerts": "badge del pannello admin",
   "src/hooks/useWebhookAlerts.ts|integration_webhook_events": "registro webhook del pannello admin",
   "src/hooks/warehouse/useStockUnits.ts|stock_units": "filtrate per righe di commessa",

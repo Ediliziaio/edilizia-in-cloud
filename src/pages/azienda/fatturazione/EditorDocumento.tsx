@@ -327,7 +327,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   const handleDownloadXML = useCallback(async () => {
     if (!state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
     try {
-      await scaricaXmlFattura(state as unknown as DocumentoFiscale, aziendaAnagrafica);
+      await scaricaXmlFattura(await rileggiDocumentoFiscale(state.id), aziendaAnagrafica);
     } catch (err) {
       toast.error(t("XML non scaricato"), { description: (err as Error).message });
     }

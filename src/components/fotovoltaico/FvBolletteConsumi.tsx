@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -483,7 +484,7 @@ function FvBolletteConsumiDettaglio(
           {pods.length > 1 && (
             <label className="mt-4 block text-sm">
               {t("Quale fornitura vuoi usare?")}
-              <select
+              <UniformSelect
                 aria-label={t("POD del preventivo")}
                 className="ml-2 rounded-lg border p-2"
                 disabled={!modificabile}
@@ -495,7 +496,7 @@ function FvBolletteConsumiDettaglio(
               >
                 <option value="">{t("Scegli la fornitura")}</option>
                 {pods.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
+              </UniformSelect>
             </label>
           )}
           <details
@@ -506,7 +507,7 @@ function FvBolletteConsumiDettaglio(
             <summary className="cursor-pointer text-sm font-medium text-slate-700">{t("Controlla i documenti e i dati letti ({n})", { n: a.documenti.length })}</summary>
             <div className="my-3 grid gap-3 sm:grid-cols-2">
               <label className="text-sm">
-                {t("Documento da verificare")}<select
+                {t("Documento da verificare")}<UniformSelect
                   aria-label={t("Documento bolletta")}
                   className="mt-1 w-full rounded border p-2"
                   value={doc?.id ?? ""}
@@ -518,10 +519,10 @@ function FvBolletteConsumiDettaglio(
                       {d.confermato ? ` ${t("· confermato")}` : ` ${t("· da verificare")}`}
                     </option>
                   ))}
-                </select>
+                </UniformSelect>
               </label>
               <label className="text-sm">
-                {t("Fornitura usata dal preventivo")}<select
+                {t("Fornitura usata dal preventivo")}<UniformSelect
                   aria-label={t("POD nei dettagli della bolletta")}
                   className="mt-1 w-full rounded border p-2"
                   disabled={!modificabile}
@@ -531,7 +532,7 @@ function FvBolletteConsumiDettaglio(
                 >
                   <option value="">{t("Seleziona POD")}</option>
                   {pods.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
+                </UniformSelect>
               </label>
             </div>
             {doc && (

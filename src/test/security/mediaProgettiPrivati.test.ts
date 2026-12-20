@@ -43,6 +43,10 @@ const cartellaMigrazioni = resolve(RADICE, "supabase/migrations");
 const fileMigrazioni = readdirSync(cartellaMigrazioni).filter((f) => f.endsWith(".sql")).sort();
 const nomeMigrazione = fileMigrazioni.find((f) => f.endsWith("_media_progetti_bucket_privato.sql"));
 const migrazione = nomeMigrazione ? leggi(`supabase/migrations/${nomeMigrazione}`) : "";
+// I limiti del bucket sono stati alzati dopo la creazione (20MB, + HEIC/HEIF):
+// la migrazione che vale ora è l'ultima che tocca i limiti, non quella di nascita.
+const nomeMigrazioneLimiti = fileMigrazioni.find((f) => f.endsWith("_progetti_media_limiti_heic_20mb.sql"));
+const migrazioneLimiti = nomeMigrazioneLimiti ? leggi(`supabase/migrations/${nomeMigrazioneLimiti}`) : "";
 
 describe("StepMedia salva il riferimento nel bucket privato", () => {
   it.each(MODULI)("%s", (modulo, Nome) => {
@@ -96,15 +100,23 @@ describe("riferimento e bucket", () => {
     expect(riferimentoFile("progetti-media", "/azienda/x.pdf")).toBe("progetti-media/azienda/x.pdf");
   });
 
-  it("i limiti del bucket sono quelli dello StepMedia", () => {
+  it("la migrazione di nascita del bucket esiste (limiti storici, 8MB)", () => {
     expect(migrazione).toContain(
       "values ('progetti-media', 'progetti-media', false, 8388608,\n        array['image/png', 'image/jpeg', 'image/webp', 'application/pdf'])",
     );
+  });
+
+  it("i limiti attuali del bucket sono quelli dello StepMedia (20MB + HEIC/HEIF)", () => {
+    expect(nomeMigrazioneLimiti).toBeDefined();
+    expect(migrazioneLimiti).toContain("file_size_limit = 20971520");
+    expect(migrazioneLimiti).toContain(
+      "allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp', 'image/heic', 'image/heif', 'application/pdf']",
+    );
     for (const [modulo, Nome] of MODULI) {
       const sorgente = leggi(`src/pages/azienda/${modulo}/${Nome}Wizard/StepMedia.tsx`);
-      expect(sorgente, modulo).toContain("const MAX_FILE_BYTES = 8 * 1024 * 1024;");
+      expect(sorgente, modulo).toContain("const MAX_FILE_BYTES = 20 * 1024 * 1024;");
       expect(sorgente, modulo).toContain(
-        'const ALLOWED_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "application/pdf"]);',
+        'const ALLOWED_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"]);',
       );
     }
   });

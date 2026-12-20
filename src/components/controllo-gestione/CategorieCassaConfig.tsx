@@ -395,3 +395,5 @@ function EditorVoce({ voce, catalogo, puoModificare, salva, onAggiunta }: {
     </Card>
   );
 }
+
+export default CategorieCassaConfig;

@@ -8,11 +8,10 @@ import { argomentiRiapri, type MovimentoCandidato, type RigaDaSistemare } from "
 
 export const NOTA_ABBINAMENTO = "Abbinato dall'elenco dei pagamenti da sistemare";
 
-export async function chiamataRpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
-  const { data, error } = await (supabase.rpc.bind(supabase) as unknown as (
-    f: string, a: Record<string, unknown>,
-  ) => Promise<{ data: unknown; error: { message: string } | null }>)(fn, args);
-  if (error) throw new Error(error.message);
+export async function chiamataRpc(fn: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+  const request = supabase.rpc(fn as never, args as never);
+  const { data, error } = await (signal && request.abortSignal ? request.abortSignal(signal) : request);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data;
 }
 

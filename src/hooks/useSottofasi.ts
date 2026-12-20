@@ -10,7 +10,7 @@ import { messaggioErrore, SOTTOFASI_NELLA_FASE, sottofasiDalleFasi, sottofasiPer
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-export interface DatiVoce { quantita: number; unita: string | null; costoManodopera: number; costoMateriali: number; importo?: number | null }
+export interface DatiVoce { quantita: number; unita: string | null; costoManodopera?: number; costoMateriali?: number; importo?: number | null }
 
 /** Le sottofasi di una commessa e i comandi per cambiarle. */
 export function useSottofasi(orderId: string | null | undefined) {
@@ -101,14 +101,26 @@ export function useSottofasi(orderId: string | null | undefined) {
   });
 
   // Quantità, unità e prezzi stanno sulla voce: una sottofase scritta a mano non ne ha una, e nasce qui.
+  const salvaScheda = useMutation({
+    mutationFn: async ({r,dati}:{r:import("@/lib/orders/distintaLavorazioni").RigaDistinta;dati:Record<string,unknown>})=>{
+      const {error}=await db.rpc("salva_scheda_sottofase",{p_id:r.sottofaseId,p_fase:r.faseId,p_prima:{
+        percentuale:r.percentuale,quantita_fatta:r.quantitaFatta,data_inizio:r.inizio,data_fine:r.fine,giorni:r.giorni,risorse:r.risorse,in_parallelo:r.inParallelo,fatta:r.fatta
+      },p_dati:dati});
+      if(error) throw error;
+    },
+    onSuccess:()=>{aggiorna();void qc.invalidateQueries({predicate:({queryKey})=>queryKey[0]==="voci-previste-fasi" && queryKey[2]===orderId},{cancelRefetch:false});},
+    retry:false,
+  });
   const salvaVoce = useMutation({
     mutationFn: async ({ riga, dati }: { riga: { voceId: string | null; sottofaseId: string | null; faseId: string; descrizione: string }; dati: DatiVoce }) => {
       const valori = {
-        quantita: dati.quantita, unita: dati.unita, costo_manodopera: dati.costoManodopera, costo_materiali: dati.costoMateriali,
+        quantita: dati.quantita, unita: dati.unita,
+        ...(dati.costoManodopera !== undefined ? { costo_manodopera: dati.costoManodopera } : {}),
+        ...(dati.costoMateriali !== undefined ? { costo_materiali: dati.costoMateriali } : {}),
         ...(dati.importo !== undefined ? { importo: dati.importo } : {}),
       };
       if (riga.voceId) {
-        const { data, error } = await db.from("order_work_phase_voci").update(valori).eq("id", riga.voceId).select("id");
+        const { data, error } = await db.from("order_work_phase_voci").update(valori).eq("id", riga.voceId).eq("order_id", orderId).eq("phase_id", riga.faseId).select("id");
         if (error) throw error;
         if (!data?.length) throw new Error("Non puoi modificare questa voce.");
         return;
@@ -122,7 +134,10 @@ export function useSottofasi(orderId: string | null | undefined) {
       });
       if (error) throw error;
     },
-    onSuccess: () => { aggiorna(); void qc.invalidateQueries({ queryKey: ["voci-previste-fasi"] }); toast.success("Salvato"); },
+    onSuccess: () => { aggiorna(); return qc.refetchQueries({
+      predicate: ({ queryKey }) => queryKey[0] === "voci-previste-fasi" && queryKey[2] === orderId,
+      type: "active",
+    }, { cancelRefetch: false }); },
     onError,
   });
 
@@ -167,9 +182,18 @@ export function useSottofasi(orderId: string | null | undefined) {
   // Date e tempo necessario: fine e giorni mancanti li completa il database, e la
   // fase si allarga se la sottofase esce dalle sue date (20281029213000).
   const pianifica = useMutation({
-    mutationFn: async ({ id, data_inizio, data_fine, giorni }: { id: string; data_inizio: string | null; data_fine: string | null; giorni: number | null }) => {
-      const { error } = await db.from("order_work_subphases").update({ data_inizio, data_fine, giorni }).eq("id", id);
+    mutationFn: async ({ id, data_inizio, data_fine, giorni, attesa }: { id: string; data_inizio: string | null; data_fine: string | null; giorni: number | null; attesa?: Sottofase }) => {
+      let scrittura = db.from("order_work_subphases").update({ data_inizio, data_fine, giorni }).eq("id", id);
+      if(attesa){
+        scrittura=scrittura.eq("phase_id",attesa.phase_id);
+        for(const campo of ["data_inizio","data_fine","giorni","fatta","percentuale"] as const){
+          const valore=attesa[campo];
+          scrittura=valore==null?scrittura.is(campo,null):scrittura.eq(campo,valore);
+        }
+      }
+      const { data: righe, error } = await scrittura.select("id");
       if (error) throw error;
+      if(righe?.length!==1) throw Error("Sottofase cambiata o non modificabile. Riapri il piano aggiornato.");
     },
     // Fine o giorni mancanti li completa il database: arrivano col giro dopo.
     onMutate: ({ id, data_inizio, data_fine, giorni }) => subito(id, (s) => ({ ...s, data_inizio, data_fine, giorni })),
@@ -267,5 +291,5 @@ export function useSottofasi(orderId: string | null | undefined) {
     onError,
   });
 
-  return { sottofasi: query.data ?? [], perFase, refetch: query.refetch, isLoading: query.isLoading, isError: query.isError, segna, segnaTutte, avanza, avanzaTante, aggiungi, aggiungiTante, salvaVoce, rinomina, pianifica, pianificaTutte, riordina, parallelo, risorse, dalleVoci, pesa, elimina };
+  return { sottofasi: query.data ?? [], perFase, refetch: query.refetch, isLoading: query.isLoading, isError: query.isError, segna, segnaTutte, avanza, avanzaTante, aggiungi, aggiungiTante, salvaScheda, salvaVoce, rinomina, pianifica, pianificaTutte, riordina, parallelo, risorse, dalleVoci, pesa, elimina };
 }

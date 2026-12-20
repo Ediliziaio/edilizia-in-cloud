@@ -150,6 +150,7 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
   };
 
   const chiudiFinestra = (aperta: boolean) => {
+    if (!aperta && (leggendo || caricamento || salva.isPending)) return;
     if (!aperta && caricatoNonSalvato) {
       void rimuoviFileMezzo(caricatoNonSalvato);
       setCaricatoNonSalvato(null);
@@ -361,11 +362,11 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
               </Label>
               <div className="flex items-center gap-2">
                 <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <Input id="doc-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.heic" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <Input disabled={leggendo || caricamento || salva.isPending} id="doc-file" type="file" accept=".pdf,.jpg,.jpeg,.png,.heic" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </div>
-              <p className="text-xs text-muted-foreground">{t("PDF o foto della polizza, del libretto, del contratto.")}</p>
+              <p className="text-xs text-muted-foreground">{caricamento ? t("Salvataggio in corso…") : file ? t("File selezionato. Premi Salva per allegarlo al documento.") : t("PDF o foto della polizza, del libretto, del contratto.")}</p>
               {form.categoria === "assicurazione" && (file || form.file_path) && (
-                <Button type="button" variant="outline" size="sm" className="mt-1" onClick={compilaDallaPolizza} disabled={leggendo}>
+                <Button type="button" variant="outline" size="sm" className="mt-1" onClick={compilaDallaPolizza} disabled={leggendo || caricamento || salva.isPending}>
                   {leggendo ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1 h-4 w-4 text-orange-500" />}
                   {leggendo ? t("Sto leggendo la polizza…") : t("Compila dalla polizza")}
                 </Button>
@@ -377,7 +378,7 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => chiudiFinestra(false)}>{t("Annulla")}</Button>
+            <Button disabled={leggendo || caricamento || salva.isPending} variant="outline" onClick={() => chiudiFinestra(false)}>{t("Annulla")}</Button>
             <Button onClick={salvaDocumento} disabled={!dataValida || caricamento || leggendo || salva.isPending}>
               {(caricamento || salva.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("Salva")}
             </Button>

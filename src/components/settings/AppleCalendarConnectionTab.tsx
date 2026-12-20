@@ -1,3 +1,4 @@
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -167,6 +168,7 @@ export default function AppleCalendarConnectionTab() {
       toast.success(t("Apple Calendar collegato con successo!"));
       setAppleId("");
       setAppPassword("");
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendars-list"] });
@@ -189,6 +191,7 @@ export default function AppleCalendarConnectionTab() {
     },
     onSuccess: () => {
       toast.success(t("Apple Calendar disconnesso"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendars-list"] });
@@ -209,6 +212,7 @@ export default function AppleCalendarConnectionTab() {
     },
     onSuccess: () => {
       toast.success(t("Impostazioni salvate"));
+      void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -243,7 +247,7 @@ export default function AppleCalendarConnectionTab() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>{t("Controllo lo stato del collegamento Apple Calendar...")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -258,7 +262,7 @@ export default function AppleCalendarConnectionTab() {
     return (
       <Card className="border-destructive/30">
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>{t("Non riesco a controllare Apple Calendar in questo momento.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -280,7 +284,7 @@ export default function AppleCalendarConnectionTab() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>
             {t("Collega Apple Calendar tramite CalDAV per sincronizzare gli appuntamenti e bloccare gli slot occupati.")}
           </CardDescription>
@@ -374,7 +378,7 @@ export default function AppleCalendarConnectionTab() {
       {/* Connected account card */}
       <Card>
         <CardHeader>
-          <CardTitle>{t("Apple Calendar (iCloud)")}</CardTitle>
+          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
           <CardDescription>{t("Il tuo account Apple Calendar è collegato via CalDAV.")}</CardDescription>
         </CardHeader>
         <CardContent>

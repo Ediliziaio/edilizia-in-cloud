@@ -1,0 +1,28 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Prova locale · Lavorazioni</title>
+<style>
+*{box-sizing:border-box}body{background:#edf2f7;color:#183150;font:16px/1.5 system-ui;margin:0}main{margin:3vh auto;width:96%;max-width:1600px;min-height:94vh;background:white;border-radius:16px;overflow:hidden}header,nav,article{padding:20px 3%}header{background:#16385f;color:white}h2,h3{margin:6px 0 15px}small{color:#bde1ff}button,input,select{font:inherit;padding:9px 12px;border:1px solid #cdd9e7;border-radius:8px;background:white;color:inherit;max-width:100%}button{cursor:pointer;margin:3px}button:hover,button[aria-pressed=true]{background:#1266d8;color:white}nav{border-bottom:1px solid #dae2eb;padding-block:10px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px}label{display:block;margin:10px 0}input,select{display:block;width:100%;margin-top:5px}aside,output{display:block;padding:18px;background:#f4f7fb;border-radius:12px}output{margin-top:20px;background:#e6f7f2;color:#08654f;font-weight:600}output.bad{background:#fff1df;color:#973d00}p{color:#536780}header button{float:right;color:#183150}
+</style>
+<main><header><button onclick="location.reload()">Ricomincia</button><small>SIMULAZIONE LOCALE · DATI FITTIZI</small><h2>Copertura / Rimozione manto · 180 m²</h2>Le modifiche durano fino alla chiusura o al ricaricamento.</header>
+<nav><button>Squadra</button><button>Subappalti</button><button>Mezzi e noleggi</button></nav>
+<article><h3>Programma i turni</h3><p>Responsabile di cantiere · Elena. Cambia la persona soltanto nel giorno interessato.</p><section id="week"></section><output></output></article>
+<article hidden><h3>Ripartisci la stessa attività</h3><p>Offerte già ricevute · Modifica i prezzi manualmente. Il prezzo al cliente resta invariato.</p><section id="firms"></section><output></output></article>
+<article hidden><h3>Simula un noleggio</h3><p>Venerdì 18 – lunedì 21 dicembre 2026 inclusi · 4 giorni di disponibilità</p><section><aside><b>Piattaforme · Fornitore demo</b><label>Quantità<input type="number" min="1" value="2"></label><label>Giorni fatturabili<select><option value="4">Calendario · 4 giorni</option><option value="2">Lun–ven · 2 giorni</option></select></label></aside><aside><label>€ al giorno per unità<input type="number" min="0" step=".01" value="50"></label><label>Trasporto unico €<input type="number" min="0" step=".01" value="80"></label></aside></section><output></output></article>
+</main><script>
+const all=s=>Array.from(document.querySelectorAll(s)), pages=all('article'), tabs=all('nav button')
+tabs.forEach((b,i)=>b.onclick=()=>pages.forEach((p,j)=>{p.hidden=i!==j;tabs[j].setAttribute('aria-pressed',i===j)}))
+tabs[0].click()
+document.querySelector('#week').innerHTML=['Giovedì 17','Venerdì 18','Lunedì 21'].map((d,i)=>'<aside><b>'+d+' dicembre 2026</b><label>08–12 · 13–17<select><option>Marco</option><option '+(i===1?'selected':'')+'>Sara</option><option>Da assegnare</option></select></label></aside>').join('')
+document.querySelector('#firms').innerHTML=['Alfa','Beta'].map((d,i)=>'<aside><b>Ditta '+d+'</b><label>Quota m²<input type="number" step=".01" min="0" value="'+(i?80:100)+'"></label><label>€ per m²<input type="number" step=".01" min="0" value="'+(i?14:12)+'"></label></aside>').join('')
+const eur=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'})
+function update(){
+const [w,f,r]=all('output'), names=all('#week select').map(s=>s.value)
+w.textContent=names.map((n,i)=>[17,18,21][i]+' dic · '+n).join('   /   ')+' · '+names.filter(n=>n!=='Da assegnare').length*8+' ore coperte'
+const [a,b,c,d,q,x,y]=all('input').map(i=>i.valueAsNumber),g=+pages[2].querySelector('select').value
+const left=Math.round((180-a-c)*100)/100
+function valid(page){return [...page.querySelectorAll('input')].every(i=>i.value!==''&&i.validity.valid)}
+f.className=!valid(pages[1])||left<0?'bad':''
+f.textContent=!valid(pages[1])?'Completa quantità e prezzi validi':left<0?'Ripartizione bloccata · eccedenza '+(-left)+' m²':'Alfa '+eur(a*b)+' · Beta '+eur(c*d)+' · Totale '+eur(a*b+c*d)+' · Residuo '+left+' m²'
+r.textContent=valid(pages[2])?q+' × '+g+' giorni × '+eur(x)+' + '+eur(y)+' = '+eur(q*g*x+y)+' IVA esclusa':'Verifica quantità e importi'
+}
+document.addEventListener('input',update);update()
+</script></html>

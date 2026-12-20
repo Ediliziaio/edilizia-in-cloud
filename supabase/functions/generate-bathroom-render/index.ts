@@ -1,3 +1,6 @@
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {qualityAudit,checkBrief} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 // generate-bathroom-render — Edge Function EiC
 // Render Bagno AI — pipeline unificata via OpenRouter + fallback OpenAI.
@@ -621,6 +624,7 @@ Deno.serve(async (req) => {
       // Foto prodotto del catalogo dell'azienda (scelte nel wizard, max 4):
       // riempite piu' sotto, PRIMA del primo tentativo, e passate al modello
       // come immagini di riferimento etichettate.
+      let productCount=0;
       let catalogReferences: ImageReferenceInput[] = [];
       // Categorie dei prodotti del catalogo davvero allegati: la foto generica dello
       // stesso elemento (es. il mobile) non va mandata insieme a quella dell'azienda.
@@ -727,6 +731,7 @@ Deno.serve(async (req) => {
           log: (entry) => console.log(JSON.stringify({ fn: "generate-bathroom-render", session_id, ...entry })),
         });
         if (catalogo.references.length > 0) {
+          productCount=catalogo.references.length;
           catalogReferences = catalogo.references;
           categorieCatalogo = catalogo.assets.map((a) => a.categoria);
           composedPrompt = `${composedPrompt}\n\n${catalogo.legend}`;
@@ -784,6 +789,8 @@ Deno.serve(async (req) => {
         console.warn(JSON.stringify({ lvl: "warn", fn: "generate-bathroom-render", session_id, msg: "shared_references_threw", error: String((refErr as Error)?.message ?? refErr) }));
       }
 
+      const regionRules=regionPrompt(session.configurazione);
+      if(regionRules) composedPrompt+="\n\n"+regionRules;
       try {
         await supabase.from("render_bagno_sessions").update({ prompt_usato: composedPrompt }).eq("id", session_id);
       } catch (_saveErr) { /* non bloccare il render */ }
@@ -832,7 +839,8 @@ The bathroom must occupy the same image area as the source. No zooming out, no z
         uploadPayload = dataUrlToBytes(renderResult.imageDataUrl);
       }
 
-      // ── QA VISION anti-duplicati (audit 16/07) ─────────────────────────
+      let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
+    // ── QA VISION anti-duplicati (audit 16/07) ─────────────────────────
       // Il difetto n.1 dei render bagno è la violazione dei CONTEGGI: due
       // water, la vasca rimasta dopo la conversione in doccia, un secondo
       // mobile. Il check vision costa ~€0.002 (Claude Haiku) contro €0.05+
@@ -845,6 +853,7 @@ The bathroom must occupy the same image area as the source. No zooming out, no z
           bathroomQaContext(normalizedConfig);
 
         const qaPrompt = [
+          regionRules,
           "You are a LENIENT quality inspector for a bathroom renovation render.",
           "Image 1 = SOURCE photo of the real bathroom. Image 2 = CANDIDATE render.",
           modificheAutorizzate.length > 0
@@ -886,6 +895,7 @@ The bathroom must occupy the same image area as the source. No zooming out, no z
             ? QA_BLOCCO_RICOMPOSIZIONE_RESTYLING
             : QA_BLOCCO_RICOMPOSIZIONE),
           "When in doubt, PASS. Minor styling differences are fine.",
+          checkBrief("bathroom",normalizedConfig.legacy_config),
         ].filter(Boolean).join("\n");
 
         const sourceBuf = originalImage.bytes.buffer.slice(
@@ -896,10 +906,11 @@ The bathroom must occupy the same image area as the source. No zooming out, no z
           originalImage.mimeType || "image/jpeg"
         };base64,${arrayBufferToBase64(sourceBuf)}`;
 
-        const qaResult = await callVisionQa({
+        const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
           sourceImageDataUrl: sourceDataUrl,
-          candidateImageDataUrl: renderResult.imageDataUrl,
+          candidateImageDataUrl: image,
           qaPrompt,
           metadata: {
             task_kind: "render_image_qa",
@@ -907,6 +918,8 @@ The bathroom must occupy the same image area as the source. No zooming out, no z
             session_id,
           },
         });
+        const qaResult = await inspectImage(renderResult.imageDataUrl);
+        deliveredAudit=qualityAudit(qaResult,1);
 
         const qaIssues = (qaResult.issues ?? []).map((raw) => {
           if (typeof raw === "string") return { category: "unspecified", detail: raw };
@@ -979,6 +992,11 @@ Regenerate applying the FULL brief. The FIXTURE COUNT CONTRACT is ABSOLUTE: exac
           } else {
             renderResult = retryResult;
             uploadPayload = retryPayload;
+            deliveredAudit=null;
+            if(tempoQaRender(requestStartedAt)>1500){
+              const finalCheck=await inspectImage(renderResult.imageDataUrl).catch(()=>null);
+              if(finalCheck) deliveredAudit=qualityAudit(finalCheck,2);
+            }
           }
         } else if (qaConsultivo && qaResult.checked && !qaResult.pass) {
           console.warn(JSON.stringify({
@@ -1067,6 +1085,7 @@ Regenerate applying the FULL brief. The FIXTURE COUNT CONTRACT is ABSOLUTE: exac
         .from("render_bagno_sessions")
         .update({
           stato: "completato",
+          configurazione:{...session.configurazione,render_evidence:renderEvidence(requestStartedAt,catalogReferences,productCount,(normalizedConfig.legacy_config as {catalogo_reference_ids?:unknown})?.catalogo_reference_ids), qa_audit:deliveredAudit},
           error_message: null,
           render_result_path: resultPath,
           render_result_url: resultUrl,

@@ -232,3 +232,13 @@ describe("il materiale che nessuna riga prevedeva", () => {
     expect(perFase.get("f1")!.consuntivo.materiali).toBe(400);
   });
 });
+
+it("non certifica un budget misto con un materiale di consumo senza costo", () => {
+  const { perFase } = economiaFasi({
+    fasi: [{ id: "f1", importo_venduto: 500 }],
+    righe: [riga({ id: "a", quantity: 2, unit_price: 0, purchase_price: 10 }),
+      riga({ id: "b", quantity: 1, unit_price: 0, purchase_price: null, standard_cost: null })],
+    assegnazioni: [],
+  });
+  expect(perFase.get("f1")).toMatchObject({ costoIncompleto: true, marginePrevistoPct: null });
+});

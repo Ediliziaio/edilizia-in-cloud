@@ -7,7 +7,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const { download } = vi.hoisted(() => ({ download: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => ({ download }) } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: download } } }));
 
 import { AnteprimaXmlFattura } from "@/components/fatturazione/AnteprimaXmlFattura";
 import { generateFatturaPAXML } from "@/lib/fatturazione/generateXML";
@@ -78,11 +78,11 @@ describe("Anteprima del file XML", () => {
 
   it("per una fattura trasmessa mostra l’XML archiviato", async () => {
     const xml = generateFatturaPAXML({ ...fattura, numero: "XML-ARCHIVIATO" } as DocumentoFiscale, azienda);
-    download.mockResolvedValue({ data: { text: async () => xml }, error: null });
-    mostra({ ...fattura, stato: "inviata_sdi", sdi_id_trasmissione: "7788", sdi_file_xml_url: "test/archivio.xml" }, null);
+    download.mockResolvedValue({ response: { headers: new Headers({ "Content-Disposition": 'attachment; filename="IT99999999999_00001.xml"' }) }, data: { size: xml.length, text: async () => xml }, error: null });
+    mostra({ ...fattura, id: "doc", company_id: "az", stato: "inviata_sdi", sdi_id_trasmissione: "7788", sdi_file_xml_url: "test/archivio.xml" }, null);
     const foglio = await screen.findByTitle("Fattura elettronica XML-ARCHIVIATO");
     expect(foglio.getAttribute("srcdoc")).not.toContain("FT 13/26");
-    expect(download).toHaveBeenCalledWith("test/archivio.xml");
+    expect(download).toHaveBeenCalledWith("originale-sdi", { body: { id: "doc", company_id: "az" } });
   });
 
   it("senza anagrafica dell'azienda lo dice invece di mostrare un file sbagliato", () => {

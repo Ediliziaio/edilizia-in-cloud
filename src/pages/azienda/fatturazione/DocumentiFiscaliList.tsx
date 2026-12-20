@@ -7,7 +7,7 @@ import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog
 import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
 import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
-import { supabase } from "@/integrations/supabase/client";
+
 import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 import { CelleEmesse, IntestazioniEmesse, SceltaColonneEmesse, STICKY_SELEZIONE, useColonneEmesse } from "@/components/fatturazione/ColonneFattureEmesse";
 import { InviiEmailDocumenti } from "@/components/fatturazione/StoricoEmailDocumento";
@@ -25,7 +25,7 @@ import { mesiVuoti, useMonthlyTimeline } from "@/hooks/billing/useMonthlyTimelin
 import { useDocumentCounts } from "@/hooks/billing/useDocumentCounts";
 import { downloadNativePDF } from "@/lib/fatturazione/generatePDF";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
-import { scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
+import { zipOriginaliSdi, scaricaXmlFattura } from "@/lib/fatturazione/scaricaXml";
 import { siPuoRipristinare } from "@/lib/fatturazione/cestino";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { creaNotaCreditoDaImportata } from "@/lib/fatturazione/notaCreditoImportata";
@@ -427,15 +427,28 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
     ? (statoFilter.slice(4) as "da_inviare" | "in_elaborazione" | "scartata")
     : undefined;
 
+  // L'anno della striscia filtra anche l'elenco (18/12/2026). Prima cambiava solo i numeri in
+  // alto: con «2025» scelto la testata diceva «255 fatture, da incassare 0 €» e sotto restavano
+  // le fatture del 2026. Non vale mentre si cerca (una fattura si cerca in tutti gli anni).
+  // Le code di lavoro — bozze, invii allo SDI, scadute e da incassare — sull'anno in corso
+  // restano intere: l'arretrato dell'anno prima non deve sparire a Capodanno, e i collegamenti
+  // «fatture scadute» delle altre pagine arrivano qui. Scegliendo un altro anno si vede quello.
+  const periodoEmesse = elencoEmesse && !!(filtriEmesse.dal || filtriEmesse.al);
+  const codaDiLavoro = statoFilter.startsWith("sdi:") || statoFilter === "bozza" || statoFilter === "scaduta"
+    || (elencoEmesse && (["da_inviare", "invio_in_corso", "in_elaborazione", "scartata"].includes(filtriEmesse.sdi)
+      || ["da_incassare", "parziale", "scaduta"].includes(filtriEmesse.incasso)));
+  // Sul telefono la striscia non c'è e l'anno non si può cambiare: lì l'elenco resta intero.
+  const annoSullElenco = !isMobile && !isTrash && !soloBozzeFatture && !periodoEmesse && !selectedMonth && !searchRaw
+    && (!codaDiLavoro || timelineYear !== new Date().getFullYear());
   // Month → date range
-  const dataDa = elencoEmesse && filtriEmesse.dal ? filtriEmesse.dal : selectedMonth ? `${selectedMonth}-01` : undefined;
-  const dataA = elencoEmesse && filtriEmesse.al ? filtriEmesse.al : selectedMonth
+  const dataDa = periodoEmesse ? filtriEmesse.dal || undefined : selectedMonth ? `${selectedMonth}-01` : annoSullElenco ? `${timelineYear}-01-01` : undefined;
+  const dataA = periodoEmesse ? filtriEmesse.al || undefined : selectedMonth
     ? (() => {
         const [y, m] = selectedMonth.split("-").map(Number);
         const last = new Date(y, m, 0).getDate();
         return `${selectedMonth}-${String(last).padStart(2, "0")}`;
       })()
-    : undefined;
+    : annoSullElenco ? `${timelineYear}-12-31` : undefined;
 
   const filters = {
       tipo: tipoFilter,
@@ -533,26 +546,9 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
   // commercialista). Solo quelli già trasmessi: l'XML di una bozza non è ancora un documento.
   const handleBulkExportXml = async () => {
     if(selectedDocs.some(d=>!allowedFiscal("export",d)))return;
-    const conXml = selectedDocs.filter((d) => !!d.sdi_file_xml_url);
-    if (conXml.length === 0) {
-      toast.info(tr("Nessun XML da esportare"), { description: tr("Gli XML ci sono solo per le fatture già inviate allo SDI.") });
-      return;
-    }
+    if (!selectedDocs.length || !effectiveCompany?.id) return;
     try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      const usati = new Set<string>();
-      let mancanti = 0;
-      for (const d of conXml) {
-        const { data, error } = await supabase.storage.from("fatture-xml").download(d.sdi_file_xml_url as string);
-        if (error || !data) { mancanti++; continue; }
-        let nome = `${d.data_emissione}_${String(d.numero).replace(/[^a-zA-Z0-9-]+/g, "_")}.xml`;
-        for (let n = 2; usati.has(nome); n++) nome = nome.replace(/(_\d+)?\.xml$/, `_${n}.xml`);
-        usati.add(nome);
-        zip.file(nome, await data.text());
-      }
-      if (usati.size === 0) throw new Error("Nessun file trovato nell'archivio");
-      const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+      const blob = await zipOriginaliSdi(selectedDocs, effectiveCompany.id);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -561,9 +557,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      const senza = selectedDocs.length - conXml.length + mancanti;
-      if (senza > 0) toast.warning(tr("{size} XML esportati, {senza} senza file", { size: String(usati.size ?? ""), senza: String(senza ?? "") }), { description: tr("Mancano le bozze, le fatture non ancora inviate e i file non trovati.") });
-      else toast.success(tr("{size} XML esportati", { size: String(usati.size ?? "") }));
+      toast.success(tr("{size} XML esportati", { size: String(selectedDocs.length) }));
     } catch (err) {
       toast.error(tr("Esportazione non riuscita"), { description: err instanceof Error ? err.message : undefined });
     }
@@ -625,6 +619,8 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
       else cambi[k] = String(v ?? "");
     }
     if ("dal" in patch || "al" in patch) cambi.mese = "";
+    // La striscia e i numeri in alto si portano sull'anno da cui parte il periodo.
+    if (patch.dal && /^\d{4}-/.test(patch.dal)) setTimelineYear(Number(patch.dal.slice(0, 4)));
     filtriUrl.impostaPiu(cambi);
     clearSelection();
   };

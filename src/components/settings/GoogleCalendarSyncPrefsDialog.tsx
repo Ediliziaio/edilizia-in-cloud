@@ -9,18 +9,10 @@ import { DIREZIONI_SYNC, direzioneDaModo, modoDaDirezione, type DirezioneSync } 
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/**
- * Preferenze del collegamento con Google Calendar.
- *
- * 09/10/2026: due comandi sono usciti perché nessun codice li leggeva. «Crea contatti dagli invitati Google»
- * (`create_contacts_from_guests`) non creava nessun contatto; «Mostra gli eventi Google come "Occupato"»
- * (`event_privacy`) prometteva ai colleghi un "Occupato" che non c'è: `google-calendar-sync` salva il titolo vero
- * di ogni evento e i colleghi lo leggono. Le colonne restano dov'erano, il salvataggio non le tocca più, e al
- * posto dell'interruttore c'è la riga che dice come stanno le cose.
- */
 interface SyncPrefsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  busyOnly?: boolean;
   syncMode: string;
   /** Direzione salvata nelle preferenze utente: se manca si deduce da syncMode. */
   direzione?: DirezioneSync | null;
@@ -28,6 +20,7 @@ interface SyncPrefsDialogProps {
   allowTwoWay: boolean;
   allowGoogleToImport: boolean;
   onSave: (prefs: {
+    event_privacy?: "busy_only" | "full";
     sync_mode: string;
     sync_direction: DirezioneSync;
     import_google_events_to_crm: boolean;
@@ -55,6 +48,7 @@ function ContenutoPreferenze({
   onOpenChange,
   syncMode,
   direzione,
+  busyOnly: savedPrivacy = false,
   importGoogleEvents,
   allowTwoWay,
   allowGoogleToImport,
@@ -63,6 +57,7 @@ function ContenutoPreferenze({
 }: SyncPrefsDialogProps) {
   const t = useT();
   const [scelta, setScelta] = useState<DirezioneSync>(direzione || direzioneDaModo(syncMode));
+  const [busyOnly,setBusyOnly] = useState(savedPrivacy);
   const [importEvents, setImportEvents] = useState(importGoogleEvents);
 
   // La piattaforma può chiudere il ritorno Google → EiC: in quel caso restano
@@ -117,7 +112,17 @@ function ContenutoPreferenze({
             })}
           </div>
 
-          {importaDaGoogle && allowGoogleToImport && (
+          <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+            <Label htmlFor="private-google" className="cursor-pointer leading-snug">
+              <Lock className="mr-2 inline size-4" aria-hidden />Mostra solo «Occupato»
+              <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                Gli eventi Google bloccano l’orario senza mostrare titolo, luogo o note.
+                Gli appuntamenti importati da Google vengono nascosti. Se disattivi la protezione tornano visibili.
+              </span>
+            </Label>
+            <Switch id="private-google" checked={busyOnly} onCheckedChange={v=>{setBusyOnly(v);if(v)setImportEvents(false)}} />
+          </div>
+          {importaDaGoogle && !busyOnly && allowGoogleToImport && (
             <div className="flex items-start justify-between gap-4 border-l-2 border-primary/20 pl-4">
               <Label htmlFor="import-events" className="cursor-pointer text-sm leading-snug">
                 {t("Importa tutti gli eventi di Google come appuntamenti")}
@@ -132,7 +137,7 @@ function ContenutoPreferenze({
           {/* Vale in ogni direzione: gli impegni personali entrano comunque come fasce occupate, col loro titolo. */}
           <p className="flex items-start gap-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
             <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}
+            {busyOnly ? "Gli impegni occupati non mostrano il titolo. Gli appuntamenti CRM restano visibili." : t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}
           </p>
         </div>
 
@@ -143,9 +148,10 @@ function ContenutoPreferenze({
           <Button
             onClick={() =>
               onSave({
+                ...(busyOnly !== savedPrivacy ? {event_privacy: busyOnly ? "busy_only" as const : "full" as const} : {}),
                 sync_mode: modoDaDirezione(scelta),
                 sync_direction: scelta,
-                import_google_events_to_crm: importaDaGoogle ? importEvents : false,
+                import_google_events_to_crm: importaDaGoogle && !busyOnly ? importEvents : false,
               })
             }
             disabled={isSaving}

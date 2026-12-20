@@ -1,3 +1,6 @@
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {qualityAudit,checkBrief} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 // generate-shutter-render — Edge Function EiC
 // Render Persiane AI — Provider unificato OpenRouter + fallback
@@ -584,7 +587,9 @@ Deno.serve(async (req) => {
       console.warn(JSON.stringify({ lvl: "warn", fn: "generate-shutter-render", session_id, msg: "shared_references_threw", error: String((refErr as Error)?.message ?? refErr) }));
     }
 
-    let providerResult: Awaited<ReturnType<typeof generateCandidate>>;
+    const regionRules=regionPrompt(config || session.config);
+      if(regionRules) combinedPrompt+="\n\n"+regionRules;
+      let providerResult: Awaited<ReturnType<typeof generateCandidate>>;
     try {
       providerResult = await generateCandidate(combinedPrompt, true);
     } catch (primoErr) {
@@ -598,6 +603,7 @@ Deno.serve(async (req) => {
       providerResult = await generateCandidate(combinedPrompt, false);
     }
 
+    let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
     // ── QA VISION persiane (audit 16/07) ─────────────────────────────────
     // Difetti tipici: persiane su finestre che non ne avevano (o mancanti
     // su finestre che dovevano averle), numero ante sbagliato, facciata
@@ -618,17 +624,20 @@ Deno.serve(async (req) => {
         "- selected_finish_omitted: a clearly targeted shutter retains its old colour/material while the other target shutters receive the new selection.",
         "- opening_shape_changed: a window sill is removed or lowered, a window becomes a door, or an opening changes its dimensions.",
         ...QA_BLOCCO_RICOMPOSIZIONE,
-        "When in doubt, PASS. Shutter color/style CHANGES are expected — only count errors, non-target changes and geometry breaks fail.",
-      ].join("\n");
+        "Also fail clear selected_feature_mismatch. Accept authorised differences from the source only when consistent with the selected operation. Do not guess hidden details.",
+        checkBrief("shutter",promptResult.normalizedConfig.legacy_config),
+        regionRules,
+        ].join("\n");
 
       const sourceDataUrl = `data:${
         originalImage.mimeType || "image/jpeg"
       };base64,${originalImage.base64}`;
 
-      const qaResult = await callVisionQa({
+      const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
         sourceImageDataUrl: sourceDataUrl,
-        candidateImageDataUrl: providerResult.imageDataUrl,
+        candidateImageDataUrl: image,
         qaPrompt,
         metadata: {
           task_kind: "render_image_qa",
@@ -636,6 +645,8 @@ Deno.serve(async (req) => {
           session_id,
         },
       });
+        const qaResult = await inspectImage(providerResult.imageDataUrl);
+        deliveredAudit=qualityAudit(qaResult,1);
 
       const qaIssues = (qaResult.issues ?? []).map((raw) => {
         if (typeof raw === "string") return { category: "unspecified", detail: raw };
@@ -694,7 +705,9 @@ Regenerate applying the FULL brief. ABSOLUTE rules: shutters ONLY on the windows
             providerResult = primoTentativo;
           } else {
             providerResult = retryResult;
-            const correctedQa = await callVisionQa({ sourceImageDataUrl: sourceDataUrl, candidateImageDataUrl: providerResult.imageDataUrl, qaPrompt, timeoutMs: tempoQaRender(requestStartedAt), metadata: { task_kind: "render_image_qa", company_id: session.company_id, session_id } });
+            deliveredAudit=null;
+            const correctedQa = await callVisionQa({ requireExplicitPass:true, sourceImageDataUrl: sourceDataUrl, candidateImageDataUrl: providerResult.imageDataUrl, qaPrompt, timeoutMs: tempoQaRender(requestStartedAt), metadata: { task_kind: "render_image_qa", company_id: session.company_id, session_id } });
+            deliveredAudit=qualityAudit(correctedQa,2);
             shutterMismatch = !correctedQa.checked || (!correctedQa.pass && correctedQa.issues.some((i) => typeof i === "object" && criticalShutterIssue(i)));
           }
         } catch (retryErr) {
@@ -785,7 +798,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: shutters ONLY on the windows
       .from("render_persiane_sessions")
       .update({
         status: "completed",
-        config: promptResult.normalizedConfig,
+        config: {...promptResult.normalizedConfig,render_evidence:renderEvidence(requestStartedAt,sharedReferences), qa_audit:deliveredAudit},
         result_urls: [resultUrl],
         prompt_used: combinedPrompt.substring(0, 10000),
         prompt_version: promptResult.promptVersion,

@@ -1,4 +1,8 @@
-import { useState } from "react";
+import { useEntityCustomFields } from "@/hooks/useEntityCustomFields";
+import { compatibili, regole, valoriCompilati, verifica, vuoto, type Campo } from "@/lib/custom-fields/anagrafica";
+import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
+import { refreshCrmContacts } from "@/lib/refreshCrmContacts";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,10 +18,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { riempiCampi } from "@/lib/indirizzi/ricercaIndirizzi";
-import { Loader2, UserCheck, AlertTriangle, Copy, Check } from "lucide-react";
+import { Loader2, UserCheck, AlertTriangle } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface ConvertToCustomerDialogProps {
+  campi?: Campo[]; valori?: Record<string,string>; pronti?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contact: {
@@ -48,7 +53,7 @@ interface ConvertToCustomerDialogProps {
 type Step = "form" | "loading" | "success";
 
 export function ConvertToCustomerDialog({
-  open,
+  open, campi = [], valori = {}, pronti = true,
   onOpenChange,
   contact,
   companyId,
@@ -78,40 +83,57 @@ export function ConvertToCustomerDialog({
   const [city, setCity] = useState(contact.city || "");
   const [postalCode, setPostalCode] = useState(contact.postal_code || "");
   const [provinceState, setProvinceState] = useState(contact.province || "");
-  const [country] = useState(contact.country || "Italia");
+  const [country, setCountry] = useState(contact.country || "Italia");
   const [siteAddress] = useState(contact.site_address || "");
   const [siteCity] = useState(contact.site_city || "");
   const [sitePostalCode] = useState(contact.site_postal_code || "");
   const [siteProvinceState] = useState(contact.site_province || "");
 
-  // is_business inferito: se il contatto ha vat_number o company_name → azienda
-  const inferIsBusiness = !!(contact.vat_number || contact.company_name);
-
-  // fiscal_code o vat_number, il primo disponibile
-  const [fiscalCode, setFiscalCode] = useState(
-    contact.fiscal_code || contact.vat_number || "",
-  );
-
+  const [azienda, setAzienda] = useState(contact.company_name || "");
+  const [fiscalCode, setFiscalCode] = useState(contact.fiscal_code || "");
+  const [iva, setIva] = useState(contact.vat_number || "");
+  const societa = !!azienda.trim();
+  const [bozza, setBozza] = useState<Record<string, unknown>>({});
+  const profilo = useEntityCustomFields("customer", open, "conversione");
+  const destinazioni = (profilo.data ?? []).filter(c => regole(c).ambito !== "committente" && c.field_type !== "file")
+    .map(c => ({...c, is_required: c.is_required || !!regole(c).conversione}));
+  const mancanti = campi.filter(c => (c.is_required || regole(c).conversione) && vuoto(valori[c.id]));
+  const copie = campi.filter(c => regole(c).destinazione && !vuoto(valori[c.id]));
+  const anteprima: Record<string, unknown> = {};
+  const origine = new Map<string,string>();
+  let conflitto = "";
+  for (const c of copie) {
+    const d = destinazioni.find(x => x.id === regole(c).destinazione);
+    if (!d || !compatibili(c, d) || origine.has(d.id)) {
+      conflitto = "Controlla la destinazione del campo " + c.name + " nelle impostazioni.";
+      break;
+    }
+    origine.set(d.id, c.name);
+    anteprima[d.id] = valori[c.id];
+  }
+  const dati = {...anteprima, ...bozza};
+  const lock = useRef(false);
   // company_name nelle note come riferimento (oltre che salvato in business_name)
   const [notes, setNotes] = useState(
     contact.company_name ? `Azienda: ${contact.company_name}` : "",
   );
 
   const [step, setStep] = useState<Step>("form");
-  const [generatedPassword, setGeneratedPassword] = useState("");
+  const [esito, setEsito] = useState("");
   const [createdCustomerId, setCreatedCustomerId] = useState("");
-  const [copied, setCopied] = useState(false);
-
   const handleConvert = async () => {
-    if (!email.trim()) {
-      toast.error(t("Email obbligatoria per creare l'account cliente"));
+    if (lock.current || !pronti || profilo.isError || profilo.isLoading || conflitto || mancanti.length) return;
+    if ((portaleAttivo || email.trim()) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.error(t("Inserisci un indirizzo email valido"));
       return;
     }
-    if (!firstName.trim() || !lastName.trim()) {
-      toast.error(t("Nome e cognome sono obbligatori"));
+    if (!societa && (!firstName.trim() || !lastName.trim())) {
+      toast.error(t("Indica nome e cognome oppure la ragione sociale"));
       return;
     }
-
+    const problema = verifica(destinazioni, dati);
+    if (problema) { toast.error(problema); return; }
+    lock.current = true;
     setStep("loading");
 
     try {
@@ -125,13 +147,15 @@ export function ConvertToCustomerDialog({
             email: email.trim().toLowerCase(),
             phone: phone.trim() || null,
             address: address.trim() || null,
+            campi_profilo: valoriCompilati(destinazioni, dati),
+            vat_number: iva.trim() || null,
             fiscal_code: fiscalCode.trim() || null,
             notes: notes.trim() || null,
             company_id: companyId,
             // 2026-05-27: pass-through campi estesi → cliente nasce
             // con dati completi (no ridigitazione city/provincia/CAP/cantiere)
-            is_business: inferIsBusiness,
-            business_name: contact.company_name || null,
+            is_business: societa || !!iva.trim(),
+            business_name: azienda.trim() || null,
             city: city || null,
             postal_code: postalCode || null,
             province: provinceState || null,
@@ -144,30 +168,24 @@ export function ConvertToCustomerDialog({
         },
       );
 
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      // Invalida cache
-      queryClient.invalidateQueries({ queryKey: ["marketing_contact", contact.id] });
+      if (error) {
+        const risposta = await error.context?.json?.().catch((): null => null);
+        throw new Error(risposta?.error || error.message);
+      }
+      if (!data?.customer_id || data.contact_updated !== true) throw new Error(data?.error || "Collegamento non confermato. Riprova.");
+      void refreshCrmContacts(queryClient, companyId, contact.id);
       queryClient.invalidateQueries({ queryKey: queryKeys.customersList.all });
-
-      setGeneratedPassword(data.password ?? "");
+      setEsito(data.already_linked ? t("Il cliente era già collegato. Nessun nuovo invito.") :
+        !data.portal_account_created ? t("Cliente salvato in anagrafica senza accesso al portale.") :
+        data.welcome_email_sent ? t("Invito al portale inviato.") : t("Accesso creato. Invio dell’invito non confermato."));
       setCreatedCustomerId(data.customer_id);
       setStep("success");
       onSuccess(data.customer_id);
     } catch (err: unknown) {
+      lock.current = false;
       setStep("form");
       const message = err instanceof Error ? err.message : "Errore durante la conversione";
       toast.error(message);
-    }
-  };
-
-  const handleCopyPassword = async () => {
-    if (generatedPassword) {
-      await navigator.clipboard.writeText(generatedPassword);
-      setCopied(true);
-      toast.success(t("Password copiata negli appunti"));
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -177,45 +195,17 @@ export function ConvertToCustomerDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={v => { if (step !== "loading") onOpenChange(v); }}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         {step === "success" ? (
           <>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <UserCheck className="h-5 w-5 text-emerald-600" />
-                {generatedPassword ? t("Account cliente creato!") : t("Cliente creato")}
+                {t("Cliente collegato")}
               </DialogTitle>
-              <DialogDescription>
-                {generatedPassword
-                  ? t("Comunica al cliente la password per accedere al portale.")
-                  : t("Salvato in anagrafica. Il portale clienti non è attivo: il cliente non ha un accesso e non riceve email.")}
-              </DialogDescription>
+              <DialogDescription>{esito}</DialogDescription>
             </DialogHeader>
-
-            {generatedPassword ? (
-            <div className="space-y-4 py-2">
-              <div className="space-y-1">
-                <Label>Email</Label>
-                <Input value={email} readOnly className="bg-muted" />
-              </div>
-              <div className="space-y-1">
-                <Label>{t("Password generata")}</Label>
-                <div className="flex gap-2">
-                  <Input value={generatedPassword} readOnly className="bg-muted font-mono" />
-                  <Button variant="outline" size="icon" onClick={handleCopyPassword}>
-                    {copied
-                      ? <Check className="h-4 w-4 text-emerald-600" />
-                      : <Copy className="h-4 w-4" />}
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("Conserva questa password — non sarà più visibile.")}
-                </p>
-              </div>
-            </div>
-            ) : null}
-
             <DialogFooter>
               <Button onClick={handleGoToCustomer}>
                 <UserCheck className="h-4 w-4 mr-2" />
@@ -231,7 +221,7 @@ export function ConvertToCustomerDialog({
                 {t("Converti in Cliente")}
               </DialogTitle>
               <DialogDescription>
-                {t("Verifica i dati pre-compilati e clicca \"Crea account cliente\".")}
+                {t("Verifica i dati prima di confermare.")}
                 {portaleAttivo
                   ? ` ${t("Il cliente riceverà un'email per scegliere la password del portale.")}`
                   : ` ${t("Il portale clienti non è attivo: il cliente viene salvato solo in anagrafica, senza accesso e senza email.")}`}
@@ -239,7 +229,7 @@ export function ConvertToCustomerDialog({
             </DialogHeader>
 
             {/* Alert se email mancante */}
-            {!contact.email && (
+            {portaleAttivo && !contact.email && (
               <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200">
                 <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
                 <p className="text-sm text-amber-700">
@@ -249,9 +239,11 @@ export function ConvertToCustomerDialog({
             )}
 
             <div className="space-y-3">
+              <Label htmlFor="cc-azienda">Ragione sociale</Label>
+              <Input id="cc-azienda" value={azienda} onChange={e => setAzienda(e.target.value)} />
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="cc-fn">{t("Nome *")}</Label>
+                  <Label htmlFor="cc-fn">{t(societa ? "Nome referente" : "Nome *")}</Label>
                   <Input
                     id="cc-fn"
                     value={firstName}
@@ -259,7 +251,7 @@ export function ConvertToCustomerDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="cc-ln">{t("Cognome *")}</Label>
+                  <Label htmlFor="cc-ln">{t(societa ? "Cognome referente" : "Cognome *")}</Label>
                   <Input
                     id="cc-ln"
                     value={lastName}
@@ -269,8 +261,8 @@ export function ConvertToCustomerDialog({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="cc-email">
-                  {t("Email *")}{" "}
-                  {!contact.email && (
+                  {t(portaleAttivo ? "Email *" : "Email")}{" "}
+                  {portaleAttivo && !contact.email && (
                     <span className="text-amber-600">{t("(obbligatoria)")}</span>
                   )}
                 </Label>
@@ -301,7 +293,7 @@ export function ConvertToCustomerDialog({
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="cc-cf">{t("CF / P.IVA")}</Label>
+                <Label htmlFor="cc-cf">{t("Codice fiscale")}</Label>
                 <Input
                   id="cc-cf"
                   value={fiscalCode}
@@ -310,6 +302,10 @@ export function ConvertToCustomerDialog({
                 />
               </div>
               <div className="space-y-1">
+                <Label htmlFor="cc-iva">Partita IVA</Label>
+                <Input id="cc-iva" value={iva} onChange={e => setIva(e.target.value)} />
+                <Label htmlFor="cc-paese">Paese</Label>
+                <Input id="cc-paese" value={country} onChange={e => setCountry(e.target.value)} />
                 <Label htmlFor="cc-notes">{t("Note")}</Label>
                 <Textarea
                   id="cc-notes"
@@ -318,21 +314,29 @@ export function ConvertToCustomerDialog({
                   rows={2}
                 />
               </div>
+              {profilo.isError && <p role="alert">Campi cliente non disponibili <Button onClick={() => void profilo.refetch()}>Riprova</Button></p>}
+              {conflitto && <p role="alert">{conflitto}</p>}
+              {!!mancanti.length && <p role="alert">Completa prima nel contatto {mancanti.map(c => c.name).join(", ")}</p>}
+              {!!destinazioni.length && <h4 className="font-semibold">Campi del nuovo cliente</h4>}
+              {destinazioni.map(c => <CustomFieldInput key={c.id} fieldId={"nuovo-" + c.id} type={c.field_type}
+                options={c.options} label={c.name} value={dati[c.id]} required={c.is_required}
+                helpText={[origine.has(c.id) && "Copia dal CRM · " + origine.get(c.id), c.help_text].filter(Boolean).join(" · ")}
+                onChange={v => setBozza(prev => ({...prev,[c.id]:v}))} />)}
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button variant="outline" disabled={step === "loading"} onClick={() => onOpenChange(false)}>
                 {t("Annulla")}
               </Button>
               <Button
                 className="bg-emerald-600 hover:bg-emerald-700"
                 onClick={handleConvert}
-                disabled={step === "loading"}
+                disabled={!pronti || !!mancanti.length || !!conflitto || profilo.isLoading || profilo.isError || step === "loading"}
               >
                 {step === "loading" && (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 )}
-                {t("Crea account cliente")}
+                {t("Crea cliente")}
               </Button>
             </DialogFooter>
           </>

@@ -1,0 +1,19 @@
+.bank-consent-shade{position:fixed;inset:0;background:#0d203985;z-index:110}
+.bank-consent-screen{box-sizing:border-box;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:111;width:min(580px,94vw);max-height:92dvh;overflow:auto;background:white;color:#33465e;padding:clamp(18px,4vw,28px);border-radius:18px;box-shadow:0 12px 50px #102e5030;font:15px/1.48 system-ui,sans-serif}
+.bank-consent-screen header,.bank-consent-screen footer,.bank-consent-screen button,.bank-consent-screen a{display:flex;align-items:center;gap:8px}
+.bank-consent-screen header{color:#163557;font-weight:700}
+.bank-consent-screen header span{margin-left:auto;font-size:10px;letter-spacing:1px;color:#657991}
+.bank-consent-screen h2{color:#132e51;font-size:22px;line-height:1.2;font-weight:700;margin:22px 0 14px;overflow-wrap:anywhere}
+.bank-consent-screen p{margin:12px 0}
+.bank-consent-screen a{font-size:14px;color:#135ac9;text-decoration:underline}
+.bank-consent-security{display:flex;gap:10px;background:#eff8f5;color:#165746;border-radius:12px;padding:13px;font-size:14px;margin:17px 0}
+.bank-consent-security svg{flex-shrink:0}
+.bank-consent-screen footer{margin-top:22px;justify-content:flex-end}
+.bank-consent-screen button{background:white;border:1px solid #d5deeb;color:#213856;border-radius:9px;font:600 14px system-ui;min-height:44px;padding:0 16px;cursor:pointer}
+.bank-consent-screen button:last-child{background:#145ed2;color:white;border-color:#145ed2}
+.bank-consent-screen button:disabled{opacity:.6;cursor:wait}
+
+.bank-consent-steps{counter-reset:step;list-style:none;padding:0;margin:16px 0;display:grid;gap:12px}
+.bank-consent-steps li{position:relative;padding-inline-start:36px;font-size:14px}
+.bank-consent-steps li::before{counter-increment:step;content:counter(step);position:absolute;inset-inline-start:0;top:0;display:grid;place-items:center;width:26px;height:26px;background:#eaf2ff;color:#154b9d;border-radius:50%;font-weight:700}
+.bank-consent-steps strong{display:block;color:#163557;font-size:15px}

@@ -76,7 +76,7 @@ export function VendorOperationalDiagnosis({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 md:grid-cols-4">
-            <LoadingTile label={t("Opportunità senza prossimo step")} />
+            <LoadingTile label={t("Opportunità senza prossimo step o ferme")} />
             <LoadingTile label={t("Copertura pipeline")} />
             <LoadingTile label={t("Appuntamenti senza esito")} />
             <LoadingTile label={t("Controllo integrazione CRM")} />
@@ -109,7 +109,7 @@ export function VendorOperationalDiagnosis({
     { label: t("Appuntamenti senza contatto"), value: integration.appointmentsWithoutContact },
   ] : [];
   const integrationDetail = diagnosis.integrationIssues > 0
-    ? t("Record da assegnare o collegare")
+    ? t("Anomalie di assegnazione o collegamento")
     : t("Assegnazioni e collegamenti principali OK");
 
   return (
@@ -137,9 +137,9 @@ export function VendorOperationalDiagnosis({
         <div className="grid gap-3 md:grid-cols-4 max-sm:grid-cols-2 max-sm:gap-2">
           <DiagnosisTile
             icon={Route}
-            label={t("Opportunità senza prossimo step")}
+            label={t("Opportunità senza prossimo step o ferme")}
             value={String(integration?.staleOpenOpportunities ?? 0)}
-            detail={t("{n} opportunità aperte totali", { n: diagnosis.openOpportunities })}
+            detail={t("Azioni scadute, senza data o trattative ferme da oltre 14 giorni. Ogni opportunità conta una volta.")}
             severity={(integration?.staleOpenOpportunities ?? 0) > 0 ? "warning" : "good"}
           />
           <DiagnosisTile

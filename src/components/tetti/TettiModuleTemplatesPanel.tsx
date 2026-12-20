@@ -61,7 +61,7 @@ function TettiModulesWorkspace({ companyId, base }: { companyId: string; base: T
   };
   const notice = <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-950">
     <Monitor className="mt-0.5 h-4 w-4 shrink-0" />
-    <p><strong>{t("Modelli dell'azienda.")}</strong> {t("Si salvano online e li vedono tutti i colleghi. Quando si crea un preventivo Tetti con uno di questi interventi, il PDF usa il modello personalizzato. Il template aziendale resta invariato.")}</p>
+    <p><strong>{t("Modelli dell'azienda.")}</strong> {import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === "1" ? t("Copia di prova. Salva modello aggiorna solo i tuoi preventivi locali. Per condividere testi e grafica usa Modifica pagine → Versioni.") : t("Si salvano online e li vedono tutti i colleghi. Quando si crea un preventivo Tetti con uno di questi interventi, il PDF usa il modello personalizzato. Il template aziendale resta invariato.")}</p>
   </div>;
   if (selected) return <div className="space-y-4">
     <Button variant="outline" size="sm" onClick={() => open(null)}><ArrowLeft className="mr-2 h-4 w-4" />{t("Tutti i moduli Tetti")}</Button>

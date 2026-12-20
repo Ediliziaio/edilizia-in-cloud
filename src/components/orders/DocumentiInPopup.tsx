@@ -9,7 +9,7 @@ import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
-import { ContestoDocumentoPopup, chiudeIlPopup, documentoDaPercorso, type DocumentoPopup } from "@/lib/orders/documentoPopup";
+import { ContestoDocumentoPopup, chiudeIlPopup, documentoDaPercorso, useContestoDocumentoPopup, type DocumentoPopup } from "@/lib/orders/documentoPopup";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const DDTRicezioneDetail = lazy(() => import("@/pages/azienda/DDTRicezioneDetail"));
@@ -21,7 +21,11 @@ const DettaglioFatturaImportata = lazy(() => import("@/pages/azienda/fatturazion
 
 const TITOLI: Record<DocumentoPopup["tipo"], string> = { ddt: "Bolla", oda: "Ordine d’acquisto", rdo: "Richiesta d’offerta", documento: "Documento", importata: "Fattura importata" };
 
-export function DocumentiInPopup({ orderId, children, conScadenze = false }: { orderId: string; children: ReactNode; conScadenze?: boolean }) {
+/**
+ * Senza `orderId` vale fuori dalla commessa (fatture ricevute, scadenzario, mezzi): il documento si apre
+ * sopra il pop-up da cui si è partiti, invece di cambiare pagina e chiudere tutto (18/12/2026).
+ */
+export function DocumentiInPopup({ orderId, children, conScadenze = false }: { orderId?: string; children: ReactNode; conScadenze?: boolean }) {
   const t = useT();
   const aspetto = useAspettoOperativo();
   const queryClient = useQueryClient();
@@ -45,7 +49,7 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
   }, []);
   const vaiDentro = useCallback((percorso: string) => {
     if (vaiFuori(percorso)) return true;
-    if (chiudeIlPopup(percorso, orderId)) { chiudi(); return true; }
+    if (orderId && chiudeIlPopup(percorso, orderId)) { chiudi(); return true; }
     setDocumento(null);
     return false;
   }, [vaiFuori, chiudi, orderId]);
@@ -59,7 +63,8 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
   const dentro = useMemo(() => ({ vai: vaiDentro, dentroIlPopup: true, idDocumento: documento?.id, parametriDocumento: documento?.ricerca }), [vaiDentro, documento?.id, documento?.ricerca]);
   return (
     <ContestoDocumentoPopup value={fuori}>
-      <div onClickCapture={intercetta(vaiFuori)}>{children}</div>
+      {/* Fuori dalla commessa avvolge solo pop-up: il div non deve pesare nell'impaginazione. */}
+      <div className={orderId ? undefined : "contents"} onClickCapture={intercetta(vaiFuori)}>{children}</div>
       {editorId && <EditorFatturaCommessa id={editorId} titolo="Modifica fattura" onChiudi={() => {
         const id = editorId; setEditorId(null); chiudi();
         setDocumento({ tipo: "documento", id, percorso: `/azienda/documenti/${id}/dettaglio` });
@@ -72,7 +77,7 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
             {/* La barra resta ferma: la X non finisce più sopra i bottoni del documento. */}
             <div className="commessa-document-bar flex shrink-0 items-center gap-3 border-b px-4 py-2.5 pr-12">
               <DialogTitle className="text-sm font-semibold">{t(TITOLI[documento.tipo])}</DialogTitle>
-              <DialogDescription className="sr-only">{t(conScadenze ? "Si apre senza lasciare lo scadenzario." : "Si apre senza lasciare la commessa.")}</DialogDescription>
+              <DialogDescription className="sr-only">{t(conScadenze ? "Si apre senza lasciare lo scadenzario." : orderId ? "Si apre senza lasciare la commessa." : "Si apre senza lasciare la pagina.")}</DialogDescription>
               <a href={percorsoDocumentoGenerale(documento.percorso + (documento.ricerca ?? ""), aspetto?.generaleId)} data-pagina-intera target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:underline">
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Apri in una scheda")}</span>
               </a>
@@ -96,4 +101,13 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
       )}
     </ContestoDocumentoPopup>
   );
+}
+
+/**
+ * Per i pop-up che si aprono da più pagine (es. il riepilogo della fattura ricevuta): dentro la commessa
+ * c'è già chi apre i documenti; altrove ci pensa questo, così un clic su «ODA-…» non chiude il pop-up.
+ */
+export function DocumentiInPopupSeServe({ children }: { children: ReactNode }) {
+  if (useContestoDocumentoPopup()) return <>{children}</>;
+  return <DocumentiInPopup>{children}</DocumentiInPopup>;
 }

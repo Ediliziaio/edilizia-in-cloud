@@ -9,6 +9,10 @@ import { DossierPDF } from "@/components/orders/generali/rendiconto/DossierPDF";
 import { MODELLI_DOSSIER, componiDossier, type DatiDossier } from "@/lib/orders/generali/rendiconto";
 import { inputAppalto, inputSviluppo, riepilogoSviluppo } from "@/test/fixtures/generaleRendiconto";
 
+import { dossier0033 } from "@/test/fixtures/generaleRendiconto";
+import { creaExcelDossier } from "@/lib/orders/generali/rendicontoExcel";
+import ExcelJS from "exceljs";
+
 vi.setConfig({ testTimeout: 120_000 });
 
 async function leggi(d: DatiDossier) {
@@ -83,4 +87,20 @@ describe("PDF del dossier", () => {
     }
     expect(testo).toContain("30/01/2028");
   });
+});
+
+
+it.each(["banca","soci","completo","personalizzato"] as const)("DEMO2-0033 · %s · verifica centesimi PDF e XLSX", async modello => {
+  const sezioni = MODELLI_DOSSIER[modello === "personalizzato" ? "completo" : modello].sezioni
+    .filter(s => ["sintesi","avanzamento","piano","cassa","contratto"].includes(s));
+  const d = componiDossier({...dossier0033(), modello, sezioni});
+  const {testo} = await leggi(d);
+  for (const t of ["demo2-0033","919,09","4,60","914,49","48.500","57.000"]) expect(testo.includes(t),t).toBe(true);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await creaExcelDossier(d));
+  const sal = wb.getWorksheet("SAL")!;
+  const valori:number[] = [];
+  sal.eachRow(row => { if(row.getCell(1).value === 1) for (const i of [4,5,6,7,8]) valori.push(Number(row.getCell(i).value)); });
+  expect(valori).toEqual([919.09,919.09,4.6,0,914.49]);
+  expect(wb.getWorksheet("Piano economico")).toBeDefined();
 });

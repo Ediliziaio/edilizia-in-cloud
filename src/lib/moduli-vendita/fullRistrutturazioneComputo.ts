@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 
 export const ristrutturazioneComputoContent: TetEditorialContent = {
-  title: "Ogni lavorazione.\nUn prezzo leggibile.",
+  title: "Lavorazioni e costi\nda computo",
   subtitle: "La proposta organizzata per capitoli, con descrizioni, quantità, prezzi ed esclusioni da confermare insieme.",
   eyebrow: "INTERVENTO A COMPUTO",
   cover: "/pdf-stock/ristrutturazione/cantiere-ordinato.jpg",
@@ -54,7 +54,7 @@ export const ristrutturazioneComputoContent: TetEditorialContent = {
     ["Progettazione, pratiche e documenti sono inclusi?", "Soltanto quelli espressamente elencati con ambito e responsabilità. Il preventivo economico non sostituisce gli elaborati, le verifiche o gli incarichi necessari al singolo intervento."],
   ],
   blocks: {
-    comeFunziona: { title: "Dal rilievo alla proposta. *Voce per voce*.", intro: "Ogni capitolo raccoglie lavorazioni riconoscibili. I riferimenti servono a collegare descrizioni e quantità alle opere richieste, senza trasformare l'esempio in un progetto.", photo: "/pdf-stock/pavimenti/materiali.jpg", items: [
+    comeFunziona: { title: "Dal rilievo alla proposta. *Voce per voce*.", intro: "Per confrontare il preventivo con il computo di partenza, segui la stessa voce nei due documenti. Una differenza di importo può dipendere dalla quantità, dal prezzo unitario o da entrambi.", photo: "/pdf-stock/pavimenti/materiali.jpg", items: [
       ["Descrizione", "Prestazione, zona interessata, materiali e limiti dell'opera."],
       ["Quantità", "Unità di misura e riferimento utilizzato per la valutazione."],
       ["Prezzo", "Valore unitario o a corpo e importo della voce."],

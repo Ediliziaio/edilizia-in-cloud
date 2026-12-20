@@ -1,10 +1,11 @@
+import { strutturaStorica } from "@/lib/controlloGestione/strutturaStorica";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useQuery } from "@tanstack/react-query";
-import { parametriDaRighe } from "@/lib/costoPersonale";
+import { costoMensileVero, parametriDaRighe } from "@/lib/costoPersonale";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  calculateCompanyStructureSnapshot,
+  calculateCompanyStructureSnapshot, spesaFissaMensile,
   isOperationalEmployee,
   isOrderActiveForStructure,
   type CompanyStructureSnapshot,
@@ -18,6 +19,7 @@ import {
 export interface CompanyStructureResult extends CompanyStructureSnapshot {
   today: string;
   activeOrderIds: string[];
+  storico: ReturnType<typeof strutturaStorica>;
   /** Le fasi che chiudono il cantiere: serve anche alla singola commessa. */
   statiChiusi: ReadonlySet<string>;
 }
@@ -31,26 +33,25 @@ export function useCompanyStructure(enabled = true) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
 
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   return useQuery({
-    queryKey: ["economics", "company-structure", companyId],
+    queryKey: ["economics", "company-structure", companyId, today],
     enabled: enabled && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<CompanyStructureResult> => {
       const [costsRes, employeesRes, ordersRes, parametriRes, statiRes] = await Promise.all([
         leggiTutteLeRighe((da, a) => supabase
           .from("company_costs")
-          .select("amount, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", { count: "exact" })
+          .select("amount, documento_data, due_date, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", { count: "exact" })
           .eq("company_id", companyId!)
           // Anche i variabili senza commessa: non entrano nella quota mensile, ma
           // vanno contati fra quelli «da attribuire», o spariscono dal conto economico.
           .is("order_id", null)
           .is("annullato_il", null)
-          // Un costo fisso già finito non pesa più sulla struttura (stesso filtro di useMarginData).
-          .or(`recurrence_end_date.is.null,recurrence_end_date.gte.${new Date().toLocaleDateString("en-CA")}`)
           .order("id").range(da, a)),
         leggiTutteLeRighe((da, a) => supabase
           .from("employees")
-          .select("id, gross_salary, inps_rate, role_type, area, qualifica, profilo_costo", { count: "exact" })
+          .select("id, data_assunzione, data_inizio_lavoro, gross_salary, inps_rate, role_type, area, qualifica, profilo_costo", { count: "exact" })
           .eq("company_id", companyId!)
           .eq("is_active", true)
           .order("id").range(da, a)),
@@ -98,19 +99,27 @@ export function useCompanyStructure(enabled = true) {
 
       const statiChiusi = statiCheChiudono((statiRes.data ?? []) as StatoCommessa[]);
 
-      const today = new Date().toLocaleDateString("en-CA");
+      const parametri = parametriDaRighe(parametriRes.data);
+      const operativi = new Set(operationalRes.map(r => r.employee_id));
+      const ufficio = employeesRes.filter(e => !isOperationalEmployee(e, operativi.has(e.id)));
+      const spese = [
+        ...costsRes.map(c => ({ importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
+        ...ufficio.map(e => ({ importo: costoMensileVero(e, parametri), dal: e.data_inizio_lavoro ?? e.data_assunzione })),
+      ];
+      const storico = strutturaStorica(ordersRes, spese, today, statiChiusi);
       const snapshot = calculateCompanyStructureSnapshot({
-        fixedCosts: costsRes as StructureFixedCost[],
+        fixedCosts: costsRes.filter(c => (!c.recurrence_end_date || c.recurrence_end_date >= today)
+          && (c.cost_type !== "fixed" || (c.documento_data ?? c.due_date ?? today) <= today)) as StructureFixedCost[],
         employees: employeesRes as StructureEmployee[],
         operationalEmployeeIds: operationalRes.map((row) => row.employee_id),
         orders: ordersRes as StructureOrder[],
         statiChiusi,
         today,
-        parametri: parametriDaRighe(parametriRes.data),
+        parametri,
       });
 
       const activeOrderIds=ordersRes.filter(o=>isOrderActiveForStructure(o,today,statiChiusi)).map(o=>o.id);
-      return { ...snapshot, today, statiChiusi, activeOrderIds };
+      return { ...snapshot, storico, today, statiChiusi, activeOrderIds };
     },
   });
 }

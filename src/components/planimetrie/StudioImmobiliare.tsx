@@ -512,7 +512,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
       {/* Cambia con la variante: frazionare o spostare un tramezzo aggiorna i materiali. */}
       {puoLeggerePrezzi && studio && <PrevisioneLavori key={variante} righe={previsionePrezzi[0]}
         fonte={orderId && variante ? { companyId, orderId, planimetriaId, versione, varianteId:variante, varianteNome:titolo } : null} />}
-      <FabbisognoMateriali documento={documento} ambito={`progetto:${variante}`} titolo={`Materiali da comprare · ${varianti.find(v=>v.propostaId===variante)?.nome ?? "variante"}`} />
+      <FabbisognoMateriali key={variante} documento={documento} ambito={`progetto:${variante}`} titolo={`Materiali da comprare · ${varianti.find(v=>v.propostaId===variante)?.nome ?? "variante"}`} />
       <AccessiProposta accessi={accessi}/>
       {puoSimulare && !!studio.unita.length && !studio.sovrapposti.length && !localiDaRivedere.length && <div className="flex flex-wrap items-center gap-2">
         <p className="mr-1 text-sm font-medium">{t("Business plan")}</p>

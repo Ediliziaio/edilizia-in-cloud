@@ -1,3 +1,4 @@
+import { leggiAppunti } from "@/lib/programmazione/letturaAppunti";
 import type {
   Giornata,
   CommessaGiorno,
@@ -265,4 +266,73 @@ it("evita suggerimenti con trasferimento irrealistico e blocca il mezzo in offic
  expect(proponiRiempimento(input)).toHaveLength(1);
  expect(proponiRiempimento({...input,verificaTrasferimenti:true})).toHaveLength(0);
  expect(controlliPubblicazione(giornata,[],new Map(),new Map([["m",{...c.mezzi[0],stato:"in_officina"}]]),input.puntoDi,{}).some(x=>x.blocco&&x.testo.includes("officina"))).toBe(true);
+});
+
+it("anteprima locale distingue orari consecutivi, sovrapposizioni e mezzi", () => {
+  const nota="Milano 08:00–12:00 Mario con Iveco Daily\nMonza 11:00–14:00 Mario con Iveco Daily";
+  const lettura=leggiAppunti(nota,c,g);
+  expect(lettura.righe).toHaveLength(2);
+  expect(lettura.avvisi.join()).toContain("Mario Neri, Iveco Daily · Sovrapposizione");
+  expect(lettura.evidenze.map(e=>nota.slice(e.da,e.a))).toEqual(["Milano","08:00","12:00","Mario","Iveco Daily","Monza","11:00","14:00","Mario","Iveco Daily"]);
+  expect(leggiAppunti(nota.replace("11:00","12:00"),c,g).avvisi).toHaveLength(0);
+  expect(g.interventi).toEqual([]);
+});
+it("non include in automatico ore incomplete, omonimi o ferie", () => {
+  const nota="Ore 8 Milano Marco\nMario in ferie";
+  const righe=analizza(nota,c,g.giorno);
+  expect(righe[0]).toMatchObject({inizio:"08:00",fine:"",persone:[],includi:false});
+  expect(righe[1].includi).toBe(false);
+  expect(leggiAppunti(nota,c,g).avvisi.join()).toContain("Nessuna modifica alle presenze");
+});
+it("controlla gli impegni già salvati senza modificare la giornata", () => {
+  const giornata=prepara(g,analizza("Milano 08:00–11:00 Mario",c,g.giorno),c).giornata;
+  const prima=JSON.stringify(giornata);
+  expect(leggiAppunti("Monza 09:00–12:00 Mario",c,giornata).avvisi.join()).toContain("Sovrapposizione");
+  expect(leggiAppunti("Monza ore 9 Mario",c,giornata).avvisi.join()).toContain("Verifica gli orari");
+  expect(JSON.stringify(giornata)).toEqual(prima);
+});
+
+it("indica i minuti in comune e la posizione esatta della seconda fascia", () => {
+  const nota="Milano 08:00–12:00 Mario\n\nMonza 11:15 alle 14:30 Mario";
+  const l=leggiAppunti(nota,c,g);
+  expect(l.conflitti).toEqual([{riga:1,risorse:"Mario Neri",altro:"Milano",da:"11:15",a:"12:00"}]);
+  const fascia=l.righe[1].fascia!;
+  expect(nota.slice(fascia.da,fascia.a)).toBe("11:15 alle 14:30");
+  const corretta=nota.slice(0,fascia.da)+"12:00–14:30"+nota.slice(fascia.a);
+  expect(leggiAppunti(corretta,c,g).conflitti).toEqual([]);
+});
+it("individua le righe ripetute e non propone la modifica su fasce ambigue", () => {
+  const frase="Milano Mario 8:00-11:00";
+  const nota=frase+"\n\n"+frase;
+  const righe=leggiAppunti(nota,c,g).righe;
+  expect(righe[1].da).toBe(frase.length+2);
+  expect(leggiAppunti("Milano 08:00–12:00 e 14:00–17:00 Mario",c,g).righe[0].fascia).toBeUndefined();
+});
+
+it("riprende la squadra soltanto su richiesta e chiede conferma per le fasce indicative",()=>{
+ const r=analizza("Milano Mario e Marco Rossi dalle 8 alle 12. Nel pomeriggio passano a Monza",c,g.giorno);
+ expect(r[1]).toMatchObject({persone:["0","1"],inizio:"13:00",fine:"17:00",includi:false});
+ expect(analizza("Milano Marco. Poi passano a Monza",c,g.giorno)[1].persone).toEqual([]);
+ expect(analizza("Milano Mario mattina",c,g.giorno)[0]).toMatchObject({inizio:"08:00",fine:"12:00",includi:false});
+ expect(analizza("Milano 22:00-06:00 Mario",c,g.giorno)[0].includi).toBe(false);
+ expect(analizza("Milano Mario tranne Mario",c,g.giorno)[0].persone).toEqual([]);
+});
+
+it("separa magazzino e assenze dalle due tappe senza registrarle automaticamente",()=>{
+ const r=analizza("Milano Mario dalle 8 alle 12. Nel pomeriggio passano a Monza. Marco Rossi rimane in magazzino. Marco Bianchi è in ferie.",c,g.giorno);
+ expect(r).toHaveLength(4);
+ expect(r[1].persone).toEqual(["0"]);
+ expect(r[2]).toMatchObject({attivita:"Magazzino",cantiere:"libero",persone:["1"],includi:false});
+ expect(r[3].includi).toBe(false);
+});
+
+it("distingue gli omonimi esclusi dalla squadra e il mezzo escluso",()=>{
+ const catalogo:Catalogo={...c,squadre:[{id:"s",nome:"Blu",componenti:["0","1","2"],colore:null,responsabileId:null}]};
+ const r=analizza("Milano Blu tranne Marco Rossi senza Iveco Daily",catalogo,g.giorno)[0];
+ expect(r.persone.sort()).toEqual(["0","2"]);
+ expect(r.mezzi).toEqual([]);
+ expect(r.includi).toBe(false);
+});
+it.each([["dalle 22 alle 6:30","22:00","06:30"],["dalle 21.30 alle 5","21:30","05:00"]])("legge %s senza assegnare automaticamente", (frase,inizio,fine)=>{
+ expect(analizza("Milano Mario "+frase,c,g.giorno)[0]).toMatchObject({inizio,fine,includi:false});
 });

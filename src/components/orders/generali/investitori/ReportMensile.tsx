@@ -16,7 +16,9 @@ import { Input } from "@/components/ui/input";
 import { dataBreve, euro } from "../piano/formato";
 import { dayKey } from "@/lib/finance/forecastLedger";
 import { movimentoPrevisto } from "@/lib/orders/generali/movimentiFonti";
-import { dataFotografia } from "@/lib/orders/generali/reportMensilePeriodo";
+import { apriChatSilvio } from "@/components/silvio/SilvioAiuto";
+import { euroPreciso } from "../unita/aspetto";
+import { dataFotografia, marginiPeriodo } from "@/lib/orders/generali/reportMensilePeriodo";
 import { meseValido } from "@/lib/orders/rapportiniMese";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
@@ -137,8 +139,20 @@ export function ReportMensile({
     !mov.isLoading;
   const caricamento = fonti.isLoading || mov.isLoading || (corrente ? piano.isLoading : foto.isLoading);
   const errore = foto.isError || fonti.isError || mov.isError || (corrente && piano.isError);
+  const margini = pronto && f ? marginiPeriodo(f) : null;
+  const quota = margini?.percentuale == null ? "—" : margini.percentuale.toLocaleString("it-IT") + "%";
+  const sintesi = margini && f ? [
+    "Prepara una bozza interna del rendiconto mensile per gli investitori. Non inviare nulla.",
+    "Fonte: " + (corrente ? "piano approvato corrente" : "fotografia economica del periodo") +
+      " v" + (f.versioneNumero ?? "da verificare") + ", periodo " + mese + ", movimenti al " + data + ".",
+    "Ricavi previsti " + euroPreciso(f.ricaviPrevisti) + ", costi previsti " + euroPreciso(f.costiPrevisti) + ".",
+    "Ricavi stimati " + euroPreciso(f.ricaviStima) + ", costi stimati " + euroPreciso(f.costiStima) + ".",
+    "Margine stimato " + euroPreciso(margini.stima) + " (" + quota + "), differenza dal budget " + euroPreciso(margini.delta) + ".",
+    "Costi registrati meno incassi " + euroPreciso(f.capitaleInvestito) + ".",
+    "Separa previsioni e dati registrati. Non dedurre liquidità, utili distribuibili, cause o rendimenti individuali. Indica cosa verificare."
+  ].join("\n") : "";
   const scarica = () => {
-    if (!f || !pronto) return;
+    if (!f || !pronto || !margini) return;
     const rows = [
       ["Società", effectiveCompany?.name ?? ""],
       ["Operazione", riepilogo.generale.nome],
@@ -156,6 +170,10 @@ export function ReportMensile({
       ["Ricavi stima finale", f.ricaviStima],
       ["Costi stima finale", f.costiStima],
       ["Scostamento costi", f.costiStima - f.costiPrevisti],
+      ["Margine a budget", margini.budget],
+      ["Margine stimato", margini.stima],
+      ["Margine sui ricavi (%)", margini.percentuale],
+      ["Scostamento margine", margini.delta],
       ["Capitale massimo previsto", f.capitaleMassimoPrevisto],
       ["Costi registrati meno incassi (base piano)", f.capitaleInvestito],
       ["Oneri previsti esclusi dai pagati alla data del report", oneriPrevisti],
@@ -231,6 +249,19 @@ export function ReportMensile({
                 <dd className="text-sm font-semibold tabular-nums">{euro(c.valore)}</dd>
               </div>)}
             </dl>
+            {margini && <div className="border-t px-3 py-3">
+              <dl className="grid gap-3 text-xs sm:grid-cols-3">
+                <div><dt className="text-muted-foreground">Margine a budget</dt><dd className="text-sm font-semibold tabular-nums">{euroPreciso(margini.budget)}</dd></div>
+                <div><dt className="text-muted-foreground">Margine stimato sui ricavi</dt><dd className="text-sm font-semibold tabular-nums">{euroPreciso(margini.stima)} · {quota}</dd></div>
+                <div><dt className="text-muted-foreground">Differenza dal budget</dt><dd className={margini.delta<0 ? "text-sm font-semibold text-destructive" : "text-sm font-semibold"}>{euroPreciso(margini.delta)}</dd></div>
+              </dl>
+              <details className="mt-3 text-xs">
+                <summary className="cursor-pointer font-medium">Prepara il commento per gli investitori con Silvio AI</summary>
+                <p className="my-2 text-muted-foreground">Solo importi aggregati. Controlla la richiesta prima di inviarla in chat.</p>
+                <textarea className="mb-2 min-h-40 w-full rounded-md border bg-background p-2" aria-label="Anteprima richiesta per il rendiconto" readOnly value={sintesi}/>
+                <Button type="button" size="sm" onClick={()=>apriChatSilvio(sintesi)}>Apri bozza in Silvio</Button>
+              </details>
+            </div>}
             {righe.length ? <div className="overflow-x-auto border-t">
               <div className="flex justify-end px-3 py-1.5"><SceltaColonne colonne={tab.scelta} compatto /></div>
               <table aria-label={t("Movimenti effettivi per fonte nel rendiconto mensile")} className="generale-registro-tabella min-w-[41rem]">

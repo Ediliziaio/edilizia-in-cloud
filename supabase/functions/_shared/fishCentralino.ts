@@ -1,4 +1,5 @@
-import { fishActionConsent,fishHasOptoutRequest,fishCallbackNumberAllowed } from "./fishActionConsent.ts";
+import {fishRoutingCheck} from "./fishRoutingCheck.ts";
+import { fishRetryConsent,fishActionConsent,fishHasOptoutRequest,fishCallbackNumberAllowed } from "./fishActionConsent.ts";
 import { fishLeadBusiness,fishMunicipalityKey } from "./fishLeadBusiness.ts";
 import { FISH_PUBLIC_VOICES, isFishPublicVoice } from "./fishVoiceCatalog.ts";
 import { FishAudioClient, buildFishOutboundRequest, fishPhone, verifyFishWebhook } from "./fishAudio.ts";
@@ -59,6 +60,10 @@ export function createFishManagementHandler(deps: FishRuntimeDeps) {
         if(!access.isAdmin && !access.isSuperAdmin)return json({error:"Collaudo riservato all’amministratore."},403);
         if(action==="crm_trial_session" && deps.allowCostlyAction && !(await deps.allowCostlyAction(access.companyId)))return json({error:"Attendi prima di avviare un’altra prova."},429);
         return json(await fishCrmTrialAction(deps,access,agent,binding,body));
+      }
+      if (action === "routing_check") {
+        if (!access.isAdmin && !access.isSuperAdmin) return json({error:"Verifica riservata all’amministratore."},403);
+        return json(await fishRoutingCheck(deps,access.companyId,agent,binding));
       }
       if (action === "status") return json({ binding, keyConfigured: deps.keyConfigured !== false, requires_public_backend: true,
         synchronized: !!binding?.config_fingerprint && binding.config_fingerprint === await fishConfigurationFingerprint(agent,binding) });
@@ -318,10 +323,16 @@ export function createFishToolHandler(deps: FishRuntimeDeps) {
       if (!phone && ["stato_consegna", "stato_preventivo", "info_cliente"].includes(body.tool)) return json({ risposta: "Non posso identificare il chiamante. Posso raccogliere una richiesta di richiamo senza consultare dati personali." });
       const def = FISH_TOOLS[body.tool]; const supplied = body.parameters || {};
       const params: Record<string, string> = {};
+      if (body.tool==="passa_a_operatore" && supplied.secondo_tentativo!=null && supplied.secondo_tentativo!=="" &&
+          (supplied.secondo_tentativo!=="si" || supplied.interno || agent.tools_config?.fish?.routing_retry!==true ||
+           !Array.isArray(session.items) || !fishRetryConsent(session.items)))
+        return json({trovato:false,risposta:"Non procedere con un altro collega. Proponi un richiamo."});
       if (body.tool==="passa_a_operatore" && supplied.interno!=null && supplied.interno!=="" &&
           (typeof supplied.interno!=="string" || !/^[1-9][0-9]{1,4}$/.test(supplied.interno.trim())))
         return json({trovato:false,risposta:"Chiedi conferma delle cifre dell’interno. Non trasferire."});
       for (const key of def.fields) if (typeof supplied[key] === "string" && supplied[key].trim()) params[key] = supplied[key].trim().slice(0, 2000);
+      if (body.tool==="passa_a_operatore" && !enabledFishTools(agent).includes("memoria_pratica"))
+        delete params.ticket_id;
       if (def.required.some(key => !params[key])) return json({ risposta: "Prima di procedere devo raccogliere tutti i dati richiesti.", missing: def.required.filter(k => !params[k]) });
       if (body.tool === "richiesta_richiamo") {
         try { params.recapito = fishPhone(params.recapito); }

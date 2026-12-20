@@ -11,6 +11,7 @@ import { stageCommercialUpload } from "@/lib/commercial/storage";
  * Il pagamento passa da registra_pagamenti_costi, come in Economia → Costi:
  * stato, cassa e scadenze in una transazione sola.
  */
+import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -30,8 +31,11 @@ import { formDaRicevuta, importoIt, lordoDaNetto, pivaPulita, type RicevutaLetta
 import { dataIt } from "./OrderDocumentiFornitore";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { ContatoriFiltro } from "./ContatoriFiltro";
-import { RiquadroCommessa, StatoPill, TabellaCommessa } from "./TabellaCommessa";
+import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella } from "./TabellaCommessa";
+import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
+import { SENZA_CONTO, type ContoUscita } from "@/lib/orders/contoCostoUscita";
+import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { DialogBody as CorpoDialogOperativo, Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
@@ -162,7 +166,11 @@ async function caricaRicevuta(orderId: string, file: File, companyId: string): P
   return path;
 }
 
-export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: string; puoModificare: boolean }) {
+export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra }: {
+  orderId: string; puoModificare: boolean;
+  /** Colonne in più dopo «Conto di costo» (es. «Voce di cantiere»). */
+  colonneExtra?: ColonnaTabella<CostoCommessa>[];
+}) {
   const tr = useT();
   // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
   const chiediConferma = useConfirm();
@@ -173,6 +181,9 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
   // Il modulo: nuovo (con o senza un costo pronto) o su un costo da modificare.
   const [modulo, setModulo] = useState<{ iniziale?: Partial<FormCostoCommessa>; costo?: CostoCommessa } | null>(null);
   const [filtro, setFiltro] = useState<string | null>(null);
+  const [ricerca, setRicerca] = useState("");
+  // Sotto i 1536 px il tipo (detto già dal conto) parte spento: si riaccende da «Colonne».
+  const stretto = useIsMobile(1536);
   const [pagamentiDi, setPagamentiDi] = useState<string | null>(null);
   const [allegaA, setAllegaA] = useState<string | null>(null);
   const inputAllega = useRef<HTMLInputElement>(null);
@@ -253,6 +264,100 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
     onError: (e) => toast.error(userErrorMessage(e, tr("Fattura non agganciata."))),
   });
 
+  const termini = terminiRicercaRicevute(ricerca);
+  const mostrati = visibili.filter((c) => corrispondeRicercaRicevute(termini, [c.name, c.notes, c.fase, c.fattura]));
+  const modificabile = (c: CostoCommessa) => puoModificare && !c.is_paid && c.documento !== "fattura";
+  /** Il clic sulla riga apre il costo nel suo modulo; un costo già pagato apre i suoi pagamenti. */
+  const apriRiga = (c: CostoCommessa) => (modificabile(c) ? setModulo({ costo: c }) : setPagamentiDi(c.id));
+  const contoDi = (c: CostoCommessa): ContoUscita => ({ parti: [{ conto: c.category || SENZA_CONTO, importo: lordoCosto(c) }], fatturaId: null, letto: true });
+  const colonne: ColonnaTabella<CostoCommessa>[] = [
+    { titolo: tr("Data"), chiave: "data", valore: (c) => c.due_date, cella: (c) => <span className="whitespace-nowrap">{dataIt(c.due_date)}</span> },
+    { titolo: tr("Costo"), chiave: "costo", principale: true, valore: (c) => c.name, cella: (c) => <Troncato testo={c.name} className="max-w-[12rem] font-medium 2xl:max-w-[18rem]" /> },
+    { titolo: tr("Conto di costo"), chiave: "conto_costo", soloComputer: true, valore: (c) => c.category, cella: (c) => <ChipConto conto={contoDi(c)} /> },
+    { titolo: tr("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, spenta: stretto, cella: (c) => <VoceCantiereDelConto conto={contoDi(c)} /> },
+    { titolo: tr("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (c) => c.notes, cella: (c) => <Troncato testo={c.notes} className="max-w-[10rem] text-xs text-muted-foreground 2xl:max-w-[18rem]" /> },
+    { titolo: tr("Tipo"), chiave: "tipo", spenta: stretto, valore: (c) => c.tipo, cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
+    { titolo: tr("Fase"), chiave: "fase", valore: (c) => c.fase, cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
+      <OfficeSelect label={tr("Fase di {costo}", { costo: c.name })} value={c.order_work_phase_id ?? ""} disabled={scegliFase.isPending}
+        onValueChange={(v) => scegliFase.mutate({ id: c.id, faseId: v || null })}
+        className="h-7 max-w-40 rounded-lg px-1 text-xs"
+        options={[{ value: "", label: tr("Senza fase") }, ...data!.fasi.map((f) => ({ value: f.id, label: f.name }))]} />
+    ) : <Troncato testo={c.fase} className="max-w-[9rem]" /> },
+    { titolo: tr("Documento"), chiave: "documento", valore: (c) => c.documento, cella: (c) => (
+      <span className="inline-flex items-center gap-1.5">
+        <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${DOCUMENTO[c.documento].classe}`}>{c.documento === "fattura" ? tr("Fattura n. {numero}", { numero: c.fattura }) : tr(DOCUMENTO[c.documento].testo(c))}</span>
+        {c.allegato_path ? (
+          <button type="button" className="inline-flex items-center gap-0.5 text-xs font-medium text-primary underline underline-offset-2" title={c.allegato_nome ?? tr("Ricevuta")} onClick={() => void apriRicevuta(c.allegato_path!, tr("Non riesco ad aprire la ricevuta."))}>
+            <Paperclip className="h-3 w-3" aria-hidden="true" /><span className="commessa-troncato max-w-[6rem]">{c.allegato_nome ?? tr("Ricevuta")}</span>
+          </button>
+        ) : puoModificare && c.documento !== "fattura" ? (
+          <button type="button" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-2" disabled={allega.isPending}
+            onClick={() => { setAllegaA(c.id); inputAllega.current?.click(); }}>
+            <Paperclip className="h-3 w-3" aria-hidden="true" />{tr("Allega ricevuta")}
+          </button>
+        ) : null}
+        {c.documento === "in_attesa" && arrivate.data?.get(c.id) && (() => {
+          const f = arrivate.data.get(c.id)!;
+          const testo = `${tr("Arrivata? Fattura n. {numero}", { numero: f.numero_fattura ?? "—" })}${f.data_fattura ? ` del ${dataIt(f.data_fattura)}` : ""} · ${formatCurrency(Number(f.totale ?? 0))}`;
+          return (
+            <span className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/5 px-1.5 text-xs" title={testo}>
+              <span className="commessa-troncato max-w-[10rem]">{testo}</span>
+              {puoModificare && !c.is_paid && (
+                <button type="button" className="font-medium text-primary underline underline-offset-2" disabled={sostituisci.isPending}
+                  onClick={() => { void (async () => {
+                    const ok = await chiediConferma({
+                      title: tr("Sostituire «{costo}» con la fattura n. {numero}?", { costo: c.name, numero: f.numero_fattura ?? "" }),
+                      description: tr("Di {fornitore}. Il costo a mano si cancella, la fattura entra sulla commessa con la stessa fase.", { fornitore: f.fornitore ?? tr("fornitore") }),
+                      confirmLabel: tr("Sostituisci"),
+                      cancelLabel: tr("Lascia il costo"),
+                    });
+                    if (ok) sostituisci.mutate(f);
+                  })(); }}>
+                  {tr("Sostituisci con la fattura")}
+                </button>
+              )}
+            </span>
+          );
+        })()}
+      </span>
+    ) },
+    { titolo: tr("Importo"), chiave: "importo", destra: true, valore: (c) => lordoCosto(c), cella: (c) => (
+      <span className="font-medium" title={c.vat_rate ? `${formatCurrency(c.amount)} + IVA ${c.vat_rate}%` : undefined}>{formatCurrency(lordoCosto(c))}</span>
+    ) },
+    { titolo: tr("Imponibile"), chiave: "imponibile", destra: true, spenta: true, valore: (c) => c.amount, cella: (c) => formatCurrency(c.amount) },
+    { titolo: tr("Pagamento"), chiave: "pagamento", valore: (c) => (c.is_paid ? 1 : 0), cella: (c) => (
+      <span className="inline-flex items-center gap-1">
+        <button type="button" title={tr("Pagamenti e residuo")} aria-label={tr("Pagamenti di {costo}", { costo: c.name })} onClick={() => setPagamentiDi(c.id)}>
+          <StatoPill tono={c.is_paid ? "verde" : "ambra"}>{c.is_paid ? tr("Pagato") : tr("Da pagare")}<ChevronDown className="ml-1 inline h-3 w-3" aria-hidden="true" /></StatoPill>
+        </button>
+        {c.is_paid && c.paid_date && <span className="text-xs text-muted-foreground">{tr("il {data}", { data: dataIt(c.paid_date) })}</span>}
+      </span>
+    ) },
+    { titolo: tr("Pagato il"), chiave: "pagato_il", spenta: true, valore: (c) => c.paid_date, cella: (c) => <span className="whitespace-nowrap">{c.paid_date ? dataIt(c.paid_date) : "—"}</span> },
+    { titolo: tr("Categoria"), chiave: "categoria", spenta: true, valore: (c) => c.category, cella: (c) => c.category ?? "—" },
+    { titolo: tr("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (c) => modificabile(c) ? (
+      /* Un costo pagato ha già scritto in cassa: si toglie da Economia → Costi, che storna il pagamento. */
+      <div className="flex justify-end gap-0.5">
+        <Button variant="ghost" size="icon" className="commessa-azione h-7 w-7" aria-label={tr("Modifica {costo}", { costo: c.name })} onClick={() => setModulo({ costo: c })}>
+          <Pencil className="h-3.5 w-3.5" />
+        </Button>
+        <Button variant="ghost" size="icon" className="commessa-azione h-7 w-7" aria-label={tr("Elimina {costo}", { costo: c.name })} disabled={elimina.isPending}
+          onClick={() => { void (async () => {
+            const ok = await chiediConferma({
+              title: tr("Eliminare «{costo}»?", { costo: c.name }),
+              description: tr("Il costo sparisce dalla commessa e dai conti."),
+              confirmLabel: tr("Elimina"),
+              cancelLabel: tr("Tienilo"),
+              variant: "destructive",
+            });
+            if (ok) elimina.mutate(c);
+          })(); }}>
+          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+        </Button>
+      </div>
+    ) : null },
+  ];
+
   return (
     <>
     {pagamentiDi && <ExpensePaymentDialog key={pagamentiDi} costId={pagamentiDi} onClose={() => { setPagamentiDi(null); aggiorna(); }} />}
@@ -260,24 +365,14 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
       icona={<Wallet className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={tr("Spese dirette, ricevute e costi in attesa di fattura della commessa.")}
       titolo={tr("Altri costi")} conteggio={costi.length}
-      riassunto={costi.length > 0 ? tr("{importo} nel margine", { importo: formatCurrency(totale) }) : undefined}
-      numeri={!isLoading && !isError ? <>
-        <dl className="commessa-totali grid grid-cols-3 gap-3 rounded-md border bg-muted/20 p-3 sm:max-w-xl" aria-label={tr("Totali degli altri costi, IVA compresa")}>
-          {([[tr("Totale"), totali.totale, false], [tr("Saldati"), totali.saldati, false], [tr("Da saldare"), totali.daSaldare, totali.daSaldare > 0]] as const).map(([titolo, valore, evidenza]) => (
-            <div key={titolo}>
-              <dt className="text-xs text-muted-foreground">{titolo}</dt>
-              <dd className={`mt-1 text-sm font-semibold tabular-nums ${evidenza ? "text-amber-700" : ""}`}>{formatCurrency(valore)}</dd>
-            </div>
-          ))}
-        </dl>
-        <ContatoriFiltro etichetta={tr("Altri costi per stato")} attivo={filtro} onScegli={setFiltro} voci={[
-          { chiave: "pagare", etichetta: tr("Da pagare"), valore: conta("pagare"), avviso: true },
-          { chiave: "pagati", etichetta: tr("Pagati"), valore: conta("pagati") },
-          { chiave: "ricevuta", etichetta: tr("Senza ricevuta"), valore: conta("ricevuta"), avviso: true },
-          { chiave: "attesa", etichetta: tr("Fattura da arrivare"), valore: conta("attesa") },
+      numeri={!isLoading && !isError && costi.length > 0 ? (
+        <NumeriCosti etichetta={tr("Totali degli altri costi, IVA compresa")} voci={[
+          { titolo: tr("Totale"), valore: totali.totale, nota: tr("{importo} nel margine", { importo: formatCurrency(totale) }) },
+          { titolo: tr("Saldati"), valore: totali.saldati },
+          { titolo: tr("Da saldare"), valore: totali.daSaldare, tono: totali.daSaldare > 0 ? "ambra" : undefined },
         ]} />
-      </> : undefined}
-      azioni={puoModificare ? <Button size="sm" onClick={() => setModulo({})}><Plus className="mr-1.5 h-4 w-4" />{tr("Aggiungi costo")}</Button> : undefined}
+      ) : undefined}
+      azioni={puoModificare ? <Button size="sm" className="h-8" onClick={() => setModulo({})}><Plus className="mr-1.5 h-4 w-4" />{tr("Aggiungi costo")}</Button> : undefined}
     >
         <input
           ref={inputAllega}
@@ -297,108 +392,30 @@ export function OrderCostiCommessaCard({ orderId, puoModificare }: { orderId: st
         ) : isLoading ? (
           <Skeleton className="h-20 w-full" />
         ) : costi.length === 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-2">
             <p className="commessa-empty text-sm text-muted-foreground">{tr("Nessun costo senza fattura su questa commessa.")}</p>
             {puoModificare && (
-              <div>
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">{tr("Aggiungine uno con un clic")}</p>
-                <div className="flex flex-wrap gap-1.5" aria-label={tr("Costi pronti")}>
-                  {COSTI_PRONTI.map((c) => (
-                    <Button key={c.descrizione} size="sm" variant="outline" onClick={() => setModulo({ iniziale: dalPronto(c) })}><Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{tr(c.breve)}</Button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap items-center gap-1.5" aria-label={tr("Costi pronti")}>
+                <span className="mr-1 text-xs font-medium text-muted-foreground">{tr("Aggiungine uno con un clic")}</span>
+                {COSTI_PRONTI.map((c) => (
+                  <Button key={c.descrizione} size="sm" variant="outline" className="h-7 rounded-full px-2.5 text-xs" onClick={() => setModulo({ iniziale: dalPronto(c) })}><Plus className="mr-1 h-3 w-3" aria-hidden="true" />{tr(c.breve)}</Button>
+                ))}
               </div>
             )}
           </div>
         ) : (
-          <TabellaCommessa nome="altri_costi" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={tr("Altri costi")} righe={visibili} chiave={(c) => c.id} colonne={[
-            { titolo: tr("Data"), chiave: "data", valore: (c) => c.due_date, cella: (c) => <span className="whitespace-nowrap">{dataIt(c.due_date)}</span> },
-            { titolo: tr("Costo"), chiave: "costo", principale: true, valore: (c) => c.name, cella: (c) => <>
-              <span className="font-medium">{c.name}</span>
-              {c.notes && <span className="block text-xs text-muted-foreground">{c.notes}</span>}
-            </> },
-            { titolo: tr("Tipo"), chiave: "tipo", valore: (c) => c.tipo, cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
-            { titolo: tr("Fase"), chiave: "fase", valore: (c) => c.fase, cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
-              <OfficeSelect label={tr("Fase di {costo}", { costo: c.name })} value={c.order_work_phase_id ?? ""} disabled={scegliFase.isPending}
-                onValueChange={(v) => scegliFase.mutate({ id: c.id, faseId: v || null })}
-                className="h-7 max-w-44 rounded-lg px-1 text-xs"
-                options={[{ value: "", label: tr("Senza fase") }, ...data!.fasi.map((f) => ({ value: f.id, label: f.name }))]} />
-            ) : c.fase ?? "—" },
-            { titolo: tr("Documento"), chiave: "documento", valore: (c) => c.documento, cella: (c) => (
-              <div className="space-y-0.5">
-                <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${DOCUMENTO[c.documento].classe}`}>{c.documento === "fattura" ? tr("Fattura n. {numero}", { numero: c.fattura }) : tr(DOCUMENTO[c.documento].testo(c))}</span>
-                {c.documento === "in_attesa" && arrivate.data?.get(c.id) && (() => {
-                  const f = arrivate.data.get(c.id)!;
-                  return (
-                    <div className="rounded-md border border-primary/30 bg-primary/5 px-2 py-1 text-xs">
-                      <span className="block">{tr("Arrivata? Fattura n. {numero}", { numero: f.numero_fattura ?? "—" })}{f.data_fattura ? ` del ${dataIt(f.data_fattura)}` : ""} · {formatCurrency(Number(f.totale ?? 0))}</span>
-                      {puoModificare && !c.is_paid && (
-                        <button type="button" className="font-medium text-primary underline underline-offset-2" disabled={sostituisci.isPending}
-                          onClick={() => { void (async () => {
-                            const ok = await chiediConferma({
-                              title: tr("Sostituire «{costo}» con la fattura n. {numero}?", { costo: c.name, numero: f.numero_fattura ?? "" }),
-                              description: tr("Di {fornitore}. Il costo a mano si cancella, la fattura entra sulla commessa con la stessa fase.", { fornitore: f.fornitore ?? tr("fornitore") }),
-                              confirmLabel: tr("Sostituisci"),
-                              cancelLabel: tr("Lascia il costo"),
-                            });
-                            if (ok) sostituisci.mutate(f);
-                          })(); }}>
-                          {tr("Sostituisci con la fattura")}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-                {c.allegato_path ? (
-                  <button type="button" className="flex items-center gap-1 text-xs font-medium text-primary underline underline-offset-2" onClick={() => void apriRicevuta(c.allegato_path!, tr("Non riesco ad aprire la ricevuta."))}>
-                    <Paperclip className="h-3 w-3" aria-hidden="true" />{c.allegato_nome ?? tr("Ricevuta")}
-                  </button>
-                ) : puoModificare && c.documento !== "fattura" ? (
-                  <button type="button" className="flex items-center gap-1 text-xs text-muted-foreground underline underline-offset-2" disabled={allega.isPending}
-                    onClick={() => { setAllegaA(c.id); inputAllega.current?.click(); }}>
-                    <Paperclip className="h-3 w-3" aria-hidden="true" />{tr("Allega ricevuta")}
-                  </button>
-                ) : null}
-              </div>
-            ) },
-            { titolo: tr("Pagamento"), chiave: "pagamento", valore: (c) => (c.is_paid ? 1 : 0), cella: (c) => (
-              <div className="space-y-0.5">
-                <button type="button" title={tr("Pagamenti e residuo")} aria-label={tr("Pagamenti di {costo}", { costo: c.name })} onClick={() => setPagamentiDi(c.id)}>
-                  <StatoPill tono={c.is_paid ? "verde" : "ambra"}>{c.is_paid ? tr("Pagato") : tr("Da pagare")}<ChevronDown className="ml-1 inline h-3 w-3" aria-hidden="true" /></StatoPill>
-                </button>
-                {c.is_paid && c.paid_date && <p className="whitespace-nowrap text-xs text-muted-foreground">{tr("il {data}", { data: dataIt(c.paid_date) })}</p>}
-              </div>
-            ) },
-            { titolo: tr("Importo"), chiave: "importo", destra: true, valore: (c) => lordoCosto(c), cella: (c) => <>
-              <span className="font-medium">{formatCurrency(lordoCosto(c))}</span>
-              {!!c.vat_rate && <span className="block whitespace-nowrap text-xs text-muted-foreground">{formatCurrency(c.amount)} + IVA {c.vat_rate}%</span>}
-            </> },
-            { titolo: tr("Imponibile"), chiave: "imponibile", destra: true, spenta: true, valore: (c) => c.amount, cella: (c) => formatCurrency(c.amount) },
-            { titolo: tr("Pagato il"), chiave: "pagato_il", spenta: true, valore: (c) => c.paid_date, cella: (c) => <span className="whitespace-nowrap">{c.paid_date ? dataIt(c.paid_date) : "—"}</span> },
-            { titolo: tr("Categoria"), chiave: "categoria", spenta: true, valore: (c) => c.category, cella: (c) => c.category ?? "—" },
-            { titolo: tr("Note"), chiave: "note", spenta: true, cella: (c) => <span className="line-clamp-2 text-xs">{c.notes ?? "—"}</span> },
-            { titolo: tr("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (c) => puoModificare && !c.is_paid && c.documento !== "fattura" ? (
-              /* Un costo pagato ha già scritto in cassa: si toglie da Economia → Costi, che storna il pagamento. */
-              <div className="flex justify-end gap-0.5">
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Modifica {costo}", { costo: c.name })} onClick={() => setModulo({ costo: c })}>
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Elimina {costo}", { costo: c.name })} disabled={elimina.isPending}
-                  onClick={() => { void (async () => {
-                    const ok = await chiediConferma({
-                      title: tr("Eliminare «{costo}»?", { costo: c.name }),
-                      description: tr("Il costo sparisce dalla commessa e dai conti."),
-                      confirmLabel: tr("Elimina"),
-                      cancelLabel: tr("Tienilo"),
-                      variant: "destructive",
-                    });
-                    if (ok) elimina.mutate(c);
-                  })(); }}>
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </div>
-            ) : null },
-          ]} />
+          <TabellaCommessa nome="altri_costi" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={tr("Altri costi")} righe={mostrati} chiave={(c) => c.id}
+            barra={<>
+              <FiltriPillola etichetta={tr("Altri costi per stato")} attivo={filtro} onScegli={setFiltro} voci={[
+                { chiave: "pagare", etichetta: tr("Da pagare"), valore: conta("pagare"), avviso: true },
+                { chiave: "pagati", etichetta: tr("Pagati"), valore: conta("pagati") },
+                { chiave: "ricevuta", etichetta: tr("Senza ricevuta"), valore: conta("ricevuta"), avviso: true },
+                { chiave: "attesa", etichetta: tr("Fattura da arrivare"), valore: conta("attesa") },
+              ]} />
+              <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={tr("Cerca costo o fase")} />
+            </>}
+            vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{tr("Nessun risultato")}</p>}
+            onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />
         )}
       {modulo && companyId && (
         <NuovoCostoDialog

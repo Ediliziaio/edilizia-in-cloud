@@ -346,28 +346,39 @@ export function CentralinoLive() {
             <p role="alert">{t("Dati non disponibili")}</p>
           ) : team.inAttesa ? (
             t("Caricamento…")
-          ) : !team.colleghi.length ? (
+          ) : !team.team?.length ? (
             t("Nessun operatore disponibile")
           ) : (
-            team.colleghi.map((c) => (
-              <div
-                key={c.user_id}
-                className="flex flex-wrap justify-between gap-2 border-t pt-2 text-sm"
-              >
-                <span>{c.nome}</span>
-                <b className={c.libero ? "text-emerald-700" : ""}>
-                  {t(
-                    c.occupato
-                      ? "Occupato"
-                      : c.libero
-                        ? "Disponibile"
-                        : "Non disponibile",
-                  )}
-                </b>
-              </div>
-            ))
+            <>
+              <p className="text-sm text-muted-foreground">
+                {team.team.filter((c) => c.libero).length} liberi ·{" "}
+                {team.team.filter((c) => c.inAttesa).length} passaggi in attesa
+                · {team.team.filter((c) => c.inChiamata).length} in
+                conversazione
+              </p>
+              {team.team
+                .filter((c) => c.disponibile || c.occupato)
+                .map((c) => (
+                  <div
+                    key={c.user_id}
+                    className="flex flex-wrap justify-between gap-2 border-t pt-2 text-sm"
+                  >
+                    <span>{c.nome}</span>
+                    <b className={c.libero ? "text-emerald-700" : ""}>
+                      {c.stato ??
+                        t(
+                          c.occupato
+                            ? "Occupato"
+                            : c.libero
+                              ? "Disponibile"
+                              : "Non disponibile",
+                        )}
+                    </b>
+                  </div>
+                ))}
+            </>
           )}
-          <Link className="block text-sm underline" to="?tab=telefono">
+          <Link className="block text-sm underline" to="?tab=interni">
             {t("Gestisci disponibilità")}
           </Link>
         </section>

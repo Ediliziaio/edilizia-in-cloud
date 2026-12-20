@@ -50,7 +50,7 @@ interface Props {
 
 /** Codice e nome delle generali delle figlie in elenco. */
 async function leggiGenerali(ids: string[]) {
-  const { data, error } = await supabase.from("orders").select("id, order_code, description").in("id", ids);
+  const { data, error } = await supabase.from("orders").select("id, order_code, description").in("id", ids).is("deleted_at", null).eq("workflow_kind", "generale");
   if (error) throw error;
   return data ?? [];
 }
@@ -112,6 +112,7 @@ export function CommessaCombobox({
         .select(`id, order_code, description, client_name, work_address, ${COLONNE_GERARCHIA}`)
         .eq("id", value!)
         .eq("company_id", effectiveCompany!.id)
+        .is("deleted_at", null)
         .single();
       if (error) throw error;
       const [conNome] = await conGenerali([data as unknown as CommessaScelta], leggiGenerali);

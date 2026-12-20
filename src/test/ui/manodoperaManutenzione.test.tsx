@@ -88,9 +88,9 @@ function apri(percorso: string) {
   );
 }
 const indirizzo = () => screen.getByTestId("indirizzo").textContent;
-const scheda = (nome: string) => screen.getAllByRole("tab").slice(0, 4).find((t) => t.textContent === nome) as HTMLElement;
+const scheda = (nome: string) => screen.getAllByRole("tab").slice(0, 2).find((t) => t.textContent === nome) as HTMLElement;
 const vai = (nome: string) => fireEvent.mouseDown(scheda(nome), { button: 0, ctrlKey: false });
-const selezionata = () => screen.getAllByRole("tab").slice(0, 4).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.textContent);
+const selezionata = () => screen.getAllByRole("tab").slice(0, 2).filter((t) => t.getAttribute("aria-selected") === "true").map((t) => t.textContent);
 
 beforeEach(() => {
   state.role = "company_admin";
@@ -105,163 +105,166 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Manutenzione: una fila sola di schede", () => {
-  it("niente seconda fila: nella parte di Manutenzione c'è un solo elenco di schede", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=prezzi");
-    await waitFor(() => expect(screen.getByTitle("Manutenzione ordinaria")).toBeInTheDocument());
+const apriMenu = (nome: string | RegExp) =>
+  fireEvent.pointerDown(screen.getByRole("button", { name: nome }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+
+describe("Manutenzione: una scheda sola, una tabella come Manodopera", () => {
+  it("due schede: la manodopera e la manutenzione, senza seconda fila", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Manodopera e servizi", "Impianti", "Interventi", "Prezzi di manutenzione"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Manodopera e servizi", "Manutenzione impianti"]);
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
+    expect(screen.getByRole("heading", { level: 2, name: "Manutenzione" })).toBeInTheDocument();
   });
 
-  it("niente titolo grande di pagina: lo mette il layout", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
+  it("una riga per prezzo, raggruppata per impianto, con le colonne di Manodopera", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
-    expect(screen.queryByText("Listino Prezzi Manutenzione")).toBeNull();
-    expect(screen.getByRole("heading", { level: 2, name: "Manutenzione: tipi di impianto" })).toBeInTheDocument();
+    const tabella = screen.getByRole("table", { name: "Prezzi di manutenzione per impianto" });
+    const intestazioni = within(tabella).getAllByRole("columnheader").map((c) => c.textContent);
+    expect(intestazioni.slice(0, 7)).toEqual(["Stato", "Intervento", "Categoria", "Durata", "UM", "Prezzo", "IVA"]);
+    expect(within(tabella).getByText("1 prezzo")).toBeInTheDocument();
+    expect(within(tabella).getByRole("button", { name: /^Prezzo di Caldaia · Manutenzione ordinaria: 120,00/ })).toBeInTheDocument();
+    expect(within(tabella).getByText("22%")).toBeInTheDocument();
+    expect(within(tabella).getByText("2 h")).toBeInTheDocument();
+    // Il disattivato non si vede finché non si sceglie «Tutti gli stati»
+    expect(screen.queryByText("Condizionatore")).toBeNull();
+  });
+
+  it("«+ Prezzo» sull'impianto apre il prezzo nuovo con l'impianto già scelto", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi un prezzo a Caldaia" }));
+    const finestra = await screen.findByRole("dialog");
+    expect(within(finestra).getByRole("heading", { name: "Nuovo prezzo di manutenzione" })).toBeInTheDocument();
+    expect(within(finestra).getByRole("combobox", { name: /impianto/i })).toHaveTextContent("Caldaia");
+  });
+
+  it("un prezzo si apre dalla riga e si elimina dal suo menu", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    fireEvent.click(await screen.findByRole("button", { name: /^Prezzo di Caldaia · Manutenzione ordinaria/ }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Elimina prezzo");
+  });
+
+  it("l'interruttore accende e spegne senza aprire la finestra", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    const interruttore = await screen.findByRole("switch", { name: "Disattiva Caldaia" });
+    expect(interruttore).toBeChecked();
+    fireEvent.click(interruttore);
+    await waitFor(() => expect(state.scritture).toContainEqual(expect.objectContaining({ tabella: "tipi_impianto", azione: "update" })));
+    fireEvent.click(screen.getByRole("switch", { name: "Disattiva Caldaia · Manutenzione ordinaria" }));
+    await waitFor(() => expect(state.scritture).toContainEqual(expect.objectContaining({ tabella: "listino_prezzi", azione: "update" })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("gli interventi si gestiscono da «Interventi»", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    fireEvent.click(await screen.findByRole("button", { name: "Interventi (1)" }));
+    const finestra = await screen.findByRole("dialog");
+    expect(within(finestra).getByText("Manutenzione ordinaria", { selector: "td" })).toBeInTheDocument();
+    expect(within(finestra).getByRole("button", { name: "Nuovo intervento" })).toBeInTheDocument();
+  });
+
+  it("pulsanti sulla riga delle schede, come in Manodopera", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
+    const riga = screen.getByRole("tablist", { name: /Manodopera e servizi, manutenzione/ }).parentElement as HTMLElement;
+    expect(within(riga).getByRole("button", { name: "Importa / Esporta" })).toBeInTheDocument();
+    expect(within(riga).getByRole("button", { name: "Nuovo impianto" })).toBeInTheDocument();
   });
 });
 
-describe("Manutenzione: ogni indirizzo apre la scheda giusta", () => {
+describe("Manutenzione: gli indirizzi", () => {
   const CASI: Array<[string, string[]]> = [
     ["/azienda/impostazioni/tariffe", ["Manodopera e servizi"]],
     ["/azienda/impostazioni/tariffe?tab=manodopera", ["Manodopera e servizi"]],
-    ["/azienda/impostazioni/tariffe?tab=manutenzione", ["Impianti"]],
-    ["/azienda/impostazioni/tariffe?tab=impianti", ["Impianti"]],
-    ["/azienda/impostazioni/tariffe?tab=interventi", ["Interventi"]],
-    ["/azienda/impostazioni/tariffe?tab=prezzi", ["Prezzi di manutenzione"]],
+    ["/azienda/impostazioni/tariffe?tab=manutenzione", ["Manutenzione impianti"]],
+    ["/azienda/impostazioni/tariffe?tab=impianti", ["Manutenzione impianti"]],
+    ["/azienda/impostazioni/tariffe?tab=interventi", ["Manutenzione impianti"]],
+    ["/azienda/impostazioni/tariffe?tab=prezzi", ["Manutenzione impianti"]],
     ["/azienda/impostazioni/tariffe?tab=boh", ["Manodopera e servizi"]],
   ];
   it.each(CASI)("%s → %j", async (percorso, attesa) => {
     apri(percorso);
-    await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThanOrEqual(4));
+    await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThanOrEqual(2));
     expect(selezionata()).toEqual(attesa);
   });
 
-  it("l'indirizzo di prima (?tab=manutenzione) mostra i tipi di impianto, come faceva", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
-    await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.getByText("Condizionatore")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nuovo impianto" })).toBeInTheDocument();
-  });
-
-  it("ogni scheda mostra il suo elenco: impianti, interventi, prezzi", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=interventi");
-    await waitFor(() => expect(screen.getByTitle("Manutenzione ordinaria")).toBeInTheDocument());
-    expect(screen.getByText("2h")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nuovo intervento" })).toBeInTheDocument();
-    cleanup();
-
-    apri("/azienda/impostazioni/tariffe?tab=prezzi");
-    await waitFor(() => expect(screen.getByText("120,00 €")).toBeInTheDocument());
-    expect(screen.getByText("22%")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nuovo prezzo" })).toBeInTheDocument();
-  });
-
-  it("il totale di ogni elenco sta accanto ai filtri (prima era nel numero della scheda interna)", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
-    await waitFor(() => expect(screen.getByText("2 tipi")).toBeInTheDocument());
-  });
-});
-
-describe("Manutenzione: passare da una scheda all'altra", () => {
-  it("scrive la scheda nell'indirizzo, e dalla manodopera lo ripulisce", async () => {
-    apri("/azienda/impostazioni/tariffe");
-    await waitFor(() => expect(scheda("Impianti")).toBeInTheDocument());
-    vai("Interventi");
-    await waitFor(() => expect(indirizzo()).toBe("/azienda/impostazioni/tariffe?tab=interventi"));
-    expect(selezionata()).toEqual(["Interventi"]);
-    expect(await screen.findByTitle("Manutenzione ordinaria")).toBeInTheDocument();
-    vai("Prezzi di manutenzione");
-    await waitFor(() => expect(indirizzo()).toBe("/azienda/impostazioni/tariffe?tab=prezzi"));
-    vai("Manodopera e servizi");
-    await waitFor(() => expect(indirizzo()).toBe("/azienda/impostazioni/tariffe"));
-    expect(selezionata()).toEqual(["Manodopera e servizi"]);
-  });
-
-  it("gli altri parametri dell'indirizzo restano", async () => {
-    apri("/azienda/impostazioni/tariffe?altro=1&tab=prezzi");
-    await waitFor(() => expect(scheda("Impianti")).toBeInTheDocument());
+  it("scrive la scheda nell'indirizzo, e dalla manodopera lo ripulisce; gli altri parametri restano", async () => {
+    apri("/azienda/impostazioni/tariffe?altro=1");
+    await waitFor(() => expect(scheda("Manutenzione impianti")).toBeInTheDocument());
+    vai("Manutenzione impianti");
+    await waitFor(() => expect(indirizzo()).toBe("/azienda/impostazioni/tariffe?altro=1&tab=manutenzione"));
+    expect(await screen.findByText("Caldaia")).toBeInTheDocument();
     vai("Manodopera e servizi");
     await waitFor(() => expect(indirizzo()).toBe("/azienda/impostazioni/tariffe?altro=1"));
-  });
-
-  it("dal vecchio indirizzo, un clic su una scheda lo porta al nuovo", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
-    await waitFor(() => expect(scheda("Impianti")).toBeInTheDocument());
-    vai("Prezzi di manutenzione");
-    await waitFor(() => expect(indirizzo()).toBe("/azienda/impostazioni/tariffe?tab=prezzi"));
   });
 });
 
 describe("Manutenzione: chi può scrivere e chi no", () => {
-  it("l'amministratore: tutti i pulsanti e il catalogo pronto", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
+  it("l'amministratore: tutti i pulsanti, catalogo pronto e importa da CSV", async () => {
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Importa un catalogo pronto" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Azioni per Caldaia" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aggiungi un prezzo a Caldaia" })).toBeInTheDocument();
+    apriMenu("Importa / Esporta");
+    expect(await screen.findByRole("menuitem", { name: /Importa un catalogo pronto/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Importa da CSV/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Esporta in CSV/ })).toBeInTheDocument();
     expect(screen.queryByText(/Stai consultando/)).toBeNull();
   });
 
-  it("chi può solo guardare: l'elenco senza pulsanti, con la frase che spiega perché", async () => {
+  it("chi può solo guardare: la griglia senza pulsanti, con la frase che spiega perché", async () => {
     state.role = "staff";
     state.permissions = { ...SOLO_LETTURA };
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Nuovo impianto" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Importa un catalogo pronto" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Azioni per/ })).toBeNull();
-    expect(screen.getByRole("alert")).toHaveTextContent("Stai consultando i tipi di impianto: li cambia l'amministratore dell'azienda.");
-    // la riga non apre la modifica
-    fireEvent.click(screen.getByText("Caldaia"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("chi ha «Listino & Prezzi» in modifica cambia i prezzi ma non i tipi di impianto e di intervento", async () => {
-    state.role = "staff";
-    state.permissions = { ...COLLEGA_CON_LISTINO };
-    apri("/azienda/impostazioni/tariffe?tab=prezzi");
-    await waitFor(() => expect(screen.getByText("120,00 €")).toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "Nuovo prezzo" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Azioni per il prezzo Caldaia · Manutenzione ordinaria" })).toBeInTheDocument();
-    expect(screen.queryByText(/Stai consultando/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Importa un catalogo pronto" })).toBeNull();
-    cleanup();
-
-    state.role = "staff";
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
-    await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Nuovo impianto" })).toBeNull();
-    expect(screen.getByRole("alert")).toHaveTextContent("li cambia l'amministratore dell'azienda");
-  });
-
-  it("i prezzi, per chi può solo guardare, hanno la loro frase", async () => {
-    state.role = "staff";
-    state.permissions = { ...SOLO_LETTURA };
-    apri("/azienda/impostazioni/tariffe?tab=prezzi");
-    await waitFor(() => expect(screen.getByText("120,00 €")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Nuovo prezzo" })).toBeNull();
+    expect(screen.getByText("120,00 €")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Nuovo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Importa / Esporta" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Esporta" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Azioni per|^Prezzo di|Aggiungi un prezzo/ })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Caldaia: attivo" })).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent("Stai consultando i prezzi di manutenzione: li cambia chi ha il permesso «Listino & Prezzi» in modifica.");
   });
 
-  it("l'elenco vuoto dice cosa fare solo a chi può farlo", async () => {
+  it("chi ha «Listino & Prezzi» in modifica cambia i prezzi ma non impianti e interventi", async () => {
+    state.role = "staff";
+    state.permissions = { ...COLLEGA_CON_LISTINO };
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Nuovo prezzo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Prezzo di Caldaia/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Azioni per Caldaia" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Aggiungi un prezzo a Caldaia" })).toBeInTheDocument();
+    expect(screen.queryByText(/Stai consultando/)).toBeNull();
+    apriMenu("Importa / Esporta");
+    expect(await screen.findByRole("menuitem", { name: /Importa da CSV/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /catalogo pronto/ })).toBeNull();
+  });
+
+  it("griglia vuota: all'amministratore propone catalogo pronto e primo impianto, agli altri no", async () => {
     state.tabelle.tipi_impianto = [];
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
-    await waitFor(() => expect(screen.getByText(/Nessun tipo di impianto\./)).toBeInTheDocument());
-    expect(screen.getByText("Nessun tipo di impianto. Aggiungine uno o usa «Importa un catalogo pronto».")).toBeInTheDocument();
+    state.tabelle.tipi_intervento = [];
+    state.tabelle.listino_prezzi = [];
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    expect(await screen.findByText("Ancora niente da manutenere")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aggiungi impianto" })).toBeInTheDocument();
     cleanup();
     state.role = "staff";
     state.permissions = { ...SOLO_LETTURA };
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
-    await waitFor(() => expect(screen.getByText("Nessun tipo di impianto.")).toBeInTheDocument());
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    expect(await screen.findByText("Gli impianti e gli interventi li aggiunge l'amministratore.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aggiungi impianto" })).toBeNull();
   });
 });
 
 describe("Manutenzione: il catalogo pronto", () => {
   it("«Importa un catalogo pronto» apre la finestra, senza la parola «template»", async () => {
-    apri("/azienda/impostazioni/tariffe?tab=impianti");
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
     await waitFor(() => expect(screen.getByText("Caldaia")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Importa un catalogo pronto" }));
+    apriMenu("Importa / Esporta");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Importa un catalogo pronto/ }));
     const finestra = await screen.findByRole("dialog");
     expect(within(finestra).getByRole("heading", { level: 2, name: "Importa un catalogo pronto" })).toBeInTheDocument();
     expect(within(finestra).getByRole("heading", { level: 3, name: /^Cataloghi pronti/ })).toBeInTheDocument();
@@ -388,17 +391,13 @@ describe("Manutenzione: eliminare", () => {
 });
 
 describe("Sola lettura globale prevale anche sui privilegi dell’amministratore", () => {
-  it.each([
-    ["impianti", "Caldaia", "Nuovo impianto"],
-    ["interventi", "Manutenzione ordinaria", "Nuovo intervento"],
-    ["prezzi", "120,00 €", "Nuovo prezzo"],
-  ])("mantiene consultabile %s senza modifiche o importazioni", async (tab, record, nuovo) => {
+  it("la griglia resta consultabile senza modifiche o importazioni", async () => {
     state.permissions = { ...AMMINISTRATORE, solaLettura: true };
-    apri(`/azienda/impostazioni/tariffe?tab=${tab}`);
-    await waitFor(() => expect(screen.getAllByText(record).length).toBeGreaterThan(0));
-    expect(screen.queryByRole("button", { name: nuovo })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Importa un catalogo pronto" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Azioni per/ })).toBeNull();
+    apri("/azienda/impostazioni/tariffe?tab=manutenzione");
+    await waitFor(() => expect(screen.getByText("120,00 €")).toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /Nuovo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Importa / Esporta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Azioni per|^Prezzo di/ })).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent("Modalità sola lettura");
     expect(state.scritture).toHaveLength(0);
   });

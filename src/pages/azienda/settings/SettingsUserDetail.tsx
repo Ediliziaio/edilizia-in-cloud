@@ -253,6 +253,16 @@ export default function SettingsUserDetail() {
     meta: { silent: true },
   });
 
+  const { data: telefonoHr } = useQuery({
+    queryKey: ["telefono-hr-utente", accessCompanyId, userId],
+    enabled: !!userData && userData.company_id === accessCompanyId && !!accessCompanyId && !!userId && puoGestirePersone && !authLoading,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("hr_profili").select("telefono")
+        .eq("company_id", accessCompanyId!).eq("user_id", userId!).maybeSingle();
+      if (error) throw error;
+      return data?.telefono ?? null;
+    },
+  });
   // ── Toggle ruolo aggiuntivo (salesperson/call_center secondario) ──
   // Lo fa il database (imposta_ruolo_aggiuntivo): su user_roles scrive solo
   // il super admin, e per gli amministratori delle aziende la spunta non ha
@@ -332,6 +342,9 @@ export default function SettingsUserDetail() {
     onSuccess: (r) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.users.detail(userId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.users.companyUsers });
+      for (const key of ["hr-profili-all","hr-organigramma","employees","wa-rubrica","wa-personale","telefono-hr-utente","staff-users"]) {
+        void queryClient.invalidateQueries({queryKey:[key]});
+      }
       if (r?.emailChanged) {
         toast({
           title: tr("Email di login aggiornata"),
@@ -606,6 +619,7 @@ export default function SettingsUserDetail() {
             <UserProfileTab
               key={`profile-${userData.id}-${userData.role}`}
               user={userData}
+              telefonoHr={userData.company_id === accessCompanyId ? telefonoHr : null}
               role={userData.role}
               isBlocked={userData.is_blocked}
               onSave={handleProfileSave}

@@ -40,6 +40,7 @@ export function useOperatorePresenza() {
     enabled: !!companyId && !!user?.id,
     refetchInterval: 15_000,
     queryFn: async () => {
+      const since = new Date(Date.now() - 120_000).toISOString();
       const [presence, busy] = await Promise.all([
         supabase
           .from("operatori_presenza")
@@ -49,17 +50,26 @@ export function useOperatorePresenza() {
           .eq("company_id", companyId!),
         supabase
           .from("passaggi_chiamata")
-          .select("operatore_id")
+          .select("operatore_id, stato")
           .eq("company_id", companyId!)
-          .eq("stato", "risposto")
+          .or(`stato.eq.risposto,and(stato.eq.in_attesa,creato_il.gt.${since})`)
           .is("chiuso_il", null)
           .eq("contesto_ai->>provider", "fish_audio"),
       ]);
       if (presence.error || busy.error) throw presence.error || busy.error;
       return statoInterni(
         presence.data ?? [],
-        new Set((busy.data ?? []).map((r) => r.operatore_id ?? "")),
+        new Set(
+          (busy.data ?? [])
+            .filter((r) => r.stato === "risposto")
+            .map((r) => r.operatore_id ?? ""),
+        ),
         Date.now(),
+        new Set(
+          (busy.data ?? [])
+            .filter((r) => r.stato === "in_attesa")
+            .map((r) => r.operatore_id ?? ""),
+        ),
       );
     },
   });

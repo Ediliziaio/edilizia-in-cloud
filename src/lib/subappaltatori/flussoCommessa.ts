@@ -2,7 +2,7 @@ import type { RigaElencoLavori } from "./contrattoSubappaltoHtml";
 import type { AffidamentoChiFaCosa } from "./affidamentiCommessa";
 import type { VoceSub } from "./lavoriMisure";
 import type { SalPerRiepilogo } from "./riconciliazioneContratto";
-import { pagatoSal } from "./importiSal";
+import { pagatoSal, residuoSal } from "./importiSal";
 
 export interface ContrattoFlusso {
   id: string;
@@ -56,7 +56,9 @@ export function costiFlussoSubappalto(c: ContrattoFlusso, varianti: readonly Var
     approvato: somma(approvati, (s) => Number(s.importo_lordo)),
     daVerificare: somma(validi.filter((s) => s.stato === "ricevuto"), (s) => Number(s.importo_lordo)),
     pagato: somma(validi, pagatoSal),
-    daPagareApprovato: cent(Math.max(0, somma(approvati, (s) => Number(s.importo_netto) - pagatoSal(s)))),
+    // Un pagamento in eccesso non estingue automaticamente un altro SAL.
+    daPagareApprovato: somma(approvati, residuoSal),
+    eccedenzaPagata: somma(approvati, s => Math.max(0, pagatoSal(s) - Number(s.importo_netto))),
   };
 }
 

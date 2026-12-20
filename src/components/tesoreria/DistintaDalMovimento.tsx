@@ -45,7 +45,7 @@ export function DistintaDalMovimento({
   // Stessa chiave del banco di lavoro: la finestra che si apre non rifà la domanda,
   // e quando chiude l'abbinamento questo riquadro si aggiorna con lei.
   const proposta = useQuery<PropostaDistinta>({
-    queryKey: ["distinta-proposta", movimentoId],
+    queryKey: ["distinta-proposta", movimentoId, companyId],
     enabled: uscita,
     staleTime: 0,
     // Un movimento che non è una distinta non è un errore da mostrare: il riquadro non c'è e basta.
@@ -79,6 +79,7 @@ export function DistintaDalMovimento({
             ? t("Addebito RID del {data}", { data: formatDateIt(p.data) })
             : t("Distinta Ri.Ba. del {data}", { data: formatDateIt(p.data) })}
         </span>
+        {!chiusa && <span className="text-xs font-medium">{t("Rate candidate")}</span>}
         <span className="text-sm text-muted-foreground">
           {t("{n} rate per {importo}", { n: quante, importo: formatCurrency(nostro) })}
         </span>
@@ -86,7 +87,7 @@ export function DistintaDalMovimento({
           <span className="text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-400">
             {diff > 0
               ? t("mancano {importo}", { importo: formatCurrency(diff) })
-              : t("avanzano {importo}", { importo: formatCurrency(-diff) })}
+              : t("Le rate superano il residuo di {importo}", { importo: formatCurrency(-diff) })}
           </span>
         )}
         <Button
@@ -102,7 +103,7 @@ export function DistintaDalMovimento({
       <p className="mt-2 text-xs text-muted-foreground">
         {chiusa
           ? t("Questo addebito ha già chiuso le sue rate: qui si vede quali, e si può disfare.")
-          : t("Qui ci sono le rate che risultano per questa scadenza, e si carica la distinta dell'ufficio o la contabile della banca.")}
+           : t("Confronta le rate della scadenza con la contabile bancaria. Il totale delle candidate non modifica il residuo.")}
       </p>
 
       {aperta && (chiusa

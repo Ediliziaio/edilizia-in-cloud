@@ -186,6 +186,14 @@ export interface ProceduraPsc {
   responsabile?: string;
 }
 
+/** Chi ha dichiarato, e quando, che il PSC non chiede procedure di dettaglio: vale per la sola revisione indicata. */
+export interface ConfermaNessunaProceduraPsc {
+  nome: string;
+  /** Data ISO (aaaa-mm-gg). */
+  il: string;
+  psc?: IdentitaPscSchedaPos;
+}
+
 export interface AllegatoPos {
   tipo: TipoAllegato;
   nome: string;
@@ -194,6 +202,8 @@ export interface AllegatoPos {
 
 export interface PosContenuto {
   versione_psc?: 1;
+  /** Dal 18/12/2026: il «no» alla lettera h) vale solo con una conferma nominativa e le risposte generiche vanno precisate. */
+  versione_risposta_psc?: 1;
   versione_requisiti_addetti?: 1;
   versione_evidenze_operative?: 1;
   versione_controlli?: 1 | 2;
@@ -248,7 +258,7 @@ export interface PosContenuto {
   formazione: RigaFormazione[];
   rumore: { esito: string; righe: RigaRumore[]; rapporto?: RapportoRumorePos };
   lavorazioni: Lavorazione[];
-  procedure_psc: { psc_presente: boolean; richieste: boolean; voci: ProceduraPsc[]; documento?: RiferimentoPsc };
+  procedure_psc: { psc_presente: boolean; richieste: boolean; voci: ProceduraPsc[]; documento?: RiferimentoPsc; conferma_nessuna?: ConfermaNessunaProceduraPsc };
   allegati: AllegatoPos[];
 }
 
@@ -395,6 +405,14 @@ export function normalizzaLavorazione(v: unknown, id: string): Lavorazione {
  * restituisce un POS con tutte le chiavi: l'editor e il controllo non devono
  * mai trovare un campo che manca.
  */
+function normalizzaConfermaNessuna(v: unknown): ConfermaNessunaProceduraPsc | undefined {
+  if (!isObj(v)) return undefined;
+  const nome = str(v.nome).trim().slice(0, 160), il = str(v.il).trim();
+  if (!nome || !/^\d{4}-\d{2}-\d{2}$/.test(il)) return undefined;
+  const psc = normalizzaIdentitaPscSchedaPos(v.psc);
+  return { nome, il, ...(psc ? { psc } : {}) };
+}
+
 export function normalizzaPos(v: unknown): PosContenuto {
   const base = posVuoto();
   if (!isObj(v) || v.versione_modello !== POS_VERSIONE_MODELLO) return base;
@@ -416,6 +434,7 @@ export function normalizzaPos(v: unknown): PosContenuto {
     ...(v.versione_evidenze_operative === 1 ? { versione_evidenze_operative: 1 as const } : {}),
     ...(v.versione_requisiti_addetti===1?{versione_requisiti_addetti:1 as const}:{}),
     ...(v.versione_psc===1 ? {versione_psc:1 as const} : {}),
+    ...(v.versione_risposta_psc===1 ? {versione_risposta_psc:1 as const} : {}),
     versione_controlli: v.versione_controlli === 2 ? 2 : 1,
     ...(v.versione_prodotti === 1 ? { versione_prodotti: 1 as const } : {}),
     ...(v.versione_tecnica === 1 ? { versione_tecnica: 1 as const } : {}),
@@ -506,6 +525,7 @@ export function normalizzaPos(v: unknown): PosContenuto {
       psc_presente: bool(psc.psc_presente),
       richieste: bool(psc.richieste),
       ...(normalizzaRiferimentoPsc(psc.documento) ? {documento:normalizzaRiferimentoPsc(psc.documento)} : {}),
+      ...(normalizzaConfermaNessuna(psc.conferma_nessuna) ? {conferma_nessuna:normalizzaConfermaNessuna(psc.conferma_nessuna)} : {}),
       voci: arr(psc.voci).map((p) => {
         const o = isObj(p) ? p : {};
         const fonteEstratto = normalizzaIdentitaPscSchedaPos(o.fonte_estratto);
@@ -611,6 +631,41 @@ const dataIsoValida = (s: string): boolean => {
   const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 };
+
+const piano = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const RISPOSTA_GENERICA = new RegExp("^(?:" + [
+  // «utilizzare i DPI», «uso dei dispositivi di protezione individuale previsti»
+  "(?:si )?(?:utilizz\\w+|usare|usano|indoss\\w+|impieg\\w+|uso|utilizzo)(?: \\w+){0,3} (?:dpi|dispositivi di protezione(?: individuale)?)(?: \\w+){0,2}",
+  // «rispettare le norme di sicurezza», «attenersi al PSC», «seguire le prescrizioni del piano»
+  "(?:si )?(?:rispett\\w+|osserv\\w+|atteners\\w+|attenendosi|segu\\w+|applic\\w+)(?: \\w+){0,3} (?:norm\\w+|psc|piano|prescrizion\\w+|disposizion\\w+|indicazion\\w+|legge|regol\\w+)(?: \\w+){0,3}",
+  // «come da PSC», «vedi PSC», «secondo normativa vigente»
+  "(?:come da|come previsto (?:da|dal|nel)|vedi|vedere|secondo|in conformita (?:a|al|alla))(?: \\w+){0,2} (?:psc|piano|normativa|norma|norme|legge)(?: \\w+){0,2}",
+  // «prestare la massima attenzione»
+  "(?:(?:prest\\w+|fare|porre|con) )?(?:la )?(?:massima )?attenzione(?: \\w+){0,2}",
+].join("|") + ")$");
+/**
+ * Una risposta che non dice niente di questo cantiere: la prescrizione ricopiata, oppure una sola frase di rito
+ * («utilizzare i DPI», «rispettare le norme di sicurezza», «come da PSC»). Solo la risposta intera e corta:
+ * «Rispettare il divieto: consegna vetri dopo le 10 con moviere al cancello» NON è generica.
+ */
+export function rispostaPscGenerica(indicazioni: string, procedura = ""): boolean {
+  const r = piano(indicazioni);
+  if (!r) return false;
+  return r === piano(procedura) || RISPOSTA_GENERICA.test(r);
+}
+/** Quanti punti del PSC in uso sono già stati letti e collegati alle lavorazioni (estratti della revisione corrente). */
+export function puntiPscLetti(pos: PosContenuto): number {
+  const doc = pos.procedure_psc.documento;
+  return pos.lavorazioni.reduce((n, l) => {
+    const f = l.fonti_scheda?.psc;
+    return n + (f && !pscSchedaDaRiesaminare(f, doc) ? f.estratti.length : 0);
+  }, 0);
+}
+/** La conferma «il PSC non chiede procedure» vale solo per la revisione del PSC su cui è stata data. */
+export function confermaNessunaValida(pos: PosContenuto): boolean {
+  const c = pos.procedure_psc.conferma_nessuna, doc = pos.procedure_psc.documento;
+  return !!c && !vuoto(c.nome) && dataIsoValida(c.il) && (!doc || !pscSchedaDaRiesaminare(c.psc ?? { id: "", revisione: "", sha256: "" }, doc));
+}
 
 /**
  * Le voci che mancano perché il POS abbia i contenuti minimi dell'Allegato XV.
@@ -821,8 +876,18 @@ export function vociMancanti(pos: PosContenuto): VoceMancante[] {
         if (!citazione) add("3.2.1 h)", "psc", `Procedura PSC ${i+1}: ricollega un estratto OCR confermato dalla lavorazione`);
       }
       if (vuoto(v.procedura) || vuoto(v.indicazioni)) add("3.2.1 h)", "psc", `Procedura PSC ${i+1}: completa prescrizione e risposta operativa`, `psc-${i}-${vuoto(v.procedura) ? "p" : "i"}`);
+      else if (pos.versione_risposta_psc === 1 && rispostaPscGenerica(v.indicazioni, v.procedura)) add("3.2.1 h)", "psc", `Procedura PSC ${i+1}: la risposta è generica, scrivi cosa fate in questo cantiere`, `psc-${i}-i`);
       if(v.lavorazione_id && !pos.lavorazioni.some(l=>l.id===v.lavorazione_id)) add("3.2.1 h)", "psc", `Procedura PSC ${i+1}: lavorazione non più presente`);
     });
+  }
+  // «Il PSC non chiede procedure» è una dichiarazione: serve chi la fa, quando, e su quale revisione.
+  if (pos.versione_risposta_psc === 1 && pos.procedure_psc.psc_presente && !pos.procedure_psc.richieste && !confermaNessunaValida(pos)) {
+    const punti = puntiPscLetti(pos);
+    add("3.2.1 h)", "psc", pos.procedure_psc.conferma_nessuna
+      ? "La conferma «il PSC non chiede procedure» riguarda un'altra revisione del PSC: confermala di nuovo"
+      : punti
+        ? `Il PSC letto contiene ${punti} ${punti === 1 ? "punto collegato" : "punti collegati"} alle lavorazioni: rispondi, oppure conferma con il tuo nome che non chiede procedure`
+        : "Conferma con il tuo nome che il PSC non chiede procedure di dettaglio", "psc-conferma");
   }
   // Procedure richieste dal PSC
   if (pos.procedure_psc.psc_presente && pos.procedure_psc.richieste && !pos.procedure_psc.voci.some((v) => !vuoto(v.procedura))) {

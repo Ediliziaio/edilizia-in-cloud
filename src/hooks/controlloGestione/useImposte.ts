@@ -34,13 +34,13 @@ export interface ImposteResult {
   };
 }
 
-export function useImposte(anno: number) {
+export function useImposte(anno: number, attivo = true) {
   const companyId=useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "imposte", anno, "reconciled-v1", companyId] as const,
-    enabled: !!companyId,
-    queryFn: async (): Promise<ImposteResult> => {
-            const { data, error } = await cgRpc("cg_get_imposte_dettaglio_safe", { p_anno: anno });
+    enabled: !!companyId && attivo,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<ImposteResult> => {
+            const { data, error } = await cgRpc("cg_get_imposte_dettaglio_safe", { p_anno: anno }, signal);
       if (error) throw error;
       return data as unknown as ImposteResult;
     },

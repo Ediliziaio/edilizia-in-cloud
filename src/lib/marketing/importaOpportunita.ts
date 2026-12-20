@@ -203,7 +203,11 @@ export async function importaOpportunita(ctx: ContestoOpportunita, rows: Record<
     // L'opportunità va al venditore scelto (a turno se più d'uno); un contatto nuovo va alla stessa
     // persona. Il turno passa solo se l'opportunità entra.
     const assegnato = assegnaATurno(turno, opzioni.assegnatari);
-    const conAssegnato = assegnato ? { assigned_to: assegnato } : {};
+    const conAssegnato = {
+      ...(assegnato ? { assigned_to: assegnato } : {}),
+      // Il registro sulla riga: le automazioni sanno subito che viene da un'importazione.
+      ...(registro ? { importazione_id: registro } : {}),
+    };
     try {
       const chiave = p.contatto.email ?? p.contatto.phone ?? "";
       let contactId = trova(p.contatto) ?? (chiave ? creatiOra.get(chiave) ?? null : null);

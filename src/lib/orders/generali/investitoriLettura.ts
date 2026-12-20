@@ -17,7 +17,7 @@ const testo = (v: unknown): string | null => (typeof v === "string" && v.trim() 
 const giorno = (v: unknown): string | null => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 
 export const COLONNE_FONTE =
-  "id, tipo, nome, soggetto, cliente_id, email, impegno, quota_utile_pct, tasso_pct, data_inizio, scadenza, nota, ordine, forma, spese_iniziali, rimborso, ammortamento_dal";
+  "id, tipo, nome, soggetto, cliente_id, email, impegno, quota_utile_pct, tasso_pct, data_inizio, scadenza, nota, ordine, forma, spese_iniziali, rimborso, ammortamento_dal, assicurato, garanzia, scadenza_polizza";
 export const COLONNE_MOVIMENTO = "id, fonte_id, tipo, data, importo, nota, unita_id";
 export const COLONNE_RENDICONTO =
   "id, fonte_id, fonte_nome, destinatario, oggetto, stato, errore, pdf_path, created_at, inviato_at, versione_piano:numeri->>versionePiano, con_piano:numeri->>conPiano";
@@ -37,6 +37,11 @@ export function leggiFonti(data: unknown): Fonte[] {
       tassoPct: numero(r.tasso_pct),
       dataInizio: giorno(r.data_inizio),
       scadenza: giorno(r.scadenza),
+      ...("assicurato" in r ? {
+        assicurato: typeof r.assicurato === "boolean" ? r.assicurato : null,
+        garanzia: testo(r.garanzia),
+        scadenzaPolizza: testo(r.scadenza_polizza),
+      } : {}),
       nota: testo(r.nota),
       ordine: numero(r.ordine) ?? 0,
       forma: (FORME_DEBITO as readonly unknown[]).includes(r.forma) ? (r.forma as FormaDebito) : null,

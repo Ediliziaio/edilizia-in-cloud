@@ -7,7 +7,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { pesoMediaValido } from "@/lib/orders/avanzamentoCommessa";
-import { controlliValidi } from "@/lib/orders/nuovaCommessa";
 
 type Riga = Record<string, unknown>;
 
@@ -94,10 +93,8 @@ export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { 
 
   const imp = scheda.impostazioni_fasi;
   metti(["peso-media-fasi", companyId], pesoMediaValido(imp?.peso_media));
-  metti(["impostazioni-avvio", companyId], {
-    modelloFasi: imp?.modello_fasi_predefinito ?? null,
-    controlli: controlliValidi(imp?.controlli_avvio),
-  });
+  // La scheda non contiene tipi_lavoro e misure_regola. Non deve sostituire
+  // la configurazione completa con una proiezione parziale.
 
   // Il riepilogo RPC non include incassi, storni e importate: non è la stessa
   // proiezione della vista Fatture e Incassi. La lettura completa usa la propria cache.

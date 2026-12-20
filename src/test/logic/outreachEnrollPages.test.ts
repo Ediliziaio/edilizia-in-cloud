@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { arruolaPagine, chiaveArruolamento, cursoreArruolamento } from "@/components/admin/outreach/enrollPages";
+import { arruolaPagine, chiaveArruolamento, cursoreArruolamento, motiviEsclusi } from "@/components/admin/outreach/enrollPages";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
@@ -34,4 +34,22 @@ it("continua dopo una pagina di soli esclusi e usa il protocollo di arruolamento
     body: { sequence_ref: "sequenza", tag: "lista", quanti: 20, after: "posizione-500" },
   });
   expect(cursoreArruolamento(chiave)).toBeNull();
+});
+
+it("dice il motivo scritto dalla funzione, non «non-2xx», e quanti erano già entrati", async () => {
+  const errore = (testo: string) => Object.assign(new Error("Edge Function returned a non-2xx status code"), { context: { json: async () => ({ error: testo }) } });
+  invoke.mockResolvedValueOnce({ data: null, error: errore("Assegna un brand alla sequenza") });
+  await expect(arruolaPagine({ sequence_id: "s", tag: "t" }, { quanti: 10 })).rejects.toThrow("Assegna un brand alla sequenza");
+  invoke.mockResolvedValueOnce({ data: { enrolled: 4, valutati: 500, altri: true, next_cursor: "p" }, error: null })
+    .mockResolvedValueOnce({ data: null, error: errore("Errore") });
+  await expect(arruolaPagine({ sequence_id: "s", tag: "t" }, { quanti: 10 })).rejects.toThrow("4 già iscritti");
+});
+
+it("elenca i motivi di esclusione dal più frequente", () => {
+  expect(motiviEsclusi({
+    enrolled: 1, valutati: 20, altri: false, skipped_pec: 2, skipped_role: 9, skipped_lock: 8, lock_negato_per_motivo: { brand_gia_utilizzato: 5, boh: 3 },
+  })).toEqual([
+    { testo: "indirizzi generici (info@…)", n: 9 }, { testo: "già contattati da questo brand in passato", n: 5 },
+    { testo: "bloccati (boh)", n: 3 }, { testo: "PEC", n: 2 },
+  ]);
 });

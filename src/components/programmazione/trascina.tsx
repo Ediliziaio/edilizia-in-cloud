@@ -11,7 +11,7 @@ export type Trascinato =
   | { kind: "squadra"; id: string; da: null }
   | { kind: "esterno"; id: string; da: string | null }
   /** I componenti di una squadra presenti in un intervento: si spostano tutti insieme. */
-  | { kind: "gruppo"; id: string; da: string; persone: string[] }
+  | { kind: "gruppo"; completa?: boolean; id: string; da: string; persone: string[] }
   /** Una carta della lavagna: lasciata su un altro giorno, il cantiere passa a quel giorno. */
   | { kind: "carta"; id: string; da: null }
   /** Un blocco del calendario del giorno: si sposta d'orario. */

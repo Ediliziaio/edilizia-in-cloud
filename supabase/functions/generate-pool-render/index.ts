@@ -1,3 +1,6 @@
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {qualityAudit,checkBrief} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 // generate-pool-render - Edge Function EiC
 // Render Piscine AI - Provider unificato OpenRouter + fallback
@@ -400,6 +403,8 @@ Deno.serve(async (req) => {
       }
 
       finalProviderPrompt = [finalProviderPrompt, vincoloFonte3d(rawConfig)].filter(Boolean).join("\n\n");
+      const regionRules=regionPrompt(rawConfig);
+      if(regionRules) finalProviderPrompt+="\n\n"+regionRules;
       let providerResult: Awaited<ReturnType<typeof generateCandidate>>;
       try {
         providerResult = await generateCandidate(finalProviderPrompt, true);
@@ -414,14 +419,15 @@ Deno.serve(async (req) => {
         providerResult = await generateCandidate(finalProviderPrompt, false);
       }
 
-      // ── QA VISION piscine (audit 16/07) ────────────────────────────────
+      let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
+    // ── QA VISION piscine (audit 16/07) ────────────────────────────────
       // Difetti tipici: DUE piscine, vasca con geometria/scala impossibile
       // (acqua in salita, bordi deformati), casa/giardino ridisegnati oltre
       // l'area piscina, prospettiva cambiata. 1 retry budget-gated.
       try {
         const qaPrompt = [
-          "You are a LENIENT quality inspector for a swimming pool installation render.",
-          "Image 1 = SOURCE photo of the real garden/outdoor space. Image 2 = CANDIDATE render (same space with the new pool installed per brief).",
+          "You are a LENIENT quality inspector for a swimming pool project, including removal.",
+          "Image 1 = SOURCE photo of the real garden/outdoor space. Image 2 = CANDIDATE render (same space after the requested operation, including removal if specified).",
           'Answer STRICT JSON only: {"pass": boolean, "issues": [{"category": string, "detail": string}]}.',
           "Fail ONLY on clear, unambiguous violations:",
           "- duplicated_pool: TWO or more pools when the brief asks for one.",
@@ -430,17 +436,20 @@ Deno.serve(async (req) => {
           "- geometry_change: camera angle, perspective or crop clearly different from the source.",
           "- invented_objects: people, furniture or structures in neither the source nor the brief.",
           ...QA_BLOCCO_RICOMPOSIZIONE,
-          "When in doubt, PASS. The NEW pool itself is expected — only duplications, physics breaks and non-target changes fail.",
+          "Also fail clear selected_feature_mismatch. Accept authorised differences from the source only when consistent with the selected operation. Do not guess hidden details.",
+          checkBrief("pool",rawConfig),
+        regionRules,
         ].join("\n");
 
         const sourceDataUrl = `data:${
           imgBlob.type || "image/jpeg"
         };base64,${bytesToBase64(new Uint8Array(await imgBlob.arrayBuffer()))}`;
 
-        const qaResult = await callVisionQa({
+        const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
           sourceImageDataUrl: sourceDataUrl,
-          candidateImageDataUrl: providerResult.imageDataUrl,
+          candidateImageDataUrl: image,
           qaPrompt,
           metadata: {
             task_kind: "render_image_qa",
@@ -448,6 +457,8 @@ Deno.serve(async (req) => {
             session_id,
           },
         });
+        const qaResult = await inspectImage(providerResult.imageDataUrl);
+        deliveredAudit=qualityAudit(qaResult,1);
 
         const qaIssues = (qaResult.issues ?? []).map((raw) => {
           if (typeof raw === "string") return { category: "unspecified", detail: raw };
@@ -502,6 +513,11 @@ Regenerate applying the FULL brief. ABSOLUTE rules: exactly ONE pool with a perf
               providerResult = primoTentativo;
             } else {
               providerResult = retryResult;
+            deliveredAudit=null;
+            if(tempoQaRender(requestStartedAt)>1500){
+              const finalCheck=await inspectImage(providerResult.imageDataUrl).catch(()=>null);
+              if(finalCheck) deliveredAudit=qualityAudit(finalCheck,2);
+            }
             }
           } catch (retryErr) {
             console.warn(JSON.stringify({
@@ -594,6 +610,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: exactly ONE pool with a perf
           cost_billed: costBilled,
           config_snapshot: {
             ...rawConfig,
+            render_evidence:renderEvidence(requestStartedAt,sharedReferences), qa_audit:deliveredAudit,
             pool_render_payload: promptPayload,
             provider_model_used: modelUsed,
             provider_attempts: providerResult.attempts,

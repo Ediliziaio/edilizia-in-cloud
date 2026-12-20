@@ -42,6 +42,15 @@ export default function SubOrdiniServizio() {
       return (data ?? []) as OrdineServizio[];
     },
   });
+  const schede = useQuery({
+    queryKey: ["ditta-schede", user?.id],
+    enabled: !!user?.id && !!q.data?.some(o => o.order_id),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("campo_ditta_schede" as never);
+      if (error) throw error;
+      return (data ?? []) as unknown as Array<{ scheda_id: string; order_id: string | null; cantiere: string }>;
+    },
+  });
   const azione = useMutation({
     mutationFn: async (v: { os: OrdineServizio; azione: "letto" | "risolto" }) => {
       let percorsi: string[] = [];
@@ -61,18 +70,25 @@ export default function SubOrdiniServizio() {
     onError: (e: unknown) => toast.error(e instanceof Error && e.message ? e.message : t("Non sono riuscito a inviarlo. Riprova.")),
   });
   const apri = (os: OrdineServizio) => {
+    if(azione.isPending)return;
+    if((risposta.trim()||foto.length)&&!window.confirm(t("Uscire senza inviare la risposta e le foto?")))return;
     const nuovo = aperto === os.id ? null : os.id;
     setAperto(nuovo); setRisposta(""); setFoto([]);
     if (nuovo && os.stato === "inviato") azione.mutate({ os, azione: "letto" });
   };
-  const elenco = q.data ?? [];
+  const [soloAperti,setSoloAperti]=useState(false);
+  const aperti=(q.data??[]).filter(os=>["inviato","letto","riaperto"].includes(os.stato)).sort((a,b)=>(a.scadenza||"9999").localeCompare(b.scadenza||"9999"));
+  const elenco = soloAperti?aperti:q.data??[];
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-24">
       <h1 className="flex items-center gap-2 text-lg font-semibold"><ClipboardList className="size-5 text-primary" aria-hidden="true" />{t("Ordini dall'impresa")}</h1>
-      {q.isError ? <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere gli ordini. Riprova tra poco.")}</p>
+      {!q.isError&&!!q.data?.length&&<label className="flex min-h-12 items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!!aperto} checked={soloAperti} onChange={e=>setSoloAperti(e.target.checked)}/>
+        {t("Da gestire per scadenza")} · {aperti.length}</label>}
+      {q.isError ? <p role="alert" className="text-sm text-destructive">{t("Non riesco a leggere gli ordini. Riprova tra poco.")} <button type="button" className="min-h-11 underline" onClick={()=>void q.refetch()}>{t("Riprova")}</button></p>
         : q.isLoading ? <p className="text-sm text-muted-foreground">{t("Carico…")}</p>
-        : elenco.length === 0 ? <p className={cn(RIQUADRO, "text-sm text-muted-foreground")}>{t("Nessun ordine di servizio o contestazione.")}</p>
+        : elenco.length === 0 ? <p className={cn(RIQUADRO, "text-sm text-muted-foreground")}>{soloAperti?t("Nessun ordine aperto"):t("Nessun ordine di servizio o contestazione.")}</p>
         : elenco.map(os => {
           const st = STATI_OS[os.stato];
           const espanso = aperto === os.id;
@@ -83,6 +99,9 @@ export default function SubOrdiniServizio() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold uppercase text-muted-foreground">{os.tipo === "contestazione" ? t("Contestazione") : t("Ordine di servizio")}</span>
                   <span dir="auto" className="block text-sm font-semibold">{os.titolo}</span>
+                  <span className="block text-xs">{os.order_id
+                    ? schede.data?.find(s => s.order_id === os.order_id)?.cantiere || (schede.isLoading ? t("Caricamento cantiere…") : t("Cantiere non disponibile"))
+                    : t("Intera ditta")}</span>
                   {os.scadenza && <span className="block text-xs text-muted-foreground">{t("Entro il {data}", { data: format(parseISO(os.scadenza), "d MMM", { locale: dateFnsCampo() }) })}</span>}
                 </span>
                 <span className={cn(CHIP, st.cls)}>{t(st.label)}</span>
@@ -95,10 +114,10 @@ export default function SubOrdiniServizio() {
                   {os.risposta && <p dir="auto" className="rounded-lg bg-muted p-2"><span className="font-semibold">{t("Vostra risposta")}:</span> {os.risposta}</p>}
                   {daFare && (
                     <div className="space-y-2">
-                      <textarea value={risposta} onChange={e => setRisposta(e.target.value)} rows={3} maxLength={2000} placeholder={t("Cosa avete fatto")}
+                      <textarea disabled={azione.isPending} aria-label={t("Cosa avete fatto")} value={risposta} onChange={e => setRisposta(e.target.value)} rows={3} maxLength={2000} placeholder={t("Cosa avete fatto")}
                         className="w-full rounded-xl border bg-background px-3 py-2 text-base" />
                       <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-semibold">
-                        <input type="file" accept="image/*" capture="environment" multiple className="sr-only"
+                        <input disabled={azione.isPending} type="file" accept="image/*" capture="environment" multiple className="sr-only"
                           onChange={e => setFoto(Array.from(e.target.files ?? []).slice(0, 6))} />
                         {foto.length ? t("{n} foto pronte", { n: foto.length }) : t("Aggiungi una foto")}
                       </label>

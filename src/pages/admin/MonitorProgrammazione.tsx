@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { operativa } from "@/hooks/useModalitaProgrammazione";
 import { toast } from "sonner";
 interface Stato {
-  disponibile: boolean;
   limite: number;
   richieste: number;
   versione: number;
@@ -48,7 +47,6 @@ export function MonitorProgrammazione({ company }: { company: string }) {
                 p_company_id: company,
                 p_opzioni: {
                   versione: v.versione,
-                  disponibile: form.has("disponibile"),
                   limite: Number(form.get("limite")),
                 },
               });
@@ -65,14 +63,6 @@ export function MonitorProgrammazione({ company }: { company: string }) {
             {v.modalita} · Ultimi 30 giorni per data di lavoro · {v.giorni}{" "}
             giornate salvate, {v.cantieri} cantieri, {v.note} note personali
           </p>
-          <label>
-            <input
-              name="disponibile"
-              type="checkbox"
-              defaultChecked={v.disponibile}
-            />{" "}
-            Consenti la personalizzazione aziendale
-          </label>
           <label>
             Richieste AI giornaliere (0 disattiva){" "}
             <input

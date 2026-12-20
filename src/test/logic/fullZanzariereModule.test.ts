@@ -13,7 +13,7 @@ describe("Zanzariere: documento originale completo", () => {
     expect(t.percorso_cliente?.fasi).toHaveLength(4);
     expect(t.garanzie).toHaveLength(4);
     expect(t.faq_items).toHaveLength(8);
-    expect(t.pdf_pages_order?.filter(p => p.visible).map(p => p.id)).toEqual(expect.arrayContaining(["come_funziona", "protezione", "controlli", "documenti", "diario", "allegato_tecnico"]));
+    expect(t.pdf_pages_order?.filter(p => p.visible).map(p => p.id)).toEqual(expect.arrayContaining(["come_funziona", "protezione", "controlli", "allegato_tecnico"]));
     expect(JSON.stringify(t.pdf_blocchi)).not.toMatch(/warm edge|vetrocamera|trasmittanza/);
     expect(t.testimonianze_default).toEqual([]);
     expect(t.condizioni_legali_attivo).toBe(false);

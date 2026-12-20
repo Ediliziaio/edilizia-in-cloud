@@ -229,10 +229,13 @@ export interface DocEdileModello {
 }
 
 export interface DocEdileDati {
+  vistaStudio?: ReturnType<typeof import("@/lib/moduli-vendita/visteOfferta").leggiVista>;
   titoloDocumento?: string;
   filigrana?: string | null;
   firmaOnlineUrl?: string | null;
   titoloChiusura?: string | null;
+  settoreIntervento?: string;
+  impiantoSportivo?: boolean;
   passiChiusura?: DocEdileVoceElenco[];
   mostraChiusura?: boolean;
   /** Ordine unificato dei capitoli standard e delle sezioni tecniche. */

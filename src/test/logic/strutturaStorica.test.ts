@@ -1,0 +1,39 @@
+import { expect, it } from "vitest";
+import { strutturaStorica } from "@/lib/controlloGestione/strutturaStorica";
+
+const ordine = (id: string, work_start_date: string, work_end_date?: string) => ({ id, work_start_date, work_end_date });
+const stati = new Set<string>();
+it("ripartisce anche i giorni parziali e i costi finiti", () => {
+  const x = strutturaStorica([ordine("a","2024-02-01"),ordine("b","2024-02-20","2024-02-29")],
+    [{ importo: 2900, al: "2024-02-29" }, { importo: 3100, dal: "2024-03-01" }], "2024-03-03", stati);
+  expect(x.perOrdine.get("a")?.totale).toBe(2700);
+  expect(x.perOrdine.get("b")?.totale).toBe(500);
+});
+it("assegna i centesimi una volta sola", () => {
+  const x = strutturaStorica(["c","b","a"].map(id => ordine(id,"2026-04-01")), [{ importo: 100 }], "2026-04-30", stati);
+  expect(x.perOrdine.get("a")?.totale).toBe(33.34);
+  expect([...x.perOrdine.values()].reduce((v,p) => v + Math.round(p.totale! * 100), 0)).toBe(10000);
+});
+it("Bonarrigo, il secondo cantiere entra il 3 agosto", () => {
+  const x = strutturaStorica([ordine("a","2025-05-26","2027-09-30"), ordine("b","2026-08-03","2027-01-06")],
+    [{ importo: 9786.13 }], "2026-12-14", stati);
+  const a = x.perOrdine.get("a")!;
+  expect(a.righe.find(r => r.mese === "2026-07")?.quota).toBe(9786.13);
+  expect(a.righe.find(r => r.mese === "2026-08")).toMatchObject({ min: 1, max: 2 });
+  expect(a.righe.at(-1)?.giorni).toBe(14);
+  expect(a.totale).toBeGreaterThan(150000);
+});
+it("Vulcano, senza costi non inventa un margine e segnala le date mancanti", () => {
+  const ordini = [
+    ...Array.from({ length: 87 }, (_, n) => ({ id: "x" + n })),
+    ordine("a","2025-06-01","2027-06-30"), ordine("b","2026-07-13","2027-04-13"),
+    { ...ordine("c","2026-10-05","2026-11-30"), current_status_id: "fine", percentuale_avanzamento: 25 },
+    ordine("d","2026-12-01"), ordine("e","2026-12-01","2026-12-31"),
+  ];
+  const x = strutturaStorica(ordini, [], "2026-12-14", new Set(["fine"]));
+  expect(x.esclusi).toBe(87);
+  expect(x.perOrdine.get("c")?.righe.at(-1)?.mese).toBe("2026-11");
+  const ipotesi = strutturaStorica(ordini, [{ importo: 3100 }], "2026-12-14", new Set(["fine"]));
+  expect(ipotesi.perOrdine.get("d")?.totale).toBe(350);
+  expect(x.perOrdine.get("a")?.totale).toBeNull();
+});

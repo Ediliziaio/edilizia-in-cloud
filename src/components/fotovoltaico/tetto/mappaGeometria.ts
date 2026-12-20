@@ -97,7 +97,23 @@ export function pianoDaMappaFv(
 /** Aggiorna i contorni conservando posa, ostacoli e impostazioni delle falde non modificate. */
 export function aggiornaPianoDaMappaFv(mappa: MappaFv, precedente: DisegnoCommercialeFv | null): DisegnoCommercialeFv {
   const nuovo = pianoDaMappaFv(mappa, precedente?.modulo ?? { corto: 1.134, lungo: 1.762, stimato: true });
-  if (!precedente?.mappa) return nuovo;
+  if (!precedente?.mappa) return precedente?.schema3d ? {...nuovo,schema3d:precedente.schema3d} : nuovo;
+  // Una traslazione rigida non cambia le coordinate locali del piano di posa.
+  const base = precedente.mappa.falde;
+  const a = base[0]?.punti[0], b = mappa.falde[0]?.punti[0];
+  if (a && b && base.length === mappa.falde.length && mappa.falde.every((f,i) => {
+    const old = base[i];
+    return old.id === f.id && old.nome === f.nome && old.azimut === f.azimut &&
+      old.inclinazione === f.inclinazione && old.dislivelloGronda === f.dislivelloGronda &&
+      old.punti.length === f.punti.length && f.punti.every((p,j) =>
+        Math.hypot(p.x-old.punti[j].x-(b.x-a.x),p.y-old.punti[j].y-(b.y-a.y)) < 1e-7);
+  })) return {...precedente, mappa};
+  // Dopo una rotazione le falde inclinate possono conservare la stessa base locale.
+  if (nuovo.falde.length===precedente.falde.length && nuovo.falde.every((f,i)=>{
+    const old=precedente.falde[i];
+    return old.id===f.id && old.punti.length===f.punti.length &&
+      old.punti.every((p,j)=>Math.hypot(p.x-f.punti[j].x,p.y-f.punti[j].y)<1e-6);
+  })) return {...precedente,falde:nuovo.falde,mappa};
   const prima = riferimentiTettoReale(edificioDaMappaFv(precedente.mappa));
   const dopo = riferimentiTettoReale(edificioDaMappaFv(mappa));
   const geometria = (f: MappaFv["falde"][number] | undefined) => f ? JSON.stringify([f.punti,f.inclinazione,f.azimut,f.dislivelloGronda ?? 0]) : "";

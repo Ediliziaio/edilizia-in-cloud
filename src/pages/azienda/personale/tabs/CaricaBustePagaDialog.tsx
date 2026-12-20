@@ -171,7 +171,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           file_path: percorso,
           pagine: r.pagine.length,
           nome_letto: r.nome,
-          codice_fiscale_letto: r.abbinatoPer === "codice_fiscale" ? r.codiceFiscale : null,
+          codice_fiscale_letto: r.abbinatoPer === "codice_fiscale" || (!persona && !r.collettiva && r.tipo === "cedolino") ? r.codiceFiscale : null,
           f24: r.tipo === "f24" ? r.f24 ?? null : null,
           cassaEdile: r.tipo === "cedolino" ? r.cassaEdile ?? null : null,
           accantonamenti: r.tipo === "cedolino" ? r.accantonamenti ?? null : null,

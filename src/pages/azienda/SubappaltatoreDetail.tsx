@@ -1,3 +1,7 @@
+import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
+import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
+import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
+import { RichiesteUfficio } from "@/components/subappaltatori/ScambiDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { OrdiniServizioUfficio } from "@/components/subappaltatori/OrdiniServizioUfficio";
 import { SalPaymentDialog } from "@/components/subappaltatori/SalPaymentDialog";
@@ -16,13 +20,17 @@ import { SubcontractorSupplierLink } from "@/components/suppliers/SubcontractorS
 import { FattureDebitiSubappaltatore } from "@/components/suppliers/FattureDebitiSubappaltatore";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSubappaltatoriAuthorization } from "@/hooks/useSubappaltatoriAuthorization";
+import { QuadroDitta } from "@/components/subappaltatori/QuadroDitta";
+import { riepilogoContratto } from "@/lib/subappaltatori/riconciliazioneContratto";
+import { euroSub } from "@/lib/subappaltatori/lavoriMisure";
+import { differenceInCalendarDays } from "date-fns";
 import { useContext, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { format, differenceInDays, parseISO } from 'date-fns';
+import { format, isValid, parseISO } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,14 +60,14 @@ import type {
   DocumentoSubappaltatore, StatoSALSub, TipoDocumentoSub,
 } from '@/types/subappaltatori';
 import {
-  TIPO_DOC_LABELS,
+  TIPO_DOC_LABELS, classifyTipoDocumento, guessScadenzaFromName,
   SUBAPPALTATORI_DOCUMENTI_BUCKET as DOCUMENT_BUCKET,
 } from '@/lib/sicurezza/bulkDocumenti';
-import { extractDurcExpiryFromPdf } from '@/lib/sicurezza/durcExpiry';
+import { SuggerimentoDocumento } from "@/components/subappaltatori/SuggerimentoDocumento";
 import BulkDocumentiUploadDialog from './subappaltatore/BulkDocumentiUploadDialog';
 import { chiaviContratti, useContrattiSubappaltatore } from '@/hooks/useContrattiSubappaltatore';
-import { ContrattiSubappalto, LavoriSubappaltatore, type ContrattoCompleto } from '@/components/subappaltatori/ContrattiSubappalto';
-import { parseDecimalIT } from '@/lib/parseDecimalIT';
+import { ContrattiSubappalto, type ContrattoCompleto } from '@/components/subappaltatori/ContrattiSubappalto';
+import { parseDecimalITStrict } from '@/lib/parseDecimalIT';
 import { OperaiSubappaltatore } from '@/components/subappaltatori/OperaiSubappaltatore';
 import { IncarichiCantiere } from '@/components/sicurezza/IncarichiCantiere';
 import { FascicoloDocumenti } from '@/components/sicurezza/FascicoloDocumenti';
@@ -70,11 +78,18 @@ function SceltaContratto({ contratti, valore, onCambia }: { contratti: Contratto
   const t = useT();
   // Con un contratto solo non c'è niente da scegliere.
   const nome = (c: ContrattoCompleto) => [c.commessa?.order_code, c.numero_contratto, c.senza_documento ? t("senza contratto scritto") : null, c.commessa?.description].filter(Boolean).join(' · ') || t("Contratto");
-  if (contratti.length === 1) return <p className="min-w-0 truncate text-sm"><span className="text-muted-foreground">{t("Contratto:")} </span><span className="font-medium">{nome(contratti[0])}</span></p>;
+  if (contratti.length === 1 && valore) {
+    const c=contratti[0];
+    return <div className="min-w-0 text-sm">
+      <p className="break-words font-semibold">{c.numero_contratto || t("Contratto")} <span className="ml-1 rounded-md bg-muted px-2 py-1 text-xs font-medium capitalize">{t(c.stato)}</span></p>
+      <p className="mt-1 break-words text-xs text-muted-foreground">{[c.commessa?.order_code,c.commessa?.description].filter(Boolean).join(" · ")}</p>
+    </div>;
+  }
   return (
     <div className="flex min-w-0 flex-col gap-1 text-sm sm:flex-row sm:items-center sm:gap-3">
       <span className="text-muted-foreground">{t("Contratto:")}</span>
       <UniformSelect className="h-10 w-full min-w-0 max-w-xl truncate rounded-md border bg-background px-2 text-sm" value={valore} onChange={(e) => onCambia(e.target.value)} aria-label={t("Contratto")}>
+        {!valore && <option value="" disabled>{t("Scegli un contratto")}</option>}
         {contratti.map((c) => (
           <option key={c.id} value={c.id}>{nome(c)}</option>
         ))}
@@ -95,10 +110,10 @@ function DurcBadge({ scadenza, hasDoc }: { scadenza: string | null; hasDoc?: boo
       ? <Badge className="bg-amber-500 text-white">{t("DURC · scadenza mancante")}</Badge>
       : <Badge variant="outline">{t("DURC assente")}</Badge>;
   }
-  const daysLeft = differenceInDays(parseISO(scadenza), new Date());
+  const daysLeft = differenceInCalendarDays(parseISO(scadenza), new Date());
   if (daysLeft < 0) return <Badge className="bg-red-600 text-white">{t("DURC scaduto")}</Badge>;
   if (daysLeft <= 30) return <Badge className="bg-yellow-500 text-white">{t("DURC {daysLeft}gg", { daysLeft: String(daysLeft ?? "") })}</Badge>;
-  return <Badge className="bg-green-600 text-white">{t("DURC OK")}</Badge>;
+  return <Badge className="bg-green-600 text-white">{t("DURC") + " · " + format(parseISO(scadenza),"dd/MM/yyyy")}</Badge>;
 }
 
 // TIPO_DOC_LABELS e DOCUMENT_BUCKET sono definiti in
@@ -121,8 +136,9 @@ export default function SubappaltatoreDetail() {
   const schedaCommessa = useContext(ContestoSchedaCommessa);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany,user } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
+  useSubappaltoRealtime(companyId, id);
   const permessi = usePermissions();
   // Consultazioni dei Subappaltatori (20290914120000): conta solo il «nega».
   const azioniSub = useSubappaltatoriAuthorization();
@@ -132,6 +148,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch subappaltatore ─────────────────────────────────────────────────
   const { data: sub, isLoading: loadingSub, error: erroreSub, refetch: ricaricaSub } = useQuery({
     queryKey: ['subappaltatore', id, companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('subappaltatori_sicurezza')
@@ -151,21 +168,41 @@ export default function SubappaltatoreDetail() {
   // Dalla commessa si arriva col contratto da aprire (?tab=contratto&contratto=…, Ditte e contratti)
   // o coi suoi SAL (?tab=contabilita&contratto=…, Fatture e costi).
   const [parametri, setParametri] = useSearchParams();
-  const [contrattoSelId, setContrattoSelId] = useState<string | null>(() => parametri.get('contratto'));
-  const [contrattoDaAprire, setContrattoDaAprire] = useState<string | null>(() => parametri.get('tab') === 'contabilita' ? null : parametri.get('contratto'));
+  const contrattoSelId=parametri.get('contratto');
+  const [sezione,setSezione]=useState<"panoramica"|"documenti"|"fatture">("panoramica");
+  const cambia=(tab:string,cid=contrattoSelId,vista=parametri.get('vista'))=>{
+    const p=new URLSearchParams(parametri);
+    p.set("tab",tab);
+    if(cid)p.set("contratto",cid);else p.delete("contratto");
+    if(vista)p.set("vista",vista);else p.delete("vista");
+    p.delete("invia");
+    setParametri(p,{replace:true});
+  };
+  const setContrattoSelId=(cid:string)=>cambia(tabAttiva,cid);
+  const [listinoAperto,setListinoAperto]=useState(parametri.get("tab")==="listino");
+  const [prezziPendenti,setPrezziPendenti]=useState(false);
+  const [contrattoDaAprire, setContrattoDaAprire] = useState<string | null>(() => parametri.get('tab') === 'contratto' || parametri.get('invia')==='1' || !parametri.get('tab') ? parametri.get('contratto') : null);
   // Da «Affida e manda il contratto» (11/11/2026): il contratto si apre con l'invio in firma già pronto.
   const [invioDaAprire, setInvioDaAprire] = useState<string | null>(() => (parametri.get('invia') === '1' ? parametri.get('contratto') : null));
-  const [tabAttiva, setTabAttiva] = useState(() => {
+  const tabAttiva = (() => {
     const scheda = parametri.get('tab');
+    if(scheda==="listino"&&!permessi.canViewCosts)return "anagrafica";
     return scheda && ['lavori', 'contratto', 'operai', 'documenti', 'contabilita', 'listino'].includes(scheda) ? scheda : 'anagrafica';
-  });
+  })();
+  const setTabAttiva=(tab:string)=>{
+    setDocumentoMirato(null);
+    if(tab==="listino")setListinoAperto(true);
+    setContrattoDaAprire(null);setSezione("panoramica");cambia(tab);
+  };
   const [commessaPopup, setCommessaPopup] = useState<string | null>(null);
-  const [vistaContabilita, setVistaContabilita] = useState('sal');
-  const contratto = (contratti.find((c) => c.id === contrattoSelId) ?? contratti[0] ?? null) as unknown as ContrattoSubappalto | null;
+  const vistaContabilita=["sal","fatture","ritenute",...(permessi.canViewSubappaltatoriAmministrazione?["mensili"]:[])].find(v=>v===parametri.get('vista'))??'sal';
+  const setVistaContabilita=(v:string)=>cambia("contabilita",contrattoSelId,v);
+  const contratto = (contrattoSelId ? contratti.find((c) => c.id === contrattoSelId) ?? null : contratti.length===1 ? contratti[0] : null) as unknown as ContrattoSubappalto | null;
 
   // ── Fetch SAL ────────────────────────────────────────────────────────────
   const { data: salList = [], isLoading: salCaricamento, isError: salErrore, refetch: ricaricaSal } = useQuery({
     queryKey: ['sal-sub', contratto?.id, companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('sal_subappaltatori')
@@ -182,6 +219,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch ritenute ───────────────────────────────────────────────────────
   const { data: ritenute = [], isLoading: ritenuteLoading, isError: ritenuteError, refetch: ricaricaRitenute } = useQuery({
     queryKey: ['ritenute-sub', contratto?.id, companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('ritenute_garanzia')
@@ -196,8 +234,9 @@ export default function SubappaltatoreDetail() {
   });
 
   // ── Fetch documenti ──────────────────────────────────────────────────────
-  const { data: documenti = [] } = useQuery({
+  const { data: documenti = [], isLoading: attesaDoc, isError: erroreDoc, refetch: rileggiDoc } = useQuery({
     queryKey: ['documenti-sub', id],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('documenti_subappaltatore')
@@ -222,8 +261,9 @@ export default function SubappaltatoreDetail() {
     formazione_operai: 'Formazione operai', patente_crediti: 'Patente a crediti',
     documento_identita: "Documento d'identità", altro: 'Altro',
   };
-  const { data: documentiCompliance = [] } = useQuery({
+  const { data: documentiCompliance = [], isLoading: attesaApp, isError: erroreApp, refetch: rileggiApp } = useQuery({
     queryKey: ['sub-doc-compliance', sub?.campo_subappaltatore_id],
+    refetchInterval: 10000,
     enabled: !!sub?.campo_subappaltatore_id,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -489,8 +529,10 @@ export default function SubappaltatoreDetail() {
   });
 
   // ── Documenti ────────────────────────────────────────────────────────────
+  const [documentoMirato,setDocumentoMirato]=useState<string|null>(null);
   const [docDialog, setDocDialog] = useState(false);
   const [bulkDocDialog, setBulkDocDialog] = useState(false);
+
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docForm, setDocForm] = useState({
     tipo: 'durc' as TipoDocumentoSub,
@@ -504,6 +546,7 @@ export default function SubappaltatoreDetail() {
 
   const uploadDocumentMutation = useMutation({
     mutationFn: async () => {
+      if (!dataPlausibile(docForm.data_rilascio) || (docForm.data_rilascio && docForm.data_scadenza && docForm.data_rilascio>docForm.data_scadenza)) throw new Error(t("Verifica la data di rilascio e la scadenza."));
       if (!docFile) throw new Error(t("Seleziona un file"));
       if (!dataPlausibile(docForm.data_scadenza)) throw new Error(t("Scadenza non valida: controlla l'anno"));
       const safeName = docFile.name.replace(/[^\w.-]+/g, '_');
@@ -541,6 +584,7 @@ export default function SubappaltatoreDetail() {
       queryClient.invalidateQueries({ queryKey: ['sicurezza-documenti', companyId] });
       queryClient.invalidateQueries({ queryKey: ['subappaltatore', id] });
       queryClient.invalidateQueries({ queryKey: ['subappaltatori-page', companyId] });
+
       setDocDialog(false);
       setDocFile(null);
       setDocForm({ tipo: 'durc', data_rilascio: '', data_scadenza: '', note: '' });
@@ -604,6 +648,9 @@ export default function SubappaltatoreDetail() {
   });
 
   // ── Nuovo SAL ────────────────────────────────────────────────────────────
+  const [salDestinazione,setSalDestinazione]=useState<string|null>(null);
+  const [apriPdfSal,setApriPdfSal] = useState(false);
+  const [passoSal, setPassoSal] = useState(0);
   const [salDialog, setSalDialog] = useState(false);
   const [salLavori, setSalLavori] = useState<ContrattoCompleto | null>(null);
   const [salControlloBase, setSalControlloBase] = useState(false);
@@ -617,9 +664,14 @@ export default function SubappaltatoreDetail() {
     stato: 'ricevuto' as StatoSALSub,
   });
 
+  const [bozzeSal,setBozzeSal]=useState(()=>new Map<string,{dati:typeof salForm;richiesta:ReturnType<typeof crypto.randomUUID>}>());
+  const chiaveBozza=[user?.id,companyId,id,contratto?.id].join("/");
+  const bozzaSal=bozzeSal.get(chiaveBozza);
   // DURC: un AVVISO, non un blocco (Florin, 10/11/2026: «il DURC non deve bloccare i SAL»). Si vede
   // nella finestra del SAL e dopo il salvataggio; SAL e pagamenti si registrano comunque.
   const avvisoDurc = (): string | null => {
+    if(erroreDoc||erroreApp)return t("Dati DURC non disponibili. Riprova in Documenti e sicurezza.");
+    if(attesaDoc||attesaApp)return t("Verifica DURC in corso…");
     const daDocumenti = [
       ...documenti.filter((d) => d.tipo === 'durc' && d.data_scadenza).map((d) => d.data_scadenza as string),
       ...documentiCompliance.filter((d) => d.tipo === 'durc' && d.scadenza).map((d) => d.scadenza as string),
@@ -629,9 +681,12 @@ export default function SubappaltatoreDetail() {
     // sulla scheda è rimasta la data vecchia (prima vinceva sempre la scheda e SAL e pagamenti restavano bloccati).
     const tutte = [...(sub?.durc_scadenza ? [sub.durc_scadenza] : []), ...daDocumenti].sort();
     const scad = tutte.length ? tutte[tutte.length - 1] : null;
+    if(new Set(tutte).size>1)return t("Scadenze DURC discordanti. Confronta le date in archivio.");
+    if(scad && !hasDurcDoc)return t("Scadenza DURC senza file. Verifica il documento in archivio.");
+    if(!scad && [...documenti,...documentiCompliance].some(d=>d.tipo==="durc"))return t("DURC presente senza data di scadenza.");
     if (!scad) return t("DURC mancante: il SAL si registra, ma chiedi il DURC alla ditta e caricalo con la data di scadenza.");
     const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
-    if (new Date(scad) < oggi) {
+    if (parseISO(scad) < oggi) {
       return t("DURC scaduto il {data}: il SAL si registra, ma chiedi alla ditta il DURC nuovo.", { data: new Date(scad).toLocaleDateString(intlCampo()) });
     }
     return null;
@@ -677,24 +732,26 @@ export default function SubappaltatoreDetail() {
         ? ((aggiornati ?? []) as ContrattoCompleto[]).find((c) => c.id === contrattoId) ?? null : null };
     },
     onSuccess: ({ contrattoId, prossimo, conLavori }) => {
+      setSalDestinazione(contrattoId);
       setContrattoSelId(contrattoId);
       setSenzaContratto(null);
       if (conLavori) { setSalLavori(conLavori); return; }
       setSalRichiestaId(crypto.randomUUID());
       const scelto = contratti.find((c) => c.id === contrattoId);
-      setSalForm((f) => ({ ...f, numero_sal: String(prossimo), importo_lordo: '', note: '',
+      setSalForm((f) => ({ ...f, stato:"ricevuto",data_emissione:format(new Date(),"yyyy-MM-dd"), numero_sal: String(prossimo), importo_lordo: '', note: '',
         ritenuta_pct: scelto?.ritenuta_garanzia_pct != null ? String(scelto.ritenuta_garanzia_pct) : '0' }));
-      setSalDialog(true);
+      setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
     },
     onError: (err: Error) => toast.error(err.message),
   });
   const saveSalMutation = useMutation({
     mutationFn: async () => {
-      if (!contratto?.id) throw new Error(t("Contratto non trovato"));
-      const importoLordo = parseDecimalIT(salForm.importo_lordo);
+      if (!contratto?.id||contratto.id!==salDestinazione) throw new Error(t("Contratto non trovato"));
+      if (erroreSalForm || salErrore || salCaricamento || passoSal !== 2) throw new Error(erroreSalForm || t("Ricontrolla i dati del SAL."));
+      const importoLordo = parseDecimalITStrict(salForm.importo_lordo);
       if (!(importoLordo > 0)) throw new Error(t("Scrivi l'importo del SAL"));
       // Lo 0% è una ritenuta valida: prima `|| 5` la trasformava in 5%.
-      const ritenutaPct = salForm.ritenuta_pct.trim() ? parseDecimalIT(salForm.ritenuta_pct) : Number(contratto.ritenuta_garanzia_pct ?? 0);
+      const ritenutaPct = salForm.ritenuta_pct.trim() ? parseDecimalITStrict(salForm.ritenuta_pct) : Number(contratto.ritenuta_garanzia_pct ?? 0);
       const numero = Number(salForm.numero_sal);
       if (!Number.isInteger(numero) || numero < 1) throw new Error(t("Indica un numero SAL intero e positivo"));
       if (!Number.isFinite(ritenutaPct) || ritenutaPct < 0 || ritenutaPct > 100) throw new Error(t("Ritenuta non valida"));
@@ -709,7 +766,15 @@ export default function SubappaltatoreDetail() {
 
     },
     onSuccess: () => {
+      setBozzeSal(prev=>{const next=new Map(prev);next.delete(chiaveBozza);return next;});
       toast.success(t("SAL e relativa garanzia registrati"));
+      if(apriPdfSal && contratto?.id===salDestinazione) {
+        void supabase.from("sal_subappaltatori").select("*").eq("company_id",companyId).eq("contratto_id",contratto!.id)
+          .eq("id",salRichiestaId).single().then(({data,error})=>{
+            if(error||!data) toast.warning(t("SAL salvato. Apri il verbale dall’elenco SAL."));
+            else setSalVerbale(data as SALSubappaltatore);
+          });
+      }
       const durc = avvisoDurc();
       if (durc) toast.warning(durc);
       setSalRichiestaId(crypto.randomUUID());
@@ -824,6 +889,35 @@ export default function SubappaltatoreDetail() {
   const appCantiere = campoAccess ?? inferredCampoAccess ?? null;
   const hasAppCantiere = Boolean(sub.campo_subappaltatore_id || appCantiere?.id);
 
+  const selezionato=contratti.find(c=>c.id===contratto?.id);
+  const conti=selezionato && !salCaricamento && !salErrore ? riepilogoContratto(selezionato,salList,[],[]) : null;
+  const avvisoSal=selezionato && conti && (["completato","risolto","sospeso"].includes(selezionato.stato)||(conti.valore>0&&conti.eseguito>=conti.valore));
+  const supera=salForm.stato!=="contestato" && conti && conti.valore>0 && (parseDecimalITStrict(salForm.importo_lordo)||0)>conti.residuo;
+  const lordoInserito=parseDecimalITStrict(salForm.importo_lordo);
+  const percentualeInserita=parseDecimalITStrict(salForm.ritenuta_pct);
+  const erroreSalForm=!Number.isInteger(Number(salForm.numero_sal))||Number(salForm.numero_sal)<1?t("Indica un numero SAL intero e positivo"):
+    salList.some(x=>Number(x.numero_sal)===Number(salForm.numero_sal))?t("Questo numero SAL è già presente sul contratto."):
+    !salForm.data_emissione||!dataPlausibile(salForm.data_emissione)?t("Controlla la data di emissione."):
+    passoSal>0&&salForm.stato==="contestato"&&!salForm.note.trim()?t("Indica il motivo della contestazione nelle note."):
+    lordoInserito>0&&Math.abs(lordoInserito*100-Math.round(lordoInserito*100))>1e-6?t("Usa al massimo due decimali per il lordo."):
+    !(percentualeInserita>=0&&percentualeInserita<=100)?t("Indica una ritenuta da 0 a 100."):
+    salForm.importo_lordo&&!(lordoInserito>0)?t("Inserisci un importo positivo, ad esempio 1.250,00."):null;
+  const chiudiSal=async()=>{
+    if(saveSalMutation.isPending)return;
+    if((salForm.importo_lordo||salForm.note)&&!await confirm({title:t("Chiudere senza salvare?"),description:t("L’importo e le note di questo SAL andranno persi."),confirmLabel:t("Scarta modifiche")}))return;
+    setBozzeSal(prev=>{const next=new Map(prev);next.delete(chiaveBozza);return next;});
+    setSalDialog(false);
+  };
+  const chiudiDocumento=async()=>{
+    if(uploadDocumentMutation.isPending)return;
+    if((docFile||docForm.note||docForm.data_scadenza||docForm.data_rilascio)&&!await confirm({title:t("Chiudere senza caricare?"),description:t("Il file e i dati inseriti saranno rimossi dal modulo."),confirmLabel:t("Scarta modifiche")}))return;
+
+    setDocFile(null);
+    setDocForm({tipo:"durc",data_rilascio:"",data_scadenza:"",note:""});
+    setDocDialog(false);
+  };
+  const erroreDocumenti=erroreDoc||erroreApp;
+  const caricoDocumenti=attesaDoc||attesaApp;
   // DURC "effettivo": il campo durc_scadenza della scheda OPPURE, se vuoto, la
   // scadenza del DURC caricato più recente (tra documenti idoneità e fascicolo).
   // Così il badge non dice "mancante" quando un DURC con scadenza c'è davvero.
@@ -839,23 +933,31 @@ export default function SubappaltatoreDetail() {
     documenti.some((d) => d.tipo === 'durc') ||
     documentiCompliance.some((d) => d.tipo === 'durc');
 
+  const scadenzeDiverse=new Set([sub.durc_scadenza,...durcDocScadenze].filter(Boolean)).size>1;
+  const notaDurc=erroreDocumenti?t("DURC non disponibile"):caricoDocumenti?t("Verifica DURC…"):scadenzeDiverse?t("Scadenze DURC discordanti"):!hasDurcDoc&&effectiveDurc?t("Scadenza DURC senza file"):!effectiveDurc?(hasDurcDoc?t("DURC senza scadenza"):t("DURC assente")):differenceInCalendarDays(parseISO(effectiveDurc),new Date())<=30?t("Controlla la scadenza DURC")+" · "+format(parseISO(effectiveDurc),"dd/MM/yyyy"):null;
+  const nomeFileDoc=docFile?.name.replaceAll("_"," ")??"";
+  const suggerimentoTipo=classifyTipoDocumento(nomeFileDoc);
+  const suggerimentoData=guessScadenzaFromName(docFile?.name??"");
+  const telefono=String(sub.telefono??"").replace(/[^0-9+]/g,"").replace(/^00/,"+");
+  const wa=/^\+[1-9]\d{7,14}$/.test(telefono)?telefono.slice(1):/^3\d{8,9}$/.test(telefono)?"39"+telefono:null;
+  const economico=permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts;
   return (
     <div className={`${schedaCommessa ? 'space-y-3' : 'space-y-4'} max-sm:space-y-3`}>
       {/* Header. Mobile: senza riquadro e senza la seconda freccia (c'è quella
           della barra in alto); dati fiscali e app cantiere stanno in «Dati». */}
-      <div className={`rounded-2xl border border-slate-200 bg-white px-4 shadow-sm sm:px-6 ${schedaCommessa ? 'py-3' : 'py-5'} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
+      <div className={`rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 shadow-sm sm:px-6 ${schedaCommessa ? 'py-3' : 'py-5'} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between max-sm:gap-2">
           <div className="flex min-w-0 items-start gap-3">
         {!schedaCommessa && <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => navigate('/azienda/manodopera?tab=subappaltatori')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>}
         <div className="flex-1 min-w-0">
-              <h1 className={`${schedaCommessa ? 'text-lg' : 'text-xl sm:text-2xl'} font-bold truncate max-sm:text-lg max-sm:leading-tight`}>{sub.ragione_sociale}</h1>
+              <h1 className={`${schedaCommessa ? 'text-lg' : 'text-xl sm:text-2xl'} font-bold break-words max-sm:text-lg max-sm:leading-tight`}>{sub.ragione_sociale}</h1>
               <p className="text-sm text-muted-foreground max-sm:text-xs">{sub.tipo_lavori ?? t("Subappaltatore")}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />
+            <button type="button" className="text-sm font-medium underline-offset-4 hover:underline" onClick={()=>setTabAttiva("documenti")}>{notaDurc?<Badge className="bg-amber-100 text-amber-950 hover:bg-amber-200">{notaDurc}</Badge>:<DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />}</button>
             {/* «Collega app cantiere» qui non c'è più: era lo stesso bottone del
                 riquadro «Account app cantiere» in Anagrafica, dove si spiega cosa fa. */}
             {sub.telefono && (
@@ -872,10 +974,20 @@ export default function SubappaltatoreDetail() {
 
       <Tabs value={tabAttiva === 'contratto' ? 'lavori' : tabAttiva} onValueChange={setTabAttiva} activationMode="manual">
         <PercorsiSubappaltatore mostraListino={!!permessi.canViewCosts} />
+        {prezziPendenti && tabAttiva!=="listino" && <Button variant="outline" onClick={()=>setTabAttiva("listino")}>{t("Prezzi non salvati · Torna al listino")}</Button>}
 
         {/* ─── Tab 1: Anagrafica ─────────────────────────────────────────────── */}
         <TabsContent value="anagrafica" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
           {!azioniSub.scheda ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare la scheda di questo subappaltatore.")}</p> : (<>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("Azioni rapide della ditta")}>
+            {economico && azioniSub.sal && <Button size="sm" onClick={()=>cambia("contabilita",contratto?.id??null,"sal")}><Euro className="mr-1 size-4"/>{t("Gestisci SAL")}</Button>}
+            {!permessi.solaLettura && <Button size="sm" variant="outline" onClick={()=>setDocDialog(true)}><Upload className="mr-1 size-4"/>{t("Carica documento")}</Button>}
+            {permessi.canViewSicurezzaCantiere && <Button size="sm" variant="outline" onClick={()=>setTabAttiva("operai")}><HardHat className="mr-1 size-4"/>{t("Pianifica squadra")}</Button>}
+            {economico && azioniSub.sal && <Button size="sm" variant="outline" onClick={()=>cambia("contabilita",contratto?.id??null,"fatture")}><FileText className="mr-1 size-4"/>{t("Controlla fatture")}</Button>}
+          </div>
+          {economico&&azioniSub.contratto&&azioniSub.sal&&<QuadroDitta key={id} subId={id!} durc={notaDurc} documenti={()=>setTabAttiva("documenti")} apri={(cid,dest)=>{setSezione(dest);setContrattoDaAprire(cid);cambia("contratto",cid)}}/>}
+          {permessi.canViewSicurezzaCantiere && id && <ScadenzeFascicoloDitta companyId={companyId} subId={id}
+            apri={doc=>{setDocumentoMirato(doc);cambia("documenti")}}/>}
           <div className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
           <Card>
             <CardHeader className="pb-3 max-sm:p-3">
@@ -898,6 +1010,7 @@ export default function SubappaltatoreDetail() {
                         : t("Collega questa anagrafica agli account app cantiere per evitare doppioni.")}
                     </p>
                   </div>
+                  {hasAppCantiere && permessi.isAdmin && <Button size="sm" variant="outline" onClick={()=>navigate("/azienda/impostazioni/persone?tab=subappaltatori&ditta="+encodeURIComponent(sub.campo_subappaltatore_id||appCantiere?.id))}>{t("Gestisci accesso")}</Button>}
                   {!hasAppCantiere && (
                     <Button
                       variant="outline"
@@ -929,6 +1042,7 @@ export default function SubappaltatoreDetail() {
                     ? <a className="underline-offset-2 hover:underline" href={href}>{value}</a> : value}</dd>
                 </div> : null)}
               </dl>
+              {wa && <Button asChild size="sm" variant="outline"><a href={"https://wa.me/"+wa} target="_blank" rel="noopener noreferrer">{t("Apri WhatsApp")} <ExternalLink className="ml-1 size-4"/></a></Button>}
               <SubcontractorSupplierLink subcontractorId={id!} />
               {!effectiveDurc && <div className="flex flex-wrap items-center gap-2 border-t pt-3">
                 <label className="text-sm text-muted-foreground" htmlFor="scadenza-durc-ditta">{t("Scadenza DURC")}</label>
@@ -965,9 +1079,18 @@ export default function SubappaltatoreDetail() {
         </TabsContent>
         <TabsContent value="documenti" className="mt-4 space-y-4">
           {/* Ordini di servizio e contestazioni alla ditta che usa l'app (piano campo completo 3.4). */}
-          {sub?.campo_subappaltatore_id && companyId && <OrdiniServizioUfficio companyId={companyId} dittaId={sub.campo_subappaltatore_id} />}
-          <FascicoloDocumenti key={`${companyId}:${id}`} companyId={companyId} subId={id!} />
-          <details className="rounded-xl border bg-muted/20 p-3">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
+            <div className="mr-auto text-sm"><strong>{notaDurc??t("Scadenza DURC")}</strong>
+            {!erroreDocumenti&&!caricoDocumenti&&<p className="text-muted-foreground">{t("Scheda")} · {sub.durc_scadenza?format(parseISO(sub.durc_scadenza),"dd/MM/yyyy"):"—"} · {t("Documenti")} · {durcDocScadenze.map(s=>format(parseISO(s),"dd/MM/yyyy")).join(", ")||"—"}</p>}</div>
+            {erroreDocumenti&&<Button variant="outline" onClick={()=>{void rileggiDoc();if(sub.campo_subappaltatore_id)void rileggiApp()}}>{t("Riprova")}</Button>}
+            {!permessi.solaLettura&&<><Button variant="outline" onClick={()=>setBulkDocDialog(true)}>{t("Importa ZIP")}</Button>
+            <Button onClick={()=>setDocDialog(true)}>{t("Carica documento")}</Button></>}
+          </div>
+          {companyId&&id&&sub?.campo_subappaltatore_id&&permessi.canViewSicurezzaCantiere&&<RichiesteUfficio key={id} id={id} companyId={companyId} email={campoAccess?.user_email??null} destinatario={campoAccess?.is_active?campoAccess.user_id:null} scrive={!permessi.solaLettura} apri={openComplianceDoc}/>}
+          <FascicoloDocumenti key={`${companyId}:${id}`} companyId={companyId} subId={id!} documentoSelezionato={documentoMirato} onDeseleziona={()=>setDocumentoMirato(null)} />
+          {sub?.campo_subappaltatore_id && companyId && <OrdiniServizioUfficio key={id} companyId={companyId} dittaId={sub.campo_subappaltatore_id} solaLettura={permessi.solaLettura}
+            cantieri={Array.from(new Map(contratti.filter(c=>c.order_id).map(c=>[c.order_id,{id:c.order_id,nome:[c.commessa?.order_code,c.commessa?.description].filter(Boolean).join(" · ")||c.numero_contratto||c.descrizione_lavori}])).values())} />}
+          {!erroreDocumenti&&!caricoDocumenti&&<details className="rounded-xl border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-semibold">
               {t("Archivio documenti")} <span className="ml-1 text-xs font-normal text-muted-foreground">{documenti.length + documentiCompliance.length}</span>
             </summary>
@@ -1004,7 +1127,7 @@ export default function SubappaltatoreDetail() {
                 <div className="space-y-2">
                   {documenti.map((doc) => {
                     const daysLeft = doc.data_scadenza
-                      ? differenceInDays(parseISO(doc.data_scadenza), new Date())
+                      ? differenceInCalendarDays(parseISO(doc.data_scadenza), new Date())
                       : null;
                     return (
                       <div key={doc.id} className="flex items-center justify-between border rounded-lg p-3 max-sm:px-2.5 max-sm:py-2">
@@ -1073,7 +1196,7 @@ export default function SubappaltatoreDetail() {
                 <div className="space-y-2">
                   {documentiCompliance.map((doc) => {
                     const daysLeft = doc.scadenza
-                      ? differenceInDays(parseISO(doc.scadenza), new Date())
+                      ? differenceInCalendarDays(parseISO(doc.scadenza), new Date())
                       : null;
                     return (
                       <div key={doc.id} className="flex items-center justify-between border rounded-lg p-3 max-sm:px-2.5 max-sm:py-2">
@@ -1104,57 +1227,65 @@ export default function SubappaltatoreDetail() {
             </Card>
           )}
             </div>
-          </details>
+          </details>}
         </TabsContent>
 
         {/* ─── Lavori e contratti ──────────────────────────────────────────── */}
         <TabsContent value="lavori" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
-          <Tabs value={tabAttiva} onValueChange={setTabAttiva} activationMode="manual">
-            <TabsList aria-label={t("Commesse e contratti della ditta")} className="h-auto justify-start">
-              <TabsTrigger value="lavori">{t("Commesse")}</TabsTrigger>
-              <TabsTrigger value="contratto">{t("Contratti")}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="lavori">
-              <LavoriSubappaltatore subId={id!}
-                onApriCommessa={(oid) => { if (schedaCommessa) navigate(`/azienda/ordini/${oid}`); else setCommessaPopup(oid); }}
-                onApriContratto={(cid) => { setContrattoSelId(cid); setContrattoDaAprire(cid); setTabAttiva('contratto'); }} />
-            </TabsContent>
-            <TabsContent value="contratto">
               {!azioniSub.contratto ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare i contratti di questo subappaltatore.")}</p> : (<>
-              <ContrattiSubappalto companyId={companyId} sub={sub} selezionatoId={contratto?.id ?? null} richiestaApertura={contrattoDaAprire} onAperturaGestita={() => setContrattoDaAprire(null)} invioRichiesto={invioDaAprire}
+              <ContrattiSubappalto sezioneIniziale={sezione} onApriCommessa={(oid)=>{if(schedaCommessa) navigate("/azienda/ordini/"+oid);else setCommessaPopup(oid)}} companyId={companyId} sub={sub} selezionatoId={contratto?.id ?? null} richiestaApertura={contrattoDaAprire} onAperturaGestita={() => {setContrattoDaAprire(null);setSezione("panoramica");if(tabAttiva==="contratto")cambia("lavori")}} invioRichiesto={invioDaAprire}
                 onInvioGestito={() => { setInvioDaAprire(null); setParametri((p) => { const n = new URLSearchParams(p); n.delete('invia'); return n; }, { replace: true }); }}
                 onSeleziona={(cid) => setContrattoSelId(cid)}
                 onApriAnagrafica={openAnagraficaDialog}
-                onApriContabilita={(cid) => { setContrattoDaAprire(null); setContrattoSelId(cid); setVistaContabilita('sal'); setTabAttiva('contabilita'); }} />
-            </>)}
-            </TabsContent>
-          </Tabs>
+                onApriContabilita={(cid) => { setContrattoDaAprire(null); cambia("contabilita",cid,"sal"); }} />
+              </>)}
         </TabsContent>
 
         {/* ─── Listino della ditta (10/11/2026): i suoi prezzi sulle voci dell'azienda ─── */}
         {permessi.canViewCosts && (
-          <TabsContent value="listino" className="mt-4 max-sm:mt-3">
+          <TabsContent forceMount value="listino" className="mt-4 max-sm:mt-3 data-[state=inactive]:hidden">
             {sub.campo_subappaltatore_id
-              ? <ListinoDitta companyId={companyId} anagraficaId={sub.campo_subappaltatore_id} nomeDitta={sub.ragione_sociale} />
+              ? (listinoAperto||tabAttiva==="listino") && <ListinoDitta key={id} onPendenti={setPrezziPendenti} companyId={companyId} anagraficaId={sub.campo_subappaltatore_id} nomeDitta={sub.ragione_sociale} />
               : <p className="text-sm text-muted-foreground">{t("Questa scheda non è ancora collegata alla ditta: il listino vale per la ditta in tutte le commesse, quindi prima va collegata (Panoramica → «Collega app cantiere»).")}</p>}
           </TabsContent>
         )}
 
         {/* ─── Tab 3: SAL Ricevuti ────────────────────────────────────────────── */}
         <TabsContent value="contabilita" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
-          {contratti.length > 0 && <SceltaContratto contratti={contratti} valore={contratto?.id ?? ''} onCambia={setContrattoSelId} />}
+          {!contratto&&!caricoContratti&&contrattoSelId&&["sal","ritenute"].includes(vistaContabilita)&&<p role="alert">{t("Contratto non disponibile. Scegli un contratto della ditta.")}</p>}
+          {contratti.length>0&&vistaContabilita!=="fatture"&&vistaContabilita!=="mensili"&&(
+            <div className="grid items-center gap-4 rounded-xl border bg-card p-4 lg:grid-cols-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1 basis-48"><SceltaContratto contratti={contratti} valore={contratto?.id??""} onCambia={setContrattoSelId}/></div>
+                {contratto&&<Button size="sm" variant="outline" onClick={()=>{setSezione("panoramica");setContrattoDaAprire(contratto.id);cambia("contratto",contratto.id)}}>{t("Apri contratto")}</Button>}
+              </div>
+              {conti&&conti.valore>0&&<div className="min-w-0 space-y-2 text-xs">
+                <div className="flex flex-wrap justify-between gap-1"><span className="font-medium">{t("Avanzamento lavori")}</span><strong>{Math.round(conti.eseguito/conti.valore*100)}%</strong></div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:Math.min(100,Math.max(0,conti.eseguito/conti.valore*100))+"%"}}/></div>
+                <div className="flex flex-wrap justify-between gap-1 text-muted-foreground"><span>{euroSub(conti.eseguito)} / {euroSub(conti.valore)}</span><span>{t("Residuo lavori")} <strong className="text-foreground">{euroSub(conti.residuo)}</strong></span></div>
+              </div>}
+            </div>)}
+          {erroreContratti&&vistaContabilita==="sal"&&<p role="alert">{t("Contratti non disponibili.")} <Button variant="link" onClick={()=>void ricaricaContratti()}>{t("Riprova")}</Button></p>}
+          {!contratto&&contratti.length>1&&!contrattoSelId&&["sal","ritenute"].includes(vistaContabilita)&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{t("Seleziona un contratto per consultare i suoi SAL e le ritenute.")}</p>}
           <Tabs value={vistaContabilita} onValueChange={setVistaContabilita}>
             <TabsList className="h-auto flex-wrap"><TabsTrigger value="sal">{t("SAL e verbali")}</TabsTrigger><TabsTrigger value="fatture">{t("Fatture e pagamenti")}</TabsTrigger><TabsTrigger value="ritenute">{t("Ritenute")}</TabsTrigger>{permessi.canViewSubappaltatoriAmministrazione && <TabsTrigger value="mensili">{t("Documenti mensili")}</TabsTrigger>}</TabsList>
             {permessi.canViewSubappaltatoriAmministrazione && <TabsContent value="mensili" className="mt-4">{caricoContratti ? <p className="text-sm text-muted-foreground">{t("Caricamento contratti…")}</p> : erroreContratti ? <p role="alert" className="text-sm text-destructive">{t("Contratti non disponibili.")} <Button variant="link" onClick={()=>void ricaricaContratti()}>{t("Riprova")}</Button></p> : <DocumentiMensiliSub key={`${companyId}:${id}`} companyId={companyId} subId={id!} contratti={contratti}/>}</TabsContent>}
-            <TabsContent value="fatture" className="mt-4"><FattureDebitiSubappaltatore subId={id!} partitaIva={sub.piva ?? null} /></TabsContent>
+            <TabsContent value="fatture" className="mt-4"><div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><strong>{t("Fatture dell’intera ditta")}</strong>{!sub.piva&&!permessi.solaLettura&&<Button variant="outline" onClick={openAnagraficaDialog}>{t("Completa anagrafica")}</Button>}</div><FattureDebitiSubappaltatore subId={id!} partitaIva={sub.piva ?? null} /></TabsContent>
             <TabsContent value="sal" className="space-y-4 mt-4">
               {!azioniSub.sal ? <p className="text-sm text-muted-foreground">{t("Non hai il permesso di consultare i SAL di questo subappaltatore.")}</p> : (<>
-          <div className={`flex items-center justify-between gap-3 ${!contratto ? 'max-sm:hidden' : ''}`}><h3 className="text-sm font-semibold">{t("SAL del contratto")}</h3>
+              {contratto && economico && sub.campo_subappaltatore_id && <ProposteSalDitta key={contratto.id} contratto={contratto.id} app={false} scrive={!!permessi.canEditOrders&&!permessi.solaLettura}/>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-base font-semibold">{t("Stati di avanzamento lavori")}</h3>
+            {permessi.canEditOrders&&permessi.canViewSubappaltatoriAmministrazione&&permessi.canViewCosts&&!permessi.solaLettura&&(
+            <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" disabled={caricoContratti||!!erroreContratti} onClick={()=>setSenzaContratto({orderId:""})}>{t("SAL senza contratto")}</Button>
+            {contratto&&(
             <Button
               size="sm"
               disabled={!contratto || !(permessi.canEditOrders && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts && !permessi.solaLettura) || salCaricamento || salErrore || salControlloBase}
               onClick={async () => {
                 if (!contratto || salControlloBase) return;
+                if(avvisoSal && !await confirm({title:t("Verifica il contratto prima di procedere"),description:[selezionato?.numero_contratto,selezionato?.stato,t("Residuo lavori"),euroSub(conti?.residuo??0),t("Controlla extra, rettifiche e commessa prima di creare un altro SAL.")].join(" · "),confirmLabel:t("Continua con il SAL")}))return;
                 setSalControlloBase(true);
                 try {
                   const {data, error} = await supabase.from('subappalto_quadri_lavori' as never).select('id').eq('company_id',companyId).eq('contratto_id',contratto.id).limit(1);
@@ -1169,25 +1300,23 @@ export default function SubappaltatoreDetail() {
                   return;
                 } finally { setSalControlloBase(false); }
 
+                if(bozzaSal){
+                  setSalRichiestaId(bozzaSal.richiesta);setSalForm(bozzaSal.dati);
+                  setSalDestinazione(contratto.id);setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
+                  return;
+                }
                 setSalRichiestaId(crypto.randomUUID());
-                setSalForm(f => ({ ...f, ritenuta_pct: contratto?.ritenuta_garanzia_pct != null ? contratto.ritenuta_garanzia_pct.toString() : '5', numero_sal: (Math.max(0, ...salList.map(s => s.numero_sal)) + 1).toString() }));
-                setSalDialog(true);
+                setSalForm(f => ({ ...f, data_emissione:format(new Date(),"yyyy-MM-dd"),stato:"ricevuto",note:"",importo_lordo:"", ritenuta_pct: contratto?.ritenuta_garanzia_pct != null ? contratto.ritenuta_garanzia_pct.toString() : '5', numero_sal: (Math.max(0, ...salList.map(s => s.numero_sal)) + 1).toString() }));
+                setSalDestinazione(contratto.id);setApriPdfSal(false);setPassoSal(0);setSalDialog(true);
               }}
             >
               <Plus className="h-4 w-4 mr-1" />
-              {salControlloBase ? t("Apertura…") : t("Nuovo SAL")}
-            </Button>
+              {salControlloBase ? t("Apertura…") : bozzaSal?t("Riprendi bozza SAL"):t("Nuovo SAL")}
+            </Button>)}
+            </div>)}
           </div>
-          {permessi.canEditOrders && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts && !permessi.solaLettura && (
-            <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
-              <span>{t("La ditta lavora senza contratto scritto?")}</span>
-              <Button size="sm" variant="outline" className="h-8" onClick={() => setSenzaContratto({ orderId: '' })}>
-                <Plus className="h-4 w-4 mr-1" />{t("SAL senza contratto")}
-              </Button>
-            </div>
-          )}
-
-          {!contratto && (
+          {avvisoSal&&conti&&<p className="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-sm">{conti.valore>0&&conti.residuo===0?t("L’importo dei lavori è interamente contabilizzato. Controlla eventuali varianti prima di aggiungere un SAL."):t("Controlla lo stato del contratto e le varianti prima di aggiungere un SAL.")}</p>}
+          {!contratto&&!contratti.length&&!caricoContratti&&!erroreContratti&&(
             <Alert className="border-amber-500/40 bg-amber-50/50 dark:bg-amber-900/10">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
               <AlertDescription className="text-amber-800 dark:text-amber-200 max-sm:text-xs">
@@ -1196,10 +1325,10 @@ export default function SubappaltatoreDetail() {
             </Alert>
           )}
 
-          {salCaricamento ? <p role="status">{t("Caricamento SAL…")}</p> : salErrore ? <p role="alert">{t("SAL non disponibili.")} <Button variant="link" onClick={() => void ricaricaSal()}>{t("Riprova")}</Button></p> : salList.length === 0 && contratto ? (
+          {!contratto?null:salCaricamento ? <p role="status">{t("Caricamento SAL…")}</p> : salErrore ? <p role="alert">{t("SAL non disponibili.")} <Button variant="link" onClick={() => void ricaricaSal()}>{t("Riprova")}</Button></p> : salList.length === 0 && contratto ? (
             <Card>
               <CardContent className="py-10 text-center">
-                <p className="text-sm text-muted-foreground">{t("Nessun SAL ricevuto ancora.")}</p>
+                <p className="text-sm text-muted-foreground">{t("Nessun SAL registrato per questo contratto.")}</p>
               </CardContent>
             </Card>
           ) : (
@@ -1229,19 +1358,19 @@ export default function SubappaltatoreDetail() {
 
       {/* ── Dialog Anagrafica ─────────────────────────────────────────────── */}
       <Dialog open={anagraficaDialog} onOpenChange={setAnagraficaDialog}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle><span className="max-sm:hidden">{t("Modifica anagrafica subappaltatore")}</span><span className="sm:hidden">{t("Modifica dati")}</span></DialogTitle>
             <DialogDescription className="max-sm:sr-only">{t("Completa i dati fiscali, operativi e di contatto.")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 max-sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2 max-sm:col-span-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label>{t("Ragione sociale *")}</Label>
                 <Input value={anagraficaForm.ragione_sociale} onChange={(e) => setAnagraficaForm(f => ({ ...f, ragione_sociale: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>{t("P.IVA / C.F.")}</Label>
+                <Label>{t("Partita IVA o identificativo fiscale")}</Label>
                 <Input value={anagraficaForm.piva} onChange={(e) => setAnagraficaForm(f => ({ ...f, piva: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
@@ -1272,11 +1401,11 @@ export default function SubappaltatoreDetail() {
                 <Label>{t("Scadenza DURC")}</Label>
                 <Input type="date" max={DATA_MASSIMA} value={anagraficaForm.durc_scadenza} onChange={(e) => setAnagraficaForm(f => ({ ...f, durc_scadenza: e.target.value }))} />
               </div>
-              <div className="space-y-1.5 sm:col-span-2 max-sm:col-span-2">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="subappaltatore-dettaglio-indirizzo">{t("Indirizzo sede")}</Label>
                 <CampoIndirizzo id="subappaltatore-dettaglio-indirizzo" value={anagraficaForm.indirizzo} onChange={(v) => setAnagraficaForm(f => ({ ...f, indirizzo: v }))} />
               </div>
-              <div className="space-y-1.5 sm:col-span-2 max-sm:col-span-2">
+              <div className="space-y-1.5 sm:col-span-2">
                 <Label>{t("Note")}</Label>
                 <Textarea value={anagraficaForm.note} onChange={(e) => setAnagraficaForm(f => ({ ...f, note: e.target.value }))} rows={3} className="max-sm:min-h-[60px]" />
               </div>
@@ -1293,17 +1422,17 @@ export default function SubappaltatoreDetail() {
       </Dialog>
 
       {/* ── Dialog Documento ──────────────────────────────────────────────── */}
-      <Dialog open={docDialog} onOpenChange={setDocDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+      <Dialog open={docDialog} onOpenChange={v=>{if(!v)void chiudiDocumento()}}>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Carica documento")}</DialogTitle>
-            <DialogDescription className="max-sm:sr-only">{t("DURC, visura, DVR, polizze, attestazioni o altri documenti del subappaltatore.")}</DialogDescription>
+            <DialogDescription >{sub.ragione_sociale} · {t("Archivio documenti")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>{t("Tipo documento")}</Label>
-              <Select value={docForm.tipo} onValueChange={(v) => setDocForm(f => ({ ...f, tipo: v as TipoDocumentoSub }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+              <Label htmlFor="ditta-tipo">{t("Tipo documento")}</Label>
+              <Select value={docForm.tipo} onValueChange={(v) => {setDocForm(f => ({ ...f, tipo: v as TipoDocumentoSub }))}}>
+                <SelectTrigger id="ditta-tipo"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(TIPO_DOC_LABELS).map(([value, label]) => (
                     <SelectItem key={value} value={value}>{label}</SelectItem>
@@ -1311,42 +1440,42 @@ export default function SubappaltatoreDetail() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>{t("File *")}</Label>
-              <Input type="file" onChange={async (e) => {
+            <div className="space-y-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4">
+              <Label htmlFor="ditta-file">{t("File *")}</Label>
+              <Input id="ditta-file" type="file" className="cursor-pointer bg-background" onChange={ (e) => {
                 const f = e.target.files?.[0] ?? null;
                 setDocFile(f);
-                // DURC PDF: prova a leggere la "Scadenza validità" dal contenuto e
-                // precompila la data (il parser matcha solo testo DURC → nessun
-                // falso positivo su altri PDF).
-                if (f && /pdf/i.test(f.type)) {
-                  const iso = await extractDurcExpiryFromPdf(f);
-                  if (iso) {
-                    setDocForm((prev) => ({ ...prev, data_scadenza: prev.data_scadenza || iso }));
-                    toast.success(t("Scadenza DURC rilevata dal PDF: {valore}", { valore: iso.split('-').reverse().join('/') }));
-                  }
-                }
               }} />
-              {docFile && <p className="text-xs text-muted-foreground">{docFile.name}</p>}
+              <SuggerimentoDocumento file={docFile} tipi={TIPO_DOC_LABELS} tipo={docForm.tipo} senzaData={!docForm.data_scadenza}
+                applica={(tipo,data)=>setDocForm(prev=>({...prev,tipo:tipo as TipoDocumentoSub,data_scadenza:prev.data_scadenza||data||""}))}/>
+              {docFile && <p className="text-xs text-muted-foreground">{docFile.name} · {Math.ceil(docFile.size/1024)} KB</p>}
+              {docFile && suggerimentoTipo!=="altro" && suggerimentoTipo!==docForm.tipo &&
+                <Button type="button" size="sm" variant="outline" onClick={()=>{setDocForm(f=>({...f,tipo:suggerimentoTipo}))}}>
+                  {t("Tipo suggerito dal nome")} · {t(TIPO_DOC_LABELS[suggerimentoTipo])}
+                </Button>}
+              {suggerimentoData && isValid(parseISO(suggerimentoData)) && !docForm.data_scadenza &&
+                <Button type="button" size="sm" variant="outline" className="h-auto whitespace-normal" onClick={()=>setDocForm(f=>({...f,data_scadenza:suggerimentoData}))}>
+                  {t("Usa come scadenza la data nel nome")} · {format(parseISO(suggerimentoData),"dd/MM/yyyy")}
+                </Button>}
             </div>
-            {/* Mobile: basta la scadenza (è quella che accende gli avvisi). */}
+            <p className="text-xs text-muted-foreground">{t("La scadenza alimenta gli avvisi della ditta. Controlla la data prima del caricamento.")}</p>
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-              <div className="space-y-1.5 max-sm:hidden">
-                <Label>{t("Data rilascio")}</Label>
-                <Input type="date" value={docForm.data_rilascio} onChange={(e) => setDocForm(f => ({ ...f, data_rilascio: e.target.value }))} />
+              <div className="space-y-1.5">
+                <Label htmlFor="ditta-data_rilascio">{t("Data rilascio")}</Label>
+                <Input type="date" id="ditta-data_rilascio" value={docForm.data_rilascio} onChange={(e) => setDocForm(f => ({ ...f, data_rilascio: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>{t("Scadenza")}</Label>
-                <Input type="date" max={DATA_MASSIMA} value={docForm.data_scadenza} onChange={(e) => setDocForm(f => ({ ...f, data_scadenza: e.target.value }))} />
+                <Label htmlFor="ditta-data_scadenza">{t("Scadenza")}</Label>
+                <Input type="date" max={DATA_MASSIMA} id="ditta-data_scadenza" value={docForm.data_scadenza} onChange={(e) => setDocForm(f => ({ ...f, data_scadenza: e.target.value }))} />
               </div>
             </div>
-            <div className="space-y-1.5 max-sm:hidden">
-              <Label>{t("Note")}</Label>
-              <Textarea value={docForm.note} onChange={(e) => setDocForm(f => ({ ...f, note: e.target.value }))} rows={2} />
+            <div className="space-y-1.5">
+              <Label htmlFor="ditta-note">{t("Note")}</Label>
+              <Textarea id="ditta-note" value={docForm.note} onChange={(e) => setDocForm(f => ({ ...f, note: e.target.value }))} rows={2} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="max-sm:hidden" onClick={() => setDocDialog(false)} disabled={uploadDocumentMutation.isPending}>{t("Annulla")}</Button>
+            <Button variant="outline" onClick={()=>void chiudiDocumento()} disabled={uploadDocumentMutation.isPending}>{t("Annulla")}</Button>
             <Button onClick={() => uploadDocumentMutation.mutate()} disabled={uploadDocumentMutation.isPending || !docFile}>
               {uploadDocumentMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {t("Carica")}
@@ -1375,15 +1504,20 @@ export default function SubappaltatoreDetail() {
         if (error || !data) throw Error(t("SAL salvato, ma lettura del verbale non riuscita. Riprova."));
         setSalLavori(null); setSalVerbale(data as SALSubappaltatore);
       }} />}
-      {commessaPopup && <SchedaCommessaDialog contestoOrigine="impresa" key={commessaPopup} companyId={companyId} orderId={commessaPopup} destinazione={{to:`/azienda/ordini/${commessaPopup}`}} onClose={() => setCommessaPopup(null)} />}
+      {commessaPopup && <SchedaCommessaDialog origineDitta={sub.ragione_sociale} contestoOrigine="impresa" key={commessaPopup} companyId={companyId} orderId={commessaPopup} destinazione={{to:`/azienda/ordini/${commessaPopup}`}} onClose={() => setCommessaPopup(null)} />}
       {salVerbale && <VerbaleSalSubDialog key={`${companyId}:${salVerbale.id}`} companyId={companyId} sal={salVerbale} onClose={() => setSalVerbale(null)} />}
       {/* ── Dialog Pagamento SAL ──────────────────────────────────────────── */}
-      {paymentSAL && <SalPaymentDialog key={paymentSAL.id} sal={paymentSAL} onClose={()=>setPaymentSAL(null)} onSaved={()=>{refreshFinancialQueries(queryClient);void queryClient.invalidateQueries({queryKey:chiaviContratti.salTutti(id)});setPaymentSAL(null);}} />}
+      {paymentSAL && <SalPaymentDialog key={paymentSAL.id} sal={paymentSAL}
+        avvisoDurc={avvisoDurc()}
+        obsoleto={salErrore || !salList.some(s => s.id === paymentSAL.id && s.stato === paymentSAL.stato &&
+          Number(s.pagato_registrato ?? 0) === Number(paymentSAL.pagato_registrato ?? 0) &&
+          Number(s.importo_netto) === Number(paymentSAL.importo_netto))}
+        onClose={()=>setPaymentSAL(null)} onSaved={()=>{refreshFinancialQueries(queryClient);void queryClient.invalidateQueries({queryKey:chiaviContratti.salTutti(id)});setPaymentSAL(null);}} />}
 
       {/* Dialog contestazione SAL */}
       <Dialog open={!!salDaContestare} onOpenChange={() => { setSalDaContestare(null); setContestaNote(""); }}>
         <DialogContent className="max-w-sm">
-          <DialogHeader>
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Contesta SAL")}</DialogTitle>
             <DialogDescription className="max-sm:sr-only">{t("Inserisci le motivazioni della contestazione.")}</DialogDescription>
           </DialogHeader>
@@ -1411,8 +1545,8 @@ export default function SubappaltatoreDetail() {
 
       {/* ── Dialog SAL senza contratto: si sceglie la commessa ────────────────── */}
       <Dialog open={!!senzaContratto} onOpenChange={(o) => { if (!o) setSenzaContratto(null); }}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("SAL senza contratto")}</DialogTitle>
             <DialogDescription>
               {t("Scegli la commessa. Se la ditta ha già un contratto attivo lì, il SAL va su quello; altrimenti si crea un contratto «senza documento», senza importo e senza firma, che raccoglie SAL, pagamenti e ritenute.")}
@@ -1433,6 +1567,7 @@ export default function SubappaltatoreDetail() {
               )}
           </div>
           <DialogFooter>
+            {senzaContratto?.orderId&&<p className="text-sm text-muted-foreground">{contratti.some(c=>c.order_id===senzaContratto.orderId&&c.stato==="attivo")?t("Esiste un contratto attivo per questa commessa. Controlla il contratto proposto."):t("Proseguendo puoi creare una scheda senza documento anche se poi annulli il SAL.")}</p>}
             <Button variant="outline" className="max-sm:hidden" onClick={() => setSenzaContratto(null)} disabled={senzaContrattoMutation.isPending}>{t("Annulla")}</Button>
             <Button onClick={() => senzaContratto?.orderId && senzaContrattoMutation.mutate(senzaContratto.orderId)}
               disabled={!senzaContratto?.orderId || senzaContrattoMutation.isPending}>
@@ -1444,22 +1579,39 @@ export default function SubappaltatoreDetail() {
       </Dialog>
 
       {/* ── Dialog Nuovo SAL ──────────────────────────────────────────────── */}
-      <Dialog open={salDialog} onOpenChange={setSalDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+      <Dialog open={salDialog} onOpenChange={v=>{if(!v)void chiudiSal()}}>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle className="flex items-center gap-2">
-              <Euro className="h-5 w-5 text-green-600" />
+              <Euro className="h-5 w-5 text-primary" />
               {t("Nuovo SAL subappaltatore")}
             </DialogTitle>
+            <DialogDescription>{sub.ragione_sociale} · {selezionato?.numero_contratto}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="space-y-4" key={passoSal}>
+            <ol className="grid grid-cols-3 gap-2 text-xs" aria-label={t("Passaggi del SAL")}>
+              {[t("Importi"),t("Verifica"),t("Riepilogo")].map((nome,i)=><li key={nome} aria-current={passoSal===i?"step":undefined}
+                className={"border-t-2 pt-2 "+(i<=passoSal?"border-primary text-primary font-medium":"text-muted-foreground")}>{i+1}. {nome}</li>)}
+            </ol>
+            <p className="text-sm break-words">{[selezionato?.commessa?.order_code,selezionato?.descrizione_lavori].filter(Boolean).join(" · ")}</p>
+            {(!contratto||contratto.id!==salDestinazione||salErrore)&&<p role="alert">{t("Verifica il contratto. Riapri il SAL dopo aver aggiornato la pagina.")}</p>}
+            {conti&&<div className="rounded-lg border bg-muted/30 p-3 text-sm">{t("Residuo lavori")} <strong>{conti.valore>0?euroSub(conti.residuo):t("Importo contrattuale non definito")}</strong>
+              {supera&&<p role="alert" className="font-medium text-amber-800">{t("Il SAL supera il residuo. Verifica importi ed eventuali varianti.")}</p>}</div>}
             {avvisoDurc() && (
               <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{avvisoDurc()}</p>
             )}
+            {passoSal===0 && <>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-xs">
+                <span className="min-w-0 flex-1 basis-48">{t("La bozza resta disponibile finché questa scheda della ditta rimane aperta.")}</span>
+                <Button variant="outline" size="sm" disabled={saveSalMutation.isPending || !contratto || contratto.id!==salDestinazione}
+                  onClick={()=>{setBozzeSal(prev=>new Map(prev).set(chiaveBozza,{dati:salForm,richiesta:salRichiestaId}));setSalDialog(false);toast.success(t("Bozza mantenuta nella scheda"))}}>
+                  {t("Tieni in bozza")}
+                </Button>
+              </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>{t("N. SAL")}</Label>
-                <Input
+                <Label htmlFor="nuovo-sal-numero_sal">{t("N. SAL")}</Label>
+                <Input id="nuovo-sal-numero_sal"
                   type="number"
                   value={salForm.numero_sal}
                   onChange={(e) => setSalForm(f => ({ ...f, numero_sal: e.target.value }))}
@@ -1467,23 +1619,23 @@ export default function SubappaltatoreDetail() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>{t("Data emissione")}</Label>
-                <Input type="date" value={salForm.data_emissione} onChange={(e) => setSalForm(f => ({ ...f, data_emissione: e.target.value }))} />
+                <Label htmlFor="nuovo-sal-data_emissione">{t("Data emissione")}</Label>
+                <Input id="nuovo-sal-data_emissione" type="date" value={salForm.data_emissione} onChange={(e) => setSalForm(f => ({ ...f, data_emissione: e.target.value }))} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>{t("Importo lordo (€)")}</Label>
-                <Input
-                  type="number"
+                <Label htmlFor="nuovo-sal-importo_lordo">{t("Importo lordo (€)")}</Label>
+                <Input id="nuovo-sal-importo_lordo"
+                  inputMode="decimal"
                   value={salForm.importo_lordo}
                   onChange={(e) => setSalForm(f => ({ ...f, importo_lordo: e.target.value }))}
-                  placeholder="0.00"
+                  placeholder="0,00"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>{t("Ritenuta %")}</Label>
-                <Input
+                <Label htmlFor="nuovo-sal-ritenuta_pct">{t("Ritenuta %")}</Label>
+                <Input id="nuovo-sal-ritenuta_pct"
                   type="number"
                   min="0"
                   max="100"
@@ -1493,23 +1645,53 @@ export default function SubappaltatoreDetail() {
                 />
               </div>
             </div>
-            {salForm.importo_lordo && parseDecimalIT(salForm.importo_lordo) > 0 && (
+            </>}
+            {passoSal===1 && <>
+            <div className="space-y-1.5">
+              <Label htmlFor="stato-sal">{t("Stato")}</Label>
+              <Select value={salForm.stato} onValueChange={(v) => setSalForm(f => ({ ...f, stato: v as StatoSALSub }))}>
+                <SelectTrigger id="stato-sal"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ricevuto">{t("Ricevuto")}</SelectItem>
+                  <SelectItem value="verificato">{t("Verificato")}</SelectItem>
+                  <SelectItem value="contestato">{t("Contestato")}</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{salForm.stato==="ricevuto"?t("Da controllare prima di approvare il pagamento."):salForm.stato==="contestato"?t("Escluso dai totali. Descrivi il motivo nelle note."):t("Il SAL risulterà approvato. Il pagamento si registra a parte.")}</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nuovo-sal-note">{t("Note")}</Label>
+              <Textarea id="nuovo-sal-note" value={salForm.note} onChange={(e) => setSalForm(f => ({ ...f, note: e.target.value }))} rows={2} />
+            </div>
+            </>}
+            {passoSal===2 && <div className="space-y-2 rounded-lg border p-3 text-sm" aria-live="polite">
+              <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={apriPdfSal} disabled={saveSalMutation.isPending} onChange={e=>setApriPdfSal(e.target.checked)}/>{t("Apri l’anteprima del verbale PDF dopo il salvataggio")}</label>
+              <strong>SAL #{salForm.numero_sal} · {salForm.data_emissione && format(parseISO(salForm.data_emissione),"dd/MM/yyyy")}</strong>
+              <p>{t("Stato")} · {salForm.stato==="verificato"?t("Verificato"):salForm.stato==="ricevuto"?t("Ricevuto"):t("Contestato")}</p>
+              {salForm.note && <p className="whitespace-pre-wrap break-words">{salForm.note}</p>}
+              {conti && <p>{t("Già contabilizzato")} · {euroSub(conti.eseguito)}</p>}
+              <p>{t("Lordo del periodo")} · {euroSub(lordoInserito)}</p>
+              {conti && salForm.stato!=="contestato" && <p>{t("Totale dopo il SAL")} · {euroSub(conti.eseguito+lordoInserito)}</p>}
+              <p className="text-xs text-muted-foreground">{salForm.stato==="contestato"?t("Il SAL contestato resta escluso dai totali."):t("Il versamento si registra separatamente.")}</p>
+            </div>}
+            {erroreSalForm&&<p role="alert" className="text-sm text-destructive">{erroreSalForm}</p>}
+            {!erroreSalForm && lordoInserito>0 && (
               <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
                 {(() => {
                   // Come il salvataggio: «1.234,56» è milleduecento, non 1,23.
-                  const lordo = parseDecimalIT(salForm.importo_lordo) || 0;
-                  const pct = parseDecimalIT(salForm.ritenuta_pct) || 0;
+                  const lordo = lordoInserito;
+                  const pct = percentualeInserita;
                   const ritenuta = Math.round(lordo * pct / 100 * 100) / 100;
                   const netto = Math.round((lordo - ritenuta) * 100) / 100;
                   return (
                     <>
                       <div className="flex justify-between">
-                        <span>{t("Ritenuta trattenuta:")}</span>
-                        <span className="font-medium text-amber-600">€{ritenuta.toLocaleString(intlCampo(), { minimumFractionDigits: 2 })}</span>
+                        <span>{t("Ritenuta di garanzia")}</span>
+                        <span className="font-medium text-amber-600">{euroSub(ritenuta)}</span>
                       </div>
                       <div className="flex justify-between font-semibold border-t pt-1">
-                        <span>{t("Netto da pagare:")}</span>
-                        <span className="text-green-600">€{netto.toLocaleString(intlCampo(), { minimumFractionDigits: 2 })}</span>
+                        <span>{t("Netto prima degli acconti")}</span>
+                        <span className="text-green-600">{euroSub(netto)}</span>
                       </div>
                       <p className="text-xs text-muted-foreground">{t("Se il contratto ha un acconto già fatturato, al salvataggio se ne scala la quota da questo netto.")}</p>
                     </>
@@ -1517,28 +1699,16 @@ export default function SubappaltatoreDetail() {
                 })()}
               </div>
             )}
-            <div className="space-y-1.5">
-              <Label>{t("Stato")}</Label>
-              <Select value={salForm.stato} onValueChange={(v) => setSalForm(f => ({ ...f, stato: v as StatoSALSub }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ricevuto">{t("Ricevuto")}</SelectItem>
-                  <SelectItem value="verificato">{t("Verificato")}</SelectItem>
-                  <SelectItem value="contestato">{t("Contestato")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t("Note")}</Label>
-              <Textarea value={salForm.note} onChange={(e) => setSalForm(f => ({ ...f, note: e.target.value }))} rows={2} />
-            </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="max-sm:hidden" onClick={() => setSalDialog(false)} disabled={saveSalMutation.isPending}>{t("Annulla")}</Button>
-            <Button onClick={() => saveSalMutation.mutate()} disabled={saveSalMutation.isPending || !salForm.importo_lordo}>
+            <Button variant="outline" onClick={() => void chiudiSal()} disabled={saveSalMutation.isPending}>{t("Annulla")}</Button>
+            {passoSal>0 && <Button variant="outline" disabled={saveSalMutation.isPending} onClick={()=>setPassoSal(p=>p-1)}>{t("Indietro")}</Button>}
+            {passoSal<2 ? <Button disabled={!contratto||contratto.id!==salDestinazione||salCaricamento||!!salErrore||!!erroreSalForm||!(lordoInserito>0)}
+              onClick={()=>setPassoSal(p=>p+1)}>{passoSal===0?t("Continua"):t("Rivedi SAL")}</Button> :
+            <Button onClick={async () => {if(supera&&salForm.stato!=="contestato"&&!await confirm({title:t("Importo oltre il residuo"),description:t("Confermi la registrazione di un SAL superiore al residuo lavori?"),confirmLabel:t("Conferma SAL")}))return;saveSalMutation.mutate()}} disabled={!contratto||contratto.id!==salDestinazione||salCaricamento||salErrore||saveSalMutation.isPending || !!erroreSalForm || !(lordoInserito>0)}>
               {saveSalMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {t("Registra SAL")}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

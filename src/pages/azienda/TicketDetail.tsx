@@ -1,3 +1,5 @@
+import { areaOperativa, listaAreeOperative } from "@/components/shared/stileSchedaOperativa";
+import { leggiPagine } from "@/lib/manutenzione/storico";
 import { lazy, Suspense, useState } from "react";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -57,7 +59,8 @@ import type { TicketDetail as TicketDetailType } from "@/types/tickets";
 import { useTicketMessages } from "@/hooks/useTicketMessages";
 import { SUPPORT_PRIORITIES, TICKET_STATI, TICKET_FASI } from "@/types/tickets";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
-import { format } from "date-fns";
+import { dataOraRoma, istanteRoma } from "@/lib/manutenzione/agenda";
+import { emailVera } from "@/lib/preventivatore/selezionaCliente";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type CampiIntervento = {
@@ -68,6 +71,7 @@ type CampiIntervento = {
 };
 type LetturaTicket = { eq: (campo: string, valore: string) => LetturaTicket; single: () => PromiseLike<{ data: unknown; error: Error | null }> };
 
+const NuovaAttivita = lazy(()=>import("@/components/tasks/TaskDialog").then(m=>({default:m.TaskDialog})));
 const LavorazioniAssistenza = lazy(() => import("@/components/tickets/LavorazioniAssistenza").then((m) => ({ default: m.LavorazioniAssistenza })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then((m) => ({ default: m.RendicontiGiornalieri })));
 const RendicontoAssistenza = lazy(() => import("@/components/tickets/RendicontoAssistenza").then((m) => ({ default: m.RendicontoAssistenza })));
@@ -147,6 +151,12 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const [editorFlussoAperto, setEditorFlussoAperto] = useState(false);
 
   const queryClient = useQueryClient();
+  const aggiornaElenchi = () => {
+    void queryClient.invalidateQueries({queryKey:queryKeys.companyTickets.all});
+    for(const key of ["interventi-impianto","storico-rapportini-impianto","visite-pianificate"])
+      void queryClient.invalidateQueries({queryKey:[key]});
+  };
+
   const [bozzaNote, setBozzaNote] = useState<string | undefined>(undefined);
   const [aperturaNote, setAperturaNote] = useState<boolean | undefined>(undefined);
   // Escalation a intervento (disponibile per tipo=supporto)
@@ -163,6 +173,19 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   // Editing "dettagli intervento" inline
   const [bozzaIntervento, setBozzaIntervento] = useState<Partial<CampiIntervento>>({});
 
+  const [bozzaAttivita,preparaAttivita]=useState<React.ComponentProps<typeof NuovaAttivita>["task"]>(null);
+  const pianificaAttivita=(title:string,assigned_to:string|null,due_date:string|null)=>{
+    preparaAttivita({title,notes:"",status:"da_fare",priority:"normale",due_date,assigned_to,order_id:null,stock_item_id:null,cost_id:null,contact_id:null,opportunity_id:null,ticket_id:id??null,category:"assistenza"});
+  };
+  const verificaRapportino=useQuery({
+    queryKey:["verifica-rapportino",effectiveCompany?.id,id],
+    enabled:confermaChiusura && !!id && !!effectiveCompany?.id,
+    queryFn:async()=>{
+      const {data,error}=await supabase.from("rapportini_intervento").select("id,stato").eq("company_id",effectiveCompany!.id).eq("ticket_id",id!);
+      if(error) throw error;
+      return data??[];
+    }
+  });
   const chiaveDettaglio = [...queryKeys.adminTicket.detail(id), effectiveCompany?.id, !!canViewCosts] as const;
   const { data: ticket, isLoading: ticketLoading, isError: ticketError, refetch: refetchTicket } = useQuery({
     queryKey: chiaveDettaglio,
@@ -172,7 +195,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         .from("tickets")
         .select(`
           id, subject, descrizione, status, priority, tipo, fonte, created_at, customer_id, order_id,
-          assigned_to, squadra_id, category, internal_notes,
+          assigned_to, squadra_id, category, internal_notes, impianto_id,
           merce_richiesta,
           ${canViewCosts ? "a_pagamento, motivo_gratuito, importo_preventivato, importo_finale, pagato, data_pagamento, metodo_pagamento, note_pagamento, ore_effettive, costo_orario_applicato, costo_trasferta, costo_materiale, scadenza_id, documento_fiscale_id," : ""}
           richiami_count, ultimo_richiamo_at, note_richiami,
@@ -197,7 +220,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const dataPrevista = ticket?.data_intervento_prevista ? new Date(ticket.data_intervento_prevista) : null;
   const valoriSalvati: CampiIntervento = {
     indirizzo: ticket?.indirizzo_intervento ?? "",
-    data: dataPrevista && Number.isFinite(dataPrevista.getTime()) ? format(dataPrevista, "yyyy-MM-dd'T'HH:mm") : "",
+    data: dataPrevista && Number.isFinite(dataPrevista.getTime()) ? dataOraRoma(ticket?.data_intervento_prevista) : "",
     durata: ticket?.durata_ore != null ? String(ticket.durata_ore) : "",
     note: ticket?.note_tecnico ?? "",
   };
@@ -214,21 +237,16 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const { data: staffMembers = [] } = useQuery({
     queryKey: queryKeys.companyStaffMembers.list(effectiveCompany?.id),
     queryFn: async () => {
-      const { data: perms, error: permsErr } = await supabase
-        .from("staff_permissions")
-        .select("user_id")
-        .eq("company_id", effectiveCompany!.id);
-      if (permsErr) throw permsErr;
-      const validIds = (perms || []).map((p) => p.user_id);
-      if (!validIds.length) return [];
-
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name")
-        .in("id", validIds)
-        .limit(200);
-      if (error) throw error;
-      return (data || []).filter((p) => p.first_name || p.last_name);
+      const perms = await leggiPagine((da,a)=>supabase.from("staff_permissions")
+        .select("user_id").eq("company_id", effectiveCompany!.id).order("user_id").range(da,a));
+      const staff = [];
+      for(let i=0;i<perms.length;i+=100){
+        const { data, error } = await supabase.from("profiles").select("id, first_name, last_name")
+          .eq("company_id", effectiveCompany!.id).in("id",perms.slice(i,i+100).map(p=>p.user_id));
+        if(error) throw error;
+        staff.push(...(data || []).filter(p=>p.first_name || p.last_name));
+      }
+      return staff;
     },
     enabled: !!effectiveCompany?.id,
     staleTime: 10 * 60 * 1000,
@@ -277,14 +295,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     queryKey: ["tecnici-escalation", effectiveCompany?.id],
     queryFn: async () => {
       if (!effectiveCompany?.id) return [];
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name")
-        .eq("company_id", effectiveCompany.id)
-        .order("first_name")
-        .limit(200);
-      if (error) throw error;
-      return data ?? [];
+      return leggiPagine((da,a)=>supabase.from("profiles").select("id, first_name, last_name")
+        .eq("company_id",effectiveCompany!.id).order("first_name").order("id").range(da,a));
     },
     enabled: !!effectiveCompany?.id,
     staleTime: 10 * 60 * 1000,
@@ -293,13 +305,14 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const escalationMutation = useMutation({
     mutationFn: async () => {
       if (!id || !effectiveCompany?.id) throw new Error("Dati mancanti");
+      if (escalationData && !istanteRoma(escalationData)) throw new Error(tr("Orario non valido o ambiguo in Italia."));
       const { error } = await supabase
         .from("tickets")
         .update({
           tipo: "intervento" as const,
           indirizzo_intervento: escalationIndirizzo.trim() || null,
           data_intervento_prevista: escalationData
-            ? new Date(escalationData).toISOString()
+            ? istanteRoma(escalationData)
             : null,
           assigned_to: escalationTecnicoId && escalationTecnicoId !== "__unassign__" ? escalationTecnicoId : null,
           note_tecnico: escalationNote.trim() || null,
@@ -313,7 +326,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
       // Dopo unificazione restiamo sulla stessa pagina — la vista mostra già
       // i campi intervento aggiornati dopo invalidate.
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: () => toast.error(tr("Errore nella conversione")),
@@ -323,12 +336,15 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const saveInterventoMutation = useMutation({
     mutationFn: async (modifiche: Partial<CampiIntervento>) => {
       if (!id || !effectiveCompany?.id) throw new Error("Dati mancanti");
+      if (modifiche.data && !istanteRoma(modifiche.data)) throw new Error(tr("Orario non valido o ambiguo in Italia."));
+      if (modifiche.data === "" && ticket?.status === "programmato") throw new Error(tr("Una visita programmata richiede data e ora."));
       const durata = modifiche.durata ? Number(modifiche.durata) : null;
+      if (durata!==null && (!Number.isFinite(durata)||durata<=0)) throw new Error(tr("Inserisci una durata positiva."));
       const { data, error } = await supabase
         .from("tickets")
         .update({
           ...(modifiche.indirizzo !== undefined ? { indirizzo_intervento: modifiche.indirizzo.trim() || null } : {}),
-          ...(modifiche.data !== undefined ? { data_intervento_prevista: modifiche.data ? new Date(modifiche.data).toISOString() : null } : {}),
+          ...(modifiche.data !== undefined ? { data_intervento_prevista: modifiche.data ? istanteRoma(modifiche.data) : null } : {}),
           ...(modifiche.durata !== undefined ? { durata_ore: durata && Number.isFinite(durata) ? durata : null } : {}),
           ...(modifiche.note !== undefined ? { note_tecnico: modifiche.note.trim() || null } : {}),
           updated_at: new Date().toISOString(),
@@ -351,7 +367,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
       });
       toast.success(tr("Dettagli intervento salvati"));
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: (err: Error) => toast.error(err.message || tr("Errore salvataggio")),
@@ -375,7 +391,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     onSuccess: () => {
       toast.success(tr("Intervento chiuso"));
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: () => toast.error(tr("Errore chiusura intervento")),
@@ -401,7 +417,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
       }
       toast.success(tr("Ticket aggiornato con successo."));
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.companyTickets.all });
+      aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
     },
     onError: () => {
@@ -495,49 +511,40 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     if (chiusura) return azioniTicket.chiudi && puoInIntervento(azioniIntervento.chiudi);
     return azioniTicket.modifica && (stato !== "in_lavorazione" || puoInIntervento(azioniIntervento.esegui));
   };
+  const emailCliente=emailVera(ticket.customer?.email);
+  const inizio=istanteRoma(campiIntervento.data);
+  const fineMs=inizio ? Date.parse(inizio)+Number(campiIntervento.durata)*3600000 : NaN;
+  const fineVisita=Number(campiIntervento.durata)>0 && Number.isFinite(new Date(fineMs).getTime())
+    ? new Date(fineMs).toLocaleString(intlCampo(),{timeZone:"Europe/Rome",dateStyle:"medium",timeStyle:"short"}) : null;
   const TipoIcon = isEmergenza ? AlertTriangle : isIntervento ? Wrench : LifeBuoy;
   const tipoLabel = isEmergenza ? "Emergenza" : isIntervento ? "Intervento" : "Supporto";
 
+  const clienteNome=[ticket.customer?.first_name,ticket.customer?.last_name].filter(Boolean).join(" ");
+  const incaricato=staffMembers.find(persona=>persona.id===ticket.assigned_to);
+  const tecnicoNome=[incaricato?.first_name,incaricato?.last_name].filter(Boolean).join(" ");
+  const visitaSalvata=dataPrevista && Number.isFinite(dataPrevista.getTime())
+    ? dataPrevista.toLocaleString(intlCampo(), {timeZone:"Europe/Rome", dateStyle:"medium",timeStyle:"short"})
+    : isClosed || ticket.status==="annullato" ? tr("Nessuna data prevista") : tr("Da programmare");
+
   return (
-    <div className="space-y-4 pb-6">
-      {/* Header migliorato con badge */}
-      <div className="relative flex flex-wrap items-start gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm max-md:gap-2 max-md:p-3">
-        <Button variant="ghost" size="icon" className="hidden md:inline-flex" onClick={tornaAllaLista}>
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="flex-1 min-w-0 max-md:basis-full">
-          <div className="flex items-center gap-2 flex-wrap max-md:gap-1.5 max-md:min-h-9">
-            <Badge
-              variant="outline"
-              className="gap-1 text-[11px]"
-              style={{
-                backgroundColor: isEmergenza ? "#fee2e2" : isIntervento ? "#fef3c7" : "#eff6ff",
-                color: isEmergenza ? "#991b1b" : isIntervento ? "#92400e" : "#1e40af",
-                borderColor: isEmergenza ? "#fca5a5" : isIntervento ? "#fcd34d" : "#bfdbfe",
-              }}
-            >
-              <TipoIcon className="h-3 w-3" />
-              {tipoLabel}
-            </Badge>
-            {/* Mobile: il titolo a capo su due righe (troncato si leggeva «Manca il silico…»). */}
-            <h1 className="text-xl font-bold truncate max-md:order-last max-md:basis-full max-md:whitespace-normal max-md:text-base max-md:leading-snug max-md:line-clamp-2">{ticket.subject}</h1>
-            {/* Da 768px stato e priorità si leggono (e si cambiano) nelle tendine
-                del pannello a sinistra, subito sotto: qui erano un doppione. */}
-            <Badge variant="outline" className="md:hidden" style={{ backgroundColor: statusColor.bg, color: statusColor.text, borderColor: statusColor.border }}>
-              {tr(getTicketStatusLabel(ticket.status))}
-            </Badge>
-            <Badge variant="outline" className="md:hidden" style={{ backgroundColor: priorityColor.bg, color: priorityColor.text, borderColor: priorityColor.border }}>
-              {tr(getTicketPriorityLabel(ticket.priority))}
-            </Badge>
+    <div className="space-y-4 pb-6 max-sm:space-y-3">
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
+        <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
+          <Button aria-label={tr("Torna alle assistenze")} variant="ghost" size="sm" onClick={tornaAllaLista} className="-ml-2 max-sm:hidden">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0 flex-1 basis-72">
+            <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+              <Badge variant="outline" className={isEmergenza ? "gap-1 border-red-200 bg-red-50 text-red-800" : "gap-1 rounded-md border-slate-100 bg-slate-100 text-slate-700"}>
+                <TipoIcon className="size-3" />{tr(tipoLabel)}
+              </Badge>
+              <h1 className="min-w-0 break-words text-xl font-bold max-sm:text-base max-sm:leading-tight">{ticket.subject}</h1>
+            </div>
+            <p className="mt-0.5 break-words text-sm text-gray-500 max-sm:text-xs">
+              {clienteNome || tr("Nessun cliente collegato")} · {tr("Aperto")} {formatRelativeTime(ticket.created_at)}
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground mt-0.5 max-md:text-xs">
-            {tr("Aperto")} {formatRelativeTime(ticket.created_at)}
-            {ticket.data_intervento_effettiva && (
-              <>{" "}{tr("· Intervento eseguito il {valore}", { valore: new Date(ticket.data_intervento_effettiva).toLocaleDateString(intlCampo()) })}</>
-            )}
-          </p>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 border-t border-slate-200 pt-3 max-md:gap-1.5 [&>button]:max-sm:h-9 [&>button]:max-sm:w-9 [&>button]:max-sm:p-0">
+          <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5 [&>button]:max-sm:h-10 [&>button]:max-sm:w-10 [&>button]:max-sm:p-0">
           {/* Azioni rapide come nelle commesse: scrivi al cliente senza uscire. */}
           {ticket.customer?.phone && (
             <Button
@@ -550,7 +557,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               <span className="hidden sm:inline">WhatsApp</span>
             </Button>
           )}
-          {ticket.customer?.email && (
+          {emailCliente && (
             <Button
               variant="outline"
               aria-label={tr("Email al cliente")}
@@ -601,26 +608,37 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               <span className="hidden sm:inline">{tr("Chiudi")}</span>
             </Button>
           )}
+          </div>
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2.5 text-sm max-sm:mt-2 max-sm:gap-x-3 max-sm:pt-2 max-sm:text-xs">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <span aria-hidden="true" className="size-2 rounded-full" style={{backgroundColor:statusColor.text}}/>
+            {tr(getTicketStatusLabel(ticket.status))}
+          </span>
+          <span className="text-muted-foreground">{tr("Priorità")} <strong style={{color:priorityColor.text}}>{tr(getTicketPriorityLabel(ticket.priority))}</strong></span>
+          <span className="text-muted-foreground">{tr("Tecnico")} <span className="font-medium text-foreground">{tecnicoNome || (ticket.assigned_to ? tr("Assegnato") : tr("Non assegnato"))}</span></span>
+          {ticket.data_intervento_effettiva && <span>{tr("Data effettiva registrata")} · {new Date(ticket.data_intervento_effettiva).toLocaleDateString(intlCampo(),{timeZone:"Europe/Rome"})}</span>}
+          {ticket.impianto_id && <Link className="text-primary hover:underline" to={"/azienda/impianti/"+ticket.impianto_id+"/storico"}>{tr("Storico impianto")} →</Link>}
         </div>
       </div>
 
-      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="rounded-xl bg-[#183a65] p-4 text-white shadow-sm sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-blue-100 underline-offset-2 hover:underline">{tr("Apri costi ed economia")} →</button></div>
+      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-blue-100 underline-offset-2 hover:underline">{tr("Apri economia")} →</button></div>
         <div className="grid gap-2 sm:grid-cols-3">
-          <div className="rounded-lg border border-white/15 bg-white/10 px-3 py-2.5"><p className="text-xs uppercase tracking-wide text-blue-100">{tr("Corrispettivo")}</p><p className="mt-1 text-base font-semibold">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</p><p className="mt-1 text-xs text-blue-100">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</p></div>
-          <div className="rounded-lg border border-white/15 bg-white/10 px-3 py-2.5"><p className="text-xs uppercase tracking-wide text-blue-100">{tr("Pagamento")}</p><p className="mt-1 text-base font-semibold">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</p><p className="mt-1 text-xs text-blue-100">{tr("Stato registrato sull'intervento")}</p></div>
-          <button type="button" onClick={() => vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 px-3 py-2.5 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-blue-100">{tr("Manodopera, trasferta e materiali")}</span></button>
+          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Corrispettivo")}</span><span className="mt-1 block text-base font-semibold">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</span><span className="mt-1 block text-xs text-blue-100">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</span></button>
+          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Pagamento")}</span><span className="mt-1 block text-base font-semibold">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</span><span className="mt-1 block text-xs text-blue-100">{tr("Stato registrato sull'intervento")}</span></button>
+          <button type="button" onClick={() => vaiASezione("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-blue-100">{tr("Manodopera, trasferta e materiali")}</span></button>
         </div>
       </section>}
-      <section aria-label={tr("Riepilogo intervento")} className="overflow-hidden rounded-xl border border-slate-200 border-t-2 border-t-orange-400 bg-white shadow-sm">
-        <div className="grid grid-cols-2 divide-x divide-slate-100 lg:grid-cols-4">
-          <div className="min-w-0 px-3 py-3"><p className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Stato intervento")}</p><p className="mt-1 text-sm font-semibold">{tr(getTicketStatusLabel(ticket.status))}</p><p className="mt-1 text-xs text-muted-foreground">{tr("Priorità")}: {tr(getTicketPriorityLabel(ticket.priority))}</p></div>
-          <button type="button" onClick={() => apriLavoro("lavorazioni")} className="min-w-0 px-3 py-3 text-left hover:bg-orange-50/70"><span className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Lavorazioni")} →</span><span className="mt-1 block text-sm font-semibold">{fasiAssistenza.isError ? tr("Dati non disponibili") : fasiAssistenza.isLoading ? tr("Caricamento…") : fasiAssistenza.data?.length ? tr("{n} fasi e sottofasi", { n: String(fasiAssistenza.data.length) }) : tr("Nessuna fase")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Apri fasi e assegnazioni")}</span></button>
-          <button type="button" onClick={() => vaiASezione("panoramica")} className="min-w-0 border-t border-slate-100 px-3 py-3 text-left hover:bg-orange-50/70 lg:border-t-0"><span className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Visita prevista")} →</span><span className="mt-1 block text-sm font-semibold">{dataPrevista && Number.isFinite(dataPrevista.getTime()) ? dataPrevista.toLocaleString(intlCampo(), { dateStyle: "medium", timeStyle: "short" }) : tr("Da programmare")}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{ticket.indirizzo_intervento || tr("Indirizzo da indicare")}</span></button>
-          <button type="button" onClick={() => apriLavoro("rapportini")} className="min-w-0 border-t border-slate-100 px-3 py-3 text-left hover:bg-orange-50/70 lg:border-t-0"><span className="text-[11px] font-medium uppercase tracking-wide text-slate-600">{tr("Rapportini e rendiconti")} →</span><span className="mt-1 block text-sm font-semibold">{tr("Apri il diario")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Visite, rapportini e rendiconti")}</span></button>
-        </div>
+      <section aria-label={tr("Riepilogo intervento")} className="grid overflow-hidden rounded-xl border border-slate-200 border-t-orange-500 bg-white shadow-sm sm:grid-cols-3">
+          <button type="button" onClick={() => apriLavoro("lavorazioni")} className="min-w-0 border-b p-3 text-left sm:border-b-0 sm:border-r hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{tr("Lavorazioni")} →</span><span className="mt-1 block font-semibold">{fasiAssistenza.isError ? tr("Dati non disponibili") : fasiAssistenza.isLoading ? tr("Caricamento…") : fasiAssistenza.data?.length ? tr("{n} fasi e sottofasi", { n: String(fasiAssistenza.data.length) }) : tr("Nessuna fase")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Apri fasi e assegnazioni")}</span></button>
+          <button type="button" onClick={() => {
+            vaiASezione("panoramica");
+            requestAnimationFrame(()=>document.getElementById("dettagli-visita")?.scrollIntoView({block:"center"}));
+          }} className="min-w-0 border-b p-3 text-left sm:border-b-0 sm:border-r hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{tr("Visita prevista")} →</span><span className="mt-1 block font-semibold">{visitaSalvata}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{ticket.indirizzo_intervento || tr("Indirizzo da indicare")}</span></button>
+          <button type="button" onClick={() => apriLavoro("rapportini")} className="min-w-0 p-3 text-left hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{tr("Rapportini e rendiconti")} →</span><span className="mt-1 block font-semibold">{tr("Apri il diario")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Visite, rapportini e rendiconti")}</span></button>
       </section>
-      <nav aria-label={tr("Aree dell'assistenza")} className="flex min-h-0 w-full flex-wrap items-stretch gap-x-4 border-b border-slate-200">
+      <nav aria-label={tr("Aree dell'assistenza")} className={listaAreeOperative}>
         {[
           { id: "panoramica", label: tr("Panoramica"), Icon: LayoutDashboard },
           { id: "lavoro", label: tr("Lavoro"), Icon: Wrench },
@@ -628,14 +646,14 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
           ...(canViewCosts ? [{ id: "costi", label: tr("Costi"), Icon: Receipt }, { id: "economia", label: tr("Economia"), Icon: Wallet }] : []),
         ].map(({ id: voce, label, Icon }) => (
           <button key={voce} type="button" aria-pressed={sezione === voce} onClick={() => vaiASezione(voce)}
-            className={`inline-flex min-h-11 items-center gap-1.5 border-b-2 px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600 ${sezione === voce ? "border-orange-600 font-semibold text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"}`}>
+            className={areaOperativa+" text-slate-500 aria-pressed:bg-orange-50 aria-pressed:text-orange-800 aria-pressed:shadow-sm focus-visible:ring-2"}>
             <Icon className="h-4 w-4" aria-hidden="true" />{label}
           </button>
         ))}
       </nav>
 
       {/* I pannelli rimangono montati per conservare le bozze mentre si cambia sezione. */}
-      <div className={sezione === "panoramica" ? "grid items-start gap-4 lg:grid-cols-2" : "w-full"}>
+      <div className={sezione === "panoramica" ? "grid items-start gap-4 max-md:gap-3 md:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]" : "w-full"}>
         <div className="space-y-4">
           <div hidden={sezione !== "panoramica"} className="space-y-4">
           {/* Card unificata: Gestione + Contesto */}
@@ -785,11 +803,11 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                     </Link>
                   </div>
                 )}
-                {ticket.customer?.email && (
+                {emailCliente && (
                   <div className="flex items-center gap-2">
                     <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                    <a href={`mailto:${ticket.customer.email}`} className="text-xs text-primary hover:underline truncate">
-                      {ticket.customer.email}
+                    <a href={`mailto:${emailCliente}`} className="text-xs text-primary hover:underline truncate">
+                      {emailCliente}
                     </a>
                   </div>
                 )}
@@ -823,10 +841,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             </CardContent>
           </Card>
 
-          {/* Dettagli Intervento — sempre visibile se tipo è intervento/emergenza,
-              altrimenti rimane collassato finché non si schedula */}
-          <Card>
-            <CardContent className="p-4 space-y-3">
+          <Card id="dettagli-visita" className="scroll-mt-24">
+            <CardContent className="space-y-4 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Wrench className="h-4 w-4 text-muted-foreground" />
@@ -864,35 +880,41 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">{tr("Data prevista")}</Label>
+              <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <div className="min-w-0 space-y-1.5">
+                  <Label htmlFor="visita-data" className="text-xs text-muted-foreground">{tr("Data prevista")} · {tr("Ora italiana")}</Label>
                   <Input
-                    type="datetime-local"
+                    id="visita-data" type="datetime-local"
                     value={campiIntervento.data}
                     onChange={(e) => cambiaCampo("data", e.target.value)}
-                    className="h-8 text-xs"
+                    className="h-11 min-w-0 text-sm"
                     disabled={isClosed || !puoModificare || !azioniIntervento.programma}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Label htmlFor="visita-durata" className="text-xs text-muted-foreground flex items-center gap-1">
                     <Clock className="h-3 w-3" />
                     {tr("Durata (h)")}
                   </Label>
                   <Input
-                    type="number"
-                    step="0.5"
+                    id="visita-durata" type="number"
+                    step="any"
                     min="0"
                     value={campiIntervento.durata}
                     onChange={(e) => cambiaCampo("durata", e.target.value)}
                     placeholder="2"
-                    className="h-8 text-xs"
+                    className="h-11 min-w-0 text-sm"
                     disabled={isClosed || !puoModificare}
                   />
                 </div>
               </div>
 
+              {fineVisita && <p className="text-sm text-muted-foreground">{tr("Fine prevista")} · {fineVisita}</p>}
+              {interventoDirty && <p role="status" className="text-xs font-medium text-amber-800">{tr("Modifiche da salvare")}</p>}
+              <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {canViewOrders && <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini?tab=programmazione${dataPrevista ? `&giorno=${valoriSalvati.data.slice(0,10)}` : ""}`}>{tr("Apri programmazione")}</Link></Button>}
+                {ticket.indirizzo_intervento && <Button asChild size="sm" variant="outline"><a href={"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(ticket.indirizzo_intervento)} target="_blank" rel="noreferrer">{tr("Naviga")}</a></Button>}
+              </div>
               {ticket.data_intervento_effettiva && (
                 <div className="text-xs bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800 rounded px-2 py-1.5 text-green-800 dark:text-green-300 flex items-center gap-1.5">
                   <CheckCircle2 className="h-3 w-3" />
@@ -952,19 +974,20 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
           </div>
           <div hidden={sezione !== "lavoro"} className="space-y-4">
           <OrderWorkspaceNav label="Viste del lavoro" value={vistaLavoro} onChange={vaiAVistaLavoro} views={[
-            { value: "lavorazioni", label: "Lavorazioni", description: "Fasi, assegnazioni e avanzamento dell'intervento." },
+            { value: "lavorazioni", label: "Lavorazioni", description: "" },
             { value: "intervento", label: "Note e richiami", description: "Informazioni operative e richiami del cliente." },
             { value: "rapportini", label: "Rapportini", description: "Visite, rapportini e rendiconti." },
             { value: "attivita", label: "Attività", description: "Attività collegate all'intervento." },
             { value: "documenti", label: "Documenti e foto", description: "Allegati dell'intervento." },
           ]} />
           <div hidden={vistaLavoro !== "lavorazioni"}>
-            {sezione === "lavoro" && vistaLavoro === "lavorazioni" && effectiveCompany?.id && <Suspense fallback={<Skeleton className="h-24" />}><LavorazioniAssistenza ticketId={ticket.id} companyId={effectiveCompany.id} canEdit={puoModificare} staff={staffMembers} squadre={squadre} puoVedereProgrammazione={!!canViewOrders} /></Suspense>}
+            {sezione === "lavoro" && vistaLavoro === "lavorazioni" && effectiveCompany?.id && <Suspense fallback={<Skeleton className="h-24" />}><LavorazioniAssistenza onTask={pianificaAttivita} key={ticket.id} onReports={()=>apriLavoro("rapportini")} ticketId={ticket.id} companyId={effectiveCompany.id} canEdit={puoModificare} staff={staffMembers} squadre={squadre} puoVedereProgrammazione={!!canViewOrders} /></Suspense>}
           </div>
           <div hidden={vistaLavoro !== "intervento"}>
           <div className="space-y-4">
 
           <div className="space-y-4">
+          {puoModificare && <Button variant="outline" onClick={()=>pianificaAttivita("Richiamare · "+ticket.subject,null,null)}>Pianifica richiamo come attività</Button>}
           <TicketRichiamiCard ticketId={ticket.id} ticket={ticket as never} canEdit={puoModificare} />
           {/* Note Interne collassabili */}
           <Collapsible open={notesOpen} onOpenChange={setAperturaNote}>
@@ -1099,19 +1122,17 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
 
         {/* Informazioni operative e attività collegate all'intervento. */}
         <div hidden={sezione !== "panoramica"} className="min-w-0 space-y-4">
-          {sezione === "panoramica" && <LinkedTasks ticketId={ticket.id} category="assistenza" companyId={effectiveCompany?.id} editable={puoModificare} title={tr("Attività dell'intervento")} description={tr("Attività da svolgere e completate, collegate a questa assistenza.")} />}
-          <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div><p className="text-xs text-muted-foreground">{tr("Visita prevista")}</p><p className="mt-1 text-sm font-semibold">{dataPrevista ? dataPrevista.toLocaleString(intlCampo(), { dateStyle: "medium", timeStyle: "short" }) : tr("Da programmare")}</p>{ticket.indirizzo_intervento && <p className="mt-1 text-xs text-muted-foreground">{ticket.indirizzo_intervento}</p>}</div>
-            {canViewOrders && <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini?tab=programmazione${dataPrevista ? `&giorno=${format(dataPrevista, "yyyy-MM-dd")}` : ""}`}>{tr("Apri programmazione")}</Link></Button>}
-          </CardContent></Card>
           {ticket.descrizione && <Card><CardContent className="p-4"><h2 className="mb-3 text-sm font-semibold">{tr("Richiesta del cliente")}</h2><p className="whitespace-pre-wrap break-words text-sm leading-6">{ticket.descrizione}</p></CardContent></Card>}
+          {sezione === "panoramica" && <LinkedTasks ticketId={ticket.id} category="assistenza" companyId={effectiveCompany?.id} editable={puoModificare} title={tr("Attività dell'intervento")} description={tr("Attività da svolgere e completate, collegate a questa assistenza.")} />}
           {effectiveCompany?.id && <TicketAIActivity companyId={effectiveCompany.id} ticketId={ticket.id}/>}
         </div>
       </div>
 
+      {puoModificare && bozzaAttivita && bozzaAttivita.ticket_id===ticket.id && <Suspense fallback={<Skeleton className="h-12"/>}><NuovaAttivita open onOpenChange={v=>{if(!v)preparaAttivita(null)}} task={bozzaAttivita} defaultTicketId={ticket.id} defaultCategory="assistenza" onSaved={()=>{void queryClient.invalidateQueries({queryKey:queryKeys.tasks.all});preparaAttivita(null)}}/></Suspense>}
       <Dialog open={confermaChiusura} onOpenChange={setConfermaChiusura}>
         <DialogContent>
           <DialogHeader><DialogTitle>{tr("Chiudi intervento")}</DialogTitle></DialogHeader>
+          <p role="status" className="rounded-md bg-slate-50 p-3 text-sm">{verificaRapportino.isFetching ? tr("Verifica rapportini…") : verificaRapportino.isError ? tr("Verifica rapportini non disponibile.") : !verificaRapportino.data?.length ? tr("Nessun rapportino registrato.") : verificaRapportino.data.every(r=>!r.stato||r.stato==="bozza") ? tr("Sono presenti solo bozze di rapportino.") : tr("Rapportino presente.")}</p>
           <p className="text-sm text-muted-foreground">{tr("Puoi compilare il rapportino con note, ore e firma, oppure chiudere senza rapportino se non è necessario.")}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setConfermaChiusura(false); navigate(`/azienda/assistenza/${ticket.id}/chiudi`); }}>{tr("Compila rapportino")}</Button>
@@ -1222,7 +1243,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         contactId={ticket.customer_id}
         name={ticket.customer ? `${ticket.customer.first_name ?? ""} ${ticket.customer.last_name ?? ""}`.trim() : null}
         phone={ticket.customer?.phone}
-        email={ticket.customer?.email}
+        email={emailCliente ?? undefined}
         context={ticket.subject}
         defaultChannel={contattoCanale ?? "whatsapp"}
         orderId={ticket.order_id}

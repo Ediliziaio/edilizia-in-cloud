@@ -123,3 +123,8 @@ describe("Elenco operativo provvigioni", () => {
     expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Gli importi potrebbero essere incompleti"))).toBe(true);
   });
 });
+
+it("il reimport diretto mantiene il componente OrderCommissionsOverview", async () => {
+  const modulo = await import("@/components/orders/OrderCommissionsOverview");
+  expect(modulo.default).toBe(OrderCommissionsOverview);
+});

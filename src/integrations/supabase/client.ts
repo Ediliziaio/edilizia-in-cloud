@@ -5,7 +5,7 @@ import type { AppDatabase } from './appDatabase';
 import { traduciErrorePostgrest } from "@/lib/userErrorMessage";
 import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import { authStorage } from "./authStorage";
-import { supabaseRequestTimeout } from "./requestTimeout";
+import { fetchWithTimeout } from "./timedFetch";
 import { creaFetchAuthConRipresa } from "./authFetch";
 import { protectedBankUrl } from "@/lib/finance/protectedBankRequests";
 import { protectedOrderMoneyUrl } from "@/lib/orders/protectedOrderMoneyRequests";
@@ -28,40 +28,6 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
-
-function getRequestTimeout(input: RequestInfo | URL, method?: string): number {
-  return supabaseRequestTimeout(input, method);
-}
-
-function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
-  const timeoutMs = getRequestTimeout(input, init?.method);
-  const controller = new AbortController();
-  const upstreamSignal = init?.signal;
-  let removeUpstreamAbortListener: (() => void) | null = null;
-  const timeoutId = window.setTimeout(() => {
-    controller.abort(new DOMException(`Supabase request timeout after ${timeoutMs}ms`, "TimeoutError"));
-  }, timeoutMs);
-
-  if (upstreamSignal) {
-    if (upstreamSignal.aborted) {
-      controller.abort(upstreamSignal.reason);
-    } else {
-      const abortFromUpstream = () => controller.abort(upstreamSignal.reason);
-      upstreamSignal.addEventListener("abort", abortFromUpstream, { once: true });
-      removeUpstreamAbortListener = () => {
-        upstreamSignal.removeEventListener("abort", abortFromUpstream);
-      };
-    }
-  }
-
-  const richiesta = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === '1'
-    ? import('../../../dev/ufficio-locale/trasporto').then(({fetchCopiaLocale}) => fetchCopiaLocale(input, { ...init, signal: controller.signal }, SUPABASE_URL))
-    : fetch(input, { ...init, signal: controller.signal });
-  return richiesta.finally(() => {
-    window.clearTimeout(timeoutId);
-    removeUpstreamAbortListener?.();
-  });
-}
 
 const fetchConRipresaAuth = creaFetchAuthConRipresa(fetchWithTimeout);
 

@@ -28,7 +28,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: stubs.errore, warni
 vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ data: [{ id: "scavo", quantita: 10, unita: "m³" }] }) }));
 vi.mock("@/hooks/useDatiAffidaContratto", () => ({ useDatiAffidaContratto: () => ({ data: { contratti: [] as ContrattoFlusso[] } }) }));
 vi.mock("@/hooks/useListinoDittaVoci", () => ({ useListinoDittaVoci: () => ({ prezzi: stubs.listino, inCorso: false, errore: false, riprova: vi.fn() }) }));
-vi.mock("@/components/orders/AffidaVociDialog", () => ({ useAffidamentiCommessa: () => ({ data: [] as AffidamentoChiFaCosa[] }) }));
+vi.mock("@/hooks/useAffidamentiCommessa", () => ({ useAffidamentiCommessa: () => ({ data: [] as AffidamentoChiFaCosa[] }) }));
 vi.mock("@/components/orders/AffidaContrattoDialog", () => ({ AffidaContrattoDaCommessa: (): null => null }));
 vi.mock("@/components/orders/ComputoSubappaltoAnteprima", () => ({ ComputoSubappaltoAnteprima: (): null => null }));
 vi.mock("@/components/orders/ContrattiSubappaltoCommessa", () => ({ ContrattiSubappaltoCommessa: (): null => null }));
@@ -122,8 +122,8 @@ it("se il foglio non si legge lo dice e non tocca i prezzi", async () => {
   await waitFor(() => expect(stubs.errore).toHaveBeenCalledWith("Nel file non ho trovato nessuna delle voci della richiesta."));
   expect(within(scheda).queryByText(/voci prese dal foglio/)).toBeNull();
   expect(within(scheda).getByRole("textbox", { name: "Prezzo offerto per Scavo" })).toHaveValue("");
-  // Dal 29/11/2026 si può registrare anche un’offerta senza prezzi: resta tutto da quotare.
-  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeEnabled();
+  // Il registro richiede almeno un prezzo valido.
+  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeDisabled();
   expect(within(scheda).getByText(/0 di 2 voci quotate/)).toBeVisible();
 });
 

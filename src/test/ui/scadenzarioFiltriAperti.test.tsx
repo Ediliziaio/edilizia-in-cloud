@@ -26,7 +26,7 @@ vi.mock("@/pages/azienda/fatturazione/DettaglioFatturaImportata", async()=>{cons
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   // scadenzario_totali (23/11/2026) risponde riepilogo e mesi insieme: una
   // chiamata sola invece del riepilogo più due giri del grafico.
-  rpc: (name: string) => name === "fatture_email_ultimo_invio" ? Promise.resolve({data:[],error:null}) : name === "scadenzario_fonti" ? supabase.from("scadenze") : { abortSignal: (signal: AbortSignal) => { signal.throwIfAborted(); return Promise.resolve({ data: { riepilogo: { senza_data_count: state.senzaData ? 1 : 0 }, mesi: null }, error: state.summaryFail ? { message: "Riepilogo assente" } : null }); } },
+  rpc: (name: string, args?: {p_cerca?: string}) => name === "scadenzario_ricerca_documenti" ? supabase.from("scadenze").select("*").ilike("description", `%${args?.p_cerca}%`) : name === "fatture_email_ultimo_invio" ? Promise.resolve({data:[],error:null}) : (name === "scadenzario_fonti" || name === "scadenzario_periodo") ? supabase.from("scadenze") : { abortSignal: (signal: AbortSignal) => { signal.throwIfAborted(); return Promise.resolve({ data: { riepilogo: { senza_data_count: state.senzaData ? 1 : 0 }, mesi: null }, error: state.summaryFail ? { message: "Riepilogo assente" } : null }); } },
   from: (table: string) => {
     const year = new Date().getFullYear();
     let rows = [
@@ -246,7 +246,7 @@ describe("Scadenzario: periodo nell'indirizzo", () => {
 it("rende visibili gli importi senza data anche con l'anno corrente e li esporta", async () => {
   state.senzaData = true; setup();
   await screen.findByText("Commessa senza data");
-  fireEvent.click(screen.getByRole("button", { name: /mostra senza data|1 senza data/i }));
+  fireEvent.click(await screen.findByRole("button", { name: /mostra senza data|1 senza data/i }));
   await waitFor(() => expect(screen.queryByText("Incasso aperto")).toBeNull());
   expect(await screen.findByText("Commessa senza data")).toBeInTheDocument();
   await esportaCsv();

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { TriggerFilters } from "@/types/automationBuilder";
 
@@ -76,7 +76,25 @@ describe("automation filters: usable, read-only UI", () => {
     wrap(<TestFlowDialog open onClose={() => {}} flow={null} companyId="company" nodes={[{ id: "trigger", type: "trigger", data: { itemId: "contatto_creato", trigger_filters: { conditions: [{ field: "city", operator: "equals", value: "Roma" }] } } }]} />);
     fireEvent.click(await screen.findByRole("button", { name: /Test Locale/ }));
     fireEvent.click(screen.getByRole("button", { name: "Verifica percorso e testi" }));
-    expect(screen.getByText("Il contatto soddisfa i filtri di questo trigger.")).toBeInTheDocument();
+    expect(screen.getByText("Il contatto rispetta i filtri: l'automazione partirebbe.")).toBeInTheDocument();
+    expect(memory.calls.every(c => c.table === "marketing_contacts")).toBe(true);
+  });
+  it("confronta due contatti e apre il percorso senza scrivere né inviare", async () => {
+    memory.rows.marketing_contacts = [
+      { id: "a", first_name: "Anna", city: "Roma" },
+      { id: "b", first_name: "Luca", city: "Milano" },
+    ];
+    wrap(<TestFlowDialog open onClose={() => {}} flow={null} companyId="company" nodes={[
+      { id: "trigger", type: "trigger", data: { itemId: "contatto_creato",
+        trigger_filters: { conditions: [{ field: "city", operator: "equals", value: "Roma" }] } } },
+    ]} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Confronta/ }));
+    const table = within(screen.getByRole("table"));
+    expect(table.getAllByRole("row")).toHaveLength(3);
+    fireEvent.click(table.getByRole("button", { name: "Luca" }));
+    expect(screen.getByText(/Il contatto non rispetta i filtri/)).toBeInTheDocument();
+    fireEvent.click(table.getByRole("button", { name: "Anna" }));
+    expect(screen.getByText("Il contatto rispetta i filtri: l'automazione partirebbe.")).toBeInTheDocument();
     expect(memory.calls.every(c => c.table === "marketing_contacts")).toBe(true);
   });
   it("preview does not pretend a contact proves an invoice trigger", async () => {
@@ -84,6 +102,6 @@ describe("automation filters: usable, read-only UI", () => {
     wrap(<TestFlowDialog open onClose={() => {}} flow={null} companyId="company" nodes={[{ id: "trigger", type: "trigger", data: { itemId: "fattura_scaduta" } }]} />);
     fireEvent.click(await screen.findByRole("button", { name: /Test Locale/ }));
     fireEvent.click(screen.getByRole("button", { name: "Verifica percorso e testi" }));
-    expect(screen.getByText(/Serve il record e il contesto/)).toBeInTheDocument();
+    expect(screen.getByText(/Qui servono i dati dell'evento vero/)).toBeInTheDocument();
   });
 });

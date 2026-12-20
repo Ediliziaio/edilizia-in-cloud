@@ -294,3 +294,27 @@ it("mostra il carico anche quando tutte le attività sono in attesa", () => {
   expect(screen.getByText("Ore previste").nextElementSibling?.textContent).toBe("4");
   expect(screen.getByText("Ore registrate").nextElementSibling?.textContent).toBe("—");
 });
+
+it("passa da Progetti a Pipeline mantenendo filtro e attività della squadra", async () => {
+  const { VisteLavoro } = await import("@/components/attivita/VisteLavoro");
+  state.tasks = [
+    task("cantiere", { order_id: "a", order: { order_code: "ALFA" } }),
+    task("squadra", { assigned_to: "other", order_id: "b", order: { order_code: "BETA" } }),
+    task("interna"),
+  ];
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["tasks", "internal", "company", "me"], { list: [], byTask: new Map() });
+  const open = vi.fn();
+  const view = (mode: "progetti" | "pipeline") => <MemoryRouter><QueryClientProvider client={client}>
+    <VisteLavoro mode={mode} companyId="company" userId="me" admin team readOnly={false}
+      busy={false} canOpenOffice={false} canLink open={open} create={vi.fn()} move={vi.fn()} />
+  </QueryClientProvider></MemoryRouter>;
+  const page = render(view("progetti"));
+  for (const row of state.tasks) expect(screen.getByText(row.title)).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "beta" } });
+  expect(screen.queryByText("Attività cantiere")).toBeNull();
+  page.rerender(view("pipeline"));
+  expect(screen.queryByText("Attività interna")).toBeNull();
+  fireEvent.click(screen.getByText("Attività squadra"));
+  expect(open).toHaveBeenCalledWith(state.tasks[1]);
+}, 30000);

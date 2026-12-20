@@ -93,3 +93,49 @@ it("mantiene la nota e passa una singola conferma al salvataggio nativo", async 
     screen.getByDisplayValue("Milano"),
   ).toBeTruthy();
 });
+
+it("inserisce un mezzo nel punto scelto e permette di espandere e formattare la nota senza assegnazioni", async () => {
+  api.mockResolvedValue({ testo: "Porta a Milano", versione: 1 });
+  const cambia = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <BloccoNote company="c" utente="u" modificabile cambia={cambia}
+      persone={[]} squadre={[]} commesse={[]}
+      mezzi={[{ id: "m", nome: "Daily", targa: "AB123CD", orderId: null }]}
+      giornata={{ giorno: "2026-12-17", interventi: [] }} />
+  </QueryClientProvider>);
+  const campo = await screen.findByDisplayValue("Porta a Milano") as HTMLTextAreaElement;
+  campo.setSelectionRange(6, 6);
+  fireEvent.click(screen.getByLabelText("Inserisci mezzi"));
+  const cerca = await screen.findByLabelText("Cerca mezzi");
+  fireEvent.change(cerca, { target: {value:"AB123"} });
+  fireEvent.keyDown(cerca, {key:"Enter"});
+  expect(campo).toHaveValue("Porta Daily a Milano");
+  fireEvent.click(screen.getByLabelText("Espandi foglio"));
+  expect(screen.getByLabelText("Riduci foglio")).toBeVisible();
+  fireEvent.click(screen.getByLabelText("Elenco puntato"));
+  expect(campo).toHaveValue("• Porta Daily a Milano");
+  fireEvent.click(screen.getByLabelText("Elenco puntato"));
+  expect(campo).toHaveValue("Porta Daily a Milano");
+  expect(cambia).not.toHaveBeenCalled();
+});
+
+it("completa al cursore e continua o chiude un elenco senza modificare la giornata", async () => {
+  api.mockResolvedValue({ testo:"", versione:1 });
+  const cambia = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <BloccoNote company="c" utente="u" modificabile cambia={cambia}
+      persone={[]} squadre={[]} commesse={[]}
+      mezzi={[{id:"m",nome:"Iveco Daily",targa:null,orderId:null}]}
+      giornata={{giorno:"2026-12-19",interventi:[]}} />
+  </QueryClientProvider>);
+  const campo = await screen.findByLabelText("Nota della giornata") as HTMLTextAreaElement;
+  fireEvent.change(campo, {target:{value:"• Con @Da in via Roma", selectionStart:9, selectionEnd:9}});
+  fireEvent.click(screen.getByRole("button",{name:"Iveco Daily"}));
+  expect(campo).toHaveValue("• Con Iveco Daily in via Roma");
+  campo.setSelectionRange(campo.value.length,campo.value.length);
+  fireEvent.keyDown(campo,{key:"Enter"});
+  expect(campo.value.endsWith("\n• ")).toBe(true);
+  fireEvent.keyDown(campo,{key:"Enter"});
+  expect(campo).toHaveValue("• Con Iveco Daily in via Roma\n");
+  expect(cambia).not.toHaveBeenCalled();
+});

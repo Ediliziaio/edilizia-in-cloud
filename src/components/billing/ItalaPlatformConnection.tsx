@@ -52,9 +52,10 @@ export function ItalaPlatformConnection({ companyId, connected, hasDirect, onRec
         <p className="text-sm">{t("Partita IVA dall'anagrafica aziendale:")} <strong>{status.data?.vat_number || t("da completare nell'anagrafica")}</strong></p>
         {status.error && <Alert variant="destructive"><AlertDescription>{status.error.message}</AlertDescription></Alert>}
         {status.data && !status.data.configured && <p className="text-sm text-muted-foreground">{t("Il servizio è in preparazione. Puoi già collegare il tuo programma.")}</p>}
+        {!connected && status.data?.configured && <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">{t("Recupero ITALA non collegato. Anche se hai già abilitato Scarico Fatture sul portale AdE, un amministratore deve collegare qui la partita IVA. Per le fatture precedenti usa poi Recupera lo storico da AdE.")}</p>}
         {connected
           ? <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 space-y-3 dark:border-emerald-900 dark:bg-emerald-950/40">
-              <p className="flex items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" />{t("Collegato. Le fatture emesse e ricevute arrivano in automatico.")}</p>
+              <p className="flex items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" />{t("ITALA collegata. Controlla l’esito della sincronizzazione e recupera eventuali periodi mancanti.")}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" onClick={() => onRecuperaStorico?.()}><Download className="h-4 w-4 mr-2" />{t("Recupera lo storico da AdE")}<ArrowRight className="h-4 w-4 ml-2" /></Button>
                 {onScollega && <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setConfermaScollega(true)}>{t("Scollega")}</Button>}

@@ -80,6 +80,9 @@ export function userErrorMessage(error: unknown, fallback = "Operazione non rius
     return "Connessione persa. Controlla la rete e riprova.";
   }
 
+  if (!msg.includes("timeout") && !msg.includes("timed out") && (msg.includes("aborted") || msg.includes("aborterror") || code === "20")) {
+    return "Richiesta interrotta. Verifica lo stato prima di riprovare.";
+  }
   // ── Timeout / abort ─────────────────────────────────────────────────────
   if (
     msg.includes("timeout") ||

@@ -4,6 +4,7 @@ import { DashboardStrategicKPI } from "@/components/marketing/dashboard/Dashboar
 import { DashboardSalesTable } from "@/components/marketing/dashboard/DashboardSalesTable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatValue, calcDelta } from "@/components/marketing/dashboard/utils";
+import { tassiDashboard } from "@/components/marketing/dashboard/tassiDashboard";
 import type { DashboardStats, DashboardFiltersState } from "@/hooks/useMarketingDashboard";
 import { usePercorsoLead, pct, pctTxt, tempo } from "@/components/marketing/dashboard/PercorsoLead";
 import { fmt } from "@/components/marketing/dashboard/utils";
@@ -32,16 +33,17 @@ function KpiChip({
   label: string;
   /** sul telefono restano quattro cifre: questa no */
   soloComputer?: boolean;
-  value: number;
-  prevValue?: number;
+  /** null = nessun dato: «—», senza colore e senza confronto */
+  value: number | null;
+  prevValue?: number | null;
   format?: "number" | "currency" | "percent";
   thresholds?: { warning: number; critical: number; higherIsBetter?: boolean };
 }) {
   const displayValue = formatValue(value, format);
-  const delta = prevValue !== undefined ? calcDelta(value, prevValue) : null;
+  const delta = value !== null && prevValue != null ? calcDelta(value, prevValue) : null;
 
   const chipStatus = (() => {
-    if (!thresholds) return "neutral" as const;
+    if (!thresholds || value === null) return "neutral" as const;
     const { warning, critical, higherIsBetter = true } = thresholds;
     if (higherIsBetter) {
       if (value >= warning) return "good" as const;
@@ -88,6 +90,8 @@ export const TabPanoramica = memo(function TabPanoramica({ data, isLoading, filt
   const isMobile = useIsMobile();
   const kpi = data?.kpi;
   const kpiPrev = data?.kpi_prev;
+  const tassi = tassiDashboard(kpi);
+  const tassiPrima = tassiDashboard(kpiPrev);
   // lo stesso percorso della scheda Pipeline (stessa cache): qui in quattro passi
   const { data: percorso } = usePercorsoLead(filters, assignedUserIds);
   const t = percorso?.totale;
@@ -116,14 +120,15 @@ export const TabPanoramica = memo(function TabPanoramica({ data, isLoading, filt
           <KpiChip soloComputer label={tr("App. fissati")} value={kpi.appointments_set} prevValue={kpiPrev?.appointments_set ?? undefined} />
           <KpiChip label={tr("Da esitare")} value={kpi.appointments_pending ?? 0} thresholds={{ warning: 0, critical: 5, higherIsBetter: false }} />
           {/* senza una base (nessuna chiusa, nessun esito, nessuna chiamata) il colore non vuol dire niente */}
-          <KpiChip label={tr("Chiusura")} value={kpi.close_rate} prevValue={kpiPrev?.close_rate ?? undefined} format="percent"
-            thresholds={(kpi.opps_won ?? 0) + kpi.contracts_lost > 0 ? { warning: 20, critical: 10 } : undefined} />
-          <KpiChip label={tr("Show rate")} value={kpi.show_rate} prevValue={kpiPrev?.show_rate ?? undefined} format="percent"
-            thresholds={kpi.appointments_done + (kpi.appointments_no_show ?? 0) > 0 ? { warning: 60, critical: 40 } : undefined} />
-          <KpiChip soloComputer label={tr("Ticket medio")} value={kpi.avg_ticket} prevValue={kpiPrev?.avg_ticket ?? undefined} format="currency" />
+          <KpiChip label={tr("Vinte su chiuse")} value={tassi.vinteSuChiuse} prevValue={tassiPrima.vinteSuChiuse} format="percent"
+            thresholds={{ warning: 20, critical: 10 }} />
+          <KpiChip label={tr("Show rate (esitati)")} value={tassi.showRateEsitati} prevValue={tassiPrima.showRateEsitati} format="percent"
+            thresholds={{ warning: 60, critical: 40 }} />
+          <KpiChip soloComputer label={tr("Ticket medio")} value={tassi.ticketMedio} prevValue={tassiPrima.ticketMedio} format="currency" />
           <KpiChip soloComputer label={tr("Chiamate")} value={kpi.calls_total} prevValue={kpiPrev?.calls_total ?? undefined} />
-          <KpiChip soloComputer label={tr("Risposta")} value={kpi.contact_rate} prevValue={kpiPrev?.contact_rate ?? undefined} format="percent"
-            thresholds={kpi.calls_total > 0 ? { warning: 50, critical: 30 } : undefined} />
+          {/* chiamate con risposta ÷ chiamate fatte: non è il «tasso di contatto» sui lead */}
+          <KpiChip soloComputer label={tr("Risposta chiamate")} value={tassi.rispostaChiamate} prevValue={tassiPrima.rispostaChiamate} format="percent"
+            thresholds={{ warning: 50, critical: 30 }} />
         </div>
       ) : null}
 
@@ -163,7 +168,7 @@ export const TabPanoramica = memo(function TabPanoramica({ data, isLoading, filt
             <CardTitle className="text-sm">{tr("Team")}</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            <DashboardSalesTable sales={data?.sales_performance} isLoading={isLoading} compact />
+            <DashboardSalesTable sales={data?.sales_performance} isLoading={isLoading} compact team={tassi} />
           </CardContent>
         </Card>
       </div>

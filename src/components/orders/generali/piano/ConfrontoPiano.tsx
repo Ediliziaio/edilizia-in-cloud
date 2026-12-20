@@ -164,10 +164,15 @@ export function ConfrontoPiano({
               classe: "generale-plan-bar--budget",
             },
             {
-              nome: "Registrato a oggi",
+              nome: "Fatturato a oggi",
               valore: t.reale,
               classe: "generale-plan-bar--reale",
             },
+            ...(piano.pagatoNoto !== false && tipo.id !== "margine" ? [{
+              nome: tipo.id === "ricavi" ? "Incassato a oggi" : "Pagato a oggi",
+              valore: t.pagato,
+              classe: "generale-plan-bar--reale",
+            }] : []),
             {
               nome: "Stima finale",
               valore: t.stima,
@@ -179,7 +184,7 @@ export function ConfrontoPiano({
             <div key={r.nome}>
               <dt>
                 {tr(r.nome)}
-                {!completo && r.nome !== "Registrato a oggi" && (
+                {!completo && (r.nome === "Budget previsto" || r.nome === "Stima finale") && (
                   <span className="generale-indicator-tag">{tr("provvisorio")}</span>
                 )}
               </dt>
@@ -205,27 +210,29 @@ export function ConfrontoPiano({
               onClick={() =>
                 onApriRighe(
                   tipo.id === "costi"
-                    ? tr("Costi registrati · intera operazione")
-                    : tr("Ricavi registrati · intera operazione"),
+                    ? tr("Costi fatturati · intera operazione")
+                    : tr("Ricavi fatturati · intera operazione"),
                   righe.flatMap((r) => r.righe),
                 )
               }
             >
               <Search aria-hidden="true" />{" "}
-              {tipo.id === "costi" ? tr("Vedi costi registrati") : tr("Vedi ricavi registrati")}
+              {tipo.id === "costi" ? tr("Vedi costi fatturati") : tr("Vedi ricavi fatturati")}
             </button>
           )}
         </div>
         <footer className="generale-panel-footer generale-plan-formula">
           <span>
-            {tr("Registrato {importo}", { importo: formatCurrency(t.reale) })} <b>+</b>{" "}
+            {tr("Fatturato {importo}", { importo: formatCurrency(t.reale) })} <b>+</b>{" "}
             {tr("a finire {importo}", { importo: formatCurrency(t.aFinire) })} <b>=</b>{" "}
             {tr("stima {importo}", { importo: formatCurrency(t.stima) })}
           </span>
           <small>
             {tipo.id === "margine"
               ? tr("Il margine registrato è ricavi meno costi. Il saldo di cassa si consulta nei movimenti effettivi.")
-              : tr("L’a finire è quanto resta da registrare: non coincide con le fatture ancora da pagare.")}
+              : piano.pagatoNoto !== false
+                ? tr("L’a finire è quanto resta da fatturare. Delle fatture già arrivate {pagato} sono pagati e {daPagare} restano da pagare.", { pagato: formatCurrency(t.pagato), daPagare: formatCurrency(t.daPagare) })
+                : tr("L’a finire è quanto resta da registrare: non coincide con le fatture ancora da pagare.")}
           </small>
         </footer>
       </section>}
@@ -240,7 +247,7 @@ export function ConfrontoPiano({
               <Search aria-hidden="true" />
             </span>
             <div>
-              <h2 id="scostamenti-piano-titolo">{tr("Scostamenti da controllare")}</h2>
+              <h2 id="scostamenti-piano-titolo">{tr("Differenze sul previsto da controllare")}</h2>
               <p>
                 {scostamenti.length
                   ? scostamenti.length === 1
@@ -254,7 +261,7 @@ export function ConfrontoPiano({
         {!scostamenti.length ? (
           <div className="generale-plan-priorities-empty">
             <CheckCircle2 aria-hidden="true" />
-            <strong>{completo ? tr("Nessuno scostamento sfavorevole") : tr("Finora nessuna spesa oltre il previsto")}</strong>
+            <strong>{completo ? tr("Nessuna differenza sfavorevole") : tr("Finora nessuna spesa oltre il previsto")}</strong>
             <p>
               {completo
                 ? tr("Le stime attuali non riducono il margine rispetto alle voci previste.")
@@ -295,6 +302,15 @@ export function ConfrontoPiano({
                     {tr("Vai alle voci")} <ArrowUpRight aria-hidden="true" />
                   </em>
                 </button>
+                {r.righe.length > 0 && <div className="px-2 pt-1">
+                  <button type="button" className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    onClick={() => onApriRighe(r.etichetta, r.righe)}>
+                    {tr("Movimenti")} ({r.righe.length}) · {tr("Fatturato {importo}", { importo: formatCurrency(r.reale) })}
+                    {piano.pagatoNoto !== false && <> · {r.tipo === "costo"
+                      ? tr("pagato {importo}", { importo: formatCurrency(r.pagato) })
+                      : tr("incassato {importo}", { importo: formatCurrency(r.pagato) })}</>}
+                  </button>
+                </div>}
               </li>
             ))}
           </ul>

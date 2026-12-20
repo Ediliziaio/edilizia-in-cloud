@@ -12,6 +12,7 @@ import type { OwaFetchResult } from "./openwaSend.ts";
 export async function reconcileCompanyOpenWa(
   admin: any,
   remote: (path: string, init?: RequestInit) => Promise<OwaFetchResult>,
+  webhookUrl?: string,
 ) {
   const { data: due, error } = await admin.from("company_openwa_sessions")
     .select("*").is("revoked_at", null).lte(
@@ -166,6 +167,22 @@ export async function reconcileCompanyOpenWa(
           }).eq("id", s.id).is("revoked_at", null);
         }
         throw updated.error;
+      }
+      // Existing linked devices must not need a new QR code.
+      if (webhookUrl && patch.identity_verified) {
+        const path = OWA_PATHS.createWebhook(s.provider_session_id);
+        const hooks = await remote(path);
+        const items = Array.isArray(hooks.json) ? hooks.json : hooks.json?.data;
+        if (!hooks.ok || !Array.isArray(items)) throw new Error("Webhook lookup failed");
+        const hook = items.find((item: {url?: string; active?: boolean}) =>
+          item.url === webhookUrl && item.active !== false);
+        if (hook?.id && Array.isArray(hook.events) && !hook.events.includes("message.sent")) {
+          const saved = await remote(path + "/" + encodeURIComponent(hook.id), {
+            method: "PUT",
+            body: JSON.stringify({ events: [...hook.events, "message.sent"] }),
+          });
+          if (!saved.ok) throw new Error("Webhook update failed");
+        }
       }
     } catch {
       report.failed++;

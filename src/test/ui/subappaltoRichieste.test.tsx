@@ -15,12 +15,26 @@ const stubs = vi.hoisted(() => ({
   editor: vi.fn(),
 }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ data: [{ id: "scavo", quantita: 10, unita: "m³" }] }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "azienda", name: "Impresa test" } }) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
+  const builder = { select: () => builder, eq: () => builder, maybeSingle: async () => ({data: null as null,error: null as null}), single: async () => ({ data: { email: "preventivi@example.invalid" }, error: null as null }) };
+  return builder;
+} } }));
+vi.mock("@/pages/azienda/email/components/EmailComposeDialog", () => ({
+  EmailComposeDialog: ({context, onSent}: {context: {initialTo: string[], documentiDaAllegare: File[]}, onSent: () => void}) =>
+    <section aria-label="Posta simulata">
+      <span>{context.initialTo.join(",")}</span>
+      {context.documentiDaAllegare.filter(file => file.size > 0).map(file => <p key={file.name}>{file.name}</p>)}
+      <button onClick={onSent}>Simula consegna</button>
+    </section>
+}));
+vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ data: [{ id: "scavo", quantita: 10, unita: "m³" }, { id: "altra-fase", quantita: 9, unita: "m" }] }) }));
 vi.mock("@/hooks/useDatiAffidaContratto", () => ({ useDatiAffidaContratto: () => ({ data: { contratti: [] as ContrattoFlusso[] } }) }));
 vi.mock("@/hooks/useListinoDittaVoci", () => ({ useListinoDittaVoci: () => ({ prezzi: stubs.listino, inCorso: false, errore: false, riprova: vi.fn() }) }));
-vi.mock("@/components/orders/AffidaVociDialog", () => ({ useAffidamentiCommessa: () => ({ data: [] as AffidamentoChiFaCosa[] }) }));
+vi.mock("@/hooks/useAffidamentiCommessa", () => ({ useAffidamentiCommessa: () => ({ data: [] as AffidamentoChiFaCosa[] }), }));
+vi.mock("@/components/orders/AffidaVociDialog", () => ({
+  AffidaVociDialog: ({ voci }: { voci: { id: string }[] }) => <p>Ripartizione {voci.map(v => v.id).join(", ")}</p>,
+}));
 vi.mock("@/hooks/useRegistroSubappaltoLocale", async () => {
   const { useState } = await import("react");
   return { useRegistroSubappaltoLocale: () => {
@@ -125,7 +139,7 @@ it("una casella precompilata dal listino e poi svuotata resta vuota: la voce tor
   fireEvent.change(scavo, { target: { value: "" } });
   expect(scavo).toHaveValue("");
   expect(within(scheda).getByText(/2 voci restano da quotare/)).toBeVisible();
-  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeEnabled();
+  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeDisabled();
 });
 
 it("precompila dal listino della ditta, dichiara la fonte e non tocca quello che abbiamo scritto a mano", async () => {
@@ -173,7 +187,7 @@ it("quando un prezzo non si legge lo dice nella riga, non solo spegnendo il bott
   fireEvent.change(scavo, { target: { value: "" } });
   expect(within(scheda).queryByText(/non si legge/)).toBeNull();
   expect(within(scheda).getAllByText("Prezzo da definire")).toHaveLength(2);
-  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeEnabled();
+  expect(within(scheda).getByRole("button", { name: "Salva offerta" })).toBeDisabled();
   // Anche uno zero scritto a mano blocca, ma con la sua via d'uscita: lasciarlo in bianco.
   fireEvent.change(scavo, { target: { value: "0" } });
   expect(within(scheda).getByText("Zero non è un prezzo: se il lavoro è compreso in un’altra voce lascia il campo in bianco, resta da quotare.")).toBeVisible();
@@ -181,4 +195,64 @@ it("quando un prezzo non si legge lo dice nella riga, non solo spegnendo il bott
   fireEvent.change(scavo, { target: { value: "12,50" } });
   expect(within(scheda).queryByText(/non si legge/)).toBeNull();
   expect(within(scheda).getByRole("button", { name: "Salva offerta parziale" })).toBeEnabled();
+});
+
+it("ripartisce tra ditte solo le voci della fase scelta", () => {
+  disegna();
+  fireEvent.click(screen.getByRole("button", { name: "Ripartisci tra più ditte" }));
+  expect(screen.getByText("Ripartizione scavo")).toBeVisible();
+});
+
+it("registra prezzi manuali senza inviare una richiesta", async()=>{
+  disegna();
+  fireEvent.click(screen.getByRole("button",{name:"Inserisci offerta ricevuta"}));
+  fireEvent.click(screen.getByRole("button",{name:"Salva bozza"}));
+  expect(await screen.findByRole("textbox",{name:"Prezzo offerto per Scavo"})).toBeVisible();
+  expect(stubs.aggiorna).toHaveBeenCalledTimes(1);
+});
+
+it("trova la bozza per ditta e lavorazione e apre i prezzi senza preparare un invio", () => {
+  stubs.richieste = [richiesta, { ...richiesta, id: "altra", ditta: "Ditta Beta", inviataIl: "2026-01-03T09:00:00Z" }];
+  disegna();
+  const cerca = screen.getByRole("searchbox", {name:"Cerca richieste"});
+  fireEvent.change(cerca, {target:{value:"alfa TRASPORTO"}});
+  expect(screen.queryByText("Ditta Beta")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"In attesa"}));
+  expect(screen.getByText("Nessuna richiesta corrisponde ai filtri.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Azzera filtri"}));
+  expect(screen.getByText("Ditta Beta")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", {name:"Bozze"}));
+  fireEvent.click(screen.getByRole("button", {name:"Registra offerta"}));
+  expect(screen.getByRole("textbox", {name:"Prezzo offerto per Scavo"})).toBeVisible();
+  expect(stubs.aggiorna).not.toHaveBeenCalled();
+});
+
+it("prepara PDF ed Excel per la ditta e registra l'invio solo dopo la consegna simulata", async () => {
+  stubs.richieste = [richiesta];
+  disegna();
+  fireEvent.click(screen.getByRole("button", {name:"Prepara email"}));
+  const mail = within(await screen.findByRole("region", {name:"Posta simulata"}, {timeout:8000}));
+  expect(mail.getByText("preventivi@example.invalid")).toBeVisible();
+  expect(mail.getByText(/\.pdf$/i)).toBeVisible();
+  expect(mail.getByText(/\.xlsx$/i)).toBeVisible();
+  expect(stubs.aggiorna).not.toHaveBeenCalled();
+  fireEvent.click(mail.getByText("Simula consegna"));
+  expect(stubs.aggiorna).toHaveBeenCalledExactlyOnceWith({tipo:"invia",id:richiesta.id});
+}, 12000);
+
+it("genera gli allegati della richiesta senza invio", async () => {
+  const {fileComputoRichiesta} = await import("@/lib/subappaltatori/richiestaOffertaPdf");
+  const {fileFoglioRichiesta} = await import("@/lib/subappaltatori/richiestaOffertaExcel");
+  const azienda = {id:"azienda",name:"Ditta esempio"};
+  expect((await fileComputoRichiesta(richiesta, azienda)).size).toBeGreaterThan(500);
+  expect((await fileFoglioRichiesta(richiesta, azienda)).size).toBeGreaterThan(500);
+}, 15000);
+
+it("mantiene in sola lettura i prezzi dell’offerta collegata al contratto", () => {
+  stubs.richieste = [{ ...richiesta, offerta: { data:"2026-01-03", riferimento:"R1", prezzi:{scavo:15}, contrattoId:"c2" } }];
+  disegna();
+  const scheda = within(screen.getByRole("article", {name:"Richiesta per Impresa Alfa"}));
+  expect(scheda.getByRole("button",{name:"Apri contratto"})).toBeEnabled();
+  expect(scheda.queryByRole("button",{name:"Completa i prezzi"})).toBeNull();
+  expect(scheda.queryByRole("button",{name:"Altre azioni per Impresa Alfa"})).toBeNull();
 });

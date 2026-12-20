@@ -16,7 +16,9 @@ import { economiaFasi, type AssegnazioneFase, type EconomiaFase, type RigaContra
 import { contoEconomicoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
 import { normalizzaQuadro, totaliQuadro, type QuadroPagamenti, type TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
-import { quotaCostoDiretto } from "@/hooks/useCostiDirettiPerTipo";
+import { CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
+import { mappaContoVoce, type MappaContoVoce } from "@/lib/orders/vociCantierePerConto";
+import { tabellaMancante } from "@/hooks/useVociCantiereAzienda";
 
 const STATI_EMESSI = ["inviato", "confermato", "parziale", "ricevuto"];
 
@@ -57,11 +59,11 @@ async function righe<T>(q: PromiseLike<{ data: T[] | null; error: unknown }>): P
   return data ?? [];
 }
 
-export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: { strutturaMensile?: number | null; conUscite?: boolean } = {}): Promise<DossierEconomico> {
+export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: { strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
   const conUscite = opzioni.conUscite !== false;
-  const campiCosto = "id, order_id, amount, allocations, purchase_order_id, order_external_team_id, suppliers(tipo)";
+  const campiCosto = CAMPI_COSTO_DIRETTO;
   const [ordine, marg, persone, ditte, fasi, materiali, voci, acquisti, movimenti, costiDiretti, costiRipartiti, quadroRaw, personePagate, commercialiPagati] = await Promise.all([
-    db.from("orders").select("order_code, description, percentuale_avanzamento, work_start_date, work_end_date").eq("id", orderId).maybeSingle(),
+    db.from("orders").select("company_id, order_code, description, percentuale_avanzamento, work_start_date, work_end_date").eq("id", orderId).maybeSingle(),
     db.from("v_ordine_marginalita").select(ORDER_ECONOMICS_COLUMNS).eq("id", orderId).maybeSingle(),
     righe<Record<string, unknown>>(db.rpc("commessa_costo_personale_per_fase", {p_order_id: orderId})),
     righe<Record<string, unknown>>(db.from("order_external_teams").select("phase_id, total_cost, cost_preventivo, vat_rate").eq("order_id", orderId)),
@@ -111,6 +113,16 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     direttiPerTipo[tipo] = (direttiPerTipo[tipo] ?? 0) + q;
   }
 
+  // La voce dei costi diretti dal loro conto, con le scelte dell'azienda della commessa. Senza la
+  // tabella (migrazione non ancora applicata) o senza permesso di leggerla: la mappa di serie.
+  let mappaVoci = opzioni.mappaVoci;
+  if (mappaVoci === undefined && o.company_id) {
+    const { data: scelte, error } = await Promise.resolve(db.from("conti_costo_voce_cantiere").select("conto, voce").eq("company_id", o.company_id))
+      .catch((e: unknown): { data: unknown[] | null; error: unknown } => ({ data: null, error: e }));
+    mappaVoci = error && !tabellaMancante(error) ? null : mappaContoVoce((scelte ?? []) as Array<{ conto: string | null; voce: string | null }>);
+  }
+  const perVoce = direttiPerVoce(visti.values() as Iterable<CostoRiga>, orderId, mappaVoci);
+
   const oggi = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const inizio = (o.work_start_date as string) ?? null;
   const fine = (o.work_end_date as string) ?? null;
@@ -123,9 +135,11 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       acquisti: actual.purchases, magazzino: actual.warehouseMaterials, manodopera: actual.labor,
       persone: persone.reduce((s, e) => s + n(e.total_cost), 0),
       provvigioni: actual.commissions, rimborsi: actual.mileageReimbursements, errori: actual.errors,
-      diretti: actual.directCosts, direttiPerTipo,
+      diretti: actual.directCosts, direttiPerTipo, direttiPerVoce: perVoce,
     },
-    previsto: {
+    previsto: economia.senzaFase.costoIncompleto || [...economia.perFase.values()].some(f => f.costoIncompleto || f.costoPrevisto <= 0)
+      || economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto <= 0 ? null : {
+      provvigioni: actual.commissions,
       materiali: economia.totaleFasi.previsto.materiali + economia.senzaFase.previsto.materiali,
       manodopera: economia.totaleFasi.previsto.manodopera + economia.senzaFase.previsto.manodopera,
       ditte: economia.totaleFasi.previsto.ditte + economia.senzaFase.previsto.ditte,

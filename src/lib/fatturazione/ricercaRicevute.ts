@@ -57,3 +57,8 @@ export function corrispondeRicercaRicevute(termini: readonly string[], campi: re
   if (!termini.length) return true;
   return corrispondeTestoPronto(termini, testoRicercaRicevute(campi));
 }
+
+/** Con operatori, esclusioni o frasi esatte decide esclusivamente l'indice. */
+export function terminiLocaliConIndice(ricerca: string): string[] {
+  return /^[\p{L}\p{M}\p{N}\s]+$/u.test(ricerca) ? terminiRicercaRicevute(ricerca) : [];
+}

@@ -1,3 +1,5 @@
+import { specialita } from "@/lib/moduli-vendita/settori";
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 import { describe, expect, it } from 'vitest';
 import { ereditaCondizioniModello } from '@/lib/moduli-vendita/condizioniModello';
 import { createFullRstTemplate, FULL_RST_MODULES, FULL_PARETI_SOFFITTI_MODULES, FULL_PERGOLE_MODULES, FULL_FACCIATE_MODULES } from '@/lib/moduli-vendita/fullRstModules';
@@ -25,7 +27,7 @@ describe('Condizioni aziendali nei moduli grafici', () => {
     expect(ereditaCondizioniModello({ ...base, condizioni_legali_attivo: false }).condizioni_legali_attivo).toBe(false);
   });
   it('le mantiene in tutte le edizioni Ristrutturazioni, Pareti, Pergole e Facciate', () => {
-    for (const id of [...FULL_RST_MODULES, ...FULL_PARETI_SOFFITTI_MODULES, ...FULL_PERGOLE_MODULES, ...FULL_FACCIATE_MODULES]) check(createFullRstTemplate(base as never, id));
+    for (const id of [...FULL_RST_MODULES, ...FULL_PARETI_SOFFITTI_MODULES, ...FULL_PERGOLE_MODULES, ...FULL_FACCIATE_MODULES, ...specialita.map(s=>s.id), ...sports.map(s => s.id)]) check(createFullRstTemplate(base as never, id));
   });
   it('le mantiene in tutti i Bagni', () => { for (const id of FULL_BGN_MODULES) check(createFullBgnTemplate(base as never,id)); });
   it('le mantiene in tutti i Tetti, compreso il rifacimento', () => { for (const id of FULL_TETTI_MODULES) check(createFullTettiTemplate(base as never,id)); });

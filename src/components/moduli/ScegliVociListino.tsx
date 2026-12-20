@@ -70,7 +70,7 @@ const PAGINA_TARIFFE = 1000;
 const MASSIMO_TARIFFE = 10_000;
 const stessaScheda = (a: Scheda, b: Scheda) => a.tipo === b.tipo && ("id" in a ? a.id : "") === ("id" in b ? b.id : "");
 
-type RigaTariffa = CostiTariffa & { id: string; nome: string; codice: string | null; tipo: string; unita?: string | null; unita_fatturazione?: string | null; prezzo_vendita: number | null; gruppo?: string | null };
+type RigaTariffa = CostiTariffa & { id: string; nome: string; codice: string | null; tipo: string; unita?: string | null; unita_fatturazione?: string | null; prezzo_vendita: number | null; gruppo?: string | null; modulo?: string | null };
 
 /** Tutto il listino aziendale, non i primi 40: i gruppi contano le voci e si sfogliano senza scrivere. */
 function useVociAzienda(attivo: boolean) {
@@ -86,11 +86,13 @@ function useVociAzienda(attivo: boolean) {
       for (let da = 0; da < MASSIMO_TARIFFE; da += PAGINA_TARIFFE) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data, error } = await (supabase as any).from("tariffe_aziendali")
-          .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_vendita, costo_interno, prezzo_costo, costo_default, gruppo:custom_field_values->>_gruppo_lavorazione")
+          .select("id, nome, codice, tipo, unita, unita_fatturazione, prezzo_vendita, costo_interno, prezzo_costo, costo_default, gruppo:custom_field_values->>_gruppo_lavorazione, modulo:custom_field_values->_listino_modulo->>modulo")
           .eq("company_id", companyId!).eq("attivo", true).order("nome").order("id").range(da, da + PAGINA_TARIFFE - 1);
         if (error) throw new Error(error.message);
         const pagina = (data ?? []) as unknown as RigaTariffa[];
-        tutte.push(...pagina);
+        // Le voci con l'area di un modulo (Ristrutturazione, Bagni…) stanno già nei capitoli del suo
+        // listino: qui comparirebbero due volte, e in tutti gli altri preventivatori.
+        tutte.push(...pagina.filter((t) => !t.modulo));
         if (pagina.length < PAGINA_TARIFFE) break;
       }
       return tutte;
@@ -333,6 +335,8 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
   const conto = totaleScelte([...scelte.values()], mapUnita);
   const nScelte = scelte.size;
   // Le fonti danno al massimo 40 voci: se si tocca il tetto, sfogliando non si vedrebbe tutto.
+  // Un capitolo con più voci del tetto (succede con listini importati in blocco) va cercato scrivendo.
+  const capitoloParziale = fonte === "listino" && schedaVista.tipo === "capitolo" && !staCercando && (lavorazioni.data?.length ?? 0) >= TETTO_RICERCA;
   const elencoParziale = fonte === "listino" && schedaVista.tipo !== "scelte" && schedaVista.tipo !== "recenti" && schedaVista.tipo !== "gruppo" && schedaVista.tipo !== "capitolo"
     && ((schedaVista.tipo === "tutto" && (lavorazioni.data?.length ?? 0) >= TETTO_RICERCA) || (prodotti.data?.length ?? 0) >= TETTO_RICERCA || (articoli.data?.length ?? 0) >= TETTO_RICERCA);
 
@@ -450,6 +454,7 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
                 <Button type="button" variant="outline" size="sm" onClick={() => setFiltroMostrate({ elenco: chiaveElenco, quante: quanteMostrate + RIGHE_MOSTRATE })}>{tr("Mostra altre voci ({n})", { n: ammesse.length - elenco.length })}</Button>
               </div>
             )}
+            {capitoloParziale && <p className="p-3 text-center text-xs text-muted-foreground">{tr("Questo capitolo ha più di {n} voci: scrivi cosa cerchi per trovare le altre.", { n: TETTO_RICERCA })}</p>}
             {elencoParziale && <p className="p-3 text-center text-xs text-muted-foreground">{tr("Qui vedi solo una parte delle voci: scegli un gruppo o scrivi cosa cerchi.")}</p>}
           </div>
         </div>

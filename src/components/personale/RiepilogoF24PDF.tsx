@@ -102,7 +102,7 @@ export function RiepilogoF24PDF(p: RiepilogoF24Props) {
         <Controllo ok={p.quadraLetto} testo={p.quadraLetto ? "Le righe lette quadrano con i totali del modello del consulente." : "Le righe lette NON quadrano con i totali del modello: confronta con l'originale prima di pagare."} />
         {p.quadraCedolini != null && (
           <Controllo ok={p.quadraCedolini} testo={p.quadraCedolini
-            ? `Le ritenute versate (${soldi(p.ritenuteF24 ?? 0)}) corrispondono all'IRPEF dei cedolini del mese.`
+            ? `Le ritenute del modello (${soldi(p.ritenuteF24 ?? 0)}) corrispondono alle ritenute dei documenti al caricamento, inclusi eventuali collaboratori. Verificare separatamente i mastrini.`
             : `Le ritenute del modello (${soldi(p.ritenuteF24 ?? 0)}) sono diverse dall'IRPEF dei cedolini (${soldi(p.ritenuteCedolini ?? 0)}).`} />
         )}
         {(p.avvisi ?? []).map((a) => <Controllo key={a} ok={false} testo={a} />)}

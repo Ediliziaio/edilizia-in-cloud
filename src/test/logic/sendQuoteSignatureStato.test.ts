@@ -14,6 +14,7 @@ import { DbMinimo, denoFinto, type Riga } from "../helpers/edgeFinto";
 const condiviso = vi.hoisted(() => ({
   db: null as unknown as DbMinimo,
   gestore: null as null | ((req: Request) => Promise<Response>),
+  ok: true,
   email: [] as Array<{ to: string[]; subject: string; html: string }>,
 }));
 
@@ -27,7 +28,7 @@ vi.mock("../../../supabase/functions/_shared/preventivoVisibile.ts", () => ({
   preventivoModificabile: async () => true,
 }));
 vi.mock("../../../supabase/functions/_shared/sendEmailUnified.ts", () => ({
-  sendEmailUnified: async (a: { to: string[]; subject: string; html: string }) => { condiviso.email.push(a); return { ok: true, status: 200, body: {} }; },
+  sendEmailUnified: async (a: { to: string[]; subject: string; html: string }) => { condiviso.email.push(a); return { ok: condiviso.ok, status: condiviso.ok ? 200 : 500, body: {} }; },
 }));
 vi.mock("../../../supabase/functions/_shared/getPlatformSetting.ts", () => ({ getPlatformSetting: async () => "https://app.example.it" }));
 vi.mock("../../../supabase/functions/_shared/getBranding.ts", () => ({
@@ -81,6 +82,7 @@ beforeEach(() => {
     upload: async (): Promise<{ data: object; error: null }> => ({ data: {}, error: null }),
     remove: async (): Promise<{ data: unknown[]; error: null }> => ({ data: [], error: null }),
   }) } });
+  condiviso.ok = true;
   condiviso.email.length = 0;
   condiviso.gestore = null;
   vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 })));
@@ -142,4 +144,17 @@ describe("send-quote-signature: lo stato del preventivo", () => {
     expect(condiviso.email).toHaveLength(1);
     expect(condiviso.db.tabelle.quotes[0].status).toBe("accettata");
   });
+});
+
+it.each(["solo_pdf","firma"])("registra il mittente autenticato e la revisione per %s",async mode=>{
+  condiviso.db.tabelle.profiles=[{id:"u-1",first_name:"Ada",last_name:"Rossi"}];
+  condiviso.db.tabelle.quotes=[preventivo({revision_number:4,created_by:"altro"})];
+  expect((await invia({mode,quote_sender_id:"estraneo"})).stato).toBe(200);
+  expect(condiviso.email[0]).toMatchObject({metadata:{quote_id:"q-1",quote_sender_id:"u-1",quote_sender_name:"Ada Rossi",quote_revision:4}});
+});
+it.each(["solo_pdf","firma"])("non indica inviato dopo il rifiuto del servizio per %s",async mode=>{
+  condiviso.db.tabelle.quotes=[preventivo()];
+  condiviso.ok=false;
+  expect((await invia({mode})).stato).toBe(500);
+  expect(condiviso.db.tabelle.quotes[0]).toMatchObject({status:"bozza",sent_at:null});
 });

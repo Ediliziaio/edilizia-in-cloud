@@ -11,3 +11,14 @@ it.each(casi)("vista illustrativa $tipo, lato $lato, $copertura",({tipo,lato,cop
   expect(svg).toContain("quote e pendenze da confermare");
   expect(JSON.stringify(piano)).toBe(prima);
 });
+
+it("distingue il capannone dalla casa senza spostare i moduli",()=>{
+ const p=disponiModuliAutomaticamente(creaDisegnoTetto("due_falde"),12);
+ const casa=svgVistaTetto(p,0,"tegole"),industria=svgVistaTetto(p,0,"lamiera",true);
+ expect(casa).toContain('fill="url(#fv-glass)"');
+ expect(industria).not.toContain('fill="url(#fv-glass)"');
+ expect(industria).toContain('data-fv-material="lamiera"');
+ const moduli=(s:string)=>s.match(/<polygon points="[^"]+" fill="url\(#fv-render-black\)"/g);
+ expect(moduli(industria)).toHaveLength(12);
+ expect(moduli(industria)).toEqual(moduli(casa));
+});

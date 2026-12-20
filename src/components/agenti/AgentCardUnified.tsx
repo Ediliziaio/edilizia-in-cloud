@@ -208,13 +208,11 @@ export function AgentCardUnified({
               />
             </>
           )}
-          {isChatType && (
-            <>
-              <MetricBox icon={MessageSquare} label={t("Chat")} value={agente.chat_totali} />
-              <MetricBox icon={Clock} label={t("Minuti")} value={Math.round(safeNumber(agente.minuti_totali))} />
-              <MetricBox icon={Users} label={t("Utenti")} value="–" />
-            </>
-          )}
+          {isChatType && <>
+            <MetricBox icon={MessageSquare} label={t("Canale")} value={agente.tipo==="whatsapp"?"WhatsApp":"Chat"}/>
+            {agente.tipo==="chat" && <MetricBox icon={Users} label={t("Sessioni")} value={agente.chat_totali}/>}
+            <MetricBox icon={Clock} label={t("Aggiornato")} value={agente.aggiornato_il?new Date(agente.aggiornato_il).toLocaleDateString("it-IT"):"—"}/>
+          </>}
           {agente.tipo === "interno" && (
             <>
               <MetricBox icon={MessageSquare} label={t("Richieste")} value={agente.chat_totali} />

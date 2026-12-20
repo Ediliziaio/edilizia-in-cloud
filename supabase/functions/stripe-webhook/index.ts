@@ -1,3 +1,4 @@
+import { verifiedFreeUpgrade } from "../../../shared/freemium.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Stripe from "npm:stripe@14";
 import { ReferralStripeSchemaUnavailable, syncReferralStripeEvent } from "../_shared/referralStripe.ts";
@@ -390,6 +391,24 @@ async function handleCheckoutCompleted(
     return;
   }
   if (!companyId) return;
+
+  if (metadataType === "free_upgrade") {
+    if (session.payment_status !== "paid") return;
+    if (!stripeSecretKey.startsWith("sk_test_") || !session.subscription || session.livemode !== false) throw new Error("Upgrade non disponibile");
+    const result = await fetch("https://api.stripe.com/v1/subscriptions/"+encodeURIComponent(session.subscription),
+      {headers:{Authorization:"Bearer "+stripeSecretKey}});
+    if (!result.ok) throw new Error("Abbonamento non verificabile");
+    const sub = await result.json();
+    if (!verifiedFreeUpgrade(session,sub,session.metadata.price_id)) throw new Error("Abbonamento non coerente");
+    const period = getSubscriptionPeriod(sub);
+    const {error} = await supabase.rpc("apply_free_upgrade",{
+      tenant:companyId, target_plan:session.metadata.plan_id, customer_ref:session.customer,
+      subscription_ref:session.subscription, price_ref:session.metadata.price_id,
+      starts:period.start, ends:period.end
+    });
+    if(error) throw error;
+    return;
+  }
 
   // ── Setup Card (aggiunta carta senza addebito → sblocca gli strumenti a costo) ──
   if (metadataType === "setup_card") {
@@ -1603,7 +1622,7 @@ Deno.serve(conMetriche("stripe-webhook", async (req) => {
             await handleCheckoutCompleted(supabase, event.data.object, stripeSecretKey);
             break;
           case "checkout.session.async_payment_succeeded":
-            if (event.data.object.metadata?.type === SMS_CHECKOUT_TYPE) {
+            if ([SMS_CHECKOUT_TYPE,"free_upgrade"].includes(event.data.object.metadata?.type ?? "")) {
               await handleCheckoutCompleted(supabase, event.data.object, stripeSecretKey);
             }
             break;

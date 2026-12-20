@@ -431,7 +431,7 @@ export function OrderSelectCombobox({
 
 /** Codice e nome delle generali delle figlie in elenco. */
 async function leggiGenerali(ids: string[]) {
-  const { data, error } = await supabase.from("orders").select("id, order_code, description").in("id", ids);
+  const { data, error } = await supabase.from("orders").select("id, order_code, description").in("id", ids).is("deleted_at", null).eq("workflow_kind", "generale");
   if (error) throw error;
   return data ?? [];
 }

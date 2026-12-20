@@ -975,8 +975,29 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
     );
   }
 
+  // Righe e servizi ancora senza prezzo: il totale non li conta, e chi arriva qui deve saperlo prima di tutto.
+  const righeSenzaPrezzo = detail.serramenti.filter((r) => !Number(r.prezzo_unitario) && !/OMAGGIO/.test(r.note ?? "")).length;
+  const serviziSenzaPrezzo = (detail.servizi ?? []).filter((r) => r.prezzo_unitario_vendita == null).length;
+  const senzaPrezzo = totaleCalc.prezzo_manuale ? 0 : righeSenzaPrezzo + serviziSenzaPrezzo;
+
   return (
     <div className="space-y-3">
+      {senzaPrezzo > 0 && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1 text-xs text-amber-900">
+            <span className="font-semibold">
+              {senzaPrezzo === 1 ? tr("1 voce non ha ancora un prezzo.") : tr("{n} voci non hanno ancora un prezzo.", { n: senzaPrezzo })}
+            </span>{" "}
+            {tr("Il totale qui sotto non le conta.")}
+          </p>
+          {onVaiAlPasso && (
+            <Button type="button" size="sm" variant="outline" onClick={() => onVaiAlPasso("bom")} className="h-8 border-amber-400 bg-white text-amber-900 hover:bg-amber-100 max-sm:w-full">
+              {tr("Scrivi i prezzi nell'Offerta")}
+            </Button>
+          )}
+        </div>
+      )}
       {/* Riepilogo BOM */}
       <SrCard
         title={tr("Riepilogo composizione")}
@@ -991,9 +1012,9 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
         {/* Telefono: le tre voci in riga; imponibile e totale li dice il riquadro «Totale» sotto. */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 max-md:grid-cols-3">
           {/* La posa è nel prezzo solo degli articoli che la hanno a listino. */}
-          <SrKpi label={tr("Serramenti")} value={formatEuro(totaleCalc.imponibile_serramenti)} hint={tr("Posa compresa dove prevista")} />
-          <SrKpi label={tr("Complementi")} value={formatEuro(totaleCalc.imponibile_accessori)} />
-          <SrKpi label={tr("Servizi")} value={formatEuro(totaleCalc.imponibile_servizi)} hint={tr("Trasporto, ENEA, ecc.")} />
+          <SrKpi label={tr("Serramenti")} value={formatEuro(totaleCalc.imponibile_serramenti, 2)} hint={tr("Posa compresa dove prevista")} />
+          <SrKpi label={tr("Complementi")} value={formatEuro(totaleCalc.imponibile_accessori, 2)} />
+          <SrKpi label={tr("Servizi")} value={formatEuro(totaleCalc.imponibile_servizi, 2)} hint={tr("Trasporto, ENEA, ecc.")} />
           <SrKpi
             className="max-md:hidden"
             label={tr("Imponibile")}
@@ -1288,7 +1309,24 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                 {formatEuro(forbice.media, 2)}
                 <span className="text-xs font-normal opacity-70 ml-2">{tr("IVA inclusa")}</span>
               </p>
-              <p className="text-[10px] text-orange-600 mt-1">{tr("Imponibile {imponibile} · IVA {iva}", { imponibile: formatEuro(totaleCalc.imponibile_netto, 2), iva: formatEuro(totaleCalc.iva_importo, 2) })}</p>
+              <p className="text-[10px] text-orange-600 mt-1 md:hidden">{tr("Imponibile {imponibile} · IVA {iva}", { imponibile: formatEuro(totaleCalc.imponibile_netto, 2), iva: formatEuro(totaleCalc.iva_importo, 2) })}</p>
+              {/* Computer: il conto com'è fatto, riga per riga, come lo leggerà il cliente. */}
+              <dl className="mt-3 space-y-1 border-t border-orange-200 pt-2 text-xs tabular-nums text-orange-950 max-md:hidden">
+                <div className="flex justify-between gap-3"><dt>{totaleCalc.prezzo_manuale ? tr("Prezzo scritto a mano") : tr("Somma delle voci")}</dt><dd>{formatEuro(totaleCalc.imponibile_lordo, 2)}</dd></div>
+                {totaleCalc.sconto > 0 && (
+                  <div className="flex justify-between gap-3 text-emerald-800"><dt>{tr("Sconto")}</dt><dd>− {formatEuro(totaleCalc.sconto, 2)}</dd></div>
+                )}
+                {totaleCalc.sconto > 0 && (
+                  <div className="flex justify-between gap-3 font-semibold"><dt>{tr("Imponibile")}</dt><dd>{formatEuro(totaleCalc.imponibile_netto, 2)}</dd></div>
+                )}
+                <div className="flex justify-between gap-3"><dt>{"+ "}{tr("IVA")}</dt><dd>{formatEuro(totaleCalc.iva_importo, 2)}</dd></div>
+                {ecobonusCalc && ecobonusCalc.detrazione_totale > 0 && (
+                  <div className="mt-1 flex justify-between gap-3 border-t border-orange-200 pt-1.5 text-emerald-800">
+                    <dt>{tr("Costo reale dopo la detrazione (in 10 anni)")}</dt>
+                    <dd className="font-semibold">{formatEuro(Math.max(0, forbice.media - ecobonusCalc.detrazione_totale), 2)}</dd>
+                  </div>
+                )}
+              </dl>
             </div>
           </div>
 
@@ -1437,9 +1475,25 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
               />
             </>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              {tr("Scegli come paga il cliente: le rate compaiono nel preventivo appena scegli.")}
-            </p>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                {tr("Scegli come paga il cliente: le rate compaiono nel preventivo appena scegli.")}
+              </p>
+              <dl className="grid gap-2 text-[11px] leading-snug text-slate-600 max-md:hidden md:grid-cols-3">
+                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+                  <dt className="font-semibold text-slate-900">{tr("Con bonifico")}</dt>
+                  <dd>{tr("Acconto e saldo, oppure più rate: scegli lo schema e l'importo di ogni rata si calcola dal totale.")}</dd>
+                </div>
+                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+                  <dt className="font-semibold text-slate-900">{tr("Con finanziamento")}</dt>
+                  <dd>{tr("Rata mensile con la finanziaria: sotto compare la simulazione, con durata e anticipo.")}</dd>
+                </div>
+                <div className="rounded-md border border-slate-200 bg-slate-50/70 p-2.5">
+                  <dt className="font-semibold text-slate-900">{tr("A modo tuo")}</dt>
+                  <dd>{tr("Con «Personalizzato» parti da zero e scrivi tu le rate.")}</dd>
+                </div>
+              </dl>
+            </div>
           )}
         </div>
       </SrCard>
@@ -1515,8 +1569,8 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                   <SrKpi label={tr("Base detraibile")} value={formatEuro(ecobonusCalc.base_calcolo)} hint={tr("Max 96.000 €")} />
                   <SrKpi label={tr("Aliquota")} value={formatPct(ecobonusCalc.aliquota)} />
-                  <SrKpi label={tr("Detrazione totale")} value={formatEuro(ecobonusCalc.detrazione_totale)} variant="success" />
-                  <SrKpi label={tr("Rata annuale × 10 anni")} value={formatEuro(ecobonusCalc.rata_annuale)} variant="success" />
+                  <SrKpi label={tr("Detrazione totale")} value={formatEuro(ecobonusCalc.detrazione_totale, 2)} variant="success" />
+                  <SrKpi label={tr("Rata annuale × 10 anni")} value={formatEuro(ecobonusCalc.rata_annuale, 2)} variant="success" />
                 </div>
               )}
             </>

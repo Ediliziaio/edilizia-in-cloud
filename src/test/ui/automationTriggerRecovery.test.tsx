@@ -94,7 +94,7 @@ describe("builder trigger recovery and persisted entry", () => {
   });
 
   it("can add a parallel trigger without losing its persisted entry", async () => {
-    mount();fireEvent.click(await screen.findByRole("button",{name:"+ Trigger"}));fireEvent.click(screen.getByRole("button",{name:"Scegli trigger"}));
+    mount();fireEvent.click(await screen.findByRole("button",{name:"+ Partenza"}));fireEvent.click(screen.getByRole("button",{name:"Scegli trigger"}));
     const created=state.builder.addNode.mock.calls[0][0];
     expect(created.node_type).toBe("trigger");
     expect(state.builder.addConnection).toHaveBeenCalledWith(expect.objectContaining({from_node_id:created.id,to_node_id:"azione",label:null}));

@@ -83,3 +83,16 @@ describe("Un menu solo: niente griglie che ripetono il menu", () => {
     expect(leggi("src/components/layouts/CampoLayout.tsx")).toContain('title: "Merce presa", url: "/campo/merce"');
   });
 });
+
+it("rende accessibili anche da desktop le sezioni della ditta presenti nel menu mobile", () => {
+  const layout = leggi("src/components/layouts/CampoLayout.tsx");
+  const ditta = layout.split("const subItems:")[1].split("const navItems:")[0];
+  const operaio = layout.split("const operaioItems:")[1].split("const subItems:")[0];
+  const mobile = leggi("src/pages/campo/CampoMenu.tsx").split("const subSections:")[1];
+  for (const voce of ["contratti", "ordini-servizio", "operai-ditta", "interventi"]) {
+    const url = `"/campo/${voce}"`;
+    expect(mobile).toContain(url);
+    expect(ditta).toContain(url);
+    if (voce !== "interventi") expect(operaio).not.toContain(url);
+  }
+});

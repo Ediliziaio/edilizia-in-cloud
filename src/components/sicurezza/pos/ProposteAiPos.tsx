@@ -12,11 +12,13 @@ import { useFasiFascicolo } from "@/hooks/useFascicoloCantiere";
 import { chiamaServerPos } from "@/hooks/usePos";
 import { stessaLavorazionePos, testiMancantiDaProposta } from "@/lib/sicurezza/testiLavorazionePos";
 import type { Lavorazione } from "../../../../supabase/functions/_shared/posModello";
+import type { CoperturaPsc } from "../../../../supabase/functions/_shared/posCoperturaPsc";
+import { CoperturaPscPos } from "./CoperturaPscPos";
 import { RiferimentiSchedaPos } from "./SchedeStandardPos";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface PerimetroPropostePos { fasi: string[]; ambito: string; pscOcrDa?: number; computo?: { id: string; capitoli: string[] } }
-export interface RisultatoPropostePos { lavorazioni: Lavorazione[]; modalita_organizzative?: string; avvisi?: string[]; ditte?: string[] }
+export interface RisultatoPropostePos { lavorazioni: Lavorazione[]; modalita_organizzative?: string; avvisi?: string[]; copertura_psc?: CoperturaPsc | null; ditte?: string[] }
 type AggiornamentoPropostaPos = { id: string; modo: "testi" | "fonti" };
 interface IndiceComputo {
   computo: { id: string; titolo: string; capitoli: { nome: string; voci: number; fase: { id: string; name: string } | null }[] } | null;
@@ -163,6 +165,10 @@ export function RevisioneProposteAiPos({ risultato, modalitaVuota, preesistenti,
           {!!risultato.avvisi?.length && <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <ul className="space-y-1">{risultato.avvisi.map(a => <li key={a}>{a}</li>)}</ul>
+          </div>}
+          {risultato.copertura_psc && <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <CoperturaPscPos copertura={risultato.copertura_psc} />
           </div>}
           {!!modalita && <div className="space-y-2 rounded-md border p-2.5">
             <div className="flex items-start gap-2">

@@ -14,7 +14,7 @@ export function useMarketingDomainGate() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["marketing-domain-gate", companyId],
     enabled: Boolean(companyId),
     staleTime: 60 * 1000,
@@ -34,6 +34,8 @@ export function useMarketingDomainGate() {
 
   return {
     isLoading,
+    isError,
+    retry: refetch,
     allowed: (data ?? []).length > 0,
     verifiedDomain: data?.[0]?.domain ?? null,
   };

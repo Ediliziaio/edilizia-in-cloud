@@ -650,7 +650,7 @@ jobs:
           name: frontend-${{ github.sha }}
           path: dist
           include-hidden-files: true
-          retention-days: 3
+          retention-days: 7
 
   # ─────────────────────────────────────────────────────────────────────────
   # 1. TypeScript check (frontend)
@@ -2082,6 +2082,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     # Require every validation job, including critical-tests/document-search
     # through their strict "test" aggregate. No PR/tag or failed/skipped gate
     # can publish; the artifact is downloaded from this run and exact commit.
@@ -2106,8 +2107,47 @@ jobs:
           test -f dist/index.html
           test -f dist/_routes.json
           node scripts/prerender-verify.mjs
+      - name: Test asset retention
+        run: node --test scripts/tests/conserva-moduli.test.mjs scripts/tests/pubblica-moduli.test.mjs
+      - name: Find previous successful main build
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/conserva-moduli.mjs trova >> "$GITHUB_OUTPUT"
+      - name: Fetch previous frontend for open tabs
+        id: oldassets
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.previous.outputs.run }}
+          name: frontend-${{ steps.previous.outputs.sha }}
+          path: ${{ runner.temp }}/eic-previous
+      - name: Verify live version and prepare both asset sets
+        run: node scripts/pubblica-moduli.mjs prepare "$RUNNER_TEMP/eic-previous" dist
+      - name: Check out the exact Pages Functions for the previous HTML
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.previous.outputs.sha }}
+          path: eic-previous-source
+          persist-credentials: false
+          sparse-checkout: |
+            functions
+            shared
       - name: Install pinned upload CLI
         run: npm install --global wrangler@4.170.0
+      - name: Publish new assets alongside the current site
+        working-directory: eic-previous-source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+          PREVIOUS_SHA: ${{ steps.previous.outputs.sha }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          wrangler pages deploy "$RUNNER_TEMP/eic-previous" --project-name edilizia-in-cloud --branch main --commit-hash "$PREVIOUS_SHA"
+      - name: Require stable production modules before switching HTML
+        run: node scripts/pubblica-moduli.mjs bridge "$RUNNER_TEMP/eic-previous" dist
       - name: Publish prebuilt assets and same-commit Pages Functions
         # Checkout retains functions/ and shared/ for Wrangler's Pages Functions
         # bundling. It does not rerun Vite, install app deps or change bindings.
@@ -2119,6 +2159,8 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           wrangler pages deploy dist --project-name edilizia-in-cloud --branch main --commit-hash "$GITHUB_SHA"
+      - name: Verify both generations and new HTML in production
+        run: node scripts/pubblica-moduli.mjs live "$RUNNER_TEMP/eic-previous" dist
 
   deploy-functions:
     name: Deploy edge functions
@@ -2242,7 +2284,7 @@ jobs:
             echo "No deployable functions changed."
           fi
 
-      # Deploy each changed function via --use-api (no Docker required in CI).
+      # MCP includes the PDF engines. Upload the compressed Docker bundle to avoid HTTP 413.
       # verify_jwt is read from supabase/config.toml automatically.
       # Non-blocking: a single function failure does not abort the rest.
       - name: Deploy changed functions
@@ -2267,9 +2309,16 @@ jobs:
               continue
             fi
             echo "→ Deploying: ${fn}"
-            if supabase functions deploy "${fn}" \
-                --project-ref "${SUPABASE_PROJECT_ID}" \
-                --use-api; then
+            bundle_flag=--use-api
+            if [ "$fn" = platform-mcp ]; then
+              if ! docker info >/dev/null 2>&1; then
+                echo "::error::Docker non disponibile per il pacchetto platform-mcp"
+                FAILED+=("$fn")
+                continue
+              fi
+              bundle_flag=--use-docker
+            fi
+            if supabase functions deploy "${fn}" --project-ref "${SUPABASE_PROJECT_ID}" "$bundle_flag"; then
               echo "✓ ${fn} — deployed"
             else
               echo "✗ ${fn} — FAILED"

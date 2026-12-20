@@ -23,6 +23,11 @@ export default function CampoLavoroExtra() {
   const [dettagli, setDettagli] = useState("");
   const [chi, setChi] = useState("");
   const [giorni, setGiorni] = useState("");
+  const [quantita,setQuantita]=useState("");
+  const [unita,setUnita]=useState("");
+  const misurato=!!(quantita.trim()||unita.trim());
+  const misuraOk=!misurato||(/^\d{1,9}([,.]\d{1,4})?$/.test(quantita.trim())&&Number(quantita.replace(",","."))>0&&!!unita.trim());
+  const descrizione=[misurato?t("Quantità proposta")+" · "+quantita.trim()+" "+unita.trim():"",dettagli.trim()].filter(Boolean).join("\n");
   const [fatto, setFatto] = useState(false);
 
   const invia = useMutation({
@@ -32,7 +37,7 @@ export default function CampoLavoroExtra() {
       const { error } = await (supabase as unknown as {
         rpc: (n: "campo_lavoro_extra_crea", a: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>;
       }).rpc("campo_lavoro_extra_crea", {
-        p_order_id: orderId, p_titolo: titolo.trim(), p_descrizione: dettagli.trim() || null,
+        p_order_id: orderId, p_titolo: titolo.trim(), p_descrizione: descrizione || null,
         p_richiesto_da: chi.trim() || null, p_giorni: g != null && Number.isFinite(g) ? Math.round(g) : null,
       });
       if (error) throw new Error(error.message);
@@ -55,7 +60,7 @@ export default function CampoLavoroExtra() {
     );
   }
 
-  const valido = titolo.trim().length >= 3;
+  const valido = titolo.trim().length >= 3 && misuraOk && descrizione.length<=2000;
   return (
     <div className="mx-auto max-w-lg space-y-3 pb-24">
       <h1 className="flex items-center gap-2 text-lg font-semibold"><PlusCircle className="size-5 text-primary" aria-hidden="true" />{t("Lavoro extra")}</h1>
@@ -71,6 +76,12 @@ export default function CampoLavoroExtra() {
           <textarea value={dettagli} onChange={e => setDettagli(e.target.value)} rows={3} maxLength={2000}
             className="w-full rounded-xl border bg-background px-3 py-2 text-base" />
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="text-sm">{t("Quantità proposta")}<input className="h-12 w-full rounded-xl border bg-background px-3 text-base" inputMode="decimal" placeholder="2,5" value={quantita} onChange={e=>setQuantita(e.target.value)} maxLength={14}/></label>
+          <label className="text-sm">{t("Unità di misura")}<input className="h-12 w-full rounded-xl border bg-background px-3 text-base" placeholder="m²" value={unita} onChange={e=>setUnita(e.target.value)} maxLength={16}/></label>
+        </div>
+        {!misuraOk&&<p role="status" className="text-sm text-amber-800">{t("Indica quantità positiva e unità oppure lascia entrambi vuoti.")}</p>}
+        {descrizione.length>2000&&<p role="alert">{t("Accorcia i dettagli per includere la quantità.")}</p>}
         <label className="block space-y-1 text-sm font-medium">
           <span>{t("Chi l'ha chiesto")}</span>
           <input value={chi} onChange={e => setChi(e.target.value)} maxLength={120} placeholder={t("Es. il proprietario")}

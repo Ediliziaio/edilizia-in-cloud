@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, PhoneOutgoing } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
   DialogContent,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +26,8 @@ const esiti = [
 ];
 interface Props {
   modo: ModalitaEsito;
+  operatore?: string;
+  vedeAgenda?: boolean;
   azienda: string;
   opportunita: string;
   contatto: string;
@@ -56,7 +58,33 @@ export function EsitoOpportunita(p: Props) {
   const [owner, setOwner] = useState(
     [...p.incaricati].find(([, n]) => n === persona)?.[0] ?? p.proposto,
   );
-  const pianifica = esito === "callback" || esito === "schedule";
+  const [ancheRichiamo, pianificaDopo] = useState(false);
+  const [minuti, setMinuti] = useState(10);
+  const pianifica = esito === "callback" || esito === "schedule" ||
+    (p.modo === "log" && ancheRichiamo);
+  const impegni = useQuery({
+    queryKey: ["opp-impegni", p.azienda,p.operatore, owner, data],
+    enabled: !!p.vedeAgenda && pianifica && !!data && !!owner && !!ora,
+    staleTime: 0,
+    queryFn: async () => {
+      const res = await supabase.from("appointments").select(
+        "appointment_time,appointment_end_time",
+      )
+        .eq("company_id", p.azienda).eq("assigned_to", owner).eq(
+          "appointment_date",
+          data,
+        )
+        .is("cancelled_at", null).neq("status", "cancelled");
+      if (res.error) throw res.error;
+      return res.data;
+    },
+  });
+  const conflitto = p.vedeAgenda && pianifica && !!ora && impegni.data?.some((item) => {
+    const inizio = item.appointment_time?.slice(0, 5);
+    const fine = item.appointment_end_time?.slice(0, 5);
+    return !inizio ||
+      (inizio <= ora && (fine ? fine < inizio || ora < fine : ora === inizio));
+  });
   const sostituisce = pianifica && !!p.azione && !richiamo(p.azione);
   function posticipa(minuti: number) {
     const [giorno, tempo] = oraRoma(new Date().getTime() + minuti * 60000);
@@ -77,14 +105,19 @@ export function EsitoOpportunita(p: Props) {
       setErrore(t("Scegli un incaricato e un orario futuro."));
       return;
     }
+    if (
+      conflitto &&
+      !window.confirm(
+        "L’incaricato ha già un appuntamento in questa fascia. Pianificare comunque?",
+      )
+    ) return;
     lock.current = true;
     setSaving(true);
     setErrore("");
     try {
-      // Migrazione 20291213210000, in attesa della rigenerazione dei tipi locali.
       const rpc = supabase.rpc.bind(supabase) as unknown as (
         fn: "esito_opportunita",
-        args: Record<string, string | null>,
+        args: Record<string, string | number | null>,
       ) => Promise<{ data: string | null; error: { message: string } | null }>;
       const result = await rpc("esito_opportunita", {
         p_company: p.azienda,
@@ -98,18 +131,25 @@ export function EsitoOpportunita(p: Props) {
         p_date: pianifica ? data : null,
         p_time: pianifica ? ora : null,
         p_owner: pianifica ? owner : null,
+        p_minutes: minuti,
       });
       if (result.error) throw new Error(result.error.message);
-      for (const key of [
-        "reg-calls",
-        "unified_call_logs",
-        "marketing-opportunities",
-        "callcenter-coda",
-        "callcenter-numeri",
-        "opp-telefonate",
-        "opp-promemoria",
-        "sales-os",
-      ]) {
+      for (
+        const key of [
+          "tasks",
+          "marketing-contacts",
+          "reg-notes",
+          "reg-activities",
+          "reg-calls",
+          "unified_call_logs",
+          "marketing-opportunities",
+          "callcenter-coda",
+          "callcenter-numeri",
+          "opp-telefonate",
+          "opp-promemoria",
+          "sales-os",
+        ]
+      ) {
         void client.invalidateQueries({ queryKey: [key] });
       }
       p.conferma(
@@ -121,8 +161,8 @@ export function EsitoOpportunita(p: Props) {
           pianifica
             ? "Richiamo pianificato"
             : esito === "complete"
-              ? "Richiamo completato"
-              : "Chiamata registrata",
+            ? "Richiamo completato"
+            : "Chiamata registrata",
         ),
       );
     } catch (e) {
@@ -152,8 +192,8 @@ export function EsitoOpportunita(p: Props) {
             p.modo === "log"
               ? "Registra chiamata"
               : p.modo === "complete"
-                ? "Completa richiamo"
-                : "Pianifica richiamo",
+              ? "Completa richiamo"
+              : "Pianifica richiamo",
           )}
         </DialogTitle>
         <DialogDescription>
@@ -175,6 +215,16 @@ export function EsitoOpportunita(p: Props) {
               ))}
             </div>
           )}
+          {p.modo === "log" && esito !== "callback" && (
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={ancheRichiamo}
+                onChange={(e) => pianificaDopo(e.target.checked)}
+              />{" "}
+              Pianifica anche un richiamo
+            </label>
+          )}
           {pianifica && (
             <>
               {p.preferenza && (
@@ -194,18 +244,21 @@ export function EsitoOpportunita(p: Props) {
                     +{m} min
                   </Button>
                 ))}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    const giorno = new Date(oggi + "T12:00Z");
-                    giorno.setUTCDate(giorno.getUTCDate() + 1);
-                    setData(giorno.toISOString().slice(0, 10));
-                    if (!ora) setOra("10:00");
-                  }}
-                >
-                  {t("Domani")}
-                </Button>
+                {[1, 3, 7].map((giorni) => (
+                  <Button
+                    key={giorni}
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const giorno = new Date(oggi + "T12:00Z");
+                      giorno.setUTCDate(giorno.getUTCDate() + giorni);
+                      setData(giorno.toISOString().slice(0, 10));
+                      if (!ora) setOra("10:00");
+                    }}
+                  >
+                    {giorni === 1 ? t("Domani") : "+" + giorni + " giorni"}
+                  </Button>
+                ))}
               </div>
               <div className="grid gap-3 sm:grid-cols-[1fr_0.8fr_1.2fr] text-sm">
                 <label>
@@ -249,21 +302,64 @@ export function EsitoOpportunita(p: Props) {
               )}
             </>
           )}
+          {pianifica && (
+            <div className="space-y-2 text-sm">
+              <label className="flex items-center gap-2">
+                Preavviso per chi richiama
+                <select
+                  aria-label="Preavviso incaricato"
+                  className="rounded-md border bg-background p-2"
+                  value={minuti}
+                  onChange={(e) => setMinuti(Number(e.target.value))}
+                >
+                  {[5, 10, 15, 30].map((m) => (
+                    <option key={m} value={m}>{m} min</option>
+                  ))}
+                </select>
+              </label>
+              {conflitto && (
+                <p
+                  role="alert"
+                  className="rounded-md bg-amber-50 p-2 text-amber-900"
+                >
+                  L’incaricato ha già un appuntamento in questa fascia.
+                </p>
+              )}
+              {impegni.isError && (
+                <p role="status">
+                  Disponibilità non verificata. Controlla il calendario.
+                </p>
+              )}
+            </div>
+          )}
           {!pianifica && richiamo(p.azione) && (
             <p className="text-sm">
               {t("Il richiamo in programma sarà chiuso.")} {p.azione}
             </p>
           )}
-          {p.modo === "log" && (
-            <label className="block text-sm">
-              {t("Appunto")}
-              <Textarea
-                className="mt-1"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-          )}
+          <label className="block text-sm font-medium">
+            {t("Appunto")}
+            <Textarea
+              className="mt-1 min-h-24 font-normal"
+              value={note}
+              placeholder={t("Cosa avete concordato?")}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <div className="rounded-lg bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
+            <p>
+              {t(
+                "Se scrivi un appunto, lo ritrovi in Appunti di questa opportunità e nella scheda del contatto.",
+              )}
+            </p>
+            {pianifica && (
+              <p>
+                {t(
+                  "Il richiamo aggiorna la prossima azione e l’attività assegnata. Orario di Roma. Promemoria in app secondo le preferenze.",
+                )}
+              </p>
+            )}
+          </div>
         </fieldset>
         {errore && (
           <p role="alert" className="text-destructive text-sm">
@@ -274,13 +370,18 @@ export function EsitoOpportunita(p: Props) {
           <Button variant="outline" disabled={saving} onClick={p.chiudi}>
             {t("Annulla")}
           </Button>
-          <Button disabled={saving} onClick={salva}>
+          <Button
+            disabled={saving || (pianifica && impegni.isFetching)}
+            onClick={salva}
+          >
             {t(
               p.modo === "log"
-                ? "Salva chiamata"
+                ? ancheRichiamo && esito !== "callback"
+                  ? "Salva chiamata e richiamo"
+                  : "Salva chiamata"
                 : pianifica
-                  ? "Salva richiamo"
-                  : "Conferma",
+                ? "Salva richiamo"
+                : "Conferma",
             )}
           </Button>
         </DialogFooter>

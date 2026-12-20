@@ -41,7 +41,7 @@ describe.each(editors)('completamento reale %s', (_name, Editor) => {
   const client = new QueryClient();
   const ui = () => <QueryClientProvider client={client}><TooltipProvider><Editor value={[row]} onChange={onChange} progettoId="p" companyId="c" /></TooltipProvider></QueryClientProvider>;
   const view = render(ui());
-  for (const [field, role, label] of [['vendita', 'spinbutton', 'Prezzo Finitura'], ['quantita', 'spinbutton', 'Quantità Finitura'], ['materiale', 'combobox', 'Materiale o soluzione · Stato'], ['costo', 'combobox', 'Costo aziendale · Stato']] as const) {
+  for (const [field, role, label] of [['vendita', 'textbox', 'Prezzo Finitura'], ['quantita', 'textbox', 'Quantità Finitura'], ['materiale', 'combobox', 'Materiale o soluzione · Stato'], ['costo', 'combobox', 'Costo aziendale · Stato']] as const) {
    fireEvent.click(screen.getByRole('button', { name: 'Comprimi capitolo' }));
    expect(screen.queryByRole('textbox', { name: 'Descrizione lavorazione' })).toBeNull();
    fireEvent.click(screen.getByRole('button', { name: /Da completare/ }));
@@ -65,7 +65,7 @@ describe.each(editors)('completamento reale %s', (_name, Editor) => {
   const panel = await screen.findByRole('dialog', { name: 'Da completare' });
   expect(within(panel).queryByRole('option', { name: 'Costo aziendale' })).toBeNull();
   fireEvent.click(within(panel).getByRole('button', { name: 'Chiudi' }));
-  fireEvent.click(screen.getByRole('button', { name: _name === 'ristrutturazione' ? 'Dettagli' : 'Apri dettagli' }));
+  fireEvent.click(screen.getByTitle('Apri dettagli'));
   expect(screen.queryByRole('combobox', { name: 'Costo aziendale · Stato' })).toBeNull();
  });
 });

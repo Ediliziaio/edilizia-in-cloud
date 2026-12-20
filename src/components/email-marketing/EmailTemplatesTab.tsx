@@ -59,7 +59,7 @@ export function EmailTemplatesTab() {
 
   // La pagina torna alla prima dove cambiano ricerca e cartella, non in un effetto.
 
-  const { data: templateData, isLoading } = useEmailTemplatesPaginated(
+  const { data: templateData, isLoading, isError, refetch } = useEmailTemplatesPaginated(
     company?.id,
     { search, folderId: currentFolderId },
     { page, perPage }
@@ -105,6 +105,7 @@ export function EmailTemplatesTab() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
+      if (!company?.id) throw new Error("Azienda non disponibile");
       if (!access.edit) throw new Error("Accesso negato");
       await marketingTemplateCommand(company!.id,"delete", id);
     },
@@ -118,6 +119,7 @@ export function EmailTemplatesTab() {
 
   const duplicateMutation = useMutation({
     mutationFn: async (template: any) => {
+      if (!company?.id) throw new Error("Azienda non disponibile");
       if (!access.edit) throw new Error("Accesso negato");
       await marketingTemplateCommand(company!.id,"create",null,{
         name: `Copia di ${template.name}`,
@@ -136,6 +138,7 @@ export function EmailTemplatesTab() {
 
   const moveMutation = useMutation({
     mutationFn: async ({ id, folder_id }: { id: string; folder_id: string | null }) => {
+      if (!company?.id) throw new Error("Azienda non disponibile");
       if (!access.edit) throw new Error("Accesso negato");
       await marketingTemplateCommand(company!.id,"update",id,{ folder_id });
     },
@@ -232,7 +235,9 @@ export function EmailTemplatesTab() {
       )}
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? (
+        <div role="alert" className="p-6 text-center"><Button variant="outline" onClick={() => refetch()}>{tr("Riprova")}</Button></div>
+      ) : isLoading ? (
         <div className="py-12 text-center text-muted-foreground">{tr("Caricamento...")}</div>
       ) : templates.length === 0 ? (
         <Card>

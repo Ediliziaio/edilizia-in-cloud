@@ -61,6 +61,10 @@ class Query implements PromiseLike<any> {
     this.conditions.push(`${ident(k)} IS NULL`);
     return this;
   }
+  in(k:string,values:unknown[]){
+    this.conditions.push(values.length?ident(k)+" IN ("+values.map(v=>this.bind(v)).join(",")+")":"false");
+    return this;
+  }
   gt(k: string, v: any) {
     this.conditions.push(`${ident(k)}>${this.bind(v)}`);
     return this;
@@ -120,7 +124,7 @@ class Query implements PromiseLike<any> {
           entries.map(([k]) => ident(k)).join(",")
         }) VALUES(${entries.map(([, v]) => this.bind(v)).join(",")})`;
         if (this.op === "upsert") {
-          sql += ` ON CONFLICT(${ident(this.conflict!)}) DO UPDATE SET ${
+          sql += ` ON CONFLICT(${this.conflict!.split(",").map(ident).join(",")}) DO UPDATE SET ${
             entries.filter(([k]) => k !== this.conflict).map(([k]) =>
               `${ident(k)}=excluded.${ident(k)}`
             ).join(",")
@@ -165,6 +169,8 @@ export async function makeDb() {
     ),
   );
   for (const migration of ['20261201172931_company_openwa_automation_queue.sql','20261201172932_company_openwa_operations.sql','20261201172933_company_openwa_suppression.sql','20261201180756_company_openwa_queue_media.sql','20261201180824_company_openwa_optout_release.sql']) await db.exec(readFileSync('supabase/migrations/'+migration,'utf8'));
+  await db.exec("create schema if not exists private; create function private.commercial_actor_row_allowed(uuid,uuid,jsonb,text) returns boolean language sql as $$select $2=($3->>'company_id')::uuid$$;");
+  await db.exec(readFileSync('supabase/migrations/20291214124500_openwa_team_schedule.sql','utf8'));
   // These are legacy OpenWA transport fixtures, with no advanced resources.
   // Commercial source/RLS behavior uses the real migrations in the separate
   // commercialMessaging/Workflow/FullStack SQL suites, not these affirmative stubs.

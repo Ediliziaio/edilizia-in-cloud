@@ -56,6 +56,10 @@ beforeAll(async () => {
       "utf8",
     ),
   );
+  await pg.exec(await readFile("supabase/migrations/20291216093000_banca_ricerca_importi.sql", "utf8"));
+  const quote = await readFile("supabase/migrations/20291216163000_banca_ricerca_quote_residui.sql", "utf8");
+  await pg.exec(quote);
+  await pg.exec(quote);
 }, 30_000);
 beforeEach(async () => {
   await pg.exec(`reset role;select set_config('test.role','service_role',false);select set_config('test.user','${user}',false);select set_config('test.external','false',false);select set_config('test.blocked','false',false);
@@ -257,6 +261,13 @@ describe("registro bancario e ripartizioni reali PostgreSQL", () => {
     ).rejects.toMatchObject({ code: "PT409" });
     expect((await detail()).note).toBe("Acconto opere speciali");
   });
+  it("trova la quota attiva, il residuo e il numero documento prima della paginazione", async () => {
+    await rpc("bank_associa_pagamenti", [company, tx, [pn1]]);
+    for (const search of ["400,00", "600,00", "FT-ALFA-101", "40000", "60000"]) {
+      const r = await rpc<{count: number}>("bank_movimenti_elenco", [company, JSON.stringify({ search }), 0, 1]);
+      expect(r.count, search).toBe(1);
+    }
+  });
   it("ricerca sulle note, fatture e commesse; importi italiani e date", async () => {
     await rpc("bank_associa_pagamenti", [company, tx, [pn1, pn2]]);
     await rpc("bank_movimento_note", [
@@ -291,6 +302,18 @@ describe("registro bancario e ripartizioni reali PostgreSQL", () => {
         ])
       ).count,
     ).toBe(0);
+  });
+  it("trova gli addebiti per importo, conservando i filtri di direzione", async () => {
+    await pg.exec(`reset role; select set_config('test.role','service_role',false); insert into bank_transactions(company_id,account_id,booking_date,amount,currency,transaction_type)
+      values('${company}','${account}','2026-11-11',-1234.50,'EUR','debit'); select set_config('test.role','authenticated',false); set role authenticated;`);
+    const cerca = async (search: string, direction = "all") =>
+      (await rpc<{count: number}>("bank_movimenti_elenco", [company, JSON.stringify({search,direction}),0,50])).count;
+    for (const q of ["1.234,50", "123450", "-1234.50", "€ 1 234,50", "1234,5", "−1.234,50 €"]) {
+      expect(await cerca(q), q).toBe(1);
+    }
+    expect(await cerca("1234.51")).toBe(0);
+    expect(await cerca("1234.50", "credit")).toBe(0);
+    expect(await cerca("1.000")).toBe(1);
   });
   it("totali e conteggio comprendono tutte le pagine e restano separati per valuta", async () => {
     await pg.exec(

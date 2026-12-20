@@ -2,38 +2,104 @@
 // esce una pianta a riquadri. Le superfici sono quelle rilevate; la forma e la
 // disposizione sono inventate per avere qualcosa da correggere, e quindi
 // «stimate». Il modulo Sopralluoghi non cambia: si leggono survey_areas
-// (name, area_data.superficie in mq, area_data.altezza in m).
+// (name, area_data con superficie in mq e altezza in m o cm: vedi CHIAVI_SUPERFICIE).
 
 import type { PiantaGenerata } from "./generazione.ts";
 import { costruisciPlanimetria } from "./costruisci.ts";
 import { destinazioneDa, numero, type RispostaAI } from "./rispostaAI.ts";
 
+/**
+ * Le chiavi con cui i modelli di sopralluogo di serie salvano superficie e altezza di una stanza
+ * (migrazioni 20260510131000 e 20260511120000): il bagno e la ristrutturazione usano «mq» e
+ * «altezza_soffitto» in cm; tetto e facciata «superficie_mq». Con le sole «superficie»/«altezza»
+ * da un sopralluogo bagno non usciva nessuna stanza.
+ */
+const CHIAVI_SUPERFICIE = ["superficie", "superficie_mq", "mq", "area_mq", "mq_calpestabili", "mq_utili", "pavimento_mq"] as const;
+const CHIAVI_ALTEZZA = ["altezza", "altezza_m", "altezza_soffitto", "altezza_cm", "altezza_media_soffitti"] as const;
+
+/**
+ * Il «Rilievo del locale» compilato dal tecnico (modello bagno): pareti in cm, A è quella con la
+ * porta e le altre seguono in senso orario; le distanze sono dallo spigolo sinistro di chi guarda
+ * la parete da dentro. Con A e B il locale si disegna esatto, senza AI.
+ */
+export interface RilievoLocale {
+  a_cm: number;
+  b_cm: number;
+  porta?: { larghezza_cm: number; altezza_cm: number | null; distanza_cm: number | null; verso: string | null; cerniere: string | null };
+  finestra?: { parete: "A" | "B" | "C" | "D"; larghezza_cm: number; altezza_cm: number | null; davanzale_cm: number | null; distanza_cm: number | null; apertura: string | null };
+  altezza_rivestimento_cm: number | null;
+}
+
 export interface StanzaSopralluogo {
   nome: string;
   superficie_mq: number | null;
   altezza_m: number | null;
+  rilievo?: RilievoLocale;
+}
+
+export interface ElementoSopralluogo { area_id: string; element_type: string; values: Record<string, unknown> | null }
+
+const cm = (v: unknown): number | null => { const n = numero(v ?? null); return n !== null && n > 0 ? n : null; };
+
+/** Dai valori dell'elemento «rilievo_locale»; null se non è un rettangolo con A e B misurate. */
+export function rilievoDaElementi(elementi: ElementoSopralluogo[]): RilievoLocale | null {
+  const v = elementi.find((e) => e.element_type === "rilievo_locale")?.values ?? null;
+  if (!v) return null;
+  const a = cm(v.parete_a_lunghezza), b = cm(v.parete_b_lunghezza);
+  const forma = typeof v.forma_locale === "string" ? v.forma_locale : "rettangolare";
+  if (!a || !b || forma !== "rettangolare" || a > 3000 || b > 3000) return null;
+  // Una C o una D diversa da A o B per più di 3 cm vuol dire locale fuori squadra: non lo si disegna rettangolo.
+  const c = cm(v.parete_c_lunghezza), d = cm(v.parete_d_lunghezza);
+  if ((c && Math.abs(c - a) > 3) || (d && Math.abs(d - b) > 3)) return null;
+  const lp = cm(v.porta_larghezza), lf = cm(v.fin_larghezza);
+  const parete = ["A", "B", "C", "D"].includes(String(v.fin_parete)) ? String(v.fin_parete) as "A" | "B" | "C" | "D" : "C";
+  const rivestimento = elementi.map((e) => cm(e.values?.rivestimento_altezza_attuale)).find((n) => n !== null) ?? null;
+  return {
+    a_cm: a, b_cm: b,
+    ...(lp ? { porta: { larghezza_cm: lp, altezza_cm: cm(v.porta_altezza), distanza_cm: numero(v.porta_distanza_spigolo ?? null), verso: typeof v.porta_verso === "string" ? v.porta_verso : null, cerniere: typeof v.porta_cerniere === "string" ? v.porta_cerniere : null } } : {}),
+    ...(lf && v.finestra_presente !== false ? { finestra: { parete, larghezza_cm: lf, altezza_cm: cm(v.fin_altezza), davanzale_cm: cm(v.fin_altezza_davanzale), distanza_cm: numero(v.fin_distanza_spigolo ?? null), apertura: typeof v.fin_apertura === "string" ? v.fin_apertura : null } } : {}),
+    altezza_rivestimento_cm: rivestimento,
+  };
 }
 
 /** survey_areas → stanze; le aree senza superficie restano fuori (e lo si dice). */
-export function stanzeDaAreeSopralluogo(aree: Array<{ name: string; area_data: Record<string, unknown> | null }>): StanzaSopralluogo[] {
-  return aree.map((a) => ({
-    nome: a.name,
-    superficie_mq: numero(a.area_data?.superficie ?? a.area_data?.superficie_mq ?? null),
-    altezza_m: numero(a.area_data?.altezza ?? a.area_data?.altezza_m ?? null),
-  }));
+export function stanzeDaAreeSopralluogo(aree: Array<{ id?: string; name: string; area_data: Record<string, unknown> | null }>, elementi: ElementoSopralluogo[] = []): StanzaSopralluogo[] {
+  return aree.map((a) => {
+    const rilievo = a.id ? rilievoDaElementi(elementi.filter((e) => e.area_id === a.id)) : null;
+    const altezzaRilievo = a.id ? cm(elementi.find((e) => e.area_id === a.id && e.element_type === "rilievo_locale")?.values?.altezza_locale) : null;
+    const dati = a.area_data ?? {};
+    const primo = (chiavi: readonly string[]) => {
+      for (const k of chiavi) {
+        const n = numero(dati[k] ?? null);
+        if (n !== null && n > 0) return { chiave: k, valore: n };
+      }
+      return null;
+    };
+    const altezza = primo(CHIAVI_ALTEZZA);
+    return {
+      nome: a.name,
+      // Con le pareti misurate la superficie è la loro, non quella scritta a parte.
+      superficie_mq: rilievo ? Math.round(rilievo.a_cm * rilievo.b_cm / 100) / 100 : primo(CHIAVI_SUPERFICIE)?.valore ?? null,
+      ...(rilievo ? { rilievo } : {}),
+      // «altezza_soffitto» dei modelli bagno e ristrutturazione è in centimetri (281), le altre in metri.
+      altezza_m: altezzaRilievo ? altezzaRilievo / 100 : altezza ? Math.round((altezza.chiave.endsWith("_cm") || altezza.valore > 15 ? altezza.valore / 100 : altezza.valore) * 1000) / 1000 : null,
+    };
+  });
 }
 
 export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: string | null = null): PiantaGenerata {
   const valide = stanze.filter((s) => s.superficie_mq && s.superficie_mq > 0.5 && s.superficie_mq < 500);
   if (!valide.length) throw new Error("Nel sopralluogo non ci sono stanze con la superficie.");
-  const totale = valide.reduce((s, x) => s + x.superficie_mq!, 0);
+  const misurate = valide.filter((s) => s.rilievo);
+  const aStima = valide.filter((s) => !s.rilievo);
+  const totale = aStima.reduce((s, x) => s + x.superficie_mq!, 0);
   // Righe di stanze affiancate, tutte larghe uguale: le aree restano esatte.
   const righe = Math.max(1, Math.round(Math.sqrt(valide.length / 1.5)));
   const larghezza = Math.sqrt(totale * 1.4);
   const perRiga = totale / righe;
   const gruppi: StanzaSopralluogo[][] = [[]];
   let accumulata = 0;
-  for (const s of valide) {
+  for (const s of aStima) {
     const corrente = gruppi[gruppi.length - 1];
     if (corrente.length && accumulata + s.superficie_mq! / 2 > perRiga * gruppi.length && gruppi.length < righe) {
       gruppi.push([s]);
@@ -55,7 +121,50 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
   // fuori tutto e ogni stanza ha esattamente la sua superficie.
   const tramezzo = 0.1;
   let y = 0;
+  // I locali col rilievo: rettangolo A × B, parete A (la porta) in basso sul foglio, poi in senso orario
+  // B a sinistra, C in alto, D a destra. Lo spigolo sinistro di chi guarda da dentro: A a destra del
+  // foglio, B in basso, C a sinistra, D in alto.
+  let xMisurate = 0;
+  for (const s of misurate) {
+    const r = s.rilievo!, A = r.a_cm / 100, B = r.b_cm / 100, x0 = xMisurate;
+    risposta.locali.push({
+      nome: s.nome, destinazione: destinazioneDa(null, s.nome),
+      contorno: [[x0, 0], [x0 + A, 0], [x0 + A, B], [x0, B]],
+      superficie_scritta_mq: null, altezza_scritta_m: s.altezza_m, misure_lette: true,
+      ...(r.altezza_rivestimento_cm ? { altezza_rivestimento_m: r.altezza_rivestimento_cm / 100 } : {}),
+    });
+    const tratto = (parete: "A" | "B" | "C" | "D", larghezzaCm: number, distanzaCm: number | null): { da: [number, number]; a: [number, number] } => {
+      const lato = parete === "A" || parete === "C" ? A : B, w = Math.min(larghezzaCm / 100, lato);
+      // Senza distanza scritta il vano sta in mezzo alla parete (e resta da confermare).
+      const d = Math.max(0, Math.min(lato - w, distanzaCm === null ? (lato - w) / 2 : distanzaCm / 100));
+      if (parete === "A") return { da: [x0 + A - d - w, B], a: [x0 + A - d, B] };
+      if (parete === "B") return { da: [x0, B - d - w], a: [x0, B - d] };
+      if (parete === "C") return { da: [x0 + d, 0], a: [x0 + d + w, 0] };
+      return { da: [x0 + A, d], a: [x0 + A, d + w] };
+    };
+    if (r.porta) {
+      const t = tratto("A", r.porta.larghezza_cm, r.porta.distanza_cm);
+      risposta.aperture.push({
+        tipo: "porta", ...t, altezza_m: r.porta.altezza_cm ? r.porta.altezza_cm / 100 : null, davanzale_m: null, ante: 1,
+        sistema: r.porta.verso === "scorrevole" ? "scorrevole" : "battente", luce_netta_cm: r.porta.larghezza_cm,
+        ...(r.porta.verso !== "scorrevole" ? { apertura_verso: r.porta.verso === "esterno" ? "basso" as const : "alto" as const } : {}),
+        // «Guardando la porta dal bagno»: a sinistra di chi guarda la parete A c'è la destra del foglio, cioè `a`.
+        ...(r.porta.cerniere === "sx" ? { cardine: "a" as const } : r.porta.cerniere === "dx" ? { cardine: "da" as const } : {}),
+      });
+    }
+    if (r.finestra) {
+      const f = r.finestra, t = tratto(f.parete, f.larghezza_cm, f.distanza_cm);
+      const sistema = f.apertura === "vasistas" ? "vasistas" : f.apertura === "anta_ribalta" ? "anta_ribalta" : f.apertura === "scorrevole" ? "scorrevole" : f.apertura === "fissa" || f.apertura === "fisso" ? "fisso" as const : f.apertura?.startsWith("battente") || f.apertura === "due_ante" ? "battente" as const : undefined;
+      risposta.aperture.push({
+        tipo: "finestra", ...t, altezza_m: f.altezza_cm ? f.altezza_cm / 100 : null, davanzale_m: f.davanzale_cm ? f.davanzale_cm / 100 : null,
+        ...(f.apertura === "due_ante" ? { ante: 2 } : {}), ...(sistema ? { sistema } : {}),
+      });
+    }
+    xMisurate += A + tramezzo + 0.2;
+    y = Math.max(y, B + tramezzo + 0.2);
+  }
   for (const g of gruppi) {
+    if (!g.length) continue;
     const area = g.reduce((s, x) => s + x.superficie_mq!, 0);
     const netta = larghezza - tramezzo * (g.length - 1);
     const profondita = area / netta;
@@ -79,13 +188,21 @@ export function planimetriaDaSopralluogo(stanze: StanzaSopralluogo[], sorgente: 
   const locali = g.planimetria.livelli[0].fatto.locali;
   for (const loc of locali) {
     const s = valide.find((v) => v.nome === loc.nome);
+    if (s?.rilievo) {
+      // Pareti misurate da una persona: il contorno non è una stima.
+      loc.origine = "rilevata";
+      loc.origineMisure = { ...(loc.origineMisure ?? {}), contorno: "rilevata" };
+    }
     if (!s?.altezza_m) continue;
     loc.altezza = s.altezza_m * 100;
     loc.origineMisure = { ...(loc.origineMisure ?? {}), altezza: "rilevata" };
   }
   const senza = stanze.length - valide.length;
+  const senzaDistanza = misurate.filter((s) => (s.rilievo!.porta && s.rilievo!.porta.distanza_cm === null) || (s.rilievo!.finestra && s.rilievo!.finestra.distanza_cm === null));
   g.generazione.avvisi = [
-    "Le superfici sono quelle del sopralluogo; forma e posizione delle stanze sono indicative: spostale come sono davvero.",
+    ...(misurate.length ? [`${misurate.length === 1 ? `${misurate[0].nome}: disegnato` : `${misurate.length} locali disegnati`} dalle pareti misurate nel rilievo (parete A con la porta in basso, poi in senso orario).`] : []),
+    ...(senzaDistanza.length ? ["Porta o finestra senza distanza dallo spigolo: sono al centro della parete, spostale dove sono davvero."] : []),
+    ...(aStima.length ? ["Le superfici sono quelle del sopralluogo; forma e posizione delle stanze sono indicative: spostale come sono davvero."] : []),
     ...(senza ? [`${senza === 1 ? "Una stanza non aveva" : `${senza} stanze non avevano`} la superficie e non è nella pianta.`] : []),
     ...(locali.some((l) => (l.origineMisure?.altezza ?? l.origine) !== "rilevata") ? ["Altezza non indicata per alcune stanze: ho messo 2,70 m."] : []),
   ];

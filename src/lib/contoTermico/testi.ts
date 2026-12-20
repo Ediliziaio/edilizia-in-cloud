@@ -32,7 +32,7 @@ export const FAQ_CONTO_TERMICO: DomandaRisposta[] = [
   },
   {
     domanda: "Chi presenta la domanda al GSE?",
-    risposta: `La domanda va inviata entro ${CONTO_TERMICO.giorniPerLaDomanda} giorni dalla fine dei lavori. Ti accompagniamo nella raccolta dei documenti e nell'invio.`,
+    risposta: `La domanda va inviata entro ${CONTO_TERMICO.giorniPerLaDomanda} giorni dalla fine dei lavori. Verifica se l’offerta comprende la gestione della pratica e concorda chi raccoglie i documenti e chi invia la domanda.`,
   },
   {
     domanda: "Quali documenti devo conservare?",

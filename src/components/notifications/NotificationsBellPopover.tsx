@@ -1,3 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { supabase } from "@/integrations/supabase/client";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { formatDistanceToNow, isToday, isYesterday, isThisWeek } from "date-fns";
@@ -58,6 +62,25 @@ function periodo(iso: string): Periodo {
   return "Precedenti";
 }
 
+function RinviaRichiamo({ voce, online }: { voce: Notification; online: boolean }) {
+  const { effectiveCompany, user, viewAsUserId } = useAuth();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  if (viewAsUserId || effectiveCompany?.id !== voce.company_id || user?.id !== voce.user_id) return null;
+  return <Button type="button" size="sm" variant="outline" disabled={!online || busy}
+    title="Rinvia il richiamo di 30 minuti" onClick={async () => {
+      setBusy(true);
+      try {
+        const { error } = await supabase.rpc("rinvia_richiamo", { p_avviso: voce.id, p_company: voce.company_id });
+        if (error) throw error;
+        toast.success("Richiamo rinviato di 30 minuti");
+        await client.invalidateQueries({ predicate: q => /notif|task|opportunit|richiam/i.test(String(q.queryKey[0])) });
+      } catch {
+        toast.error("Rinvio non confermato. Controlla la prossima azione nella trattativa.");
+      } finally { setBusy(false); }
+    }}>+30 min</Button>;
+}
+
 function NotificaRiga({ voce, apri, chiudi, leggi, online }: {
   voce: Notification; apri: (voce: Notification) => void; chiudi: (id: string) => void; leggi: (id: string) => void; online: boolean;
 }) {
@@ -91,6 +114,9 @@ function NotificaRiga({ voce, apri, chiudi, leggi, online }: {
       {dettaglio}
     </button> : <div className={riga}>{dettaglio}</div>}
     <div className="flex shrink-0 pr-1">
+      {nonLetta && url?.startsWith("/azienda/marketing/opportunita?apri=") &&
+        (voce.type === "task_due" || voce.type === "task_overdue") && voce.title.startsWith("Richiamo ") &&
+        <RinviaRichiamo voce={voce} online={online} />}
       {nonLetta && !avviso && <Button type="button" variant="ghost" size="icon" className="size-11 md:size-9"
         aria-label={t("Segna come letta · {titolo}", { titolo })} title={t("Segna come letta")} disabled={!online} onClick={() => leggi(voce.id)}>
         <Check className="size-4" aria-hidden="true" />

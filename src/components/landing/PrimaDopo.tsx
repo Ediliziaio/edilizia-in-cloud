@@ -1,3 +1,4 @@
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 /**
  * PrimaDopo — il prima/dopo animato dei confronti.
  *
@@ -7,7 +8,7 @@
  * passando col mouse resta sul «dopo». Fondo bianco. Nessun giudizio sui concorrenti:
  * si confronta il modo di lavorare, non il prodotto altrui.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 
 export type Pezzo = { label: string; icon: LucideIcon };
@@ -37,22 +38,24 @@ const CSS = `
 `;
 
 export default function PrimaDopo({ prima, pezzi }: { prima: string; pezzi: Pezzo[] }) {
+  const scena = useRef<HTMLDivElement>(null);
+  const inVista = useAnimazioneVisibile(scena);
   const items = pezzi.slice(0, 6);
   const [dopo, setDopo] = useState(false);
   const [hover, setHover] = useState(false);
   const ordered = hover || dopo;
 
   useEffect(() => {
-    if (hover || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (hover || !inVista) return;
     const id = window.setInterval(() => setDopo((v) => !v), 3400);
     return () => window.clearInterval(id);
-  }, [hover]);
+  }, [inVista, hover]);
 
   const links: [number, number][] = [[0, 1], [1, 2], [3, 4], [4, 5], [0, 3], [1, 4], [2, 5]];
 
   return (
     <div
-      className="relative overflow-hidden rounded-[28px] border border-gray-200 bg-white text-left shadow-xl"
+      ref={scena} className="relative overflow-hidden rounded-[28px] border border-gray-200 bg-white text-left shadow-xl"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
       onPointerLeave={() => setHover(false)}
       onClick={() => setDopo((v) => !v)}

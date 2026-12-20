@@ -1,3 +1,4 @@
+import {useUnifiedAgents} from "@/hooks/useUnifiedAgents";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { campaignPreparationRequest, readPreparedCampaignRecipients, type PreparedCampaignRecipients } from "@/lib/campaignPreparation";
@@ -67,10 +68,9 @@ export function CampagneTab() {
   const [confirmCampaign, setConfirmCampaign] = useState<Campaign | null>(null);
   const draftId = useRef<string | null>(null);
   const activeCompany = useRef(companyId);
-  activeCompany.current = companyId;
   useEffect(() => {
-    setShowCreateDialog(false); setRecipientCampaign(null); setConfirmCampaign(null); setCreateStep(1); setStatusFilter("all");
-    setForm({ nome: "", descrizione: "", agent_id: "", tipo: "chiamata" }); draftId.current = null;
+    activeCompany.current=companyId;
+    return ()=>{activeCompany.current=undefined;};
   }, [companyId]);
   const openCreate = () => { draftId.current ??= crypto.randomUUID(); setShowCreateDialog(true); };
 
@@ -147,6 +147,8 @@ export function CampagneTab() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const {data: elenco}=useUnifiedAgents();
+  const pronto=(id:string)=>elenco?.some(a=>a.id===id && a.stato==="attivo");
   const filtered = statusFilter === "all" ? campaigns : campaigns.filter((c) => c.stato === statusFilter);
 
   const statsActive = campaigns.filter((c) => c.stato === "in_corso").length;
@@ -179,7 +181,7 @@ export function CampagneTab() {
           { label: t("Attive"), value: statsActive, icon: Megaphone, color: "text-primary" },
           { label: t("Completate"), value: statsCompleted, icon: CheckCircle2, color: "text-primary/70" },
           { label: t("Chiamate Totali"), value: statsCalls, icon: Phone, color: "text-primary/60" },
-          { label: t("Tasso Risposta"), value: `${statsRate}%`, icon: BarChart3, color: "text-primary/50" },
+          { label: t("Chiamate completate"), value: statsCalls ? `${statsRate}%` : "—", icon: BarChart3, color: "text-primary/50" },
         ].map((s) => (
           <Card key={s.label}>
             <CardHeader className="pb-2">
@@ -250,6 +252,7 @@ export function CampagneTab() {
                   {c.metadata?.errore_esecuzione && <p role="alert" className="text-xs text-amber-700">{c.metadata.errore_esecuzione}</p>}
                 </CardHeader>
                 <CardContent className="space-y-3">
+                  {["bozza","pausa"].includes(c.stato) && !pronto(c.agent_id) && <p className="text-xs text-amber-700">{t("Prima dell’avvio verifica che l’agente sia attivo e la linea collegata.")}</p>}
                   {c.stato === "bozza" && <div className="text-xs text-muted-foreground">{t("{n} destinatari preparati · nessun invio", { n: prepared?.recipients.length || 0 })}
                     {!!prepared?.excluded.length && <span className="block text-amber-700">{t("{n} esclusi dall'ultima selezione", { n: prepared.excluded.length })}</span>}</div>}
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
@@ -285,7 +288,7 @@ export function CampagneTab() {
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7"
-                          disabled={!dispatchEnabled || solaLettura || controlMutation.isPending || (c.stato === "bozza" && !prepared?.recipients.length)}
+                          disabled={!pronto(c.agent_id) || !dispatchEnabled || solaLettura || controlMutation.isPending || (c.stato === "bozza" && !prepared?.recipients.length)}
                           aria-label={dispatchEnabled ? t("Avvia campagna") : t("Avvio massivo non disponibile")}
                           title={dispatchEnabled ? t("Conferma avvio") : t("Esecutore non attivo")}
                           onClick={() => setConfirmCampaign(c)}
@@ -298,7 +301,7 @@ export function CampagneTab() {
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7"
-                          disabled={!dispatchEnabled || solaLettura || controlMutation.isPending}
+                          disabled={!pronto(c.agent_id) || !dispatchEnabled || solaLettura || controlMutation.isPending}
                           aria-label={dispatchEnabled ? t("Metti in pausa") : t("Pausa massiva non disponibile")}
                           title={t("Blocca le prossime chiamate")}
                           onClick={() => controlMutation.mutate({ campaign: c, action: "pause_campaign" })}
@@ -389,7 +392,7 @@ export function CampagneTab() {
                   <SelectContent>
                     {agents.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.nome} ({a.tipo})
+                        {a.nome} ({a.tipo}) {elenco && !pronto(a.id) ? t("· non attivo") : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -428,7 +431,7 @@ export function CampagneTab() {
                 </CardContent>
               </Card>
               <p className="text-xs text-muted-foreground">
-                {t("La campagna verrà salvata come bozza, senza effettuare chiamate. Potrai selezionare i destinatari CRM dalla sua scheda. L'avvio massivo resta disabilitato.")}
+                {t("Salverai una bozza senza chiamate. Scegli i destinatari CRM nella scheda della campagna.")} {t(!pronto(form.agent_id)?"Verifica l’attivazione dell’agente prima di avviare.":dispatchEnabled?"L’avvio richiede una conferma separata.":"Avvio non disponibile.")}
               </p>
             </div>
           )}

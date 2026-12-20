@@ -17,7 +17,7 @@ import { costiPersonale } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { FullLaborCostCalculator } from "@/components/hr/FullLaborCostCalculator";
 import { HrLaborReconciliation } from "@/components/hr/HrLaborReconciliation";
-import type { HrCostSaveDraft } from "@/lib/personale/laborCostPlan";
+import { pagaOraria, parseHrCostAmount, type HrCostSaveDraft } from "@/lib/personale/laborCostPlan";
 import { ETICHETTA_PROFILO, type ProfiloCosto } from "@/lib/costoPersonale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,6 +32,7 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
   const server = {
     costo_orario: testo(data?.costo_orario_scritto), stipendio_lordo: testo(data?.stipendio_lordo),
     ore_mese: testo(data?.ore_mese), contributi_percento: testo(data?.contributi_percento),
+    netto_mese: testo(data?.stipendio_netto),
   };
   const [edit, setEdit] = useState<{ values: typeof server; baseline: typeof server } | null>(null);
   // Da quando vale il costo nuovo: oggi, oppure una data passata (un aumento «dal 1° del mese»).
@@ -44,6 +45,9 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
   const dirty = !!edit && JSON.stringify(edit.values) !== JSON.stringify(edit.baseline);
   const remoteChange = !!edit && JSON.stringify(server) !== JSON.stringify(edit.baseline);
   const canEdit = permissions.canEditPersone && !permissions.solaLettura && !permissions.isLoading;
+  const netto = parseHrCostAmount(v.netto_mese);
+  const lordo = parseHrCostAmount(v.stipendio_lordo);
+  const ore = parseHrCostAmount(v.ore_mese);
   const change = (key: keyof typeof server, value: string) => setEdit(old => ({ baseline: old?.baseline ?? server, values: { ...(old?.values ?? server), [key]: value } }));
 
   if (!permissions.canViewPersone || !permissions.canViewCosts || permissions.isLoading) return null;
@@ -78,28 +82,36 @@ export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
 
   return (
     <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-            <Wallet className="h-4 w-4 text-orange-600" aria-hidden="true" />{t("Costo per le commesse")}
-          </h4>
-          <p className="text-xs text-muted-foreground">{t("Serve a dare un costo alle ore sulle commesse.")}</p>
-        </div>
-        {isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        ) : (
-          <p className="shrink-0 text-right">
-            <span className="block text-lg font-bold tabular-nums text-slate-900">{data?.costo_orario ? formatCurrency(data.costo_orario) : "—"}</span>
-            <span className="block text-[11px] text-muted-foreground">{data?.costo_orario ? t("all'ora") : t("da scrivere")}</span>
-          </p>
-        )}
+      <div>
+        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+          <Wallet className="h-4 w-4 text-orange-600" aria-hidden="true" />{t("Costo per le commesse")}
+          {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />}
+        </h4>
+        <p className="text-xs text-muted-foreground">{t("Serve a dare un costo alle ore sulle commesse.")}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="space-y-1"><Label htmlFor="costo-stipendio_lordo">{t("Lordo al mese (€)")}</Label><Input {...campo("stipendio_lordo")} placeholder={t("Es. 2.100")} /></div>
+        <div className="space-y-1"><Label htmlFor="costo-netto_mese">{t("Netto al mese (€)")}</Label><Input {...campo("netto_mese")} placeholder={t("Es. 1.600")} /></div>
         <div className="space-y-1"><Label htmlFor="costo-ore_mese">{t("Ore al mese")}</Label><Input {...campo("ore_mese")} placeholder={t("Es. 173")} /></div>
         <div className="space-y-1"><Label htmlFor="costo-contributi_percento">{t("INPS ditta (%)")}</Label><Input {...campo("contributi_percento")} placeholder={data?.inps_del_tipo != null ? testo(data.inps_del_tipo) : ""} /></div>
         <div className="space-y-1"><Label htmlFor="costo-costo_orario">{t("Oppure costo orario (€)")}</Label><Input {...campo("costo_orario")} placeholder={t("Es. 24,50")} /></div>
       </div>
+      {netto != null && lordo != null && lordo > 0 && netto > lordo && (
+        <p className="text-xs text-amber-800">{t("Il netto è più alto del lordo: controlla i due importi.")}</p>
+      )}
+      <dl className="grid grid-cols-3 gap-2">
+        {[
+          { nome: t("Netto all'ora"), nota: t("indicativo"), valore: pagaOraria(netto, ore) },
+          { nome: t("Lordo all'ora"), nota: t("indicativo"), valore: pagaOraria(lordo, ore) },
+          { nome: t("Costo azienda all'ora"), nota: data?.costo_orario ? t("va sulle commesse") : t("da scrivere"), valore: data?.costo_orario || null },
+        ].map((r, i) => (
+          <div key={r.nome} className={`rounded-lg border p-2 ${i === 2 ? "border-orange-200 bg-orange-50" : "bg-background"}`}>
+            <dt className="text-[11px] leading-tight text-muted-foreground">{r.nome}</dt>
+            <dd className="text-base font-bold tabular-nums text-slate-900">{r.valore != null ? formatCurrency(r.valore) : "—"}</dd>
+            <dd className="text-[11px] leading-tight text-muted-foreground">{r.nota}</dd>
+          </div>
+        ))}
+      </dl>
       {dirty && (
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">

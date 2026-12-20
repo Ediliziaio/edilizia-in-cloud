@@ -586,6 +586,9 @@ export const queryKeys = {
     settings: (companyId: string | undefined) => ["brand-settings", companyId] as const,
   },
 
+  // Annunci visti dalle aziende. La pagina admin usa admin.announcements: righe e colonne diverse.
+  platformAnnouncements: ["platform-announcements"] as const,
+
   // ── Feature Flags ──────────────────────────────────────
   featureFlags: {
     all: ["feature-flags"] as const,

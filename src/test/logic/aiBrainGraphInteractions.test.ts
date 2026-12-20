@@ -85,7 +85,8 @@ describe("AI brain graph interaction contract", () => {
     expect(source).toContain("disconnectedNodes");
     expect(source).toContain("memoriesWithoutPersonaEdge");
     expect(source).toContain("personasWithoutMemories");
-    expect(source).toContain("QA rete OK");
+    expect(source).not.toContain("QA rete OK");
+    expect(source).toContain("Affinità testuali");
   });
 
   it("keeps the demo brain coverage rich across the real persona catalog", () => {

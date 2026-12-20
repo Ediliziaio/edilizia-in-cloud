@@ -218,6 +218,11 @@ describe("flusso lavori e quantità sub", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lavori affidati" }));
     fireEvent.click(screen.getByRole("button", { name: "Prepara SAL" }));
     expect(screen.getByRole("checkbox")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Rivedi SAL" }));
+    expect(t.rpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica selezione" }));
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Rivedi SAL" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Registra SAL verificato" }),
     );
@@ -334,6 +339,7 @@ describe("flusso lavori e quantità sub", () => {
     await waitFor(() =>
       expect(t.verbale).toHaveBeenCalledWith("sal-esistente"),
     );
-    expect(t.rpc).not.toHaveBeenCalled();
+    // La consultazione legge gli scambi della ditta ma non modifica il SAL.
+    expect(t.rpc.mock.calls).toEqual([["confronti_sal_app", {p_contratto:"c",p_app:false}]]);
   });
 });

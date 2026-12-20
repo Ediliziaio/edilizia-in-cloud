@@ -142,7 +142,7 @@ describe("Listino: la pagina", () => {
     await apri();
     fireEvent.pointerDown(screen.getByRole("button", { name: "Imposta" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
     expect((await screen.findAllByRole("menuitem")).map((v) => v.textContent?.split(/(?=[A-Z][a-z])/)[0])).toEqual([
-      "Modelli pronti", "Serie di profilo", "Prezzi delle linee infissi",
+      "Associazioni", "Modelli pronti", "Serie di profilo", "Prezzi delle linee infissi",
     ]);
   });
 });
@@ -244,4 +244,16 @@ describe("Listino: i testi delle finestre di conferma", () => {
     expect(sorgente).toContain("Non si può tornare indietro. Il prodotto e le sue opzioni vengono");
     expect(sorgente).toContain("fatti non cambiano.");
   });
+});
+
+it("in Bagni nasconde gli strumenti per infissi pur avendo serramenti in catalogo", async () => {
+  state.families.push(prodotto("bagno", "Vasca", { vertical: "bagno", categoria_id: null, macrocategoria_id: null }));
+  await apri("/azienda/impostazioni/listino?area=bagni");
+  expect(screen.getByRole("tab", {name:/Bagni/})).toHaveAttribute("aria-selected","true");
+  expect(screen.queryByRole("button", {name:"Linee di infissi"})).toBeNull();
+  expect(screen.queryByRole("button", {name:"Assegna i disegni"})).toBeNull();
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Imposta" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+  expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
+  expect(screen.getByRole("menuitem", {name:/Associazioni/})).toBeTruthy();
+  expect(screen.getByRole("menuitem", {name:/Modelli pronti/})).toBeTruthy();
 });

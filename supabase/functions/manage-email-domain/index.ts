@@ -44,8 +44,7 @@ import {
   unisciSpf,
 } from "../_shared/dominioEmailAzienda.ts";
 import { diagnosticaRecord, type Risolutore } from "../_shared/diagnosiDnsEmail.ts";
-const ELASTIC_DKIM_PUBLIC_KEY =
-  "k=rsa;t=s;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCbmGbQMzYeMvxwtNQoXN0waGYaciuKx8mtMh5czguT4EZlJXuCt6V+l56mmt3t68FEX5JJ0q4ijG71BGoFRkl87uJi7LrQt1ZZmZCvrEII0YO4mp8sDLXC8g1aUAoi8TJgxq2MJqCaMyj5kAm3Fdy2tzftPCV/lbdiJqmBnWKjtwIDAQAB";
+import { type FirmaDominio, leggiFirmaElastic } from "../_shared/firmaElastic.ts";
 
 type Action = "add_domain" | "verify_domain" | "remove_domain" | "get_status";
 
@@ -210,7 +209,8 @@ async function conDiagnosi<T extends { type: string; host: string; value: string
   domain: string,
 ): Promise<Array<T & { diagnosi?: { stato: string; messaggio: string } }>> {
   return await Promise.all(recs.map(async (r) => {
-    if (r.verified) return r;
+    // Senza un valore atteso (firma non letta dal provider) non c'è niente da confrontare.
+    if (r.verified || !r.value) return r;
     // SPF/DMARC si fondono con record preesistenti: basta che il nome esista.
     const soloPresenza = /SPF|DMARC/i.test(r.purpose);
     try {
@@ -234,7 +234,7 @@ async function spfDaMostrare(domain: string): Promise<SpfDaMostrare> {
   return { ...unisciSpf(txt ? trovaSpf(txt) : null), dmarc: dmarc === null ? null : haDmarc(dmarc) };
 }
 
-function buildDnsRecords(row: Record<string, unknown>, spf?: SpfDaMostrare): Array<{
+function buildDnsRecords(row: Record<string, unknown>, spf: SpfDaMostrare, firma: FirmaDominio | null): Array<{
   type: "TXT" | "CNAME" | "MX";
   host: string;
   value: string;
@@ -259,11 +259,12 @@ function buildDnsRecords(row: Record<string, unknown>, spf?: SpfDaMostrare): Arr
     },
     {
       type: "TXT",
-      host: `api._domainkey.${domain}`,
-      value: ELASTIC_DKIM_PUBLIC_KEY,
+      host: firma?.host ?? `api._domainkey.${domain}`,
+      value: firma?.value ?? "",
       purpose: "DKIM — firma digitale delle email",
       provider: "elastic_email",
       verified: Boolean(row.ee_dkim_verified),
+      nota: firma ? undefined : "In questo momento non riesco a leggere la firma di questo dominio: aggiorna la pagina tra qualche minuto. Non copiarla da un altro dominio, perché ognuno ha la sua.",
     },
     {
       type: "CNAME",
@@ -403,7 +404,10 @@ async function actionAddDomain(
 
   return {
     domain_row: data,
-    dns_records: buildDnsRecords(data as Record<string, unknown>, await spfDaMostrare(normalized)),
+    dns_records: buildDnsRecords(
+      data as Record<string, unknown>,
+      ...await Promise.all([spfDaMostrare(normalized), leggiFirmaElastic(eeKey, normalized)]),
+    ),
   };
 }
 
@@ -494,7 +498,10 @@ async function actionVerifyDomain(
   return {
     domain_row: finale,
     // L'SPF mostrato è quello del dominio con dentro la nostra autorizzazione.
-    dns_records: await conDiagnosi(buildDnsRecords(finale, await spfDaMostrare(row.domain)), row.domain),
+    dns_records: await conDiagnosi(
+      buildDnsRecords(finale, ...await Promise.all([spfDaMostrare(row.domain), leggiFirmaElastic(eeKey, row.domain)])),
+      row.domain,
+    ),
     provider_errors: providerErrors,
     collegati,
   };
@@ -611,13 +618,18 @@ async function actionGetStatus(admin: SupabaseClient, companyId: string) {
     .eq("company_id", companyId)
     .order("created_at", { ascending: false });
 
+  const eeKey = (rows ?? []).length > 0 ? await leggiChiaveMarketing() : "";
+
   // Il record SPF mostrato parte da quello che il dominio ha già (ne può avere
   // uno solo); il DMARC compare solo se al dominio manca.
   const [domains, marketing] = await Promise.all([
     Promise.all((rows ?? []).map(async (r: Record<string, unknown>) => ({
       ...r,
       dns_records: await conDiagnosi(
-        buildDnsRecords(r, await spfDaMostrare(String(r.domain ?? ""))),
+        buildDnsRecords(
+          r,
+          ...await Promise.all([spfDaMostrare(String(r.domain ?? "")), leggiFirmaElastic(eeKey, String(r.domain ?? ""))]),
+        ),
         String(r.domain ?? ""),
       ),
     }))),

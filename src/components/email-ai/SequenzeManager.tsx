@@ -27,6 +27,8 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useSequenze, useSalvaSequenza, useApprovaAttivaSequenza, useSequenzeEsecuzioni,
@@ -216,8 +218,10 @@ export function SequenzeManager() {
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {t("Step {n}", { n: e.step_corrente + 1 })}
-                      {e.prossimo_invio_at ? ` · ${t("prossimo: {data}", { data: new Intl.DateTimeFormat(intlCampo(), { day: "2-digit", month: "short" }).format(new Date(e.prossimo_invio_at)) })}` : ""}
+                      {e.stato === "attiva" && e.prossimo_invio_at ? ` · ${t("prossimo: {data}", { data: new Intl.DateTimeFormat(intlCampo(), { day: "2-digit", month: "short" }).format(new Date(e.prossimo_invio_at)) })}` : ""}
                     </p>
+                    {e.stato === "in_pausa" && e.fermata_motivo &&
+                      <p className="text-xs text-amber-800">{e.fermata_motivo}</p>}
                   </div>
                   <Badge variant="outline" className={`shrink-0 text-[10px] ${b.cls}`}>{t(b.label)}</Badge>
                   {e.stato === "in_pausa" ? (
@@ -343,6 +347,18 @@ function SequenzaEditor({
   onSave: () => void;
 }) {
   const tr = useT();
+  const { user } = useAuth();
+  const caselle = useQuery({
+    queryKey: ["sequenze-mittenti", value.company_id, user?.id],
+    enabled: !!value.company_id && !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("v_email_oauth_connections_meta")
+        .select("id,email_address").eq("company_id", value.company_id)
+        .eq("user_id", user!.id).eq("status", "active").order("email_address");
+      if (error) throw error;
+      return data.filter(c => c.id && c.email_address);
+    },
+  });
   const steps = value.step ?? [];
   const isMarketing = value.tipo === "ricontatto_opportunita" || value.tipo === "altro";
 
@@ -399,6 +415,21 @@ function SequenzaEditor({
             <Label htmlFor="seq-limite">{tr("Limite invii al giorno (azienda)")}</Label>
             <Input id="seq-limite" type="number" min={1} max={500} value={value.limite_invii_giorno ?? 50}
               onChange={(e) => onChange({ ...value, limite_invii_giorno: Math.max(1, Math.min(500, Number(e.target.value) || 50)) })} />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="seq-from">Casella mittente</Label>
+            <Select value={value.oauth_connection_id ?? "auto"}
+              onValueChange={(id) => onChange({ ...value, oauth_connection_id: id === "auto" ? null : id })}>
+              <SelectTrigger id="seq-from"><SelectValue placeholder="Verifica la casella configurata" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">Automatica solo con una casella attiva</SelectItem>
+                {caselle.data?.map(c => <SelectItem key={c.id} value={c.id!}>{c.email_address}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {caselle.isError && <p role="alert">Impossibile caricare le caselle.</p>}
+            {!value.oauth_connection_id && caselle.data && caselle.data.length !== 1 &&
+              <p className="text-sm text-amber-800">Se la scelta è ambigua, la sequenza si ferma prima di inviare.</p>}
           </div>
 
           {/* Step */}

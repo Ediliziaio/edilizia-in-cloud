@@ -78,6 +78,21 @@ export function useAvvioSicurezza(companyId: string, orderId: string, abilitato 
   });
 }
 
+/** Le decisioni di Avvio sicurezza di TUTTE le commesse dell'azienda in una sola lettura: serve all'elenco dei POS,
+ * che altrimenti farebbe una richiesta per riga. Stessa tabella e stessi campi di `useAvvioSicurezza`. */
+export function useAvviiSicurezzaAzienda(companyId: string, abilitato = true) {
+  return useQuery({
+    queryKey: [...chiavi, "psc-azienda", companyId],
+    enabled: abilitato && !!companyId,
+    queryFn: async () => {
+      const rows = await readAllPages((from, to) => supabase.from("sicurezza_avvio_commessa" as never)
+        .select("order_id,stato,motivazione,psc,versione,updated_at").eq("company_id", companyId).order("order_id").range(from, to)) as unknown as
+        (AvvioSicurezza & { order_id: string })[];
+      return Object.fromEntries(rows.map((r) => [r.order_id, r])) as Record<string, AvvioSicurezza>;
+    },
+  });
+}
+
 export function useRuoliSicurezza(companyId: string, orderId: string) {
   return useQuery({
     queryKey: [...chiavi, "ruoli", companyId, orderId],
@@ -96,7 +111,10 @@ export function useSalvaAvvioSicurezza(companyId: string, orderId: string) {
   return useMutation({
     mutationFn: ({ attesa, stato, motivazione, psc }: { attesa: string | null; stato: StatoAvvioPsc; motivazione: string; psc: RiferimentoPsc | null }) =>
       esegui<AvvioSicurezza>("sicurezza_salva_avvio_pos", { _company: companyId, _ordine: orderId, _atteso: attesa, _stato: stato, _motivazione: motivazione, _psc: psc }),
-    onSuccess: (d) => cache.setQueryData([...chiavi, "psc", companyId, orderId], d),
+    onSuccess: (d) => {
+      cache.setQueryData([...chiavi, "psc", companyId, orderId], d);
+      void cache.invalidateQueries({ queryKey: [...chiavi, "psc-azienda", companyId] });
+    },
     onError: () => void cache.invalidateQueries({ queryKey: [...chiavi, "psc", companyId, orderId] }),
   });
 }

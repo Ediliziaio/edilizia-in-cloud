@@ -128,7 +128,7 @@ export function sezioneGrafici(kit: KitPdf, dossier: DossierEconomico, mostraMar
           <Text style={{ fontSize: 6, color: C.gray500 }}>Barra grigia: preventivo. Arancione: consuntivo (rossa se lo supera).</Text>
           {mostraMargini && (
             <View style={[styles.financialRow, { marginTop: 5 }]}>
-              <Text style={styles.financialLabel}>Margine diretto</Text>
+              <Text style={styles.financialLabel}>Contratto meno costi e impegni</Text>
               <Text style={[styles.financialValue, { color: dossier.margineDiretto.importo >= 0 ? C.green : C.red }]}>{`${fmt(dossier.margineDiretto.importo)} (${kit.fmtPerc(dossier.margineDiretto.pct)})`}</Text>
             </View>
           )}

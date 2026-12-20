@@ -1,3 +1,4 @@
+import { VerificaPassaggi } from "./VerificaPassaggi";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Headphones, Phone, RefreshCw, Users } from "lucide-react";
@@ -14,7 +15,9 @@ import {
 import { useSoftphoneOptional } from "./SoftphoneProvider";
 import { DisponibilitaOperatore } from "./DisponibilitaOperatore";
 
-export function CentralinoInterni() {
+export function CentralinoInterni({
+  canVerify = false,
+}: { canVerify?: boolean } = {}) {
   const { companyId, team, mioId, errore, inAttesa, aggiorna } =
     useOperatorePresenza();
   const agents = useUnifiedAgents();
@@ -162,6 +165,23 @@ export function CentralinoInterni() {
             <p role="status" className="font-semibold">
               {state}
             </p>
+            {pool && settings?.system_tools?.transfer_number && !code && (
+              <>
+                {cfg.routing_ticket_owner && (
+                  <p className="text-xs">
+                    Il responsabile di un ticket verificato ha precedenza se
+                    libero nel reparto.
+                  </p>
+                )}
+                {cfg.routing_retry && (
+                  <p className="text-xs">
+                    Secondo tentativo con consenso ·{" "}
+                    {order.filter((c) => c.libero)[1]?.nome ??
+                      "nessuna alternativa libera"}
+                  </p>
+                )}
+              </>
+            )}
             {settings?.system_tools?.transfer_number && (
               <ol className="flex flex-wrap gap-2 pt-1">
                 {order.map((c, i) => (
@@ -195,6 +215,13 @@ export function CentralinoInterni() {
               ripubblica l’assistente.
             </p>
           </div>
+          {canVerify && companyId && agent && (
+            <VerificaPassaggi
+              key={companyId + ":" + agent.id}
+              company={companyId}
+              agent={agent.id}
+            />
+          )}
         </section>
         <section className="space-y-3 rounded-xl border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

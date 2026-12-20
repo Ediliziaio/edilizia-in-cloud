@@ -63,7 +63,9 @@ export async function runSolariaAction({ db, cfg, companyId, entityId, queue, co
     const old = check(await db.from('marketing_contact_notes').select('id,company_id,contact_id').eq('id', queue.id).maybeSingle(), 'Verifica nota fallita');
     if (old && (old.company_id !== companyId || old.contact_id !== c.id)) throw new Error('Identificatore nota già usato da un altro record');
     if (!old) {
-      const result = await db.from('marketing_contact_notes').upsert({ id: queue.id, company_id: companyId, contact_id: c.id, content, created_by: flow.created_by, automatica: true }, { onConflict: 'id', ignoreDuplicates: true });
+      // insert, non upsert con ignoreDuplicates: il database delle automazioni lo rifiuta.
+      // Se un altro giro l'ha già scritta, la chiave si oppone e il nuovo tentativo trova `old`.
+      const result = await db.from('marketing_contact_notes').insert({ id: queue.id, company_id: companyId, contact_id: c.id, content, created_by: flow.created_by, automatica: true });
       check(result, 'Nota non salvata');
     }
     return { success: true, output: { action: 'add_contact_note', note_id: queue.id, existing: !!old } };

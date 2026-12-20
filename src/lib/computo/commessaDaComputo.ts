@@ -16,6 +16,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import { esitoOffertaModulo } from "@/lib/moduli/esitoOffertaModulo";
 import { arrotondaDecimale, calcolaVoce, ePercentuale, numeroEditor, type BozzaComputo } from "./editorNativo";
+import { aliquotaVoce } from "./ivaComputo";
 
 export const MODULO_COMPUTO = "computo";
 
@@ -24,6 +25,8 @@ export type DatiCommessaComputo = {
   /** Le voci del documento: senza opzionali e senza capitoli spenti. */
   bozza: BozzaComputo;
   subtotal: number; vatAmount: number; total: number; aliquotaIva: number | null;
+  /** L'IVA divisa per aliquota, quando qualche voce ha la sua. */
+  righeIva?: { aliquota: number; imponibile: number; iva: number }[];
   rate: RataPerCommessa[];
   validityDays: number;
   /** Chi vede i costi: il costo stimato diventa il prezzo d'acquisto della riga. */
@@ -53,7 +56,7 @@ export function righeDaComputo(d: Pick<DatiCommessaComputo, "bozza" | "aliquotaI
       name: (nome || "Lavorazione").slice(0, 500), description: [resto.join("\n").trim(), notaPercento].filter(Boolean).join("\n") || null,
       quantity: percento ? (c.importo! < 0 ? -1 : 1) : (c.quantita ?? 0),
       unit_price: percento ? Math.abs(c.importo!) : (c.prezzo ?? 0),
-      unit_of_measure: percento ? "a corpo" : (v.unita || null), vat_rate: d.aliquotaIva,
+      unit_of_measure: percento ? "a corpo" : (v.unita || null), vat_rate: aliquotaVoce(v, d.aliquotaIva),
       discount_percent: 0, sort_order: k, is_optional: false, mostra_nel_pdf: true,
       codice_prezzario: v.tariffa.trim() || null, prezzo_acquisto: costo,
       // Il capitolo fa la fase della commessa, la voce la sua sottofase (crea_commessa_preventivo_atomic, 31/10/2026).
@@ -115,9 +118,10 @@ export function fasiDaRate(rate: DatiCommessaComputo["rate"]) {
  * arrotondate a due decimali perderebbero centesimi con sconti fissi/sicurezza.
  * Le voci e i costi restano separati; il PDF originale conserva il dettaglio.
  */
-export function prezzoConcordatoComputo(d: Pick<DatiCommessaComputo, "subtotal" | "vatAmount" | "total" | "aliquotaIva">) {
+export function prezzoConcordatoComputo(d: Pick<DatiCommessaComputo, "subtotal" | "vatAmount" | "total" | "aliquotaIva" | "righeIva">) {
   const netto = arrotondaDecimale(d.subtotal);
-  const aliquota = d.aliquotaIva ?? 0;
+  if ((d.righeIva?.length ?? 0) > 1) return prezzoConIvaMista(d, netto);
+  const aliquota = d.righeIva?.[0]?.aliquota ?? d.aliquotaIva ?? 0;
   const iva = arrotondaDecimale(netto * aliquota / 100);
   if (![d.subtotal, d.vatAmount, d.total, aliquota].every(Number.isFinite) || netto < 0 || aliquota < 0
       || Math.abs(iva - d.vatAmount) > 0.005 || Math.abs(netto + iva - d.total) > 0.005) {
@@ -130,6 +134,36 @@ export function prezzoConcordatoComputo(d: Pick<DatiCommessaComputo, "subtotal" 
     // le righe con il 100%, senza trasformare zero in un valore mancante.
     discount_percent: netto === 0 ? 100 : 0,
   };
+}
+
+/**
+ * Con più aliquote il prezzo resta sulle righe, ognuna con la sua IVA: è il database a sommarle per aliquota
+ * (do_recalculate_quote_totals), e `conguagliPerAliquota` le porta agli imponibili del documento.
+ */
+function prezzoConIvaMista(d: Pick<DatiCommessaComputo, "vatAmount" | "total" | "righeIva">, netto: number) {
+  const somma = (k: "imponibile" | "iva") => arrotondaDecimale((d.righeIva ?? []).reduce((s, r) => s + r[k], 0));
+  if (Math.abs(somma("imponibile") - netto) > 0.005 || Math.abs(somma("iva") - d.vatAmount) > 0.005 || Math.abs(netto + d.vatAmount - d.total) > 0.005) {
+    throw new Error("Gli importi del computo non sono riconciliati: verifica imponibile, IVA e totale prima di creare la commessa.");
+  }
+  return { prezzo_manuale: null as number | null, prezzo_manuale_iva_pct: null as number | null, discount_percent: 0 };
+}
+
+/**
+ * Le righe del preventivo hanno prezzi a due decimali e nessuno sconto: la differenza con l'imponibile di ogni
+ * aliquota (lo sconto del passo Economia, i centesimi) si scrive come riga a corpo, con la stessa IVA.
+ */
+export function conguagliPerAliquota(righe: ReturnType<typeof righeDaComputo>, righeIva: DatiCommessaComputo["righeIva"]): ReturnType<typeof righeDaComputo> {
+  if ((righeIva?.length ?? 0) < 2) return [];
+  return righeIva!.flatMap((r) => {
+    const righeSue = righe.filter((x) => x.vat_rate === r.aliquota);
+    const somma = righeSue.reduce((s, x) => s + arrotondaDecimale(arrotondaDecimale(x.quantity) * arrotondaDecimale(x.unit_price)), 0);
+    const differenza = arrotondaDecimale(r.imponibile - somma);
+    if (!differenza || !righeSue.length) return [];
+    return [{
+      ...righeSue[righeSue.length - 1], name: differenza < 0 ? "Sconto" : "Arrotondamento", description: `Sulle voci con IVA ${r.aliquota.toLocaleString("it-IT")}%`,
+      quantity: 1, unit_price: differenza, unit_of_measure: "a corpo", codice_prezzario: null as string | null, prezzo_acquisto: null as number | null,
+    }];
+  }).map((r, k) => ({ ...r, sort_order: righe.length + k }));
 }
 
 /**
@@ -151,7 +185,8 @@ export async function preparaCommessaDaComputo(d: DatiCommessaComputo): Promise<
     if ((count ?? 0) > 0) return esistente.id;
     throw new Error("Il preventivo già deciso non ha righe trasferibili. Verifica il documento originale prima di preparare la commessa.");
   }
-  const righe = righeDaComputo(d);
+  const voci = righeDaComputo(d);
+  const righe = [...voci, ...conguagliPerAliquota(voci, d.righeIva)];
   if (!righe.length) throw new Error("Aggiungi almeno una lavorazione.");
   const { quoteNumber, patch: datiModulo } = await preparaDatiModuleQuote({
     companyId: d.companyId, userId: d.userId, moduleKey: MODULO_COMPUTO, progettoId: d.draftId,

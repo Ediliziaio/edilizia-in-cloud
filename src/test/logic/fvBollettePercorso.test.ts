@@ -594,3 +594,12 @@ describe("Conferma consapevole e cambio fornitura", () => {
     expect(problemiConsumiFv(a, 5900, .28).join(" ")).toContain("Applica al simulatore");
   });
 });
+
+it("verifica fasce e totale annuo del facsimile Enel senza usare il bimestre",()=>{
+  const text="327 kWh Consumo annuo (dal 01/07/2024 al 31/08/2024) F1 F2 F3 1.074 kWh 800 kWh 913 kWh Totale consumo 2.787 kWh Somma dei consumi negli ultimi 12 mesi";
+  const leggi=(t:string)=>leggiBollettaDeterministica([{page:3,text:t}]);
+  expect(leggi(text).consumo_annuo_kwh).toBe(2787);
+  expect(leggi(text).pagine.consumo_annuo_kwh).toBe(3);
+  expect(leggi(text.replace("913","914")).consumo_annuo_kwh).toBeNull();
+  expect(leggi(text+" Consumo annuo: 327 kWh").consumo_annuo_kwh).toBeNull();
+});

@@ -32,6 +32,8 @@ export interface RigaDocumentoOperativo {
   iva?: number | null;
   importo?: number;
   gruppo?: string;
+  lavorazione?: string;
+  categoriaRendiconto?: string;
   data?: string;
   carico?: string;
   scarico?: string;

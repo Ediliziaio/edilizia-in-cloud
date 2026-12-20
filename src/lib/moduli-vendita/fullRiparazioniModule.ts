@@ -1,7 +1,7 @@
 import type { TetEditorialContent } from "./fullTettiFactory";
 const detail = "/module-art/tetti-riparazioni-cover.jpg";
 export const riparazioniContent: TetEditorialContent = {
-  title: "Capire il problema.\nDefinire l'intervento.", subtitle: "Verifiche, riparazioni e limiti della proposta: ogni passaggio spiegato prima di iniziare.",
+  title: "Riparazioni del tetto\nnelle zone interessate", subtitle: "Verifiche, riparazioni e limiti della proposta: ogni passaggio spiegato prima di iniziare.",
   eyebrow: "RIPARAZIONI E INFILTRAZIONI", cover: detail,
   journeyPhoto: "/module-art/tetti.jpg",
   closingPhoto: "/pdf-stock/tetti/squadra.jpg",
@@ -18,7 +18,7 @@ export const riparazioniContent: TetEditorialContent = {
   ],
   usp: [
     ["Diagnosi e opere distinguibili", "Le verifiche non vengono confuse con una riparazione già definita quando la causa non è accertata."],
-    ["Ambito riconoscibile", "Il cliente può ritrovare nel riepilogo la zona trattata, i materiali e le lavorazioni comprese."],
+    ["Zone interessate", "Il cliente può ritrovare nel riepilogo la zona trattata, i materiali e le lavorazioni comprese."],
     ["Approfondimenti condivisi", "Se emerge un problema diverso, si concordano nuove verifiche, soluzione, prezzo e tempi."],
   ],
   journey: [
@@ -50,7 +50,7 @@ export const riparazioniContent: TetEditorialContent = {
     ["Le fotografie mostrano il mio tetto?", "Solo le foto del rilievo identificate come tali. Le immagini illustrative del modello non dimostrano una diagnosi né un lavoro già eseguito."],
   ],
   blocks: {
-    comeFunziona: { title: "Dal segnale alla *zona da trattare*.", intro: "Una riparazione parte dalle verifiche. Il dettaglio illustrato è soltanto un esempio di raccordo: non identifica la causa del tuo caso.", photo: detail, items: [
+    comeFunziona: { title: "Dal segnale alla *zona da trattare*.", intro: "Il punto in cui compare una macchia può essere distante dalla zona interessata sul tetto. Distingui la ricerca della causa dalla riparazione e dal ripristino delle finiture interne.", photo: detail, items: [
       ["Segnalazione", "Posizione e circostanze del fenomeno aiutano a impostare il sopralluogo."],
       ["Verifica", "Si osservano le parti accessibili e si indicano le indagini ulteriori eventualmente necessarie."],
       ["Perimetro", "Zona, componenti e lavorazioni si definiscono sulla base degli esiti disponibili."],

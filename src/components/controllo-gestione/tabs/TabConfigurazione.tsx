@@ -266,3 +266,5 @@ function ClassificazioneRow({ voce, onPatch }: RowProps) {
     </TableRow>
   );
 }
+
+export default TabConfigurazione;

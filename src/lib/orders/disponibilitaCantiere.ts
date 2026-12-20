@@ -1,3 +1,4 @@
+import type { Indisponibilita } from "./assenzeCantiere";
 import type { PianoPrevisto } from "./previsionaleSalvato";
 
 export interface ImpegnoCantiere {
@@ -12,6 +13,8 @@ export interface DisponibilitaCantiere {
   oreGiornaliere: Record<string, number>;
   impegni: ImpegnoCantiere[];
   assegnazioniVerificate: boolean;
+  assenze?: Indisponibilita[];
+  assenzeVerificate?: boolean;
 }
 
 /** Nel singolo cantiere la fase include le quote delle voci per persona e giorno. */
@@ -47,14 +50,17 @@ export function riepilogoDisponibilita(archivio: DisponibilitaCantiere, persone:
     gruppo.push(i);
     impegni.set(k, gruppo);
   }
+  const assenze = new Map(archivio.assenze?.map(a => [a.persona + "/" + a.giorno, a.ore]));
   return persone.map((persona) => {
     const capienza = archivio.oreGiornaliere[persona] ?? 8;
     const date = giorni.map((giorno) => {
       const cantieri = impegni.get(`${persona}/${giorno}`) ?? [];
-      const occupate = cantieri.reduce((totale, i) => totale + (i.ore ?? 0), 0);
-      const daVerificare = cantieri.some((i) => i.ore === null);
+      const assenza = assenze.get(persona + "/" + giorno);
+      const oreAssenza = Math.min(capienza, assenza ?? 0);
+      const occupate = oreAssenza + cantieri.reduce((totale, i) => totale + (i.ore ?? 0), 0);
+      const daVerificare = assenza === null || archivio.assenzeVerificate === false || cantieri.some((i) => i.ore === null);
       const residuo = Math.round(Math.max(0, capienza - occupate) * 1e6) / 1e6;
-      return { giorno, cantieri, occupate, residuo, daVerificare, eccedenza: Math.round(Math.max(0, occupate + oreRichieste - capienza) * 1e6) / 1e6 };
+      return { giorno, cantieri, assenza, occupate, residuo, daVerificare, eccedenza: Math.round(Math.max(0, occupate + oreRichieste - capienza) * 1e6) / 1e6 };
     });
     return { persona, capienza, date };
   });

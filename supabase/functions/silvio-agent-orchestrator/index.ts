@@ -420,7 +420,7 @@ async function withTimeout<T>(
   timeoutMs: number,
   label: string,
 ): Promise<T> {
-  let timeoutId: number | undefined;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(
       () => reject(new Error(`${label} timeout dopo ${timeoutMs}ms`)),
@@ -445,6 +445,7 @@ async function loadAgentMemory(
     .eq("agent_key", agentKey)
     .eq("enabled", true)
     .eq("memory_status", "active")
+    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
     .order("hits_count", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(8);
@@ -563,7 +564,7 @@ async function executeAgentTools(
       } else if (tool.tool_key === "search_knowledge") {
         output = await executeKnowledgeSearch(agent, objective, tool);
       } else if (tool.tool_kind === "rpc" && tool.rpc_name) {
-        const { data, error } = await withTimeout(
+        const { data, error } = await withTimeout<{data:unknown;error:unknown}>(
           supabase.rpc(tool.rpc_name, tool.default_args ?? {}),
           tool.timeout_ms,
           `Tool ${tool.tool_key}`,

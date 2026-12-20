@@ -1,4 +1,3 @@
-import { useRigaProgressiva } from "@/hooks/useCompletamentoProgressivo";
 /**
  * Tabella a capitoli per il computo Tetti — stessa impostazione del Computo
  * metrico (`ComputoCapitoli.tsx`: indice capitoli a sinistra, ricerca, filtri,
@@ -32,6 +31,7 @@ import type { TetComputoVoce } from "@/types/tetti";
 import AddVocePicker from "./AddVocePicker";
 import { pickedToComputoVoce, type PickedVoce } from "./types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useDatoRichiestoInTabella } from "@/hooks/useCompletamentoProgressivo";
 
 /** Classe colore del badge margine per fascia % (rosso < 15, ambra < 30, verde). */
 function margineTone(pct: number): string {
@@ -171,11 +171,15 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
     }),
   })).filter((c) => !selezionato || c.nome === selezionato).filter((c) => (!filtro && stato === "tutte") || c.righeVisibili.length);
 
-  const scegliCapitolo = (n: string | null) => { setAperta(null); setCapitoloScelto(n); setRicerca(""); setStato("tutte"); if (n) setChiusi((prev) => { const next = new Set(prev); next.delete(n); return next; }); };
-  const campoRichiesto = useRigaProgressiva(value, (voce, dettagli) => {
-    scegliCapitolo(voce.capitolo_nome?.trim() || DEFAULT_CAPITOLO);
-    if (dettagli) setAperta(voce.id);
+  // «Completa il dato»: apre il capitolo della voce (e i dettagli, per materiale e costo) senza filtri davanti.
+  useDatoRichiestoInTabella(value, (voceId, dettagli) => {
+    const cap = value.find((v) => v.id === voceId)?.capitolo_nome?.trim() || DEFAULT_CAPITOLO;
+    setRicerca(""); setStato("tutte"); setCapitoloScelto(null);
+    setChiusi((prev) => { if (!prev.has(cap)) return prev; const next = new Set(prev); next.delete(cap); return next; });
+    if (dettagli) setAperta(voceId);
   });
+
+  const scegliCapitolo = (n: string | null) => { setAperta(null); setCapitoloScelto(n); setRicerca(""); setStato("tutte"); if (n) setChiusi((prev) => { const next = new Set(prev); next.delete(n); return next; }); };
 
   const updateVoce = (id: string, patch: Partial<TetComputoVoce>) => {
     onChange(value.map((v) => {
@@ -293,7 +297,7 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
 
           {!!capitoli.length && (
             <div aria-label={t("Elenco dei capitoli")} className="rounded-lg border bg-white lg:overflow-x-auto">
-              <table className="w-full table-fixed border-collapse text-xs max-lg:block lg:min-w-[650px]">
+              <table className="w-full table-fixed border-collapse text-xs max-lg:block lg:min-w-[860px]">
                 <colgroup className="max-lg:hidden"><col /><col className="w-[76px]" /><col className="w-[76px]" /><col className="w-[96px]" /><col className="w-[130px]" /><col className="w-[176px]" /></colgroup>
                 <thead className="bg-slate-50 text-[11px] font-medium text-slate-500 max-lg:hidden">
                   <tr><th scope="col" className="px-3 py-2 text-left font-medium">{t("Lavorazione")}</th><th scope="col" className="px-2 py-2 text-left font-medium">U.M.</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Quantità")}</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Prezzo unit. €")}</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Importo €")}</th><th scope="col"><span className="sr-only">{t("Azioni della voce")}</span></th></tr>
@@ -306,7 +310,7 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
                       <tr className="bg-slate-50/90 max-lg:block">
                         <th colSpan={6} scope="rowgroup" className="px-2 py-1 font-normal max-lg:block">
                           <div className="flex min-h-7 items-center gap-1.5">
-                            <button type="button" className="flex h-7 w-6 shrink-0 items-center justify-center rounded hover:bg-slate-200" aria-label={apertoCapitolo ? t("Comprimi capitolo") : t("Espandi capitolo")} aria-expanded={apertoCapitolo} onClick={() => { if (contieneAperta) setAperta(null); setChiusi((prev) => { const next = new Set(prev); if (apertoCapitolo) next.add(c.nome); else next.delete(c.nome); return next; }); }}>
+                            <button type="button" className="flex h-7 w-6 shrink-0 items-center justify-center rounded hover:bg-slate-200" aria-expanded={apertoCapitolo} aria-label={apertoCapitolo ? t("Comprimi capitolo") : t("Espandi capitolo")} onClick={() => { if (contieneAperta) setAperta(null); setChiusi((prev) => { const next = new Set(prev); if (apertoCapitolo) next.add(c.nome); else next.delete(c.nome); return next; }); }}>
                               {apertoCapitolo ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                             </button>
                             <span className="text-[10px] tabular-nums text-slate-400">{String(c.numero).padStart(2, "0")}</span>
@@ -338,14 +342,14 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
                             const segni = [voce.opzionale && t("Opzionale · fuori dal totale"), voce.oneri_sicurezza && t("Oneri sicurezza")].filter(Boolean) as string[];
                             return (
                               <Fragment key={voce.id}>
-                                <tr className="group border-t border-slate-100 max-lg:grid max-lg:grid-cols-3 max-lg:items-end max-lg:gap-2 max-lg:p-3 hover:bg-slate-50/60">
+                                <tr id={`progress-row-${voce.id}`} className="group border-t border-slate-100 max-lg:grid max-lg:grid-cols-3 max-lg:items-end max-lg:gap-2 max-lg:p-3 hover:bg-slate-50/60">
                                   <td className="align-middle max-lg:col-span-full lg:py-1 lg:pl-3 lg:pr-1">
                                     <div className="flex min-w-0 items-start gap-2">
                                       <MiniaturaProdotto src={voce.immagine_url} className="mt-0.5 h-6 w-6 shrink-0" />
                                       <span className="w-5 shrink-0 pt-1 text-right text-[10px] tabular-nums text-slate-400">{indice + 1}</span>
                                       <div className="min-w-0 flex-1">
                                         <Textarea ref={voceDaCompilare === voce.id ? descrizioneNuova : undefined} rows={1} maxLength={30000}
-                                          title={voce.descrizione || undefined} placeholder={t("Scrivi la lavorazione")}
+                                          aria-label={t("Descrizione lavorazione")} title={voce.descrizione || undefined} placeholder={t("Scrivi la lavorazione")}
                                           className={`${CAMPO_VOCE} min-h-0 resize-none overflow-hidden py-2 leading-5 focus:h-16 focus:overflow-auto lg:py-0.5`}
                                           value={voce.descrizione} onChange={(e) => updateVoce(voce.id, { descrizione: e.target.value })} />
                                         {(descAperta.has(voce.id) || !!voce.descrizione_estesa?.trim()) && (
@@ -421,8 +425,8 @@ export default function ComputoCapitoliTetti({ value, onChange, emptyCapitoli, o
                                       <SelectContent>{UM_OPTIONS.map((u) => <SelectItem key={u} value={u} className="text-xs">{u === "corpo" || u === "a corpo" ? t(u) : u}</SelectItem>)}</SelectContent>
                                     </Select>
                                   </td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale inputRef={campoRichiesto(voce, "quantita")} aria-label={t("Quantità {descrizione}", { descrizione: voce.descrizione })} className={`${CAMPO_VOCE} text-right`} placeholder="—" valore={voce.quantita} onValore={(v) => updateVoce(voce.id, { quantita: v })} /></td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale inputRef={campoRichiesto(voce, "vendita")} aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione })} data-prezzo-voce className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} valore={voce.prezzo_unitario ?? null} onValore={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale className={`${CAMPO_VOCE} text-right`} placeholder="—" data-progress-input="quantita" aria-label={t("Quantità {descrizione}", { descrizione: voce.descrizione ?? "" })} valore={voce.quantita} onValore={(v) => updateVoce(voce.id, { quantita: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale data-prezzo-voce data-progress-input="vendita" aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione ?? "" })} className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} valore={voce.prezzo_unitario ?? null} onValore={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
                                   <td className="text-right align-middle tabular-nums lg:px-2 lg:py-1">
                                     <div className="flex flex-col items-end gap-0.5">
                                       {conCosti && showMargine && margine.hasCosto && (

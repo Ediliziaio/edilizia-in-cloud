@@ -4,7 +4,7 @@ import { alberoComputo, numeroVoce, tariffaVoce, type NodoComputo, type VoceComp
 import { formatEuro } from "./computoStrutturato";
 import { coloriCopertina, creaTema } from "@/components/preventivi/pdf/temaDocumento";
 import { AVVERTENZA_DETRAZIONE } from "./detrazioneComputo";
-import { calcolaIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, righeIvaDocumento } from "./ivaComputo";
 import { calcolaSconto, oneriSicurezza } from "./scontoComputo";
 import { testoPianoPagamenti } from "./pianoPagamentiPdf";
 import { disegnaCronoprogramma } from "./stampaCronoprogramma";
@@ -197,22 +197,31 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     ] as [string, string][]).filter(([, v]) => v.trim());
     const fondoPianta = campi.length ? H - 70 - Math.ceil(campi.length / 3) * 46 - 28 : H - 57;
     const occhiello = (i.soloRiepilogo ? "Piano dei lavori · sintesi per capitoli" : i.senzaPrezzi ? "Computo metrico · lavorazioni e quantità" : veste?.sopratitolo?.trim() || "Preventivo · computo metrico estimativo").toUpperCase();
-    font(9, true, c.evidenza); for (const [n, r] of wrap(occhiello, cw).entries()) { doc.text(r, cm, yc + n * 13); }
-    doc.setFillColor(c.evidenza); doc.rect(cm, yc + 9, 54, 2.5, "F"); yc += 46;
+    // Spostamento nel margine disponibile, senza invadere immagine e riferimenti.
+    const inset = (veste?.titoloX ?? 0) * cw * .0025;
+    const tx = cm + inset, tw = cw - inset;
+    const dy = ((veste?.titoloY ?? 50)-50)/50;
+    yc += dy * (fotoH ? (dy < 0 ? 20 : 32) : 72);
+    font(9,true,c.evidenza);
+    const righeOcchiello = wrap(occhiello, tw);
+    const passoOcchiello = Math.max(13, doc.getFontSize()*1.25);
+    for(const [n,r] of righeOcchiello.entries())doc.text(r,tx,yc+n*passoOcchiello);
+    yc+=Math.max(0,righeOcchiello.length-1)*passoOcchiello;
+    doc.setFillColor(c.evidenza);doc.rect(tx,yc+9,54,2.5,"F");yc+=46;
     let sizeTitolo = veste?.dimensioneTitolo ?? 34;
     fontCopertina(sizeTitolo, c.testo);
-    let righeTitolo = wrap(i.titolo || "Preventivo", cw - 10);
+    let righeTitolo = wrap(i.titolo || "Preventivo", tw - 10);
     const limiteTitolo = piantaInCopertina
       ? fondoPianta - 162 - (i.oggetto?.trim() ? (fotoH ? 55 : 72) : 0)
-      : H - 70 - 2 * 46 - 24 - (i.oggetto?.trim() ? 44 : 0);
+      : fondoPianta - (i.oggetto?.trim() ? (fotoH ? 73 : 105) : 0);
     while (sizeTitolo > 18 && yc + (righeTitolo.length - 1) * sizeTitolo * 1.15 > limiteTitolo) {
-      sizeTitolo--; fontCopertina(sizeTitolo, c.testo); righeTitolo = wrap(i.titolo || "Preventivo", cw - 10);
+      sizeTitolo--; fontCopertina(sizeTitolo, c.testo); righeTitolo = wrap(i.titolo || "Preventivo", tw - 10);
     }
     for (const r of righeTitolo) {
       if (yc > limiteTitolo) break; // Il titolo completo è riportato nei dati del lavoro.
-      doc.text(r, cm, yc); yc += sizeTitolo * 1.15;
+      doc.text(r, tx, yc); yc += sizeTitolo * 1.15;
     }
-    if (i.oggetto?.trim()) { yc += 4; font(12, false, tenue); for (const r of wrap(i.oggetto.trim(), cw - 40).slice(0, fotoH ? 2 : piantaInCopertina ? 3 : 4)) { doc.text(r, cm, yc); yc += 16; } }
+    if (i.oggetto?.trim()) { yc += 4; font(12, false, tenue); for (const r of wrap(i.oggetto.trim(), tw - 40).slice(0, fotoH ? 2 : piantaInCopertina ? 3 : 4)) { doc.text(r, tx, yc); yc += 16; } }
     if (piantaInCopertina) {
       const yPianta = yc + 12;
       disegnaPlanimetriaComputo(doc, piantaInCopertina, cm, yPianta, cw, Math.min(fotoH ? 218 : 272, fondoPianta - yPianta));
@@ -306,7 +315,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     fonti.forEach((fonte, index) => paragraph(`[${index + 1}] ${fonte}`, 8, t.grigio)); y += 8;
   }
   if (i.parziale) { paragraph(i.parziale, 9, "#945A16"); y += 12; }
-  const capitoliPagina: { page: number; y: number; nodo: NodoComputo }[] = [];
+  const capitoliPagina: { page: number; y: number; h:number; nodo: NodoComputo }[] = [];
   if (voci.length >= 4 && i.sezioni?.indice !== false) {
     ensure(65); y += 6; paragraph("Il piano dei lavori", 16, t.inchiostro, true); y += 8;
     for (const [index, n] of nodi.entries()) {
@@ -314,16 +323,16 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
       font(9); const lines = wrap(cap.nome, width - 100); ensure(lines.length * 12 + 10);
       font(8, true, t.inchiostroMarca); doc.text(cap.numero, m, y);
       lines.forEach((l, k) => { font(9); doc.text(l, m + 28, y + k * 12); });
-      capitoliPagina.push({ page: doc.getNumberOfPages(), y, nodo: n });
+      capitoliPagina.push({ page: doc.getNumberOfPages(), y, h:lines.length*12+3, nodo: n });
       y += lines.length * 12 + 5;
     }
-    y += 7; paragraph(`${voci.length} lavorazioni · ${nodi.length} capitoli. ${i.soloRiepilogo ? "Il documento presenta il riepilogo per capitoli, senza il dettaglio delle singole lavorazioni." : i.senzaPrezzi ? "Il dettaglio delle quantità segue nelle pagine successive." : "Il dettaglio delle quantità e il riepilogo seguono nelle pagine successive."}`, 8, t.grigio);
+    y += 7; paragraph(`${voci.length} lavorazioni · ${nodi.length} capitoli. ${i.soloRiepilogo ? "Il documento presenta il riepilogo per capitoli, senza il dettaglio delle singole lavorazioni." : "Seleziona un capitolo per aprire il dettaglio."}`, 8, t.grigio);
   }
   // Le lavorazioni partono sotto, se c'è posto: una pagina 2 con mezzo foglio bianco sembrava un documento interrotto.
   if (voci.length && !i.soloRiepilogo) { if (y > H * 0.6) continuation(); else y += 20; }
   else if (voci.length) continuation();
 
-  const pagineCapitoli = new Map<NodoComputo, number>();
+  const pagineCapitoli = new Map<NodoComputo, {page:number;top:number}>();
   let voceInCorso: VoceComputo | null = null;
   const metaVoce = (v: VoceComputo) => [i.mostraCodici === false ? "" : tariffaVoce(v), v.a_corpo && "A corpo", v.is_sicurezza && "Sicurezza", v.is_detrazione && "Detrazione", i.mostraFonti !== false && v.fonte_prezzo && `Fonte [${fonti.indexOf(v.fonte_prezzo.trim()) + 1}]`].filter(Boolean).join(" / ");
   const misuraSemplice = (v: VoceComputo) => {
@@ -368,6 +377,8 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
   const righeCella = (testo: string, w: number, size: number, bold = false, grigio = false): TestoCella[] => {
     font(size, bold); return wrap(testo, w - 14).map(testo => ({ testo, size, bold, grigio }));
   };
+  const compatta = (v:VoceComputo) => veste?.righeCompatte === true && !i.senzaPrezzi
+    && !v.is_detrazione && !v.note_misure && (v.misure.length === 0 || misuraSemplice(v));
   const celleVoce = (v: VoceComputo): TestoCella[][] => {
     const descrizione = [
       ...righeCella(v.descrizione_estesa || v.descrizione_breve, colonne[1].w, 8),
@@ -376,11 +387,11 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     ];
     return [
       righeCella(numeroVoce(v), colonne[0].w, 7.5, true), descrizione,
-      [], [], ...(mostraUnitari ? [[]] : []), ...(mostraImporti ? [[]] : []),
+      ...(compatta(v) ? celleSomma(v).slice(2) : [[], [], ...(mostraUnitari ? [[]] : []), ...(mostraImporti ? [[]] : [])]),
     ];
   };
   const passoVoce = 8 * scalaTesto * 1.4;
-  // Una sola griglia: descrizione e misure precedono sempre il riepilogo economico della voce.
+  // Le misure articolate hanno una riga di riepilogo separata.
   const disegnaCelle = (celle: TestoCella[][], passo: number, padding: number, riserva = 0, fondo?: string, alPrimoFrammento?: () => void) => {
     const lunghezza = Math.max(1, ...celle.map(r => r.length));
     let offset = 0;
@@ -407,7 +418,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     const celle = celleVoce(v), lunghezza = Math.max(...celle.map(r => r.length));
     const altezza = lunghezza * passoVoce + 12;
     if (!sottoTitolo && altezza < bottom - m - 110 && y + altezza > bottom) continuation();
-    disegnaCelle(celle, passoVoce, 6, 27, alterna ? "#F8FAFC" : undefined, () => segnaVoceComputoPdf(doc, v.id, y));
+    disegnaCelle(celle, passoVoce, 6, compatta(v) ? 0 : 27, alterna ? "#F8FAFC" : undefined, () => segnaVoceComputoPdf(doc, v.id, y));
   };
   const fattori = ["parti_uguali", "lunghezza", "larghezza", "altezza_peso"] as const;
   const nomiFattori = ["Parti", "Lung.", "Larg.", "H/Peso"];
@@ -443,7 +454,8 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     disegnaCelle(celle, 7.5 * scalaTesto * 1.4, 6, 0, "#F1F4F7");
   };
   const altezzaVoce = (v: VoceComputo) => {
-    let h = Math.max(...celleVoce(v).map(c => c.length)) * passoVoce + 12 + Math.max(...celleSomma(v).map(c => c.length)) * 7.5 * scalaTesto * 1.4 + 12;
+    let h = Math.max(...celleVoce(v).map(c => c.length)) * passoVoce + 12;
+    if (!compatta(v)) h += Math.max(...celleSomma(v).map(c => c.length)) * 7.5 * scalaTesto * 1.4 + 12;
     if (v.misure.length && i.dettaglioMisure !== false && !misuraSemplice(v)) {
       for (const misura of v.misure) h += righeMisura(misura).length * passoMisura + 4;
     }
@@ -470,7 +482,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
       y += 5; paragraph("MISURE DI RIFERIMENTO DEL DOCUMENTO ORIGINALE", 6.5, t.grigio, true);
       paragraph(v.note_misure, 7.2, t.grigio, false, width - numeroW - 14, m + numeroW + 7); y += 5;
     }
-    sommaMisure(v);
+    if (!compatta(v)) sommaMisure(v);
     doc.setDrawColor(t.filetto); doc.setLineWidth(.6); doc.line(m, y, right, y);
     voceInCorso = null;
   };
@@ -492,12 +504,15 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     if (n.livello === 0) {
       const cap = numeroCapitolo(n.nome, index + 1);
       capitoloCorrente = cap.nome.trim();
+      pagineCapitoli.set(n, {page:doc.getNumberOfPages(),top:Math.max(0,y-24)});
       section(cap.numero, cap.nome);
-      pagineCapitoli.set(n, doc.getNumberOfPages());
     } else if (n.nome.trim().toLowerCase() !== capitoloCorrente.toLowerCase()) { ensure(55); paragraph(n.nome, 12, t.inchiostroMarca, true); y += 10; }
     if (n.voci.length) { ensure(55); intestazioneTabella(); ripetiIntestazioneTabella = intestazioneTabella; }
     if (n.livello === 0) notaPrecedente = "";
-    n.voci.forEach((v, k) => voce(v, k === 0, k % 2 === 1)); n.figli.forEach(child => visit(child, index));
+    n.voci.forEach((v, k) => {
+      if(k>0 && k===n.voci.length-1 && !n.figli.length && !n.livello && mostraImporti && altezzaVoce(v)<230)ensure(altezzaVoce(v)+35);
+      voce(v, k === 0, k % 2 === 1);
+    }); n.figli.forEach(child => visit(child, index));
     ripetiIntestazioneTabella = null;
     if (mostraImporti && n.livello === 0 && i.accorpaPerLavorazione) {
       // Di cui per piano: quanto pesa ogni piano nel capitolo (la sopraelevazione si legge piano per piano).
@@ -514,8 +529,11 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
       }
     }
     if (mostraImporti && n.livello === 0) {
-      y += 10; ensure(24); font(8, true, t.inchiostroMarca); doc.text("SUBTOTALE CAPITOLO", m, y);
-      doc.text(money(nodoConImporti(n) ? n.importo : null), right, y, { align: "right" }); y += 20;
+      ensure(23);
+      doc.setFillColor("#F1F4F7"); doc.rect(m,y,width,23,"F");
+      doc.setFillColor(t.inchiostroMarca); doc.rect(m,y,2,23,"F");
+      y+=15; font(8,true,t.inchiostroMarca); doc.text("SUBTOTALE CAPITOLO",m+7,y);
+      doc.text(money(nodoConImporti(n) ? n.importo : null), right-7, y, { align: "right" }); y += 26;
     }
   };
   if (!i.soloRiepilogo) nodi.forEach((n, k) => { if (n.numeroVoci) visit(n, k); });
@@ -528,7 +546,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     section(i.soloRiepilogo ? "01" : String(ultimo + 1).padStart(2, "0"), mostraImporti ? "Riepilogo economico" : "Riepilogo delle lavorazioni", i.soloRiepilogo ? "Sintesi per capitoli - dettaglio delle singole voci non incluso" : "Importi raggruppati per capitolo di lavorazione");
     for (const n of nodi) {
       font(9); const labels = wrap(n.nome, width - 140); ensure(labels.length * 12 + 20);
-      if (i.soloRiepilogo) pagineCapitoli.set(n, doc.getNumberOfPages());
+      if (i.soloRiepilogo) pagineCapitoli.set(n, {page:doc.getNumberOfPages(),top:Math.max(0,y-24)});
       labels.forEach((l, k) => { font(9); doc.text(l, m, y + k * 12); });
       font(9, true); doc.text(mostraImporti ? money(nodoConImporti(n) ? n.importo : null) : `${n.numeroVoci} voci`, right, y, { align: "right" });
       y += labels.length * 12 + 4;
@@ -543,7 +561,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     const sconto = calcolaSconto(totale, i.sconto, oneriSicurezza(voci));
     const fiscale = calcolaIvaComputo(haImporti ? totale - sconto.importo : null, i);
     const noto = fiscale.totale != null;
-    ensure((noto ? 110 : 75) + (sconto.importo > 0 ? 38 : 0));
+    ensure((noto ? 91 + 19 * Math.max(1, fiscale.righeIva.length) : 75) + (sconto.importo > 0 ? 38 : 0));
     const xTotali = right - Math.min(width, 300);
     if (sconto.importo > 0 && haImporti) {
       font(9); doc.text("Totale dei lavori", xTotali, y); doc.text(money(totale), right, y, { align: "right" }); y += 18;
@@ -552,8 +570,8 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     }
     if (noto) {
       font(9); doc.text("Imponibile", xTotali, y); doc.text(money(fiscale.imponibile), right, y, { align: "right" }); y += 18;
-      const etichettaIva = fiscale.modalita === "non-applicabile" ? "IVA non applicabile" : `IVA ${num(fiscale.aliquota)}%`;
-      doc.text(etichettaIva, xTotali, y); doc.text(money(fiscale.iva), right, y, { align: "right" }); y += 19;
+      const righeIva: [string, number | null][] = fiscale.modalita === "non-applicabile" ? [["IVA non applicabile", fiscale.iva]] : righeIvaDocumento(fiscale, n => num(n));
+      for (const [etichetta, importo] of righeIva) { doc.text(etichetta, xTotali, y); doc.text(money(importo), right, y, { align: "right" }); y += 19; }
     }
     ensure(46); y += 3; doc.setFillColor("#F1F4F7"); doc.rect(xTotali - 8, y - 5, right - xTotali + 8, 31, "F");
     const etichettaTotale = noto ? (fiscale.modalita === "non-applicabile" ? "TOTALE PREVENTIVO" : "TOTALE IVA INCLUSA") : "TOTALE IMPONIBILE";
@@ -697,7 +715,13 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
   }
   const endPage = doc.getNumberOfPages();
   for (const ref of capitoliPagina) {
-    doc.setPage(ref.page); font(9, false, t.grigio); doc.text(`pag. ${pagineCapitoli.get(ref.nodo) ?? "-"}`, right, ref.y, { align: "right" });
+    const target = pagineCapitoli.get(ref.nodo);
+    if(!target) continue;
+    doc.setPage(ref.page);
+    font(9, true, t.inchiostroMarca);
+    doc.text(`pag. ${target.page}`,right,ref.y,{align:"right"});
+    const link = {pageNumber:target.page,top:target.top};
+    doc.link(m,ref.y-10,width,ref.h,link);
   }
   for (let p = 1; !i.senzaPiede && p <= endPage; p++) {
     if (p === 1 && coperta) continue;

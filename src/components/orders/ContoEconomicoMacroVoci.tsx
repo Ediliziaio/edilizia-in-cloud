@@ -110,8 +110,9 @@ export interface MezziStimati {
   vehiclesWithoutCost: number;
 }
 
-export function ContoEconomicoMacroVoci({ conto, mostraMargini, mezziStimati = null, dettagli }: {
+export function ContoEconomicoMacroVoci({ baseSal, conto, mostraMargini, mezziStimati = null, dettagli }: {
   conto: ContoEconomico;
+  baseSal?: number | null;
   mostraMargini: boolean;
   /** Mostrata sotto «Noleggi e mezzi»: non entra nel consuntivo, che è quello della vista del margine. */
   mezziStimati?: MezziStimati | null;
@@ -151,7 +152,7 @@ export function ContoEconomicoMacroVoci({ conto, mostraMargini, mezziStimati = n
       </div>
       {!conto.haPreventivo && (
         <p className="mt-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
-          {t("Nessun costo previsto: le lavorazioni non hanno un costo preventivato (voci del preventivo, assegnazioni o costi delle righe). Il consuntivo resta completo.")}
+          {t("Budget assente o incompleto. Verifica costi, assegnazioni e voci delle lavorazioni.")}
         </p>
       )}
       <div className="mt-2 overflow-x-auto">
@@ -168,8 +169,8 @@ export function ContoEconomicoMacroVoci({ conto, mostraMargini, mezziStimati = n
             </tr>
           </thead>
           <tbody>
-            <Totale label={t("Ricavi")} nota={avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e varianti approvate")}
-              prev={conto.ricavi} prevPct={100} cons={conto.ricavoMaturato} consPct={100} forte />
+            <Totale label={t("Ricavi")} nota={baseSal !== undefined ? t("Ultimo SAL confermato") : avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e varianti approvate")}
+              prev={conto.ricavi} prevPct={100} cons={baseSal === null ? null : conto.ricavoMaturato} consPct={baseSal === null ? null : 100} forte />
             {diretti.map((r) => <Riga key={r.key} r={r} nota={r.key === "noleggi" ? notaMezzi : undefined} dettaglio={dettagli?.[r.key]} />)}
             {commerciali.length > 0 && commerciali.map((r) => <Riga key={r.key} r={r} dettaglio={dettagli?.[r.key]} />)}
             <Totale label={t("Totale costi della commessa")} prev={conto.haPreventivo ? conto.costiPreventivo : null} prevPct={conto.haPreventivo ? pctSu(conto.costiPreventivo, conto.ricavi) : null}
@@ -187,7 +188,7 @@ export function ContoEconomicoMacroVoci({ conto, mostraMargini, mezziStimati = n
               <Totale label={t("Costi di struttura (quota)")} nota={t("Costi generali e ufficio divisi sui cantieri attivi, per i mesi della commessa")}
                 prev={conto.struttura.preventivo} prevPct={pctSu(conto.struttura.preventivo, conto.ricavi)}
                 cons={conto.struttura.consuntivo} consPct={pctSu(conto.struttura.consuntivo, conto.ricavoMaturato)} />
-              <Totale label={t("Margine netto")} tono="margine" forte
+              <Totale label={t("Margine dopo struttura (stima)")} tono="margine" forte
                 prev={conto.margineNettoPreventivo} prevPct={pctSu(conto.margineNettoPreventivo, conto.ricavi)}
                 cons={conto.margineNettoMaturato} consPct={pctSu(conto.margineNettoMaturato, conto.ricavoMaturato)} />
             </>}
@@ -202,7 +203,7 @@ export function ContoEconomicoMacroVoci({ conto, mostraMargini, mezziStimati = n
       <p className="mt-1.5 text-[11px] text-muted-foreground">
         {t("Preventivo: costo previsto delle lavorazioni (voci del preventivo, assegnazioni, costi delle righe). Consuntivo: costi registrati, gli stessi del Controllo di Gestione. Incidenza sui ricavi totali (preventivo) e sul maturato (consuntivo). La struttura è una stima gestionale: non cambia il consuntivo contabile.")}
         {" "}
-        {t("Il margine diretto in cima alla pagina è calcolato sul contratto intero: qui, nella colonna Consuntivo, è sul lavoro fatto finora.")}
+        {t("Con ordini ancora aperti il dettaglio include gli impegni. Il margine su SAL in testata li esclude.")}
       </p>
     </section>
   );

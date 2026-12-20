@@ -72,3 +72,13 @@ describe('Struttura condizionale con stessa classificazione', () => {
    expect(chunks.map(x=>x.length)).toEqual([25,25,6]);expect(chunks.flat()).toHaveLength(56);
  });
 });
+
+it("mantiene nel mese di competenza una spesa terminata e non importa altre aziende", async () => {
+  m.tables.orders = [order("a", { work_start_date: "2024-01-01", work_end_date: "2024-02-29", percentuale_avanzamento: 100 })];
+  const costo = { id: "1", company_id: "company-a", annullato_il: null as string | null, order_id: null as string | null, cost_type: "fixed", recurrence: "monthly", amount: 500, documento_data: "2024-01-01", recurrence_end_date: "2024-01-31" };
+  m.tables.company_costs = [costo, { ...costo, id: "2", company_id: "company-b" }];
+  const { result } = open();
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data?.fixedCostsMonthly).toBe(0);
+  expect(result.current.data?.storico.perOrdine.get("a")?.totale).toBe(500);
+});

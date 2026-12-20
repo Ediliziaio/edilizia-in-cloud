@@ -33,7 +33,7 @@ export const NOMI_MOVIMENTO: Record<TipoMovimento, string> = {
 /** Caparra, acconti e saldo sono soldi incassati; la permuta paga il prezzo senza incasso. */
 export const isIncasso = (t: TipoMovimento) => t !== "permuta";
 
-export const TIPOLOGIE_SUGGERITE = ["Appartamento", "Attico", "Villetta", "Box", "Posto auto", "Cantina", "Negozio", "Ufficio", "Magazzino"];
+export const TIPOLOGIE_SUGGERITE = ["Appartamento", "Monolocale", "Bilocale", "Trilocale", "Quadrilocale", "Attico", "Villetta", "Box", "Garage", "Posto auto", "Posto moto", "Cantina", "Negozio", "Ufficio", "Magazzino"];
 
 export interface MovimentoUnita {
   id: string;
@@ -59,9 +59,11 @@ export interface UnitaGenerale {
   edificio: string | null;
   piano: string | null;
   tipologia: string | null;
+  superfici?: import("./superfici").Superfici | null;
   mq: number | null;
   millesimi: number | null;
   listino: number | null;
+  minimo?: number | null;
   trattato: number | null;
   rogito: number | null;
   provvigione: number | null;
@@ -85,7 +87,7 @@ export interface UnitaGenerale {
   costoDiretto: number | null;
   /** Ricavo delle varianti accettate dall'acquirente (varianti.ts); assente = nessuna. */
   variantiAccettate?: number;
-  /** Posizione scelta a mano dentro il suo tipo (unita_immobiliari.posizione); assente = per sigla. */
+  /** Posizione scelta a mano nella tabella (unita_immobiliari.posizione); assente = per sigla. */
   posizione?: number | null;
 }
 
@@ -364,6 +366,11 @@ export const confrontaUnita = (
   if (pa === null && pb !== null) return 1;
   return confrontaSigle(a.sigla, b.sigla);
 };
+
+/** La tabella rispetta la sequenza globale salvata, il tabellone mantiene i gruppi. */
+export function ordineTabella(a: UnitaGenerale, b: UnitaGenerale) {
+  return (a.posizione ?? Infinity) - (b.posizione ?? Infinity) || confrontaUnita(a, b);
+}
 
 export interface GruppoTipo { categoria: CategoriaUnita; nome: string; unita: UnitaGenerale[] }
 

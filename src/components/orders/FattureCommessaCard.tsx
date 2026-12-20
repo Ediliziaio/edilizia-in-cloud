@@ -1,3 +1,4 @@
+import { scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, FileText, Search, X } from 'lucide-react';
@@ -27,6 +28,7 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
   const [kind,setKind] = useState('tutti');
   const stats = riepilogoFattureCommessa(documents);
   const quoteIncerte = pianoIncerto || documents.some(f => f.quota_da_verificare);
+  const scarto = scartoDocumenti(stats);
   const deltaPiano = incassatoPiano == null || stats.incassato == null ? 0 : Math.round((incassatoPiano - stats.incassato) * 100) / 100;
   const arrotondamento = Math.abs(deltaPiano) === 0.01 && installments.length > 0 && installments.every(i => i.is_paid && i.documento_fiscale_id);
   const copies = documents.reduce((n,f)=>n+(f.copie_importate?.length ?? 0),0);
@@ -68,6 +70,11 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
         <div><dt>{t("Incassato sulle fatture")}</dt><dd>{stats.incassato == null ? t("Da verificare") : formatCurrency(stats.incassato)}</dd><small>{t("Già registrato sui documenti")}</small></div>
         <div><dt>{t("Da incassare sulle fatture")}</dt><dd data-due={stats.residuo != null && stats.residuo > 0}>{stats.residuo == null ? t("Da verificare") : formatCurrency(stats.residuo)}</dd><small>{t("Escluse bozze e annullate")}</small></div>
       </dl>}
+      {!soloNative && !quoteIncerte && !loading && !error && !!scarto && (
+        <p role="alert" className="mx-4 my-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          {t("Incassi registrati più residui e fatturato al netto delle note di credito differiscono di {importo}. Verifica storni, rimborsi e movimenti bancari.", {importo:formatCurrency(scarto)})}
+        </p>
+      )}
       <div className="income-documents-filters">
         {!soloNative && !pianoIncerto && <div className="income-document-tabs" role="group" aria-label={t("Filtra fatture per stato")}>{([
           ['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['bozze','Bozze'],['annullate','Annullate e stornate'],['tutti','Tutte'],

@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { confrontoSal, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
+import { useImpegniAcquisti } from "@/hooks/useImpegniAcquisti";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,10 +10,13 @@ import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructu
 import { calculateOrderStructureImpact } from "@/lib/controlloGestione/strutturaCommessa";
 import { fmtMesi, mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
-import { useCostiDirettiPerTipo } from "@/hooks/useCostiDirettiPerTipo";
+import { useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
+import { AffidabilitaConto } from "@/components/orders/AffidabilitaConto";
+import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
+import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
@@ -48,6 +53,7 @@ interface EconItem {
 }
 
 interface OrderEconomicsSummaryProps {
+  salConfermato?: number | null;
   orderId: string;
   totalAmount: number;
   vatRate: number;
@@ -58,6 +64,7 @@ interface OrderEconomicsSummaryProps {
    *  diverso da quello mostrato in "€ Riepilogo" e "Avanzamento incassi". I margini
    *  sopra restano netti (non vengono toccati). */
   cashCollected?: number;
+  cassaIncerta?: boolean;
   cashTotal?: number;
   /** true mentre la query order_items del genitore è in corso: evita di mostrare
    *  un "Margine 100% / Costi 0" fuorviante prima che i costi articoli arrivino. */
@@ -88,12 +95,14 @@ const CHART = {
 };
 
 export function OrderEconomicsSummary({
+  salConfermato = null,
   orderId,
   totalAmount,
   vatRate,
   items,
   collectedAmount,
   cashCollected,
+  cassaIncerta,
   cashTotal,
   itemsLoading = false,
   avanzamentoPct = null,
@@ -117,10 +126,14 @@ export function OrderEconomicsSummary({
   } = useOrderEconomicsBase(orderId, totalAmount, items);
   const previsto = useCostoPrevistoCommessa(orderId, true);
   const direttiPerTipo = useCostiDirettiPerTipo(orderId, true);
+  // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
+  const direttiPerVoce = useCostiDirettiPerVoce(orderId, true);
   const { data: daFatturare } = useMerceDaFatturare(orderId);
   const structure = useCompanyStructure();
+  const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
   const structureImpact = useMemo(
     () => calculateOrderStructureImpact({
+      storico,
       directMargin: actual.margin,
       revenue: actual.revenue,
       monthlyPerActiveOrder: structure.data?.monthlyPerActiveOrder ?? null,
@@ -132,7 +145,7 @@ export function OrderEconomicsSummary({
       statiChiusi: structure.data?.statiChiusi,
       today: structure.data?.today ?? "",
     }),
-    [actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
+    [storico, actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
   );
   // La manodopera interna arriva come aggregato: per aprire la riga serve la
   // ripartizione per fase, dalla stessa funzione che il documento già usa.
@@ -163,8 +176,10 @@ export function OrderEconomicsSummary({
         .sort((a, b) => a.position - b.position);
     },
   });
+  const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
   const conto = useMemo(() => contoEconomicoCommessa({
     ricavi: actual.revenue,
+    salConfermato,
     avanzamentoPct,
     consuntivo: {
       acquisti: actual.purchases,
@@ -176,25 +191,28 @@ export function OrderEconomicsSummary({
       errori: actual.errors,
       diretti: actual.directCosts,
       direttiPerTipo: direttiPerTipo.data ?? {},
+      direttiPerVoce: direttiPerVoce.data,
     },
-    previsto: previsto.isError ? null : previsto.previsto,
+    previsto: budgetIncompleto ? null : { ...previsto.previsto, provvigioni: actual.commissions },
     struttura: {
       mensile: structure.data?.monthlyPerActiveOrder ?? null,
       mesiPrevisti: workStartDate && workEndDate ? mesiApertura(workStartDate, workEndDate, workEndDate) : null,
+      quotaStorica: structureImpact.allocatedStructure,
       mesiMaturati: structureImpact.months,
     },
-  }), [actual, avanzamentoPct, employees, direttiPerTipo.data, previsto.isError, previsto.previsto, structure.data, structureImpact.months, workEndDate, workStartDate]);
+  }), [actual, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
   // Da dove arriva ogni macro-voce del consuntivo: la riga si apre e lo mostra.
   // Nessun numero nuovo — sono le stesse fonti che compongono il totale.
   const dettagliVoci = useMemo(() => {
-    const perTipo = direttiPerTipo.data ?? {};
+    // Le fatture e i costi diretti si contano per voce, come il conto: dal conto di costo.
+    const perVoce = direttiPerVoce.data ?? {};
     const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
     const vivi = (righe: Array<{ id: string; label: string; value: number; nota?: string }>) =>
       righe.filter((r) => Math.abs(r.value) >= 0.005);
     const materiali = vivi([
       { id: "acquisti", label: t("Acquisti e ordini ai fornitori"), value: n(actual.purchases) },
       { id: "magazzino", label: t("Scarichi di magazzino"), value: n(actual.warehouseMaterials) },
-      { id: "fatture-materiali", label: t("Fatture materiali"), value: n(perTipo.materiali) },
+      { id: "fatture-materiali", label: t("Fatture e costi di materiali"), value: n(perVoce.materiali) },
     ]);
     // La manodopera interna si apre per fase: la somma delle fasi non copre
     // sempre il totale (ore non ancora assegnate a una fase), e il residuo
@@ -202,33 +220,54 @@ export function OrderEconomicsSummary({
     const totaleManodopera = n(conto.righe.find((r) => r.key === "manodopera")?.consuntivo);
     const fasi = (manodoperaPerFase.data ?? []).filter((f) => Math.abs(f.costo) >= 0.005);
     const sommaFasi = fasi.reduce((somma, f) => somma + f.costo, 0);
-    const residuo = totaleManodopera - sommaFasi;
-    const manodopera = totaleManodopera > 0 && fasi.length > 0
+    // Stipendi e buste paga registrati come costo sulla commessa, se l'azienda ha messo il loro conto in «Manodopera».
+    const personaleRegistrato = n(perVoce.manodopera);
+    const residuo = totaleManodopera - sommaFasi - personaleRegistrato;
+    const manodopera = totaleManodopera > 0 && (fasi.length > 0 || Math.abs(personaleRegistrato) >= 0.005)
       ? vivi([
         ...fasi.map((f, i) => ({ id: `fase-${f.id}-${i}`, label: f.nome || t("Fase senza nome"), value: f.costo })),
         { id: "fuori-fase", label: t("Ore non assegnate a una fase"), value: residuo },
+        { id: "costi-personale", label: t("Costi di personale registrati"), value: personaleRegistrato },
       ])
       : [];
     // Le ditte, una per una, stanno nella scheda «Dipendenti e operai interni».
     const ditte = vivi([
       { id: "ditte", label: t("Ditte esterne (squadre assegnate)"), value: teams.reduce((somma, x) => somma + n(x.total_cost) / (1 + n(x.vat_rate) / 100), 0) },
-      { id: "fatture-subappalti", label: t("Fatture di subappalto"), value: n(perTipo.subappalto) },
-    ]);
-    const noleggi = vivi([
-      { id: "noli", label: t("Noli e servizi fatturati"), value: n(perTipo.noli_servizi) },
-      { id: "mezzi-fatturati", label: t("Mezzi fatturati"), value: n(perTipo.mezzi) },
+      { id: "fatture-subappalti", label: t("Fatture e costi di subappalto"), value: n(perVoce.subappalti) },
     ]);
     return {
       ...(materiali.length > 1 ? { materiali } : {}),
       ...(manodopera.length > 1 ? { manodopera } : {}),
       ...(ditte.length > 1 ? { subappalti: ditte } : {}),
-      ...(noleggi.length > 1 ? { noleggi } : {}),
     };
-  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerTipo.data, manodoperaPerFase.data, t, teams]);
+  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, manodoperaPerFase.data, t, teams]);
+  // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
+  // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
+  const impegniOda = useImpegniAcquisti(orderId, true);
+  const quadroPagamenti = useQuadroPagamenti(orderId);
+  const subappaltiDaMaturare = useMemo(() => (quadroPagamenti.data?.uscite ?? [])
+    .filter((u) => u.origine_tipo === "subappalto" && u.contratto != null)
+    .reduce((somma, u) => somma + Math.max(0, (u.contratto ?? 0) - (u.maturato_lordo ?? 0)), 0), [quadroPagamenti.data]);
+  const ricaviPrevisione = useMemo(() => ({
+    budget: actual.baseRevenue,
+    // Con i SAL (regola del main): vale l'ultimo confermato; senza nessun SAL confermato il maturato
+    // non si inventa. Solo le commesse senza SAL restano sulla stima dall'avanzamento.
+    maturati: salConfermato === undefined ? (avanzamentoPct == null ? null : conto.ricavoMaturato) : salConfermato === null ? null : conto.ricavoMaturato,
+    finali: actual.revenue,
+  }), [actual.baseRevenue, actual.revenue, avanzamentoPct, conto.ricavoMaturato, salConfermato]);
+  const strutturaPrevisione = useMemo(() => ({
+    budget: conto.struttura.preventivo,
+    maturata: conto.struttura.consuntivo,
+    futura: conto.struttura.preventivo == null || conto.struttura.consuntivo == null
+      ? null : Math.max(0, conto.struttura.preventivo - conto.struttura.consuntivo),
+  }), [conto.struttura]);
   const [controlliAperti, setControlliAperti] = useState(false);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
   const permessi = usePermissions();
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
+  const ordini = useImpegniAcquisti(orderId, !!permessi.canViewCosts && !!permessi.canViewMargins);
+  const impegno = permessi.canViewCosts && ordini.isSuccess ? ordini.data.impegno : null;
+  const confronto = quality.canShowMargin ? confrontoSal(salConfermato, actual.costs, impegno) : null;
   // Il PDF già prodotto non deve restare aperto dopo una revoca o un cambio commessa.
   const ambitoPdf = [orderId, permessi.actionPermissionsRevision, permessi.canViewCosts, quality.canShowMargin, permessi.canViewOrderAmounts].join("|");
   const [documento, setDocumento] = useState<{ html: string; nome: string; ambito: string } | null>(null);
@@ -246,8 +285,8 @@ export function OrderEconomicsSummary({
             ? (await db.from("companies").select("name, logo_url").eq("id", r.data.company_id).maybeSingle()).data
             : null),
       ]);
-      const html = htmlContoEconomico(dossier, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
-        { mostraMargini: quality.canShowMargin, mostraIncassi: permessi.canViewOrderAmounts });
+      const html = htmlContoEconomico({ ...dossier, conto }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
+        { baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
       setDocumento({ html, ambito: ambitoPdf, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -366,47 +405,20 @@ export function OrderEconomicsSummary({
         { key: "rimborsi-km", label: t("Rimborsi km approvati"), value: actual.mileageReimbursements, color: CHART.rimborsiKm },
         { key: "errori", label: t("Errori/perdite"), value: actual.errors, color: CHART.errori },
         { key: "diretti", label: t("Costi diretti da contabilità"), value: actual.directCosts, color: CHART.diretti },
-        ...(quality.canShowMargin && actual.margin > 0
-          ? [{ key: "margine", label: t("Margine diretto"), value: actual.margin, color: CHART.margine }]
-          : []),
       ].filter((d) => d.value > 0),
-    [actual, quality.canShowMargin, t],
+    [actual, t],
   );
 
   // Donut interattivo: hover su segmento (o sulla legenda) → dettaglio al centro.
-  // useCallback obbligatorio: l'effetto interno del DonutChart dipende dal
-  // callback — un'identità nuova a ogni render azzererebbe l'hover della legenda.
   const compositionTotal = useMemo(
     () => composition.reduce((s, d) => s + d.value, 0),
     [composition],
   );
   const [hoverSeg, setHoverSeg] = useState<DonutChartSegment | null>(null);
-  const handleSegmentHover = useCallback(
-    (seg: DonutChartSegment | null) => setHoverSeg(seg),
-    [],
-  );
 
-  // Col verde su dati parziali il numero grosso rassicurava proprio quando i conti non ci sono
-  // (Demo 2, 09/12/2026: 99,9 % in verde con zero costi previsti e 692 € registrati). Il badge
-  // qui accanto già si spegne quando la qualità è parziale: il numero fa lo stesso.
-  const marginColor =
-    !quality.canShowMargin || quality.status === "missing" || quality.status === "unavailable" || quality.status === "partial"
-      ? "text-slate-600 dark:text-slate-300"
-      : actual.marginPct >= 30
-        ? "text-emerald-600 dark:text-emerald-400"
-        : actual.marginPct >= 20
-          ? "text-amber-600 dark:text-amber-400"
-          : "text-red-600 dark:text-red-400";
-  const marginBadge =
-    !permessi.canViewMargins || quality.status === "missing" || quality.status === "unavailable"
-      ? "bg-slate-100 text-slate-700 border-slate-300"
-      : quality.status === "partial"
-        ? "bg-amber-100 text-amber-700 border-amber-300"
-        : actual.marginPct >= 30
-          ? "bg-emerald-100 text-emerald-700 border-emerald-300"
-          : actual.marginPct >= 20
-            ? "bg-amber-100 text-amber-700 border-amber-300"
-            : "bg-red-100 text-red-700 border-red-300";
+  const marginColor = !quality.canShowMargin || !confronto ? "text-slate-600" : confronto.margine < 0 ? "text-red-600" :
+    quality.status === "partial" ? "text-amber-700" : "text-emerald-700";
+  const marginBadge = marginColor;
 
   // Cassa: usa il LORDO (IVA inclusa) quando fornito → stesso incassato del piano rate
   // ("€ Riepilogo" / "Avanzamento incassi"). Fallback al netto per retro-compatibilità.
@@ -419,7 +431,7 @@ export function OrderEconomicsSummary({
   // o dipendenti/squadre/provvigioni/errori), i costi sarebbero parziali → il
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
-  const costsLoading = itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading;
+  const costsLoading = itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
   if (baseError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
@@ -458,10 +470,10 @@ export function OrderEconomicsSummary({
     <Card id="section-conto-economico" className="scroll-mt-24">
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3 max-sm:p-3 max-sm:pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
-          {quality.canShowMargin && actual.margin >= 0 ? (
+          {confronto && confronto.margine >= 0 ? (
             <TrendingUp className="h-4 w-4 text-emerald-500" />
           ) : (
-            quality.canShowMargin
+            confronto
               ? <TrendingDown className="h-4 w-4 text-red-500" />
               : <AlertTriangle className="h-4 w-4 text-amber-500" />
           )}
@@ -474,7 +486,7 @@ export function OrderEconomicsSummary({
             {preparando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}{t("Scarica conto economico")}
           </button>
           <Badge variant="outline" className={`text-xs font-semibold ${marginBadge}`}>
-            {quality.canShowMargin ? t("Margine diretto {percentuale}%", { percentuale: pct1(actual.marginPct) }) : quality.label}
+            {confronto ? t("Margine su SAL {percentuale}%", { percentuale: pct1(confronto.pct) }) : t("Margine da verificare")}
           </Badge>
         </div>
         {documento && documento.ambito === ambitoPdf && (
@@ -557,15 +569,11 @@ export function OrderEconomicsSummary({
           {/* KPI + cassa */}
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <Kpi label={t("Ricavi")} value={formatCurrency(actual.revenue)} valueCompact={formatCurrencyCompact(actual.revenue)} hint={t("contratto + varianti")} />
-              <Kpi label={t("Costi diretti")} value={formatCurrency(actual.costs)} valueCompact={formatCurrencyCompact(actual.costs)} hint={t("registrati")} />
-              <Kpi
-                label={t("Margine diretto")}
-                value={quality.canShowMargin ? formatCurrency(actual.margin) : "—"}
-                valueCompact={quality.canShowMargin ? formatCurrencyCompact(actual.margin) : "—"}
-                valueClass={marginColor}
-                hint={quality.canShowMargin ? quality.label : t("da calcolare")}
-              />
+              <Kpi label={t("SAL confermato")} value={salConfermato == null ? "—" : formatCurrency(salConfermato)} valueCompact={salConfermato == null ? "—" : formatCurrencyCompact(salConfermato)} hint={t("Cumulativo senza IVA")} />
+              <Kpi label={t("Costi e impegni")} value={formatCurrency(actual.costs)} valueCompact={formatCurrencyCompact(actual.costs)} hint={impegno == null ? t("Impegni da verificare") : t("Di cui ordini aperti {importo}",{importo:formatCurrency(impegno)})} />
+              <Kpi label={t("Margine su SAL")} value={confronto ? formatCurrency(confronto.margine) : "—"}
+                valueCompact={confronto ? formatCurrencyCompact(confronto.margine) : "—"} valueClass={marginColor}
+                hint={confronto ? t("Esclusi gli ordini aperti") : t("Verifica SAL e costi")} />
             </div>
 
             {/* Merce consegnata e non ancora fatturata: fuori dal margine di proposito.
@@ -611,7 +619,7 @@ export function OrderEconomicsSummary({
             )}
 
             {/* Cassa — mobile no: incassato e residuo sono già nella testata della commessa. */}
-            <div className="max-sm:hidden">
+            {cassaIncerta ? <p className="text-sm text-amber-700">{t("Incassi da riconciliare · verifica fatture e note di credito")}</p> : <div className="max-sm:hidden">
               {/* gap + flex-wrap: a 375px "Incassato …" e "Da incassare …" si
                   attaccavano (justify-between senza spazio) → ora minimo gap e
                   vanno a capo se non entrano. */}
@@ -620,7 +628,7 @@ export function OrderEconomicsSummary({
                   {t("Incassato {importo}", { importo: formatCurrency(cashColl) })}
                 </span>
                 <span className="text-muted-foreground whitespace-nowrap">
-                  {t("Da incassare {importo}", { importo: formatCurrency(dueAmount) })}
+                  {t("Residuo contratto {importo}", { importo: formatCurrency(dueAmount) })}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -629,7 +637,7 @@ export function OrderEconomicsSummary({
                   style={{ width: `${collectedPct}%` }}
                 />
               </div>
-            </div>
+            </div>}
 
             {quality.status !== "ready" && quality.issues.length > 0 && (
               <p className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
@@ -646,10 +654,10 @@ export function OrderEconomicsSummary({
                 {t("Errori/perdite registrati: {importo} — incidono sul margine.", { importo: formatCurrency(actual.errors) })}
               </p>
             )}
-            {quality.canShowMargin && actual.margin < 0 && (
+            {confronto && confronto.margine < 0 && (
               <p className="flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                {t("Commessa in perdita: i costi superano i ricavi.")}
+                {t("I costi registrati superano il SAL confermato.")}
               </p>
             )}
           </div>
@@ -665,8 +673,8 @@ export function OrderEconomicsSummary({
                 strokeWidth={20}
                 animationDuration={0.9}
                 activeLabel={hoverSeg?.label ?? null}
-                onSegmentHover={handleSegmentHover}
-                aria-label={quality.canShowMargin ? t("Margine diretto {percentuale}%", { percentuale: pct1(actual.marginPct) }) : quality.label}
+                onSegmentHover={setHoverSeg}
+                aria-label={t("Composizione dei costi e impegni")}
                 centerContent={
                   hoverSeg ? (
                     <div className="flex flex-col items-center text-center">
@@ -683,9 +691,9 @@ export function OrderEconomicsSummary({
                   ) : (
                     <div className="flex flex-col items-center">
                       <span className={`text-lg font-bold leading-none ${marginColor}`}>
-                        {quality.canShowMargin ? `${pct1(actual.marginPct)}%` : "—"}
+                        {formatCurrencyCompact(compositionTotal)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">{t("margine diretto")}</span>
+                      <span className="text-[10px] text-muted-foreground">{t("costi e impegni")}</span>
                     </div>
                   )
                 }
@@ -705,27 +713,43 @@ export function OrderEconomicsSummary({
         {/* Conto economico per macro-voci: preventivo, consuntivo, incidenze,
             struttura e margine netto (contoEconomicoCommessa). */}
         <div className="mt-3">
+          <AffidabilitaConto orderId={orderId} className="mb-3" />
+          <PrevisioneFineLavori orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
+            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />
           {/* Da telefono bastano i tre numeri: il dettaglio per voce è da scrivania. */}
-          <div className="max-md:hidden"><ContoEconomicoMacroVoci conto={conto} mostraMargini={quality.canShowMargin} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
-          {quality.canShowMargin && !structure.isLoading && (structure.isError || !structure.data?.monthlyPerActiveOrder || structureImpact.months === null) && (
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {structure.isError
-                ? t("Costi di struttura non disponibili con i permessi correnti.")
-                : !structure.data?.monthlyPerActiveOrder
-                  ? structure.data?.monthlyStructure
-                    ? t("Costi di struttura: nessun cantiere attivo su cui dividerli.")
-                    : t("Costi di struttura: inserisci i costi fissi e il personale d'ufficio per calcolarne la quota.")
-                  : !workStartDate
-                    ? t("Costi di struttura: imposta la data di inizio lavori per calcolare la quota maturata.")
-                    : Date.parse(workStartDate) > Date.parse(structure.data?.today ?? "")
-                      ? t("Costi di struttura: i lavori non sono ancora iniziati; la quota non è ancora maturata.")
-                      : t("Costi di struttura: verifica le date dei lavori per calcolare la quota maturata.")}
+          {/* La vista di prima resta a portata di mano, chiusa: i numeri in evidenza sono quelli qui sopra. */}
+          <details className="max-md:hidden">
+            <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">{t("Confronto col previsto a questo punto dei lavori (vista precedente)")}</summary>
+            <div className="mt-2"><ContoEconomicoMacroVoci baseSal={salConfermato} conto={conto} mostraMargini={!!confronto && impegno === 0} mezziStimati={vehicleCosts.dataVisible && vehicleCosts.vehiclesUsed > 0 ? vehicleCosts : null} dettagli={dettagliVoci} /></div>
+          </details>
+          {quality.canShowMargin && structure.data && structure.data.fixedCostsMonthly === 0 && (
+            <p className="mt-2 text-sm text-amber-800">{t("Nessuna spesa fissa residua in struttura. Verifica affitti, ufficio e magazzino prima di usare la stima.")}</p>
+          )}
+          {quality.canShowMargin && structure.data?.storico && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Stima sulle date lavori. Retribuzioni e aliquote attuali, spese fisse dalla data documento o scadenza.
+              In assenza di data iniziale il costo copre tutto il periodo.
+              {structure.data.storico.esclusi > 0 && <strong className="text-amber-800"> Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</strong>}
             </p>
           )}
-          {quality.canShowMargin && structure.data?.monthlyPerActiveOrder != null && structureImpact.months != null && (
-            <p className="mt-1 text-[11px] text-muted-foreground max-md:hidden">
-              {t("Struttura: {mensile}/mese su {cantieri} cantieri attivi = {perCommessa}/mese per commessa, {mesi} mesi maturati.", { mensile: formatCurrency(structure.data.monthlyStructure), cantieri: structure.data.activeOrders, perCommessa: formatCurrency(structure.data.monthlyPerActiveOrder), mesi: fmtMesi(structureImpact.months) })}
-            </p>
+          {quality.canShowMargin && !structure.isLoading && (!storico || storico.totale == null) && (
+            <p className="mt-2 text-sm">{structure.isError ? t("Struttura non disponibile") : !storico ? t("Verifica le date di inizio e fine lavori.") : t("Nessun costo di struttura disponibile per il periodo.")}</p>
+          )}
+          {quality.canShowMargin && storico && storico.totale != null && (
+            <details className="mt-3 rounded-lg border p-3 text-sm">
+              <summary className="cursor-pointer font-semibold">Ripartizione mensile · {formatCurrency(storico.totale)}</summary>
+              <p className="my-2">Ogni giorno la quota di struttura è divisa tra i cantieri attivi. L’intervallo indica il minimo e il massimo giornaliero.</p>
+              <table className="w-full text-right tabular-nums">
+                <thead><tr><th className="text-left">Mese</th><th>Giorni</th><th>Cantieri</th><th>Quota</th></tr></thead>
+                <tbody>{storico.righe.map(r => <tr key={r.mese} className="border-t">
+                  <td className="py-1 text-left">{r.mese}</td><td>{r.giorni}</td><td>{r.min === r.max ? r.min : r.min + "–" + r.max}</td><td>{formatCurrency(r.quota)}</td>
+                </tr>)}</tbody>
+              </table>
+            </details>
+          )}
+          {confronto && storico && storico.mesi > 0 && (
+            <ScenarioStruttura key={orderId} sal={salConfermato!} margine={confronto.margine} mesi={storico.mesi} mensile={storico.totale == null ? null : storico.totale / storico.mesi} />
           )}
         </div>
 
@@ -808,5 +832,44 @@ function Kpi({
       </p>
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
     </div>
+  );
+}
+
+function ScenarioStruttura({ margine, mesi, mensile, sal }: { sal: number; margine: number; mesi: number; mensile: number | null }) {
+  const [quota, setQuota] = useState("");
+  const [extra, setExtra] = useState("0");
+  const importo = (v: string) => /^\d+(?:[,.]\d{1,2})?$/.test(v.trim()) ? Number(v.trim().replace(",", ".")) : NaN;
+  const base = simulaStruttura(margine, mensile ?? NaN, mesi, 0);
+  const scenario = simulaStruttura(margine, quota === "" ? mensile ?? NaN : importo(quota), mesi, importo(extra));
+  const delta = scenario && base ? Math.round((scenario.residuo - base.residuo) * 100) / 100 : null;
+  const campo = "mt-1 block w-full rounded-md border bg-background px-3 py-2 text-right tabular-nums";
+  return (
+    <details className="mt-3 rounded-lg border p-4 text-sm">
+      <summary className="cursor-pointer font-semibold">Simula il margine dopo i costi di struttura</summary>
+      <p className="my-2 text-muted-foreground">Importi senza IVA. Le prove restano in questa finestra e non modificano la commessa.</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-3">
+          <label className="block">Quota mensile della commessa (€)
+            <input className={campo} inputMode="decimal" placeholder={mensile == null ? "Da definire" : formatCurrency(mensile)} value={quota} onChange={e => setQuota(e.target.value)} />
+            <span className="text-xs text-muted-foreground">Lascia vuoto per usare il riparto storico di {fmtMesi(mesi)} mesi.</span>
+          </label>
+          <label className="block">Costi diretti aggiuntivi totali (€)
+            <input className={campo} inputMode="decimal" value={extra} onChange={e => setExtra(e.target.value)} />
+            <span className="text-xs text-muted-foreground">Solo spese ancora assenti dai costi registrati.</span>
+          </label>
+          <button type="button" className="underline" onClick={() => { setQuota(""); setExtra("0"); }}>Ripristina stima</button>
+        </div>
+        <output className="block rounded-lg bg-muted/50 p-4 tabular-nums" aria-live="polite">
+          {scenario ? <>
+            <span className="block">Margine simulato sul SAL</span>
+            <strong className={scenario.residuo < 0 ? "text-xl text-red-700" : "text-xl"}>{formatCurrency(scenario.residuo)} · {(scenario.residuo * 100 / sal).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</strong>
+            <span className="mb-3 block text-xs">{delta == null ? "Stima iniziale non disponibile" : delta === 0 ? "In linea con la stima iniziale" : (delta > 0 ? "+" : "") + formatCurrency(delta) + " rispetto alla stima iniziale"}</span>
+            <span className="flex justify-between border-t py-1">Margine diretto <b>{formatCurrency(margine)}</b></span>
+            <span className="flex justify-between">Struttura <b>− {formatCurrency(scenario.quota)}</b></span>
+            <span className="flex justify-between">Costi aggiuntivi <b>− {formatCurrency(importo(extra))}</b></span>
+          </> : "Indica importi positivi o zero, con al massimo due decimali e senza separatori delle migliaia."}
+        </output>
+      </div>
+    </details>
   );
 }

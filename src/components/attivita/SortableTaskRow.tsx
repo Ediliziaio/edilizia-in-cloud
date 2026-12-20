@@ -1,3 +1,6 @@
+import { compactTitle } from "@/lib/attivita/compactTitle";
+import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
+import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
 import { Fragment, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -47,6 +50,7 @@ export interface AzioniRiga {
 }
 
 interface SortableTaskRowProps {
+  compact?: boolean;
   task: any;
   isSelected: boolean;
   onToggleSelect: () => void;
@@ -91,9 +95,10 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
+  const prefix = useMarketingRoutePrefix();
   const t = useT();
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
@@ -120,7 +125,14 @@ export function SortableTaskRow({
   const ferma = (e: React.SyntheticEvent) => e.stopPropagation();
 
   const renderCorrelation = () => {
-    if (task.order) {
+    if (compact && task.contact_id) {
+      const name=[task.contact?.first_name,task.contact?.last_name].filter(Boolean).join(" ") || "Contatto";
+      return <div className="flex items-center gap-2 text-xs">
+        <Link className="truncate text-primary hover:underline" title={name+" · Apri storico comunicazioni"} onClick={ferma} to={linkContatto(prefix, task.contact_id)}>{name}</Link>
+        {task.opportunity_id && <Link className="shrink-0 text-primary hover:underline" title={task.opportunity?.name || "Apri opportunità"} onClick={ferma} to={linkOpportunita(prefix,task.opportunity_id)}>Opportunità</Link>}
+      </div>;
+    }
+    if (task.order && prefix !== "/admin/marketing") {
       return (
         <Link
           to={`/azienda/ordini/${task.order_id}`}
@@ -135,7 +147,7 @@ export function SortableTaskRow({
     if (task.contact) {
       return (
         <Link
-          to={`/azienda/marketing/contatti/${task.contact_id}`}
+          to={linkContatto(prefix, task.contact_id)}
           className="inline-flex items-center gap-1 text-primary hover:underline text-sm"
           onClick={ferma}
         >
@@ -144,7 +156,7 @@ export function SortableTaskRow({
         </Link>
       );
     }
-    if (task.opportunity) return <span className="text-sm text-muted-foreground">{task.opportunity.name}</span>;
+    if (task.opportunity && task.opportunity_id) return <Link className="text-sm text-primary hover:underline" onClick={ferma} to={linkOpportunita(prefix, task.opportunity_id)}>{task.opportunity.name}</Link>;
     if (task.stock_item)  return <span className="text-sm text-muted-foreground">{task.stock_item.name}</span>;
     if (task.cost)        return <span className="text-sm text-muted-foreground">{task.cost.name}</span>;
     return "—";
@@ -208,15 +220,15 @@ export function SortableTaskRow({
       <TableCell className="font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
-            <span dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{task.title}</span>
+            <span title={compact ? task.title : undefined} dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{compact ? compactTitle(task.title) : task.title}</span>
             {task.is_recurring && (
               <span className="text-[10px] text-muted-foreground" title={t("Attività ricorrente")}>↻</span>
             )}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal text-muted-foreground">
+          {!compact && <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal text-muted-foreground">
             {creatorName && <span>{t("Creata da {nome}", { nome: creatorName })}</span>}
             {task.notes && <span className="hidden max-w-[200px] truncate md:inline xl:max-w-[260px]">{task.notes}</span>}
-          </div>
+          </div>}
         </div>
       </TableCell>
         ),
@@ -228,7 +240,7 @@ export function SortableTaskRow({
       </TableCell>
         ),
         collegamento: (
-      <TableCell className="hidden max-w-[180px] truncate whitespace-nowrap xl:table-cell">{renderCorrelation()}</TableCell>
+      <TableCell className={cn("max-w-[210px] truncate whitespace-nowrap",!compact && "hidden xl:table-cell")}>{renderCorrelation()}</TableCell>
         ),
         categoria: (
       <TableCell className="hidden xl:table-cell">

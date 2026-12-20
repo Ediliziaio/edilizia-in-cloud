@@ -1,3 +1,5 @@
+import {parseChecks,type Checks} from "../../../shared/render-quality/criteria";
+import {parseEvidence,type RenderEvidence,renderVerdict,type RenderVerdict} from "../../../shared/render-quality/verdict";
 import { supabase } from "@/integrations/supabase/client";
 import { createRenderOriginalSignedUrl } from "./renderStorage";
 import { renderPlanOrigin } from "./renderPlanOrigin";
@@ -23,6 +25,9 @@ export interface RenderStoredSession {
   originalPath: string | null;
   originalPublicUrl: string | null;
   config: Record<string, unknown>;
+  checks?:Checks;
+  verdict?: RenderVerdict;
+  evidence?:RenderEvidence;
   title: string | null;
   notes: string | null;
   error: string | null;
@@ -37,6 +42,7 @@ export function normalizeStoredRender(
 ): RenderStoredSession {
   const row = asRecord(value);
   const bathroom = module === "bagno";
+  const info=asRecord(bathroom?row.configurazione:module==="persiane"?row.config:row.config_snapshot);
   const urls = bathroom ? [row.render_result_url] : row.result_urls;
   return {
     id: String(row.id),
@@ -52,10 +58,13 @@ export function normalizeStoredRender(
       bathroom ? row.foto_originale_path : row.original_photo_url,
     ),
     originalPublicUrl: bathroom ? string(row.foto_originale_url) : null,
+    verdict:Array.isArray(urls)&&urls.length===1?renderVerdict(info.qa_audit):"unavailable",
+    checks:Array.isArray(urls)&&urls.length===1&&renderVerdict(info.qa_audit)!=="unavailable"?parseChecks(asRecord(info.qa_audit).checks):{},
+    evidence:parseEvidence(info.render_evidence),
     config: asRecord(
       bathroom
         ? row.configurazione
-        : Object.keys(asRecord(row.config_snapshot)).length
+        : (renderSessionSource(module).technical || module==="pergole" || module==="piscine") && Object.keys(asRecord(row.config_snapshot)).length
           ? row.config_snapshot
           : row.config,
     ),
@@ -86,7 +95,7 @@ export async function loadStoredRender(
     .select(
       columns(
         source.bathroom,
-        source.technical || module === "pergole" || module === "piscine",
+        module !== "persiane",
       ) as never,
     )
     .eq("company_id", companyId)
@@ -162,9 +171,7 @@ export async function loadRenderVariants(
     .select(
       columns(
         source.bathroom,
-        source.technical ||
-          session.module === "pergole" ||
-          session.module === "piscine",
+        session.module !== "persiane",
       ) as never,
     )
     .eq("company_id", companyId);

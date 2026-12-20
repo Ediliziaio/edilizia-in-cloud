@@ -102,3 +102,16 @@ describe("Pagina firma: prove UI senza invii esterni", () => {
     expect(mock.invoke).toHaveBeenCalledTimes(1); expect(screen.queryByRole("button", { name: "Accetto e ricevo il codice" })).toBeNull();
   });
 });
+
+it("il verbale di subappalto usa la sessione del codice e offre la copia alla riapertura",async()=>{
+  mock.sessione={tipo_documento:"verbale_sub",documento_titolo:"Documento"};
+  const pagina=disegna();
+  await waitFor(()=>expect(document.title).toContain("Verbale SAL di subappalto"));
+  await versoFirma();
+  expect(await screen.findByText("Documento firmato!")).toBeInTheDocument();
+  expect(mock.invoke).toHaveBeenCalledWith("fea-completa-firma",{body:expect.objectContaining({token,sessione_firma:"a".repeat(64)})});
+  pagina.unmount();
+  disegna();
+  expect(await screen.findByRole("link",{name:"Scarica copia firmata"})).toHaveAttribute("href","https://example.test/firmato.pdf");
+  expect(mock.invoke.mock.calls.filter(([nome])=>nome==="fea-genera-otp")).toHaveLength(1);
+});

@@ -5,7 +5,7 @@ import type { IntestazioneComputo } from "./esportaComputo";
 import { nomeFontModello } from "./assetModello";
 import { alberoComputo, numeroVoce, tariffaVoce, type MisuraComputo, type NodoComputo, type VoceComputo } from "./alberoComputo";
 import { formatEuro } from "./computoStrutturato";
-import { calcolaIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, righeIvaDocumento } from "./ivaComputo";
 import { calcolaSconto } from "./scontoComputo";
 import { testoPianoPagamenti } from "./pianoPagamentiPdf";
 import { creaTema } from "@/components/preventivi/pdf/temaDocumento";
@@ -338,7 +338,7 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
     }
     const iva = calcolaIvaComputo(totale - sconto.importo, i);
     if (iva.modalita === "applicata" && iva.iva !== null && iva.totale !== null) {
-      riga(`IVA ${decimale(iva.aliquota ?? 0).replace(",00", "")} %`, `${formatEuro(iva.iva)} €`);
+      for (const [etichetta, importo] of righeIvaDocumento(iva, n => `${decimale(n).replace(",00", "")} `)) riga(etichetta, `${formatEuro(importo)} €`);
       serve(30); y += 4;
       doc.setFillColor(t.fondo); doc.rect(c.u - 168, y - 11, destra - (c.u - 168), 22, "F");
       font(8, "bold", t.bianco); doc.text("TOTALE IVA INCLUSA", c.u - 160, y + 3);

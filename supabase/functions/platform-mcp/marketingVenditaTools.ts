@@ -216,7 +216,7 @@ export const MARKETING_VENDITA_TOOLS: ToolDef[] = [
   },
   {
     name: "crea_contenuto_marketing",
-    description: "Crea un contenuto social in bozza (status=draft): non viene pubblicato né programmato, serve conferma di una persona nell'app.",
+    description: "Crea un contenuto social in bozza (status=draft): non viene pubblicato né programmato, usa anteprima_post_social prima di chiedere la revisione.",
     scope: "contacts:write",
     inputSchema: {
       type: "object",

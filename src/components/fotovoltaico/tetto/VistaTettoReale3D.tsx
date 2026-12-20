@@ -1,14 +1,15 @@
+import {superficieSolar} from "./superficieSolar";
 import type { DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { triangoliFaccia, pianoDellaFaccia, dot, sub, dalDisegnoAlMondo, type P3, type PannelloReale, type SelezioneReale, type InquadraturaReale } from "./tettoReale";
 import { useRilievo, proiettaUV, verticiOrto } from "./RilievoContext";
-import { aspettoTettoFv, azimutVistaTettoFv } from "../../../../supabase/functions/_shared/fvAspettoTetto";
+import { dettagliFacciata, aspettoTettoFv, azimutVistaTettoFv } from "../../../../supabase/functions/_shared/fvAspettoTetto";
 import { textureCoperturaFv, distanzaCameraTettoFv } from "./materialiTetto3d";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const vec = (p: P3) => new THREE.Vector3(p.x, p.z, -p.y);
-export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi = [], onPunto, puntiTracciati = [], areaPosa }: {
+export function VistaReale({ industriale = false, pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi = [], onPunto, puntiTracciati = [], areaPosa }: {
     pannelli: PannelloReale[];
     ids: string[];
     faldaId: string;
@@ -24,6 +25,7 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
     invalidi?: string[];
     onPunto?: (p: P3) => void;
     puntiTracciati?: P3[];
+    industriale?: boolean;
     areaPosa?: DisegnoCommercialeFv;
 }) {
   const tr = useT();
@@ -63,7 +65,7 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
             nodo.appendChild(renderer.domElement);
         const scena = new THREE.Scene();
         scena.background = new THREE.Color("#eef1f1");
-        const aspetto = aspettoTettoFv(areaPosa?.schema3d?.copertura, !!edificio.attributi.schemaIndustriale);
+        const aspetto = aspettoTettoFv(areaPosa?.schema3d?.copertura, industriale || !!edificio.attributi.schemaIndustriale);
         const tegole = textureCoperturaFv(aspetto.tipo);
         for (const t of [tegole.map, tegole.bumpMap]) t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         scena.add(new THREE.HemisphereLight(0xffffff, 0x96968b, 1.25));
@@ -83,7 +85,28 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
             texture.colorSpace = THREE.SRGBColorSpace;
             texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         }
+        const superficie = foto && orto && !modello ? superficieSolar(areaPosa?.mappa,areaPosa?.schema3d?.altezza) : null;
+        const facciate: THREE.Texture[] = [];
+        if(superficie && orto){
+            const geo=new THREE.BufferGeometry().setFromPoints(superficie.punti.map(vec));
+            // Evita di stirare la foto zenitale sui salti verticali del DSM.
+            const piani:number[]=[],pareti:number[]=[];
+            for(let i=0;i<superficie.indici.length;i+=3){
+                const a=superficie.indici[i],b=superficie.indici[i+1],c=superficie.indici[i+2];
+                const z0=superficie.punti[a].z,z1=superficie.punti[b].z,z2=superficie.punti[c].z;
+                (Math.max(z0,z1,z2)-Math.min(z0,z1,z2)>1?pareti:piani).push(a,b,c);
+            }
+            geo.setIndex(piani.concat(pareti));
+            geo.addGroup(0,piani.length,0);
+            geo.addGroup(piani.length,pareti.length,1);
+            geo.setAttribute("uv",new THREE.Float32BufferAttribute(superficie.punti.flatMap(p=>{const uv=proiettaUV(orto,p);return [uv.u,uv.v]}),2));
+            const mat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+            const muro=new THREE.MeshBasicMaterial({color:"#aba59a",side:THREE.DoubleSide});
+            geometrie.push(geo);materiali.push(mat,muro);
+            scena.add(new THREE.Mesh(geo,[mat,muro]));
+        }
         for (const f of edificio.facce) {
+            if(superficie && f.tipo==="WallSurface")continue;
             const piano = pianoDellaFaccia(f);
             const tris = triangoliFaccia(f), geo = new THREE.BufferGeometry().setFromPoints(tris.map(vec));
             geo.computeVertexNormals();
@@ -92,6 +115,33 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
             const tetto = f.tipo === "RoofSurface", usaFoto = foto && !!texture && tetto;
             const mat = new THREE.MeshStandardMaterial({ map: tetto ? usaFoto ? texture : tegole.map : null, bumpMap: tetto && !usaFoto ? tegole.bumpMap : null, bumpScale: .018, color: tetto ? "#ffffff" : aspetto.parete, roughness: tetto ? .87 : .98, metalness: tetto && aspetto.tipo === "lamiera" ? .18 : 0, side: THREE.DoubleSide, transparent: !!modello, opacity: modello ? .08 : 1, depthWrite: !modello });
             materiali.push(mat);
+            if (!modello && f.tipo === "WallSurface" && f.anelli[0].length === 4 &&
+                (edificio.attributi.schemaPreventivo || edificio.attributi.paretiIllustrative || edificio.attributi.schemaIndustriale)) {
+                const [a,b,c,d] = f.anelli[0], dx=b.x-a.x, dy=b.y-a.y;
+                const l=Math.hypot(dx,dy), h=Math.min(c.z,d.z);
+                const parti=dettagliFacciata(l,h,industriale || !!edificio.attributi.schemaIndustriale);
+                if (parti.length) {
+                    const canvas=document.createElement("canvas");
+                    const altezza=Math.max(c.z,d.z);
+                    canvas.width=Math.min(1024,Math.ceil(l*48));
+                    canvas.height=Math.min(1024,Math.ceil(altezza*48));
+                    const ctx=canvas.getContext("2d")!;
+                    ctx.fillStyle=industriale ? "#dce2e5" : aspetto.parete;
+                    ctx.fillRect(0,0,canvas.width,canvas.height);
+                    ctx.scale(canvas.width/l,canvas.height/altezza);
+                    for (const r of parti) {
+                        ctx.fillStyle=r.colore;
+                        ctx.fillRect(r.x,altezza-r.z-r.a,r.w,r.a);
+                    }
+                    geo.setAttribute("uv",new THREE.Float32BufferAttribute(tris.flatMap(p=>[
+                        ((p.x-a.x)*dx+(p.y-a.y)*dy)/(l*l),p.z/altezza
+                    ]),2));
+                    mat.map=new THREE.CanvasTexture(canvas);
+                    mat.map.colorSpace=THREE.SRGBColorSpace;
+                    mat.color.set("#ffffff");
+                    facciate.push(mat.map);
+                }
+            }
             const mesh = new THREE.Mesh(geo, mat);
             mesh.castShadow = true;
             mesh.receiveShadow = true;
@@ -205,7 +255,7 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
         materiali.push(terrenoMat);
         const terreno = new THREE.Mesh(terrenoGeo, terrenoMat);
         terreno.receiveShadow = true;
-        scena.add(terreno);
+        if(!superficie)scena.add(terreno);
         const contesto = new THREE.Box3();
         if (modello)
             contesto.setFromObject(modello);
@@ -223,7 +273,7 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
         scena.add(sole.target);
         const camera = new THREE.PerspectiveCamera(36, Math.max(.1, nodo.clientWidth / nodo.clientHeight), .05, 10000);
         const az = azimutVistaTettoFv(edificio.facce.filter(f => f.tipo === "RoofSurface").map(f => ({ id: f.id, azimut: f.azimut, area: new THREE.Box3().setFromPoints(f.anelli.flat().map(vec)).getSize(new THREE.Vector3()).lengthSq() })), areaPosa?.pannelli ?? []) * Math.PI / 180;
-        const direzione = alto ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(Math.sin(az), .9, -Math.cos(az)).normalize();
+        const direzione = alto ? new THREE.Vector3(0, 1, .00001) : new THREE.Vector3(Math.sin(az), foto && !industriale && (areaPosa?.falde.length ?? 0)>2 ? 1.65 : .9, -Math.cos(az)).normalize();
         let daInquadrare = contesto;
         camera.position.copy(centro).addScaledVector(direzione, distanzaCameraTettoFv(contesto, direzione, camera.fov, camera.aspect));
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -272,7 +322,7 @@ export function VistaReale({ pannelli, ids, faldaId, alto, foto, ostacoli, selez
         observer.observe(nodo);
         resize();
         return () => { distrutto = true; posaCamera.current = { pos: camera.position.clone(), target: controls.target.clone(), alto, versione: inquadratura.versione, volume }; renderer.domElement.removeEventListener("pointerdown", down); renderer.domElement.removeEventListener("pointerup", up); if (modello)
-            scena.remove(modello); texture?.dispose(); corpi.dispose(); celleTexture.dispose(); tegole.map.dispose(); tegole.bumpMap.dispose(); sole.dispose(); observer.disconnect(); controls.dispose(); geometrie.forEach(g => g.dispose()); materiali.forEach(m => m.dispose()); };
-    }, [pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi, edificio, orto, modello, onPunto, puntiTracciati, areaPosa]);
-    return <div className="relative w-full overflow-hidden rounded-xl bg-slate-100" style={{ height: "clamp(370px, 50vh, 540px)" }} ref={host}>{errore && <p role="alert" className="p-5 text-sm">{tr("WebGL non disponibile in questo browser. Puoi comunque confrontare l’ortofoto e i dati delle falde.")}</p>}</div>;
+            scena.remove(modello); facciate.forEach(t=>t.dispose()); texture?.dispose(); corpi.dispose(); celleTexture.dispose(); tegole.map.dispose(); tegole.bumpMap.dispose(); sole.dispose(); observer.disconnect(); controls.dispose(); geometrie.forEach(g => g.dispose()); materiali.forEach(m => m.dispose()); };
+    }, [pannelli, ids, faldaId, alto, foto, ostacoli, selezione, onSelezione, inquadratura, invalidi, edificio, orto, modello, onPunto, puntiTracciati, areaPosa, industriale]);
+    return <div className="relative w-full overflow-hidden rounded-xl bg-slate-100" style={{ height: "var(--fv-vista-height, clamp(370px, 50vh, 540px))" }} ref={host}>{errore && <p role="alert" className="p-5 text-sm">{tr("WebGL non disponibile in questo browser. Puoi comunque confrontare l’ortofoto e i dati delle falde.")}</p>}</div>;
 }

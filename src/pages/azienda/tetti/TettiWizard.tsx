@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -128,7 +129,7 @@ export default function TettiWizard() {
   const urlContactId = searchParams.get("contact_id");
   const urlOpportunityId = searchParams.get("opportunity_id");
 
-  const [currentStep, setCurrentStep] = useState<TetWizardStepKey>("cliente");
+  const [currentStep, setCurrentStep] = useState<TetWizardStepKey>(() => id && searchParams.get("step") === "pdf" ? "pdf" : "cliente");
   const [creating, setCreating] = useState(false);
   // Il computo come lo vede chi lo sta scrivendo: lo step lo comunica a ogni modifica
   // e l'anteprima a destra si ricalcola con quello. Finché non c'è, vale il salvato.
@@ -137,6 +138,7 @@ export default function TettiWizard() {
   const [statoComputo, setStatoComputo] = useState<StatoSalvataggio | null>(null);
 
   const { data: detail, isLoading, isError, refetch } = useTettiProgetto(id);
+  const statoMeta = useStatoPreventivoModulo("tetti", detail?.progetto, TET_STATI_LABEL[(detail?.progetto.stato as TetProgetto["stato"]) ?? "bozza"]);
   const upsertMut = useUpsertProgetto();
   const savedModel = useMemo<{ snapshot: ReturnType<typeof readTetQuoteModel>; error: string | null }>(() => {
     try { return { snapshot: detail ? readTetQuoteModel(detail.progetto.modello_snapshot, detail.progetto.company_id) : null, error: null }; }
@@ -431,7 +433,6 @@ export default function TettiWizard() {
 
   if (savedModel.error || (isNew && requestedModel && !model)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{tr("Intervento non disponibile")}</h1><p>{savedModel.error ?? tr("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=tetti")}>{tr("Scegli un intervento")}</Button></div>;
 
-  const statoMeta = TET_STATI_LABEL[(detail?.progetto.stato as TetProgetto["stato"]) ?? "bozza"];
   const ultimoPasso = currentStepIndex === TET_WIZARD_STEPS.length - 1;
 
   // Lo step Computo dice come sta salvando (il suo autosave è suo): il piede lo riporta.

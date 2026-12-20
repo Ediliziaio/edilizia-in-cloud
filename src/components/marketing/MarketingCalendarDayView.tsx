@@ -291,7 +291,7 @@ export default function MarketingCalendarDayView({
                     const sMin = timeToMin(startHM);
                     const cellMin = timeToMin(slotTime);
                     const isStartCell = sMin >= cellMin && sMin < cellMin + slotDurationMinutes;
-                    const label = busy.summary || (isApple ? tr("Occupato (Apple)") : isOutlook ? tr("Occupato (Outlook)") : tr("Occupato (Google)"));
+                    const label = busy.summary || (isApple ? tr("Occupato (Apple)") : isOutlook ? tr("Occupato (Outlook)") : tr("Occupato"));
                     // Il blocco condivide le colonne con gli appuntamenti: se si
                     // sovrappone a un appuntamento, occupa la sua colonna (affiancato)
                     // invece di stendersi a tutta larghezza dietro.

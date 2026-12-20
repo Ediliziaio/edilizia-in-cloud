@@ -37,6 +37,8 @@ export function MovimentoDialog(props: Props) {
 function Modulo({ onOpenChange, generaleId, fonte, oggi, unita = [] }: Props) {
   const tr = useT();
   const aggiungi = useAggiungiMovimento(generaleId);
+  // Un solo identificativo per apertura, anche se la risposta al primo invio va persa.
+  const [id] = useState(() => crypto.randomUUID());
   const ammessi = movimentiAmmessi(fonte.tipo);
   const [tipo, setTipo] = useState<TipoMovimento>("versamento");
   const [data, setData] = useState(oggi);
@@ -54,7 +56,7 @@ function Modulo({ onOpenChange, generaleId, fonte, oggi, unita = [] }: Props) {
     setTentato(true);
     if (errImporto || errData || aggiungi.isPending) return;
     aggiungi.mutate(
-      { fonteId: fonte.id, tipo, data, importo: valore!, nota: nota.trim() || null, unitaId: conUnita && unitaId !== NESSUNA ? unitaId : null },
+      { id, fonteId: fonte.id, tipo, data, importo: valore!, nota: nota.trim() || null, unitaId: conUnita && unitaId !== NESSUNA ? unitaId : null },
       {
         onSuccess: () => { toast.success(tr("{cosa} registrato", { cosa: nome(tipo) })); onOpenChange(false); },
         onError: (e) => toast.error(messaggioInvestitori(e, "il movimento")),

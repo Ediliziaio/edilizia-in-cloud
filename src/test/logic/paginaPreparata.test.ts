@@ -30,6 +30,22 @@ function foglioCompleto() {
 }
 
 describe("pagina preparata dal prerender", () => {
+  it("programma un solo scambio anche se React continua ad aggiornare la pagina", async () => {
+    const preparata = paginaDiProva();
+    const root = document.createElement("div");
+    preparata.after(root);
+    const prossimoFrame = vi.fn();
+    const { scambia } = mettiDaParteLaPaginaPreparata(root, { preparata, prossimoFrame });
+    root.innerHTML = "<footer>fine</footer>";
+    await Promise.resolve();
+    root.append(document.createElement("div"));
+    await Promise.resolve();
+    expect(prossimoFrame).toHaveBeenCalledTimes(1);
+    expect(preparata.isConnected).toBe(true);
+    scambia();
+    expect(preparata.isConnected).toBe(false);
+  });
+
   it("resta visibile e #root lavora nascosto", () => {
     const root = paginaDiProva();
     const { preparata } = mettiDaParteLaPaginaPreparata(root, { prossimoFrame: subito });

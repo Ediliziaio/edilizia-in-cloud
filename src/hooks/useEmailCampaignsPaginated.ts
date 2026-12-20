@@ -78,7 +78,7 @@ export function useEmailCampaignsPaginated(
 
       const from = page * perPage;
       const to = from + perPage - 1;
-      query = query.range(from, to).order("created_at", { ascending: false });
+      query = query.range(from, to).order("created_at", { ascending: false }).order("id");
 
       const { data, error, count } = await query;
       if (error) throw error;
@@ -87,8 +87,7 @@ export function useEmailCampaignsPaginated(
     enabled: !!companyId && access.list,
     staleTime: 2 * 60 * 1000,
     gcTime: 8 * 60 * 1000,
-    placeholderData: (prev, previousQuery) =>
-      previousQuery?.queryKey.at(-1) === access.key ? prev : undefined,
+
   });
 }
 
@@ -135,7 +134,7 @@ export function useEmailTemplatesPaginated(
 
       const from = page * perPage;
       const to = from + perPage - 1;
-      query = query.range(from, to).order("created_at", { ascending: false });
+      query = query.range(from, to).order("created_at", { ascending: false }).order("id");
 
       const { data, error, count } = await query;
       if (error) throw error;
@@ -144,7 +143,6 @@ export function useEmailTemplatesPaginated(
     enabled: !!companyId && access.list,
     staleTime: 2 * 60 * 1000,
     gcTime: 8 * 60 * 1000,
-    placeholderData: (prev, previousQuery) =>
-      previousQuery?.queryKey.at(-1) === access.key ? prev : undefined,
+
   });
 }

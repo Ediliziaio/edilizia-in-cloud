@@ -1,3 +1,4 @@
+import { BozzaStudio } from "../BozzaStudio";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -230,6 +231,7 @@ function Editor({
   };
   return (
     <div data-local-document-editor className="space-y-4">
+      <BozzaStudio id={[form.companyId,"documento",form.areaId,form.moduleId].join(":")} value={form} dirty={dirty} restore={patch}/>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <Button

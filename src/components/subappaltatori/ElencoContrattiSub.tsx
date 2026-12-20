@@ -1,3 +1,4 @@
+import { IndicatoriDitta } from "./IndicatoriDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { Fragment, type ReactNode, useState } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -204,32 +205,20 @@ export function ElencoContrattiSub({
   const scheda = (r: RigaContrattoSub) => (
     <div key={r.contratto.id} className="space-y-1">
       <Scheda riga={r} onApri={onApri} />
-      {azioneLavorazioni(r.contratto)}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {azioneLavorazioni(r.contratto)}
+        {onCommessa&&<Button size="sm" variant="outline" onClick={()=>onCommessa(r.contratto.order_id)}>{t("Apri commessa")}</Button>}
+      </div>
     </div>
   );
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ["Contratti", righe.length],
-          [
-            "Attivi",
-            righe.filter((r) => r.contratto.stato === "attivo").length,
-          ],
-          [
-            "Senza firma registrata",
-            righe.filter(
-              (r) => r.firma !== "firmato" && r.firma !== "non_disponibile",
-            ).length,
-          ],
-          ["Valore con oneri", euroSub(totale)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border bg-background p-3">
-            <p className="text-xs text-muted-foreground">{t(String(label))}</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
-          </div>
-        ))}
-      </div>
+      <IndicatoriDitta dati={[
+        [t("Contratti"), righe.length],
+        [t("Attivi"), righe.filter((r) => r.contratto.stato === "attivo").length],
+        [t("Senza firma registrata"), righe.filter((r) => r.firma !== "firmato" && r.firma !== "non_disponibile").length],
+        [t("Valore con oneri"), euroSub(totale)],
+      ]} />
       <div className="space-y-3 rounded-xl border bg-background p-3">
         <div className="flex flex-wrap gap-2">
           <div
@@ -256,7 +245,7 @@ export function ElencoContrattiSub({
               </Button>
             ))}
           </div>
-          <div className="relative min-w-48 flex-1">
+          <div className="relative min-w-0 flex-1 basis-56">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca contratti e commesse")}
@@ -290,7 +279,7 @@ export function ElencoContrattiSub({
             <option value="fine">{t("Fine prevista")}</option>
           </UniformSelect>
         </div>
-        <div
+        {(righe.length>1||fase!=="tutti")&&<div
           className="flex flex-wrap items-center gap-1 border-t pt-2"
           role="group"
           aria-label={t("Stato lavori")}
@@ -313,9 +302,9 @@ export function ElencoContrattiSub({
               </Button>
             ),
           )}
-        </div>
+        </div>}
       </div>
-      <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+      {righe.length>1&&<div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
         <p>
           {t("{n} di {totale} contratti ·", { n: filtrate.length, totale: righe.length })}{" "}
           {contesto === "commesse"
@@ -323,7 +312,7 @@ export function ElencoContrattiSub({
             : t("seleziona un contratto per i dettagli")}
         </p>
         <p>{t("Stato lavori e firma sono distinti")}</p>
-      </div>
+      </div>}
       {filtrate.length === 0 ? (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <p className="text-sm text-muted-foreground">

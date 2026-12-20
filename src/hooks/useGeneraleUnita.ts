@@ -48,10 +48,18 @@ async function conPosizioni(e: ElencoUnita): Promise<ElencoUnita> {
   const ids = e.unita.map((u) => u.orderId);
   if (!ids.length) return e;
   try {
-    const { data, error } = await db.from("unita_immobiliari").select("order_id, posizione").in("order_id", ids);
-    if (error || !Array.isArray(data)) return e;
-    const posizioni = new Map((data as { order_id: string; posizione: number | null }[]).map((r) => [r.order_id, r.posizione]));
-    return { ...e, unita: e.unita.map((u) => ({ ...u, posizione: posizioni.get(u.orderId) ?? null })) };
+    type Riga = { superfici?: DatiUnita["superfici"]; order_id: string; posizione: number | null; prezzo_minimo?: number | null };
+    const righe = new Map<string, Riga>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await db.from("unita_immobiliari")
+        .select(e.permessi.importi ? "order_id,posizione,prezzo_minimo,superfici" : "order_id,posizione,superfici").in("order_id", ids.slice(i, i + 100));
+      if (error || !Array.isArray(data)) return e;
+      for (const r of data as Riga[]) righe.set(r.order_id, r);
+    }
+    return { ...e, unita: e.unita.map(u => {
+      const r = righe.get(u.orderId);
+      return { ...u, superfici: r?.superfici, posizione: r?.posizione ?? null, minimo: e.permessi.importi ? r?.prezzo_minimo : undefined };
+    }) };
   } catch {
     return e;
   }
@@ -62,8 +70,12 @@ export function useOrdinaUnita(generaleId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (ordine: string[]) => {
-      const { error } = await db.rpc("generale_unita_ordina", { p_generale_id: generaleId, p_ordine: ordine });
+      const { data, error } = await db.rpc("generale_unita_ordina", { p_generale_id: generaleId, p_ordine: ordine });
       if (error) throw error;
+      if (data !== ordine.length) {
+        await qc.invalidateQueries({ queryKey: chiaviUnita.elenco(generaleId) });
+        throw new Error("Ordine aggiornato solo in parte. Verifica le unità e riprova.");
+      }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: chiaviUnita.elenco(generaleId) }),
   });
@@ -85,12 +97,14 @@ function useRileggi(generaleId: string) {
 }
 
 export interface DatiUnita {
+  superfici?: import("@/lib/orders/generali/superfici").Superfici;
   sigla?: string;
   edificio?: string | null;
   piano?: string | null;
   tipologia?: string | null;
   mq_commerciali?: number | null;
   millesimi?: number | null;
+  prezzo_minimo?: number | null;
   prezzo_listino?: number | null;
   prezzo_trattato?: number | null;
   prezzo_rogito?: number | null;
@@ -103,8 +117,16 @@ export interface DatiUnita {
 export function useSalvaUnita(generaleId: string) {
   const rileggi = useRileggi(generaleId);
   return useMutation({
-    mutationFn: async ({ orderId, dati }: { orderId: string; dati: DatiUnita }) => {
-      const { error } = await db.rpc("generale_unita_salva", { p_order_id: orderId, p_dati: dati });
+    mutationFn: async ({ orderId, dati, precedente }: { orderId: string; dati: DatiUnita; precedente?: number | null }) => {
+      if ("prezzo_minimo" in dati) {
+        if (precedente === undefined || dati.prezzo_minimo === undefined || Object.keys(dati).length !== 1) throw new Error("Ricarica il prezzo minimo.");
+        const { error } = await db.rpc("generale_unita_minimo", {
+          p_generale: generaleId, p_unita: orderId, p_minimo: dati.prezzo_minimo, p_prima: precedente,
+        });
+        if (error) throw error;
+        return;
+      }
+      const { error } = await db.rpc(dati.superfici ? "generale_unita_superfici" : "generale_unita_salva", { p_order_id: orderId, p_dati: dati });
       if (error) throw error;
     },
     onSuccess: () => rileggi(),

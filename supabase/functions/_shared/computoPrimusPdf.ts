@@ -309,7 +309,12 @@ export function leggiComputoPrimus(pagine: PdfPaginaPosizionata[]): ComputoStrut
         const n = Number(primo);
         const attesa = corrente ? Number(corrente.voce.numero_ordine) + 1 : null;
         // A wrapped tariff suffix «02» is not the next ordinal «2» while a description is open.
-        const suffisso = corrente && !corrente.chiusa && /^0\d+$/.test(primo) && !riga.codici[0].includes("/");
+        // Anche «01.A09.A55.0» + «10» può coincidere col progressivo successivo.
+        const tariffaSpezzata = /^\d{2}$/.test(primo) && /(?:^|\.)[A-Z]\d{2}\.[A-Z]\d{2}\.\d$/i.test(corrente?.voce.codici.at(-1) ?? "");
+        const suffisso = corrente && !corrente.chiusa && !riga.codici[0].includes("/") && (/^0\d+$/.test(primo) || tariffaSpezzata);
+        if (suffisso && tariffaSpezzata && corrente) {
+          corrente.voce.codici[corrente.voce.codici.length - 1] += riga.codici.shift();
+        }
         const nuova = !suffisso && (!corrente || corrente.chiusa || (n === attesa && !!riga.testo));
         if (nuova) {
           if (corrente && !corrente.chiusa) avvisi.push(`Voce ${corrente.voce.numero_ordine}: non chiusa prima della ${n}.`);

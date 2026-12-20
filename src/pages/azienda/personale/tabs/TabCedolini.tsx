@@ -1,4 +1,6 @@
 import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
+import { BusteSospese } from "@/components/personale/BusteSospese";
+import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
 import { useState } from "react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -33,6 +35,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Un documento ricavato dal PDF del consulente (hr_paghe_documenti). */
 interface DocumentoPaghe {
+  dati?:unknown;
   id: string;
   tipo: TipoDocumentoPaghe;
   per_dipendente: boolean;
@@ -99,7 +102,7 @@ type PeriodoIniziale = { annoIniziale?: string | null; meseIniziale?: string | n
 
 export function TabCedolini(periodo: PeriodoIniziale = {}) {
   const t = useT();
-  const [view,setView]=useState<'cedolini'|'versamenti'|'benefit'|'registers'>('cedolini');
+  const [view,setView]=useState<'primaNota'|'cedolini'|'versamenti'|'benefit'|'registers'>('cedolini');
   const permissions=usePermissions();
   const { effectiveCompany } = useAuth();
   const [per, setPer] = useState<PeriodoPaghe>(() => ({
@@ -112,8 +115,8 @@ export function TabCedolini(periodo: PeriodoIniziale = {}) {
     if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: String(new Date().getMonth() + 1) });
   };
   return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
-    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
-  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
+    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['primaNota','Prima nota paghe'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
+  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='primaNota' ? (effectiveCompany?.id && permissions.isAdmin && !permissions.isLoading && <PrimaNotaMese key={[effectiveCompany.id,per.anno,per.mese].join("-")} company={effectiveCompany.id} anno={Number(per.anno)} mese={Number(per.mese)} />) : view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
 }
 
 /** F24 del consulente e Cassa Edile: i versamenti che nascono dalle paghe, in una scheda a parte. */
@@ -129,7 +132,7 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany,userRoles } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const permissions = usePermissions();
@@ -157,7 +160,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_paghe_documenti" as never)
-        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto")
+        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati")
         .eq("company_id", companyId!)
         .eq("anno", parseInt(filterYear))
         .is("sostituito_da", null)
@@ -497,6 +500,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const selezione = pagina.flatMap(r => r.docs)
     .filter(d => d.per_dipendente && d.hr_profilo_id && !d.pubblicato_at && d.caricamento_id);
   const daPubblicare = selezione.length;
+  const sospese=documenti.filter(d=>d.tipo==="cedolino"&&!d.cedolino_id&&(filterMese==="tutti"||d.mese===Number(filterMese))).map(d=>({...d,anno:d.anno??Number(filterYear),mese:d.mese??0,employee_id:d.employee_id??null,hr_profilo_id:d.hr_profilo_id??null,cedolino_id:d.cedolino_id,dati:d.dati,nome_letto:d.nome_letto??null}));
   const documentiAziendaVisibili = documentiAzienda.filter((d) => filterMese === "tutti" || d.mese === Number(filterMese));
 
   // Render gated DOPO tutti gli hook → Rules of Hooks rispettate (i ristretti
@@ -511,6 +515,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
   return (
     <div className="space-y-4 mt-4">
+      {companyId&&!documentsError&&sospese.length>0&&<BusteSospese docs={sospese} company={companyId} edit={canEdit&&permissions.isAdmin&&!userRoles?.includes("super_admin")}/>}
       {documentsError && <HrQueryError label={t("Documenti e stato di consegna non disponibili")} onRetry={retryDocuments} />}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">

@@ -4,7 +4,7 @@ const detail = "/module-art/serramenti-porte-interne-dettaglio.jpg";
 export const porteInterneContent: SrEditorialContent = {
   id: "porte-interne", cover: "/module-art/serramenti-porte-interne-cover.jpg",
   images: [{ url: detail, name: "Maniglia, bordo anta e telaio" }],
-  hero: "Ogni stanza,\nla sua apertura.", subtitle: "Porte interne coordinate con i tuoi spazi: aperture, finiture e posa definite vano per vano.", eyebrow: "PORTE INTERNE",
+  hero: "Porte interne\nstanza per stanza", subtitle: "Porte interne coordinate con i tuoi spazi: aperture, finiture e posa definite vano per vano.", eyebrow: "PORTE INTERNE",
   needs: [
     ["Usare bene lo spazio", "Verificare ingombri, passaggio e posizione degli arredi prima di scegliere tra battente e scorrevole."],
     ["Coordinare le finiture", "Confrontare anta, telaio, coprifili e maniglie con pavimenti e colori degli ambienti."],
@@ -39,7 +39,7 @@ export const porteInterneContent: SrEditorialContent = {
     ["Cosa controlliamo alla consegna?", "Modello, finitura, apertura, movimento, chiusura, maniglie e coprifili previsti. Eventuali regolazioni o ripristini residui vengono annotati."],
   ],
   blocks: {
-    comeFunziona: { title: "Una porta, *più elementi da scegliere*.", intro: "La proposta distingue le parti della fornitura e le lavorazioni necessarie nel vano reale.", photo: detail, items: [
+    comeFunziona: { title: "Una porta, *più elementi da scegliere*.", intro: "Una volta aperta, l’anta occupa parte della stanza. Immagina la posizione dei mobili e degli interruttori per valutare il verso di apertura o l’alternativa scorrevole.", photo: detail, items: [
       ["Anta e apertura", "Modello, misure, senso di apertura e sistema a battente o scorrevole per ciascun ambiente."],
       ["Telaio e coprifili", "Configurazione coerente con spessore della parete e finiture, con le parti conservate o sostituite indicate."],
       ["Maniglia e chiusura", "Accessori, finitura e utilizzo desiderato vengono confermati insieme alla porta."],

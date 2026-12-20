@@ -93,7 +93,7 @@ export function analizza(
   // Non attribuire a un cantiere il personale citato solo nelle istruzioni successive.
   // Una frase descrittiva senza sito resta parte della stessa scheda.
   for (const parte of testo.trim().split(/\n\s*\n/)) {
-    for (const riga of parte.split(/\n(?=\s*(?:#\s*)?cantiere\b)/i)) {
+    for (const riga of parte.split(/\n(?=\s*(?:(?:#\s*)?cantiere\b|[^\n]*\b(?:ferie|malattia|assente|riposo|permesso)\b))/i)) {
       const frasi = riga
         .split(/(?:;|[.!?])\s+|\n/)
         .map((x) => x.trim())
@@ -105,7 +105,7 @@ export function analizza(
             frasi.every(
               (f) =>
                 siti(espandi(f), c).length === 1 ||
-                /\b(ferie|malattia|assente|riposo|permesso|raggiunge|come oggi|come ieri)\b/.test(
+                /\b(ferie|malattia|assente|riposo|permesso|raggiunge|come oggi|come ieri|in magazzino)\b/.test(
                   normalizza(f),
                 ),
             )))
@@ -147,11 +147,14 @@ export function analizza(
     ) ||
     /\b\d{1,2}[/-]\d{1,2}\b/.test(testo.replace(/\b\d{1,2}[:.]\d{2}\b/g, " "));
   const nomiCatalogo = new Set(c.persone.map((p) => normalizza(p.nome)));
+  let precedente: string[]=[];
   return blocchi.map((originale): Proposta => {
     const s = espandi(originale);
     const cantieri = siti(s, c);
     const dubbi: string[] = [];
-    if (cantieri.length !== 1)
+    const magazzino=!cantieri.length && contiene(s,"in magazzino");
+    if(magazzino) dubbi.push("Conferma il lavoro libero in magazzino.");
+    else if (cantieri.length !== 1)
       dubbi.push(
         cantieri.length ? "Più cantieri possibili" : "Cantiere da scegliere",
       );
@@ -214,7 +217,29 @@ export function analizza(
         dubbi.push("Squadra da controllare: " + sq.nome);
       else persone.push(...sq.componenti);
     }
+    const esclusione=s.match(/\b(?:tranne|eccetto|escluso|esclusa|senza) (.+)$/);
+    if(esclusione){
+      const esclusi=new Set<string>();
+      for(const nome of nomiCatalogo) if(contiene(esclusione[1],nome)){
+        const candidati=nomi.get(nome)??[];
+        const esatti=candidati.filter(p=>p.cognome&&contiene(esclusione[1],p.nome+" "+p.cognome));
+        for(const p of esatti.length?esatti:candidati) esclusi.add(p.id);
+        if(!esatti.length&&candidati.length>1)dubbi.push("Scegli quale "+nome+" escludere");
+      }
+      for(let i=persone.length-1;i>=0;i--) if(esclusi.has(persone[i]))persone.splice(i,1);
+      dubbi.push("Controlla le persone escluse prima di confermare.");
+    }
+    const eccezione=/\b(ferie|malattia|assente|assenti|riposo|permesso|non|annulla|sposta|sostituisci|tranne|eccetto|senza|invece|escluso|esclusa)\b/.test(s);
+    const incerta=()=>dubbi.some(d=>/Scegli quale|Forse intendevi|Squadra da controllare/.test(d));
+    if(!persone.length && precedente.length && !eccezione && !incerta() && cantieri.length===1 &&
+       /^(?:poi |nel pomeriggio |la mattina |dopo )?(?:passano|vanno|si spostano|stessa squadra|gli stessi)\b/.test(s)){
+      persone.push(...precedente);
+      dubbi.push("Squadra ripresa dalla frase precedente. Conferma i nomi.");
+    }
+    precedente=eccezione||incerta()||cantieri.length!==1?[]:unici(persone);
+    const senzaMezzo=s.match(/\bsenza (.+)$/)?.[1];
     const mezzi = c.mezzi
+      .filter(m=>!senzaMezzo || !(contiene(senzaMezzo,m.nome)||contiene(senzaMezzo,m.targa)))
       .filter((m) => contiene(s, m.nome) || contiene(s, m.targa))
       .filter((m) => {
         if (
@@ -230,6 +255,11 @@ export function analizza(
     const ore = [
       ...originale.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g),
     ].map((m) => m[1].padStart(2, "0") + ":" + m[2]);
+    const misto=originale.match(/(?<![\d:./-])\b([01]?\d|2[0-3])(?:[:.]([0-5]\d))?(?:\s+alle\s+|\s*[-–—]\s*)([01]?\d|2[0-3])(?:[:.]([0-5]\d))?\b(?![:./-]\d)/i);
+    if(ore.length===1 && misto && (!!misto[2]!==!!misto[4])){
+      ore.splice(0,1,misto[1].padStart(2,"0")+":"+(misto[2]??"00"),misto[3].padStart(2,"0")+":"+(misto[4]??"00"));
+      dubbi.push("Verifica la fascia oraria proposta");
+    }
     if (!ore.length) {
       const oreIntere = originale.match(
         /\b(?:dalle\s+)?([01]?\d|2[0-3])(?:\s+alle\s+|\s*[-–]\s*)([01]?\d|2[0-3])\b/i,
@@ -242,15 +272,22 @@ export function analizza(
         dubbi.push("Verifica la fascia oraria proposta");
       }
     }
+    if (!ore.length) {
+      const inizio = originale.match(/\b(?:ore|alle|dalle)\s+([01]?\d|2[0-3])\b(?![:./-]\d)/i);
+      if (inizio) {
+        ore.push(inizio[1].padStart(2, "0") + ":00");
+        dubbi.push("Verifica l’orario di fine");
+      }
+    }
     if (
-      /\b(ferie|malattia|assente|assenti|riposo|permesso|pomeriggio|mattina|sera|eccetto|escluso)\b/.test(
+      /\b(ferie|malattia|assente|assenti|riposo|permesso|sera|eccetto|escluso)\b/.test(
         s,
       )
     )
       dubbi.push(
         "Verifica orari, eccezioni e assenze. Nessuna modifica alle presenze.",
       );
-    if (/\b(come oggi|come ieri)\b/.test(s))
+    if (/\b(come oggi|come ieri|stessi di ieri|come ieri sera)\b/.test(s))
       dubbi.push(
         "Importa solo le schede da mantenere. Le altre restano da verificare.",
       );
@@ -258,11 +295,22 @@ export function analizza(
       dubbi.push(
         "Verifica le tappe separatamente. Indica per ciascuna cantiere e orario.",
       );
+    if (!ore.length && !eccezione && !/\d/.test(s)) {
+      const mattina=/\b(mattina|mattino)\b/.test(s);
+      const pomeriggio=contiene(s,"pomeriggio");
+      if(mattina!==pomeriggio && !/\b(sera|notte|tutto il giorno|intera giornata)\b/.test(s)){
+        ore.push(...(mattina?["08:00","12:00"]:["13:00","17:00"]));
+        dubbi.push("Fascia indicativa. Verifica gli orari prima di includere la scheda.");
+      }
+    }
+    if(/\b(mattina|mattino|pomeriggio)\b/.test(s)&&!dubbi.some(d=>d.startsWith("Fascia indicativa"))) dubbi.push("Verifica la fascia oraria proposta");
+    if(ore.length===2 && ore[1]<=ore[0]) dubbi.push(ore[1]===ore[0]||ore[1]==="00:00"?"Verifica l’ora di fine sulla scheda.":"Fine prima dell’inizio. Se è un turno notturno verifica le due date in Analizza programmazione.");
     if (ore.length > 2) dubbi.push("Più fasce orarie");
     return {
       originale,
       faseId: fasi.length === 1 ? fasi[0].id : undefined,
-      cantiere: cantieri.length === 1 ? cantieri[0].id : "",
+      cantiere: cantieri.length === 1 ? cantieri[0].id : magazzino?"libero":"",
+      ...(magazzino?{attivita:"Magazzino"}:{}),
       persone: unici(persone),
       mezzi,
       inizio: ore[0] ?? "",

@@ -1,4 +1,5 @@
 import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
+import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 // MP04 + MP-FINAL — Hub WhatsApp con sub-tabs (Numeri/Template/Broadcast/Notifiche).
 //
 // Variante ADMIN MARKETING (/admin/marketing/whatsapp): mostra SOLO la parte
@@ -83,6 +84,7 @@ export default function WhatsAppHubPage() {
         {!isAdminContext && <TabsContent value="assistenza"><CareInbox /></TabsContent>}
         <TabsContent value="numeri" className="mt-0">
           <fieldset disabled={!isAdminContext && !access.configure}><WhatsAppMultiNumeroTab /></fieldset>
+          {!isAdminContext && <LinkWhatsAppPersonale />}
         </TabsContent>
         {!isAdminContext && (
           <TabsContent value="regia" className="mt-0">

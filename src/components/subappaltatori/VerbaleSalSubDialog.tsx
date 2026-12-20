@@ -1,3 +1,4 @@
+import { ConfrontoSalDitta } from "@/components/subappaltatori/ConfrontoSalDitta";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
 import { puoConsultareSalSub, puoScrivereSalSub } from "@/lib/permessi/contabilitaSubappalto";
@@ -280,7 +281,7 @@ export function VerbaleSalSubDialog({
           className="flex h-[92dvh] max-h-[92dvh] max-w-6xl flex-col gap-0 overflow-hidden p-0"
           onPointerDownOutside={(e) => e.preventDefault()}
         >
-          <DialogHeader className="border-b p-4 pr-12">
+          <DialogHeader className="border-b bg-primary/5 p-4 pr-12">
             <DialogTitle>{t("Verbale SAL #{numero_sal}", { numero_sal: String(sal.numero_sal ?? "") })}</DialogTitle>
             <DialogDescription>
               {t("Periodo, riepilogo e documenti del subappalto. Il SAL e i pagamenti restano invariati.")}
@@ -496,11 +497,13 @@ export function VerbaleSalSubDialog({
                               <span className="block text-xs text-muted-foreground">{t("Rif. {id}", { id: r.id.slice(0, 8) })}</span>
                             </span>
                           </Button>
-                          <AccettazioneVerbale
+                          <ConfrontoSalDitta contratto={sal.contratto_id} verbale={r.id} sha={r.pdf_sha256} scrive={puoScrivereSalSub(p)&&!r.accettato_il&&r.id===storico.data?.[0]?.id&&["pagato","verificato"].includes(sal.stato)}>
+                            <AccettazioneVerbale
                             verbale={r}
                             puoRegistrare={puoScrivereSalSub(p)}
                             onSalvata={() => void storico.refetch()}
-                          />
+                            />
+                          </ConfrontoSalDitta>
                         </div>
                       ))
                     )}
@@ -707,7 +710,7 @@ function AccettazioneVerbale({ verbale, puoRegistrare, onSalvata }: { verbale: S
         <Input aria-label={t("Data dell'accettazione")} type="date" value={data} onChange={(e) => setData(e.target.value)} className="h-8 text-xs" />
       </div>
       <UniformSelect aria-label={t("Come è arrivata l'accettazione")} value={modo} onChange={(e) => setModo(e.target.value)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-        {Object.entries(MODI_ACCETTAZIONE).map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
+        {Object.entries(MODI_ACCETTAZIONE).filter(([v]) => v !== "portale").map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
       </UniformSelect>
       <div className="flex justify-end gap-1.5">
         <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setAperto(false)}>{t("Annulla")}</Button>

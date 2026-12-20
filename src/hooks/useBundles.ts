@@ -109,12 +109,12 @@ const SELECT_BUNDLE_CON_VOCI = `*,
              article_families(nome, modalita_prezzo_base, immagine_url)
            )`;
 
-export function useBundlesList(filters?: { vertical?: string; tipoLavoro?: BundleTipoLavoro }) {
+export function useBundlesList(filters?: { vertical?: string; tipoLavoro?: BundleTipoLavoro }, enabled = true) {
   const companyId = useEffectiveCompanyId();
 
   const query = useQuery({
     queryKey: queryKeys.bundles.list(companyId ?? undefined, filters),
-    enabled: !!companyId,
+    enabled: enabled && !!companyId,
     queryFn: async (): Promise<Bundle[]> => {
       let q = supabase.from("bundle_prodotti")
         .select(SELECT_BUNDLE_CON_VOCI)

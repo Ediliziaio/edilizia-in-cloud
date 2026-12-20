@@ -16,10 +16,11 @@ const MIGRAZIONE = readFileSync(join(RADICE, "supabase/migrations/20290901662000
 
 describe("tetti per strumento/destinatario e pausa generale: index.ts", () => {
   it("destinatarioDaArgs e tool.name sono passati a mcp_reserve_tool_call", () => {
-    const blocco = INDEX_TS.slice(
-      INDEX_TS.indexOf('admin.rpc("mcp_reserve_tool_call"'),
-      INDEX_TS.indexOf('admin.rpc("mcp_reserve_tool_call"') + 400,
-    );
+    const inizio = INDEX_TS.indexOf('admin.rpc(lavoro ? "mcp_prenota_passo" : "mcp_reserve_tool_call"');
+    expect(inizio).toBeGreaterThan(0);
+    const blocco = INDEX_TS.slice(inizio, INDEX_TS.indexOf("if (reserveError)", inizio));
+    const passi = readFileSync(join(RADICE, "supabase/migrations/20291216063007_mcp_lavori.sql"), "utf8");
+    expect(passi).toMatch(/public\.mcp_reserve_tool_call\(p_kind,p_id,p_request_id,p_fingerprint,p_sensitive,p_scope,\s*p_company_id,p_actor_id,p_tool_name,p_destinatario\)/);
     expect(blocco).toContain("p_tool_name: tool.name");
     expect(blocco).toContain("p_destinatario: destinatarioDaArgs(args)");
   });

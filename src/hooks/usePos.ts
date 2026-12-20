@@ -1,3 +1,4 @@
+import type { CoperturaPsc } from "../../supabase/functions/_shared/posCoperturaPsc";
 import { versioneFontiIntegraliPos } from "../../supabase/functions/_shared/posFontiIntegrali";
 /**
  * POS sul modello ufficiale: lettura e salvataggio dei documenti, figure della
@@ -270,7 +271,7 @@ export async function datiAppPos(companyId: string, posId: string) {
 export async function lavorazioniAiPos(companyId: string, posId: string, perimetro?: {
   fasi: string[]; ambito: string; pscOcrDa?: number; computo?: { id: string; capitoli: string[] };
 }) {
-  return chiamaServerPos<{ lavorazioni: Lavorazione[]; modalita_organizzative?: string; avvisi?: string[]; ditte?: string[] }>({
+  return chiamaServerPos<{ lavorazioni: Lavorazione[]; modalita_organizzative?: string; avvisi?: string[]; copertura_psc?: CoperturaPsc | null; ditte?: string[] }>({
     azione: "lavorazioni_ai", company_id: companyId, pos_id: posId,
     fasi_ai: perimetro?.fasi, ambito_ai: perimetro?.ambito, psc_ocr_da: perimetro?.pscOcrDa,
     capitoli_ai: perimetro?.computo?.capitoli, computo_ai_id: perimetro?.computo?.id,

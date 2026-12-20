@@ -110,7 +110,7 @@ export function CrmChannelRoi({ companyId, days }: { companyId: string; days: nu
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nessun canale con dati nel periodo.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">Nessuna spesa e nessuna vendita nel periodo: registra le spese per canale per confrontarli.</p>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -153,7 +153,7 @@ export function CrmChannelRoi({ companyId, days }: { companyId: string; days: nu
               </table>
             </div>
             {!anyCost && (
-              <p className="mt-2 text-[11px] text-muted-foreground">Aggiungi le spese per canale in campaign_costs per calcolare CPL e ROAS.</p>
+              <p className="mt-2 text-[11px] text-muted-foreground">Registra le spese per canale per calcolare CPL e ROAS.</p>
             )}
           </>
         )}

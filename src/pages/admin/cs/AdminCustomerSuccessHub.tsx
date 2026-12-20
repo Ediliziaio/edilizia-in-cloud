@@ -21,7 +21,7 @@ import {
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+
 import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
 import GlobalTickets from "@/pages/admin/GlobalTickets";
 
@@ -116,11 +116,10 @@ export default function AdminCustomerSuccessHub() {
 
   return (
     <div className="space-y-3 pb-20 sm:pb-0">
-      <AdminHeroHeader
-        icon={HeartHandshake}
-        title="Assistenza Clienti"
-      />
-      {permissions.super_admin && <Link to="/admin/aziende" className="inline-flex text-sm font-medium text-primary underline-offset-4 hover:underline">Apri elenco clienti</Link>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="flex items-center gap-2 text-xl font-semibold"><HeartHandshake className="h-5 w-5 text-primary" />Assistenza Clienti</h1>
+        {permissions.super_admin && <Link to="/admin/aziende" className="text-sm font-medium text-primary hover:underline">Apri elenco clienti</Link>}
+      </div>
 
       <AdminHubTabs<CSTab>
         activeTab={activeTab}

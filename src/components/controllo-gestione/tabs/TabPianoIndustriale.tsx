@@ -658,3 +658,5 @@ function IndiciPrev({ periodi }: { periodi: PianoPeriodo[] }) {
     </Card>
   );
 }
+
+export default TabPianoIndustriale;

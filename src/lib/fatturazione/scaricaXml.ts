@@ -1,14 +1,7 @@
-// «Scarica XML» di una fattura elettronica (24/09/2026). Nell'editor la voce di
-// menu non faceva niente e il pulsante «Esporta XML» scaricava il PDF.
-//
-// Se la fattura è partita, si scarica il file che è partito davvero (quello
-// salvato da invia-sdi). Se non è ancora partita, lo si genera con lo stesso
-// generatore che userà l'invio: è l'anteprima di quello che riceverà lo SDI.
-
 import { supabase } from "@/integrations/supabase/client";
 import { generateFatturaPAXML } from "@/lib/fatturazione/generateXML";
 import type { AnagraficaAzienda, DocumentoFiscale } from "@/types/fatturazione";
-import { toast } from "sonner";
+import { leggiOriginaleEmessa, scaricaFileOriginale } from "./originaleEmessaImportata";
 
 const TIPI_INVERSIONE = ["reverse_charge_interno", "integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"];
 
@@ -43,58 +36,107 @@ async function conFatturaCollegata(doc: DocumentoFiscale): Promise<DocumentoFisc
   return doc;
 }
 
-/** Un documento già trasmesso si rappresenta solo dall'originale archiviato. */
+export function usaOriginale(doc: DocumentoFiscale) {
+  return !!doc.sdi_file_xml_url || !!doc.sdi_identificativo ||
+    (String(doc.sdi_stato ?? "").toUpperCase() !== "NS" &&
+      (!!doc.sdi_id_trasmissione || ["inviata_sdi", "consegnata", "accettata"].includes(doc.stato)));
+}
+
+const errore = "XML originale SdI non verificabile. Riprova o recuperalo dal cassetto fiscale.";
+
 export function esigiOriginaleSeTrasmesso(doc: DocumentoFiscale): void {
-  const trasmesso = !!doc.sdi_id_trasmissione || ['inviata_sdi','consegnata','accettata'].includes(doc.stato);
-  if (trasmesso && String(doc.sdi_stato ?? '').toUpperCase() !== 'NS' && !doc.sdi_file_xml_url) throw new Error("L'XML originale trasmesso non è disponibile. Non è possibile ricrearlo dai dati attuali: recupera l'originale dal cassetto SDI.");
+  if (usaOriginale(doc) && (!doc.id || !doc.company_id)) throw new Error(errore);
+}
+
+export async function originaleSdi(id: string, company_id: string) {
+  if (!id || !company_id) throw new Error(errore);
+  const { data, error, response } = await supabase.functions.invoke<Blob>("originale-sdi", {
+    body: { id, company_id },
+  });
+  const nome = response?.headers.get("content-disposition")
+    ?.match(/^attachment; filename="([a-z]{2}[a-z0-9]{2,28}_[a-z0-9]{1,5}\.xml(?:\.p7m)?)"$/i)?.[1];
+  if (error || !data?.size || !nome) throw new Error(errore);
+  return { file: data, nome };
 }
 
 export async function scaricaXmlFattura(
   doc: DocumentoFiscale,
-  azienda: AnagraficaAzienda | null | undefined,
+  _azienda?: AnagraficaAzienda | null,
 ): Promise<void> {
-  esigiOriginaleSeTrasmesso(doc);
-  let file: Blob;
-  let nome: string;
-  if (doc.sdi_file_xml_url) {
-    const { data, error } = await supabase.storage.from("fatture-xml").download(doc.sdi_file_xml_url);
-    if (error || !data) throw error ?? new Error("File non trovato");
-    file = data;
-    nome = doc.sdi_file_xml_url.split("/").pop() || "fattura.xml";
-  } else {
-    if (!azienda) throw new Error("Dati dell'azienda non ancora caricati: riprova tra un attimo.");
-    const avvisi = avvisiXmlPa(doc);
-    if (avvisi.length > 0) {
-      toast.warning("XML scaricato, ma non è pronto per l'invio", {
-        description: `${avvisi.join(" ")} Inseriscilo nella sezione Fatturazione elettronica della fattura (o nell'anagrafica del cliente).`,
-        duration: 12000,
-      });
-    }
-    file = new Blob([generateFatturaPAXML(await conFatturaCollegata(doc), azienda)], { type: "application/xml" });
-    nome = `${(doc.numero || "fattura").replace(/[^a-zA-Z0-9-]/g, "_")}.xml`;
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  a.click();
-  URL.revokeObjectURL(url);
+  if (!usaOriginale(doc)) throw new Error("Nessun originale SdI disponibile. Consulta l’anteprima XML del documento.");
+  const { file, nome } = await originaleSdi(doc.id, doc.company_id);
+  scaricaFileOriginale(file, nome);
 }
 
-/**
- * L'XML della fattura come testo: quello partito davvero se c'è, altrimenti
- * quello che partirebbe adesso (stesso generatore dell'invio).
- */
 export async function leggiXmlFattura(
   doc: DocumentoFiscale,
   azienda: AnagraficaAzienda | null | undefined,
 ): Promise<{ xml: string; partito: boolean }> {
   esigiOriginaleSeTrasmesso(doc);
-  if (doc.sdi_file_xml_url) {
-    const { data, error } = await supabase.storage.from("fatture-xml").download(doc.sdi_file_xml_url);
-    if (error || !data) throw error ?? new Error("File non trovato");
-    return { xml: await data.text(), partito: true };
+  if (usaOriginale(doc)) {
+    const { file, nome } = await originaleSdi(doc.id, doc.company_id);
+    if (/\.p7m$/i.test(nome)) throw new Error("File firmato. Scarica l’originale P7M.");
+    return { xml: await file.text(), partito: true };
   }
   if (!azienda) throw new Error("Dati dell'azienda non ancora caricati: riprova tra un attimo.");
   return { xml: generateFatturaPAXML(await conFatturaCollegata(doc), azienda), partito: false };
+}
+
+type RigaXml = { id: string; numero: string; origine?: string; data_emissione?: string; senzaFile?: boolean };
+
+async function originalePerZip(d: RigaXml, companyId: string) {
+  if (d.origine !== "importata") return originaleSdi(d.id, companyId);
+  if (d.senzaFile) throw new Error(errore);
+  const { data, error } = await supabase.from("invoices")
+    .select("invoice_number,issue_date,external_xml_url,external_xml_body_index")
+    .eq("company_id", companyId).eq("id", d.id).is("deleted_at", null).single();
+  if (error || !data?.external_xml_url || data.invoice_number !== d.numero || data.issue_date !== d.data_emissione)
+    throw new Error(errore);
+  const originale = await leggiOriginaleEmessa(data.external_xml_url, companyId);
+  const { leggiFatturaPA } = await import("../../../supabase/functions/_shared/fatturapaReader");
+  const fattura = leggiFatturaPA(originale.xml, new DOMParser(), data.external_xml_body_index ?? 0);
+  if (!fattura || fattura.numero !== d.numero || fattura.data !== d.data_emissione) throw new Error(errore);
+  return { ...originale, sorgente: data.external_xml_url, indice: data.external_xml_body_index ?? 0 };
+}
+
+export async function zipOriginaliSdi(selectedDocs: readonly RigaXml[], companyId: string,
+  avanzamento?: (fatti: number, mancanti: number) => void) {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  const usati = new Map<string, { nome: string; sorgente?: string; indici: Set<number>; bytes: Uint8Array }>();
+  const lotti: string[] = [];
+  const mancanti: string[] = [];
+  for (let i = 0; i < selectedDocs.length; i += 4) {
+    const gruppo = selectedDocs.slice(i, i + 4);
+    const risultati = await Promise.allSettled(gruppo.map(d => originalePerZip(d, companyId)));
+    for (const [j, risultato] of risultati.entries()) {
+      const d = gruppo[j];
+      if (risultato.status === "rejected") {
+        if (!avanzamento) throw new Error("ZIP annullato. Originale non verificabile per " + d.numero);
+        mancanti.push([d.data_emissione, d.numero].join("  ").replace(/[\r\n]/g, " "));
+        continue;
+      }
+      const { nome, file } = risultato.value;
+      if (!/^[a-z0-9_-][a-z0-9_.-]*\.xml(?:\.p7m)?$/i.test(nome)) throw new Error("Nome file non valido per " + d.numero);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const precedente = usati.get(nome.toLowerCase());
+      const lotto = "sorgente" in risultato.value ? risultato.value : undefined;
+      if (precedente) {
+        if (!lotto || precedente.sorgente !== lotto.sorgente || precedente.nome !== nome ||
+            precedente.indici.has(lotto.indice) || precedente.bytes.length !== bytes.length ||
+            !bytes.every((byte, k) => byte === precedente.bytes[k]))
+          throw new Error("ZIP annullato. Nome duplicato per " + d.numero);
+        precedente.indici.add(lotto.indice);
+        lotti.push(nome + " include anche " + d.numero.replace(/[\r\n]/g, " "));
+        continue;
+      }
+      usati.set(nome.toLowerCase(), { nome, bytes, sorgente: lotto?.sorgente, indici: new Set(lotto ? [lotto.indice] : []) });
+      zip.file(nome, bytes);
+    }
+    avanzamento?.(i + gruppo.length, mancanti.length);
+  }
+  if (!usati.size) throw new Error("Nessun originale disponibile per i documenti selezionati.");
+  if (lotti.length) zip.file("Lotti.txt", [usati.size + " file per " + (selectedDocs.length - mancanti.length) + " documenti", ...lotti].join("\r\n"));
+  if (mancanti.length) zip.file("Documenti-senza-originale.txt", ["Originali assenti o non verificabili", "Data  Numero", ...mancanti].join("\r\n"));
+  return zip.generateAsync({ type: "blob", compression: "DEFLATE" });
 }

@@ -49,6 +49,152 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261220-capacita-commerciale-squadre",
+    "slug": "capacita-squadre-nuove-commesse-budget-pubblicita",
+    "title": "Quante nuove commesse puoi avviare prima di aumentare la pubblicità?",
+    "excerpt": "Conta i giorni-squadra che puoi davvero usare, gli impegni già presi e lo spazio per sopralluoghi e preventivi. Un esempio per decidere se aumentare il budget.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "capacità squadre edili",
+      "nuove commesse",
+      "budget pubblicitario"
+    ],
+    "publishedAt": "2026-12-20",
+    "readTime": 11,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/capacita-squadre-nuove-commesse-budget-pubblicita.jpg"
+  },
+  {
+    "id": "eic-20261219-listino-fornitori-unita-qa",
+    "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
+    "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
+    "excerpt": "Un prezzo per scatola non è un prezzo al metro quadrato. Prova con un listino fittizio come il gestionale conserva unità, costo e versione tra preventivo e ordine.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "importare listino fornitori",
+      "gestionale edile",
+      "unità di misura",
+      "preventivi edilizia"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/importare-listino-fornitori-gestionale-edile-unita-misura.jpg",
+    "publishedAt": "2026-12-19",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261219-reso-materiale-fornitore-qa",
+    "slug": "reso-materiale-fornitore-commessa-gestionale-edile",
+    "title": "Reso parziale al fornitore: cosa controllare nel gestionale edile",
+    "excerpt": "Sei pezzi partono dal cantiere, quattro sono accettati. Prova come il gestionale separa quantità, credito del fornitore e costo della commessa.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "reso materiale fornitore",
+      "gestionale edile",
+      "gestione commesse edili",
+      "controllo costi di cantiere"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/reso-materiale-fornitore-commessa-gestionale-edile.jpg",
+    "publishedAt": "2026-12-19",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261218-rapportino-offline-qa",
+    "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
+    "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
+    "excerpt": "Un rapportino compilato senza rete è davvero arrivato? Prova salvataggio, sincronizzazione e controllo delle ore con due utenti e una commessa fittizia.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "rapportino di cantiere offline",
+      "gestionale edile",
+      "sincronizzazione ore cantiere",
+      "test software edile"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+    "publishedAt": "2026-12-18",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261218-chiusura-commessa",
+    "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
+    "title": "Come chiudere una commessa edile quando mancano ancora dei costi",
+    "excerpt": "Lavori finiti, ma manca una fattura? Distingui costi confermati, stime e scadenze. Prova la chiusura di commessa con un caso da 48.000 euro.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "chiusura commessa edile",
+      "consuntivo di commessa",
+      "costi di cantiere",
+      "gestionale edile"
+    ],
+    "readTime": 11,
+    "coverImage": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+    "publishedAt": "2026-12-18",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261215-cambio-costo-orario",
+    "slug": "cambio-costo-orario-manodopera-gestionale-edile",
+    "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
+    "excerpt": "Prova un gestionale edile con due tariffe, un rapportino tardivo e due commesse. Controlla che ore, decorrenza e costi effettivi tornino.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "costo orario manodopera",
+      "costo cantiere",
+      "gestionale edile",
+      "rapportini"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+    "publishedAt": "2026-12-17",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
+    "id": "eic-20261214-prova-permessi",
+    "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
+    "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",
+    "excerpt": "Prova i permessi di un gestionale edile con capocantiere, tecnico e amministrazione: due commesse fittizie, un rapportino e un cambio di squadra.",
+    "category": "Digitalizzazione",
+    "tags": [
+      "permessi gestionale edile",
+      "ruoli e commesse",
+      "test software gestionale"
+    ],
+    "readTime": 10,
+    "coverImage": "/blog/covers/permessi-gestionale-edile-prova-ruoli-commesse.jpg",
+    "publishedAt": "2026-12-14",
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    }
+  },
+  {
     "id": "eic-20261213-esportare-dati",
     "slug": "esportare-dati-gestionale-edile-test-commessa",
     "title": "Esportare i dati da un gestionale edile: la prova su una commessa",

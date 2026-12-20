@@ -30,7 +30,7 @@ export async function conGenerali<T extends RigaGerarchia & { description?: stri
   if (mancanti.length) for (const g of await leggi(mancanti)) noti.set(g.id, g);
   return righe.map((r) => {
     const g = r.commessa_generale_id ? noti.get(r.commessa_generale_id) : undefined;
-    return g ? { ...r, generale: { order_code: g.order_code, description: g.description } } : r;
+    return g ? { ...r, generale: { order_code: g.order_code, description: g.description } } : r.commessa_generale_id ? { ...r, commessa_generale_id: null } : r;
   });
 }
 

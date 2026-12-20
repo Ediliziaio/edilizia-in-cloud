@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Check, Send, FileSignature, Loader2, ExternalLink } from "lucide-react";
 import {
@@ -27,14 +27,21 @@ interface Props {
   documento_titolo?: string;
   default_email?: string;
   default_nome?: string;
+  anteprima?: string;
   pdf_missing?: boolean; // se true, avvisa che il PDF non è ancora pronto
 }
 
-export function RichiediFirmaDialog({
+export function RichiediFirmaDialog(props: Props) {
+  return props.open ? <ModuloFirma key={props.tipo_documento + props.documento_id} {...props} /> : null;
+}
+
+function ModuloFirma({
   open, onOpenChange, tipo_documento, documento_id, documento_titolo,
-  default_email = "", default_nome = "", pdf_missing = false,
+  anteprima, default_email = "", default_nome = "", pdf_missing = false,
 }: Props) {
   const t = useT();
+  const prefisso = useId();
+  const [conferma, setConferma] = useState(false);
   const [email, setEmail] = useState(default_email);
   const [nome, setNome] = useState(default_nome);
   const [tipoFirmatario, setTipoFirmatario] = useState<"b2b" | "b2c">("b2c");
@@ -46,20 +53,8 @@ export function RichiediFirmaDialog({
 
   const { mutate: richiedi, isPending } = useRichiediFirma();
 
-  useEffect(() => {
-    if (open) {
-      setEmail(default_email);
-      setNome(default_nome);
-      setTipoFirmatario("b2c");
-      setScadenzaGiorni(14);
-      setResult(null);
-      setCopied(false);
-      setIsSubmitting(false);
-    }
-  }, [open, default_email, default_nome]);
-
   const submit = () => {
-    if (isSubmitting) return; // già in corso: ignora il doppio click
+    if (isSubmitting || isPending) return; // già in corso: ignora il doppio click
     setIsSubmitting(true);
 
     const validation = validateRichiediFirmaForm({
@@ -80,6 +75,11 @@ export function RichiediFirmaDialog({
     setNome(validation.payload.signer_name);
     setScadenzaGiorni(validation.payload.scadenza_giorni);
 
+    if (!conferma) {
+      setIsSubmitting(false);
+      setConferma(true);
+      return;
+    }
     const payload: RichiediFirmaInput = {
       tipo_documento,
       documento_id: validation.payload.documento_id,
@@ -114,8 +114,8 @@ export function RichiediFirmaDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open={open} onOpenChange={v => { if (!isPending && !isSubmitting) onOpenChange(v); }}>
+      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto [overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileSignature className="h-5 w-5 text-orange-500" />
@@ -134,11 +134,22 @@ export function RichiediFirmaDialog({
           </Alert>
         )}
 
-        {!result ? (
+        {anteprima && !result && <Button asChild size="sm" variant="outline"><a target="_blank" rel="noopener noreferrer" href={anteprima}><ExternalLink className="mr-2 h-4 w-4"/>{t("Anteprima PDF")}</a></Button>}
+        {!result && conferma ? (
+          <section aria-live="polite" className="rounded-lg border bg-muted/30 p-4 text-sm">
+            <h3 className="mb-3 font-semibold">{t("Controlla i dati")}</h3>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
+              <dt>{t("Firmatario")}</dt><dd className="font-medium">{nome}</dd>
+              <dt>{t("Email")}</dt><dd>{email}</dd>
+              <dt>{t("Tipo firmatario")}</dt><dd>{tipoFirmatario === "b2b" ? t("B2B (azienda)") : t("B2C (consumatore)")}</dd>
+              <dt>{t("Scadenza")}</dt><dd>{scadenzaGiorni} {t("giorni")}</dd>
+            </dl>
+          </section>
+        ) : !result ? (
           <div className="space-y-3">
             <div>
-              <Label>{t("Email firmatario *")}</Label>
-              <Input
+              <Label htmlFor={prefisso + "-email"}>{t("Email firmatario *")}</Label>
+              <Input id={prefisso + "-email"}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -146,8 +157,8 @@ export function RichiediFirmaDialog({
               />
             </div>
             <div>
-              <Label>{t("Nome e cognome *")}</Label>
-              <Input
+              <Label htmlFor={prefisso + "-nome"}>{t("Nome e cognome *")}</Label>
+              <Input id={prefisso + "-nome"}
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
                 placeholder="Mario Rossi"
@@ -155,9 +166,9 @@ export function RichiediFirmaDialog({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>{t("Tipo firmatario")}</Label>
+                <Label htmlFor={prefisso + "-tipo"}>{t("Tipo firmatario")}</Label>
                 <Select value={tipoFirmatario} onValueChange={(v) => setTipoFirmatario(v as "b2b" | "b2c")}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id={prefisso + "-tipo"}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="b2c">{t("B2C (consumatore)")}</SelectItem>
                     <SelectItem value="b2b">{t("B2B (azienda)")}</SelectItem>
@@ -165,8 +176,8 @@ export function RichiediFirmaDialog({
                 </Select>
               </div>
               <div>
-                <Label>{t("Scadenza link (giorni)")}</Label>
-                <Input
+                <Label htmlFor={prefisso + "-giorni"}>{t("Scadenza link (giorni)")}</Label>
+                <Input id={prefisso + "-giorni"}
                   type="number"
                   min="1"
                   max="60"
@@ -217,14 +228,14 @@ export function RichiediFirmaDialog({
         <DialogFooter>
           {!result ? (
             <>
-              <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
+              <Button variant="outline" disabled={isPending || isSubmitting} onClick={() => conferma ? setConferma(false) : onOpenChange(false)}>{conferma ? t("Modifica") : t("Annulla")}</Button>
               <Button onClick={submit} disabled={isPending || isSubmitting || pdf_missing}>
                 {isPending || isSubmitting ? (
                   <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("Invio...")}</>
                 ) : pdf_missing ? (
                   t("Genera PDF prima")
                 ) : (
-                  <><Send className="h-4 w-4 mr-2" />{t("Invia richiesta firma")}</>
+                  conferma ? <><Send className="h-4 w-4 mr-2" />{t("Invia richiesta firma")}</> : t("Controlla i dati")
                 )}
               </Button>
             </>

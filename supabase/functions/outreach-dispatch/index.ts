@@ -139,12 +139,17 @@ async function escludiIndirizzi(
 
   const motivi = new Map<string, string[]>();
   const senzaPosta = new Set<string>();
+  const dominiEsclusi = new Set<string>();
   // Filtri `in (…)` a pezzi: finiscono nell'URL, e un giro legge fino a 200 righe.
   const aPezzi = <T,>(xs: T[]): T[][] => Array.from({ length: Math.ceil(xs.length / 80) }, (_, i) => xs.slice(i * 80, i * 80 + 80));
   if (indirizzi.length) {
     for (const pezzo of aPezzi(indirizzi)) {
+      // Le righe della piattaforma E quelle globali (azienda vuota): un indirizzo
+      // che non esiste o che ha segnalato spam lo è per tutti. Fino al 17/12/2026
+      // si leggevano solo le prime, e un blocco «per tutte le aziende» non fermava
+      // proprio l'outreach.
       const { data: sop, error: sopErr } = await supabase.from("email_suppressions")
-        .select("email_normalized,reason").eq("company_id", PLATFORM_COMPANY).in("email_normalized", pezzo);
+        .select("email_normalized,reason").or(`company_id.eq.${PLATFORM_COMPANY},company_id.is.null`).in("email_normalized", pezzo);
       if (sopErr) console.warn("[outreach-dispatch] lista nera non letta:", sopErr.message);
       for (const r of (sop ?? []) as Array<{ email_normalized: string; reason: string }>) {
         motivi.set(r.email_normalized, [...(motivi.get(r.email_normalized) ?? []), r.reason]);
@@ -152,6 +157,14 @@ async function escludiIndirizzi(
     }
 
     const domini = [...new Set(indirizzi.map((e) => e.split("@")[1]).filter(Boolean))];
+    // Le imprese escluse per dominio: prima le guardava solo l'arruolamento, e
+    // un'iscrizione già in corso continuava a spedire.
+    for (const pezzo of aPezzi(domini)) {
+      const { data: esc, error: escErr } = await supabase.from("outreach_suppression")
+        .select("value").eq("scope", "domain").in("value", pezzo);
+      if (escErr) console.warn("[outreach-dispatch] domini esclusi non letti:", escErr.message);
+      for (const r of (esc ?? []) as Array<{ value: string }>) dominiEsclusi.add(String(r.value).toLowerCase());
+    }
     const conPosta = new Set<string>();
     for (const pezzo of aPezzi(domini)) {
       const { data: mappa } = await supabase.from("outreach_mx_map").select("email_domain,mx_host").in("email_domain", pezzo);
@@ -181,7 +194,7 @@ async function escludiIndirizzi(
     const enr = q.enrollment_id ? enrollmentById.get(q.enrollment_id) : undefined;
     const st = enr ? statoSequenza.get(enr.sequence_id) : undefined;
     if (enr?.status === "paused" || st === "paused" || st === "archived") { result.deferred++; continue; }
-    const motivo = esclusioneIndirizzo(indirizzo(q), motivi, senzaPosta);
+    const motivo = esclusioneIndirizzo(indirizzo(q), motivi, senzaPosta, dominiEsclusi);
     if (!motivo) { restano.push(q); continue; }
     const chiusura = chiusuraEsclusione(motivo);
     await supabase.from("outreach_send_queue")
@@ -189,7 +202,8 @@ async function escludiIndirizzi(
     // Anche questa scheda non riceve più email (campagne, automazioni), come
     // quella che ha rimbalzato o si è disiscritta. Il dominio senza posta no:
     // un DNS sistemato domani lo rimette in gioco.
-    if (q.contact_id && motivo !== "dominio_senza_posta") {
+    // Il dominio escluso nemmeno: è un «no» all'outreach, non alle aziende clienti.
+    if (q.contact_id && motivo !== "dominio_senza_posta" && motivo !== "dominio_escluso") {
       await supabase.from("marketing_contacts")
         .update({ optout_email: true, optout_at: new Date().toISOString(), optout_reason: motivo === "disiscritto" ? "unsubscribe" : "hard_bounce" })
         .eq("id", q.contact_id).not("optout_email", "is", true);
@@ -1444,6 +1458,7 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
         .update({ status: "sending" }).eq("id", item.id).eq("status", "queued").select("id");
       if (!claimed || claimed.length === 0) { result.skipped++; return; }
       let capPrenotato = false;
+      let esitoIncerto = false;
       try {
         const brand = sender.brand_id ? brandById.get(sender.brand_id) : null;
         // Identita': la CASELLA vince sul brand (20 caselle non possono firmare tutte "Mario Rossi").
@@ -1632,6 +1647,18 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
             inReplyTo: thr.inReplyTo, references: thr.references, threadIdHint: thr.threadId,
             headers: unsubHeaders, metadata: meta,
           });
+          if (r.deliveryUnknown) {
+            esitoIncerto = true;
+            // Possibile accettazione: mantieni la quota prenotata, nessun reinvio né blocco casella.
+            capPrenotato = false;
+            await supabase.from("outreach_send_queue").update({
+              status: "failed", sender_account_id: sender.id, last_error: "DELIVERY_UNKNOWN: verificare la consegna",
+            }).eq("id", item.id).eq("status", "sending");
+            if (enr) await supabase.from("outreach_enrollments")
+              .update({ status: "stopped", next_action_at: null, stop_reason: "send_failed" }).eq("id", enr.id);
+            result.failed++;
+            return;
+          }
           esito = { ok: r.ok, body: r.error ?? r.body, messageId: r.messageId, threadId: r.threadId, accountFailure: r.accountFailure === true };
         } else {
           const res = await sendEmailUnified({
@@ -1734,7 +1761,7 @@ serveConMetricheRapida("outreach-dispatch", async (req) => {
           try { await supabase.rpc("outreach_rilascia_invio", { p_sender_id: sender.id, p_today: today }); } catch { /* best effort */ }
         }
         const attempts = (item.attempts || 0) + 1;
-        const isFinal = attempts >= (item.max_attempts || 3);
+        const isFinal = esitoIncerto || attempts >= (item.max_attempts || 3);
         const messaggioErrore = e instanceof Error ? e.message : String(e);
         // Rifiuto per contenuto o reputazione (tipico: «550 Spam Rejected» di
         // Microsoft): non ferma il giro — l'indirizzo è valido e si ritenta —

@@ -1,6 +1,7 @@
 import { format, formatDistance } from "date-fns";
 import { it } from "date-fns/locale";
 
+export const prestazioniKey = ["admin-prestazioni"] as const;
 export const segnalazioniKey = ["admin-errori-raggruppati"] as const;
 
 export interface JobRiga {

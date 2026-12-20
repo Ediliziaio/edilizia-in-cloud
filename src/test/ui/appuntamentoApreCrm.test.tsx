@@ -130,13 +130,13 @@ const appuntamento: MarketingAppointmentData = {
 
 function apri(contestoScheda?: "contatto" | "opportunita", dati = appuntamento, propostaMappa?: PropostaAppuntamentoMappa) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(
+  const scheda = (record: MarketingAppointmentData) => (
     <MemoryRouter initialEntries={["/azienda/marketing/calendario"]}>
       <QueryClientProvider client={client}>
         <MarketingAppointmentDialog
           open
           onOpenChange={writing.close}
-          appointment={dati}
+          appointment={record}
           propostaMappa={propostaMappa}
           onSaved={() => {}}
           calendars={[{ id: "cal-1", name: "Agenda commerciale", owner_id: "u1", calendar_type: "personal" }, { id: "cal-2", name: "Agenda collega", owner_id: "u2", calendar_type: "personal" }]}
@@ -144,9 +144,10 @@ function apri(contestoScheda?: "contatto" | "opportunita", dati = appuntamento, 
           contestoScheda={contestoScheda}
         />
       </QueryClientProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
-  return { ...view, client };
+  const view = render(scheda(dati));
+  return { ...view, client, aggiorna: (record:MarketingAppointmentData) => view.rerender(scheda(record)) };
 }
 
 beforeEach(() => {
@@ -328,4 +329,13 @@ it("salva la proposta della mappa preservando l’indirizzo del contatto", async
   expect(writing.update).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
     calendar_id: "cal-2", assigned_to: "u2", appointment_date: "2026-11-24", appointment_time: "10:00:00",
   }));
+});
+
+it("mantiene la bozza durante una rilettura e la sostituisce quando si cambia appuntamento", () => {
+  const {aggiorna}=apri();
+  fireEvent.change(screen.getByLabelText("Descrizione"),{target:{value:"Bozza locale"}});
+  aggiorna({...appuntamento});
+  expect(screen.getByLabelText("Descrizione")).toHaveValue("Bozza locale");
+  aggiorna({...appuntamento,id:"altro",description:"Altro appuntamento"});
+  expect(screen.getByLabelText("Descrizione")).toHaveValue("Altro appuntamento");
 });

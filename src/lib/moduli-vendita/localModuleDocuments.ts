@@ -1,5 +1,6 @@
+import { settore } from "@/lib/moduli-vendita/settori";
 import { findSalesArea } from "./areas";
-import type { ModuleDocument } from "./moduleDocuments";
+import { documentImage, type ModuleDocument } from "./moduleDocuments";
 import { archivioModelliAzienda } from "./archivioModelli";
 type StoragePort = Pick<Storage, "getItem" | "setItem">;
 export interface SavedModuleDocument {
@@ -41,7 +42,7 @@ export function validateModuleDocument(
     !(
       d.image === null ||
       (typeof d.image === "string" &&
-        (/^\/module-art\/[a-z0-9-]+\.jpg$/.test(d.image) ||
+        (((area === "sport" || settore(area)) && d.image === documentImage(area, module)) || /^\/module-art\/[a-z0-9-]+\.jpg$/.test(d.image) ||
           (d.image.length <= 1500000 &&
             /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(
               d.image,

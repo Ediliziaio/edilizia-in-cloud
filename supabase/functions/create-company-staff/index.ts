@@ -110,8 +110,10 @@ Deno.serve(async (req) => {
       ? await supabaseAdmin.from("profiles").select("company_id").eq("id", callerId).single()
       : { data: null };
 
-    const { first_name, last_name = "", email, company_id, role_type, password, phone, permissions, inviaBenvenuto, employee_id, also_employee } = await req.json();
+    const { first_name, last_name = "", email: staffEmail, email_ditta, ditta_id, company_id, role_type, password, phone, permissions, inviaBenvenuto, employee_id, also_employee } = await req.json();
 
+    // Parametro distinto: un client nuovo contro una versione precedente non crea una seconda ditta.
+    const email = ditta_id ? String(email_ditta ?? "").trim().toLowerCase() : staffEmail;
     const { data: callerRoles } = callerId
       ? await supabaseAdmin.from("user_roles").select("role").eq("user_id", callerId)
       : { data: [] as { role: string }[] };
@@ -149,6 +151,15 @@ Deno.serve(async (req) => {
 
     if (!first_name || !email) {
       return errorResponse("Nome ed email sono obbligatori");
+    }
+
+    if (ditta_id) {
+      if (role_type !== "subcontractor" || password || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.endsWith(".local"))
+        return errorResponse("Controlla ruolo e indirizzo della ditta");
+      const { data: ditta, error } = await supabaseAdmin.from("subappaltatori").select("id")
+        .eq("company_id", targetCompanyId).eq("id", ditta_id).is("user_id", null)
+        .eq("user_email", email).eq("is_active", true).maybeSingle();
+      if (error || !ditta) return errorResponse("Controlla ditta e destinatario prima di invitare", 409);
     }
 
     // Validate and resolve roles
@@ -197,6 +208,7 @@ Deno.serve(async (req) => {
       // STESSA azienda ma nessun ruolo staff (es. un cliente col portale), lo
       // promuoviamo. Solo se è un utente reale già staff, o di un'altra
       // azienda, l'errore resta legittimo.
+      if (ditta_id) return errorResponse("Account già presente. Usa Collega.", 409);
       const existingId = await findAuthUserIdByEmail(supabaseAdmin, email);
       if (!existingId) {
         return errorResponse(EXISTS_MSG);
@@ -326,7 +338,7 @@ Deno.serve(async (req) => {
     }
 
     if (effectiveRoleType === "subcontractor" && userId && targetCompanyId) {
-      const { data: existingSub, error: findSubError } = await supabaseAdmin
+      const { data: existingSub, error: findSubError } = ditta_id ? {data:{id:ditta_id},error:null} : await supabaseAdmin
         .from("subappaltatori")
         .select("id")
         .eq("company_id", targetCompanyId)
@@ -340,7 +352,11 @@ Deno.serve(async (req) => {
       }
 
       if (existingSub?.id) {
-        const { error: subUpdateError } = await supabaseAdmin
+        const { error: subUpdateError } = ditta_id
+          ? await supabaseAdmin.from("subappaltatori")
+            .update({user_id:userId}).eq("company_id",targetCompanyId).eq("id",ditta_id)
+            .eq("user_email",email).eq("is_active",true).is("user_id",null).select("id").single()
+          : await supabaseAdmin
           .from("subappaltatori")
           .update({
             user_id: userId,
@@ -387,7 +403,7 @@ Deno.serve(async (req) => {
     // Chi viene promosso da cliente a staff ha già un account e una password
     // sua: mandargli "le tue credenziali" con una password generata che non
     // verrà mai applicata sarebbe falso e gli bloccherebbe l'accesso.
-    if (inviaBenvenuto !== false && !indirizzoSegnaposto && !isPromotingExistingClient) runInBackground((async () => {
+    if (!ditta_id && inviaBenvenuto !== false && !indirizzoSegnaposto && !isPromotingExistingClient) runInBackground((async () => {
     try {
       const branding = await getBrandingForCompany(supabaseAdmin, targetCompanyId);
 
@@ -425,7 +441,7 @@ Deno.serve(async (req) => {
       user_id: userId,
       // Chi è stato promosso da cliente a staff ha già la sua password:
       // qui non ne è stata applicata nessuna nuova.
-      temporary_password: isPromotingExistingClient ? null : temporaryPassword,
+      temporary_password: ditta_id || isPromotingExistingClient ? null : temporaryPassword,
       promoted_existing_client: isPromotingExistingClient,
       role: effectiveRoleType,
     });

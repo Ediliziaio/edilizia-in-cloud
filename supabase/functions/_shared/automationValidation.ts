@@ -1,7 +1,7 @@
 import { filterErrors } from "./automationFilters.ts";
 import { eOperatoreData } from "./condizioniData.ts";
 import { automationWebhookUrl } from "./automationWebhook.ts";
-import { AUTOMATION_NATIVE_FIELDS,customFieldId } from "./automationFieldContract.ts";
+import { AUTOMATION_NATIVE_FIELDS,automationNativeField,customFieldId } from "./automationFieldContract.ts";
 
 export const conditionOperatorAliases: Record<string, string> = {
   uguale: "equals", diverso: "not_equals", contiene: "contains", non_contiene: "not_contains",
@@ -43,7 +43,7 @@ export function actionConfigErrors(config: Record<string, any>): string[] {
     if (typeof value === "boolean" || typeof value === "object" || !Number.isSafeInteger(Number(value)) || Number(value) < min || Number(value) > max) errors.push(`${key}: scegli un intero tra ${min} e ${max === Number.MAX_SAFE_INTEGER ? "il massimo consentito" : max}.`);
   };
   if(["aggiorna_campo","update_field"].includes(id)){
-    const table=String(config.tabella??"contacts");const field=String(config.field_name||config.campo||"");
+    const table=String(config.tabella??"contacts");const field=automationNativeField(table,String(config.field_name||config.campo||""));
     if(!customFieldId(field)&&!(AUTOMATION_NATIVE_FIELDS[table]??[]).includes(field))errors.push("Scegli un campo aggiornabile: per stati, importi e assegnazioni usa l’azione dedicata.");
   }
   if (id === "wait_for_event") integer("timeout_days", 1, 365);

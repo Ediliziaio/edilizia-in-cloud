@@ -351,10 +351,14 @@ describe("independent marketing UI actions", () => {
   });
   it("new3 alone reaches the real send page through finite count and sends persisted content without an edit", async () => {
     rule(3);
+    state.invoke.mockImplementation(async (name: string) => ({
+      data: name === "preview-email-audience" ? { candidates: 3, eligible: 3, invalid: 0, duplicates: 0, suppressed: 0, alreadySent: 0 } : { sent: 3, failed: 0 },
+      error: null,
+    }));
     state.rpc.mockImplementation(async (name: string) => ({
       data: name === "authorization_marketing_campaign_recipient_count"
         ? 3
-        : { id: "saved" },
+        : { company_id: "company", is_free: true, remaining: -1, wallet_sends_blocked: false, wallet_balance_eur: 0, effective_price_eur: 0 },
       error: null as null,
     }));
     render(<CampaignSendSettings />, { wrapper: wrapper() });
@@ -373,9 +377,10 @@ describe("independent marketing UI actions", () => {
     expect(state.from).not.toHaveBeenCalledWith("marketing_contacts");
     expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Rivedi e invia" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Invia adesso" }),
-    );
+    const confirm = await screen.findByRole("button", { name: "Invia adesso" });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(state.invoke).toHaveBeenCalledWith("preview-email-audience", expect.anything());
+    fireEvent.click(confirm);
     await waitFor(() =>
       expect(state.invoke).toHaveBeenCalledWith("send-email-campaign", {
         body: { campaignId: "campaign" },

@@ -1,3 +1,4 @@
+import {GuidaSettore} from "./CentroProve";
 import { useFishAssistanceCapabilities } from "@/lib/fishAssistanceCapabilities";
 import { FishAssistanceSetup } from "./FishAssistanceSetup";
 import { FISH_ASSISTANCE_TOOLS } from "../../../shared/fish/assistance";
@@ -263,6 +264,8 @@ export function FishAgentWorkspace({
     routingMembers: (agent.tools_config?.fish?.routing_member_ids ||
       []) as string[],
     routingExtensions: (agent.tools_config?.fish?.routing_extensions || {}) as Record<string,string>,
+    routingRetry: agent.tools_config?.fish?.routing_retry===true,
+    routingTicketOwner: agent.tools_config?.fish?.routing_ticket_owner===true,
     routingStrategy: agent.tools_config?.fish?.routing_strategy === "priority" ? "priority" : "rotation",
     routingHoursEnabled:
       agent.tools_config?.fish?.routing_hours?.enabled === true,
@@ -291,6 +294,7 @@ export function FishAgentWorkspace({
     companyId,
     form.flowId === "support_appointment",
   );
+  const [primaDelFlusso,ripristina]=useState<typeof form|null>(null);
   const [saved, setSaved] = useState(() => JSON.stringify(form));
   const [savedVoiceDraft, setSavedVoice] = useState<string | null>(null);
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -399,6 +403,8 @@ export function FishAgentWorkspace({
         routing_member_ids:
           form.routingSelection === "selected" ? form.routingMembers : null,
         routing_department: form.routingDepartment.trim(),
+        routing_retry: form.routingRetry,
+        routing_ticket_owner: form.routingTicketOwner,
         routing_strategy: form.routingSelection==="selected"?form.routingStrategy:"rotation",
         routing_extensions: form.routingSelection==="selected"?Object.fromEntries(Object.entries(form.routingExtensions).filter(([id,code])=>form.routingMembers.includes(id)&&code)):{},
         routing_hours: {
@@ -410,6 +416,8 @@ export function FishAgentWorkspace({
       };
       validateFishRouting({ tools_config: { fish: routing } });
       if (form.transfer && form.routing === "first_available") {
+        if (form.routingTicketOwner && !form.tools.memoria_pratica)
+          throw Error("Attiva Ricorda le pratiche per dare precedenza al responsabile del ticket.");
         const {operators} = await callFishAgent<{operators:{id:string;phone:string}[]}>(companyId,agent.id,"operator_choices");
         const selected = routing.routing_member_ids ?? operators.map(o=>o.id);
         if (!selected.length || selected.some(id=>!operators.some(o=>o.id===id)))
@@ -507,6 +515,7 @@ export function FishAgentWorkspace({
     },
     onSuccess: (result) => {
       setSaved(result.formSnapshot);
+      ripristina(null);
       setSavedVoice(result.voiceSnapshot);
       toast.success(
         localPreview ? t("Bozza salvata nel gestionale locale.") : t("Bozza salvata e sincronizzata. Puoi provarla dalle simulazioni."),
@@ -604,6 +613,7 @@ export function FishAgentWorkspace({
   };
 
   function applyFlow() {
+    ripristina(form);
     const flow = previewFlow;
     set("flowId", flow.id);
     setVoiceScenario(fishScenarioForFlow(flow.id));
@@ -807,6 +817,12 @@ export function FishAgentWorkspace({
                   <p className="mb-2 mt-2 text-xs text-muted-foreground">
                     {t("Obiettivi, domande e regole per passare a una persona.")}
                   </p>
+                  {primaDelFlusso && dirty && <Button variant="outline" type="button" className="mb-2" onClick={()=>{
+                    setForm(primaDelFlusso);
+                    setVoiceScenario(fishScenarioForFlow(primaDelFlusso.flowId));
+                    ripristina(null);
+                  }}>{t("Ripristina bozza precedente al cambio flusso")}</Button>}
+                  {canManage && <GuidaSettore testo={form.prompt} cambia={valore=>set("prompt",valore)}/>}
                   <Textarea
                     aria-label={t("Prompt di sistema")}
                     value={form.prompt}
@@ -1358,6 +1374,13 @@ export function FishAgentWorkspace({
             </div>
           </TabsContent>
           <TabsContent value="simulazioni" className="eic-motion-enter mt-0">
+            <details className="mb-4 rounded-xl border bg-card p-4 text-sm">
+              <summary className="cursor-pointer font-medium">{t("Prima di collegare la linea")}</summary>
+              <p className="my-2">{t("Inizia dall’anteprima locale. La simulazione AI e la voce possono consumare credito. Ripeti le prove dopo ogni modifica alla bozza.")}</p>
+              <ol className="ml-5 list-decimal space-y-1">
+                {["Verifica una prenotazione e un’agenda senza disponibilità.","Prova un cliente già presente e una richiesta fuori zona.","Prova il passaggio a un collega occupato e un rifiuto di ulteriori chiamate.","Controlla come gestisce una richiesta urgente o senza risposta certa."].map(x=><li key={x}>{t(x)}</li>)}
+              </ol>
+            </details>
             <div className="mx-auto max-w-4xl">
               <section className={panel}>
                 <div className="mb-2 flex items-center gap-2">

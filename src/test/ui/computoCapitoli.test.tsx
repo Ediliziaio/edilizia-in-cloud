@@ -30,7 +30,7 @@ describe("computo a capitoli come il flusso Ristrutturazione", () => {
     render(<ComputoNativoEditor storageKey="listino-volume" consentiListini initialFase={2} />);
     fireEvent.click(screen.getByRole("button", { name: "Cerca nei listini" }));
     fireEvent.click(await screen.findByRole("button", { name: "Scegli voce a volume" }));
-    expect(screen.getByRole("combobox", { name: "Unità di misura" })).toHaveTextContent("mc - Metri cubi");
+    expect(screen.getByLabelText("Unità di misura")).toHaveValue("mc");
     expect(screen.getByLabelText("Quantità")).toHaveValue("2");
     expect(screen.getByLabelText("Prezzo unitario")).toHaveValue("133");
     await waitFor(() => expect(leggiBozzaComputo(localStorage.getItem("listino-volume")!).voci[0]).toMatchObject({ unita: "mc", corpo: false, prezzo: "133", quantita: "2", tariffa: "VOL.1", fonte: "Fonte volume" }));

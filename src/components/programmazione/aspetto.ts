@@ -3,7 +3,7 @@ import { orderColor } from "@/lib/calendarUtils";
 import type { EsitoSera, Intervento } from "@/lib/programmazione/giornata";
 
 export function coloreIntervento(i: Intervento): string {
-  if (i.tipo === "sopralluogo") return "#8B5CF6";
+  if (i.tipo === "sopralluogo") return "#0F766E";
   if (i.tipo === "manutenzione") return "#0EA5E9";
   if (i.tipo === "commissione") return "#D97706";
   return i.orderId ? orderColor(i.orderId) : "#94A3B8";

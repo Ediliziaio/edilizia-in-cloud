@@ -37,6 +37,7 @@ import { AssegnaDisegniDialog } from "./AssegnaDisegniDialog";
 import { ModelliInfissiDialog } from "./ModelliInfissiDialog";
 import { CompletaPrezziInfissiDialog } from "./CompletaPrezziInfissiDialog";
 import { TIPOLOGIE_DISEGNO } from "@/lib/serramenti/disegnoSerramento";
+import { AssociazioniListino } from "./AssociazioniListino";
 import { ListinoBarra, type AzioneImporta, type VistaListino } from "./ListinoBarra";
 import { ListinoNavigatore } from "./ListinoNavigatore";
 import { NuovaAreaDialog } from "./NuovaAreaDialog";
@@ -46,6 +47,7 @@ import { PrezziLineeDialog, type DatiPrezziLinee } from "./PrezziLineeDialog";
 import { VariantiTipologiaDialog } from "./VariantiTipologiaDialog";
 import { SchedaLineaDialog } from "./SchedaLineaDialog";
 import { toGallerySlug } from "@/lib/verticalMapping";
+import { CompletaProdotto } from "./CompletaProdotto";
 import { useFamilies, useFamiliesCestino } from "@/hooks/useFamilies";
 import { useFamilyMutations } from "@/hooks/useFamilyMutations";
 import {
@@ -63,7 +65,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ArticleFamily, FamilyWithAxes } from "@/types/articleFamily";
-import { areaDiVerticale, chiaveTesto, type AreaStandard, type TipologiaStandard } from "@/lib/listino/areeStandard";
+import { areaDiVerticale, nomeArea, chiaveTesto, type AreaStandard, type TipologiaStandard } from "@/lib/listino/areeStandard";
 import { FILTRI_LISTINO_INIZIALI, rigaPassa, type FiltriListino } from "@/lib/listino/filtriListino";
 import {
   costruisciListino,
@@ -136,8 +138,9 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
     families,
     isLoading,
     isError: errorFamilies,
+    schede,
     refetch: refetchFamilies,
-  } = useFamilies({ includeInactive: true });
+  } = useFamilies({ includeInactive: true, conSchede: true });
   const {
     cestino,
     isLoading: loadingCestino,
@@ -219,6 +222,8 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [standardSerramentiOpen, setStandardSerramentiOpen] = useState(false);
   const [serieOpen, setSerieOpen] = useState(false);
+  const [legami,setLegami] = useState(false);
+  const [rapido, setRapido] = useState<{ prodotto: FamilyWithAxes; campo: "descrizione" | "foto" | "schede" } | null>(null);
   const [toDelete, setToDelete] = useState<FamilyWithAxes | null>(null);
   const [toDuplicate, setToDuplicate] = useState<FamilyWithAxes | null>(null);
   const [dupName, setDupName] = useState("");
@@ -401,6 +406,11 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
     setMoveLineaId(macroId && categoria && lineeDi(macroId).some((l) => l.id === categoria.id) ? categoria.id : NESSUNA);
     setToMove(f);
   };
+
+  const destinazione = macrocategorie.find(m => m.id === moveMacroId);
+  const areaDestinazione = aree.find(a => a.tipologie.some(t => t.macrocategoriaId === moveMacroId));
+  const areeAbilitate = Array.from(new Set((destinazione?.verticali_abilitati ?? [])
+    .filter(v => v.trim()).map(v => nomeArea(areaDiVerticale(v) ?? v))));
 
   const handleMove = async (familyId: string) => {
     try {
@@ -771,11 +781,14 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
     { etichetta: tr("Excel o CSV"), descrizione: tr("Da un foglio di calcolo"), icona: FileSpreadsheet, href: "/azienda/impostazioni/listino/import" },
     { etichetta: tr("Listino fornitore in PDF"), descrizione: tr("Letto dall'intelligenza artificiale"), icona: Sparkles, href: "/azienda/impostazioni/listino/import?tab=ai" },
   ];
+  const globale = parametri.get("elenco") === "tutti";
+  const strumentiInfissi = !globale && scelta.area?.chiave === "serramenti";
   const azioniImposta: AzioneImporta[] = companyId
     ? [
+        { etichetta: tr("Associazioni"), descrizione: tr("Aree, kit e manodopera"), icona: Layers, onClick: () => setLegami(true) },
         { etichetta: tr("Modelli pronti"), descrizione: tr("Tipologie con disegno e variabili"), icona: Package, onClick: () => setTemplatePickerOpen(true) },
-        { etichetta: tr("Serie di profilo"), descrizione: tr("Marca e serie diventano una linea"), icona: Layers, onClick: () => setSerieOpen(true) },
-        ...(haSerramenti
+        ...(strumentiInfissi ? [{ etichetta: tr("Serie di profilo"), descrizione: tr("Marca e serie diventano una linea"), icona: Layers, onClick: () => setSerieOpen(true) }] : []),
+        ...(strumentiInfissi && haSerramenti
           ? [{ etichetta: tr("Prezzi delle linee infissi"), descrizione: tr("Prezzo al metro quadro e scostamenti"), icona: Wand2, onClick: () => setStandardSerramentiOpen(true) }]
           : []),
       ]
@@ -786,7 +799,7 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
 
   return (
     <div className="space-y-3">
-      {isAdmin && scelta.area?.chiave === "serramenti" && scelta.tipologia?.macrocategoriaId && chiaveTesto(scelta.tipologia.nome) === "serramenti" && (
+      {isAdmin && !globale && scelta.area?.chiave === "serramenti" && scelta.tipologia?.macrocategoriaId && chiaveTesto(scelta.tipologia.nome) === "serramenti" && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2 max-md:hidden">
           <p className="text-xs text-muted-foreground">{tr("Configurazioni comuni. Prezzi mancanti dalla base della stessa linea, se presente; fattibilità da verificare col fornitore.")}</p>
           <div className="flex flex-wrap gap-2">
@@ -803,13 +816,23 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
       {prezziMancantiAperto && lineaContenitore?.categoriaId && scelta.tipologia?.macrocategoriaId && <CompletaPrezziInfissiDialog
         key={lineaContenitore.categoriaId} categoriaId={lineaContenitore.categoriaId} macrocategoriaId={scelta.tipologia.macrocategoriaId}
         nomeLinea={lineaContenitore.nome} mancanti={prezziMancanti} onClose={() => setPrezziMancantiAperto(false)} />}
+      {legami && companyId && isAdmin && <AssociazioniListino key={companyId} companyId={companyId}
+        prodotti={families} tipi={macrocategorie} linee={categorie} puoKit={gestore || !!permessi.canViewSettingsBundle}
+        chiudi={() => setLegami(false)} apri={id => apriProdotto(id)} sposta={f => { setLegami(false); openMove(f); }} />}
       <ListinoBarra
         cerca={cerca}
         onCerca={setCerca}
         filtri={filtri}
         onFiltri={setFiltri}
-        vista={vista}
-        onVista={setVista}
+        vista={globale ? "table" : vista}
+        onVista={v => {
+          if (globale) {
+            const dopo = new URLSearchParams(parametri);
+            dopo.delete("elenco");
+            setParametri(dopo, { replace: true });
+          }
+          setVista(v);
+        }}
         isAdmin={isAdmin}
         cestino={cestino.length}
         onCestino={() => {
@@ -818,11 +841,11 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
           void refetchCestino();
         }}
         onTipologie={onGestisciTipologie}
-        onDisegni={gestore && haSerramenti ? () => setDisegniAperto(true) : undefined}
-        onModelli={gestore && haSerramenti ? () => setModelliAperto(true) : undefined}
+        onDisegni={gestore && strumentiInfissi && haSerramenti ? () => setDisegniAperto(true) : undefined}
+        onModelli={gestore && strumentiInfissi && haSerramenti ? () => setModelliAperto(true) : undefined}
         azioniImporta={azioniImporta}
         azioniImposta={azioniImposta}
-        onNuovoProdotto={() => nuovoProdotto(scelta.area, scelta.tipologia, lineaContenitore)}
+        onNuovoProdotto={() => globale ? nuovoProdotto(null, null, null) : nuovoProdotto(scelta.area, scelta.tipologia, lineaContenitore)}
         guida={guida}
       />
 
@@ -881,6 +904,22 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
           }}
           azioni={{
             onApri: (f) => apriProdotto(f.id),
+            schede,
+            globale,
+            cambiaAmbito: tutti => {
+              const dopo = new URLSearchParams(parametri);
+              if (tutti) dopo.set("elenco", "tutti");
+              else dopo.delete("elenco");
+              setParametri(dopo, { replace: true });
+            },
+            filtroDati: parametri.get("datiProdotto"),
+            cambiaFiltroDati: valore => {
+              const dopo = new URLSearchParams(parametri);
+              if (valore === "tutti") dopo.delete("datiProdotto");
+              else dopo.set("datiProdotto", valore);
+              setParametri(dopo, { replace: true });
+            },
+            onCompleta: isAdmin ? (prodotto, campo) => setRapido({ prodotto, campo }) : undefined,
             onDuplica: (f) => {
               setToDuplicate(f);
               setDupName(`${f.nome} (copia)`);
@@ -912,6 +951,12 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
             isAdmin && companyId ? (_area, tipologia, linea) => setSchedaAperta({ tipologia, linea }) : undefined
           }
         />
+      )}
+
+      {isAdmin && rapido && rapido.prodotto.company_id === companyId && (
+        <CompletaProdotto {...rapido} key={rapido.prodotto.id}
+          chiudi={() => setRapido(null)}
+          apri={() => apriProdotto(rapido.prodotto.id, "?completa=" + rapido.campo)} />
       )}
 
       {/* Duplica: la copia può andare in un'altra tipologia con un altro prezzo. */}
@@ -1020,7 +1065,7 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
           <DialogHeader>
             <DialogTitle>{tr("Sposta prodotto")}</DialogTitle>
             <DialogDescription>
-              Dove va &quot;{toMove?.nome}&quot;: la tipologia decide in quale preventivatore compare.
+              Scegli la tipologia e la linea per «{toMove?.nome}». Lo spostamento non modifica prezzi e varianti.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -1067,9 +1112,21 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
                     ))}
                   </SelectContent>
                 </Select>
+                {areaDestinazione?.chiave === "serramenti" && (
+                  <p className="text-xs text-muted-foreground">{tr("Le serie di profilo si modificano nelle variabili del prodotto.")}</p>
+                )}
+              </div>
+            )}
+            {destinazione && (
+              <div aria-live="polite" className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm">
+                <p className="font-medium">{[areaDestinazione?.nome, destinazione.nome,
+                  lineeDi(moveMacroId).find(l => l.id === moveLineaId)?.nome].filter(Boolean).join(" › ")}</p>
                 <p className="text-xs text-muted-foreground">
-                  {tr("Le serie di profilo come Salamander e Aluplast non si scelgono qui: stanno nelle variabili del prodotto.")}
+                  {areeAbilitate.length ? tr("Aree abilitate dalla tipologia") + " · " + areeAbilitate.join(", ")
+                    : tr("La tipologia non limita le aree di utilizzo.")}
                 </p>
+                {destinazione.fv_categoria && <p className="text-xs">{tr("Categoria fotovoltaico")} · {destinazione.fv_categoria}</p>}
+                <p className="text-xs text-muted-foreground">{tr("La disponibilità nei preventivi dipende anche dallo stato del prodotto e dalle regole del configuratore.")}</p>
               </div>
             )}
           </div>
@@ -1468,8 +1525,8 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
           open={templatePickerOpen}
           onOpenChange={setTemplatePickerOpen}
           companyId={companyId}
-          initialVertical={toGallerySlug(scelta.area?.standard?.verticale ?? null)}
-          targetMacrocategoriaId={macroScelta}
+          initialVertical={globale ? undefined : toGallerySlug(scelta.area?.standard?.verticale ?? null)}
+          targetMacrocategoriaId={globale ? null : macroScelta}
           onImported={(familyId) => {
             apriProdotto(familyId);
           }}

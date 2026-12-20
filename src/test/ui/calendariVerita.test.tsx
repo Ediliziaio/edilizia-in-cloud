@@ -280,24 +280,20 @@ describe("l'elenco dei calendari", () => {
     }
   });
 
-  it("sul telefono restano Nome, Stato e Azioni: durata e tipo stanno sotto il nome, e l'interruttore ha una zona da 44 px", async () => {
+  it("una riga per calendario, tutte le colonne scorrevoli e controlli touch", async () => {
     monta();
-    await screen.findByText("Sopralluogo Milano");
-    const tabella = screen.getAllByRole("table")[0];
-    const intestazioni = within(tabella).getAllByRole("columnheader");
-    for (const nome of ["Durata", "Tipo", "Responsabile"]) {
-      const colonna = intestazioni.find((h) => h.textContent === nome) as HTMLElement;
-      expect(colonna.className, nome).toMatch(/hidden/);
-      expect(colonna.className, nome).toMatch(/sm:table-cell/);
-    }
-    for (const nome of ["Nome", "Stato", "Azioni"]) {
-      const colonna = intestazioni.find((h) => h.textContent === nome) as HTMLElement;
-      expect(colonna.className, nome).not.toMatch(/(^|\s)hidden/);
-      expect(colonna.className, nome).toMatch(/max-sm:px-2/);
-    }
-    const riga = screen.getByText("Sopralluogo Milano").closest("tr") as HTMLElement;
-    const sotto = within(riga).getByText("60 min · Commerciale");
-    expect(sotto.className).toMatch(/sm:hidden/);
+    const nome = await screen.findByText("Sopralluogo Milano");
+    const tabella = nome.closest("table")!;
+    expect(tabella.className).toContain("whitespace-nowrap");
+    expect(tabella.parentElement?.className).toContain("overflow-auto");
+    const titoli = within(tabella).getAllByRole("columnheader");
+    expect(titoli.map(h => h.textContent)).toEqual(["Nome","Responsabile","Durata","Tipo","Stato","Configurazione","Link di prenotazione","Calendario esterno","Account","Sede base","Appuntamenti","Aggiornato","Azioni"]);
+    const celle = within(nome.closest("tr")!).getAllByRole("cell");
+    expect(celle).toHaveLength(titoli.length);
+    expect(celle[0]).toHaveTextContent(/^Sopralluogo Milano$/);
+    expect(celle[2]).toHaveTextContent("60 min");
+    expect(celle[3]).toHaveTextContent("Commerciale");
+    expect(celle.every(c=>!c.classList.contains("hidden"))).toBe(true);
     // L'interruttore è alto 24 px: la zona che risponde al dito si allarga a 44 senza spostare niente.
     const interruttore = screen.getByRole("switch", { name: "Attivo: Sopralluogo Milano" });
     expect(interruttore.className).toMatch(/max-md:before:absolute/);

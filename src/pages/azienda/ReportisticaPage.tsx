@@ -1,3 +1,5 @@
+import { schedaReport } from "@/lib/reporting/reportRows";
+import { ReportPeriod } from "@/components/reporting/ReportPeriod";
 import { lazy, Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -62,11 +64,16 @@ const ReportisticaPage = () => {
   const activeTab =
     isValidRequestedTab && !(isMobile && schedaRichiesta && "soloComputer" in schedaRichiesta) ? requestedTab : defaultTab;
 
+  const parametri = searchParams.toString();
+  function cambiaScheda(tab: string) {
+    setSearchParams(schedaReport(parametri, requestedTab, tab));
+  }
+
   useEffect(() => {
     if (pronto && !isValidRequestedTab) {
-      setSearchParams({ tab: defaultTab }, { replace: true });
+      setSearchParams(schedaReport(parametri, requestedTab, defaultTab), { replace: true });
     }
-  }, [pronto, isValidRequestedTab, defaultTab, setSearchParams]);
+  }, [pronto, isValidRequestedTab, defaultTab, parametri, requestedTab, setSearchParams]);
 
   if (reportBloccati && !puoOggi) return <UpgradeScopriWall type="report" inline />;
 
@@ -79,7 +86,7 @@ const ReportisticaPage = () => {
         {tr("Reportistica")}<span className="max-sm:hidden"> {tr("marketing e vendite")}</span>
       </h1>
 
-      <Tabs value={activeTab} onValueChange={(v) => setSearchParams({ tab: v })}>
+      <Tabs value={activeTab} onValueChange={(v) => cambiaScheda(v)}>
         <TabsList className="flex flex-wrap h-auto gap-1 rounded-2xl border border-border bg-card p-2 shadow-sm max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:rounded-xl max-sm:p-1 max-sm:shadow-none">
           {schede.map((t) => (
             <TabsTrigger
@@ -127,15 +134,15 @@ const ReportisticaPage = () => {
             </TabsContent>
 
             <TabsContent value="crm-vendite" className="mt-6 max-sm:mt-3">
-              {reportBloccati ? muro : <CrmSalesReportPanel daysBack={180} />}
+              {reportBloccati ? muro : <ReportPeriod><CrmSalesReportPanel daysBack={180} /></ReportPeriod>}
             </TabsContent>
 
             <TabsContent value="venditori" className="mt-6 max-sm:mt-3">
-              {reportBloccati ? muro : <VenditoriPerformanceReport />}
+              {reportBloccati ? muro : <ReportPeriod><VenditoriPerformanceReport /></ReportPeriod>}
             </TabsContent>
 
             <TabsContent value="calls" className="mt-6 max-sm:mt-3">
-              {reportBloccati ? muro : <CallCenterReport />}
+              {reportBloccati ? muro : <ReportPeriod><CallCenterReport /></ReportPeriod>}
             </TabsContent>
           </>
         )}

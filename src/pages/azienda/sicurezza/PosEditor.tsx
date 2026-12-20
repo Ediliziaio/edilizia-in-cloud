@@ -13,7 +13,7 @@ import { inserisciTestiLavorazione, stessaLavorazionePos } from "@/lib/sicurezza
 import { useAnteprimaPos } from "@/hooks/useAnteprimaPos";
 import { AnnullaPdf, AnnunciaFasePdf } from "@/components/sicurezza/pos/PosPdfStato";
 import { etichettaFasePdf } from "@/lib/sicurezza/posPdfErrori";
-import { errorePscAvvio, prossimoPassoPos, verificaIterNegativa } from "@/lib/sicurezza/posIter";
+import { errorePscAvvio, statoPosCommessa } from "@/lib/sicurezza/posIter";
 import { useAvvioSicurezza } from "@/hooks/useAvvioSicurezza";
 import { AvvioSicurezzaPos } from "@/components/sicurezza/AvvioSicurezzaPos";
 import { stessaFontePsc, stessoRiferimentoPsc } from "../../../../supabase/functions/_shared/posPsc";
@@ -112,7 +112,7 @@ function piu15(iso: string | null | undefined) {
 
 /** Una bozza modificabile parte sempre dai controlli aggiornati; con la CSE nominata anche dal riferimento PSC. */
 const conControlliAggiornati = (base: PosContenuto): PosContenuto =>
-  ({ ...base, versione_controlli: 2, versione_prodotti: 1, ...(base.procedure_psc.psc_presente ? { versione_psc: 1 as const } : {}) });
+  ({ ...base, versione_controlli: 2, versione_prodotti: 1, ...(base.procedure_psc.psc_presente ? { versione_psc: 1 as const } : {}), versione_risposta_psc: 1 });
 
 export default function PosEditor() {
   const t = useT();
@@ -205,7 +205,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   const approvato = pos.status === "approvato";
   const ro = !puoScrivere || approvato || approva.isPending;
   const precompilato = pos.daCompilare && !ro && !senzaPrecompilazione ? datiApp?.contenuto : undefined;
-  const aggiornaControlli = !ro && (pos.contenuto.versione_controlli !== 2 || pos.contenuto.versione_prodotti !== 1 || (pos.contenuto.procedure_psc.psc_presente && pos.contenuto.versione_psc !== 1));
+  const aggiornaControlli = !ro && (pos.contenuto.versione_controlli !== 2 || pos.contenuto.versione_prodotti !== 1 || (pos.contenuto.procedure_psc.psc_presente && (pos.contenuto.versione_psc !== 1 || pos.contenuto.versione_risposta_psc !== 1)));
 
   // This identifies the content the editor actually loaded, not a later cache
   // refresh. Only a successful local save or an explicit discard advances it.
@@ -457,7 +457,9 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
 
   const titoloCommessa = [pos.commessa?.order_code, pos.commessa?.description].filter(Boolean).join(" — ") || tr("Commessa");
   const subappalto = bozza.impresa.ruolo === "esecutrice_subappalto";
-  const conCse = avvio?.stato === "previsto" || bozza.procedure_psc.psc_presente;
+  // Lo stato unico del POS rispetto alla commessa: lo stesso che leggono l'elenco dei POS e la scheda commessa.
+  const statoCommessa = statoPosCommessa({ status: pos.status, contenuto: bozza, iter }, avvio);
+  const conCse = statoCommessa.verificaCse;
   // L'invio del POS parte dal PDF approvato della revisione corrente; il CSE della commessa precompila il destinatario.
   const emissioni = useEmissioniPos(companyId || pos.company_id, pos.id, approvato && puoScrivere);
   const emissioneCorrente = emissioni.data?.find((e) => e.stato === "completa" && e.revisione === pos.revisione) ?? null;
@@ -483,9 +485,19 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
       disabilitato={sporco || iterSporco || salva.isPending} onInviato={(t, q) => void registraInvio(t, q)} />
   );
   // Art. 101 c. 3: con una verifica negativa i lavori non possono iniziare, anche se il POS è approvato nell'app.
-  const verificaNegativa = verificaIterNegativa(bozza, iter);
-  const prossimo = prossimoPassoPos({ status: pos.status, contenuto: bozza, iter }, avvio);
-  const statoTesto = approvato ? (verificaNegativa ? tr("Approvato, verifica negativa") : prossimo ? tr("PDF approvato · iter da completare") : tr("Iter registrato")) : tr("Bozza");
+  // Un esito negativo registrato è sempre negativo, qualunque cosa dica oggi il POS sul PSC.
+  const verificaNegativa = statoCommessa.esitoNegativo;
+  const prossimo = statoCommessa.prossimoPasso;
+  // Da approvato conta il passo dell'iter, in bozza la prossima voce da compilare.
+  const passoTestata = approvato ? (avvioQuery.isError && !verificaNegativa ? erroreAvvio : prossimo)
+    : vociGuida[indiceGuida >= 0 ? indiceGuida : 0]?.testo ?? null;
+  const statoTesto = approvato ? (verificaNegativa ? tr("Approvato, verifica negativa") : prossimo ? tr("PDF approvato · iter da completare") : tr("Iter registrato"))
+    : verificaNegativa ? tr("Bozza, verifica negativa") : tr("Bozza");
+  // Rosso con un esito negativo, giallo se resta un passo da fare, verde solo quando firma e verifiche sono registrate.
+  const coloreStato = verificaNegativa ? "border-red-200 bg-red-50 text-red-700 max-sm:text-red-700"
+    : !approvato ? "border-slate-200 bg-slate-50 max-sm:text-amber-700"
+    : prossimo ? "border-amber-200 bg-amber-50 text-amber-800 max-sm:text-amber-800"
+    : "border-emerald-200 bg-emerald-50 text-emerald-700 max-sm:text-emerald-700";
   const baseProps = { d: bozza, modifica, ro };
   const azioneApprovazione = approva.isPending ? etichettaFasePdf(approva.fase) ?? tr("Approvazione…") : tr("Approva e prepara PDF");
   const anteprimaBozza = anteprimaAperta && !approvato && (
@@ -509,7 +521,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
                 da telefono non si vedeva né bozza/approvato né la revisione. Un solo elemento per breakpoint: niente testi doppi. */}
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <h1 aria-label={tr("Piano Operativo di Sicurezza")} className="text-lg font-bold sm:text-xl max-sm:leading-tight"><span aria-hidden="true" className="max-sm:hidden">{tr("Piano Operativo di Sicurezza")}</span><span aria-hidden="true" className="sm:hidden">POS</span></h1>
-              <Badge variant="outline" className={`${approvato ? (verificaNegativa ? "border-red-200 bg-red-50 text-red-700" : "border-emerald-200 bg-emerald-50 text-emerald-700") : "border-slate-200 bg-slate-50"} max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs ${approvato ? (verificaNegativa ? "max-sm:text-red-700" : "max-sm:text-emerald-700") : "max-sm:text-amber-700"}`}>
+              <Badge variant="outline" className={`${coloreStato} max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs`}>
                 {statoTesto}
               </Badge>
               <Badge variant="outline" className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs max-sm:font-semibold max-sm:text-muted-foreground max-sm:before:mr-2 max-sm:before:content-['·']">{tr("Rev. {revisione}", { revisione: pos.revisione })}</Badge>
@@ -562,8 +574,11 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
         </div>
 
         <div className="mt-3 space-y-1.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-            <span className="min-w-0 text-muted-foreground">{vociGuida.length ? <>{tr("Prossimo passo")}: {vociGuida[indiceGuida >= 0 ? indiceGuida : 0]?.testo}</> : tr("Controlli completati")}</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+            {/* Un avviso solo: prima lo stesso passo usciva qui, sotto Avvio sicurezza e in una riga gialla a parte. */}
+            <span className="min-w-0 text-muted-foreground">{passoTestata ? <>{tr("Prossimo passo")}: <span className={approvato && verificaNegativa ? "font-medium text-red-700" : "text-foreground"}>{tr(passoTestata)}</span>
+              {approvato && <> <button type="button" className="ml-1 font-medium text-primary underline-offset-2 hover:underline"
+                onClick={() => vocePsc ? vaiAVoce(vocePsc) : vaiASezione("iter")}>{tr("Vai")}</button></>}</> : tr("Controlli completati")}</span>
             <button type="button" aria-label={guidaAttiva ? tr("Elenco") : tr("Vedi cosa manca")} className="shrink-0 font-medium underline-offset-2 hover:underline"
               onClick={() => setMancantiServer(vociGuida)}>
               {vociGuida.length ? tr(vociGuida.length === 1 ? "{n} voce da completare" : "{n} voci da completare", { n: vociGuida.length }) : tr("Tutti presenti")}
@@ -572,8 +587,8 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
         </div>
 
         {approvato && (
-          <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800 max-sm:hidden">
-            {tr("Il POS approvato si legge soltanto. Per cambiarlo apri una nuova revisione: torna in bozza e va riapprovato. L'approvazione nell'app non sostituisce le firme sul documento.")}
+          <p className="mt-2 text-xs text-muted-foreground max-sm:hidden">
+            {tr("Sola lettura: per cambiarlo apri una nuova revisione. L'approvazione nell'app non sostituisce le firme sul documento.")}
           </p>
         )}
         {!puoScrivere && <p className="mt-3 text-xs text-muted-foreground">{tr("Sei in sola lettura.")}</p>}
@@ -610,42 +625,41 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
           <Button size="sm" variant="outline" onClick={() => setAggiornaAperto(true)}>{tr("Rileggi le fonti")}</Button>
         </div>
       )}
-      <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
-        puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
-        onRiesamina={descrizione => {
-          if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
-          else setAggiornaAperto(true);
-        }} />
-      <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
-        idImpostazioni="pos-impostazioni-psc"
-        vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
-        usaNelPos={!ro ? (riferimento) => {
-          if (bozza.procedure_psc.psc_presente !== !!riferimento || !stessoRiferimentoPsc(bozza.procedure_psc.documento, riferimento)) {
-            modifica((x) => {
-              x.versione_psc = 1;
-              x.procedure_psc.psc_presente = !!riferimento;
-              if (riferimento) x.procedure_psc.documento = riferimento;
-              else {
-                delete x.procedure_psc.documento;
-                x.procedure_psc.richieste = false;
-              }
-            });
-          }
-          if (riferimento) vaiASezione("psc");
-        } : undefined} />
-      {(erroreAvvio || (approvato && prossimo)) && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-        {erroreAvvio || prossimo}
-      </p>}
+      {/* Un pannello solo: cosa è cambiato, la decisione sul PSC e i PDF emessi. */}
+      <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <VariazioniFontiPos companyId={pos.company_id} posId={pos.id} revisione={pos.revisione} approvato={approvato}
+          puoScrivere={puoScrivere} occupato={autosave.occupato || approva.isPending || nuovaRevisione.isPending || iterSporco}
+          onRiesamina={descrizione => {
+            if (approvato) { setDescrRevisione(descrizione); setRevisioneAperta(true); }
+            else setAggiornaAperto(true);
+          }} />
+        <AvvioSicurezzaPos companyId={pos.company_id} orderId={pos.order_id} solaLettura={!puoScrivere || approva.isPending}
+          idImpostazioni="pos-impostazioni-psc" nelPannello
+          vaiAllaLettura={pscAllineato ? () => vaiASezione("psc") : undefined}
+          usaNelPos={!ro ? (riferimento) => {
+            if (bozza.procedure_psc.psc_presente !== !!riferimento || !stessoRiferimentoPsc(bozza.procedure_psc.documento, riferimento)) {
+              modifica((x) => {
+                x.versione_psc = 1;
+                x.procedure_psc.psc_presente = !!riferimento;
+                if (riferimento) x.procedure_psc.documento = riferimento;
+                else {
+                  delete x.procedure_psc.documento;
+                  x.procedure_psc.richieste = false;
+                }
+              });
+            }
+            if (riferimento) vaiASezione("psc");
+          } : undefined} />
+        <EmissioniPos key={`${companyId}:${pos.id}`} companyId={companyId||pos.company_id} posId={pos.id} approvato={approvato}/>
+      </div>
 
       {avvisi.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
           <ul className="flex-1 space-y-0.5">{avvisi.map((a) => <li key={a}>{a}</li>)}</ul>
-          <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-amber-100"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setAvvisi([])} aria-label={tr("Chiudi gli avvisi")} className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
       )}
-
-      <EmissioniPos key={`${companyId}:${pos.id}`} companyId={companyId||pos.company_id} posId={pos.id} approvato={approvato}/>
 
       <div className={`grid gap-4 ${anteprimaAffiancata ? "grid-cols-[minmax(0,1fr)_minmax(340px,40%)]" : "lg:grid-cols-[200px_minmax(0,1fr)]"}`}>
         <div className={anteprimaAffiancata ? "hidden" : "contents"}>
@@ -700,11 +714,11 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
                 <CopiaFirmataSezione companyId={companyId || pos.company_id} posId={pos.id} revisione={pos.revisione} emissioneId={emissioneCorrente?.id ?? null} puoCaricare={puoScrivere}
                   onCaricata={(data) => { if (data && !iter.firma_datore_il) modificaIter((x) => ({ ...x, firma_datore_il: data })); }} />
               )}
-              {subappalto && (
+              {statoCommessa.verificaAffidataria && (
                 <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
                     <h3 className="text-sm font-semibold">{tr("Impresa affidataria:")} {bozza.impresa.subappalto_a || tr("da indicare")}</h3>
-                    {approvato && puoScrivere && !erroreAvvio && invio("affidataria")}
+                    {approvato && subappalto && puoScrivere && !erroreAvvio && invio("affidataria")}
                   </div>
                   <Campo id="iter-aff-inv" label={tr("Consegnato il")} type="date" value={iter.affidataria_inviato_il ?? ""} readOnly={!puoScrivere || approva.isPending}
                     onChange={(v) => modificaIter((x) => ({ ...x, affidataria_inviato_il: v || null }))} />

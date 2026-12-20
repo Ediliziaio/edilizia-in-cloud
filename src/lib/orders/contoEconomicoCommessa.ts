@@ -8,8 +8,11 @@
  * - consuntivo = v_ordine_marginalita (useOrderEconomicsBase.actual): la somma
  *   delle voci è sempre il «consuntivo» della vista. Le voci che la vista tiene
  *   insieme si dividono qui: manodopera = persone (order_employees) + ditte
- *   (il resto); costi diretti per tipo di fornitore, e quello che non si riesce
- *   ad attribuire va in «oneri e costi di cantiere», così il totale torna.
+ *   (il resto); costi diretti per voce dal CONTO DI COSTO (dal 18/12/2026,
+ *   vociCantierePerConto: scelta dell'azienda, mappa di serie, tipo del fornitore;
+ *   senza niente di questo «Costi da classificare», una riga sua). Quello che la
+ *   vista conta e la lettura dei costi non trova va in «oneri e costi di cantiere»,
+ *   così il totale torna.
  * - preventivo = il costo previsto delle lavorazioni (economiaFasi, lo stesso
  *   della scheda Lavorazioni): materiali, manodopera, ditte. Le altre voci non
  *   hanno un preventivo: restano vuote, non zero.
@@ -20,6 +23,7 @@
 
 export type VoceConto =
   | "materiali" | "manodopera" | "subappalti" | "professionisti" | "noleggi" | "cantiere"
+  | "struttura" | "da_classificare"
   | "provvigioni" | "rimborsi" | "errori";
 
 export interface ConsuntivoCommessa {
@@ -37,15 +41,24 @@ export interface ConsuntivoCommessa {
   diretti: number;
   /** Gli stessi costi diretti per tipo del fornitore (suppliers.tipo, «nessuno» se manca). */
   direttiPerTipo: Record<string, number>;
+  /**
+   * Gli stessi costi diretti già divisi per voce dal conto di costo (vociCantierePerConto:
+   * scelta dell'azienda → mappa di serie → tipo del fornitore → «da classificare»). Quando c'è,
+   * vale questo e direttiPerTipo resta solo per il dettaglio. Il totale non cambia: quello che
+   * non arriva qui (costi che la vista conta e la lettura no) resta negli oneri di cantiere.
+   */
+  direttiPerVoce?: Partial<Record<VoceConto, number>>;
 }
 
 export interface PrevistoCommessa {
+  provvigioni?: number;
   materiali: number;
   manodopera: number;
   ditte: number;
 }
 
 export interface StrutturaCommessa {
+  quotaStorica?: number | null;
   /** Quota mensile della struttura per cantiere attivo; null se non calcolabile. */
   mensile: number | null;
   mesiPrevisti: number | null;
@@ -101,6 +114,8 @@ const LABEL: Record<VoceConto, string> = {
   professionisti: "Professionisti e tecnici",
   noleggi: "Noleggi e mezzi",
   cantiere: "Oneri e costi di cantiere",
+  struttura: "Costi di struttura sulla commessa",
+  da_classificare: "Costi da classificare",
   provvigioni: "Provvigioni",
   rimborsi: "Rimborsi km",
   errori: "Errori e rilavorazioni",
@@ -124,6 +139,7 @@ export function voceDaTipoFornitore(tipo: string | null | undefined): VoceConto 
 
 export function contoEconomicoCommessa(input: {
   ricavi: number;
+  salConfermato?: number | null;
   avanzamentoPct: number | null;
   consuntivo: ConsuntivoCommessa;
   previsto: PrevistoCommessa | null;
@@ -134,35 +150,49 @@ export function contoEconomicoCommessa(input: {
   const k = input.consuntivo;
 
   // Costi diretti per macro-voce; quello che resta va ai costi di cantiere, così il totale è quello della vista.
-  const diretti: Record<VoceConto, number> = { materiali: 0, manodopera: 0, subappalti: 0, professionisti: 0, noleggi: 0, cantiere: 0, provvigioni: 0, rimborsi: 0, errori: 0 };
+  const diretti: Record<VoceConto, number> = { materiali: 0, manodopera: 0, subappalti: 0, professionisti: 0, noleggi: 0, cantiere: 0, struttura: 0, da_classificare: 0, provvigioni: 0, rimborsi: 0, errori: 0 };
   let attribuiti = 0;
-  for (const [tipo, importo] of Object.entries(k.direttiPerTipo)) {
-    const v = f(importo);
-    diretti[voceDaTipoFornitore(tipo === "nessuno" ? null : tipo)] += v;
-    attribuiti += v;
+  if (k.direttiPerVoce) {
+    for (const [voce, importo] of Object.entries(k.direttiPerVoce) as Array<[VoceConto, number | undefined]>) {
+      const v = f(importo);
+      // Provvigioni, rimborsi ed errori hanno le loro fonti: una voce che non è dei costi diretti
+      // non si indovina. «manodopera» qui è un costo registrato (stipendi, buste paga) sulla
+      // commessa: si somma alle persone, perché l'azienda l'ha detto suo.
+      const dove: VoceConto = voce in diretti && !["provvigioni", "rimborsi", "errori"].includes(voce) ? voce : "da_classificare";
+      diretti[dove] += v;
+      attribuiti += v;
+    }
+  } else {
+    for (const [tipo, importo] of Object.entries(k.direttiPerTipo)) {
+      const v = f(importo);
+      diretti[voceDaTipoFornitore(tipo === "nessuno" ? null : tipo)] += v;
+      attribuiti += v;
+    }
   }
   diretti.cantiere += f(k.diretti) - attribuiti;
 
   const persone = Math.min(f(k.persone), f(k.manodopera));
   const consuntivo: Record<VoceConto, number> = {
     materiali: f(k.acquisti) + f(k.magazzino) + diretti.materiali,
-    manodopera: persone,
+    manodopera: persone + diretti.manodopera,
     subappalti: f(k.manodopera) - persone + diretti.subappalti,
     professionisti: diretti.professionisti,
     noleggi: diretti.noleggi,
     cantiere: diretti.cantiere,
+    struttura: diretti.struttura,
+    da_classificare: diretti.da_classificare,
     provvigioni: f(k.provvigioni),
     rimborsi: f(k.rimborsi),
     errori: f(k.errori),
   };
   const p = input.previsto;
   const preventivo: Partial<Record<VoceConto, number>> = p
-    ? { materiali: f(p.materiali), manodopera: f(p.manodopera), subappalti: f(p.ditte) }
+    ? { materiali: f(p.materiali), manodopera: f(p.manodopera), subappalti: f(p.ditte), provvigioni: f(p.provvigioni ?? 0) }
     : {};
   const haPreventivo = Object.values(preventivo).some((v) => (v ?? 0) > 0);
 
-  const ricavoMaturato = av == null ? ricavi : ricavi * av / 100;
-  const ordine: VoceConto[] = ["materiali", "manodopera", "subappalti", "professionisti", "noleggi", "cantiere", "provvigioni", "rimborsi", "errori"];
+  const ricavoMaturato = input.salConfermato === undefined ? (av == null ? ricavi : ricavi * av / 100) : input.salConfermato ?? 0;
+  const ordine: VoceConto[] = ["materiali", "manodopera", "subappalti", "professionisti", "noleggi", "cantiere", "struttura", "da_classificare", "provvigioni", "rimborsi", "errori"];
   const righe: RigaConto[] = ordine
     .map((key) => {
       const prev = haPreventivo && preventivo[key] != null && preventivo[key]! > 0 ? c(preventivo[key]!) : null;
@@ -185,7 +215,7 @@ export function contoEconomicoCommessa(input: {
   const costiConsuntivo = c(righe.reduce((s, r) => s + r.consuntivo, 0));
   const s = input.struttura;
   const strutturaPrev = s.mensile != null && s.mesiPrevisti != null ? c(s.mensile * Math.max(0, s.mesiPrevisti)) : null;
-  const strutturaCons = s.mensile != null && s.mesiMaturati != null ? c(s.mensile * Math.max(0, s.mesiMaturati)) : null;
+  const strutturaCons = s.quotaStorica !== undefined ? s.quotaStorica : s.mensile != null && s.mesiMaturati != null ? c(s.mensile * Math.max(0, s.mesiMaturati)) : null;
   const marginePreventivo = c(ricavi - costiPreventivo);
   const margineMaturato = c(ricavoMaturato - costiConsuntivo);
   // La scala dei margini: ricavi − variabili = contribuzione; − la propria

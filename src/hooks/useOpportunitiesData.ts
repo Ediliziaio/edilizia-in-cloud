@@ -1,3 +1,4 @@
+import { salvaOpportunita } from "@/lib/salvaOpportunita";
 import { enrichCommercialOpportunities } from '@/lib/commercial/api';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -414,8 +415,8 @@ export function useOpportunityTags(pipelineId: string | null, enabled: boolean) 
 
   return useQuery({
     queryKey: queryKeys.opportunities.etichette(companyId, pipelineId),
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc("opportunita_etichette", { p_pipeline: pipelineId });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("opportunita_etichette" as never, { p_pipeline: pipelineId } as never).abortSignal(signal);
       if (error) throw error;
       return Array.isArray(data) ? (data as string[]) : [];
     },
@@ -688,21 +689,27 @@ export function useUpdateOpportunity() {
   const permissions = usePermissions();
 
   return useMutation({
-    mutationFn: async ({ id, statoAtteso, faseAttesa, aggiornamentoAtteso, ...data }: { id: string; [key: string]: any }) => {
+    mutationFn: async ({ id, statoAtteso, faseAttesa, aggiornamentoAtteso, baseAttesa, ...data }: { id: string; [key: string]: any }) => {
       if (!companyId) throw new Error("Azienda non selezionata");
       if (!canEditOpportunities(permissions)) throw new Error("Non hai i permessi per modificare opportunità");
       validateOpportunityPayload(data);
-      let richiesta = supabase
-        .from("marketing_opportunities")
-        .update({ ...data, updated_at: new Date().toISOString() })
-        .eq("id", id)
-        .eq("company_id", companyId).is("deleted_at", null);
-      if (aggiornamentoAtteso) richiesta = richiesta.eq("updated_at", aggiornamentoAtteso);
-      if (statoAtteso) richiesta = richiesta.eq("status", statoAtteso);
-      if (faseAttesa) richiesta = richiesta.eq("stage_id", faseAttesa);
-      const {data: riga, error} = await richiesta.select("id").maybeSingle();
-      if (error) throw error;
-      if (!riga) throw new Error("Scheda cambiata o non più modificabile. Riaprila per controllare i dati.");
+      return salvaOpportunita({ ...baseAttesa, updated_at: aggiornamentoAtteso }, data, async versione => {
+        let richiesta = supabase.from("marketing_opportunities")
+          .update({ ...data, updated_at: new Date().toISOString() })
+          .eq("id", id).eq("company_id", companyId).is("deleted_at", null)
+          .eq("updated_at", versione);
+        if (statoAtteso) richiesta = richiesta.eq("status", statoAtteso);
+        if (faseAttesa) richiesta = richiesta.eq("stage_id", faseAttesa);
+        const { data: riga, error } = await richiesta.select("id,updated_at").maybeSingle();
+        if (error) throw error;
+        return riga;
+      }, async colonne => {
+        const { data: riga, error } = await supabase.from("marketing_opportunities")
+          .select(colonne.join(",")).eq("id", id).eq("company_id", companyId).is("deleted_at", null)
+          .maybeSingle();
+        if (error) throw error;
+        return riga as unknown as Record<string, unknown> | null;
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
@@ -1029,7 +1036,7 @@ export function useOpportunityNotes(opportunityId: string | null, contactId?: st
         // Fallback: only notes linked to this opportunity
         const { data, error } = await supabase
           .from("marketing_contact_notes")
-          .select("*, profiles:created_by(first_name, last_name)")
+          .select("*, profiles!fk_notes_created_by(first_name, last_name)")
           .eq("company_id", companyId!)
           .eq("opportunity_id", opportunityId!)
           .eq("automatica", false)
@@ -1040,7 +1047,7 @@ export function useOpportunityNotes(opportunityId: string | null, contactId?: st
       // Get all notes for the contact (both generic and opportunity-specific)
       const { data, error } = await supabase
         .from("marketing_contact_notes")
-        .select("*, profiles:created_by(first_name, last_name)")
+        .select("*, profiles!fk_notes_created_by(first_name, last_name)")
         .eq("company_id", companyId!)
         .eq("contact_id", contactId)
         .eq("automatica", false)
@@ -1067,7 +1074,10 @@ export function useAddOpportunityNote() {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, { contactId }) => {
+      for (const registro of ["reg-notes", "reg-activities"]) {
+        void queryClient.invalidateQueries({ queryKey: [registro, effectiveCompany?.id, contactId] });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.marketingContacts.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       toast.success("Nota aggiunta");

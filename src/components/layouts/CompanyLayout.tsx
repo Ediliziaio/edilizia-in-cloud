@@ -1,4 +1,5 @@
 import { actionDestinationUrl, actionDestinationTitle, sidebarDestinationAccess, standaloneWorkDiary, canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
+import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
 import { CommercialAccessBoundary } from "@/components/commercial/CommercialAccessBoundary";
 import { canEnterHrSites } from "@/lib/authorization/hrSitesAccess";
@@ -253,7 +254,7 @@ const ImpersonationBanner = memo(function ImpersonationBanner() {
     // super admin salta tra aziende senza scrollare. Lo SWITCHER ⇅ è l'elemento
     // primario a sinistra — mostra l'azienda corrente E permette di cambiarla in
     // 1 tap (dinamico), quindi niente più nome duplicato accanto.
-    <div className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
+    <div data-impersonation-banner className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
       <div className="flex items-center gap-2 min-w-0">
         <AlertTriangle className="h-4 w-4 shrink-0 animate-pulse" />
         <span className="hidden shrink-0 text-sm font-medium sm:inline">{t("Stai visualizzando:")}</span>
@@ -742,7 +743,9 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
             const isEmailItem = item.url === "/azienda/email";
             const isChatItem = item.url === "/azienda/chat";
             const itemUrl =
-              item.url === "/azienda/cruscotto"
+              isChatItem && (permissions.canViewCompanyWhatsappInbox || permissions.canViewMarketingWhatsapp)
+                ? "/azienda/chat?tab=conversazioni"
+                : item.url === "/azienda/cruscotto"
                 ? (permissions.isLoading ? item.url : getSmartCruscottoPath(permissions, role))
                 : item.url;
 
@@ -1621,6 +1624,30 @@ export function CompanyLayout(){
   return <CommercialAccessBoundary><CompanyLayoutFrame tenant={tenant}/></CommercialAccessBoundary>;
 }
 
+/**
+ * Nei preventivatori col guscio comune (Computo e dintorni) la tabella delle
+ * lavorazioni e l'anteprima a destra si contendono lo spazio: il menu laterale
+ * dell'app, qui, non serve. Si richiude da solo entrando in quella vista e
+ * torna come prima uscendone; un riapertura manuale mentre si è dentro resta
+ * valida (l'effetto reagisce solo al cambio di `attivo`, non a ogni toggle).
+ */
+function RichiudiBarraLateraleNelGuscio({ attivo }: { attivo: boolean }): null {
+  const { open, setOpen, isMobile } = useSidebar();
+  const statoPrecedente = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (isMobile) return;
+    if (attivo) {
+      statoPrecedente.current = open;
+      setOpen(false);
+    } else if (statoPrecedente.current !== null) {
+      setOpen(statoPrecedente.current);
+      statoPrecedente.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambio di `attivo`, non a ogni apertura manuale
+  }, [attivo]);
+  return null;
+}
+
 function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutTenantSetup>}) {
   const {
     user,
@@ -1641,7 +1668,33 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const [commandOpen, setCommandOpen] = useState<boolean | null>(null);
   const [deferredRealtimeReady, setDeferredRealtimeReady] = useState(false);
   const attivaServiziSecondari = useCallback(() => setDeferredRealtimeReady(true), []);
-  const { unreadCount, markAsRead } = useUnreadSupportCount({ enabled: deferredRealtimeReady && !isMobile && showSupport });
+  const supportScope = user?.id + "/" + effectiveCompany?.id;
+  const waitingForSupport = useRef({ scope: "", until: 0 });
+  const waitForReply = () => { waitingForSupport.current = { scope: supportScope, until: Date.now() + 15 * 60_000 }; };
+  const [replyThread,setReplyThread] = useState<string>();
+  const { unreadCount, markAsRead, firstThread } = useUnreadSupportCount({
+    enabled: deferredRealtimeReady && showSupport,
+    onReply: (threadId) => {
+      const waiting = waitingForSupport.current;
+      waitingForSupport.current = { scope: "", until: 0 };
+      if (!supportOpen && waiting.scope === supportScope && waiting.until > Date.now()
+          && document.hasFocus() && document.visibilityState === "visible"
+          && !document.querySelector('[role="dialog"], [role="alertdialog"], input:focus, textarea:focus, [contenteditable]:focus, select:focus')) {
+        setReplyThread(threadId);
+        setSupportOpen(true);
+        return;
+      }
+      if (!supportOpen) supportToast(t("Nuovo messaggio dal supporto"), {
+        id: supportScope,
+        action: { label: t("Apri chat supporto"), onClick: () => {
+          setChannelDialogOpen(false);
+          setReplyThread(threadId);
+          setSupportOpen(true);
+        } },
+      });
+    },
+  });
+  useEffect(() => () => { supportToast.dismiss(supportScope); }, [supportScope, showSupport]);
   const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
   const location = useLocation();
   const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
@@ -1713,7 +1766,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
       : "p-3 md:p-4 xl:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
 
   const handleOpenChat = () => {
-    markAsRead();
+    setReplyThread(firstThread);
     setSupportOpen(true);
   };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
@@ -1724,6 +1777,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
     <SidebarProvider pannelloSotto={1280}>
+      <RichiudiBarraLateraleNelGuscio attivo={isGuscioPreventivatore} />
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
           `overflow: hidden/auto` qui e su <main> il browser prendeva loro come
           riferimento per gli elementi «sticky», e quelli non si incollavano mai
@@ -1853,7 +1907,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
                 il bottone verde da 150px spingeva fuori le icone. */}
             {showSupport && (
-              <Button variant="outline" size="sm" className="relative hidden md:flex bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => setChannelDialogOpen(true)}>
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
                 <HeadphonesIcon className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (
@@ -1919,13 +1973,13 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
         <ErrorBoundary title={t("Errore nell’apertura dell’assistenza")}>
           <Suspense fallback={<AperturaPannello />}>
             {channelDialogOpen !== null && (
-              <SupportChannelDialog
+              <SupportChannelDialog key={supportScope} onRequested={waitForReply}
                 open={channelDialogOpen}
                 onOpenChange={setChannelDialogOpen}
                 onOpenChat={handleOpenChat}
               />
             )}
-            {supportOpen !== null && <SupportChatSheet open={supportOpen} onOpenChange={setSupportOpen} />}
+            {supportOpen !== null && <SupportChatSheet initialId={replyThread} key={supportScope + (replyThread ?? "")} onRequested={waitForReply} onRead={markAsRead} open={supportOpen} onOpenChange={setSupportOpen} />}
           </Suspense>
         </ErrorBoundary>
       )}

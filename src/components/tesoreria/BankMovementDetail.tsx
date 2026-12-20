@@ -1,3 +1,4 @@
+import { coincideImporto } from "@/lib/finance/reconciliationAnalysis";
 import { useCandidatiBanca } from "./useCandidatiBanca";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -130,13 +131,8 @@ export function BankMovementDetail({
       >
         <DialogHeader className="pr-8">
           <DialogTitle>{t("Dettaglio movimento")}</DialogTitle>
-          <DialogDescription
-            className="line-clamp-2"
-            title={q.data ? bankCausale(q.data) : undefined}
-          >
-            {q.data
-              ? `${money(q.data.amount, "—", q.data.currency)} · ${bankCausale(q.data)}`
-              : t("Dati bancari, abbinamenti, quote e note interne.")}
+          <DialogDescription className="sr-only">
+            {t("Dati bancari, abbinamenti, quote e note interne.")}
           </DialogDescription>
         </DialogHeader>
         {q.isPending ? (
@@ -259,6 +255,11 @@ function Detail({
     queryFn: () => rpcCassa<AccreditoCassa | null>("cassa_in_cloud_accredito_pos", { p_company_id: company, p_id: null, p_tx: m.id }),
   });
   const pos = accreditoPos.data;
+  const [ricercaQuote, cercaQuote] = useState("");
+  const filtro = ricercaQuote.trim().toLowerCase();
+  const quote = m.links.financial.filter(f => m.links.financial.length <= 5 || !filtro || coincideImporto(filtro, f.amount) || [f.label, f.note, monetaryQuota(f.amount), ...(f.jobs ?? []).map(j => j.label)]
+    .some(v => v?.toLowerCase().includes(filtro)));
+  function monetaryQuota(n: unknown) { return money(n, "—", m.currency); }
   const conEsito = !!esito.data && esito.data.natura !== "gia_riconciliato";
   async function act(action: () => Promise<void>, message: string) {
     if (busy) return;
@@ -282,6 +283,15 @@ function Detail({
     !m.chiuso_senza_documento &&
     m.reconciliation_status !== "ignored";
   const monetary = (n: number) => money(n, "—", m.currency);
+  const natura = esito.data?.natura ?? "";
+  const prove = useQuery({
+    queryKey: ["bank-movimento", company, m.id, bankVisibilityKey(perms), "riscontri", natura, perms.isAdmin, m.links.revision],
+    enabled: validMatch && (perms.isAdmin || !["stipendi","spesa_carta"].includes(natura)) && !esito.data?.scartato_at && ["stipendi","spesa_carta","anticipo_fatture","spesa_bancaria","addebito_diretto"].includes(natura),
+    retry: false,
+    queryFn: () => bankRpc<{ natura:string; precedenti:number; cedolini?:number; spese?:number; opposti:number; simili?:number }>(
+      "tesoreria_riscontri", {p_company:company,p_tx:m.id}),
+  });
+  const riscontro = validMatch && !esito.data?.scartato_at && prove.data?.natura === natura ? prove.data : undefined;
   const s = useSuggerimentiMovimento(company, m, validMatch, refresh);
   // Dividi in quote (23/11/2026): lo stesso popup della Prima Nota, col movimento già dentro.
   const commesse = new Map<string, BankTarget & { amount?: number }>();
@@ -331,7 +341,7 @@ function Detail({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-foreground">
+            <span className="flex flex-wrap gap-x-2 text-muted-foreground">
               {tr("Abbinato")} <strong className="text-foreground tabular-nums">{monetary(pos ? pos.netto : m.links.matched)}</strong>
               {" · "}{tr("da abbinare")} <strong className={`tabular-nums ${m.links.remaining > 0 ? "text-amber-700 dark:text-amber-400" : "text-foreground"}`}>{monetary(m.links.remaining)}</strong>
             </span>
@@ -341,14 +351,18 @@ function Detail({
             {!pos && <BadgeEsito esito={esito.data} />}
           </div>
         </div>
-        <p className="mt-3 whitespace-pre-wrap break-words font-medium">
+        {!pos && m.links.matched > 0 && m.links.remaining > 0 && (
+          <progress aria-label={tr("Quota abbinata")} className="mt-3 block h-2 w-full overflow-hidden rounded-full accent-emerald-600"
+            max={Number(m.links.matched) + Number(m.links.remaining)} value={m.links.matched} />
+        )}
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm font-medium">
           {bankCausale(m)}
         </p>
         <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
           {[
             [
               "IBAN controparte",
-              m.transaction_type === "credit" ? m.debtor_iban : m.creditor_iban,
+              (m.transaction_type === "credit" ? m.debtor_iban : m.creditor_iban) || m.counterparty_iban,
             ],
             ["Conto", m.account_name],
             ["Data operazione", formatDateIt(m.booking_date)],
@@ -360,7 +374,7 @@ function Detail({
                 : tr("In attesa"),
             ],
             ...(m.reference ? [["Riferimento", m.reference]] : []),
-          ].map(([k, v]) => (
+          ].filter(([,v]) => Boolean(v)).map(([k, v]) => (
             <div key={k} className="min-w-0">
               <dt className="text-xs text-muted-foreground">{tr(k)}</dt>
               <dd className="break-words">{v || "—"}</dd>
@@ -369,6 +383,17 @@ function Detail({
         </dl>
       </section>
 
+      {prove.isError && validMatch && <p role="status" className="text-sm text-muted-foreground">{tr("Confronto con lo storico non disponibile")}</p>}
+      {riscontro && <aside className="rounded-xl border bg-muted/30 p-3 text-sm">
+        <strong>{tr("Verifiche sul movimento")}</strong>
+        {perms.isAdmin && riscontro.cedolini != null && <p>{tr("Cedolini con lo stesso netto e beneficiario nel mese o in quello precedente")} · {riscontro.cedolini}</p>}
+        {perms.isAdmin && riscontro.spese != null && <p>{tr("Voci di nota spese con lo stesso importo negli ultimi tre giorni prima dell’addebito, giorno incluso")} · {riscontro.spese}</p>}
+        {riscontro.simili != null && <p>{tr(natura === "anticipo_fatture" ? "Riferimento assente o incompleto. Importi uguali di segno opposto entro 180 giorni" : "IBAN assente o incompleto. Giorni con causale simile sul conto negli ultimi 365 giorni")} · {riscontro.simili}. {tr("Verifica i documenti prima di abbinare.")}</p>}
+        {riscontro.simili == null && natura === "anticipo_fatture" && <p>{tr("Movimenti di segno opposto con lo stesso riferimento entro 180 giorni")} · {riscontro.opposti}. {tr("Verifica il rientro e la fattura prima di registrare un incasso.")}</p>}
+        {riscontro.simili == null && ["addebito_diretto","spesa_bancaria"].includes(natura) && <p>{tr("Giorni con addebiti riconciliati dello stesso importo negli ultimi 365 giorni")} · {riscontro.precedenti} · {tr(natura === "spesa_bancaria" ? "Stessa causale bancaria" : "Stesso IBAN del creditore")}</p>}
+        {natura === "stipendi" && perms.isAdmin && !editContexts && apriContesti && <Button variant="link" size="sm" onClick={apriContesti}>{tr("Verifica e collega il cedolino")}</Button>}
+        <p className="text-xs text-muted-foreground">{tr("Questi riscontri non registrano pagamenti.")}</p>
+      </aside>}
       {/* La distinta, prima di tutto il resto: su un addebito Ri.Ba. le rate non si
           cercano una per una, le ha già scelte la banca. Sugli altri movimenti
           questo riquadro non c'è. */}
@@ -420,9 +445,14 @@ function Detail({
               )}
             </>,
             <>
+              {m.links.financial.length > 5 && <div className="flex w-full items-center gap-3">
+                <input type="search" aria-label={tr("Cerca nelle quote")} placeholder={tr("Cerca documento, importo o commessa")}
+                  className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2" value={ricercaQuote} onChange={e => cercaQuote(e.target.value)} />
+                <span role="status" className="text-xs tabular-nums">{quote.length} / {m.links.financial.length}</span>
+              </div>}
               {m.links.financial.length > 0 && (
-                <ul className="w-full min-w-0 basis-full divide-y rounded-lg border">
-                  {m.links.financial.map((f, i) => (
+                <ul className="max-h-72 w-full min-w-0 basis-full divide-y overflow-y-auto rounded-lg border">
+                  {quote.map((f, i) => (
                     <li key={f.id ?? `legacy-${i}`} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5">
                       <span className="shrink-0 text-xs text-muted-foreground">
                         {f.existing_payment ? tr("Pagamento registrato") : f.kind === "quota_fornitore" ? tr("Quota pagata") : f.kind === "scadenza" ? tr("Scadenza") : tr("Documento")}
@@ -532,7 +562,7 @@ function Detail({
                     <ExistingPicker key="existing" company={company} movement={m} onDirtyChange={setPickerDirty} onDone={() => { setPickerDirty(false); setMode(null); refresh(); }} />
                   )}
                   {mode === "none" && (
-                    <MovimentoSenzaFattura companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
+                    <MovimentoSenzaFattura key={m.id} esito={esito.data ?? undefined} companyId={company} tx={m} onFatto={() => { setMode(null); refresh(); }} />
                   )}
                 </div>
               )}

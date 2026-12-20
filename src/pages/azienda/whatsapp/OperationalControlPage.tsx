@@ -355,7 +355,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
   return (
     // Da 768 niente margine proprio: lo dà l'hub (prima si sommava a quello
     // della card che conteneva la pagina).
-    <div className="space-y-6 p-4 md:p-0">
+    <div className="space-y-4">
       {/* Solo «Aggiorna», a destra: il titolo «Regia WhatsApp Operativa» e la
           frase ripetevano la scheda, e «Numeri WhatsApp» apriva la scheda Numeri
           che sta già qui sopra. I due bottoni erano uno sotto l'altro a 1024. */}
@@ -366,7 +366,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
         </Button>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricCard icon={Clock3} label={t("Da controllare")} value={pendingCount} tone={pendingCount > 0 ? "amber" : "emerald"} />
         <MetricCard icon={AlertTriangle} label={t("Priorità alte")} value={highPriorityMessages + openSignals.length} tone={highPriorityMessages + openSignals.length > 0 ? "amber" : "emerald"} />
         <MetricCard icon={FileText} label={t("Rapportini WhatsApp")} value={data?.reports?.length ?? 0} />

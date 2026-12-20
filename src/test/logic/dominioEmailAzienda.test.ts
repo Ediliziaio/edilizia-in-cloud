@@ -144,7 +144,7 @@ describe("manage-email-domain usa le regole", () => {
 
   it("la chiave si legge in un posto solo, ed è solo quella di Elastic Email (07/11/2026)", () => {
     expect(funzione).toContain("async function leggiChiaveMarketing()");
-    expect(funzione.match(/await leggiChiaveMarketing\(\)/g)).toHaveLength(3); // add, verify, remove
+    expect(funzione.match(/await leggiChiaveMarketing\(\)/g)).toHaveLength(4); // add, verify, remove
     expect(funzione).not.toContain('.then((v) => v ?? getPlatformSetting(');
   });
 

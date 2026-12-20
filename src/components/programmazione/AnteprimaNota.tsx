@@ -286,6 +286,7 @@ export function AnteprimaNota(
                   </label>
                   <blockquote className="whitespace-pre-wrap break-words border-l-2 pl-3">
                     {r.originale}
+                    {righe.length>1 && <button type="button" disabled={!valida || analisi} className="ml-2 rounded-md bg-orange-50 px-2 py-1 text-xs font-medium text-orange-800" onClick={()=>set([r])}>Prepara solo questa scheda</button>}
                   </blockquote>
                   {p.ai &&
                     r.dubbi.length > 0 &&
@@ -419,6 +420,13 @@ export function AnteprimaNota(
                       </label>
                     ))}
                   </div>
+                  {p.notte&&r.inizio&&r.fine&&r.inizio>r.fine&&r.fine!=="00:00"&&<Button type="button" variant="outline" disabled={!p.pronta||!valida||analisi||!!giaEseguita}
+                    onClick={()=>{
+                      const proposta=prepara({giorno:p.giornata.giorno,interventi:[]},[{...r,includi:true,fine:"24:00"}],c);
+                      const turno=proposta.giornata.interventi[0];
+                      if(!turno||proposta.errori.length){toast.error(proposta.errori.join(" · ")||"Verifica la scheda");return;}
+                      p.notte?.({...turno,fine:r.fine});
+                    }}>Verifica turno su due giorni</Button>}
                   {(["persone", "mezzi"] as const).map((f) => (
                     <details key={f}>
                       <summary className="cursor-pointer capitalize">

@@ -535,3 +535,14 @@ it("distingue il rientro di oggi da un secondo calo e applica lo scenario pruden
     "true",
   );
 });
+
+it("il confronto a 60 giorni conserva la simulazione e la scheda Tesoreria",()=>{
+ mount(forecastFixture,"/azienda/tesoreria?tab=previsioni");
+ const panel=within(screen.getByRole("region",{name:"Simulazione liquidità"}));
+ click(panel.getByText("+30 gg"));
+ click(panel.getByText(/60 giorni/));
+ expect(urlSearch()).toContain("tab=previsioni");
+ expect(urlSearch()).toContain("scenario=30");
+ expect(urlSearch()).toContain("giorni=60");
+ expect(screen.getByRole("button",{name:"60 giorni"})).toHaveAttribute("aria-pressed","true");
+});

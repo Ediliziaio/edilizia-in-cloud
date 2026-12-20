@@ -69,7 +69,11 @@ describe("semina della scheda", () => {
     expect(qc.getQueryData(["order-contract-link", "c1", "o1"])).toEqual({ id: "o1", workflow_kind: "commessa", parent_contract_id: null, intervention_reference: null, order_code: "C-1" });
     expect(qc.getQueryData(["order-avanzamento", "o1"])).toBe(40);
     expect(qc.getQueryData(["peso-media-fasi", "c1"])).toBe("uguale");
-    expect(qc.getQueryData(["impostazioni-avvio", "c1"])).toMatchObject({ modelloFasi: null });
+    expect(qc.getQueryData(["impostazioni-avvio", "c1"])).toBeUndefined();
+    const completa = { modelloFasi: "m1", controlli: ["fasi"], tipiLavoro: ["bagno"], misureRegola: { bagno: "definitive" } };
+    qc.setQueryData(["impostazioni-avvio", "c1", "completa"], completa);
+    seminaSchedaCommessa(qc, scheda(), ids);
+    expect(qc.getQueryData(["impostazioni-avvio", "c1", "completa"])).toEqual(completa);
     expect(qc.getQueryData(["ordine-fatture", "o1", "c1"])).toBeUndefined();
     expect(qc.getQueryData(["ordini-variazione", "o1", "c1"])).toHaveLength(1);
     expect(qc.getQueryData(["orders", "installments", "o1"])).toHaveLength(1);

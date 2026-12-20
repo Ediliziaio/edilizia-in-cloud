@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useUserPermissions } from "@/hooks/useUserPermissions";
 import { costoTariffa } from "@/lib/listino/costoTariffa";
 import { ricavoNettoPreventivo } from "@/lib/preventivi/ricavoNetto";
+import { marginePercentuale } from "@/lib/kpi/definizioniComuni";
 import type {
   MargineBreakdown,
   MargineQuoteItem,
@@ -163,7 +164,7 @@ export function computeBreakdown(
     if (venduta) totaleCosto += totCost;
 
     const margineEuro = totVend - totCost;
-    const marginePct = totVend > 0 ? (margineEuro / totVend) * 100 : 0;
+    const marginePct = marginePercentuale(totVend, totCost) ?? 0;
 
     righe.push({
       quote_item_id: item.id,
@@ -207,7 +208,7 @@ export function computeBreakdown(
       : totaleVendita);
 
   const margineTotEuro = totaleVenditaEffettivo - totaleCosto;
-  const margineTotPct = totaleVenditaEffettivo > 0 ? (margineTotEuro / totaleVenditaEffettivo) * 100 : 0;
+  const margineTotPct = marginePercentuale(totaleVenditaEffettivo, totaleCosto) ?? 0;
 
   return {
     quote_id: items[0]?.quote_id ?? "",

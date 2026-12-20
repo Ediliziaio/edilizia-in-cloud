@@ -2,12 +2,12 @@ import "@testing-library/jest-dom/vitest";
 import {cleanup, fireEvent, render, screen} from "@testing-library/react";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {CronoprogrammaCommessa} from "@/components/orders/CronoprogrammaCommessa";
-const m = vi.hoisted(() => ({mobile: false, costs: false, amounts: false, loading: false, phaseError: false, reportError: false, phases: [] as object[], reports: [] as object[], refetchPhases: vi.fn(), refetchReports: vi.fn()}));
+const m = vi.hoisted(() => ({salva:vi.fn(), edit: false, mobile: false, costs: false, amounts: false, loading: false, phaseError: false, reportError: false, phases: [] as object[], reports: [] as object[], refetchPhases: vi.fn(), refetchReports: vi.fn()}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
 vi.mock("@/hooks/useCostiDirettiFasi", () => ({ useCostiDirettiFasi: () => ({ data: undefined as unknown }) }));
 vi.mock("@/hooks/use-mobile", () => ({useIsMobile: () => m.mobile}));
-vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewCosts: m.costs, canViewOrderAmounts: m.amounts})}));
-vi.mock("@/hooks/useOrderWorkPhases", () => ({useOrderWorkPhases: () => ({phases: m.phases, materials: [] as unknown[], allAssignments: [] as unknown[], isLoading: m.loading, isError: m.phaseError, refetch: m.refetchPhases})}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canEditOrders: m.edit, canViewCosts: m.costs, canViewOrderAmounts: m.amounts})}));
+vi.mock("@/hooks/useOrderWorkPhases", () => ({useOrderWorkPhases: () => ({spostaDate:{mutateAsync:m.salva}, phases: m.phases, materials: [] as unknown[], allAssignments: [] as unknown[], isLoading: m.loading, isError: m.phaseError, refetch: m.refetchPhases})}));
 vi.mock("@/hooks/useCalendarioCantiere", () => ({ useCalendarioCantiere: () => ({ lavorativo: () => true, sabato: false, setSabato: () => {} }) }));
 vi.mock("@/hooks/useSottofasi", () => ({useSottofasi: () => ({perFase: new Map()})}));
 vi.mock("@/hooks/useCronoprogramma", () => ({useCronoprogramma: () => ({rapportini: m.reports, firmaPreventivo: null as null, isLoading: false, isError: m.reportError, refetch: m.refetchReports})}));
@@ -16,14 +16,14 @@ vi.mock("@/hooks/useVociPrevisteFasi", () => ({ useVociPrevisteFasi: () => ({ da
 vi.mock("@/hooks/useAvanzamentoCommessa", () => ({useAvanzamentoCommessa: () => ({daMostrare: (n: number) => n})}));
 const order = {created_at: "2025-12-15", work_start_date: "2025-03-25", work_end_date: "2025-05-10", expected_date: "2026-03-15"};
 const phase = (extra = {}) => ({id: "f", name: "Allestimento e demolizioni", status: "completata", percentuale: 0, start_date: "2025-03-25", end_date: "2025-03-30", completata_il: "2026-10-09", ...extra});
-beforeEach(() => {vi.clearAllMocks(); m.mobile = false; m.costs = false; m.amounts = false; m.loading = false; m.phaseError = false; m.reportError = false; m.phases = [phase()]; m.reports = [];});
+beforeEach(() => {vi.clearAllMocks(); m.edit = false; m.mobile = false; m.costs = false; m.amounts = false; m.loading = false; m.phaseError = false; m.reportError = false; m.phases = [phase()]; m.reports = [];});
 afterEach(cleanup);
 const draw = (onOpenLavorazioni = vi.fn()) => render(<CronoprogrammaCommessa orderId="o" order={order} onOpenLavorazioni={onOpenLavorazioni} />);
 describe("cronoprogramma utilizzabile senza alterare dati", () => {
   it("mostra un lavoro completato senza un falso allarme aperto di 558 giorni", () => {
     draw(); expect(screen.getByText("Lavori completati · 1/1 fasi")).toBeInTheDocument();
     expect(screen.queryByText(/1 fase in ritardo/)).not.toBeInTheDocument();
-    expect(screen.getByText(/1 fase chiusa oltre/)).toBeInTheDocument();
+    expect(screen.queryByText(/Storico e dati da verificare/)).toBeNull();
     expect(screen.getByText(/Periodo visualizzato: 22\/03\/2025 → 13\/05\/2025/)).toBeInTheDocument();
   });
   it("mostra la chiusura senza inventare un intervallo reale", () => {
@@ -68,7 +68,7 @@ describe("cronoprogramma utilizzabile senza alterare dati", () => {
   });
   it("segnala le fasi senza date e manda la pianificazione all'editor esistente", () => {
     m.phases = [phase({start_date: null, end_date: null, completata_il: null})]; const open = vi.fn(); draw(open);
-    expect(screen.getByText(/Senza date previste/)).toBeInTheDocument();
+    expect(screen.getByText("Senza date")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", {name: "Gestisci fasi e date"})); expect(open).toHaveBeenCalledOnce();
   });
   it("un rapportino inviato porta l'inizio reale senza completare la fase", () => {
@@ -95,4 +95,30 @@ describe("cronoprogramma utilizzabile senza alterare dati", () => {
     expect(screen.getByRole("button", {name: /Allestimento e demolizioni:/})).toBeInTheDocument();
     expect(screen.queryByText(/Scostamento storico: \+/)).not.toBeInTheDocument();
   });
+});
+
+vi.mock("@/components/orders/PianoDalPreventivo", () => ({PianoDalPreventivo: () => <div>Piano computo</div>}));
+vi.mock("@/components/orders/ScenarioCantiere", () => ({ScenarioCantiere: () => <div>Simulazione cantiere</div>}));
+it("presenta prima il grafico e permette di pianificare le fasi mancanti", async () => {
+  m.edit = true;
+  m.phases = [phase({start_date:null, end_date:null, status:"da_iniziare", completata_il:null})];
+  const open = vi.fn();
+  draw(open);
+  const chart = screen.getByRole("region", {name:/Grafico delle fasi/});
+  for (const label of [/Giorni di lavoro/, /Piano computo/, /Simulazione cantiere/]) {
+    expect(chart.compareDocumentPosition(screen.getByText(label)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  expect(screen.getByText(/Giorni di lavoro/).closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByRole("button", {name:/Pianifica Allestimento/}));
+  expect(open).not.toHaveBeenCalled();
+  const salva=screen.getByRole("button",{name:"Conferma date"});
+  expect(salva).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Inizio previsto"),{target:{value:"2026-12-21"}});
+  fireEvent.change(screen.getByLabelText("Fine prevista"),{target:{value:"2026-12-18"}});
+  expect(salva).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Fine prevista"),{target:{value:"2026-12-22"}});
+  expect(salva).toBeEnabled();
+  fireEvent.click(salva);
+  expect(m.salva).toHaveBeenCalledWith([expect.objectContaining({id:"f",prima:null,fine:null,dal:"2026-12-21",al:"2026-12-22"})]);
+  await screen.findByRole("button",{name:/Pianifica Allestimento/});
 });

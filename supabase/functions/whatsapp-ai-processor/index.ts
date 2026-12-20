@@ -1,3 +1,4 @@
+import { applicaModo, modoPersona } from "../_shared/waPersonale.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
 // MP02 — whatsapp-ai-processor refactored con tool-calling + loop agentico.
 // 11/11/2026: carta mancante e abbonamento sospeso o scaduto non finiscono più in «Ho avuto un problema. Riprova»
@@ -317,6 +318,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    let identity = await resolveIdentity(supabase, msg.from_phone, msg.company_id);
+    if (identity.matched) {
+      const modo = await modoPersona(supabase, msg.company_id, identity.employee_id, identity.user_id);
+      if (modo === "sospeso") return termina("processed", "accesso_operativo_sospeso");
+      identity = applicaModo(identity, modo);
+    }
+
     if (!isPlainRecord(impostazioniNumero) || impostazioniNumero.ai_auto_process !== false) {
       msg.indicatoreScrittura = avviaIndicatoreScrittura(supabase, msg);
     }
@@ -327,8 +335,6 @@ Deno.serve(async (req) => {
     });
     await persistOperationalTriage(supabase, body.message_id, msg.ai_extracted_data, operationalTriage);
 
-    // Identity (inline, no inter-function fetch)
-    const identity = await resolveIdentity(supabase, msg.from_phone, msg.company_id);
     const attivita = avviaAttivitaAi(supabase, {
       flusso: "whatsapp", companyId: msg.company_id,
       fase: msg.message_type === "image" ? "foto_ricevuta" : msg.message_type === "audio" ? "vocale_ricevuto" : "messaggio_ricevuto",

@@ -1,3 +1,5 @@
+import { specialita } from "@/lib/moduli-vendita/settori";
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -92,7 +94,10 @@ describe("il modello del preventivo", () => {
 
   it("gli interventi proposti sono quelli del tipo; senza tipo, tutti", () => {
     expect(interventiPerTipo("ristrutturazione", "ristrutturazione_completa")[0].id).toBe("completa");
-    expect(interventiPerTipo("ristrutturazione", "altro").map((i) => i.id)).toEqual(["computo"]);
+    const altro = interventiPerTipo("ristrutturazione", "altro").map((i) => i.id);
+    expect(altro[0]).toBe("computo");
+    expect(altro).toHaveLength(492);
+    expect([...altro].sort()).toEqual(["computo", ...sports.map(s => s.id), ...specialita.map(s => s.id)].sort());
     expect(interventiPerTipo("bagni", null).length).toBeGreaterThan(1);
   });
 });

@@ -1,3 +1,5 @@
+const rights = vi.hoisted(() => ({ read: true, queueRead: true, queue: true, overlaySend: true, key: "qa" }));
+vi.mock("@/hooks/useWhatsAppAccess", () => ({ useWhatsAppAccess: () => rights }));
 import {
   act,
   cleanup,
@@ -69,6 +71,7 @@ function mount(canSend = true, companyId = "a") {
   );
 }
 beforeEach(() => {
+  rights.read = true;
   identity.id = "qa-user";
   sessionStorage.clear();
   draftFiles.clear();
@@ -82,6 +85,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 describe("Company WhatsApp inbox draft and permissions", () => {
+  it("non carica conversazioni dopo una revoca di lettura", () => {
+    rights.read = false;
+    mount();
+    expect(api.invoke).not.toHaveBeenCalled();
+    expect(screen.queryByText(messages[0].body)).toBeNull();
+  });
   it("restores separate text and attachments after changing chat and reopening the inbox", async () => {
     const view = mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
@@ -121,7 +130,8 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
     expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
     view.unmount();
-    identity.id = "qa-user";
+    rights.read = true;
+  identity.id = "qa-user";
     mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
     expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Solo azienda A");
@@ -379,4 +389,53 @@ describe("Company WhatsApp conversation refresh", () => {
     expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
     expect(screen.getByText(/Accettato dal provider/)).toBeInTheDocument();
   });
+});
+
+it("archivia solo nella scheda e permette il ripristino senza inviare", async()=>{
+  const view=mount();
+  fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
+  fireEvent.click(screen.getByText("Dettagli"));
+  fireEvent.click(screen.getByText("Fissa in alto"));
+  fireEvent.click(screen.getByText("Archivia"));
+  view.unmount();
+  mount();
+  await screen.findByRole("button",{name:messages[1].chat_id});
+  expect(screen.queryByRole("button",{name:messages[0].chat_id})).toBeNull();
+  fireEvent.click(screen.getByText("Archiviate"));
+  fireEvent.click(screen.getByRole("button",{name:messages[0].chat_id}));
+  fireEvent.click(screen.getByText("Dettagli"));
+  fireEvent.click(screen.getByText("Ripristina"));
+  fireEvent.click(screen.getByText("Tutte"));
+  expect(screen.getByRole("button",{name:messages[0].chat_id})).toHaveTextContent("★");
+  expect(api.invoke.mock.calls.every(([action])=>["threads","thread_messages"].includes(action))).toBe(true);
+});
+
+it("incolla un allegato e inserisce un testo rapido solo nella bozza", async()=>{
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
+  const field=screen.getByLabelText("Risposta WhatsApp Locale");
+  await waitFor(()=>expect(field).not.toBeDisabled());
+  fireEvent.change(field,{target:{value:"/"}});
+  fireEvent.click(screen.getByText("Grazie, abbiamo ricevuto il documento."));
+  expect(field).toHaveValue("Grazie, abbiamo ricevuto il documento.");
+  fireEvent.paste(field,{clipboardData:{files:[new File(["foto"],"foto.png",{type:"image/png"})]}});
+  expect(await screen.findByText("Allegato: foto.png")).toBeInTheDocument();
+  expect(api.invoke.mock.calls.some(([action])=>action.startsWith("send_"))).toBe(false);
+});
+
+it("cerca anche nelle pagine precedenti solo su richiesta", async()=>{
+  api.invoke.mockImplementation(async (action:string,_c:string,params:Record<string,unknown>)=>{
+    if(action==="threads") return readData(action,params);
+    const old=!!params.before_id;
+    return { messages:[old ? {...messages[0],id:"old",body:"Sopralluogo precedente"} : messages[0]],
+      next_cursor:old?null:{before:messages[0].created_at,before_id:"m1"} };
+  });
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
+  fireEvent.click(screen.getByText("Dettagli"));
+  fireEvent.change(screen.getByLabelText("Cerca nei messaggi caricati"),{target:{value:"sopralluogo"}});
+  expect(screen.queryByText("Sopralluogo precedente")).toBeNull();
+  fireEvent.click(await screen.findByText("Cerca in tutto lo storico"));
+  expect(await screen.findByText("Sopralluogo precedente")).toBeInTheDocument();
+  expect(screen.queryByText("Cerca in tutto lo storico")).toBeNull();
 });

@@ -1,3 +1,5 @@
+import { addDays, format, differenceInCalendarDays, parseISO } from "date-fns";
+import { contaLavorativi } from "@/lib/orders/pianoFasiNuovaCommessa";
 import { SpesePianoMezzo } from "./SpesePianoMezzo";
 import { ViaggioSelect } from "./ViaggioSelect";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
@@ -36,6 +38,7 @@ import {
   pianoAttivo,
   pianoDaAllineare,
   pianoPerFase,
+  piccoPrenotazioni,
   quantitaMezzoValida,
   righeMezziCantiere,
   statoPianoMezzo,
@@ -49,7 +52,7 @@ import {
 } from "@/lib/mezzi/pianoCantiere";
 import { formatCurrency } from "@/lib/formatters";
 import { orderDetailLocation, resolveOrderDetailDestination } from "@/lib/orders/detailNavigation";
-import { oggiIso, formatData, giornoItaliano, POSSESSI, TIPI_MEZZO, UNITA_QUANTITA, unitaBreve, numeroLetto, formatQuantita, type MezzoTipo, type UnitaQuantita } from "@/types/mezzi";
+import { oggiIso, formatData, giornoItaliano, POSSESSI, TIPI_MEZZO, UNITA_QUANTITA, unitaBreve, formatQuantita, type MezzoTipo, type UnitaQuantita } from "@/types/mezzi";
 import { cn } from "@/lib/utils";
 import { MezzoFormDialog } from "./MezzoFormDialog";
 import { MezziCommessaCard } from "./MezziCommessaCard";
@@ -93,11 +96,15 @@ const COLONNE_RISORSE = "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)_minmax(
 export function PianoMezziCantiere({
   orderId,
   faseId,
+  sottofaseId,
   conViaggi = false,
+  lavorativo,
 }: {
   orderId: string;
   faseId?: string;
+  sottofaseId?: string;
   conViaggi?: boolean;
+  lavorativo?: (giorno:string)=>boolean;
 }) {
   const tr = useT();
   const perms = usePermissions();
@@ -111,7 +118,7 @@ export function PianoMezziCantiere({
     isError: erroreMezzi,
     refetch: refetchMezzi,
   } = useMezzi();
-  const { piani, prezzi, salva, chiudiRientro } = usePianoMezziCantiere(orderId, vede, costi);
+  const { piani, prezzi, salva, chiudiRientro, utentePiano } = usePianoMezziCantiere(orderId, vede, costi);
   const { fonti } = useMezziPianoEconomia(orderId, vede && costi);
   const companyId = useEffectiveCompanyId();
   const fasi = useQuery({
@@ -149,6 +156,7 @@ export function PianoMezziCantiere({
   const [unitaDaConfermare, setUnitaDaConfermare] = useState(false);
   const [fonte, setFonte] = useState<PropostaRisorsa | null>(null);
   const [idPrenotazione, setIdPrenotazione] = useState("");
+  const [dateManuali, setDateManuali] = useState(false);
   const [giaQui, setGiaQui] = useState(false);
   const [tipoFiltro, setTipoFiltro] = useState("");
   const [possessoFiltro, setPossessoFiltro] = useState("");
@@ -174,14 +182,15 @@ export function PianoMezziCantiere({
   const presenti = useMezziDellaCommessa(vede ? orderId : undefined);
   const montati = useMontaggiDellaCommessa(vede ? orderId : undefined);
   const assegna = useAssegnaMezzoACommessa();
-  const piniFase = useMemo(() => (piani.data ?? []).filter((p) => pianoPerFase(p, faseId)), [piani.data, faseId]);
+  const piniFase = useMemo(() => (piani.data ?? []).filter((p) => pianoPerFase(p, faseId, sottofaseId)), [piani.data, faseId, sottofaseId]);
   // Previsto e registrato: gli stessi di Margini e costi. Prima che i dati ci siano, nessuno stato.
   const economiaCosti = useMemo(
     () => (costi && piani.data && prezzi.data && fonti.data ? economiaPianiMezzi(piani.data.filter((p) => !p.annullato), prezzi.data, fonti.data) : null),
     [costi, piani.data, prezzi.data, fonti.data],
   );
   // Un solo elenco: prenotazioni ancora valide e mezzi che sono sul cantiere adesso.
-  const tutte = useMemo(() => {
+  const [vista, cambiaVista] = useState<"tutti"|"fase"|"comuni">("tutti");
+  const pertinenti = useMemo(() => {
     const qui: PresenzaMezzo[] = [
       ...(presenti.data ?? []).filter((m) => m.adesso).map((m) => ({
         mezzo_id: m.mezzo_id,
@@ -191,10 +200,15 @@ export function PianoMezziCantiere({
         mezzo_id: g.mezzo_id, dal: g.dal, allocazione_id: g.id, piano_id: g.piano_id, quantita: g.quantita,
       })),
     ];
-    const righe = righeMezziCantiere(piniFase, qui, oggi);
-    // Nella finestra di una fase, i mezzi senza prenotazione valgono per tutto il cantiere: si vedono nella commessa.
-    return faseId ? righe.filter((r) => r.piano) : righe;
-  }, [piniFase, presenti.data, montati.data, oggi, faseId]);
+    // Il filtro visivo non deve alterare gli abbinamenti dell'intera commessa.
+    const righe = righeMezziCantiere(piani.data ?? [], qui, oggi);
+    if (!faseId) return righe;
+    const ambigui = new Set(righe.filter(r=>r.presenzaAmbigua).map(r=>r.mezzo_id));
+    return righe.filter(r=>r.piano ? pianoPerFase(r.piano,faseId,sottofaseId) : !ambigui.has(r.mezzo_id));
+  }, [piani.data, presenti.data, montati.data, oggi, faseId, sottofaseId]);
+  const specifici=pertinenti.filter(r=>r.piano?.fase_ids.length);
+  const comuni=pertinenti.filter(r=>!r.piano?.fase_ids.length);
+  const tutte=vista==="tutti"?pertinenti:vista==="fase"?specifici:comuni;
   const mezziPerId = useMemo(() => new Map(mezzi.map(m => [m.id, m])), [mezzi]);
   const inCantiere = tutte.filter(r => r.stato === "sul_cantiere").length;
   const rientriInRitardo = tutte.filter(r => rientroInRitardo(r, oggi)).length;
@@ -205,8 +219,8 @@ export function PianoMezziCantiere({
     { id: "rientri", label: tr("Rientri in ritardo"), totale: rientriInRitardo },
   ] as const;
   const termine = ricerca.trim().toLocaleLowerCase("it");
-  const filtriAttivi = !!(termine || tipoFiltro || possessoFiltro || statoFiltro !== "tutti");
-  const azzeraFiltri = () => { setRicerca(""); setTipoFiltro(""); setPossessoFiltro(""); setStatoFiltro("tutti"); };
+  const filtriAttivi = vista!=="tutti" || !!(termine || tipoFiltro || possessoFiltro || statoFiltro !== "tutti");
+  const azzeraFiltri = () => { cambiaVista("tutti"); setRicerca(""); setTipoFiltro(""); setPossessoFiltro(""); setStatoFiltro("tutti"); };
   const fornitorePiano = (p: PianoMezzo | null) => p?.fornitore_noleggio || (p && costi ? prezzi.data?.[p.id]?.fornitore : null);
   const rows = tutte.filter((r) => {
     const m = mezziPerId.get(r.mezzo_id);
@@ -217,7 +231,7 @@ export function PianoMezziCantiere({
       (!tipoFiltro || (m && (m.tipo === "attrezzatura" ? "attrezzatura" : "mezzo") === tipoFiltro)) &&
       (!possessoFiltro || (possessoFiltro === "noleggio" ? m?.possesso.startsWith("noleggio") : m?.possesso === possessoFiltro));
   }).sort((a, b) => Number(rientroInRitardo(b, oggi)) - Number(rientroInRitardo(a, oggi)));
-  const pianiVisibili = new Set(tutte.map(r => r.piano?.id));
+  const pianiVisibili = new Set(pertinenti.map(r => r.piano?.id));
   const pianiPassati = piniFase.filter((p) => !pianoAttivo(p, oggi) && !pianiVisibili.has(p.id));
   const occupato = assegna.isPending || salva.isPending || chiudiRientro.isPending;
   const arriva = async (piano: PianoMezzo) => {
@@ -242,7 +256,9 @@ export function PianoMezziCantiere({
     const unitaProposta = proposta ? unitaNoleggio(proposta.scelta.unita || periodi[0]?.unita || proposta.unita) : null;
     const q = proposta?.scelta.quantita ?? (periodi.length === 1 ? periodi[0].quantita : periodi.length ? null : proposta?.quantita);
     const fasiDisponibili = new Set(fasi.data?.map(f => f.id));
-    const faseIds = p?.fase_ids ?? (faseId ? [faseId] : proposta?.fase_ids.filter(id => fasiDisponibili.has(id)) ?? []);
+    const faseIds = p?.fase_ids ?? (faseId && vista!=="comuni" ? [faseId] : proposta?.fase_ids.filter(id => fasiDisponibili.has(id)) ?? []);
+    const periodoFase = !p && !proposta && faseId && vista!=="comuni" ? finestraFasi([faseId], fasi.data ?? []) : null;
+    setDateManuali(!!p || !!proposta);
     setModalita(modo);
     setFonte(proposta ?? null);
     setUnitaDaConfermare(!!proposta && !p && !unitaProposta);
@@ -251,10 +267,11 @@ export function PianoMezziCantiere({
     setDraft(
       p ?? {
         mezzo_id: "",
-        dal: proposta?.scelta.dal || (modo === "parco" ? oggi : ""),
-        al: proposta?.scelta.al || null,
+        dal: proposta?.scelta.dal || periodoFase?.dal || (modo === "parco" ? oggi : ""),
+        al: proposta?.scelta.al || periodoFase?.al || null,
         quantita: proposta ? q ?? undefined : 1,
         fase_ids: faseIds,
+        sottofase_id: faseIds.length === 1 && faseIds[0] === faseId ? sottofaseId : undefined,
         origine_computo_id: origine?.computoId,
         origine_noleggio_id: proposta?.id,
         note: proposta?.scelta.note || null,
@@ -285,10 +302,15 @@ export function PianoMezziCantiere({
     smontaggio: Number(accessori.smontaggio || 0),
   };
   const quantita = unita ? Number(draft.quantita) : 1;
+  // L'arrivo anticipato cambia anche il primo giorno da controllare.
+  const dalEffettivo = !draft.id && giaQui && draft.dal && draft.dal > oggi ? oggi : draft.dal;
   const totale =
-    tariffa.trim() && draft.dal
-      ? costoPianoMezzo({ dal: draft.dal, al: draft.al ?? null, quantita }, prezzo)
+    tariffa.trim() && dalEffettivo
+      ? costoPianoMezzo({ dal: dalEffettivo, al: draft.al ?? null, quantita }, prezzo)
       : null;
+  const durata = dalEffettivo && draft.al ? differenceInCalendarDays(parseISO(draft.al),parseISO(dalEffettivo))+1 : 0;
+  const giorniFatturabili = useMemo(() => noleggio && base === "giorno" && lavorativo && dalEffettivo && draft.al && durata>0 && durata<=3650
+    ? contaLavorativi(dalEffettivo,draft.al,lavorativo) : null,[noleggio,base,lavorativo,dalEffettivo,draft.al,durata]);
   const valido =
     (!!draft.mezzo_id || !!nuovoNoleggio?.nome.trim()) &&
     !!draft.dal &&
@@ -300,34 +322,62 @@ export function PianoMezziCantiere({
     (!costi || [prezzo.tariffa, prezzo.extra, prezzo.trasporto, prezzo.montaggio, prezzo.smontaggio]
       .every(x => x != null && Number.isFinite(x) && x >= 0 && x <= 1000000000)
       && (tariffa.trim() !== "" || !(prezzo.extra || prezzo.trasporto || prezzo.montaggio || prezzo.smontaggio)));
-  const periodiSuggeriti =
-    ambito === "cantiere"
-      ? [
-          {
-            start_date: dateCantiere.data?.work_start_date,
-            end_date: dateCantiere.data?.work_end_date,
-          },
-        ]
-      : (fasi.data ?? []).filter((f) => draft.fase_ids?.includes(f.id));
-  const inizioSuggerito = periodiSuggeriti
-    .map((p) => p.start_date)
-    .filter((x): x is string => !!x)
-    .sort()[0];
-  const fineSuggerita = periodiSuggeriti
-    .map((p) => p.end_date)
-    .filter((x): x is string => !!x)
-    .sort()
-    .at(-1);
+  const periodoFasi = finestraFasi(draft.fase_ids ?? [], fasi.data ?? []);
+  const inizioSuggerito = ambito === "cantiere" ? dateCantiere.data?.work_start_date : periodoFasi?.dal;
+  const fineSuggerita = ambito === "cantiere" ? dateCantiere.data?.work_end_date : periodoFasi?.al;
+  const controlla = !!(aperto && modifica && !unita && draft.mezzo_id && dalEffettivo && !draft.annullato &&
+    !draft.rientrato_il && (!draft.al || draft.al >= dalEffettivo));
+  const sovrapposti = controlla
+    ? (piani.data ?? []).filter(p => !p.annullato && !p.rientrato_il && p.id !== draft.id && p.mezzo_id === draft.mezzo_id
+      && (!draft.al || p.dal <= draft.al) && (!p.al || p.al >= dalEffettivo!))
+    : [];
+  const altriCantieri = useQuery({
+    queryKey: ["mezzi-piani-cantiere", companyId, "conflitti", utentePiano, orderId, draft.mezzo_id, dalEffettivo, draft.al],
+    enabled: controlla && !!companyId && !!utentePiano,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!companyId || !draft.mezzo_id || !dalEffettivo || !/^\d{4}-\d{2}-\d{2}$/.test(dalEffettivo)) throw new Error("Periodo non valido");
+      let richiesta = supabase.from("mezzi_piani_cantiere").select("id", { count: "exact", head: true })
+        .eq("company_id", companyId).eq("mezzo_id", draft.mezzo_id).neq("order_id", orderId)
+        .eq("annullato", false).is("rientrato_il", null).or(`al.is.null,al.gte.${dalEffettivo}`);
+      if (draft.al) richiesta = richiesta.lte("dal", draft.al);
+      const { count, error } = await richiesta.abortSignal(signal);
+      if (error || count == null) throw error ?? new Error("Conteggio non disponibile");
+      return count;
+    },
+  });
+  const verificaQuantita = !!(aperto && modifica && unita && !nuovoNoleggio && draft.mezzo_id &&
+    dalEffettivo && (!draft.al || draft.al >= dalEffettivo) && !draft.annullato && !draft.rientrato_il);
+  const disponibilita = useQuery({
+    queryKey: ["mezzi-piani-cantiere", companyId, "quantita", utentePiano, draft.mezzo_id, draft.id, dalEffettivo, draft.al],
+    enabled: verificaQuantita && !!companyId && !!utentePiano,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!companyId || !draft.mezzo_id || !dalEffettivo || !/^\d{4}-\d{2}-\d{2}$/.test(dalEffettivo)) throw new Error("Periodo non valido");
+      let query = supabase.from("mezzi_piani_cantiere").select("dal,al,quantita", { count: "exact" })
+        .eq("company_id", companyId).eq("mezzo_id", draft.mezzo_id).eq("annullato", false).is("rientrato_il", null)
+        .or(`al.is.null,al.gte.${dalEffettivo}`);
+      if (draft.id) query = query.neq("id", draft.id);
+      if (draft.al) query = query.lte("dal", draft.al);
+      const { data, count, error } = await query.limit(1000).abortSignal(signal);
+      if (error || !data || count !== data.length) throw error ?? new Error("Elenco parziale");
+      return piccoPrenotazioni(data, dalEffettivo, draft.al ?? null);
+    },
+  });
+  const picco = disponibilita.data;
+  const eccedenza = picco && asset?.quantita_totale != null && Number.isFinite(quantita)
+    ? Math.max(0, Math.round((picco.quantita + quantita - asset.quantita_totale) * 100) / 100) : null;
   const salvaDraft = async () => {
     if (!valido) return;
     const arrivo = !draft.id && giaQui;
-    const dal = arrivo && draft.dal! > oggi ? oggi : draft.dal;
+    const dal = dalEffettivo;
     try {
       await salva.mutateAsync({
         ...draft,
         id: idPrenotazione,
         dal,
         quantita,
+        sottofase_id: ambito === "cantiere" && draft.sottofase_id ? null : draft.sottofase_id,
         fase_ids: ambito === "cantiere" ? [] : draft.fase_ids,
         ...(nuovoNoleggio ? { mezzo_id: undefined, nuovo_noleggio: nuovoNoleggio } : {}),
         ...(noleggio ? { fornitore_id: supplierId, fornitore_noleggio: fornitore.trim() || null } : {}),
@@ -342,11 +392,18 @@ export function PianoMezziCantiere({
   if (!vede) return null;
   const nomeFase = (id: string) => fasi.data?.find((f) => f.id === id)?.name ?? "Fase rimossa";
   const prenotazioneDa = (computoId: string, p: PropostaRisorsa) => piani.data?.find(x => x.origine_computo_id === computoId && x.origine_noleggio_id === p.id);
-  const rientrante = numeroLetto(quantoRientra);
+  const testoRientro = quantoRientra.trim();
+  const rientrante = /^\d+(?:[.,]\d{1,2})?$/.test(testoRientro) ? Number(testoRientro.replace(",", ".")) : null;
   const presente = rientroParziale?.presenza?.quantita ?? 0;
-  const unitaRientro = mezzi.find(m => m.id === rientroParziale?.mezzo_id)?.unita_misura ?? "pz";
+  const unitaRientro = montati.data?.find(m => m.id === rientroParziale?.presenza?.allocazione_id)?.unita_misura
+    ?? mezzi.find(m => m.id === rientroParziale?.mezzo_id)?.unita_misura ?? "pz";
+  const presenzaAttuale = rientroParziale && pertinenti.find(r => r.presenza?.allocazione_id === rientroParziale.presenza?.allocazione_id);
+  const cambiata = !!rientroParziale && (!presenzaAttuale || presenzaAttuale.presenza?.quantita !== presente ||
+    presenzaAttuale.mezzo_id !== rientroParziale.mezzo_id || presenzaAttuale.piano?.id !== rientroParziale.piano?.id);
+  const rientroValido = rientrante != null && quantitaMezzoValida(rientrante, unitaRientro) && rientrante <= presente;
   const caricamento = loadingMezzi || piani.isLoading || presenti.isLoading || montati.isLoading || fasi.isLoading;
   const erroreCaricamento = piani.isError || erroreMezzi || fasi.isError || presenti.isError || montati.isError;
+  const bloccaRientro = !modifica || occupato || caricamento || erroreCaricamento || cambiata || !rientroValido;
   const statoRiga = (r: RigaMezzoCantiere) => {
     const avviso = "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-200";
     if (rientroInRitardo(r, oggi)) return { testo: "Rientro in ritardo", classe: avviso };
@@ -369,7 +426,7 @@ export function PianoMezziCantiere({
               <Truck className="size-4" aria-hidden="true" />
               {tr("Mezzi e attrezzature")}
             </h3>
-            {faseId && <p className="mt-1 text-xs text-muted-foreground">{tr("Per questa fase e per tutto il cantiere")}</p>}
+            {faseId && <p className="mt-1 text-xs text-muted-foreground">{tr("Fase")} · {nomeFase(faseId)}</p>}
             <Link to="/azienda/manodopera?tab=mezzi" className="inline-flex items-center gap-1 rounded text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {tr("Parco mezzi e noleggi")}<ArrowUpRight className="size-3" aria-hidden="true" />
             </Link>
@@ -382,15 +439,23 @@ export function PianoMezziCantiere({
                 apri: (id, p) => apri(prenotazioneDa(id, p), "noleggio", { computoId: id, proposta: p }),
               }} />}
             {modifica && <>
-              <Button size="sm" variant="outline" onClick={() => apri()} disabled={loadingMezzi || erroreMezzi || fasi.isError}>
+              <Button size="sm" variant="outline" onClick={() => apri()} disabled={loadingMezzi || erroreMezzi || fasi.isError || fasi.isLoading}>
                 <Plus className="size-4" aria-hidden="true" />{tr("Aggiungi mezzo")}
               </Button>
-              <Button size="sm" onClick={() => apri(undefined, "noleggio")} disabled={erroreMezzi || fasi.isError}>
+              <Button size="sm" onClick={() => apri(undefined, "noleggio")} disabled={erroreMezzi || fasi.isError || fasi.isLoading}>
                 <CalendarPlus className="size-4" aria-hidden="true" />{tr("Aggiungi noleggio")}
               </Button>
             </>}
           </div>
         </div>
+        {!caricamento && !erroreCaricamento && (pertinenti.length>0 || vista!=="tutti") &&
+          <div role="group" aria-label={tr("Ambito dei mezzi")} className="flex flex-wrap gap-1">
+            {([["tutti",tr("Tutti i mezzi"),pertinenti.length],["fase",faseId?tr("Assegnati alla fase"):tr("Assegnati alle fasi"),specifici.length],["comuni",tr("Comuni al cantiere"),comuni.length]] as const).map(([id,label,n])=>
+              <button key={id} type="button" aria-pressed={vista===id} onClick={()=>{azzeraFiltri();cambiaVista(id)}}
+                className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary">
+                {label} · {n}
+              </button>)}
+          </div>}
         {!caricamento && !erroreCaricamento && (tutte.length > 0 || filtriAttivi) && (
           <div className="space-y-2.5">
             <div role="group" aria-label={tr("Stato delle risorse")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -457,7 +522,7 @@ export function PianoMezziCantiere({
               const st = statoRiga(r);
               const nome = m?.nome ?? "Risorsa archiviata";
               const qta = m?.gestione === "quantita" ? formatQuantita(r.presenza?.quantita ?? p?.quantita, m.unita_misura) : null;
-              const fasiRiga = p?.fase_ids.length ? p.fase_ids.map(nomeFase).join(", ") : "Tutto il cantiere";
+              const fasiRiga = p?.fase_ids.length ? p.fase_ids.map(nomeFase).join(", ") + (p.sottofase_id ? " · " + tr("Solo sottofase") : "") : "Tutto il cantiere";
               const riferimento = [fornitorePiano(p), p?.riferimento_noleggio].filter(Boolean).join(" · ");
               const riga = p ? economiaCosti?.righe.find((x) => x.piano.id === p.id) : undefined;
               const statoCosto = riga ? statoCostoMezzo(riga, oggi) : null;
@@ -504,7 +569,9 @@ export function PianoMezziCantiere({
                   </div>
                   {modifica && (
                     <div className="col-span-2 flex justify-end lg:col-span-1">
-                      <Button
+                      {r.presenzaAmbigua ? <span className="text-sm text-amber-800 dark:text-amber-200">
+                        {tr("Presenza da verificare. Controlla le prenotazioni sovrapposte nella commessa.")}
+                      </span> : <Button
                         size="sm"
                         variant="outline"
                         className="min-h-9"
@@ -522,7 +589,7 @@ export function PianoMezziCantiere({
                         ) : (
                           <><ArrowDownToLine className="size-4" aria-hidden="true" />{tr("È arrivato")}</>
                         )}
-                      </Button>
+                      </Button>}
                     </div>
                   )}
                   {(fuori || (costi && p)) && <div className="col-span-full space-y-1 pl-[2.875rem]">
@@ -619,7 +686,7 @@ export function PianoMezziCantiere({
           if (!salva.isPending) setAperto(v);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-[94dvh] overflow-y-auto sm:max-w-[min(72rem,96vw)]">
           <DialogHeader>
             <DialogTitle>
               {draft.id ? tr("Dettaglio prenotazione") : noleggio ? tr("Aggiungi noleggio") : tr("Aggiungi un mezzo")}
@@ -630,8 +697,9 @@ export function PianoMezziCantiere({
           </DialogHeader>
           <fieldset
             disabled={!modifica || salva.isPending}
-            className="space-y-4"
+            className="grid min-w-0 gap-4 lg:grid-cols-2"
           >
+            <div className="min-w-0 space-y-3">
             <div className="space-y-2">
               {fonte && <div className="space-y-1 rounded-lg border bg-sky-50/60 p-3 text-xs dark:bg-sky-950/30">
                 <p className="font-semibold">{tr("Voce del computo ·")} {fonte.fonti.map(f => f.numero ?? tr("senza numero")).join(", ")}</p>
@@ -733,7 +801,15 @@ export function PianoMezziCantiere({
                   { value: "fasi", label: tr("Solo alcune fasi") },
                 ]}
               />
-              {ambito === "fasi" && (
+              {ambito === "fasi" && (sottofaseId || draft.sottofase_id) && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" disabled={!modifica} checked={!!draft.sottofase_id}
+                    onChange={e => setDraft({...draft, sottofase_id:e.target.checked ? sottofaseId : null,
+                      fase_ids:e.target.checked && faseId ? [faseId] : draft.fase_ids})} />
+                  {sottofaseId ? tr("Riserva solo a questa sottofase") : tr("Riservato alla sottofase di origine")}
+                </label>
+              )}
+              {ambito === "fasi" && !draft.sottofase_id && (
                 <div className="max-h-36 space-y-2 overflow-y-auto rounded-lg border p-3">
                   {fasi.data?.length ? (
                     fasi.data.map((f) => (
@@ -749,7 +825,7 @@ export function PianoMezziCantiere({
                               ? [...(draft.fase_ids ?? []), f.id]
                               : (draft.fase_ids ?? []).filter((id) => id !== f.id);
                             // Nuovo mezzo: le date seguono le fasi scelte, poi si possono cambiare.
-                            const w = !draft.id ? finestraFasi(ids, fasi.data ?? []) : null;
+                            const w = !dateManuali ? finestraFasi(ids, fasi.data ?? []) : null;
                             setDraft({ ...draft, fase_ids: ids, ...(w ? { dal: w.dal, al: w.al } : {}) });
                           }}
                         />
@@ -827,7 +903,7 @@ export function PianoMezziCantiere({
                   id="piano-dal"
                   type="date"
                   value={draft.dal ?? ""}
-                  onChange={(e) => setDraft({ ...draft, dal: e.target.value })}
+                  onChange={(e) => { setDateManuali(true); setDraft({ ...draft, dal: e.target.value }); }}
                 />
               </div>
               <div className="space-y-2">
@@ -837,12 +913,57 @@ export function PianoMezziCantiere({
                   type="date"
                   min={draft.dal}
                   value={draft.al ?? ""}
-                  onChange={(e) =>
-                    setDraft({ ...draft, al: e.target.value || null })
-                  }
+                  onChange={(e) => { setDateManuali(true); setDraft({ ...draft, al: e.target.value || null }); }}
                 />
               </div>
             </div>
+            {noleggio && draft.dal && !draft.rientrato_il && !draft.annullato && <div className="flex flex-wrap items-center gap-2 text-xs">
+              {draft.id && draft.al ? tr("Proroga") : tr("Durata di calendario")}
+              {[1,7,30].map(n=>{
+                const proroga=!!(draft.id && draft.al);
+                const dal=proroga?draft.al!:draft.dal!;
+                return <Button key={n} type="button" size="sm" variant="outline" onClick={()=>{
+                  setDateManuali(true);
+                  setDraft({...draft,al:format(addDays(parseISO(dal),proroga?n:n-1),"yyyy-MM-dd")});
+                }}>{proroga?"+":""}{n} {n===1?tr("giorno"):tr("giorni")}</Button>;
+              })}
+              {base==="totale" && tariffa && <span>{tr("Il prezzo è fisso. Controlla l’importo se cambi durata.")}</span>}
+            </div>}
+            {ambito === "fasi" && !draft.fase_ids?.length && <p role="status" className="text-sm text-amber-700">{tr("Seleziona almeno una fase.")}</p>}
+            {ambito === "fasi" && !!draft.fase_ids?.length && !periodoFasi && <p className="text-xs text-muted-foreground">{tr("Date delle fasi incomplete. Verifica il periodo del mezzo.")}</p>}
+            {draft.al && draft.dal && draft.al < draft.dal && <p role="alert" className="text-sm text-destructive">{tr("La fine precede l’inizio della prenotazione.")}</p>}
+            {dalEffettivo && dalEffettivo !== draft.dal && <p role="status" className="text-sm">
+              {tr("Arrivo anticipato. Il periodo e il costo partono dal {data}.", { data: formatData(dalEffettivo) })}
+            </p>}
+            {verificaQuantita && <div role="status" className="rounded border p-2 text-sm">
+              {disponibilita.isFetching ? tr("Verifica quantità prenotate…")
+                : disponibilita.isError || !picco || eccedenza == null ? <>
+                  {tr("Disponibilità da verificare. Controlla la dotazione e le prenotazioni.")}
+                  {disponibilita.isError && <Button type="button" variant="ghost" size="sm" onClick={() => void disponibilita.refetch()}>{tr("Riprova")}</Button>}
+                </> : <>
+                  {tr("Massimo già prenotato nel periodo visibile · {q} su {totale} {unita}", {
+                    q: picco.quantita.toLocaleString(intlCampo()), totale: Number(asset?.quantita_totale).toLocaleString(intlCampo()), unita: unitaBreve(unita),
+                  })}
+                  {eccedenza > 0 && <p className="font-medium text-amber-800 dark:text-amber-200">
+                    {tr("Il {data} mancano {q} {unita}. Rivedi le date o la quantità.", {
+                      data: formatData(picco.giorno), q: eccedenza.toLocaleString(intlCampo()), unita: unitaBreve(unita),
+                    })}
+                  </p>}
+                </>}
+            </div>}
+            {controlla && altriCantieri.isFetching && <p role="status" className="text-xs text-muted-foreground">{tr("Verifica del mezzo negli altri cantieri…")}</p>}
+            {controlla && altriCantieri.isError && <div role="alert" className="text-sm text-amber-800">
+              {tr("Verifica negli altri cantieri non riuscita.")}
+              <Button type="button" size="sm" variant="ghost" onClick={() => void altriCantieri.refetch()}>{tr("Riprova")}</Button>
+            </div>}
+            {controlla && !altriCantieri.isError && (altriCantieri.data ?? 0) > 0 &&
+              <p role="status" className="rounded border border-amber-300 p-2 text-sm text-amber-800">
+                {tr("Mezzo già previsto in altri cantieri. Prenotazioni sovrapposte nel periodo selezionato ({n}).", { n: altriCantieri.data! })}
+              </p>}
+            {sovrapposti.length > 0 && <div role="status" className="rounded border border-amber-300 p-2 text-sm text-amber-800">
+              {tr("Mezzo già previsto in questa commessa. Controlla la prenotazione prima di aggiungerne un’altra.")}
+              {sovrapposti.map(p => <p key={p.id}>{formatData(p.dal)} – {p.al ? formatData(p.al) : tr("senza fine")}</p>)}
+            </div>}
             {inizioSuggerito && fineSuggerita && (
               <Button
                 type="button"
@@ -899,6 +1020,7 @@ export function PianoMezziCantiere({
               <Input id="noleggio-riferimento" placeholder={tr("Es. numero preventivo o contratto")} maxLength={200}
                 value={draft.riferimento_noleggio ?? ""} onChange={e => setDraft({ ...draft, riferimento_noleggio: e.target.value || null })} />
             </div>}
+            </div><div className="min-w-0 space-y-3">
             {costi && (
               <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                 <h4 className="text-sm font-semibold">
@@ -953,6 +1075,16 @@ export function PianoMezziCantiere({
                     </label>
                   </div>
                 </details>
+                {giorniFatturabili !== null && <div className="space-y-2 rounded border bg-background p-2 text-sm">
+                  <p>{tr("{n} giorni di calendario · {g} lavorativi",{n:durata,g:giorniFatturabili})}</p>
+                  {giorniFatturabili>0 && giorniFatturabili!==durata && prezzo.tariffa>0 && <>
+                    <p>{tr("Se il fornitore esclude le chiusure, converti la tariffa in un totale fisso. Verificalo se cambi le date.")}</p>
+                    <Button type="button" size="sm" variant="outline" className="h-auto whitespace-normal" onClick={()=>{
+                      setTariffa((prezzo.tariffa*giorniFatturabili).toFixed(2));
+                      setBase("totale");
+                    }}>{tr("Usa totale fisso sui lavorativi")} · {formatCurrency(prezzo.tariffa*giorniFatturabili)}{prezzo.per_unita ? tr(" per unità") : ""}</Button>
+                  </>}
+                </div>}
                 {base !== "totale" && <p className="text-xs text-muted-foreground">{tr("Giorni di calendario compresi. Settimane e mesi sono riproporzionati.")}</p>}
                 {!tariffa.trim() && !!(prezzo.extra || prezzo.trasporto || prezzo.montaggio || prezzo.smontaggio) &&
                   <p className="text-xs text-amber-800">{tr("Indica l’importo del noleggio. Usa 0 se sono previste solo le spese accessorie.")}</p>}
@@ -984,6 +1116,7 @@ export function PianoMezziCantiere({
                 {tr("Assegnazione annullata (rimane nello storico)")}
               </label>
             )}
+            </div>
           </fieldset>
           {draft.id && (
             <SpesePianoMezzo
@@ -993,7 +1126,11 @@ export function PianoMezziCantiere({
               nomeMezzo={mezzi.find((m) => m.id === draft.mezzo_id)?.nome}
             />
           )}
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 flex-wrap items-center gap-2 border-t bg-background py-2">
+            {noleggio && <div className="mr-auto text-sm">
+              {durata>0 && <span>{durata} {tr("giorni di calendario")} · </span>}
+              {costi && <strong>{valido && totale!==null ? formatCurrency(totale) : tr("Stima da completare")}</strong>}
+            </div>}
             <Button
               variant="outline"
               onClick={() => setAperto(false)}
@@ -1025,17 +1162,21 @@ export function PianoMezziCantiere({
           </DialogHeader>
           <form className="space-y-3" onSubmit={e => {
             e.preventDefault();
-            if (rientrante == null || !quantitaMezzoValida(rientrante, unitaRientro) || rientrante > presente || occupato) return;
+            if (bloccaRientro || rientrante == null) return;
             azione(async () => { await rientra(rientroParziale, rientrante); setRientroParziale(null); });
           }}>
             <div className="space-y-1">
               <Label htmlFor="piano-quanto-rientra">{tr("Quantità che rientra ({unitaRientro})", { unitaRientro: String(unitaBreve(unitaRientro) ?? "") })}</Label>
-              <Input id="piano-quanto-rientra" inputMode="decimal" value={quantoRientra} onChange={e => setQuantoRientra(e.target.value)} />
+              <Input id="piano-quanto-rientra" disabled={occupato || cambiata} aria-invalid={!rientroValido} inputMode="decimal" value={quantoRientra} onChange={e => setQuantoRientra(e.target.value)} />
             </div>
-            {rientrante != null && rientrante > 0 && rientrante < presente && <p className="text-sm text-muted-foreground">{tr("Restano in cantiere {valore} {unitaRientro}.", { valore: (presente - rientrante).toLocaleString(intlCampo()), unitaRientro: String(unitaBreve(unitaRientro) ?? "") })}</p>}
+            {cambiata ? <p role="alert">{tr("Presenza aggiornata. Chiudi e riapri il rientro per verificare la quantità disponibile.")}</p>
+              : !rientroValido ? <p role="alert">{unitaRientro === "pz"
+                ? tr("Inserisci un numero intero di pezzi tra 1 e {n}.", { n: presente })
+                : tr("Inserisci una quantità positiva fino a {n}, con al massimo due decimali.", { n: presente.toLocaleString(intlCampo()) })}</p>
+              : rientrante != null && rientrante < presente && <p className="text-sm text-muted-foreground">{tr("Restano in cantiere {valore} {unitaRientro}.", { valore: (presente - rientrante).toLocaleString(intlCampo()), unitaRientro: String(unitaBreve(unitaRientro) ?? "") })}</p>}
             <DialogFooter>
               <Button type="button" variant="outline" disabled={occupato} onClick={() => setRientroParziale(null)}>{tr("Annulla")}</Button>
-              <Button type="submit" disabled={occupato || rientrante == null || !quantitaMezzoValida(rientrante, unitaRientro) || rientrante > presente}>{tr("Conferma rientro")}</Button>
+              <Button type="submit" disabled={bloccaRientro}>{tr("Conferma rientro")}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1073,7 +1214,7 @@ export function MezziFaseCantiere({
   const n =
     piani.data?.filter(
       (x) =>
-        !x.annullato && (!x.al || x.al >= oggiIso()) && pianoPerFase(x, faseId),
+        pianoAttivo(x, oggiIso()) && pianoPerFase(x, faseId),
     ).length ?? 0;
   return (
     <>

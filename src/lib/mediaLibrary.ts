@@ -672,7 +672,7 @@ function normalizzaRicercaDrive(testo: string) {
 export function raggruppaFileDrive(items: MediaLibraryItem[], corrisponde?: (item: MediaLibraryItem) => boolean): MediaLibraryItem[] {
   const gruppi = new Map<string, MediaLibraryItem[]>();
   for (const item of items) {
-    const chiave = item.storageBucket && item.storagePath ? JSON.stringify([item.storageBucket, item.storagePath]) : item.id;
+    const chiave = chiaveDrive(item);
     const gruppo = gruppi.get(chiave);
     if (gruppo) gruppo.push(item);
     else gruppi.set(chiave, [item]);
@@ -795,4 +795,113 @@ export function summarizeMediaLibraryItems(items: MediaLibraryItem[]): MediaLibr
     reserved: items.filter((item) => item.securityLevel === "confidential").length,
     errors: items.filter((item) => item.statusTone === "error").length,
   };
+}
+
+const formatoDataDrive = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Rome"});
+export function dataDrive(iso:string|null) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "";
+  return iso.length===10 ? iso : formatoDataDrive.format(new Date(iso));
+}
+
+export function nomeBreveDrive(nome:string) {
+  return nome.replace(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}[-_](?=.+)/i,"");
+}
+
+export function formatoDrive(item: Pick<MediaLibraryItem,"fileName"|"mimeType"|"storagePath">) {
+  const mime=(item.mimeType??"").toLowerCase().split(";")[0];
+  const nome=item.fileName + " " + (item.storagePath??"").split("/").pop();
+  if (mime.startsWith("image/") || /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp|tiff?)(?= |$)/i.test(nome)) return "Immagini";
+  if (mime==="application/pdf" || /\.pdf(?= |$)/i.test(nome)) return "PDF";
+  if (mime.startsWith("video/") || /\.(mp4|mov|webm|m4v|avi)(?= |$)/i.test(nome)) return "Video";
+  if (mime.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|aac)(?= |$)/i.test(nome)) return "Audio";
+  if (/\.(xlsx?|csv|docx?|pptx?|odt|ods)(?= |$)/i.test(nome) || /officedocument|msword|excel|csv/.test(mime)) return "Office";
+  return "Altro";
+}
+
+const confrontaNomi=new Intl.Collator("it",{numeric:true,sensitivity:"base"});
+export function ordinaDrive(righe:MediaLibraryItem[],ordine:string) {
+  const tempo=(r:MediaLibraryItem)=>Date.parse(r.lastActivityAt??"");
+  return [...righe].sort((a,b)=>{
+    if (ordine==="nome") return confrontaNomi.compare(nomeBreveDrive(a.fileName),nomeBreveDrive(b.fileName));
+    if (ordine==="peso") return (b.fileSize??-1)-(a.fileSize??-1);
+    const x=tempo(a), y=tempo(b);
+    if (!Number.isFinite(x)||!Number.isFinite(y)) return Number(Number.isFinite(y))-Number(Number.isFinite(x));
+    return ordine==="vecchi"?x-y:y-x;
+  });
+}
+
+
+function chiaveDrive(item:MediaLibraryItem) {
+  return item.storageBucket && item.storagePath ? JSON.stringify([item.storageBucket,item.storagePath]) : item.id;
+}
+
+export function contaFileDrive(items:MediaLibraryItem[], include?:(item:MediaLibraryItem)=>boolean) {
+  const chiavi = new Set<string>();
+  for (const item of items) if (!include || include(item)) chiavi.add(chiaveDrive(item));
+  return chiavi.size;
+}
+
+// Le fonti possono cambiare mentre scorriamo le pagine. La stessa riga va mostrata una sola volta.
+export function unisciPagineDrive(prima:MediaLibraryItem[], altre:MediaLibraryItem[]) {
+  const perId=new Map(prima.map(item=>[item.id,item]));
+  for(const item of altre) perId.set(item.id,item);
+  return ordinaDrive([...perId.values()],"recenti");
+}
+
+// Un indice per vista, creato solo alla prima ricerca. Ogni origine rimane ricercabile.
+export function creaRicercaDrive(items:MediaLibraryItem[], formato:string, ordine:string) {
+  const gruppi=raggruppaFileDrive(items);
+  const elenco=ordinaDrive(formato ? gruppi.filter(item=>formatoDrive(item)===formato) : gruppi,ordine);
+  let indice: string[][] | undefined;
+  let precedente = "";
+  let corrispondenze: number[] = [];
+  return (query:string)=>{
+    const testoNormalizzato=normalizzaRicercaDrive(query).trim();
+    const parole=testoNormalizzato.split(/\s+/).filter(Boolean);
+    if(!parole.length) return elenco;
+    if(!indice) {
+      const testi=new Map<string,string[]>();
+      for(const item of items) {
+        const chiave=chiaveDrive(item);
+        const gruppo=testi.get(chiave)??[];
+        gruppo.push(normalizzaRicercaDrive(buildSearchText(item)));
+        testi.set(chiave,gruppo);
+      }
+      indice=elenco.map(r=>testi.get(chiaveDrive(r))??[]);
+    }
+    const righe=indice;
+    const verifica=(i:number)=>righe[i].some(testo=>parole.every(p=>testo.includes(p)));
+    if (precedente && testoNormalizzato.startsWith(precedente)) {
+      corrispondenze=corrispondenze.filter(verifica);
+    } else {
+      corrispondenze=[];
+      for(let i=0;i<righe.length;i++) if(verifica(i)) corrispondenze.push(i);
+    }
+    precedente=testoNormalizzato;
+    return corrispondenze.map(i=>elenco[i]);
+  };
+}
+
+export function possibiliCopieDrive(items: MediaLibraryItem[]) {
+  const gruppi = new Map<string, MediaLibraryItem[]>();
+  for (const item of items) {
+    if (!item.fileSize || !item.fileName.trim()) continue;
+    const k = item.fileSize + "/" + item.fileName.trim().normalize("NFC").toLowerCase();
+    const gruppo = gruppi.get(k) ?? [];
+    gruppo.push(item);
+    gruppi.set(k, gruppo);
+  }
+  return [...gruppi.values()].filter(g=>g.length>1).flat();
+}
+
+export function riepilogoSpazioDrive(items: MediaLibraryItem[]) {
+  const formati = new Map<string, number>();
+  let totale = 0, ignoti = 0;
+  for (const item of items) {
+    if (item.fileSize == null || item.fileSize < 0) { ignoti++; continue; }
+    const tipo = formatoDrive(item);
+    formati.set(tipo, (formati.get(tipo) ?? 0) + item.fileSize);
+    totale += item.fileSize;
+  }
+  return { totale, ignoti, gruppi: [...formati].sort((a,b)=>b[1]-a[1]) };
 }

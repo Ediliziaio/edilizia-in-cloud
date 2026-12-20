@@ -41,6 +41,10 @@ export function parseDurcExpiry(text: string): string | null {
 
 /** Legge il testo delle prime 2 pagine del PDF ed estrae la scadenza DURC. */
 export async function extractDurcExpiryFromPdf(file: Blob): Promise<string | null> {
+  return parseDurcExpiry(await testoDocumento(file) ?? "");
+}
+
+export async function testoDocumento(file: Blob): Promise<string | null> {
   try {
     const type = (file as File).type ?? "";
     const name = (file as File).name ?? "";
@@ -59,7 +63,7 @@ export async function extractDurcExpiryFromPdf(file: Blob): Promise<string | nul
       text += " " + content.items.map((it: any) => (typeof it?.str === "string" ? it.str : "")).join(" ");
     }
     try { await pdf.loadingTask.destroy(); } catch { /* noop */ }
-    return parseDurcExpiry(text);
+    return text;
   } catch {
     return null;
   }

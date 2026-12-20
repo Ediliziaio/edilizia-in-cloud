@@ -207,6 +207,58 @@ describe("le novità nascono con un permesso", () => {
     for (const { nome, testo } of migrazioniNuove()) {
       for (const m of testo.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*\(([\s\S]*?)\n\);/gi)) {
         if (!/\bcompany_id\b/.test(m[2])) continue;
+        if (["email_saved_segments","email_studio_items"].includes(m[1])) {
+          const tabella = "public." + m[1];
+          const filtro = "owner_id = (select auth.uid()) and company_id = (select public.get_user_company_id(auth.uid()))";
+          expect(testo).toContain("alter table " + tabella + " enable row level security;");
+          const policies = testo.split(";").filter(s=>s.includes("create policy") && s.includes(" on "+tabella+" "));
+          expect(policies.map(s=>s.trim().replace(/\s+/g," "))).toEqual([m[1] === "email_saved_segments"
+            ? "create policy own_segments on public.email_saved_segments for all to authenticated using ("+filtro+") with check ("+filtro+")"
+            : "create policy personal_studio on public.email_studio_items for all to authenticated using ("+filtro+
+              " and (campaign_id is null or exists(select from public.email_campaigns c where c.id=email_studio_items.campaign_id and c.company_id=email_studio_items.company_id)))"]);
+          continue;
+        }
+        // Per le tabelle interne verifichiamo la revoca effettiva nella migrazione,
+        // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
+        const tabellaInterna = "public." + m[1].toLowerCase();
+        if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti"].includes(m[1])) {
+          const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
+            .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
+          const revoca = istruzioni.some(sql=>{
+            const elenco = sql.match(/^revoke all on (?:table )?([\w.,]+) from public,anon,authenticated$/);
+            return elenco?.[1].split(",").includes(tabellaInterna);
+          });
+          expect(revoca).toBe(true);
+          expect(istruzioni.some(sql=>sql.startsWith("create policy ") && sql.includes(" on "+tabellaInterna+" "))).toBe(false);
+          expect(istruzioni).toContain("alter table "+tabellaInterna+" enable row level security");
+          for (const sql of istruzioni) {
+            if (!sql.startsWith("grant ") || !sql.includes(tabellaInterna)) continue;
+            expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
+          }
+          continue;
+        }
+        // Solo lettura SuperAdmin. L'audit è riservato alle funzioni del database.
+        const transizioni = nome === "20291213180000_attivita_coordinamento.sql" && m[1] === "task_transitions";
+        if (transizioni || (nome === "20290901620000_superadmin_client_owner.sql" &&
+            ["admin_client_owners", "admin_client_owner_audit"].includes(m[1]))) {
+          const sql = testo.toLowerCase().replace(/\s+/g, " ").replace(/, /g, ",");
+          const tabella = "public." + m[1];
+          expect(sql).toContain("alter table " + tabella + " enable row level security;");
+          expect(sql).toContain("revoke all on " + tabella + " from public,anon,authenticated;");
+          const policies = sql.split(";").filter(s=>s.includes("create policy") && s.includes(" on "+tabella+" "));
+          const grants = sql.split(";").filter(s=>s.includes("grant ") && s.includes(" on "+tabella+" "));
+          const audit = m[1] === "admin_client_owner_audit";
+          expect(grants.map(s=>s.trim())).toEqual(audit ? [] : ["grant select on " + tabella + " to authenticated"]);
+          expect(policies.map(s=>s.trim())).toEqual(audit ? [] : transizioni ? [
+            "create policy read_task_transitions on public.task_transitions for select to authenticated using( " +
+            "company_id=public.get_effective_company_id() and public.utente_bloccato() is false and public.utente_e_cliente_esterno() is false and " +
+            "exists(select 1 from public.tasks t where t.id=task_id and t.company_id=task_transitions.company_id))"
+          ] : [
+            "create policy admin_client_owners_read on public.admin_client_owners for select to authenticated using (public.has_role(auth.uid(),'super_admin'::public.app_role))"
+          ]);
+          continue;
+        }
         const dichiarata = new RegExp(`permesso\\s+${m[1]}:`, "i").test(testo);
         // `puo_vedere_commessa` / `puo_modificare_commessa` sono il cancello
         // delle tabelle agganciate a una commessa: `sal_certificati` (20/11)

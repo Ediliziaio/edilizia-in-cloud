@@ -26,10 +26,7 @@ it("salva e apre una sola volta il giro multi-cantiere e allinea registro e tota
         insert into cron.prove values($1,$2,$3) returning 1::bigint $$;
       create function public.silvio_invoke_edge(text,jsonb) returns bigint language sql as $$ select 42::bigint $$;
       create table suppliers(id uuid primary key,company_id uuid,name text,ritiro_indirizzo text,ritiro_citta text);
-      create table purchase_orders(id uuid primary key,company_id uuid,order_id uuid,supplier_id uuid,status text,oda_number text);
-      create function public.miei_hr_profili() returns setof uuid language sql stable as $$
-        select id from public.hr_profili where user_id=auth.uid()
-      $$;`);
+      create table purchase_orders(id uuid primary key,company_id uuid,order_id uuid,supplier_id uuid,status text,oda_number text);`);
     const migrazioni = [
       "20281027180500_mezzi_viaggi_multitratta.sql", "20281027180600_mezzi_viaggi_formato_tratte.sql",
       "20290507115000_mappa_operativa_calendari.sql", "20290507115500_mezzi_storico_percorsi.sql",

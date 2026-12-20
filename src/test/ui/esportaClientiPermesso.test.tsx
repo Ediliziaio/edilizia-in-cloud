@@ -556,7 +556,7 @@ describe("Opportunità: «Esporta» segue «Esporta Clienti»", () => {
       p_oggetto: "opportunita",
       p_formato: "csv",
       p_righe: 1,
-      p_filtri: { pipeline: "Nuovo", perimetro: "tutta l'azienda" },
+      p_filtri: { pipeline: "Nuovo", perimetro: "tutta l'azienda", filtri: { statuses: ["open"] } },
     }]);
   });
 

@@ -1,3 +1,6 @@
+import {regionPrompt} from "../../../shared/render-quality/regions.ts";
+import {renderEvidence} from "../../../shared/render-quality/verdict.ts";
+import {qualityAudit,checkBrief} from "../../../shared/render-quality/verdict.ts";
 import { parametriQualitaRender, qualitaImmagineRender, tempoQaRender } from "../../../shared/render-quality/quality.ts";
 // generate-roof-render — Edge Function EiC
 // Render Tetto AI — Provider unificato OpenRouter + fallback
@@ -407,6 +410,8 @@ Deno.serve(async (req) => {
         console.warn(JSON.stringify({ lvl: "warn", fn: "generate-roof-render", session_id, msg: "shared_references_threw", error: String((refErr as Error)?.message ?? refErr) }));
       }
 
+      const regionRules=regionPrompt(rawConfig);
+      if(regionRules) finalProviderPrompt+="\n\n"+regionRules;
       let providerResult: Awaited<ReturnType<typeof generateCandidate>>;
       try {
         providerResult = await generateCandidate(finalProviderPrompt, true);
@@ -421,7 +426,8 @@ Deno.serve(async (req) => {
         providerResult = await generateCandidate(finalProviderPrompt, false);
       }
 
-      // ── QA VISION tetto (audit 16/07) ──────────────────────────────────
+      let deliveredAudit: ReturnType<typeof qualityAudit> | null = null;
+    // ── QA VISION tetto (audit 16/07) ──────────────────────────────────
       // Difetti tipici: abbaini/camini/lucernari INVENTATI, pendenza o forma
       // della falda cambiata, facciata ridipinta quando era richiesto SOLO
       // il tetto, prospettiva cambiata. 1 retry correttivo budget-gated.
@@ -436,17 +442,20 @@ Deno.serve(async (req) => {
           "- non_target_change: facade walls, windows or surroundings clearly repainted/replaced even though only the ROOF had to change.",
           "- geometry_change: camera angle, perspective or crop clearly different from the source.",
           ...QA_BLOCCO_RICOMPOSIZIONE,
-          "When in doubt, PASS. The roof covering material/color CHANGE is expected — only structural inventions and geometry breaks fail.",
+          "Also fail clear selected_feature_mismatch. Accept authorised differences from the source only when consistent with the selected operation. Do not guess hidden details.",
+          checkBrief("roof",rawConfig),
+        regionRules,
         ].join("\n");
 
         const sourceDataUrl = `data:${
           imgBlob.type || "image/jpeg"
         };base64,${bytesToBase64(new Uint8Array(await imgBlob.arrayBuffer()))}`;
 
-        const qaResult = await callVisionQa({
+        const inspectImage = (image:string) => callVisionQa({
+          requireExplicitPass:true,
           timeoutMs: tempoQaRender(requestStartedAt),
           sourceImageDataUrl: sourceDataUrl,
-          candidateImageDataUrl: providerResult.imageDataUrl,
+          candidateImageDataUrl: image,
           qaPrompt,
           metadata: {
             task_kind: "render_image_qa",
@@ -454,6 +463,8 @@ Deno.serve(async (req) => {
             session_id,
           },
         });
+        const qaResult = await inspectImage(providerResult.imageDataUrl);
+        deliveredAudit=qualityAudit(qaResult,1);
 
         const qaIssues = (qaResult.issues ?? []).map((raw) => {
           if (typeof raw === "string") return { category: "unspecified", detail: raw };
@@ -508,6 +519,11 @@ Regenerate applying the FULL brief. ABSOLUTE rules: same roof shape/pitch/ridge 
               providerResult = primoTentativo;
             } else {
               providerResult = retryResult;
+            deliveredAudit=null;
+            if(tempoQaRender(requestStartedAt)>1500){
+              const finalCheck=await inspectImage(providerResult.imageDataUrl).catch(()=>null);
+              if(finalCheck) deliveredAudit=qualityAudit(finalCheck,2);
+            }
             }
           } catch (retryErr) {
             console.warn(JSON.stringify({
@@ -607,6 +623,7 @@ Regenerate applying the FULL brief. ABSOLUTE rules: same roof shape/pitch/ridge 
           cost_billed: costBilled,
           config_snapshot: {
             ...rawConfig,
+            render_evidence:renderEvidence(requestStartedAt,sharedReferences), qa_audit:deliveredAudit,
             roof_render_payload: promptPayload,
             provider_model_used: modelUsed,
             provider_attempts: providerResult.attempts,

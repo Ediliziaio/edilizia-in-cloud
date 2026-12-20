@@ -228,9 +228,9 @@ export function ListinoBarra({
               </Button>
             )}
             {onModelli && (
-              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={onModelli} aria-label={t("Modelli di infissi")}>
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={onModelli} aria-label={t("Linee di infissi")}>
                 <Layers className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{t("Modelli")}</span>
+                <span className="hidden sm:inline">{t("Linee infissi")}</span>
               </Button>
             )}
             {onDisegni && (

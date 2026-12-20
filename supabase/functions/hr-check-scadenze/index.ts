@@ -39,6 +39,7 @@ import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/em
 // risultava "succeeded" in job_run_details (pg_net accodava bene la chiamata)
 // mentre la funzione non è mai arrivata a leggere un documento: gli avvisi di
 // scadenza dei documenti del personale non sono mai partiti.
+import { type EventoScadenza, eventoScadenzaDocumentoAzienda, eventoScadenzaMezzo, eventoScadenzaSicurezza } from "./eventiScadenze.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 
@@ -78,6 +79,23 @@ function escHtml(s: string): string {
 }
 
 // ── Personale ────────────────────────────────────────────────────────────────
+
+/**
+ * Eventi per le AUTOMAZIONI: uno per scadenza, alla prima segnalazione (stesso
+ * anti-doppione della campanella). Non lancia mai: un errore qui non deve
+ * fermare avvisi ed email.
+ */
+const EVENTI_AUTOMAZIONE = new Set(["vehicle_deadline_expiring", "company_document_expiring", "safety_deadline_expiring"]);
+async function emettiEventiScadenza(admin: SupabaseClient, tutti: EventoScadenza[], cosa: string): Promise<void> {
+  const eventi = tutti.filter((e) => EVENTI_AUTOMAZIONE.has(e.trigger_event) && e.company_id && e.entity_id);
+  if (!eventi.length) return;
+  try {
+    const { error } = await admin.from("automation_trigger_events").insert(eventi);
+    if (error) console.error(`[hr-check-scadenze] eventi automazioni ${cosa}:`, error.message);
+  } catch (e) {
+    console.error(`[hr-check-scadenze] eventi automazioni ${cosa}:`, e instanceof Error ? e.message : String(e));
+  }
+}
 
 async function controllaPersonale(admin: SupabaseClient, provider: Provider): Promise<Esito> {
   // Documenti con scadenza entro la finestra di alert (o già scaduti), col nome del dipendente.
@@ -327,6 +345,7 @@ async function controllaMezzi(admin: SupabaseClient, provider: Provider): Promis
     const sue = scadenze.filter((s) => s.company_id === cid);
     const righe: Record<string, unknown>[] = [];
     const nuovePerUtente = new Map<string, ScadenzaMezzo[]>();
+    const nuove = new Map<string, ScadenzaMezzo>(); // prima segnalazione → evento automazione
 
     for (const s of sue) {
       const cosa = CAT_MEZZO[s.categoria] ?? "Documento";
@@ -338,6 +357,7 @@ async function controllaMezzi(admin: SupabaseClient, provider: Provider): Promis
           company_id: cid, user_id: u, type: "mezzo_scadenza", title, body,
           entity_type: "mezzo", entity_id: s.riferimento_id, action_url: `/azienda/mezzi/${s.mezzo_id}`,
         });
+        nuove.set(s.riferimento_id, s);
         (nuovePerUtente.get(u) ?? nuovePerUtente.set(u, []).get(u)!).push(s);
       }
     }
@@ -347,6 +367,7 @@ async function controllaMezzi(admin: SupabaseClient, provider: Provider): Promis
       if (!insErr) notified += righe.length;
       else console.error("[hr-check-scadenze] notifiche mezzi:", insErr.message);
     }
+    await emettiEventiScadenza(admin, [...nuove.values()].map((s) => eventoScadenzaMezzo(s, CAT_MEZZO[s.categoria] ?? "Documento")), "mezzi");
 
     if (!provider?.apiKey) continue;
     for (const [u, nuove] of nuovePerUtente) {
@@ -446,6 +467,7 @@ async function controllaDocumentiAzienda(admin: SupabaseClient, provider: Provid
     const sue = scadenze.filter((s) => s.company_id === cid);
     const righe: Record<string, unknown>[] = [];
     const nuovePerUtente = new Map<string, ScadenzaDitta[]>();
+    const nuove = new Map<string, ScadenzaDitta>(); // prima segnalazione → evento automazione
 
     for (const s of sue) {
       const scelti = (s.alert_destinatari ?? []).filter((u) => emailDi.has(u));
@@ -461,6 +483,7 @@ async function controllaDocumentiAzienda(admin: SupabaseClient, provider: Provid
           entity_type: "azienda_documento", entity_id: s.id,
           action_url: "/azienda/impostazioni/documenti-azienda",
         });
+        nuove.set(s.id, s);
         (nuovePerUtente.get(u) ?? nuovePerUtente.set(u, []).get(u)!).push(s);
       }
     }
@@ -470,6 +493,7 @@ async function controllaDocumentiAzienda(admin: SupabaseClient, provider: Provid
     const { error: insErr } = await admin.from("notifications").insert(righe);
     if (!insErr) notified += righe.length;
     else console.error("[hr-check-scadenze] notifiche documenti azienda:", insErr.message);
+    await emettiEventiScadenza(admin, [...nuove.values()].map((s) => eventoScadenzaDocumentoAzienda(s, CAT_DITTA[s.categoria] ?? "Documento")), "documenti azienda");
 
     if (!provider?.apiKey) continue;
     for (const [u, nuove] of nuovePerUtente) {
@@ -606,6 +630,7 @@ async function controllaSicurezza(admin: SupabaseClient, provider: Provider): Pr
     const sue = scadenze.filter((s) => s.company_id === cid);
     const righe: Record<string, unknown>[] = [];
     const nuovePerUtente = new Map<string, ScadenzaSicurezza[]>();
+    const nuove = new Map<string, ScadenzaSicurezza>(); // prima segnalazione → evento automazione
 
     for (const s of sue) {
       const title = `${s.stato === "scaduto" ? "Scaduto" : "In scadenza"}: ${cosaSicurezza(s)}`;
@@ -620,6 +645,7 @@ async function controllaSicurezza(admin: SupabaseClient, provider: Provider): Pr
           company_id: cid, user_id: u, type: "sicurezza_scadenza", title, body,
           entity_type: "sicurezza_scadenza", entity_id: s.riferimento_id, action_url: url,
         });
+        nuove.set(s.riferimento_id, s);
         (nuovePerUtente.get(u) ?? nuovePerUtente.set(u, []).get(u)!).push(s);
       }
     }
@@ -629,6 +655,7 @@ async function controllaSicurezza(admin: SupabaseClient, provider: Provider): Pr
     const { error: insErr } = await admin.from("notifications").insert(righe);
     if (!insErr) notified += righe.length;
     else console.error("[hr-check-scadenze] notifiche sicurezza:", insErr.message);
+    await emettiEventiScadenza(admin, [...nuove.values()].map((s) => eventoScadenzaSicurezza(s, cosaSicurezza(s))), "sicurezza");
 
     if (!provider?.apiKey) continue;
     for (const [u, nuove] of nuovePerUtente) {

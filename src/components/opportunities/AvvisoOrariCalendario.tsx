@@ -1,3 +1,4 @@
+import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useCommercialCapabilities } from "@/hooks/useCommercialAccess";
@@ -43,7 +44,7 @@ export function AvvisoOrariCalendario({ azienda, calendario, messaggio }: Props)
     <p className="font-medium">{stato.data === null ? t("Calendario senza orari configurati") : t("Nessuna fascia oraria attiva")}</p>
     {verificaAccesso && accesso.can(calendario, "configure") ?
       <a target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium underline underline-offset-4"
-        href={`/azienda/impostazioni/calendari?tab=availability&calendarId=${encodeURIComponent(calendario)}`}>
+        href={`/${azienda === PLATFORM_ADMIN_COMPANY_ID ? "admin" : "azienda"}/impostazioni/calendari?tab=availability&calendarId=${encodeURIComponent(calendario)}`}>
         {t("Imposta gli orari")}<ExternalLink aria-hidden="true" className="size-4" />
       </a> : <p>{t("Chiedi al responsabile del calendario di impostare gli orari.")}</p>}
   </div>;

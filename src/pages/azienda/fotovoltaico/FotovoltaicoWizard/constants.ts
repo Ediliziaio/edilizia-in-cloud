@@ -11,11 +11,10 @@ export const TABS: FvTabDef[] = [
   { num: 1, small: "Fase 1", label: "Cliente" },
   { num: 2, small: "Fase 2", label: "Immobile" },
   { num: 3, small: "Fase 3", label: "Consumi" },
-  { num: 4, small: "Fase 4", label: "Tetto" },
-  { num: 5, small: "Fase 5", label: "Configurazione", breve: "Impianto" },
-  { num: 6, small: "Fase 6", label: "Anteprima finanziaria", breve: "Finanza" },
-  { num: 7, small: "Fase 7", label: "Vista impresa", breve: "Impresa" },
-  { num: 8, small: "Fase 8", label: "Genera preventivo", breve: "Genera" },
+  { num: 5, small: "Fase 4", label: "Configurazione", breve: "Impianto" },
+  { num: 6, small: "Fase 5", label: "Anteprima finanziaria", breve: "Finanza" },
+  { num: 7, small: "Fase 6", label: "Vista impresa", breve: "Impresa" },
+  { num: 8, small: "Fase 7", label: "Genera preventivo", breve: "Genera" },
 ];
 
 // ─── Range coordinate Italia ──────────────────────────────────────────────

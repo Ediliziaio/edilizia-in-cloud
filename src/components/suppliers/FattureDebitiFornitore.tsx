@@ -52,7 +52,8 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
   const q = useQuery({
     queryKey: ["fornitore-fatture-debiti", companyId, supplierId, partitaIva],
     enabled: !!companyId && (!!supplierId || variantiPartitaIva(partitaIva).length > 0),
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
     queryFn: async ({ signal }) => {
       const filtro = [
         ...(supplierId ? [`fornitore_id.eq.${supplierId}`] : []),
@@ -125,7 +126,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
         {[
           ["Fatturato", totali.fatturato, ""],
           ["Pagato", totali.pagato, "text-emerald-700"],
-          ["Da pagare", totali.daPagare, totali.daPagare > 0 ? "text-amber-700" : ""],
+          ["Da pagare su costi registrati", totali.daPagare, totali.daPagare > 0 ? "text-amber-700" : ""],
           ["Scaduto", totali.scaduto, totali.scaduto > 0 ? "text-rose-700" : ""],
           ["Da registrare", totali.daRegistrare, ""],
           ["Note di credito", totali.noteCredito, ""],
@@ -138,7 +139,7 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
       </div>
       {totali.daRegistrare > 0 && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
-          {t("{importo} di fatture arrivate ma non ancora registrate come costo: il debito c’è, le scadenze sono quelle scritte in fattura.", { importo: formatCurrency(totali.daRegistrare) })}{" "}
+          {t("Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.", { importo: formatCurrency(totali.daRegistrare) })}{" "}
           <Link to="/azienda/documenti/fatture-ricevute" className="font-medium underline">{t("Registrale")}</Link>
         </p>
       )}

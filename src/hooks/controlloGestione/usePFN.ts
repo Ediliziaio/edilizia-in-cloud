@@ -23,17 +23,18 @@ export interface PFNResult {
   componenti: PFNComponenti;
   serie: Array<{ label: string; pfn: number }>;
 }
-export function usePFN(anno: number) {
+export function usePFN(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "pfn", anno, "reconciled-v1", companyId],
-    enabled: !!companyId,
+    enabled: attivo && !!companyId,
     queryFn: async (): Promise<PFNResult> => {
       const { data, error } = await cgRpc<PFNResult>("cg_get_pfn_safe", { p_anno: anno });
       if (error) throw error;
       // La RPC risponde per l'azienda della sessione sul server: se non è quella
       // scelta qui (azienda appena cambiata), non salviamo numeri di un'altra azienda.
-      const pfn = data as PFNResult;
+      if (!data) throw new Error("Posizione finanziaria non disponibile.");
+      const pfn = data;
       if (pfn?.meta?.company_id && pfn.meta.company_id !== companyId)
         throw new Error("I dati sono arrivati per un'altra azienda: riprova tra un attimo.");
       return pfn;
@@ -121,6 +122,8 @@ export function useUpsertLoan() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cg", "loans"] });
       qc.invalidateQueries({ queryKey: ["cg", "pfn"] });
+      qc.invalidateQueries({ queryKey: ["cashflow", "ledger"] });
+      qc.invalidateQueries({ queryKey: ["cg", "rendiconto-cassa"] });
       qc.invalidateQueries({ queryKey: ["cg", "cash-flow"] });
       // SP prende i mutui MLT da cg_loans e gli Indici avanzati il DSCR dalle
       // rate: senza queste, dopo aver aggiunto/tolto un mutuo la SP mostrava i
@@ -142,6 +145,8 @@ export function useDeleteLoan() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cg", "loans"] });
       qc.invalidateQueries({ queryKey: ["cg", "pfn"] });
+      qc.invalidateQueries({ queryKey: ["cashflow", "ledger"] });
+      qc.invalidateQueries({ queryKey: ["cg", "rendiconto-cassa"] });
       qc.invalidateQueries({ queryKey: ["cg", "cash-flow"] });
       // SP prende i mutui MLT da cg_loans e gli Indici avanzati il DSCR dalle
       // rate: senza queste, dopo aver aggiunto/tolto un mutuo la SP mostrava i

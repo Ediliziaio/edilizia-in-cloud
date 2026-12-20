@@ -20,7 +20,8 @@ interface Props {
  */
 export default function TipiLavoroConfig({ puoModificare, evidenziata = false }: Props) {
   const tr = useT();
-  const { salva, misureRegola } = useImpostazioniAvvio();
+  const { salva, misureRegola, inLettura, erroreLettura, riprovaLettura } = useImpostazioniAvvio();
+  const bloccato = !puoModificare || inLettura || erroreLettura || salva.isPending;
   const { profilo } = useProfiloLavori();
   const attivi = new Set(profilo.tipi);
 
@@ -30,7 +31,7 @@ export default function TipiLavoroConfig({ puoModificare, evidenziata = false }:
     salva.mutate({ tipiLavoro: scelti.length ? scelti : null });
   };
 
-  const regolaDi = (t: TipoLavoro) => misureRegola[t] ?? regolaDiPartenzaMisure(t);
+  const regolaDi = (t: TipoLavoro) => misureRegola?.[t] ?? regolaDiPartenzaMisure(t);
   const cambiaRegola = (t: TipoLavoro, sopralluogo: boolean) =>
     salva.mutate({ misureRegola: { ...misureRegola, [t]: sopralluogo ? "sopralluogo" : "definitive" } });
 
@@ -46,16 +47,18 @@ export default function TipiLavoroConfig({ puoModificare, evidenziata = false }:
       titolo={tr("I lavori che facciamo")}
       descrizione={tr("Quando apri una commessa ti proponiamo solo i modelli standard di questi lavori. I modelli già nella lista della tua azienda restano tutti.")}
       ambito={<AmbitoImpostazione>{tr("Commesse nuove")}</AmbitoImpostazione>}
-      azione={<span role="status" aria-live="polite">{salva.isPending ? tr("Salvataggio…") : tr("Si salva subito")}</span>}
+      azione={erroreLettura
+        ? <button type="button" className="underline" onClick={() => void riprovaLettura()}>{tr("Riprova")}</button>
+        : <span role="status" aria-live="polite">{salva.isPending ? tr("Salvataggio…") : inLettura ? tr("Caricamento…") : tr("Si salva subito")}</span>}
       evidenziata={evidenziata}
     >
       <div className="px-4 py-4">
-        <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={!puoModificare || salva.isPending}>
+        <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={bloccato}>
           <legend className="sr-only">{tr("I lavori che facciamo")}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {TIPI_LAVORO.map((t) => (
               <div key={t} className="flex min-h-11 items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted/50">
-                <Checkbox id={`tipo-lavoro-${t}`} checked={attivi.has(t)} onCheckedChange={(v) => cambia(t, v === true)} disabled={!puoModificare || salva.isPending} />
+                <Checkbox id={`tipo-lavoro-${t}`} checked={attivi.has(t)} onCheckedChange={(v) => cambia(t, v === true)} disabled={bloccato} />
                 <Label htmlFor={`tipo-lavoro-${t}`} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-normal">{tr(ETICHETTE_TIPI[t])}</Label>
               </div>
             ))}
@@ -67,7 +70,7 @@ export default function TipiLavoroConfig({ puoModificare, evidenziata = false }:
               <div className="grid gap-2 sm:grid-cols-2">
                 {profilo.tipi.filter((t) => TIPI_CON_MISURE.includes(t)).map((t) => (
                   <div key={t} className="flex min-h-11 items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted/50">
-                    <Checkbox id={`misure-regola-${t}`} aria-label={tr("Sopralluogo per {valore}", { valore: tr(ETICHETTE_TIPI[t]) })} checked={regolaDi(t) === "sopralluogo"} onCheckedChange={(v) => cambiaRegola(t, v === true)} disabled={!puoModificare || salva.isPending} />
+                    <Checkbox id={`misure-regola-${t}`} aria-label={tr("Sopralluogo per {valore}", { valore: tr(ETICHETTE_TIPI[t]) })} checked={regolaDi(t) === "sopralluogo"} onCheckedChange={(v) => cambiaRegola(t, v === true)} disabled={bloccato} />
                     <Label htmlFor={`misure-regola-${t}`} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-normal">{tr(ETICHETTE_TIPI[t])}</Label>
                   </div>
                 ))}

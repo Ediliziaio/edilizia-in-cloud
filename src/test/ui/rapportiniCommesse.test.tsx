@@ -41,7 +41,8 @@ vi.mock("@/lib/campo/workDay", async (orig) => ({ ...(await orig<object>()), cam
 vi.mock("@/hooks/useRapportiniMese", () => ({
   useRapportiniMese: (...args: unknown[]) => {
     stato.chiamate.push(args);
-    return { data: stato.righe, isLoading: stato.isLoading, isError: stato.isError, isFetching: false, refetch: stato.refetch };
+    // Un errore alla prima lettura non ha dati: con dati già letti la vista resta su quelli (18/12/2026).
+    return { data: stato.isError ? undefined : stato.righe, isLoading: stato.isLoading, isError: stato.isError, isFetching: false, refetch: stato.refetch };
   },
   useNomiFasiCommessa: () => ({ data: new Map() }),
   useNomiVociCommessa: () => ({ data: new Map() }),

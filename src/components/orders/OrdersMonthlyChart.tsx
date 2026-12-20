@@ -610,3 +610,5 @@ export function OrdersMonthlyChart({
     </section>
   );
 }
+
+export default OrdersMonthlyChart;

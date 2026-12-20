@@ -1,3 +1,6 @@
+import { specialita } from "@/lib/moduli-vendita/settori";
+import { IMMAGINE_COPERTINA_INDUSTRIALE, IMMAGINE_COPERTINA_NOLEGGIO } from "../../../supabase/functions/_shared/fvCopertinaIndustriale";
+import { sports, sportPhoto } from "./sportCatalog";
 /** Editorial readiness only: none of these badges implies quote-flow integration. */
 import { CLM_EDITORIAL } from "./clmEditorialContent";
 import { ELT_EDITORIAL } from "./eltEditorialContent";
@@ -7,15 +10,17 @@ import { PSC_EDITORIAL } from "./pscEditorialContent";
 import { FAC_EDITORIAL } from "./facEditorialContent";
 const covers = (area: string, models: Record<string, { cover: string }>) => Object.fromEntries(Object.entries(models).map(([id, model]) => [`${area}/${id}`, model.cover]));
 export const FULL_MODULE_COVERS: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(specialita.map(s=>[s.area.id+"/"+s.id,s.cover])),
+  ...Object.fromEntries(sports.map(s => [`sport/${s.id}`, sportPhoto(s.cover)])),
   ...covers("climatizzazione", CLM_EDITORIAL),
   ...covers("elettrico", ELT_EDITORIAL),
   ...covers("pavimenti", Object.fromEntries(Object.entries(PAV_EDITORIAL).filter(([id]) => !(FULL_GIARDINI_MODULES as readonly string[]).includes(id)))),
   ...covers("giardini", Object.fromEntries(FULL_GIARDINI_MODULES.map(id => [id, PAV_EDITORIAL[id]]))),
   ...covers("piscine", PSC_EDITORIAL),
   ...covers("facciate", FAC_EDITORIAL),
-  "facciate/ventilata": "/module-art/facciate-cappotto-dettaglio.jpg",
-  "facciate/pietra": "/module-art/facciate.jpg",
-  "facciate/pulizia": "/module-art/facciate.jpg",
+  "facciate/ventilata": "/pdf-stock/edizioni/ventilata.jpg",
+  "facciate/pietra": "/pdf-stock/edizioni/pietra.jpg",
+  "facciate/pulizia": "/pdf-stock/edizioni/pulizia.jpg",
   "termoidraulica/caldaia": "/module-art/termoidraulica-caldaia.jpg",
   "termoidraulica/pompa-calore": "/module-art/termoidraulica-pompa-calore-cover.jpg",
   "termoidraulica/radiante": "/module-art/termoidraulica-radiante-cover.jpg",
@@ -25,7 +30,7 @@ export const FULL_MODULE_COVERS: Readonly<Record<string, string>> = {
   "termoidraulica/ibrido": "/module-art/termoidraulica-ibrido-cover-v2.jpg",
   "termoidraulica/acqua-calda": "/module-art/termoidraulica-acqua-calda-cover-v2.jpg",
   "termoidraulica/conto-termico": "/pdf-stock/termoidraulico/pompa-di-calore.jpg",
-  "termoidraulica/full-electric": "/pdf-stock/fotovoltaico/villa-tetto-coppi.jpg",
+  "termoidraulica/full-electric": "/pdf-stock/edizioni/full.jpg",
   "termoidraulica/pellet": "/module-art/termoidraulica-caldaia-wide-v3.jpg",
   "termoidraulica/solare-termico": "/pdf-stock/fotovoltaico/villa-tetto-piano.jpg",
   "termoidraulica/trattamento-acqua": "/pdf-stock/termoidraulico/risultato.jpg",
@@ -56,7 +61,7 @@ export const FULL_MODULE_COVERS: Readonly<Record<string, string>> = {
   "pergole/pergola-telo": "/pdf-stock/pergole/installazione.jpg",
   "pergole/tende-sole": "/pdf-stock/pergole/storia-prima-dopo.jpg",
   "pergole/vetrate": "/pdf-stock/pergole/tecnica-acqua.jpg",
-  "pergole/carport": "/module-art/pavimenti-esterni-controllo-pendenza-v1.jpg",
+  "pergole/carport": "/pdf-stock/edizioni/carport.jpg",
   "serramenti/finestre": "/module-art/serramenti.jpg",
   "serramenti/persiane": "/module-art/serramenti-persiane-cover.jpg",
   "serramenti/avvolgibili": "/module-art/serramenti-avvolgibili-cover.jpg",
@@ -66,7 +71,7 @@ export const FULL_MODULE_COVERS: Readonly<Record<string, string>> = {
   "serramenti/combinato": "/module-art/serramenti-combinato-cover-v3.jpg",
   "serramenti/portoni-garage": "/pdf-stock/serramenti/installazione.jpg",
   "serramenti/grate": "/pdf-stock/serramenti/risultato.jpg",
-  "tetti/ripasso": "/module-art/tetti.jpg",
+  "tetti/ripasso": "/pdf-stock/edizioni/ripasso.jpg",
   "tetti/rifacimento": "/module-art/tetti.jpg",
   "tetti/riparazioni": "/module-art/tetti-riparazioni-cover.jpg",
   "tetti/isolamento": "/pdf-stock/tetti/isolamento.jpg",
@@ -76,8 +81,8 @@ export const FULL_MODULE_COVERS: Readonly<Record<string, string>> = {
   "tetti/linea-vita": "/pdf-stock/tetti/squadra.jpg",
   "tetti/lucernari": "/pdf-stock/tetti/installazione.jpg",
   "fotovoltaico/accumulo": "/module-art/fotovoltaico-accumulo-cover.jpg",
-  "fotovoltaico/aziendale": "/pdf-stock/fotovoltaico/capannone.jpg",
-  "fotovoltaico/aziendale-noleggio": "/pdf-stock/fotovoltaico/capannone.jpg",
+  "fotovoltaico/aziendale": IMMAGINE_COPERTINA_INDUSTRIALE,
+  "fotovoltaico/aziendale-noleggio": IMMAGINE_COPERTINA_NOLEGGIO,
   "fotovoltaico/nuovo": "/pdf-stock/fotovoltaico/villa-tetto-coppi.jpg",
   "fotovoltaico/ampliamento": "/pdf-stock/fotovoltaico/dettaglio-celle.jpg",
   "fotovoltaico/componenti": "/pdf-stock/fotovoltaico/inverter-monofase.jpg",

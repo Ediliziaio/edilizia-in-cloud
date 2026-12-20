@@ -20,7 +20,7 @@ const block = (titolo: string, intro: string, pairs: readonly Pair[], photo?: st
 export function completeRifacimentoTemplate(seed: TetTemplatePdf, base: TetTemplatePdf): TetTemplatePdf {
   const template: TetTemplatePdf = {
     ...seed,
-    cover_title: "Una nuova copertura.\nOgni scelta, chiara.",
+    cover_title: "Rifacimento\ndella copertura",
     cover_subtitle: "Dal supporto al manto: materiali, lavorazioni e dettagli raccolti in una proposta leggibile.",
     cover_eyebrow: "RIFACIMENTO DEL TETTO", cover_image_url: cover,
     cover_bg_color: "#392e28", cover_overlay_opacity: 0.74, cover_title_size: 36, cover_subtitle_size: 13,
@@ -70,7 +70,7 @@ export function completeRifacimentoTemplate(seed: TetTemplatePdf, base: TetTempl
       { domanda: "Quanto durano i lavori?", risposta: "Il programma dipende da superfici, accessi, materiali, fasi e meteo. Il cronoprogramma indica quanto concordato; nessuna durata fissa è presunta dal modello." },
       { domanda: "Quali documenti riceverò?", risposta: "Quelli concordati e applicabili alle opere eseguite: riepilogo, materiali, verifiche, eventuali foto reali e indicazioni di manutenzione. I contenuti illustrativi restano separati dai rilievi del tuo tetto." },
     ],
-    pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile: true })),
+    pdf_ordine_capitoli: CAPITOLI_EDILI.map(c => ({ chiave: c.chiave, visibile: c.diSerie })),
     pdf_blocchi: {
       ...seed.pdf_blocchi, modulo_edizione: 2,
       modulo_foto: [
@@ -78,7 +78,7 @@ export function completeRifacimentoTemplate(seed: TetTemplatePdf, base: TetTempl
         { url: insulation, nome: "Materiale isolante · illustrativa" },
         { url: preparation, nome: "Organizzazione del cantiere · illustrativa" },
       ],
-      comeFunziona: block("Il tetto è un *insieme di scelte*.", "La stratigrafia è definita dal progetto. Questa pagina spiega le famiglie di elementi: non rappresenta una sezione esecutiva né rende inclusi gli strati non elencati.", [
+      comeFunziona: block("Il tetto è un *insieme di scelte*.", "La parte visibile del tetto è solo uno degli strati della copertura. Nel confronto tra offerte, distingui il manto dagli interventi previsti sul supporto e sull’isolamento.", [
         ["Supporto", "Stato e idoneità si verificano prima di definire preparazioni, ripristini o opere strutturali specifiche."],
         ["Strati funzionali", "Isolamento, membrane e altri strati si identificano solo quando previsti, con materiali e caratteristiche del progetto."],
         ["Manto", "Tegole, lastre o altri elementi, finitura e fissaggi devono corrispondere alla soluzione approvata."],

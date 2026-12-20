@@ -188,8 +188,9 @@ export function DettaglioIntervento({
               <Input aria-label="Ora d'inizio" type="time" value={i.inizio ?? ""} className="h-8 text-xs"
                 onChange={(e) => onCambia({ inizio: e.target.value || null, fine: e.target.value ? i.fine : null, momento: e.target.value ? null : i.momento })} />
               <span className="text-[10px] text-slate-400">→</span>
-              <Input aria-label="Ora di fine" type="time" value={i.fine ?? ""} disabled={!i.inizio} className="h-8 text-xs"
-                onChange={(e) => onCambia({ fine: e.target.value || null })} />
+              <Input aria-label="Ora di fine" type="time" title={i.fine==="24:00"?"Mezzanotte a fine giornata":undefined} value={i.fine==="24:00"?"00:00":i.fine ?? ""} disabled={!i.inizio} className="h-8 text-xs"
+                onChange={(e) => onCambia({ fine: e.target.value==="00:00"&&i.inizio?"24:00":e.target.value || null })} />
+              {i.fine==="24:00"&&<span className="text-xs">+1 giorno</span>}
               {ore != null && <span className="shrink-0 text-[10px] tabular-nums text-slate-400">{Math.round(ore * 10) / 10} h</span>}
             </div>
             {meteo && (

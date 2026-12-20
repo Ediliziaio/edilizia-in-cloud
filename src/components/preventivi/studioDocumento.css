@@ -1,0 +1,241 @@
+.studio-doc {
+  min-width: 0;
+}
+.studio-doc[data-wide="true"] {
+  position: fixed;
+  inset: var(--banner-height, 0px) 0 0;
+  --studio-top: calc(var(--tools-height, 60px) + 12px);
+  --studio-height: calc(100dvh - var(--banner-height, 0px) - var(--studio-top) - 12px);
+  z-index: 45;
+  background: #f3f6f7;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(12px, 2vw, 32px) 36px;
+}
+.studio-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid #dfe5e8;
+  border-radius: 14px;
+  background: white;
+  color: #1c3942;
+}
+.studio-doc[data-wide="true"] > .studio-tools {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 4px 16px #142b3708;
+}
+@media (min-width: 1024px) {
+  .studio-doc [data-template-workspace] > div:has(> [data-template-preview]) {
+    grid-template-columns: var(--pages-width, clamp(180px, 19%, 252px)) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .studio-doc[data-side-preview="true"] [data-template-workspace] > div:has(> [data-template-preview]) {
+    grid-template-columns: var(--pages-width, clamp(168px, 16%, 232px)) minmax(0, 1fr) max(286px, var(--preview));
+  }
+  .studio-doc[data-pages="false"] [data-template-workspace] > div:has(> [data-template-preview]) {
+    --pages-width: 0px;
+    column-gap: 0;
+  }
+  .studio-doc[data-pages="false"] [data-template-navigation] {
+    display: none;
+  }
+  .studio-doc[data-pages="false"] [data-template-preview] {
+    padding-left: 12px;
+  }
+  .studio-doc[data-side-preview="false"] [data-template-preview] {
+    display: none;
+  }
+  .studio-doc [data-template-workspace] [data-template-navigation] {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .studio-doc [data-template-workspace] [data-template-content] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .studio-doc [data-template-workspace] [data-template-preview] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .studio-doc[data-wide="true"]
+    :is(
+      [data-template-navigation],
+      [data-template-preview],
+      .studio-computo > aside
+    ) {
+    top: var(--studio-top);
+  }
+  .studio-doc .studio-computo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--preview));
+  }
+}
+@media (min-width: 768px) {
+  .studio-doc[data-wide="true"] [data-template-navigation] {
+    top: var(--studio-top);
+  }
+  .studio-doc[data-wide="true"] [data-template-navigation] nav {
+    max-height: var(--studio-height);
+  }
+  .studio-doc[data-wide="true"] [data-template-preview] > div {
+    height: var(--studio-height);
+  }
+}
+.studio-computo [role="radiogroup"]:first-child {
+  min-width: 0;
+}
+.studio-computo [role="radio"] {
+  overflow-wrap: anywhere;
+}
+.studio-computo fieldset {
+  min-width: 0;
+}
+.studio-doc [data-template-content] :is(input, textarea) {
+  min-width: 0;
+}
+.studio-doc[data-wide="true"] [data-template-preview] {
+  scroll-margin-top: 85px;
+}
+@media (max-width: 640px) {
+  .studio-tools {
+    gap: 6px;
+    padding: 8px;
+  }
+  .studio-tools > strong {
+    flex-basis: 100%;
+  }
+  .studio-tools > button {
+    margin-left: auto;
+  }
+  .studio-doc[data-wide="true"] > .studio-tools {
+    position: relative;
+  }
+}
+
+/* Campi dello studio, senza cambiare la tipografia esportata nel PDF. */
+.studio-doc [data-template-content] :is(input:not([type]), input[type="text"], textarea) {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  border-radius: 0.5rem;
+  scroll-margin-block: calc(var(--tools-height, 76px) + 16px) 32px;
+}
+.studio-doc [data-template-content] :is(input:not([type]), input[type="text"]) {
+  min-height: 40px;
+}
+.studio-doc [data-template-content] label.text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.studio-doc [data-template-content] textarea,
+.studio-paper textarea {
+  field-sizing: content;
+  min-height: 7rem;
+  max-height: 50dvh;
+  resize: vertical;
+  padding: 12px 14px;
+}
+.studio-doc [data-template-content] textarea[rows="5"],
+.studio-paper textarea[rows="7"] {
+  min-height: 10rem;
+}
+.studio-doc [data-template-content] :is(input:not([type]), input[type="text"], textarea):focus,
+.studio-writing:focus-within {
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px #0f766e1a;
+}
+.studio-writing .ProseMirror {
+  padding: 16px 18px;
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.studio-writing > [data-writing-body] {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.studio-writing[data-expanded="true"] > [data-writing-body],
+.studio-writing[data-expanded="true"] .ProseMirror {
+  height: 55dvh;
+  max-height: none;
+}
+.studio-writing[data-expanded="true"] .ProseMirror {
+  height: auto;
+  min-height: 55dvh !important;
+}
+.studio-writing [role="toolbar"] button {
+  min-height: 32px;
+  min-width: 32px;
+}
+.studio-comparison { container-type: inline-size; }
+.studio-comparison fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+}
+@container (max-width: 550px) {
+  .studio-comparison fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio-comparison fieldset > button { grid-column: 2; justify-self: end; }
+}
+
+/* Fotovoltaico: indice temporaneo sopra i campi, anteprima sempre affiancata. */
+@media (min-width: 1024px) {
+  .studio-doc[data-fv] > .studio-tools {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .studio-doc[data-fv] [data-page-trigger] {
+    background: #193958;
+    color: white;
+  }
+  .studio-doc[data-fv][data-side-preview] [data-template-workspace] > div:has(> [data-template-preview]) {
+    grid-template-columns: 0 minmax(0, 1fr) clamp(270px, var(--preview), 48%);
+    column-gap: 0;
+  }
+  .studio-doc[data-fv] [data-template-preview] { padding-left: 14px; }
+  .studio-doc[data-fv] [data-template-navigation] {
+    width: min(320px, 85vw);
+    z-index: 16;
+    top: var(--studio-top, 112px);
+    border-radius: 12px;
+    box-shadow: 0 12px 36px #152c4830;
+  }
+  .studio-doc[data-fv] [data-template-navigation] nav {
+    max-height: min(65dvh, 620px);
+    overscroll-behavior: contain;
+  }
+  .studio-doc[data-fv] [data-template-content] { container-type: inline-size; }
+  @container (max-width: 740px) {
+    .studio-doc[data-fv] [data-template-content] .grid-cols-12 > .col-span-12 { grid-column: span 12; }
+    .studio-doc[data-fv] [data-template-content] .grid-cols-12 > [class*="md:col-span-3"] { grid-column: span 6; }
+    .studio-doc[data-fv] [data-template-content] :is(.md\:grid-cols-3,.lg\:grid-cols-3,.md\:grid-cols-4) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (max-width: 470px) {
+    .studio-doc[data-fv] [data-template-content] :is(.md\:grid-cols-2,.lg\:grid-cols-2,.md\:grid-cols-3,.lg\:grid-cols-3) { grid-template-columns: minmax(0,1fr); }
+  }
+}
+
+.studio-doc[data-fv] [data-template-content] .ProseMirror {
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 12px;
+}
+.studio-doc[data-fv] [data-template-content] .ProseMirror :is(p,li) {
+  font-size: inherit;
+  line-height: inherit;
+  margin-block: .35em;
+}
+.studio-doc[data-fv] [data-template-content] .ProseMirror :is(h1,h2,h3) {
+  font-size: 1.14em;
+  line-height: 1.35;
+  margin-block: .6em;
+}

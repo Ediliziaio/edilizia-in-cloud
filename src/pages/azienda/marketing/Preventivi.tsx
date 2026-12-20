@@ -18,6 +18,7 @@
  * rimosso (KPI dedicati, charts, bulk select, columns picker, advanced
  * filters sheet). Le feature equivalenti sono ora dentro UnifiedPreventiviList.
  */
+import { moduloDaSlug, percorsoManodoperaDelModulo } from "@/lib/tariffe/listinoModulo";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -105,7 +106,7 @@ export default function Preventivi() {
     listiniModuli.map((m) => {
       const Icon = m.modulo.icon;
       return (
-        <DropdownMenuItem key={m.modulo.slug} onClick={() => navigate(`${m.modulo.href}/listino`)}>
+        <DropdownMenuItem key={m.modulo.slug} onClick={() => { const modulo = moduloDaSlug(m.modulo.slug); navigate(modulo ? percorsoManodoperaDelModulo(modulo) : `${m.modulo.href}/listino`); }}>
           <Icon className="mr-2 h-4 w-4 opacity-70" />
           {m.modulo.nome}
         </DropdownMenuItem>
@@ -273,7 +274,7 @@ export default function Preventivi() {
                     </DropdownMenuItem>
                     {listiniModuli.length > 0 && <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuLabel>{t("Listini lavorazioni")}</DropdownMenuLabel>
+                      <DropdownMenuLabel>{t("Manodopera e servizi")}</DropdownMenuLabel>
                       {renderListiniItems()}
                     </>}
                   </DropdownMenuContent>
@@ -293,14 +294,14 @@ export default function Preventivi() {
                   {listiniModuli.length > 0 && !isMobile && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Listini lavorazioni")} title={t("Listini lavorazioni")}>
+                        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label={t("Manodopera e servizi")} title={t("Manodopera e servizi")}>
                           <Library />
                           <span className="hidden xl:inline">{t("Listini")}</span>
                           <ChevronDown className="opacity-60" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-64">
-                        <DropdownMenuLabel>{t("Listini lavorazioni")}</DropdownMenuLabel>
+                        <DropdownMenuLabel>{t("Manodopera e servizi")}</DropdownMenuLabel>
                         <DropdownMenuSeparator />
                         {renderListiniItems()}
                       </DropdownMenuContent>

@@ -147,6 +147,7 @@ export default function CampoSegnalaSicurezza() {
         .select("id, tipo, descrizione, stato, accaduto_il, azioni_correttive")
         .eq("company_id", companyId!)
         .eq("segnalato_da", user!.id)
+        .eq("company_id", companyId!)
         .order("accaduto_il", { ascending: false })
         .limit(10);
       if (error) throw error;

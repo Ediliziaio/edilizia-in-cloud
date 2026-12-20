@@ -11,7 +11,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
  * (lasciamo che la RPC risolva da auth.uid()).
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
 
@@ -72,21 +72,30 @@ export interface CEMensileRow {
 
 // ── Hooks ────────────────────────────────────────────────────────────────────
 
-export function useCEriclassificato(anno: number, meseDa = 1, meseA = 12) {
-  const companyId = useEffectiveCompanyId();
-  return useQuery({
+function opzioniAnno(companyId: ReturnType<typeof useEffectiveCompanyId>, anno: number, meseDa = 1, meseA = 12) {
+  return {
     queryKey: [...queryKeys.controlloGestione.ce(anno, meseDa, meseA), "reconciled-v1", companyId],
     enabled: !!companyId,
-    queryFn: async (): Promise<CEriclassificato> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEriclassificato> => {
       const { data, error } = await cgRpc<CEriclassificato>(
         "cg_get_ce_safe",
-        { p_anno: anno, p_mese_da: meseDa, p_mese_a: meseA },
+        { p_anno: anno, p_mese_da: meseDa, p_mese_a: meseA }, signal
       );
       if (error) throw error;
-      return data as CEriclassificato;
+      if (!Array.isArray(data?.voci)) throw new Error("Conto economico non disponibile.");
+      if (data.meta?.company_id && data.meta.company_id !== companyId)
+        throw new Error("Dati di un’altra azienda. Riprova.");
+      if (data.meta?.anno != null && Number(data.meta.anno) !== anno)
+        throw new Error("Esercizio non corrispondente. Riprova.");
+      return data;
     },
     staleTime: 5 * 60_000,
-  });
+  };
+}
+
+export function useCEriclassificato(anno: number, meseDa = 1, meseA = 12, attivo = true) {
+  const companyId = useEffectiveCompanyId();
+  return useQuery({ ...opzioniAnno(companyId, anno, meseDa, meseA), enabled: !!companyId && attivo });
 }
 
 /**
@@ -115,15 +124,15 @@ export interface RicaviProvenienza {
   fatture_senza_imponibile_totale?: number;
 }
 
-export function useRicaviProvenienza(anno: number, meseDa = 1, meseA = 12) {
+export function useRicaviProvenienza(anno: number, meseDa = 1, meseA = 12, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "ricavi-provenienza", anno, meseDa, meseA, companyId],
-    enabled: !!companyId,
-    queryFn: async (): Promise<RicaviProvenienza | null> => {
+    enabled: !!companyId && attivo,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RicaviProvenienza | null> => {
       const { data, error } = await cgRpc<RicaviProvenienza>("cg_ricavi_provenienza", {
         p_anno: anno, p_mese_da: meseDa, p_mese_a: meseA,
-      });
+      }, signal);
       // Non è un dato che vale un errore in pagina: è una nota a margine.
       if (error) return null;
       return data ?? null;
@@ -132,15 +141,16 @@ export function useRicaviProvenienza(anno: number, meseDa = 1, meseA = 12) {
   });
 }
 
-export function useBEP(anno: number) {
+export function useBEP(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.bep(anno), "reconciled-v1", companyId],
-    enabled: !!companyId,
-    queryFn: async (): Promise<BEPResult> => {
-      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: anno });
+    enabled: !!companyId && attivo,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<BEPResult> => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: anno }, signal);
       if (error) throw error;
-      return data as BEPResult;
+      if (!data || Number(data.anno) !== anno) throw new Error("Pareggio non disponibile.");
+      return data;
     },
     staleTime: 5 * 60_000,
   });
@@ -152,8 +162,8 @@ export function useCEMensile(anno: number, attivo = true) {
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.mens(anno), "reconciled-v1", companyId],
     enabled: !!companyId && attivo,
-    queryFn: async (): Promise<CEMensileRow[]> => {
-      const { data, error } = await cgRpc<CEMensileRow[]>("cg_get_ce_mensile", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEMensileRow[]> => {
+      const { data, error } = await cgRpc<CEMensileRow[]>("cg_get_ce_mensile", { p_anno: anno }, signal);
       if (error) throw error;
       return data ?? [];
     },
@@ -179,10 +189,10 @@ export function useCEMensileDettaglio(anno: number) {
   return useQuery({
     queryKey: ["cg", "ce-mensile-dettaglio", anno, "reconciled-v1", companyId],
     enabled: !!companyId,
-    queryFn: async (): Promise<CEMensileDettaglioResult> => {
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CEMensileDettaglioResult> => {
       const { data, error } = await cgRpc<CEMensileDettaglioResult>(
         "cg_get_ce_mensile_dettaglio",
-        { p_anno: anno },
+        { p_anno: anno }, signal
       );
       if (error) throw error;
       return data as CEMensileDettaglioResult;
@@ -201,24 +211,15 @@ type CEMultiAnnoRow =
 
 export function useCEMultiAnno(anniDaConfrontare: number[]) {
   const companyId = useEffectiveCompanyId();
-  return useQuery({
-    queryKey: ["cg", "ce-multi-anno", anniDaConfrontare, "reconciled-v2", companyId],
-    enabled: !!companyId,
-    queryFn: async (): Promise<CEMultiAnnoRow[]> => {
-      return Promise.all(
-        anniDaConfrontare.map(async (anno): Promise<CEMultiAnnoRow> => {
-          try {
-            const { data, error } = await cgRpc<CEriclassificato>("cg_get_ce_safe", {
-              p_anno: anno, p_mese_da: 1, p_mese_a: 12,
-            });
-            if (!error && Array.isArray(data?.voci)) return { anno, stato: "letto", voci: data.voci };
-          } catch {
-            // Anche una richiesta interrotta riguarda soltanto questo anno.
-          }
-          return { anno, stato: "errore" };
-        })
-      );
-    },
-    staleTime: 5 * 60_000,
-  });
+  // Stessa chiave del singolo esercizio, anche quando la lettura è ancora in corso.
+  const anni = useQueries({ queries: anniDaConfrontare.map(anno => opzioniAnno(companyId, anno)) });
+  return {
+    isLoading: anni.some(q => q.isLoading),
+    isFetching: anni.some(q => q.isFetching),
+    isError: anni.length > 0 && anni.every(q => q.isError),
+    refetch: () => Promise.all(anni.filter(q => q.isError).map(q => q.refetch())),
+    data: anni.map((q, i): CEMultiAnnoRow => q.data && !q.isError
+      ? { anno: anniDaConfrontare[i], stato: "letto", voci: q.data.voci }
+      : { anno: anniDaConfrontare[i], stato: "errore" }),
+  };
 }

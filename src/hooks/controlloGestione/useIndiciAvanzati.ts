@@ -56,15 +56,17 @@ export interface IndiciAvanzatiResult {
   dscr: DSCRData;
 }
 
-export function useIndiciAvanzati(anno: number) {
+export function useIndiciAvanzati(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["cg", "indici-avanzati", anno, "reconciled-v1", companyId],
-    enabled: !!companyId,
-    queryFn: async (): Promise<IndiciAvanzatiResult> => {
-      const { data, error } = await cgRpc("cg_get_indici_avanzati_safe", { p_anno: anno });
+    enabled: attivo && !!companyId,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<IndiciAvanzatiResult> => {
+      const { data, error } = await cgRpc<IndiciAvanzatiResult>("cg_get_indici_avanzati_safe", { p_anno: anno }, signal);
       if (error) throw error;
-      return data as unknown as IndiciAvanzatiResult;
+      if (!data?.altman || !data.dscr || (data.meta?.company_id && data.meta.company_id !== companyId))
+        throw new Error("Indici non disponibili per questa azienda.");
+      return data;
     },
     staleTime: 60_000,
   });

@@ -31,3 +31,16 @@ describe("Schede autorizzate FV nella copia da firmare", () => {
     await expect(fvSchedeFirma(db, "c1", "p1")).rejects.toThrow("Impossibile leggere");
   });
 });
+
+it("kit senza componenti manuali, scheda condivisa una sola volta e varianti escluse",async()=>{
+ const db=new DbMinimo();
+ Object.assign(db.tabelle,{
+ fv_progetti:[{id:"p",company_id:"a",kit_bundle_id:"k"}],
+ bundle_prodotti:[{id:"k",company_id:"a"}],
+ bundle_voci:[{bundle_id:"k",prodotto_id:"x"},{bundle_id:"k",family_id:"f"}],
+ article_templates:[{id:"x",company_id:"a",family_id:"f",pdf_scheda_url:"prodotto.pdf"}],
+ article_families:[{id:"f",company_id:"a"}],
+ article_family_documents:["a","b","a"].map((company_id,i)=>({company_id,family_id:"f",axis_value_id:i===2?"altra":null,tipo:"scheda_tecnica",url:i+".pdf"}))
+ });
+ expect(await fvSchedeFirma(db,"a","p")).toEqual(["prodotto.pdf","0.pdf"]);
+});

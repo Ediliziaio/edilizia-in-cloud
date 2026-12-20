@@ -59,7 +59,7 @@ describe("Importa voci: ogni formato al suo lettore", () => {
     ["computo.xlsx", "Excel", "browser"], ["vecchio.xls", "Excel 97-2003", "server"],
     ["voci.csv", "CSV", "browser"], ["capitolato.docx", "Word", "browser"],
     ["computo.pdf", "PDF", "browser"], ["foto.JPG", "Foto", "server"], ["schermata.png", "Foto", "server"],
-    ["computo.dcf", "PriMus (DCF)", "no"], ["vecchio.doc", "Word 97-2003", "no"], ["foto.heic", "Foto iPhone", "no"],
+    ["computo.dcf", "PriMus (DCF)", "no"], ["vecchio.doc", "Word 97-2003", "no"], ["foto.heic", "Foto iPhone", "server"],
     ["archivio.zip", "ZIP", "no"],
   ])("%s → %s (%s)", (nome, formato, via) => {
     expect(instrada({ name: nome, type: "", size: 10 })).toMatchObject({ formato, via });

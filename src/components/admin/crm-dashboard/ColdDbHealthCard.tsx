@@ -30,7 +30,8 @@ const TIER = [
   { k: "C", label: "C · medi", color: "#f59e0b" },
   { k: "D", label: "D · bassi", color: "#94a3b8" },
 ];
-const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toLocaleString("it-IT", { maximumFractionDigits: 1 })}k` : String(n ?? 0));
+const fmt = (n: number) => Number(n ?? 0).toLocaleString("it-IT", { useGrouping: "always" });
+const CHIAVE_APERTO = "admin.contatti.salute-aperta";
 
 function Bar({ label, value, total, color, icon }: { label: string; value: number; total: number; color: string; icon?: React.ReactNode }) {
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
@@ -48,10 +49,19 @@ function Bar({ label, value, total, color, icon }: { label: string; value: numbe
 }
 
 export function ColdDbHealthCard({ companyId }: { companyId: string }) {
-  const [open, setOpen] = useState(true);
-  const { data, isLoading, isError } = useQuery({
+  // Chiuso finché non lo si apre: aperto spingeva l'elenco a metà schermo, e il calcolo legge
+  // tutti i contatti (oltre un secondo) a ogni ingresso. La scelta resta ricordata.
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(CHIAVE_APERTO) === "1"; } catch { return false; }
+  });
+  const apriChiudi = () => {
+    const nuovo = !open;
+    setOpen(nuovo);
+    try { localStorage.setItem(CHIAVE_APERTO, nuovo ? "1" : "0"); } catch { /* navigazione privata */ }
+  };
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["crm-cold-db-health", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && open,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("crm_cold_db_health", { p_company: companyId });
@@ -60,21 +70,23 @@ export function ColdDbHealthCard({ companyId }: { companyId: string }) {
     },
   });
 
-  if (isError) return null;
-
   return (
     <Card className="overflow-hidden border-orange-100">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 p-3 text-left">
+      <button type="button" onClick={apriChiudi} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left">
         <span className="flex min-w-0 items-center gap-2">
           <Activity className="h-4 w-4 shrink-0 text-orange-500" />
-          <span className="text-sm font-semibold">Salute del database</span>
-          {data && <span className="hidden text-xs text-muted-foreground sm:inline">· {fmt(data.total)} contatti · {fmt(data.contattabili)} contattabili</span>}
+          <span className="text-xs font-semibold">Salute del database</span>
+          <span className="hidden truncate text-xs text-muted-foreground sm:inline">copertura, punteggio ICP, categorie e regioni</span>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <CardContent className="p-3 pt-0">
-          {isLoading || !data ? (
+          {isError ? (
+            <div role="alert" className="py-4 text-center text-xs text-muted-foreground">
+              Calcolo non riuscito. <button type="button" className="text-primary underline" onClick={() => void refetch()}>Riprova</button>
+            </div>
+          ) : isLoading || !data ? (
             <div className="flex items-center justify-center py-8 text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Calcolo…</div>
           ) : (
             <div className="grid gap-4 md:grid-cols-3">

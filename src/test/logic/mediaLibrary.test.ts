@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  possibiliCopieDrive,riepilogoSpazioDrive,contaFileDrive,creaRicercaDrive,unisciPagineDrive,dataDrive,nomeBreveDrive,formatoDrive,ordinaDrive,
   buildMediaLibraryItem,
   buildDefaultFolderMatchQuery,
   buildMediaLibraryIntegrationCoverage,
@@ -596,4 +597,56 @@ describe("ricerca nell’archivio Drive", () => {
     expect(risultati).toHaveLength(1);
     expect(risultati[0]).toMatchObject({ id: "commessa", origins: [analisi.integrationLabel, commessa.integrationLabel] });
   });
+});
+
+it("Drive usa la data italiana e mantiene il nome originale per ricerca e apertura",()=>{
+  expect(dataDrive("2026-03-29T22:15:00Z")).toBe("2026-03-30");
+  expect(dataDrive("2026-12-01")).toBe("2026-12-01");
+  expect(dataDrive(null)).toBe("");
+  const file=buildMediaLibraryItem({id:"foto",source:"site_photo",fileName:"3f35353c-c68f-423f-a72c-56480559dd2c-foto-2.heic",status:"ready"});
+  expect(nomeBreveDrive(file.fileName)).toBe("foto-2.heic");
+  expect(formatoDrive(file)).toBe("Immagini");
+  expect(mediaLibraryItemMatchesSearch(file,"3f35353c")).toBe(true);
+  const secondo={...file,id:"2",fileName:"foto-10.heic",fileSize:900};
+  const items=[secondo,file];
+  expect(ordinaDrive(items,"nome")[0]).toBe(file);
+  expect(ordinaDrive(items,"peso")[0]).toBe(secondo);
+  expect(items[0]).toBe(secondo);
+});
+
+it("mantiene tutte le origini ricercabili anche dopo il completamento dell’archivio",()=>{
+  const a=buildMediaLibraryItem({id:"a",source:"attachment",fileName:"foto.jpg",storageBucket:"foto",storagePath:"a.jpg",linkedEntityId:"1"});
+  const b:typeof a={...a,id:"b",fileName:"Pràtica 120",linkedEntityId:null};
+  const elenco=unisciPagineDrive([a],[a,b]);
+  expect(elenco).toHaveLength(2);
+  expect(contaFileDrive(elenco)).toBe(1);
+  const cerca=creaRicercaDrive(elenco,"Immagini","recenti");
+  expect(cerca("pratica 120")).toEqual(cerca("foto"));
+  expect(cerca("pratica 120")).toHaveLength(1);
+  expect(cerca("assente")).toHaveLength(0);
+});
+
+it("legge solo la coda della fonte e termina se la pagina si ripete",async()=>{
+  const chiamate:number[]=[];
+  const esito=await leggiPagineDrive(async da=>{
+    chiamate.push(da);
+    return {data:[{id:"a"},{id:"b"}],error:null};
+  },2,true,undefined,80);
+  expect(chiamate).toEqual([80,82]);
+  expect(esito.data).toHaveLength(2);
+  expect(esito.error).toBeTruthy();
+});
+
+it("conserva risultati esatti restringendo, cancellando e cambiando la ricerca",()=>{
+  const righe=["Città di Roma","Cantù","Roma 24","Relazione"].map((fileName,i)=>buildMediaLibraryItem({id:String(i),source:"attachment",fileName}));
+  const cerca=creaRicercaDrive(righe,"","recenti");
+  for (const q of ["c","ci","citta","citta roma","c","cant","", "roma","roma 24","roma 25","rel"]) {
+    expect(cerca(q)).toEqual(righe.filter(r=>mediaLibraryItemMatchesSearch(r,q)));
+  }
+});
+
+it("esclude dimensioni ignote dalle copie e separa le dimensioni note",()=>{
+  const righe=[12,13,12,null,null].map((fileSize,i)=>buildMediaLibraryItem({id:String(i),source:"attachment",fileName:"Prova.pdf",fileSize}));
+  expect(possibiliCopieDrive(righe).map(r=>r.id)).toEqual(["0","2"]);
+  expect(riepilogoSpazioDrive(righe)).toEqual({totale:37,ignoti:2,gruppi:[["PDF",37]]});
 });

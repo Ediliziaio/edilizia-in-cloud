@@ -90,7 +90,8 @@ describe("email della fattura", () => {
     expect(email).toMatch(/catch \(e\) \{\s*allegatoErrore = String\(e\);/);
   });
   it("allega anche l'XML trasmesso allo SDI, quando c'è", () => {
-    expect(email).toContain('supabase.storage.from("fatture-xml").download(doc.sdi_file_xml_url)');
+    expect(email).toContain("await recuperaOriginaleSdi(supabase, doc,");
+    expect(email).not.toContain('storage.from("fatture-xml")');
   });
   // Il titolare, vedendo la prima prova: «il pdf che viene allegato è quello con il logo?».
   // Sì: il logo aziendale va in testata, come nella copia che si stampa dall'app.

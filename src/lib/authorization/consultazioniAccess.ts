@@ -120,3 +120,9 @@ export function costiOreIndividuali<T extends Permissions>(p:T):T {
   return personale.canViewCosts && (p.isLoading || p.actionPolicyInvalid || consultazioneNegata(p, "can_view_employees.2"))
     ? { ...personale, canViewCosts: false } : personale;
 }
+
+/** Le tariffe in programmazione richiedono anche l'assenza di revoche individuali. */
+export function tariffePersonaleVisibili(p: Source & Pick<Permissions, 'canViewCosts'>) {
+  return !!p.canViewCosts && !p.isLoading && !consultazioneNegata(p, 'can_view_costs.2')
+    && !consultazioneNegata(p, 'can_view_costs.3') && !consultazioneNegata(p, 'can_view_employees.2');
+}

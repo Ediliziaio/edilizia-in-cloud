@@ -216,3 +216,16 @@ it("blocca una fotografia con valori non validi anche se approvata", () => {
     screen.getByRole("button", { name: "Scarica CSV" }),
   ).toBeDisabled();
 });
+
+it("prepara una bozza aggregata dal periodo scelto senza nomi né movimenti individuali",()=>{
+  render(<ReportMensile riepilogo={r} meseIniziale="2026-10" />);
+  expect(screen.getByText("Margine stimato sui ricavi").parentElement).toHaveTextContent(/800.*40%/);
+  fireEvent.click(screen.getByText(/Prepara il commento/));
+  let testo = "";
+  window.addEventListener("silvio:open-chat",e=>{testo=(e as CustomEvent).detail.draft;},{once:true});
+  fireEvent.click(screen.getByText("Apri bozza in Silvio"));
+  expect(testo).toContain("2026-10-05");
+  expect(testo).toContain("800");
+  expect(testo).not.toContain("Investitore");
+  expect(testo).not.toContain("Residenza");
+});

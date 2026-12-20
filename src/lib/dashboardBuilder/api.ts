@@ -1,9 +1,11 @@
+import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 /**
  * Dashboard Builder — Client API
  * Wrapper tipati sulle RPC Supabase per il frontend.
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import { filtroNormalizzato } from "./periodi";
 import type {
   Aggregation,
   AppRole,
@@ -48,7 +50,7 @@ export async function getMetric(args: {
 }): Promise<MetricResult> {
   const { data, error } = await supabase.rpc("get_metric" as never, {
     p_metric_id: args.metricId,
-    p_filters: (args.filters ?? {}) as never,
+    p_filters: (filtroNormalizzato(args.filters) ?? {}) as never,
     p_aggregation: (args.aggregation ?? null) as never,
     p_breakdown: (args.breakdown ?? "none") as never,
   } as never);
@@ -109,16 +111,57 @@ export async function saveDashboard(args: {
 // Batch resolver
 // ═══════════════════════════════════════════════════════════════
 
+/** Una lettura in più da fare nella stessa chiamata del batch: una `get_metric` con la sua chiave. */
+export interface RichiestaBatch {
+  /** La chiave con cui il risultato torna indietro. */
+  k: string;
+  /** Metrica. */
+  m: string;
+  /** Filtri, già pronti per `get_metric`. */
+  f: Record<string, unknown>;
+  /** Aggregazione. */
+  a: string | null;
+  /** Scomposizione. */
+  b: string;
+}
+
+export interface EsitoExtraBatch {
+  status: "ok" | "error";
+  value?: number | null;
+  breakdown?: MetricResult["breakdown"];
+  meta?: MetricResult["meta"];
+  code?: string;
+}
+
+/** `extra` c'è solo se il database sa fare le letture in più (tappa 8): senza, il client le fa una per una. */
+export type ResolveDashboardConExtra = ResolveDashboardResult & {
+  extra?: Record<string, EsitoExtraBatch> | null;
+};
+
+/** La chiave riservata, dentro i filtri di chi guarda, con cui viaggiano le letture in più. */
+export const CHIAVE_RICHIESTE_BATCH = "_richieste";
+
 export async function resolveDashboard(args: {
   dashboardId: string;
   overrideFilters?: WidgetFilter | null;
-}): Promise<ResolveDashboardResult> {
+  /**
+   * Confronti, operandi delle formule e valori sul periodo bloccato, da leggere nella stessa
+   * chiamata. Viaggiano dentro `p_override_filters`, sotto una chiave che `get_metric` non
+   * conosce: la funzione di oggi la ignora (i numeri non cambiano), quella nuova la toglie
+   * dai filtri e restituisce i risultati in `extra`.
+   */
+  richieste?: RichiestaBatch[];
+}): Promise<ResolveDashboardConExtra> {
+  const filtri = filtroNormalizzato(args.overrideFilters) ?? null;
+  const conRichieste = args.richieste && args.richieste.length > 0
+    ? { ...(filtri ?? {}), [CHIAVE_RICHIESTE_BATCH]: args.richieste }
+    : filtri;
   const { data, error } = await supabase.rpc("resolve_dashboard" as never, {
     p_dashboard_id: args.dashboardId,
-    p_override_filters: (args.overrideFilters ?? null) as never,
+    p_override_filters: conRichieste as never,
   } as never);
   if (error) throw error;
-  return data as unknown as ResolveDashboardResult;
+  return data as unknown as ResolveDashboardConExtra;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -228,10 +271,7 @@ export async function listCompanyMembers(companyId: string): Promise<CompanyMemb
   //    una query diretta — se l'utente non ha accesso in lettura vedrà role=null)
   const roleMap: Record<string, AppRole> = {};
   try {
-    const { data: roleRows } = await supabase
-      .from("user_roles" as never)
-      .select("user_id, role")
-      .in("user_id" as never, ids);
+    const roleRows = await ruoliPerProfili(ids);
     const PRIORITY: Record<string, number> = {
       super_admin: 1, company_admin: 2, company_staff: 3,
       salesperson: 4, call_center: 5, employee: 6,

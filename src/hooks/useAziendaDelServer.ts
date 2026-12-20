@@ -22,38 +22,41 @@ const ALLINEATA: EsitoConfronto = { stato: "allineata" };
  * ballerina non deve accendere l'avviso, né spegnerlo.
  */
 export function useAziendaDelServer(aziendaMostrata: string | null) {
-  const [esito, setEsito] = useState<EsitoConfronto>(ALLINEATA);
-  const mostrataRef = useRef(aziendaMostrata);
-  mostrataRef.current = aziendaMostrata;
+  const [ultimo, setUltimo] = useState<{ azienda: string; esito: EsitoConfronto } | null>(null);
+  const esito = ultimo && ultimo.azienda === aziendaMostrata ? ultimo.esito : ALLINEATA;
+  const sequenza = useRef(0);
   const ultimoControllo = useRef<number | null>(null);
   const attesaConferma = useRef<number | null>(null);
 
   const leggi = useCallback(async (): Promise<EsitoConfronto | null> => {
-    const chiesta = mostrataRef.current;
+    const chiesta = aziendaMostrata;
     if (!chiesta) return null;
     try {
       const { data, error } = await supabase.rpc("get_my_company_id");
       // Nel frattempo questa scheda ha cambiato azienda: risposta da buttare.
-      if (error || mostrataRef.current !== chiesta) return null;
+      if (error) return null;
       return confrontaAziende(chiesta, data);
     } catch {
       return null;
     }
-  }, []);
+  }, [aziendaMostrata]);
 
   const controlla = useCallback(
     async (forza = false) => {
       const ora = Date.now();
-      if (!mostrataRef.current) return;
+      if (!aziendaMostrata) return;
       if (!forza && !controlloDovuto(ultimoControllo.current, ora)) return;
       ultimoControllo.current = ora;
 
+      const turno = ++sequenza.current;
+      if (attesaConferma.current !== null) window.clearTimeout(attesaConferma.current);
+      attesaConferma.current = null;
       const prima = await leggi();
-      if (!prima) return;
+      if (turno !== sequenza.current || !prima) return;
       if (prima.stato === "allineata") {
         if (attesaConferma.current !== null) window.clearTimeout(attesaConferma.current);
         attesaConferma.current = null;
-        setEsito(ALLINEATA);
+        setUltimo(null);
         return;
       }
       // Il cambio d'azienda di questa stessa scheda aggiorna lo stato prima di
@@ -62,16 +65,17 @@ export function useAziendaDelServer(aziendaMostrata: string | null) {
       attesaConferma.current = window.setTimeout(async () => {
         attesaConferma.current = null;
         const seconda = await leggi();
-        if (seconda) setEsito(seconda);
+        if (turno === sequenza.current && seconda) setUltimo({ azienda: aziendaMostrata, esito: seconda });
       }, ATTESA_CONFERMA_MS);
     },
-    [leggi],
+    [leggi, aziendaMostrata],
   );
 
   useEffect(() => {
-    setEsito(ALLINEATA);
     if (!aziendaMostrata) return;
 
+    // La prima modifica di stato avviene solo dopo la risposta asincrona della RPC.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void controlla(true);
     const seVisibile = () => {
       if (document.visibilityState === "visible") void controlla();
@@ -86,6 +90,7 @@ export function useAziendaDelServer(aziendaMostrata: string | null) {
     const giro = window.setInterval(seVisibile, INTERVALLO_PERIODICO_MS);
 
     return () => {
+      sequenza.current += 1;
       document.removeEventListener("visibilitychange", seVisibile);
       window.removeEventListener("focus", seVisibile);
       smetti();

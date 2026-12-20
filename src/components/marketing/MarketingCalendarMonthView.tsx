@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef } from "react";
+import { useMemo, useState, useRef, useEffect } from "react";
 import {
   startOfMonth,
   endOfMonth,
@@ -147,6 +147,16 @@ export default function MarketingCalendarMonthView({
   // selezionato sotto. Il tap sul giorno seleziona (non apre il dialog);
   // "Nuovo" nell'agenda crea l'appuntamento sul giorno selezionato.
   const isMobile = useIsMobile();
+  const grid = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState(96);
+  useEffect(() => {
+    if (isMobile || !grid.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      setRowHeight(Math.max(96, Math.floor(entry.contentRect.height / weeks.length)));
+    });
+    observer.observe(grid.current);
+    return () => observer.disconnect();
+  }, [isMobile, weeks.length]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const selectedDate = useMemo(() => {
     if (selectedKey) {
@@ -328,16 +338,19 @@ export default function MarketingCalendarMonthView({
         </div>
 
         {/* Weeks */}
-        <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        <div ref={grid} className="grid min-h-0 flex-1 overflow-y-auto" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(96px, 1fr))` }}>
           {weeks.map((week) => (
             <div key={format(week[0], "yyyy-MM-dd")} className="grid min-h-0 grid-cols-7 border-b last:border-b-0">
               {week.map((day) => {
                 const inMonth = isSameMonth(day, currentDate);
-                const maxShow = 3;
+
                 const dateKey = format(day, "yyyy-MM-dd");
                 const dayApts = appointmentsByDate.get(dateKey) ?? [];
                 const dayBusySlots = busySlotsByDate.get(dateKey) ?? [];
                 const totalItems = dayApts.length + dayBusySlots.length;
+                // Spazio per data, bordi e pulsante di espansione. Mai troncare una riga.
+                const capacity = Math.max(1, Math.floor((rowHeight - 48) / 28));
+                const maxShow = totalItems > capacity ? Math.max(1, Math.floor((rowHeight - 68) / 28)) : capacity;
 
                 return (
                   <DroppableSlot
@@ -387,7 +400,7 @@ export default function MarketingCalendarMonthView({
                               // Annullato: spento e barrato — vedi WeekView.
                               apt.status === "annullato" && "opacity-50 saturate-50 line-through"
                             )}
-                            title={apt.title}
+                            title={[apt.title, apt.assigned_name].filter(Boolean).join(" · ")}
                           >
                             {apt.appointment_time && (
                               <span className="font-semibold">{apt.appointment_time.slice(0, 5)} </span>
@@ -443,7 +456,8 @@ export default function MarketingCalendarMonthView({
                         );
                       })}
                       {totalItems > maxShow && (
-                        <div className="px-1 text-[10px] font-medium text-muted-foreground">{t("+{n} altri", { n: totalItems - maxShow })}</div>
+                        <button type="button" className="block h-4 w-full truncate px-1 text-left text-xs font-medium text-primary hover:underline"
+                          onClick={e => { e.stopPropagation(); onClickDay(day); }}>{t("+{n} altri", { n: totalItems - maxShow })}</button>
                       )}
                     </div>
                   </DroppableSlot>

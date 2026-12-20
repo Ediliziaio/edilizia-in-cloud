@@ -1,3 +1,4 @@
+import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 /**
  * ViewAsDropdown — "Visualizza come" nell'header di CompanyLayout.
  *
@@ -135,7 +136,7 @@ export function ViewAsDropdown() {
   // il ruolo viene applicato sul `enabled` della query e sul return finale.
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["view-as-users", effectiveCompany?.id],
-    queryFn: async (): Promise<UserWithRole[]> => {
+    queryFn: async ({ signal }): Promise<UserWithRole[]> => {
       if (!effectiveCompany?.id) return [];
 
       // Due query separate: non esiste una FK diretta tra profiles.id e
@@ -145,16 +146,12 @@ export function ViewAsDropdown() {
         .from("profiles")
         .select("id, first_name, last_name, email")
         .eq("company_id", effectiveCompany.id)
-        .limit(1000);
+        .limit(1000).abortSignal(signal);
       if (profilesErr) throw new Error(profilesErr.message);
       if (!profiles || profiles.length === 0) return [];
 
       const ids = profiles.map((p) => p.id);
-      const { data: roles, error: rolesErr } = await supabase
-        .from("user_roles")
-        .select("user_id, role")
-        .in("user_id", ids);
-      if (rolesErr) throw new Error(rolesErr.message);
+      const roles = await ruoliPerProfili(ids, signal);
 
       const profileById = new Map(profiles.map((p) => [p.id, p]));
 
@@ -173,7 +170,7 @@ export function ViewAsDropdown() {
         })
         .filter((u): u is UserWithRole => u !== null);
     },
-    enabled: isImpersonating && role === "super_admin" && !!effectiveCompany?.id,
+    enabled: open && isImpersonating && role === "super_admin" && !!effectiveCompany?.id,
     staleTime: 60_000,
   });
 

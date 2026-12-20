@@ -1,5 +1,6 @@
+import { sitoStatico } from "./mobile";
 import { marketingMessages } from "@/lib/marketing/messages";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 // GSAP + ScrollTrigger ora lazy: PageSpeed desktop flaggava 90KB di
 // JS + 2.7s di Script Evaluation per animazioni decorative non critiche
 // al LCP (testo "Aumenta margini..."). L'effetto è eseguito dopo il primo
@@ -33,6 +34,13 @@ const microBadges = [
 ];
 
 export default function HeroSection() {
+  // WebKit avvia il download di img quando React non l'ha ancora inserita
+  // in picture. Riusa la foto già scelta nel prerender, anche sui tablet.
+  const [fallback] = useState(() => {
+    const src = typeof document !== "undefined" &&
+      document.querySelector<HTMLImageElement>("#pagina-preparata img[data-foto-cantiere]")?.currentSrc;
+    return src || "/hero/cantiere-768.webp";
+  });
   const sectionRef = useRef<HTMLElement>(null);
   const backgroundRef = useRef<HTMLImageElement>(null);
 
@@ -42,13 +50,13 @@ export default function HeroSection() {
   // se l'utente non ha prefers-reduced-motion E quando il browser è idle.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (sitoStatico()) return;
     // La pagina arriva già disegnata (prerender): chi la apre ha già l'apertura
     // sotto gli occhi. Rifare l'entrata la farebbe sparire e riapparire, e su
     // telefono si aggiunge al tempo in cui la pagina sembra ferma. Su telefono
     // non carichiamo proprio GSAP all'avvio (serviva solo a entrata e parallasse).
     const giaDisegnata = !!document.querySelector('meta[name="x-prerendered"]');
-    if (giaDisegnata && window.matchMedia("(max-width: 767px)").matches) return;
+
 
     let mounted = true;
     let revert: (() => void) | null = null;
@@ -119,27 +127,18 @@ export default function HeroSection() {
           768w su 390px@3x = ~2x effettivo: indistinguibile sotto gradient. */}
       <picture>
         <source
-          media="(max-width: 640px)"
-          srcSet="/hero/cantiere-480.webp 480w, /hero/cantiere-768.webp 768w"
+          media="(min-width: 641px)"
+          srcSet="/hero/cantiere-480.webp 480w, /hero/cantiere-768.webp 768w, /hero/cantiere-1024.webp 1024w, /hero/cantiere-1440.webp 1440w, /hero/cantiere-1920.webp 1920w"
           sizes="100vw"
         />
-        <img
-          ref={backgroundRef}
-          // v8.6.121 — Hero image SELF-HOSTED in public/hero/ invece di Unsplash.
-          // Vantaggi:
-          //   • -1 preconnect a images.unsplash.com (risparmio handshake)
-          //   • Servito da Cloudflare Pages same-origin (no CORS preflight)
-          //   • Cache headers controllabili (immutable 1y)
-          //   • PageSpeed flag "Use a CDN" → soddisfatto
-          src="/hero/cantiere-1024.webp"
-          srcSet="
-            /hero/cantiere-480.webp 480w,
-            /hero/cantiere-768.webp 768w,
-            /hero/cantiere-1024.webp 1024w,
-            /hero/cantiere-1440.webp 1440w,
-            /hero/cantiere-1920.webp 1920w
-          "
+        <source
           sizes="100vw"
+          srcSet="/hero/cantiere-480.webp 480w, /hero/cantiere-768.webp 768w"
+        />
+        <img
+          data-foto-cantiere=""
+          ref={backgroundRef}
+          src={fallback}
           alt="Cantiere edile italiano gestito con Edilizia in Cloud"
           {...{ fetchpriority: "high" }}
           loading="eager"
@@ -147,7 +146,6 @@ export default function HeroSection() {
           width={1920}
           height={1080}
           className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
-          style={{ willChange: "transform" }}
         />
       </picture>
 

@@ -11,22 +11,35 @@ import {
   stessaFontePsc,
 } from "../../supabase/functions/_shared/posPsc";
 export const chiavePsc = ["psc-commessa"] as const;
-export async function leggiPscCommessa(
+export function leggiPscCommessa(
   companyId: string,
   orderId: string,
 ): Promise<FontePsc[]> {
+  return leggiPsc(companyId, orderId);
+}
+/** I PSC di tutte le commesse dell'azienda in una sola lettura (per l'elenco dei POS): stesse regole di
+ * `leggiPscCommessa`, senza una richiesta per commessa. */
+export function leggiPscAzienda(companyId: string): Promise<FontePsc[]> {
+  return leggiPsc(companyId, null);
+}
+async function leggiPsc(
+  companyId: string,
+  orderId: string | null,
+): Promise<FontePsc[]> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const perCommessa = (q: any) => orderId === null ? q.not("order_id", "is", null) : q.eq("order_id", orderId);
   const [archivio, fascicolo] = await Promise.all([
     readAllPages((from, to) =>
-      supabase.from("sicurezza_documenti" as never).select(
+      perCommessa(supabase.from("sicurezza_documenti" as never).select(
         "id,company_id,order_id,titolo,file_name,file_path,data_documento,created_at",
-      ).eq("company_id", companyId).eq("order_id", orderId).eq("tipo", "psc")
+      ).eq("company_id", companyId)).eq("tipo", "psc")
         .is("subappaltatore_id", null).order("created_at", { ascending: false })
         .order("id").range(from, to)
     ),
     readAllPages((from, to) =>
-      supabase.from("sicurezza_fascicolo" as never).select(
+      perCommessa(supabase.from("sicurezza_fascicolo" as never).select(
         "id,company_id,order_id,titolo,file_name,file_path,data_rilascio,revisione,created_at,stato",
-      ).eq("company_id", companyId).eq("order_id", orderId).eq("tipo", "psc")
+      ).eq("company_id", companyId)).eq("tipo", "psc")
         .is("subappaltatore_id", null).order("created_at", { ascending: false })
         .order("id").range(from, to)
     ),
@@ -37,8 +50,9 @@ export async function leggiPscCommessa(
   ): FontePsc[] =>
     rows.flatMap((raw) => {
       const r = raw as Record<string, unknown>;
+      const ordine = typeof r.order_id === "string" ? r.order_id : "";
       if (
-        r.company_id !== companyId || r.order_id !== orderId || !r.file_path ||
+        r.company_id !== companyId || !ordine || (orderId !== null && ordine !== orderId) || !r.file_path ||
         r.stato === "non_applicabile" || r.stato === "superato"
       ) return [];
       const s = (k: string) => typeof r[k] === "string" ? r[k] as string : "";
@@ -47,7 +61,7 @@ export async function leggiPscCommessa(
         archivio: tabella,
         id: s("id"),
         company_id: companyId,
-        order_id: orderId,
+        order_id: ordine,
         titolo: s("titolo"),
         file_name: s("file_name"),
         file_path: s("file_path"),

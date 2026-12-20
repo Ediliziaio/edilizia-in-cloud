@@ -1,3 +1,5 @@
+import { QuotaSal } from "./QuotaSal";
+import { totaleVariante } from "@/lib/subappaltatori/pianificazioneDitta";
 import { AffidaContrattoDaCommessa } from "@/components/orders/AffidaContrattoDialog";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { LavorazioniAffidateDialog } from "./LavorazioniAffidateDialog";
@@ -34,7 +36,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
-import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
 import { CHIAVE_CLAUSOLE_FISSATE, clausoleArchivioDelContratto, articoliContratto, clausoleFirmaSubappalto, costruisciContrattoSubappaltoHtml, costruisciElencoCantiereHtml, unisciArticoliPersonalizzati, type DatiContrattoSubappalto, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import { generaPdfContrattoSubappalto, generaPdfElencoCantiere } from "./ContrattoSubappaltoPDF";
 import { modelloPredefinitoDellAzienda } from "../../../supabase/functions/_shared/condizioniArchivio";
@@ -172,7 +174,10 @@ const daContratto = (c: ContrattoCompleto): FormContratto => ({
 
 /** Vuoto → null (lo 0 resta 0: prima `|| 5` trasformava lo 0% in 5%); il resto come i campi importo dell'app. */
 function numero(v: string): number | null {
-  return v.trim() ? parseDecimalIT(v) : null;
+  if (!v.trim()) return null;
+  const valore = parseDecimalITStrict(v);
+  if (!Number.isFinite(valore)) throw new Error("Controlla i valori numerici inseriti.");
+  return valore;
 }
 
 /** Il contratto firmato (timbro su ogni pagina + certificato di firma) in una nuova scheda. */
@@ -184,8 +189,10 @@ async function scaricaFirmato(richiestaId: string) {
 }
 
 export function ContrattiSubappalto({
-  companyId, sub, onSeleziona, onApriContabilita, onApriAnagrafica, richiestaApertura, onAperturaGestita, invioRichiesto, onInvioGestito,
+  companyId, sub, onApriCommessa, sezioneIniziale, onSeleziona, onApriContabilita, onApriAnagrafica, richiestaApertura, onAperturaGestita, invioRichiesto, onInvioGestito,
 }: {
+  onApriCommessa?: (id:string)=>void;
+  sezioneIniziale?: "fatture"|"documenti"|"panoramica";
   richiestaApertura?: string | null;
   /** Il contratto per cui aprire subito l'invio in firma (da «Affida e manda il contratto»). */
   invioRichiesto?: string | null;
@@ -236,6 +243,7 @@ export function ContrattiSubappalto({
 
   const { data: sal = [], isLoading: caricoSal, isError: erroreSal } = useQuery({
     queryKey: [...chiaviContratti.salTutti(sub.id), ids.join(","), companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await supabase.from("sal_subappaltatori" as never)
         .select("id, company_id, contratto_id, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato, data_emissione")
@@ -284,12 +292,13 @@ export function ContrattiSubappalto({
   const chiaveFatture = ["fatture-sub", sub.id, companyId, ids.join(","), pivaSub] as const;
   const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture } = useQuery({
     queryKey: chiaveFatture,
+    refetchInterval: 10000,
     queryFn: async (): Promise<FatturaContrattoSub[]> => {
       const filtri = [ids.length ? `contratto_subappalto_id.in.(${ids.join(",")})` : null,
         ...valoriPivaSub(pivaSub).map(piva => `cedente_piva.ilike.${piva}`)].filter(Boolean).join(",");
       if (!filtri) return [];
       const data = await loadCatalogPages((from, to) => supabase.from("fatture_ricevute")
-        .select("id, company_id, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto, cedente_ragione_sociale, stato, righe, note")
+        .select("id, company_id, cedente_piva, numero_fattura, data_fattura, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto, cedente_ragione_sociale, stato, righe, note, costo:company_costs(is_paid)")
         .eq("company_id", companyId).or(filtri).order("data_fattura", { ascending: false }).order("id").range(from, to));
       return (data ?? []).map(({ righe, note, ...f }) => ({ ...f, testo: testoFattura({ righe, note }) })) as FatturaContrattoSub[];
     },
@@ -394,10 +403,18 @@ export function ContrattiSubappalto({
     void qc.invalidateQueries({ queryKey: ["fatture-sub", sub.id] });
   };
 
+  const totaleForm = totaleVariante(form.importo_contrattuale,form.oneri_sicurezza.trim()||"0");
+  const quadroChiusura = dialog?.id && !(caricoSal||erroreSal||caricoFatture||erroreFatture||caricoRitenute||erroreRitenute)
+    ? riepiloghi.get(dialog.id) : null;
+  const periodiInvertiti = form.data_inizio && form.data_fine_prevista && form.data_fine_prevista < form.data_inizio;
   const salva = useMutation({
     mutationFn: async () => {
       if (!form.order_id) throw new Error("Scegli la commessa del contratto");
       if (!form.descrizione_lavori.trim()) throw new Error("Scrivi i lavori affidati");
+      if (periodiInvertiti) throw new Error(t("La fine prevista precede l’inizio dei lavori."));
+      if (totaleForm === null) throw new Error(t("Verifica lavori e oneri. Usa massimo due decimali."));
+      const mesi = numero(form.durata_garanzia_mesi) ?? 12;
+      if (!Number.isInteger(mesi)||mesi<0) throw new Error(t("Indica la garanzia in mesi interi."));
       const importoLetto = numero(form.importo_contrattuale);
       if (importoLetto == null || importoLetto < 0) throw new Error("Importo del contratto non valido");
       // Arrotondati al centesimo come nel database: «1000,005» non deve far scattare il blocco dopo la variante.
@@ -435,7 +452,7 @@ export function ContrattiSubappalto({
         company_id: companyId, subappaltatore_id: sub.id, order_id: form.order_id,
         numero_contratto: form.numero_contratto.trim() || null, descrizione_lavori: form.descrizione_lavori.trim(),
         importo_contrattuale: importo, oneri_sicurezza: oneri, ritenuta_garanzia_pct: ritenuta, acconto_importo: acconto,
-        durata_garanzia_mesi: Math.max(0, Math.round(numero(form.durata_garanzia_mesi) ?? 12)),
+        durata_garanzia_mesi: mesi,
         data_stipula: form.data_stipula || null, data_inizio: form.data_inizio || null, data_fine_prevista: form.data_fine_prevista || null,
         stato: form.stato, responsabile_impresa: form.responsabile_impresa.trim() || null,
         referente_subappaltatore: form.referente_subappaltatore.trim() || null, obblighi: form.obblighi.trim() || null,
@@ -494,9 +511,12 @@ export function ContrattiSubappalto({
     enabled: !!variante,
   });
 
+  const totaleNuovo = variante ? totaleVariante(variante.importo, variante.oneri) : null;
+  const totalePrima = variante ? Number(variante.c.importo_contrattuale ?? 0) + Number(variante.c.oneri_sicurezza ?? 0) : 0;
+  const variazione = totaleNuovo === null ? null : Math.round((totaleNuovo-totalePrima)*100)/100;
   const registraVariante = useMutation({
     mutationFn: async () => {
-      if (!variante) return null;
+      if (!variante || totaleNuovo === null) throw new Error(t("Verifica gli importi della variante."));
       const importo = numero(variante.importo), oneri = numero(variante.oneri);
       if (importo == null || importo < 0) throw new Error("Importo lavori non valido");
       if (oneri == null || oneri < 0) throw new Error("Oneri della sicurezza non validi");
@@ -548,6 +568,24 @@ export function ContrattiSubappalto({
   // Fattura → contratto e SAL: la contabilizza se serve e ne porta il costo
   // sulla commessa del contratto (subappalto_collega_fattura). Così il
   // pagamento del SAL paga proprio quella fattura.
+  const riconcilia = useMutation({
+    mutationFn: async ({ fattura, sal }: { fattura: string; sal: string }) => {
+      const rpc = supabase as unknown as {
+        rpc: (name: "riconcilia_versamenti_sal", params: { p_fattura: string; p_sal: string }) => Promise<{ error: { message: string } | null }>;
+      };
+      const { error } = await rpc.rpc("riconcilia_versamenti_sal", { p_fattura: fattura, p_sal: sal });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      refreshFinancialQueries(qc);
+      toast.success(t("Versamenti riconciliati senza nuove uscite"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["fatture-sub", sub.id] });
+      void qc.invalidateQueries({ queryKey: ["fornitore-fatture-debiti", companyId] });
+    },
+  });
   const collegaFattura = useMutation({
     mutationFn: async ({ fatturaId, contrattoId, salId = null, acconto = false, prove: esiti = [] }: {
       fatturaId: string; contrattoId: string | null; salId?: string | null;
@@ -740,8 +778,8 @@ export function ContrattiSubappalto({
       </div>
 
       <Dialog open={scegliCommessa} onOpenChange={setScegliCommessa}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Nuovo contratto di subappalto")}</DialogTitle>
             <DialogDescription>{t("Scegli la commessa per aprire le lavorazioni di {nome}.", { nome: sub.ragione_sociale || t("questa ditta") })}</DialogDescription>
           </DialogHeader>
@@ -750,6 +788,14 @@ export function ContrattiSubappalto({
           </p> : <OfficeSelect label={t("Commessa del nuovo contratto")} value={commessaScelta} onValueChange={setCommessaScelta}
             placeholder={commesseContratto.isLoading ? t("Carico le commesse…") : t("Scegli la commessa")}
             options={commesse.map(o => ({ value: o.id, label: [o.order_code, o.description].filter(Boolean).join(" · ") }))} />}
+          {contratti.filter(c=>c.order_id===commessaScelta).map(c=><div key={c.id} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+            {t("Contratto già presente")} · {c.numero_contratto} · {c.stato}
+            <Button variant="link" onClick={()=>{setScegliCommessa(false);setDettaglio(c.id);onSeleziona(c.id)}}>{t("Apri contratto")}</Button>
+          </div>)}
+          <div className="grid gap-3 text-sm sm:grid-cols-2">
+            <div className="rounded-lg border p-3"><strong>{t("Importo complessivo")}</strong><p className="mt-1 text-muted-foreground">{t("Inserisci il totale concordato per il contratto.")}</p></div>
+            <div className="rounded-lg border bg-primary/5 p-3"><strong>{t("Da lavorazioni")}</strong><p className="mt-1 text-muted-foreground">{t("Scegli le voci affidate alla ditta e controlla quantità e prezzi.")}</p></div>
+          </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" disabled={!commesse.some(o => o.id === commessaScelta)} onClick={() => {
               setForm(formVuoto(commessaScelta, sub.responsabile ?? ""));
@@ -777,7 +823,7 @@ export function ContrattiSubappalto({
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
           {t("Nessun contratto. Creane uno per la commessa: servirà per SAL, ritenute e pagamenti, e lo potrai stampare e far firmare.")}
         </CardContent></Card>
-      ) : erroreSal || erroreRitenute || erroreFatture ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm">{t("Riepilogo dei contratti non disponibile. Non mostriamo importi parziali.")}<Button variant="outline" className="ml-3" onClick={invalida}>{t("Riprova")}</Button></div> : caricoSal || caricoRitenute || caricoFatture ? <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento riepilogo dei contratti…")}</p> : <ElencoContrattiSub righe={contratti.map(c => ({contratto:c, riepilogo:riepiloghi.get(c.id)!, firma:c.firmato_il ? 'firmato' : caricoFirme || erroreFirme ? 'non_disponibile' : ['pending','otp_verified','signed'].includes(richiestaDi(c.id)?.status || '') ? 'in_attesa' : 'da_firmare'}))} onApri={cid => {ritornoDettaglio.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;onAperturaGestita?.();setDettaglio(cid); onSeleziona(cid);}}/>}
+      ) : erroreSal || erroreRitenute || erroreFatture ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm">{t("Riepilogo dei contratti non disponibile. Non mostriamo importi parziali.")}<Button variant="outline" className="ml-3" onClick={invalida}>{t("Riprova")}</Button></div> : caricoSal || caricoRitenute || caricoFatture ? <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento riepilogo dei contratti…")}</p> : <ElencoContrattiSub contesto={onApriCommessa ? "commesse" : undefined} onCommessa={onApriCommessa} onLavorazioni={setComputo} righe={contratti.map(c => ({contratto:c, riepilogo:riepiloghi.get(c.id)!, firma:c.firmato_il ? 'firmato' : caricoFirme || erroreFirme ? 'non_disponibile' : ['pending','otp_verified','signed'].includes(richiestaDi(c.id)?.status || '') ? 'in_attesa' : 'da_firmare'}))} onApri={cid => {ritornoDettaglio.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;onAperturaGestita?.();setDettaglio(cid); onSeleziona(cid);}}/>}
       {erroreFirme && <p role="alert" className="text-sm text-amber-800">{t("Stato delle richieste di firma non disponibile.")} <Button variant="link" onClick={() => void qc.invalidateQueries({queryKey:['firme-subappalto',sub.id]})}>{t("Riprova")}</Button></p>}
       <Dialog open={!!dettaglio} onOpenChange={open => { if (!open) chiudiDettaglio(); }}>
         <DialogContent
@@ -821,8 +867,8 @@ export function ContrattiSubappalto({
             ];
 
             return (
-              <Tabs key={c.id} defaultValue="panoramica" className="flex min-h-0 flex-1 flex-col">
-                <DialogHeader className="shrink-0 gap-3 border-b px-4 pb-4 pt-5 pr-12 text-left sm:px-6 sm:pr-14 md:flex-row md:items-start md:justify-between md:space-y-0">
+              <Tabs key={c.id} defaultValue={richiestaApertura ? sezioneIniziale ?? "panoramica" : "panoramica"} className="flex min-h-0 flex-1 flex-col">
+                <DialogHeader className="shrink-0 gap-3 border-b bg-primary/5 px-4 pb-4 pt-5 pr-12 text-left sm:px-6 sm:pr-14 md:flex-row md:items-start md:justify-between md:space-y-0">
                   <div className="flex min-w-0 items-start gap-3">
                     <div className="hidden shrink-0 rounded-lg bg-primary/10 p-2.5 text-primary sm:block">
                       <FileText aria-hidden="true" className="size-5" />
@@ -1008,7 +1054,7 @@ export function ContrattiSubappalto({
                   <TabsContent value="fatture" className="mt-0 space-y-3">
                     {datiContabiliDisponibili && (
                       <dl className="grid grid-cols-2 sm:grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
-                        {([["SAL approvati", r.approvato], ["Fatturato", r.fatturato], ["Pagato", r.pagato], ["Maturato da fatturare", r.maturatoNonFatturato], ["Residuo su approvato", r.residuoSuApprovato]] as const).map(([label, amount]) => (
+                        {([["SAL approvati", r.approvato], ["Fatturato", r.fatturato], ["Pagato", r.pagato], ["Lordo maturato meno fatture (prima delle trattenute)", r.maturatoNonFatturato], ["Residuo su approvato", r.residuoSuApprovato]] as const).map(([label, amount]) => (
                           <div key={label} className="bg-muted px-2.5 py-2 sm:px-4 sm:py-3">
                             <dt className="text-xs text-muted-foreground">{t(label)}</dt>
                             <dd className="mt-0.5 text-sm font-semibold tabular-nums sm:text-base">{euro(amount)}</dd>
@@ -1032,7 +1078,7 @@ export function ContrattiSubappalto({
                                 </div>
                                 <dl className="grid grid-cols-3 gap-2 text-xs">
                                   {([
-                                    ["Atteso", euro(s.importo_netto ?? 0)],
+                                    ["Netto atteso", euro(s.importo_netto ?? 0)],
                                     ["Collegato", euro(fatturato)],
                                     [differenza < 0 ? "Eccedenza" : "Da fatturare", euro(Math.abs(differenza))],
                                   ] as const).map(([label, value]) => (
@@ -1111,6 +1157,21 @@ export function ContrattiSubappalto({
                                       <p className="text-xs text-muted-foreground">{dataIT(f.data_fattura)} · {suoSal ? t("SAL n. {numero_sal}", { numero_sal: String(suoSal.numero_sal ?? "") }) : f.subappalto_acconto ? t("Acconto") : t("SAL non assegnato")}</p>
                                     </div>
                                     <span className="shrink-0 text-sm font-medium tabular-nums">{euro(imponibileFattura(f))}</span>
+                                    {suoSal && f.costo?.is_paid && <span className="text-xs text-emerald-700">{t("Costo saldato")}</span>}
+                                    {suoSal && f.costo?.is_paid === false && Number(suoSal.pagato_registrato) > 0 &&
+                                      puoCollegareFatture && f.stato !== "rifiutata" && f.tipo_documento !== "TD04" &&
+                                      <QuotaSal fatture={permessiLavori.isAdmin ? suoFatture.filter(x=>x.sal_subappaltatore_id===suoSal.id && x.costo?.is_paid===false && x.stato!=="rifiutata" && x.tipo_documento!=="TD04") : []} companyId={companyId!} sal={suoSal.id} fattura={f.id} numero={f.numero_fattura} />}
+                                    {suoSal && f.costo?.is_paid === false && Number(suoSal.pagato_registrato) > 0 &&
+                                      suoFatture.filter(x => x.sal_subappaltatore_id === suoSal.id).length === 1 && Number(suoSal.pagato_registrato) === Number(suoSal.importo_netto) &&
+                                      puoCollegareFatture && f.stato !== "rifiutata" && f.tipo_documento !== "TD04" && (
+                                      <Button size="sm" variant="outline" disabled={riconcilia.isPending || collegaFattura.isPending}
+                                        onClick={() => {
+                                          if (window.confirm(t("Attribuire i versamenti già registrati sul SAL a questa fattura? Nessuna nuova uscita verrà creata.") +
+                                            " " + f.numero_fattura + " · SAL " + suoSal.numero_sal + " · " + euro(Number(suoSal.pagato_registrato)))) {
+                                            riconcilia.mutate({ fattura: f.id, sal: suoSal.id });
+                                          }
+                                        }}>{t("Riconcilia versamenti")}</Button>
+                                    )}
                                     {!suoSal && !f.subappalto_acconto && coperturaSal.length > 0 && puoCollegareFatture && f.stato !== "rifiutata" && (
                                       <Button variant="ghost" size="sm" onClick={() => setCollega({ contrattoId: c.id, fattura: f })}>{t("Assegna SAL")}</Button>
                                     )}
@@ -1163,8 +1224,8 @@ export function ContrattiSubappalto({
 
       {/* Variante tracciata */}
       <Dialog open={!!variante} onOpenChange={(v) => { if (!v && !registraVariante.isPending) setVariante(null); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Variante del contratto")}</DialogTitle>
             <DialogDescription>
               {t("Cambia importo lavori e oneri della sicurezza. Resta lo storico (prima, dopo, motivo, chi e quando). Se l'importo sale, nell'elenco lavori si aggiunge una voce «Variante» a corpo per la differenza; per ridurlo non devono esserci misure né SAL.")}
@@ -1174,13 +1235,19 @@ export function ContrattiSubappalto({
             <div className="space-y-3">
               <p className="text-xs text-muted-foreground">{t("Oggi: lavori {valore} · oneri {valore2}", { valore: euro(Number(variante.c.importo_contrattuale)), valore2: euro(Number(variante.c.oneri_sicurezza ?? 0)) })}</p>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1"><Label>{t("Nuovo importo lavori (€)")}</Label>
-                  <Input inputMode="decimal" value={variante.importo} onChange={(e) => setVariante((p) => p && { ...p, importo: e.target.value })} /></div>
-                <div className="space-y-1"><Label>{t("Nuovi oneri sicurezza (€)")}</Label>
-                  <Input inputMode="decimal" value={variante.oneri} onChange={(e) => setVariante((p) => p && { ...p, oneri: e.target.value })} /></div>
+                <div className="space-y-1"><Label htmlFor="variante-importo">{t("Nuovo importo lavori (€)")}</Label>
+                  <Input inputMode="decimal" id="variante-importo" value={variante.importo} onChange={(e) => setVariante((p) => p && { ...p, importo: e.target.value })} /></div>
+                <div className="space-y-1"><Label htmlFor="variante-oneri">{t("Nuovi oneri sicurezza (€)")}</Label>
+                  <Input inputMode="decimal" id="variante-oneri" value={variante.oneri} onChange={(e) => setVariante((p) => p && { ...p, oneri: e.target.value })} /></div>
               </div>
-              <div className="space-y-1"><Label>{t("Motivo *")}</Label>
-                <Textarea rows={2} value={variante.motivo} placeholder={t("es. Lavori aggiuntivi al bagno richiesti dal cliente")}
+              {totaleNuovo === null ? <p role="alert" className="text-sm text-destructive">{t("Indica lavori e oneri con massimo due decimali. Usa 0 se assenti.")}</p> :
+                <dl aria-live="polite" className="grid gap-3 rounded-lg border bg-primary/5 p-3 text-sm sm:grid-cols-3">
+                  <div><dt>{t("Totale attuale")}</dt><dd>{euro(totalePrima)}</dd></div>
+                  <div><dt>{t("Variazione")}</dt><dd>{(variazione ?? 0)>0?"+":""}{euro(variazione ?? 0)}</dd></div>
+                  <div><dt>{t("Nuovo totale con oneri")}</dt><dd className="font-semibold">{euro(totaleNuovo)}</dd></div>
+                </dl>}
+              <div className="space-y-1"><Label htmlFor="variante-motivo">{t("Motivo *")}</Label>
+                <Textarea rows={2} id="variante-motivo" value={variante.motivo} placeholder={t("es. Lavori aggiuntivi al bagno richiesti dal cliente")}
                   onChange={(e) => setVariante((p) => p && { ...p, motivo: e.target.value })} /></div>
               {storicoVarianti.length > 0 && (
                 <div className="space-y-1">
@@ -1197,7 +1264,7 @@ export function ContrattiSubappalto({
           )}
           <DialogFooter>
             <Button variant="outline" disabled={registraVariante.isPending} onClick={() => setVariante(null)}>{t("Annulla")}</Button>
-            <Button disabled={registraVariante.isPending} onClick={() => registraVariante.mutate()}>
+            <Button disabled={registraVariante.isPending || totaleNuovo === null || (variante?.motivo.trim().length ?? 0)<5} onClick={() => registraVariante.mutate()}>
               {registraVariante.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{t("Registra variante")}
             </Button>
           </DialogFooter>
@@ -1206,16 +1273,17 @@ export function ContrattiSubappalto({
 
       {/* Nuovo / modifica */}
       <Dialog open={!!dialog} onOpenChange={(v) => { if (!v && !salva.isPending) setDialog(null); }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{dialog?.id ? t("Modifica contratto") : t("Nuovo contratto di subappalto")}</DialogTitle>
-            <DialogDescription>{t("I dati finiscono nel contratto da stampare e firmare; quello che scrivi negli ultimi campi prende il posto del testo standard.")}</DialogDescription>
+            <DialogDescription>{t("Compila i dati principali. Le condizioni personalizzate sostituiscono il testo standard nel PDF.")}</DialogDescription>
           </DialogHeader>
           {baseCongelata && <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
             <p>{t("Questo contratto ha già misure o SAL registrati: la commessa resta quella. Se cambi importo o oneri, al salvataggio si registra una variante con lo storico (prima, dopo, motivo).")}</p>
             <Input className="h-8 bg-white text-xs" placeholder={t("Motivo della variante (es. lavori aggiuntivi richiesti dal cliente)")} value={motivoVariante} onChange={(e) => setMotivoVariante(e.target.value)} />
           </div>}
           <div className="grid gap-3 sm:grid-cols-2">
+            <h3 className="font-semibold sm:col-span-2">{t("1. Commessa e lavori")}</h3>
             <div className="space-y-1 sm:col-span-2">
               <Label>{t("Commessa *")}</Label>
               <Select disabled={baseCongelata} value={form.order_id} onValueChange={(v) => setForm((p) => ({ ...p, order_id: v }))}>
@@ -1223,19 +1291,24 @@ export function ContrattiSubappalto({
                 <SelectContent>{commesse.map((o) => <SelectItem key={o.id} value={o.id}>{o.order_code ? `${o.order_code} · ` : ""}{o.description ?? ""}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1 sm:col-span-2"><Label>{t("Lavori affidati *")}</Label><Textarea rows={2} {...campo("descrizione_lavori")} placeholder={t("es. Montaggio e smontaggio del ponteggio di facciata")} /></div>
-            <div className="space-y-1"><Label>{t("Numero contratto")}</Label><Input {...campo("numero_contratto")} /></div>
-            <div className="space-y-1"><Label>{t("Data di stipula")}</Label><Input type="date" {...campo("data_stipula")} /></div>
-            <div className="space-y-1"><Label>{t("Importo lavori (€) *")}</Label><Input inputMode="decimal" {...campo("importo_contrattuale")} placeholder="0,00" /></div>
-            <div className="space-y-1"><Label>{t("Oneri della sicurezza (€)")}</Label><Input inputMode="decimal" {...campo("oneri_sicurezza")} placeholder={t("Non soggetti a ribasso")} /></div>
-            <div className="space-y-1"><Label>{t("Ritenuta di garanzia (%)")}</Label><Input inputMode="decimal" {...campo("ritenuta_garanzia_pct")} /></div>
-            <div className="space-y-1"><Label>{t("Acconto (€)")}</Label><Input inputMode="decimal" {...campo("acconto_importo")} placeholder={t("Se il contratto lo prevede")} />
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="sub-contratto-descrizione_lavori">{t("Lavori affidati *")}</Label><Textarea id="sub-contratto-descrizione_lavori" rows={2} {...campo("descrizione_lavori")} placeholder={t("es. Montaggio e smontaggio del ponteggio di facciata")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-numero_contratto">{t("Numero contratto")}</Label><Input id="sub-contratto-numero_contratto" {...campo("numero_contratto")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-data_stipula">{t("Data di stipula")}</Label><Input id="sub-contratto-data_stipula" type="date" {...campo("data_stipula")} /></div>
+            <h3 className="border-t pt-3 font-semibold sm:col-span-2">{t("2. Importi e garanzie")}</h3>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-importo_contrattuale">{t("Importo lavori (€) *")}</Label><Input id="sub-contratto-importo_contrattuale" inputMode="decimal" {...campo("importo_contrattuale")} placeholder="0,00" /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-oneri_sicurezza">{t("Oneri della sicurezza (€)")}</Label><Input id="sub-contratto-oneri_sicurezza" inputMode="decimal" {...campo("oneri_sicurezza")} placeholder={t("Non soggetti a ribasso")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-ritenuta_garanzia_pct">{t("Ritenuta di garanzia (%)")}</Label><Input id="sub-contratto-ritenuta_garanzia_pct" inputMode="decimal" {...campo("ritenuta_garanzia_pct")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-acconto_importo">{t("Acconto (€)")}</Label><Input id="sub-contratto-acconto_importo" inputMode="decimal" {...campo("acconto_importo")} placeholder={t("Se il contratto lo prevede")} />
               <p className="text-[11px] text-muted-foreground">{t("Si fattura senza SAL e si scala dai SAL, in proporzione al valore del contratto; l'ultimo SAL recupera il resto.")}</p></div>
-            <div className="space-y-1"><Label>{t("Garanzia (mesi dalla fine lavori)")}</Label><Input inputMode="numeric" {...campo("durata_garanzia_mesi")} /></div>
-            <div className="space-y-1"><Label>{t("Inizio lavori")}</Label><Input type="date" {...campo("data_inizio")} /></div>
-            <div className="space-y-1"><Label>{t("Fine lavori prevista")}</Label><Input type="date" {...campo("data_fine_prevista")} /></div>
-            <div className="space-y-1"><Label>{t("Rappresentante legale della tua impresa")}</Label><Input {...campo("responsabile_impresa")} placeholder={t("Chi firma il contratto per te (compare come «rappresentata da»)")} /></div>
-            <div className="space-y-1"><Label>{t("Responsabile in cantiere del subappaltatore")}</Label><Input {...campo("referente_subappaltatore")} /></div>
+            <div className="rounded-lg bg-primary/5 p-3 text-sm sm:col-span-2" aria-live="polite">
+              {t("Valore con oneri")} · <strong>{totaleForm!==null?euro(totaleForm):t("Verifica gli importi")}</strong>
+            </div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-durata_garanzia_mesi">{t("Garanzia (mesi dalla fine lavori)")}</Label><Input id="sub-contratto-durata_garanzia_mesi" inputMode="numeric" {...campo("durata_garanzia_mesi")} /></div>
+            <h3 className="border-t pt-3 font-semibold sm:col-span-2">{t("3. Date e referenti")}</h3>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-data_inizio">{t("Inizio lavori")}</Label><Input id="sub-contratto-data_inizio" type="date" {...campo("data_inizio")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-data_fine_prevista">{t("Fine lavori prevista")}</Label><Input id="sub-contratto-data_fine_prevista" type="date" {...campo("data_fine_prevista")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-responsabile_impresa">{t("Rappresentante legale della tua impresa")}</Label><Input id="sub-contratto-responsabile_impresa" {...campo("responsabile_impresa")} placeholder={t("Chi firma il contratto per te (compare come «rappresentata da»)")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-referente_subappaltatore">{t("Responsabile in cantiere del subappaltatore")}</Label><Input id="sub-contratto-referente_subappaltatore" {...campo("referente_subappaltatore")} /></div>
             <div className="space-y-1">
               <Label>{t("Stato")}</Label>
               <Select value={form.stato} onValueChange={(v) => setForm((p) => ({ ...p, stato: v as ContrattoCompleto["stato"] }))}>
@@ -1243,11 +1316,30 @@ export function ContrattiSubappalto({
                 <SelectContent>{(Object.keys(STATI) as ContrattoCompleto["stato"][]).map((s) => <SelectItem key={s} value={s}>{t(STATI[s].label)}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1 sm:col-span-2"><Label>{t("Obblighi e responsabilità specifici")}</Label><Textarea rows={2} {...campo("obblighi")} placeholder={t("es. fornitura dei materiali, pulizia giornaliera, smaltimento dei rifiuti")} /></div>
-            <div className="space-y-1 sm:col-span-2"><Label>{t("Pagamenti")}</Label><Textarea rows={2} {...campo("modalita_pagamento")} placeholder={t("Vuoto = standard: SAL dall'elenco pagamenti, fattura pagata entro 7 giorni lavorativi")} /></div>
-            <div className="space-y-1"><Label>{t("Penali")}</Label><Textarea rows={2} {...campo("penali")} placeholder={t("Vuoto = standard: 200 €/giorno fino al 10° giorno, poi 400 €/giorno")} /></div>
-            <div className="space-y-1"><Label>{t("Garanzie e polizze")}</Label><Textarea rows={2} {...campo("garanzie")} placeholder={t("Si aggiunge alle garanzie di legge (polizza RC minimo 500.000 €)")} /></div>
-            <div className="space-y-1 sm:col-span-2"><Label>{t("Altre pattuizioni")}</Label><Textarea rows={2} {...campo("note")} /></div>
+            {periodiInvertiti && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("La fine prevista precede l’inizio dei lavori.")}</p>}
+            {dialog?.id && form.stato==="completato" && <div className="space-y-2 rounded-lg border p-3 text-sm sm:col-span-2">
+              <strong>{t("Verifiche di chiusura")}</strong>
+              {quadroChiusura ? <>
+                <p>{t("Dati registrati prima delle modifiche")}</p>
+                <dl className="grid gap-2 sm:grid-cols-2">
+                  {[[t("Residuo lavori"),euro(quadroChiusura.residuo)],[t("Residuo lordo prima delle trattenute"),euro(quadroChiusura.maturatoNonFatturato)],
+                    [t("Da pagare sui SAL"),euro(quadroChiusura.daPagare)],[t("Ritenute trattenute"),euro(quadroChiusura.ritenuteTrattenute)]].map(([label,importo])=>
+                    <div className="rounded-md bg-muted/50 p-2" key={label}><dt>{label}</dt><dd className="font-semibold">{importo}</dd></div>)}
+                </dl>
+                {quadroChiusura.avvisi.map(a=><p className="text-amber-800" key={a}>{a}</p>)}
+              </> : <p>{t("Controlla la contabilità prima di chiudere. Riepilogo non disponibile.")}</p>}
+              <p>{t("La chiusura dei lavori lascia aperti pagamenti e ritenute da gestire.")}</p>
+            </div>}
+            <details className="rounded-lg border p-3 sm:col-span-2">
+              <summary className="cursor-pointer font-semibold">{t("4. Condizioni personalizzate e note")}</summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="sub-contratto-obblighi">{t("Obblighi e responsabilità specifici")}</Label><Textarea id="sub-contratto-obblighi" rows={2} {...campo("obblighi")} placeholder={t("es. fornitura dei materiali, pulizia giornaliera, smaltimento dei rifiuti")} /></div>
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="sub-contratto-modalita_pagamento">{t("Pagamenti")}</Label><Textarea id="sub-contratto-modalita_pagamento" rows={2} {...campo("modalita_pagamento")} placeholder={t("Vuoto = standard: SAL dall'elenco pagamenti, fattura pagata entro 7 giorni lavorativi")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-penali">{t("Penali")}</Label><Textarea id="sub-contratto-penali" rows={2} {...campo("penali")} placeholder={t("Vuoto = standard: 200 €/giorno fino al 10° giorno, poi 400 €/giorno")} /></div>
+            <div className="space-y-1"><Label htmlFor="sub-contratto-garanzie">{t("Garanzie e polizze")}</Label><Textarea id="sub-contratto-garanzie" rows={2} {...campo("garanzie")} placeholder={t("Si aggiunge alle garanzie di legge (polizza RC minimo 500.000 €)")} /></div>
+            <div className="space-y-1 sm:col-span-2"><Label htmlFor="sub-contratto-note">{t("Altre pattuizioni")}</Label><Textarea id="sub-contratto-note" rows={2} {...campo("note")} /></div>
+              </div>
+            </details>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(null)} disabled={salva.isPending}>{t("Annulla")}</Button>
@@ -1276,8 +1368,8 @@ export function ContrattiSubappalto({
 
       {/* Invio per la firma elettronica */}
       <Dialog open={!!invio} onOpenChange={(v) => { if (!v && !inviaInFirma.isPending) setInvio(null); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5">
+          <DialogHeader className="border-b bg-primary/5 p-5 pr-12">
             <DialogTitle>{t("Invia il contratto per la firma")}</DialogTitle>
             <DialogDescription>
               {t("Il subappaltatore riceve per email il link al contratto in PDF: lo legge, accetta con una spunta e firma con un codice che gli arriva per email o, se metti il cellulare, per SMS. A firma fatta il contratto risulta firmato da solo.")}
@@ -1333,45 +1425,10 @@ export function LavoriSubappaltatore({ subId, onApriCommessa, onApriContratto }:
   onApriContratto: (contrattoId: string) => void;
 }) {
   const t = useT();
-  const { data: contratti = [], isLoading, isError, refetch } = useContrattiSubappaltatore(subId);
-  const ids = contratti.map((c) => c.id);
   const [lavorazioni, mostraLavorazioni] = useState<ContrattoCompleto | null>(null);
-  const { data: sal = [], isLoading: caricoSal, isError: erroreSal, refetch: ricaricaSal } = useQuery({
-    queryKey: [...chiaviContratti.salTutti(subId), ids.join(",")],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("sal_subappaltatori" as never)
-        .select("id, contratto_id, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato").in("contratto_id", ids);
-      if (error) throw error;
-      return (data ?? []) as unknown as Array<{ id: string; contratto_id: string; numero_sal: number; importo_lordo: number; ritenuta_importo: number; importo_netto: number; pagato_registrato?: number | null; stato: string }>;
-    },
-    enabled: ids.length > 0,
-  });
-  // Fatture e ritenute dei contratti (01/11/2026): prima il riepilogo le riceveva vuote, e la scheda
-  // mostrava fatturato e ritenute a zero su ogni contratto.
-  const { data: ritenute = [], isLoading: caricoRitenute, isError: erroreRitenute } = useQuery({
-    queryKey: ["ritenute-sub-lavori", subId, ids.join(",")],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("ritenute_garanzia" as never).select("contratto_id, importo, stato").in("contratto_id", ids);
-      if (error) throw error;
-      return (data ?? []) as unknown as Array<{ contratto_id: string; importo: number; stato: string }>;
-    },
-    enabled: ids.length > 0,
-  });
-  const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture } = useQuery({
-    queryKey: ["fatture-sub-lavori", subId, ids.join(",")],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("fatture_ricevute" as never)
-        .select("id, stato, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto")
-        .in("contratto_subappalto_id" as never, ids as never);
-      if (error) throw error;
-      return (data ?? []) as unknown as Array<{ id: string; imponibile_totale: number | null; totale_documento: number | null; tipo_documento: string | null; contratto_subappalto_id: string | null; sal_subappaltatore_id: string | null; subappalto_acconto: boolean | null }>;
-    },
-    enabled: ids.length > 0,
-  });
-  const {data: firme = [], isLoading: caricoFirme, isError: erroreFirme} = useFirmeSubappalto(subId, ids);
-  const righe: RigaContrattoSub[] = contratti.map(c => ({contratto:c, riepilogo:{...riepilogoContratto(c, sal.filter(s => s.contratto_id === c.id), fatture.filter(f => f.contratto_subappalto_id === c.id), ritenute.filter(r => r.contratto_id === c.id)), avvisi:[] as string[]}, firma:c.firmato_il ? 'firmato' : caricoFirme || erroreFirme ? 'non_disponibile' : ['pending','otp_verified','signed'].includes(firme.find(f => f.contratto_subappalto_id === c.id)?.status || '') ? 'in_attesa' : 'da_firmare'}));
-  if (isError || erroreSal || erroreRitenute || erroreFatture) return <div role="alert" className="rounded-lg border p-4 text-sm">{t("Commesse e riepiloghi non disponibili.")} <Button variant="outline" onClick={() => {void refetch();void ricaricaSal();}}>{t("Riprova")}</Button></div>;
-  if (isLoading || caricoSal || caricoRitenute || caricoFatture) return <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento commesse e contratti…")}</p>;
+  const {righe, errore, attesa, riprova} = useQuadroDitta(subId);
+  if (errore) return <div role="alert" className="rounded-lg border p-4 text-sm">{t("Commesse e riepiloghi non disponibili.")} <Button variant="outline" onClick={riprova}>{t("Riprova")}</Button></div>;
+  if (attesa) return <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento commesse e contratti…")}</p>;
   if (!righe.length) return <p className="rounded-lg border p-6 text-sm text-muted-foreground">{t("Nessun contratto collegato. Crea un contratto per ogni commessa nella scheda Contratti.")}</p>;
   return <>
     <ElencoContrattiSub righe={righe} contesto="commesse" onApri={onApriContratto}
@@ -1382,4 +1439,46 @@ export function LavoriSubappaltatore({ subId, onApriCommessa, onApriContratto }:
       oneri={Number(lavorazioni.oneri_sicurezza) || 0} onClose={() => mostraLavorazioni(null)}
       onApriContratto={() => { mostraLavorazioni(null); onApriContratto(lavorazioni.id); }} />}
   </>;
+}
+
+export function useQuadroDitta(subId:string){
+  const { data: contratti = [], isLoading, isError, refetch } = useContrattiSubappaltatore(subId);
+  const ids = contratti.map((c) => c.id);
+
+  const { data: sal = [], isLoading: caricoSal, isError: erroreSal, refetch: ricaricaSal } = useQuery({
+    queryKey: [...chiaviContratti.salTutti(subId), ids.join(",")],
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const data = await loadCatalogPages((from, to) => supabase.from("sal_subappaltatori" as never)
+        .select("id, contratto_id, data_emissione, data_pagamento, numero_sal, importo_lordo, oneri_quota, ritenuta_importo, acconto_recuperato, importo_netto, pagato_registrato, stato").in("contratto_id", ids).order("id").range(from, to));
+      return (data ?? []) as unknown as Array<{ id: string; contratto_id: string; data_emissione:string; data_pagamento:string|null; numero_sal: number; importo_lordo: number; ritenuta_importo: number; importo_netto: number; pagato_registrato?: number | null; stato: string }>;
+    },
+    enabled: ids.length > 0,
+  });
+  // Fatture e ritenute dei contratti (01/11/2026): prima il riepilogo le riceveva vuote, e la scheda
+  // mostrava fatturato e ritenute a zero su ogni contratto.
+  const { data: ritenute = [], isLoading: caricoRitenute, isError: erroreRitenute, refetch: rileggiRitenute } = useQuery({
+    queryKey: ["ritenute-sub-tutte", subId, ids.join(",")],
+    queryFn: async () => {
+      const data = await loadCatalogPages((from, to) => supabase.from("ritenute_garanzia" as never).select("id, contratto_id, importo, stato").in("contratto_id", ids).order("id").range(from, to));
+      return (data ?? []) as unknown as Array<{ contratto_id: string; importo: number; stato: string }>;
+    },
+    enabled: ids.length > 0,
+  });
+  const { data: fatture = [], isLoading: caricoFatture, isError: erroreFatture, refetch: rileggiFatture } = useQuery({
+    queryKey: ["fatture-sub", subId, "quadro", ids.join(",")],
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const data = await loadCatalogPages((from, to) => supabase.from("fatture_ricevute" as never)
+        .select("id, stato, imponibile_totale, totale_documento, tipo_documento, contratto_subappalto_id, sal_subappaltatore_id, subappalto_acconto")
+        .in("contratto_subappalto_id" as never, ids as never).order("id").range(from, to));
+      return (data ?? []) as unknown as Array<{ id: string; imponibile_totale: number | null; totale_documento: number | null; tipo_documento: string | null; contratto_subappalto_id: string | null; sal_subappaltatore_id: string | null; subappalto_acconto: boolean | null }>;
+    },
+    enabled: ids.length > 0,
+  });
+  const {data: firme = [], isLoading: caricoFirme, isError: erroreFirme} = useFirmeSubappalto(subId, ids);
+  const righe: RigaContrattoSub[] = contratti.map(c => ({contratto:c, riepilogo:riepilogoContratto(c, sal.filter(s => s.contratto_id === c.id), fatture.filter(f => f.contratto_subappalto_id === c.id), ritenute.filter(r => r.contratto_id === c.id)), firma:c.firmato_il ? 'firmato' : caricoFirme || erroreFirme ? 'non_disponibile' : ['pending','otp_verified','signed'].includes(firme.find(f => f.contratto_subappalto_id === c.id)?.status || '') ? 'in_attesa' : 'da_firmare'}));
+
+  return {righe,sal, errore:isError || erroreSal || erroreRitenute || erroreFatture, attesa:isLoading || caricoSal || caricoRitenute || caricoFatture,
+    riprova:()=> {void refetch(); if(ids.length){void ricaricaSal();void rileggiRitenute();void rileggiFatture();}}};
 }

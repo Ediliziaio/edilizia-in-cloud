@@ -1,7 +1,8 @@
+import { suggerimentiContatto } from "@/lib/marketing/agendaCommerciale";
 import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
 import { commercialRpc, enrichCommercialOpportunities } from "@/lib/commercial/api";
 import type { PropostaAppuntamentoMappa } from "@/components/calendar/mappa/servizio";
-import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useMemo, useCallback, useRef, lazy, Suspense } from "react";
 import { appointmentEditPatch } from "@/lib/marketing/appointmentEdit";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription as AlertDialogDesc, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle as AlertDialogTitleComp } from "@/components/ui/alert-dialog";
@@ -130,10 +131,18 @@ import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 const formatEuro = (value: number | null | undefined) =>
   new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(value || 0);
 
-export default function MarketingAppointmentDialog({
+export default function MarketingAppointmentDialog(props: Props) {
+  const { effectiveCompany, user } = useAuth();
+  if (!props.open) return null;
+  // Cambiare azienda, operatore o evento inizia una nuova bozza. Una rilettura
+  // dello stesso record non deve cancellare quello che si sta scrivendo.
+  return <SchedaAppuntamento key={JSON.stringify([effectiveCompany?.id,user?.id,props.appointment?.id])} {...props}/>;
+}
+
+function SchedaAppuntamento({
   open,
   onOpenChange: cambiaApertura,
-  appointment,
+  appointment: originale,
   onSaved,
   calendars,
   users,
@@ -148,6 +157,7 @@ export default function MarketingAppointmentDialog({
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
+  const [appointment] = useState(originale);
   const isEditing = !!appointment?.id;
   const googleSync = useGoogleCalendarSync();
   const appleSync = useAppleCalendarSync();
@@ -164,37 +174,85 @@ export default function MarketingAppointmentDialog({
   const bloccoTitle = solaLettura ? t("Sei in sola lettura") : undefined;
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<"appointment" | "blocked">("appointment");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [calendarId, setCalendarId] = useState("");
-  const [assignedTo, setAssignedTo] = useState("");
-  const [contactId, setContactId] = useState("");
-  const [appointmentDate, setAppointmentDate] = useState<Date | undefined>();
-  const [startTime, setStartTime] = useState("09:00");
-  const [endTime, setEndTime] = useState("09:30");
-  const [status, setStatus] = useState("confermato");
-  const [internalNotes, setInternalNotes] = useState("");
-  const [showInternalNotes, setShowInternalNotes] = useState(false);
+  const calendarioProposto = propostaMappa && !solaLettura && propostaMappa.tipo === "vendite" &&
+    users.some(u => u.id === propostaMappa.id) ? calendarioPersonalePerProposta(propostaMappa.id) : undefined;
+  function calendarioPersonalePerProposta(id: string) {
+    const personali = calendars.filter(c => c.owner_id === id && c.calendar_type === "personal");
+    return personali.length === 1 ? personali[0].id : undefined;
+  }
+
+  const proposta = calendarioProposto && !appointment?.is_blocked_slot ? propostaMappa : undefined;
+  const destinazione = !appointment ? propostaMappa?.destinazione : undefined;
+  const iniziale = (proposta && calendarioProposto) || appointment?.calendar_id || (calendars.length === 1 ? calendars[0].id : "");
+  const [activeTab, setActiveTab] = useState<"appointment" | "blocked">(appointment?.is_blocked_slot ? "blocked" : "appointment");
+  const [title, setTitle] = useState(appointment?.title ?? defaultTitle ?? "");
+  const [description, setDescription] = useState(appointment?.description || "");
+  const [calendarioScelto, scegliCalendario] = useState(iniziale);
+  const calendarId = calendarioScelto || (calendars.length === 1 ? calendars[0].id : "");
+  const [assignedTo, setAssignedTo] = useState(proposta?.id || appointment?.assigned_to || "");
+  const [contactId, setContactId] = useState(appointment ? appointment.contact_id || "" : defaultContactId || "");
+  const [appointmentDate, setAppointmentDate] = useState<Date | undefined>(() => {
+    if (proposta) return parseISO(proposta.giorno);
+    if (appointment) return appointment.appointment_date ? parseISO(appointment.appointment_date) : undefined;
+    return defaultDate ? new Date(defaultDate + "T12:00:00") : new Date();
+  });
+  const [startTime, setStartTime] = useState(proposta?.inizio || appointment?.appointment_time?.slice(0,5) || defaultTime || "09:00");
+  const [endTime, setEndTime] = useState(() => proposta?.fine || appointment?.appointment_end_time?.slice(0,5) ||
+    addMinutesToTime(startTime, appointment ? 30 : calendars.find(c=>c.id === iniziale)?.duration_minutes || 30));
+  const [status, setStatus] = useState(appointment?.status || "confermato");
+  const [internalNotes, setInternalNotes] = useState(appointment?.internal_notes || "");
+  const [showInternalNotes, setShowInternalNotes] = useState(!!appointment?.internal_notes);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [contactPickerOpen, setContactPickerOpen] = useState(false);
-  const [addressData, setAddressData] = useState<AddressData>(emptyAddress);
-  const [meetingProvider, setMeetingProvider] = useState<"none" | "google_meet" | "manual">("none");
-  const [meetingUrl, setMeetingUrl] = useState("");
-  const [meetingStatus, setMeetingStatus] = useState<"none" | "pending" | "ready" | "error">("none");
+  const [addressData, setAddressData] = useState<AddressData>(() => appointment ? {
+        address_line: appointment.address_line || "",
+        address_city: appointment.address_city || "",
+        address_postal_code: appointment.address_postal_code || "",
+        address_province: appointment.address_province || "",
+        address_country: appointment.address_country || "IT",
+        address_notes: appointment.address_notes || "",
+        formatted_address: appointment.formatted_address || "",
+        lat: appointment.lat ?? null,
+        lng: appointment.lng ?? null,
+        place_id: appointment.place_id || "",
+  } : destinazione ? {
+    ...emptyAddress, address_line: destinazione.indirizzo ?? "", formatted_address: destinazione.indirizzo ?? "",
+    lat: destinazione.punto.lat, lng: destinazione.punto.lng,
+  } : emptyAddress);
+  const selectedCalendar = calendars.find(c=>c.id === calendarId);
+  const linkIniziale = !appointment && !destinazione ? selectedCalendar?.link_videochiamata?.trim() : "";
+  const providerIniziale = appointment
+    ? appointment.meeting_provider === "manual" ? "manual"
+      : appointment.meeting_provider === "google_meet" || appointment.appointment_type === "videocall" ? "google_meet" : "none"
+    : linkIniziale ? "manual" : !destinazione && selectedCalendar?.default_meeting_provider === "google_meet" ? "google_meet" : "none";
+  const [meetingProvider, setMeetingProvider] = useState<"none" | "google_meet" | "manual">(providerIniziale);
+  const [meetingUrl, setMeetingUrl] = useState(appointment?.meeting_url || linkIniziale || "");
+  const [meetingStatus, setMeetingStatus] = useState<"none" | "pending" | "ready" | "error">(
+    (appointment?.meeting_status as "none" | "pending" | "ready" | "error") ||
+    (meetingUrl ? "ready" : !appointment && meetingProvider === "google_meet" ? "pending" : "none"));
   const [createFollowUp, setCreateFollowUp] = useState(false);
   const [followUpTitle, setFollowUpTitle] = useState("");
   const [followUpDueDate, setFollowUpDueDate] = useState("");
   const [followUpPriority, setFollowUpPriority] = useState<"bassa" | "normale" | "alta">("normale");
 
-  // Auto-select single calendar
-  const defaultCalendarId = useMemo(() => {
-    if (calendars.length === 1) return calendars[0].id;
-    return "";
-  }, [calendars]);
+  const fasciaProposta = useRef(!!proposta);
+  const mantieniIndirizzoContatto = useRef(!!proposta || !!propostaMappa?.destinazione);
+  const setCalendarId = useCallback((id:string) => {
+    scegliCalendario(id);
+    if (isEditing || calendarId === id) return;
+    const cal = calendars.find(c=>c.id === id);
+    if (!cal) return;
+    if (startTime && cal.duration_minutes && !fasciaProposta.current) setEndTime(addMinutesToTime(startTime,cal.duration_minutes));
+    if (activeTab === "blocked" || propostaMappa?.destinazione) return;
+    const link = cal.link_videochiamata?.trim() || "";
+    const meet = cal.default_meeting_provider === "google_meet";
+    setMeetingProvider(link ? "manual" : meet ? "google_meet" : "none");
+    setMeetingUrl(link);
+    setMeetingStatus(link ? "ready" : meet ? "pending" : "none");
+  }, [activeTab, calendarId, calendars, isEditing, propostaMappa?.destinazione, startTime]);
 
   // Il calendario personale e il responsabile seguono lo stesso trasferimento.
   const changeCalendar = (nextId: string) => {
@@ -208,14 +266,6 @@ export default function MarketingAppointmentDialog({
     if (destinations.length === 1) setCalendarId(destinations[0].id);
   };
 
-  const fasciaProposta = useRef(false);
-  const mantieniIndirizzoContatto = useRef(false);
-  const calendarioProposto = propostaMappa && !solaLettura && propostaMappa.tipo === "vendite" &&
-    users.some(u => u.id === propostaMappa.id) ? calendarioPersonalePerProposta(propostaMappa.id) : undefined;
-  function calendarioPersonalePerProposta(id: string) {
-    const personali = calendars.filter(c => c.owner_id === id && c.calendar_type === "personal");
-    return personali.length === 1 ? personali[0].id : undefined;
-  }
 
   const applicaProposta = (proposta: PropostaAppuntamentoMappa) => {
     const calendario = calendarioPersonalePerProposta(proposta.id);
@@ -230,118 +280,11 @@ export default function MarketingAppointmentDialog({
     setViciniAperti(false);
   };
 
-  const selectedCalendar = useMemo(() => {
-    return calendars.find((c) => c.id === calendarId) || null;
-  }, [calendars, calendarId]);
-
   const timeError = useMemo(() => {
     if (!startTime || !endTime) return t("Inserisci ora di inizio e ora di fine.");
     if (timeToMin(endTime) <= timeToMin(startTime)) return t("L'ora di fine deve essere successiva all'ora di inizio.");
     return "";
-  }, [endTime, startTime]);
-
-  useEffect(() => {
-    if (!open) return;
-    fasciaProposta.current = false;
-    mantieniIndirizzoContatto.current = !!propostaMappa?.destinazione;
-    if (appointment) {
-      setActiveTab(appointment.is_blocked_slot ? "blocked" : "appointment");
-      setTitle(appointment.title);
-      setDescription(appointment.description || "");
-      setAppointmentDate(appointment.appointment_date ? new Date(appointment.appointment_date) : undefined);
-      setStartTime(appointment.appointment_time?.slice(0, 5) || "09:00");
-      setEndTime(appointment.appointment_end_time?.slice(0, 5) || addMinutesToTime(appointment.appointment_time?.slice(0, 5) || "09:00", 30));
-      setCalendarId(appointment.calendar_id || defaultCalendarId);
-      setAssignedTo(appointment.assigned_to || "");
-      setContactId(appointment.contact_id || "");
-      setStatus(appointment.status || "confermato");
-      setInternalNotes(appointment.internal_notes || "");
-      setShowInternalNotes(!!appointment.internal_notes);
-      setMeetingProvider(
-        appointment.meeting_provider === "manual" ? "manual"
-          : appointment.meeting_provider === "google_meet" || appointment.appointment_type === "videocall" ? "google_meet"
-            : "none",
-      );
-      setMeetingUrl(appointment.meeting_url || "");
-      setMeetingStatus((appointment.meeting_status as "none" | "pending" | "ready" | "error") || (appointment.meeting_url ? "ready" : "none"));
-      setCreateFollowUp(false);
-      setFollowUpTitle("");
-      setFollowUpDueDate("");
-      setFollowUpPriority("normale");
-      setAddressData({
-        address_line: appointment.address_line || "",
-        address_city: appointment.address_city || "",
-        address_postal_code: appointment.address_postal_code || "",
-        address_province: appointment.address_province || "",
-        address_country: appointment.address_country || "IT",
-        address_notes: appointment.address_notes || "",
-        formatted_address: appointment.formatted_address || "",
-        lat: appointment.lat ?? null,
-        lng: appointment.lng ?? null,
-        place_id: appointment.place_id || "",
-      });
-    } else {
-      setActiveTab("appointment");
-      setTitle(defaultTitle || "");
-      setDescription("");
-      const st = defaultTime || "09:00";
-      setStartTime(st);
-      setEndTime(addMinutesToTime(st, 30));
-      setAppointmentDate(defaultDate ? new Date(defaultDate + "T12:00:00") : new Date());
-      setCalendarId(defaultCalendarId);
-      setAssignedTo("");
-      setContactId(defaultContactId || "");
-      setStatus("confermato");
-      setInternalNotes("");
-      setShowInternalNotes(false);
-      setMeetingProvider("none");
-      setMeetingUrl("");
-      setMeetingStatus("none");
-      setCreateFollowUp(false);
-      setFollowUpTitle("");
-      setFollowUpDueDate("");
-      setFollowUpPriority("normale");
-      const destinazione = propostaMappa?.destinazione;
-      setAddressData(destinazione ? {
-        ...emptyAddress, address_line: destinazione.indirizzo ?? "", formatted_address: destinazione.indirizzo ?? "",
-        lat: destinazione.punto.lat, lng: destinazione.punto.lng,
-      } : emptyAddress);
-    }
-    if (propostaMappa && calendarioProposto && !appointment?.is_blocked_slot) {
-      mantieniIndirizzoContatto.current = true;
-      fasciaProposta.current = true;
-      setAssignedTo(propostaMappa.id);
-      setCalendarId(calendarioProposto);
-      setAppointmentDate(parseISO(propostaMappa.giorno));
-      setStartTime(propostaMappa.inizio);
-      setEndTime(propostaMappa.fine);
-    }
-  }, [appointment, open, defaultDate, defaultTime, defaultCalendarId, defaultContactId, defaultTitle, propostaMappa, calendarioProposto]);
-
-  useEffect(() => {
-    if (!open || isEditing || activeTab === "blocked" || !selectedCalendar || propostaMappa?.destinazione) return;
-    // Il link fisso del calendario vince sul Meet generato: è quello che il
-    // cliente riceve nella conferma e nei promemoria.
-    const linkFisso = selectedCalendar.link_videochiamata?.trim() || "";
-    if (linkFisso) {
-      setMeetingProvider("manual");
-      setMeetingStatus("ready");
-      setMeetingUrl(linkFisso);
-      return;
-    }
-    const nextProvider = selectedCalendar.default_meeting_provider === "google_meet" ? "google_meet" : "none";
-    setMeetingProvider(nextProvider);
-    setMeetingStatus(nextProvider === "google_meet" ? "pending" : "none");
-    setMeetingUrl("");
-  }, [activeTab, isEditing, open, selectedCalendar, propostaMappa?.destinazione]);
-
-  // La durata del calendario è il valore iniziale. Una fascia proposta è già esplicita.
-  const durataCalendario = selectedCalendar?.duration_minutes;
-  useEffect(() => {
-    if (!isEditing && startTime && durataCalendario && !fasciaProposta.current) {
-      setEndTime(addMinutesToTime(startTime, durataCalendario));
-    }
-  }, [calendarId, durataCalendario, isEditing, startTime]);
+  }, [endTime, startTime, t]);
 
   // Il contatto scelto si legge per id. Prima si caricava «tutto l'elenco», ma il
   // database ne restituisce al massimo mille: oltre il millesimo cognome il
@@ -362,9 +305,11 @@ export default function MarketingAppointmentDialog({
 
   // Il selettore cerca nel database mentre si scrive; senza testo propone gli ultimi toccati.
   const [cercaContatto, setCercaContatto] = useState("");
+  const indizi = open && canViewMarketingContacts && !contactId && !solaLettura
+    ? suggerimentiContatto(title+" "+description) : [];
   const cercaContattoRitardata = useDebounce(cercaContatto, 300);
   const { data: contattiTrovati = [], isFetching: cercandoContatti } = useQuery({
-    queryKey: ["mkt-apt-contacts-search", companyId, cercaContattoRitardata],
+    queryKey: ["mkt-apt-contacts-search", companyId, user?.id, onlyAssigned, cercaContattoRitardata],
     queryFn: async () => {
       let query = supabase
         .from("marketing_contacts")
@@ -433,7 +378,7 @@ export default function MarketingAppointmentDialog({
     if (meetingUrl) return t("Link Meet pronto");
     if (meetingStatus === "error") return t("Meet da rigenerare");
     return t("Meet in attesa di sync");
-  }, [meetingProvider, meetingStatus, meetingUrl]);
+  }, [meetingProvider, meetingStatus, meetingUrl, t]);
 
   const copyMeetingUrl = useCallback(async () => {
     if (!meetingUrl) return;
@@ -443,7 +388,7 @@ export default function MarketingAppointmentDialog({
     } catch {
       toast({ title: t("Copia non riuscita"), description: t("Apri il link e copialo manualmente."), variant: "destructive" });
     }
-  }, [meetingUrl]);
+  }, [meetingUrl, t]);
 
   // Distance from calendar base
   const { data: baseDistance } = useQuery({
@@ -568,7 +513,7 @@ export default function MarketingAppointmentDialog({
       const duration = cal?.duration_minutes || 60;
       setEndTime(addMinutesToTime(suggestedTime, duration));
     }
-  }, [calendars]);
+  }, [calendars, setCalendarId]);
 
   const handleStatusSelect = useCallback((nextStatus: string) => {
     setStatus(nextStatus);
@@ -1222,6 +1167,11 @@ export default function MarketingAppointmentDialog({
                     <span className="text-[10px] text-muted-foreground font-normal max-sm:hidden max-md:text-[11px]">{t("(contatto CRM)")}</span>
                   </Label>
                   <div>
+                    {indizi.length > 0 && <div className="mb-1 flex flex-wrap items-center gap-1 text-xs">
+                      {t("Cerca nel CRM con")}
+                      {indizi.map(valore => <button key={valore} type="button" className="max-w-full truncate rounded border px-2 py-1 text-primary"
+                        onClick={() => {setCercaContatto(valore);setContactPickerOpen(true);}}>{valore}</button>)}
+                    </div>}
                     <Popover
                       open={contactPickerOpen}
                       onOpenChange={(aperto) => {
@@ -1256,7 +1206,7 @@ export default function MarketingAppointmentDialog({
                           <CommandList>
                             <CommandEmpty>{cercandoContatti ? t("Cerco...") : t("Nessun contatto trovato.")}</CommandEmpty>
                             <CommandGroup>
-                              {contattiTrovati.map((c) => (
+                              {cercaContatto === cercaContattoRitardata && contattiTrovati.map((c) => (
                                 <CommandItem
                                   key={c.id}
                                   value={c.id}

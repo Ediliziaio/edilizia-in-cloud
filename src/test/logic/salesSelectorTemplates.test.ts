@@ -1,3 +1,5 @@
+import { specialita } from "@/lib/moduli-vendita/settori";
+import { sports } from "@/lib/moduli-vendita/sportCatalog";
 import { describe, expect, it } from "vitest";
 import { SALES_AREAS, findSalesArea, type SalesArea } from "@/lib/moduli-vendita/areas";
 import { normalizeQuoteTemplatesParams } from "@/lib/settingsQuoteTemplatesRoute";
@@ -19,7 +21,7 @@ const editorModels: Record<string, readonly string[]> = {
   serramenti: SERRAMENTI_TEMPLATE_MODULES.map(item => item.id),
   tetti: TETTI_TEMPLATE_MODULES.map(item => item.id),
   fotovoltaico: FULL_FV_MODULES,
-  ristrutturazione: [...FULL_RST_MODULES, ...FULL_PARETI_SOFFITTI_MODULES, ...FULL_PERGOLE_MODULES, ...FULL_FACCIATE_MODULES],
+  ristrutturazione: [...FULL_RST_MODULES, ...FULL_PARETI_SOFFITTI_MODULES, ...FULL_PERGOLE_MODULES, ...FULL_FACCIATE_MODULES, ...specialita.map(s=>s.id), ...sports.map(s => s.id)],
   bagni: FULL_BGN_MODULES,
   termoidraulico: FULL_IDR_MODULES,
   climatizzazione: FULL_CLM_MODULES,

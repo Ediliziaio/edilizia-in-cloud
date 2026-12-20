@@ -41,7 +41,10 @@ describe("Accumulo: modello FV originale completo", () => {
     const html = renderFvPdfHtml(d);
     expect(html).not.toContain("class=\"sankey");
     expect(html).not.toContain("La tua casa,<br/>con i pannelli.");
-    expect(getFvPdfRenderedPagesCount(d)).toBe(getFvPdfRenderedPagesCount(buildFvPreviewBase(seed())));
+    // L’ordine salvato riattiva esplicitamente documenti e diario.
+    expect(html).toContain('data-fv-section="diario"');
+    expect(html).toContain('data-fv-section="documenti"');
+    expect(getFvPdfRenderedPagesCount(d)).toBe(getFvPdfRenderedPagesCount(buildFvPreviewBase(seed())) + 2);
   });
   it("non stampa condizioni disattivate nel riepilogo", () => {
     const t = seed(); t.condizioni_legali_testo = "CONDIZIONI-DISATTIVATE-PRIVATE";
@@ -68,7 +71,7 @@ describe("Accumulo: modello FV originale completo", () => {
     d.costi.prezzo_vendita_iva_inclusa = 0;
     const html = renderFvPdfHtml(d);
     expect(html).toContain("/module-art/fotovoltaico-accumulo-cover.jpg");
-    expect(html).toContain("Più spazio alla tua<br");
+    expect(html).toContain("Batteria di accumulo<br");
     expect(html).not.toMatch(/NaN|Infinity/);
   });
   it("offre dieci varianti che sostituiscono solo il campo scelto", () => {
@@ -93,4 +96,17 @@ describe("Accumulo: modello FV originale completo", () => {
     expect(localStorage.getItem(key)).toBe("{broken");
     expect(() => saveLocalFvTemplate("company-a", "accumulo", seed(), null, { getItem: () => null, setItem: () => { throw new Error("quota"); } })).toThrow("Spazio locale");
   });
+});
+
+it("mantiene tutte le voci dell’investimento anche nelle pagine successive", () => {
+  const d = buildFvPreviewBase(seed());
+  d.componenti = Array.from({length: 24}, (_,i) => ({
+    ...d.componenti[0], categoria: "altro" as const,
+    descrizione: "ART-" + String(i+1).padStart(3,"0") + " • " + "Dettaglio della proposta. ".repeat(6),
+  }));
+  const html = renderFvPdfHtml(d);
+  expect(html.match(/<div class="page">/g)).toHaveLength(getFvPdfRenderedPagesCount(d));
+  const investimento = html.split("L'investimento</div>").at(-1)!;
+  expect(investimento).toContain("Forniture e servizi inclusi");
+  for (const c of d.componenti) expect(investimento).toContain(c.descrizione.slice(0,7));
 });

@@ -4,7 +4,8 @@
  * Genera/aggiorna embeddings pgvector per le entità del business
  * (clienti, ordini, fatture, opportunità, subappaltatori, fornitori).
  *
- * 2 modes:
+ * 3 modes:
+ *   DRIVE: {mode:"drive",company_id} ripetere finché more=false (max 320 commesse per invocazione).
  *   1. INGEST: scansiona le tabelle sorgente e marca dirty per (re)embed
  *      (use case: backfill iniziale o re-sync settimanale)
  *   2. PROCESS: prende le entries con is_dirty=true, genera embedding,
@@ -20,11 +21,12 @@
  * Per 1000 clienti con summary 100 token = 100k token = $0.002 totali.
  */
 
+import { indicizzaDrive } from "./drive.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 
 interface RequestBody {
-  mode: "ingest" | "process";
+  mode: "ingest" | "process" | "drive";
   company_id?: string;
   entity_types?: string[];
   limit?: number;
@@ -253,11 +255,11 @@ async function processProcess(
   body: RequestBody,
 ): Promise<Response> {
   const limit = Math.min(body.limit ?? 30, 100);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: dirty, error } = await (supa as any).rpc(
-    "list_dirty_entities_for_embed",
-    { p_limit: limit },
-  );
+  let query=supa.from("entity_embeddings").select("id,company_id,entity_type,entity_id,content")
+    .eq("is_dirty",true).order("source_updated_at",{nullsFirst:true}).order("id").limit(limit);
+  if(body.company_id)query=query.eq("company_id",body.company_id);
+  if(body.entity_types)query=query.in("entity_type",body.entity_types);
+  const {data:dirty,error}=await query;
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500, headers: { "Content-Type": "application/json" },
@@ -316,6 +318,37 @@ Deno.serve(async (req) => {
   );
 
   const body = (await req.json().catch(() => ({}))) as RequestBody;
+  if(body.mode==="drive"){
+    const p_company_id=body.company_id;
+    if(!p_company_id)return Response.json({error:"company_required"},{status:400});
+    const key=Deno.env.get("OPENAI_API_KEY");
+    if(!key)return Response.json({error:"provider_missing"},{status:503});
+    try{
+      const result=await indicizzaDrive(async()=>{
+        const {data,error}=await supa.rpc("drive_vector_pending",{p_company_id});
+        if(error)throw error;
+        return data;
+      },async input=>{
+        const res=await fetch(OPENAI_EMBED_URL,{
+          method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+          body:JSON.stringify({input,model:EMBED_MODEL}),signal:AbortSignal.timeout(12000),
+        });
+        if(!res.ok)throw Error("provider_failure");
+        const response=await res.json() as {data:{index:number;embedding:number[]}[]};
+        const vectors:number[][]=[];
+        for(const row of response.data)vectors[row.index]=row.embedding;
+        return vectors;
+      },async p_rows=>{
+        const {data,error}=await supa.rpc("drive_vector_save",{p_company_id,p_rows});
+        if(error)throw error;
+        return data;
+      });
+      return Response.json(result);
+    }catch{
+      return Response.json({error:"drive_index_incomplete",more:true},{status:503});
+    }
+  }
+  if(body.mode!=="ingest" && body.mode!=="process")return Response.json({error:"invalid_mode"},{status:400});
   if (body.mode === "ingest") {
     return await processIngest(supa, body);
   }

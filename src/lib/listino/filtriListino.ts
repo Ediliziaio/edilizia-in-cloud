@@ -61,7 +61,8 @@ export function rigaPassa(riga: RigaListino, cerca: string, filtri: FiltriListin
   const f = riga.famiglia;
   const testo = cerca.trim().toLowerCase();
   if (testo) {
-    const dove = [f.nome, f.codice, f.descrizione, riga.linea?.label].filter(Boolean).join(" ").toLowerCase();
+    const testoPdf = f.custom_field_values?.fv_descrizione_pdf;
+    const dove = [f.nome, f.codice, f.descrizione, typeof testoPdf === "string" ? testoPdf : "", riga.linea?.label].filter(Boolean).join(" ").toLowerCase();
     if (!dove.includes(testo)) return false;
   }
   if (filtri.modalita !== "all" && f.modalita_prezzo_base !== filtri.modalita) return false;

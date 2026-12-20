@@ -1,3 +1,4 @@
+import { righeVariante } from "@/lib/subappaltatori/righeVariante";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * «Variante sulle voci» di un contratto firmato (10/11/2026, lotto 8 di docs/piano-subappalto-computo-listino.md).
@@ -30,31 +31,6 @@ export interface VoceVariante { id: string; descrizione: string; unita: string |
 const cent = (n: number) => Math.round(n * 100) / 100;
 const qt = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
 const inCasella = (n: number | null, dec: number) => (n == null ? "" : n.toLocaleString("it-IT", { maximumFractionDigits: dec, useGrouping: false }));
-
-/** Le righe cambiate da mandare al database, e la differenza d'importo (al centesimo, riga per riga). */
-export function righeVariante(
-  quote: ReadonlyArray<Pick<AffidamentoChiFaCosa, "id" | "quantita" | "prezzo_unitario" | "stato">>,
-  scritte: Readonly<Record<string, { quantita: string; prezzo: string }>>,
-): { righe: Array<{ affidamento_id: string; quantita: number; prezzo: number }>; differenza: number; errori: string[] } {
-  const righe: Array<{ affidamento_id: string; quantita: number; prezzo: number }> = [];
-  const errori: string[] = [];
-  let differenza = 0;
-  for (const a of quote) {
-    const s = scritte[a.id];
-    if (!s) continue;
-    const q = s.quantita.trim() === "" ? null : parseAssignmentAmount(s.quantita, 3);
-    const p = s.prezzo.trim() === "" ? null : parseAssignmentAmount(s.prezzo, 2);
-    if (q == null || q < 0 || p == null || p < 0) { errori.push(a.id); continue; }
-    const nelContratto = a.stato === "a_contratto";
-    const prima = nelContratto ? cent(a.quantita * (a.prezzo_unitario ?? 0)) : 0;
-    const dopo = cent(q * p);
-    const cambiata = nelContratto ? (Math.abs(q - a.quantita) > 0.0005 || Math.abs(p - (a.prezzo_unitario ?? 0)) > 0.005) : q > 0;
-    if (!cambiata) continue;
-    righe.push({ affidamento_id: a.id, quantita: q, prezzo: p });
-    differenza = cent(differenza + dopo - prima);
-  }
-  return { righe, differenza, errori };
-}
 
 export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo, oneri = 0, quote, voci, elencoContratto = [], onChiudi, onFatto }: {
   companyId: string; contrattoId: string; nomeDitta: string; importo: number;
@@ -154,7 +130,13 @@ export function VarianteVociDialog({ companyId, contrattoId, nomeDitta, importo,
                       onChange={(e) => scrivi(a, "quantita", e.target.value)} className="h-8 text-right tabular-nums" /></td>
                     <td className="px-1 py-1.5"><Input aria-label={t("Prezzo di {voce}", { voce: nomeVoce })} inputMode="decimal" value={s.prezzo}
                       onChange={(e) => scrivi(a, "prezzo", e.target.value)} className="h-8 text-right tabular-nums" /></td>
-                    <td className="whitespace-nowrap px-2 pt-3 text-right tabular-nums">{formatCurrency(cent(q * p))}</td>
+                    <td className="whitespace-nowrap px-2 pt-3 text-right tabular-nums">
+                      {errori.includes(a.id) ? "—" : formatCurrency(cent(q*p))}
+                      {righe.some(r=>r.affidamento_id===a.id) && <small className="block text-muted-foreground">
+                        {t("Prima")} {formatCurrency(nel ? cent(a.quantita*(a.prezzo_unitario??0)) : 0)}
+                        <br/>{t("Differenza")} {formatCurrency(cent(cent(q*p)-(nel ? cent(a.quantita*(a.prezzo_unitario??0)) : 0)))}
+                      </small>}
+                    </td>
                   </tr>
                 );
               })}

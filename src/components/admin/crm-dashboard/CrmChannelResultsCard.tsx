@@ -6,7 +6,8 @@
  * partiti, quante risposte sono tornate, quanti lead nuovi ha portato. Dove un
  * numero non ha senso (un form del sito non «invia» niente) c'è il trattino.
  *
- * Tutto con COUNT esatti (head: true), niente righe scaricate. Ogni conteggio è
+ * COUNT esatti (head: true); si leggono le righe solo dove contano le persone
+ * (chat WhatsApp dal telefono, moduli del sito). Ogni conteggio è
  * fail-open: una tabella non leggibile dà «—», non rompe il riquadro.
  * Usato nella Dashboard CRM e nell'Outreach (tab Oggi): solo area admin.
  */
@@ -14,6 +15,8 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
+import { rispostePerChat, type MessaggioChat } from "@/lib/admin/dashboardCrm";
 import { Card, CardContent } from "@/components/ui/card";
 import { Mail, MessageSquare, MessageCircle, Smartphone, Phone, Facebook, Globe, Loader2, Split } from "lucide-react";
 
@@ -58,7 +61,7 @@ export function CrmChannelResultsCard({ companyId, days }: { companyId: string; 
         emailInv, emailRisp,
         smsInv, smsRisp,
         waInv, waRisp,
-        owaInv, owaRisp,
+        owa,
         tel, telRisp,
         metaLead,
         sitoLead,
@@ -71,26 +74,32 @@ export function CrmChannelResultsCard({ companyId, days }: { companyId: string; 
         c(head("whatsapp_messages").eq("company_id", companyId).eq("direction", "outbound").gte("created_at", sinceIso)),
         c(head("whatsapp_messages").eq("company_id", companyId).eq("direction", "inbound").gte("created_at", sinceIso)),
         // WhatsApp dal telefono (numeri collegati con QR): solo piattaforma.
-        c(head("openwa_messages").eq("direction", "outbound").gte("created_at", sinceIso)),
-        c(head("openwa_messages").eq("direction", "inbound").gte("created_at", sinceIso)),
+        leggiTutteLeRighe<MessaggioChat>((da, a) =>
+          sb.from("openwa_messages").select("wa_chat_id,direction,created_at").gte("created_at", sinceIso).order("id").range(da, a),
+        ).then(rispostePerChat, (): null => null),
         c(head("human_call_logs").eq("company_id", companyId).gte("started_at", sinceIso)),
         c(head("human_call_logs").eq("company_id", companyId).gt("duration_seconds", 0).gte("started_at", sinceIso)),
-        c(head("marketing_contacts").eq("company_id", companyId).ilike("source", "%meta%").gte("created_at", sinceIso)),
-        c(
-          head("marketing_contact_activities")
+        c(head("marketing_contacts").eq("company_id", companyId).or("source.ilike.%meta%,source.ilike.%facebook%,source.ilike.%instagram%").gte("created_at", sinceIso)),
+        // Persone, non invii: chi compila due moduli resta un lead solo.
+        leggiTutteLeRighe<{ contact_id: string | null }>((da, a) =>
+          supabase
+            .from("marketing_contact_activities")
+            .select("contact_id")
             .eq("company_id", companyId)
             .in("activity_type", ["site_lead_submitted", "lead_form_submission"])
-            .gte("created_at", sinceIso),
-        ),
+            .gte("created_at", sinceIso)
+            .order("id")
+            .range(da, a),
+        ).then((righe) => new Set(righe.map((r) => r.contact_id).filter(Boolean)).size, (): null => null),
       ]);
 
       const righe: RigaCanale[] = [
         { key: "email", label: "Email", icon: Mail, color: "hsl(217 91% 60%)", to: "/admin/marketing", inviati: emailInv, risposte: emailRisp, lead: null },
         { key: "sms", label: "SMS", icon: MessageSquare, color: "hsl(262 83% 58%)", to: "/admin/marketing/sms", inviati: smsInv, risposte: smsRisp, lead: null },
         { key: "wa-meta", label: "WhatsApp (Meta)", icon: MessageCircle, color: "hsl(142 71% 40%)", to: "/admin/marketing/whatsapp", inviati: waInv, risposte: waRisp, lead: null },
-        { key: "wa-tel", label: "WhatsApp dal telefono", icon: Smartphone, color: "hsl(160 84% 32%)", to: "/admin/marketing/whatsapp-locale", inviati: owaInv, risposte: owaRisp, lead: null },
+        { key: "wa-tel", label: "WhatsApp dal telefono", icon: Smartphone, color: "hsl(160 84% 32%)", to: "/admin/marketing/whatsapp-locale", inviati: owa?.scritte ?? null, risposte: owa?.risposte ?? null, lead: null },
         { key: "tel", label: "Telefono", icon: Phone, color: "hsl(24 95% 53%)", to: "/admin/marketing/contatti", inviati: tel, risposte: telRisp, lead: null },
-        { key: "meta", label: "Meta lead", icon: Facebook, color: "hsl(221 83% 53%)", to: "/admin/marketing/contatti", inviati: null, risposte: null, lead: metaLead },
+        { key: "meta", label: "Facebook e Instagram", icon: Facebook, color: "hsl(221 83% 53%)", to: "/admin/marketing/contatti", inviati: null, risposte: null, lead: metaLead },
         { key: "sito", label: "Sito", icon: Globe, color: "hsl(43 96% 46%)", to: "/admin/marketing/contatti", inviati: null, risposte: null, lead: sitoLead },
       ];
       return righe;
@@ -143,7 +152,7 @@ export function CrmChannelResultsCard({ companyId, days }: { companyId: string; 
                   <th className="pb-2 text-right font-medium">Inviati</th>
                   <th className="pb-2 text-right font-medium">Risposte</th>
                   <th className="pb-2 text-right font-medium">Tasso risposta</th>
-                  <th className="pb-2 text-right font-medium">Lead nuovi</th>
+                  <th className="pb-2 text-right font-medium">Lead</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,7 +176,8 @@ export function CrmChannelResultsCard({ companyId, days }: { companyId: string; 
               </tbody>
             </table>
             <p className="mt-2 hidden text-[11px] text-muted-foreground md:block">
-              Telefono: «risposte» = chiamate con conversazione. Sito: form compilati.
+              WhatsApp dal telefono: conta le chat, non i messaggi. Telefono: «risposte» = chiamate con conversazione. Sito: persone che
+              hanno compilato un modulo, anche se già in rubrica.
             </p>
           </>
         )}

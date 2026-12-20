@@ -1,7 +1,7 @@
 /** Sign saved project photos only; never make a service client a URL-signing oracle. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 // deno-lint-ignore no-explicit-any -- narrow storage adapter; every path checked before its use
-export async function signBathroomProjectMedia(db: any, companyId: string, projectId: string, media: Record<string, unknown>[], base: string) {
+export async function signBathroomProjectMedia(db: any, companyId: string, projectId: string, media: Record<string, unknown>[], base: string, modulo = 'bagni') {
   const signed: Record<string, unknown>[] = [];
   for (let start = 0; start < media.length; start += 4) {
     signed.push(...await Promise.all(media.slice(start, start + 4).map(async row => {
@@ -20,7 +20,7 @@ export async function signBathroomProjectMedia(db: any, companyId: string, proje
         return { ...row }; // The renderer still enforces trusted public origins and bounded image bytes.
       }
       if (/^data:image\/(png|jpeg);base64,/i.test(row.url)) return { ...row };
-      const prefix = `progetti-media/${companyId}/bagni/${projectId}/`;
+      const prefix = `progetti-media/${companyId}/${modulo}/${projectId}/`;
       const filename = row.url.slice(prefix.length);
       if (!row.url.startsWith(prefix) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpe?g|png)$/i.test(filename)) {
         throw new Error("Foto private fuori dal progetto o formato non supportato: verifica nell’app.");

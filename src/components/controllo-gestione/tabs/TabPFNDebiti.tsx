@@ -43,7 +43,6 @@ interface Props {
 }
 
 export function TabPFNDebiti({ anno }: Props) {
-  const t = useT();
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
@@ -625,3 +624,5 @@ function AgingSection() {
     </Card>
   );
 }
+
+export default TabPFNDebiti;

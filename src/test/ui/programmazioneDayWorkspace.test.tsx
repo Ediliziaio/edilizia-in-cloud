@@ -444,7 +444,8 @@ it("apre la vista scelta dall’azienda e permette di passare alle schede senza 
   mocks.rpc.mockResolvedValue({data:{testo:"Appunti per la squadra",versione:1},error:null});
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByDisplayValue("Appunti per la squadra",{}, {timeout:8000})).toBeVisible();
-  expect(screen.queryByRole("region",{name:"Lavagna del giorno"})).toBeNull();
+  expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
+  expect(screen.getByRole("navigation",{name:"Giorni"})).toBeVisible();
   fireEvent.click(screen.getByText("Scrivi"));
   expect(screen.getByDisplayValue("Appunti per la squadra")).toHaveFocus();
   fireEvent.click(screen.getAllByText("Detta")[0]);
@@ -453,6 +454,7 @@ it("apre la vista scelta dall’azienda e permette di passare alle schede senza 
   fireEvent.click(voce);
   expect(voce.closest("details")).not.toHaveAttribute("open");
   fireEvent.click(screen.getByText("Organizza"));
+  expect(screen.getByDisplayValue("Appunti per la squadra")).toBeVisible();
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   fireEvent.click(screen.getByText("Altre viste, calendario e strumenti"));
   fireEvent.click(screen.getByRole("tab",{name:"Pianifica"}));
@@ -473,4 +475,53 @@ it("azienda abilitata passa tra settimana e mese e mantiene la data selezionata"
  fireEvent.click(within(nav).getByText("Giorno"));
  expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
  expect(mocks.change).not.toHaveBeenCalled();
+});
+
+it("in manuale mantiene affiancati appunti, giorni e schede mentre si scrive", async () => {
+  mocks.vistaAzienda = "lavagna";
+  mocks.rpc.mockResolvedValue({data:{testo:"",versione:1},error:null});
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>);
+  const campo = await screen.findByLabelText("Nota della giornata");
+  fireEvent.change(campo, {target:{value:"Ritiro materiali alle 8"}});
+  fireEvent.click(screen.getByText("Organizza"));
+  fireEvent.click(screen.getByText("Appunti privati"));
+  expect(campo).not.toBeVisible();
+  fireEvent.click(screen.getByText("Scrivi"));
+  expect(campo).toBeVisible();
+  expect(campo).toHaveFocus();
+  expect(campo).toHaveValue("Ritiro materiali alle 8");
+  expect(screen.getByRole("navigation",{name:"Giorni"})).toBeVisible();
+  expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
+  expect(screen.getByRole("heading",{name:"Persone e mezzi"})).toBeVisible();
+  expect(mocks.change).not.toHaveBeenCalled();
+  mocks.rpc.mockReset();
+});
+
+it("richiude e riapre i pannelli senza perdere testo, data e ricerca",async()=>{
+  mocks.vistaAzienda="lavagna";
+  mocks.rpc.mockResolvedValue({data:{testo:"Posa serramenti",versione:1},error:null});
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>);
+  const nota=await screen.findByDisplayValue("Posa serramenti");
+  const campo=screen.getByLabelText("Cerca persona, squadra o mezzo");
+  fireEvent.change(campo,{target:{value:"Rossi"}});
+  const giorni=screen.getByRole("navigation",{name:"Giorni"});
+  const data=within(giorni).getByRole("button",{current:"date"});
+  const premi=(name:string)=>fireEvent.click(screen.getByRole("button",{name}));
+  premi("Nascondi persone e mezzi");
+  expect(campo).not.toBeVisible();
+  expect(giorni).toBeVisible();
+  premi("Nascondi date");
+  expect(giorni).not.toBeVisible();
+  expect(nota).toBeVisible();
+  premi("Mostra persone e mezzi");
+  expect(campo).toBeVisible();
+  expect(campo).toHaveValue("Rossi");
+  expect(giorni).not.toBeVisible();
+  premi("Nascondi entrambi i pannelli");
+  premi("Mostra entrambi i pannelli");
+  expect(data).toBeVisible();
+  expect(data).toHaveAttribute("aria-current","date");
+  expect(nota).toHaveValue("Posa serramenti");
+  expect(mocks.change).not.toHaveBeenCalled();
+  mocks.rpc.mockReset();
 });

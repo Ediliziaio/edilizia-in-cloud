@@ -2,13 +2,13 @@
  * Manodopera e servizi + Manutenzione: le schede, gli indirizzi di sempre e gli errori in italiano (10/10/2026).
  *
  * - `?tab=` sceglie la scheda. `manutenzione`, l'indirizzo di prima (ricerca delle impostazioni, ⌘K, vecchia pagina
- *   `listino-manutenzione`), apre i tipi di impianto, che erano la prima scheda di Manutenzione.
+ *   `listino-manutenzione`), e quelli delle tre schede di prima aprono la griglia della manutenzione (19/12/2026).
  * - Gli avvisi non mostrano più `err.message` com'è: «Failed to fetch», «JSON object requested…».
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parametroDaScheda, schedaDaParametro, SCHEDE_MANUTENZIONE } from "@/pages/azienda/settings/SettingsTariffe/schede";
+import { parametroDaScheda, schedaDaParametro } from "@/pages/azienda/settings/SettingsTariffe/schede";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
 
 const leggi = (percorso: string) => readFileSync(join(process.cwd(), percorso), "utf8");
@@ -22,18 +22,12 @@ describe("schedaDaParametro: quale scheda apre ?tab=", () => {
     expect(schedaDaParametro("qualcosa")).toBe("manodopera");
   });
 
-  it("le tre parti di Manutenzione hanno il loro nome", () => {
-    expect(schedaDaParametro("impianti")).toBe("impianti");
-    expect(schedaDaParametro("interventi")).toBe("interventi");
-    expect(schedaDaParametro("prezzi")).toBe("prezzi");
-  });
-
-  it("l'indirizzo di prima, ?tab=manutenzione, apre i tipi di impianto", () => {
-    expect(schedaDaParametro("manutenzione")).toBe("impianti");
+  it("la manutenzione è una scheda sola: ci portano anche gli indirizzi delle tre schede di prima", () => {
+    for (const tab of ["manutenzione", "impianti", "interventi", "prezzi"]) expect(schedaDaParametro(tab)).toBe("manutenzione");
   });
 
   it("il parametro di una scheda si rilegge come la stessa scheda; la manodopera non ne ha", () => {
-    for (const scheda of SCHEDE_MANUTENZIONE) expect(schedaDaParametro(parametroDaScheda(scheda))).toBe(scheda);
+    expect(schedaDaParametro(parametroDaScheda("manutenzione"))).toBe("manutenzione");
     expect(parametroDaScheda("manodopera")).toBeNull();
   });
 });

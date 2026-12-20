@@ -18,6 +18,7 @@ export interface PianoMezzo {
   order_id: string;
   mezzo_id: string;
   fase_ids: string[];
+  sottofase_id?: string | null;
   responsabile_hr_id?: string | null;
   dal: string;
   al: string | null;
@@ -90,7 +91,8 @@ export function statoPianoMezzo(
         ? "Terminato"
         : "Nel periodo previsto";
 }
-export function pianoPerFase(p: Pick<PianoMezzo, "fase_ids">, faseId?: string) {
+export function pianoPerFase(p: Pick<PianoMezzo, "fase_ids" | "sottofase_id">, faseId?: string, sottofaseId?: string) {
+  if (sottofaseId && p.sottofase_id && p.sottofase_id !== sottofaseId) return false;
   return !faseId || p.fase_ids.length === 0 || p.fase_ids.includes(faseId);
 }
 
@@ -114,6 +116,7 @@ export interface RigaMezzoCantiere {
   piano: PianoMezzo | null;
   presenza: PresenzaMezzo | null;
   stato: StatoMezzoCantiere;
+  presenzaAmbigua?: boolean;
 }
 
 /** Prenotazione ancora valida: non annullata e non finita prima di oggi. */
@@ -121,22 +124,39 @@ export function pianoAttivo(p: Pick<PianoMezzo, "annullato" | "al" | "rientrato_
   return !p.annullato && !p.rientrato_il && (!p.al || p.al >= oggi);
 }
 
+// Il giorno di smontaggio è già escluso dalle presenze effettive.
+export function montaggioPresente(dal: string, al: string | null, oggi: string) {
+  return dal <= oggi && (!al || al > oggi);
+}
+
 export function righeMezziCantiere(piani: PianoMezzo[], presenti: PresenzaMezzo[], oggi: string): RigaMezzoCantiere[] {
   const righe: RigaMezzoCantiere[] = [];
   const associate = new Set<string>();
   const iniziate = piani.filter(p => !p.annullato && !p.rientrato_il && p.dal <= oggi);
-  for (const presenza of presenti) {
-    const candidati = iniziate.filter(p => p.mezzo_id === presenza.mezzo_id && !associate.has(p.id));
-    const compatibili = candidati.filter(p => p.dal <= presenza.dal && (!p.al || p.al >= presenza.dal));
-    const piano = (presenza.piano_id
-      ? candidati.find(p => p.id === presenza.piano_id)
-      : compatibili.length === 1 ? compatibili[0] : null) ?? null;
+  // Prima riserviamo i legami espliciti. Un abbinamento per data deve
+  // essere univoco sia per la presenza sia per la prenotazione.
+  const esplicite = new Set(presenti.map(r => r.piano_id).filter(Boolean));
+  const conteggi = new Map<string, number>();
+  const ambigue = new Set<string>();
+  const opzioni = presenti.map(r => {
+    const scelte = iniziate.filter(p => p.mezzo_id === r.mezzo_id && (r.piano_id
+      ? p.id === r.piano_id : !esplicite.has(p.id) && p.dal <= r.dal && (!p.al || p.al >= r.dal)));
+    for (const p of scelte) {
+      const n = (conteggi.get(p.id) ?? 0) + 1;
+      conteggi.set(p.id, n);
+      if (scelte.length > 1 || n > 1) ambigue.add(p.id);
+    }
+    return scelte;
+  });
+  for (const [indice, presenza] of presenti.entries()) {
+    const candidati = opzioni[indice];
+    const piano = candidati.length === 1 && !ambigue.has(candidati[0].id) ? candidati[0] : null;
     if (piano) associate.add(piano.id);
     righe.push({ chiave: piano?.id ?? `presenza-${presenza.allocazione_id ?? presenza.mezzo_id}`,
       mezzo_id: presenza.mezzo_id, piano, presenza, stato: "sul_cantiere" });
   }
   for (const piano of piani.filter(p => !associate.has(p.id) && pianoAttivo(p, oggi)).sort((a, b) => a.dal.localeCompare(b.dal))) {
-    righe.push({ chiave: piano.id, mezzo_id: piano.mezzo_id, piano, presenza: null, stato: piano.dal > oggi ? "prenotato" : "atteso" });
+    righe.push({ chiave: piano.id, mezzo_id: piano.mezzo_id, piano, presenza: null, presenzaAmbigua: ambigue.has(piano.id), stato: piano.dal > oggi ? "prenotato" : "atteso" });
   }
   const ordine: Record<StatoMezzoCantiere, number> = { sul_cantiere: 0, atteso: 1, prenotato: 2 };
   return righe.sort((a, b) => ordine[a.stato] - ordine[b.stato]);
@@ -148,6 +168,7 @@ export function finestraFasi(
   fasi: Array<{ id: string; start_date: string | null; end_date: string | null }>,
 ): { dal: string; al: string } | null {
   const scelte = fasi.filter((f) => faseIds.includes(f.id));
+  if (scelte.length !== new Set(faseIds).size || scelte.some(f => !f.start_date || !f.end_date || f.end_date < f.start_date)) return null;
   const inizi = scelte.map((f) => f.start_date).filter((x): x is string => !!x).sort();
   const fini = scelte.map((f) => f.end_date).filter((x): x is string => !!x).sort();
   return inizi.length && fini.length ? { dal: inizi[0], al: fini.at(-1)! } : null;
@@ -165,4 +186,26 @@ export function pianoDaAllineare(
   if (!p.fase_ids.length) return null;
   const f = finestraFasi(p.fase_ids, fasi);
   return f && (f.dal !== p.dal || f.al !== p.al) ? f : null;
+}
+
+// Estremi inclusi. A parità di data le entrate precedono le uscite.
+// Non sommare prenotazioni che non si sovrappongono tra loro.
+export function piccoPrenotazioni(
+  piani: readonly Pick<PianoMezzo, "dal" | "al" | "quantita">[], dal: string, al: string | null,
+) {
+  const eventi: { data: string; delta: number }[] = [];
+  for (const p of piani) {
+    if ((p.al && p.al < dal) || (al && p.dal > al)) continue;
+    const q = Math.round(Number(p.quantita) * 100);
+    if (!Number.isSafeInteger(q) || q <= 0 || (p.al && p.al < p.dal)) return null;
+    eventi.push({ data: p.dal < dal ? dal : p.dal, delta: q });
+    if (p.al) eventi.push({ data: p.al, delta: -q });
+  }
+  eventi.sort((a,b) => a.data.localeCompare(b.data) || b.delta - a.delta);
+  let corrente = 0, massimo = 0, giorno = dal;
+  for (const e of eventi) {
+    corrente += e.delta;
+    if (corrente > massimo) { massimo = corrente; giorno = e.data; }
+  }
+  return { giorno, quantita: massimo / 100 };
 }

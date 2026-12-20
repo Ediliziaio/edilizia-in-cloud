@@ -25,6 +25,7 @@ import { flussiAnnoOrarioFv, type BilancioOrarioFv } from "../_shared/fvSimulazi
 
 interface Payload {
   progetto_id: string;
+  versione_attesa?: string;
   scenario_finanziamento?: "cash" | "prestito" | "leasing" | "cessione";
   prestito_durata_anni?: number;
   prestito_taeg?: number;
@@ -80,6 +81,10 @@ Deno.serve(async (req: Request) => {
     // catch in fondo) se la company dell'utente è nulla o ≠ prog.company_id.
     // Eccezioni gestite dall'helper: super_admin e multi_company_access.
     await requireCompanyAccess(supabaseAdmin, userId, prog.company_id, corsHeaders);
+
+    if (p.versione_attesa && p.versione_attesa !== prog.updated_at) {
+      return errorResponse("Il preventivo è cambiato altrove. Ricarica la bozza prima del calcolo.", 409, corsHeaders);
+    }
 
     // Regole di scontistica attive della company, per il clamp server-side
     // dello sconto commerciale. Caricate QUI (non nella Promise.all iniziale)
@@ -503,7 +508,7 @@ Deno.serve(async (req: Request) => {
     if (errSalva) throw errSalva;
 
     // Denormalizza su progetto
-    const { error: errProgetto } = await supabaseAdmin
+    const { data: salvato, error: errProgetto } = await supabaseAdmin
       .from("fv_progetti")
       .update({
         produzione_annua_kwh: produzione_anno_1,
@@ -529,12 +534,17 @@ Deno.serve(async (req: Request) => {
         co2_evitata_25_anni_kg: co2_evitata,
         ultima_modifica_by: userId,
       })
-      .eq("id", p.progetto_id);
+      .eq("id", p.progetto_id)
+      .eq("company_id", prog.company_id)
+      .eq("updated_at", prog.updated_at)
+      .select("id,updated_at")
+      .maybeSingle();
     // Prima l'errore si perdeva: il wizard mostrava il prezzo nuovo e il PDF, che legge
     // il progetto, usciva con quello vecchio.
     if (errProgetto) throw errProgetto;
 
-    return jsonResponse(risultato, 200, corsHeaders);
+    if (!salvato) return errorResponse("Il preventivo è cambiato durante il calcolo. Ricarica la bozza.", 409, corsHeaders);
+    return jsonResponse({ ...risultato, versione_progetto: { id: salvato.id, updated_at: salvato.updated_at } }, 200, corsHeaders);
   } catch (err) {
     if (err instanceof Response) return err;
     // L'errore di Supabase è un oggetto semplice {message, code…}, non un Error:

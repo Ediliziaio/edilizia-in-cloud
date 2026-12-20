@@ -50,6 +50,10 @@ function fakeClient(
     },
     // Il saldo della Prima Nota è un aggregato; le altre RPC restituiscono righe a pagine.
     rpc: vi.fn((name: string, args: Record<string, string>) => {
+      if (name === "previsionale_letture_uniche") {
+        return Promise.resolve({ data: tables["blocco_" + args.p_fonte] ?? null,
+          error: failures.includes(args.p_fonte) ? { message: "Read failed", code: "42501" } : null });
+      }
       if (name !== "get_prima_nota_saldo")
         filters.push({
           table: name,
@@ -69,6 +73,49 @@ function fakeClient(
   return { client: client as unknown as Client, filters };
 }
 describe("forecast sources", () => {
+  it("riusa mutui e blocchi completi senza rileggere le stesse pagine", async () => {
+    const mutuo = { id: "m", is_active: false };
+    const { client, filters } = fakeClient({
+      blocco_items: [], blocco_installments: [], blocco_incassiRate: [],
+      rate_fornitori: [{ id: "r", stato: "aperta", importo: 5 }],
+      blocco_residui: Array.from({ length: 1041 }, (_, i) => ({ id: i === 1040 ? "r" : String(i), residuo: 5 })),
+      cg_loans: [mutuo],
+    });
+    const data = await loadForecastDataset("company", "2026-12-15", client);
+    expect(data.loans).toEqual([mutuo]);
+    expect(data.issues).not.toContain("Residui fornitori da verificare");
+    for (const p_fonte of ["items", "installments", "incassiRate", "residui"]) {
+      expect(client.rpc).toHaveBeenCalledWith("previsionale_letture_uniche", { p_company_id: "company", p_fonte });
+    }
+    expect(filters.some(f => ["order_items", "previsionale_rate_commesse", "cruscotto_rate_incassi", "scadenzario_rate_fornitori"].includes(f.table))).toBe(false);
+  });
+  it("segnala il permesso negato senza riprovare la stessa fonte", async () => {
+    const { client, filters } = fakeClient({}, ["items"]);
+    const data = await loadForecastDataset("company", "2026-12-15", client);
+    expect(data.issues).toContain("Pagamenti fornitori");
+    expect(filters.some(f => f.table === "order_items")).toBe(false);
+  });
+
+  it("verifica i residui senza attendere il saldo e pubblica il registro solo alla fine", async () => {
+    const { client, filters } = fakeClient({ rate_fornitori: [{ id: "r", stato: "aperta", importo: 5 }] });
+    const originale = client.rpc.bind(client);
+    let sblocca!: () => void;
+    const attesa = new Promise<void>((resolve) => { sblocca = resolve; });
+    const lento = { ...client, rpc: (nome: string, args: Record<string, string>) =>
+      nome === "get_prima_nota_saldo" ? attesa.then(() => ({ data: { saldo: 1, entry_count: 1 }, error: null as null }))
+        : originale(nome, args) } as Client;
+    const finito = vi.fn();
+    const risultato = loadForecastDataset("company", "2026-12-15", lento).then(finito);
+    try {
+      await vi.waitFor(() => expect(filters.some(f => f.table === "scadenzario_rate_fornitori")).toBe(true));
+      expect(finito).not.toHaveBeenCalled();
+    } finally {
+      sblocca();
+      await risultato;
+    }
+    expect(finito).toHaveBeenCalledWith(expect.objectContaining({ opening: expect.objectContaining({ cents: 100 }) }));
+  });
+
   it("legge la garanzia anche di una fattura contabilizzata da anni, senza ripeterla nel residuo", async () => {
     const { client, filters } = fakeClient({
       company_costs: [

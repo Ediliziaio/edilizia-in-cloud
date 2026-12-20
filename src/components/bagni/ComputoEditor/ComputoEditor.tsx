@@ -18,7 +18,7 @@ import { identitaVoceProgressiva, riepilogoProgressivo } from "@/lib/preventivi/
  * in effect/render; gli id draft (nuove voci/capitoli) nascono solo da handler.
  */
 import { useMemo, useState, useCallback, useRef, useLayoutEffect, type ReactNode } from "react";
-import { Calculator, Search, Undo2, Eye, EyeOff } from "lucide-react";
+import { Calculator, Search, Undo2, Eye, EyeOff, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
@@ -33,6 +33,8 @@ import ComputoCapitoliBagni from "./ComputoCapitoliBagni";
 import { pickedToComputoVoce, type PickedVoce } from "./types";
 import { useComputoReview } from './ComputoReviewContext';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { KitNelComputo } from "@/components/listino/KitNelComputo";
+import type { AmbitoKit } from "@/lib/listino/ambitoKit";
 
 interface Props {
   value: BgnComputoVoce[];
@@ -41,6 +43,8 @@ interface Props {
   companyId: string;
   /** Azioni extra da mostrare nella stessa riga del Prezzario (Silvio AI/Importa voci dallo step). */
   azioniExtra?: ReactNode;
+  /** Il preventivatore, per proporre i suoi kit (Listino → Kit e pacchetti, «Si usa in»). Assente: niente pulsante «Kit». */
+  kitDove?: AmbitoKit;
 }
 
 /** Capitolo derivato (raggruppamento per nome, ordine preservato). */
@@ -52,7 +56,7 @@ interface CapitoloGroup {
 const DEFAULT_CAPITOLO = "Generale";
 
 export default function ComputoEditor({
-  value, onChange, progettoId, companyId, azioniExtra,
+  value, onChange, progettoId, companyId, azioniExtra, kitDove,
 }: Props) {
   const t = useT();
   const { richiestaDato, richiediDato, datoPuntato } = useCompletamentoProgressivo();
@@ -62,6 +66,7 @@ export default function ComputoEditor({
   const puoVedereImpresa = impresaPermission && !review;
   const [showMargine, setShowMargine] = useState(false);
   const [globalPickerOpen, setGlobalPickerOpen] = useState(false);
+  const [kitOpen, setKitOpen] = useState(false);
   const [targetPrezzo, setTargetPrezzo] = useState<string|null>(null);
   // Capitoli creati ma ancora senza voci (solo nomi, ordine d'inserimento).
   const [emptyCapitoli, setEmptyCapitoli] = useState<string[]>([]);
@@ -238,6 +243,11 @@ export default function ComputoEditor({
           azioni={
             <>
               {azioniExtra}
+              {kitDove && (
+                <Button size="sm" variant="outline" className="bg-white" onClick={() => setKitOpen(true)}>
+                  <Package className="mr-1 h-3.5 w-3.5 text-orange-500" />{t("Kit")}
+                </Button>
+              )}
               <Button size="sm" variant="outline" className="bg-white" onClick={() => {setTargetPrezzo(null);setGlobalPickerOpen(true);}}>
                 <Search className="mr-1 h-3.5 w-3.5" />{t("Cerca nei listini")}
               </Button>
@@ -277,6 +287,26 @@ export default function ComputoEditor({
       vociPresenti={value.map((v) => v.descrizione)}
         capitoliComputo={capitoli.map((c) => c.nome)}
       />
+      {kitDove && (
+        <KitNelComputo
+          open={kitOpen}
+          onOpenChange={setKitOpen}
+          dove={kitDove}
+          onAggiungi={(voci, kit) => {
+            // Un capitolo col nome del kit; lo sconto del kit va su ogni riga. «mc» qui non c'è: diventa «cad».
+            const sconto = Math.min(Math.max(Number(kit.sconto_bundle_pct) || 0, 0), 100);
+            const nuove = voci.map((v, n) => ({
+              ...pickedToComputoVoce(
+                { ...v, unita_misura: (v.unita_misura === "mc" ? "cad" : v.unita_misura) as PickedVoce["unita_misura"] } as PickedVoce,
+                { progetto_id: progettoId, company_id: companyId, capitolo_nome: kit.nome, ordine: value.length + n },
+              ),
+              sconto_pct: sconto,
+            }));
+            onChangeConStorico([...value, ...nuove].map((v, i) => ({ ...v, ordine: i })));
+            toast.success(t("Kit «{nome}»: {n} voci aggiunte al computo", { nome: kit.nome, n: nuove.length }));
+          }}
+        />
+      )}
     </div></ProgressionePreventivoProvider>
   );
 }

@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import SilvioCervello from "@/components/landing/SilvioCervello";
@@ -92,7 +93,7 @@ function useGsapSection() {
     let cleanup: (() => void) | undefined;
 
     async function run() {
-      if (!ref.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (!ref.current || sitoStatico()) return;
       const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
         import("gsap"),
         import("gsap/ScrollTrigger"),
@@ -192,18 +193,13 @@ export default function AISystemShowcaseSection() {
           </p>
         </div>
 
-        <div className="mt-6 lg:hidden">
-          <SilvioCervello groups={agentGroups} />
-        </div>
-
-        <p className="mx-auto mt-5 max-w-3xl text-center text-sm leading-7 text-gray-600 sm:text-base lg:hidden">
-          Silvio coordina 19 persone AI specialistiche: crea bozze di fatture, manda solleciti,
-          genera rapportini, ricorda ai collaboratori cosa fare e segnala dove intervenire.
-        </p>
-
-        <div className="mt-8 grid gap-5 md:mt-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-          <div className="hidden lg:block">
+        <div className="mt-6 grid gap-8 md:gap-12 lg:mt-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-5">
+          <div className="min-w-0">
             <SilvioCervello groups={agentGroups} />
+            <p className="mx-auto mt-5 max-w-3xl text-center text-sm leading-7 text-gray-600 sm:text-base lg:hidden">
+              Silvio coordina 19 persone AI specialistiche: crea bozze di fatture, manda solleciti,
+              genera rapportini, ricorda ai collaboratori cosa fare e segnala dove intervenire.
+            </p>
           </div>
 
           <div className="min-w-0 space-y-3 md:space-y-4" data-ai-reveal>

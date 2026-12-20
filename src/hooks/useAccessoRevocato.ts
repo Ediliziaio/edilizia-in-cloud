@@ -40,6 +40,7 @@ export function useAccessoRevocato(): void {
     window.addEventListener("online", alRitornoDellaRete);
 
     return () => {
+      controllo.aggiornaToken(null);
       ferma();
       window.removeEventListener("online", alRitornoDellaRete);
       data.subscription.unsubscribe();

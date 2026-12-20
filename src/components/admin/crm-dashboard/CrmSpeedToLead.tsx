@@ -27,11 +27,16 @@ function durata(secondi: number) {
   return `${decimale.format(secondi / 86400)} g`;
 }
 
-export function CrmSpeedToLead({ companyId, days }: { companyId: string; days: number }) {
+/** Oltre, outreach_risultati_coorte non finisce in tempo e risponde 500 (provato a 90 e 365 giorni). */
+const GIORNI_MASSIMI = 30;
+
+export function CrmSpeedToLead({ companyId, days: richiesti }: { companyId: string; days: number }) {
+  const days = Math.min(richiesti, GIORNI_MASSIMI);
   const [pagina, setPagina] = useState(0);
   const q = useQuery({
     queryKey: ["crm-dash", "speed-to-lead", companyId, days],
     staleTime: 60_000,
+    retry: false,
     queryFn: () => outreachRpc<Risultati>("outreach_risultati_coorte", { p_company: companyId, p_days: days }),
   });
   const m = q.data;
@@ -50,7 +55,7 @@ export function CrmSpeedToLead({ companyId, days }: { companyId: string; days: n
       <CardContent className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           <Timer className="h-4 w-4" aria-hidden="true" /> Tempo al primo contatto riuscito
-          <span className="ml-auto text-xs font-normal text-muted-foreground">Lead degli ultimi {days} giorni</span>
+          <span className="ml-auto text-xs font-normal text-muted-foreground">Lead degli ultimi {days} giorni{richiesti > days && " (il massimo)"}</span>
         </div>
         {q.isPending ? <p role="status" className="text-sm text-muted-foreground">Caricamento dei risultati…</p>
           : q.isError ? (

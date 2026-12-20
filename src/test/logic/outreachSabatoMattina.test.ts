@@ -94,7 +94,8 @@ describe("il motore usa la giornata di oggi", () => {
 
   it("la scheda del brand mostra e modifica il sabato", () => {
     const scheda = readFileSync(join(__dirname, "../../../src/components/admin/outreach/OutreachBrands.tsx"), "utf8");
+    const regole = readFileSync(join(__dirname, "../../../src/components/admin/outreach/brandOutreach.ts"), "utf8");
     expect(scheda).toContain("sabato fino alle");
-    expect(scheda).toContain('(sabato fino alle ${sab})');
+    expect(regole).toContain(', sab ${f.startHour}-${sab}');
   });
 });

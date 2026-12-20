@@ -15,6 +15,8 @@ export interface PdfDocumentLike {
 }
 export interface PdfReadPage {
   page: number; text: string; method: "native" | "ocr" | "blank" | "unreadable"; warning?: string;
+  /** Poco testo e molto disegno: il testo c'è, ma la pagina va guardata sull'originale. */
+  daGuardare?: true;
   /** Pezzi di testo con la posizione (solo pagine native): servono a chi legge le colonne, come il computo PriMus. */
   positioned?: PdfPositionedItem[];
 }
@@ -56,6 +58,43 @@ export function hasLargePdfImage(operators: { fnArray: number[]; argsArray?: unk
   }
   return false;
 }
+
+export interface PdfPathOps { disegna: number; muovi: number; linea: number; curva: number; curva2: number; curva3: number; rettangolo: number }
+
+const caratteriUtili = (testo: string) => testo.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+
+/**
+ * Tavola in disegno vettoriale (CAD) con poco testo leggibile. Contano linee oblique e curve:
+ * griglie, bordi e sfondi delle tabelle sono solo tratti dritti e non bastano.
+ * Soglie tarate il 18/12/2026: sul PSC di prova da 52 pagine segna solo la tavola; su 268 pagine vere con testo
+ * ne segna 4, tutte disegni.
+ */
+export function paginaConDisegno(operators: { fnArray: number[]; argsArray?: unknown[][] }, ops: PdfPathOps, testo: string): boolean {
+  const caratteri = caratteriUtili(testo);
+  if (caratteri >= 800) return false;
+  let tratti = 0, nonDritti = 0;
+  for (let i = 0; i < operators.fnArray.length; i++) {
+    if (operators.fnArray[i] !== ops.disegna) continue;
+    const [passi, punti] = (operators.argsArray?.[i] ?? []) as [unknown, unknown];
+    if (!Array.isArray(passi) || !Array.isArray(punti)) continue;
+    tratti += passi.length;
+    let k = 0, x = 0, y = 0;
+    for (const passo of passi) {
+      if (passo === ops.muovi) { x = punti[k]; y = punti[k + 1]; k += 2; }
+      else if (passo === ops.linea) {
+        if (Math.abs(punti[k] - x) > 0.5 && Math.abs(punti[k + 1] - y) > 0.5) nonDritti++;
+        x = punti[k]; y = punti[k + 1]; k += 2;
+      } else if (passo === ops.curva) { nonDritti++; x = punti[k + 4]; y = punti[k + 5]; k += 6; }
+      else if (passo === ops.curva2 || passo === ops.curva3) { nonDritti++; x = punti[k + 2]; y = punti[k + 3]; k += 4; }
+      else if (passo === ops.rettangolo) k += 4;
+    }
+  }
+  // Con il solo cartiglio basta un disegno semplice; con più testo serve un disegno fitto.
+  return caratteri < 200 ? tratti >= 60 && nonDritti >= 20 : tratti >= 600 && nonDritti >= 100;
+}
+
+/** Una scansione da cui l'OCR ricava solo un'intestazione: il resto della pagina non è testo. */
+const OCR_SOLO_INTESTAZIONE = 150;
 
 export function pdfTextByLines(items: PdfTextItem[]): string {
   const lines: Array<{ y: number | null; cells: Array<{ x: number; text: string }> }> = [];
@@ -106,6 +145,8 @@ export async function readPdfPages(pdf: PdfDocumentLike, options: {
   transformOp?: number;
   saveOp?: number;
   restoreOp?: number;
+  /** Se presente, le pagine con poco testo e molto disegno escono con `daGuardare`. */
+  pathOps?: PdfPathOps;
   maxOcrPages?: number;
   maxPages?: number;
   pagineOcr?: number[];
@@ -134,14 +175,16 @@ export async function readPdfPages(pdf: PdfDocumentLike, options: {
       // A short header on top of a scanned table must not bypass OCR.
       const operators = page.getOperatorList ? await page.getOperatorList() : null;
       const image = operators ? hasLargePdfImage(operators, options, page.getViewport?.({ scale: 1 })) : false;
-      if (text && !image && !corrotto) pages.push({ page: number, text, method: "native", positioned: options.keepPositions ? pdfPositionedItems(content.items) : undefined });
+      if (text && !image && !corrotto) pages.push({ page: number, text, method: "native", positioned: options.keepPositions ? pdfPositionedItems(content.items) : undefined,
+        ...(options.pathOps && operators && paginaConDisegno(operators, options.pathOps, text) ? { daGuardare: true as const } : {}) });
       else if (!text && operators?.fnArray.length === 0) pages.push({ page: number, text: "", method: "blank" });
       else if (options.ocrPage && (!options.pagineOcr || prioritarie.has(number)) && ocrCalls < (options.maxOcrPages ?? 8)) {
         ocrCalls++;
         const result = await options.ocrPage(number);
         if (!result.text.trim() || result.finishReason !== "stop") {
           pages.push({ page: number, text: result.text.trim(), method: "unreadable", warning: "OCR vuoto, interrotto o completezza non confermata." });
-        } else pages.push({ page: number, text: result.text.trim(), method: "ocr" });
+        } else pages.push({ page: number, text: result.text.trim(), method: "ocr",
+          ...(options.pathOps && caratteriUtili(result.text) < OCR_SOLO_INTESTAZIONE ? { daGuardare: true as const } : {}) });
       } else pages.push({ page: number, text: corrotto ? "" : text, method: "unreadable", warning: "Pagina da leggere con OCR." });
     } catch (error) {
       // Carta mancante, abbonamento sospeso o scaduto, credito finito (11/11/2026): non è

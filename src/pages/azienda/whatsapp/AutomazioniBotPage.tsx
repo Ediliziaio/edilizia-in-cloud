@@ -144,6 +144,7 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
   const toggle = useToggleBotRoutine(companyId);
   const elimina = useEliminaBotRoutine(companyId);
 
+  const [routineFilter,setRoutineFilter]=useState("");
   const [editing, setEditing] = useState<Partial<BotRoutine> | null>(null);
 
   const nomePersona = useMemo(() => {
@@ -192,7 +193,7 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
 
   return (
     <div className="space-y-6 p-4 md:p-0">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
         <p className="text-sm text-muted-foreground max-w-2xl">
           {t("Le automazioni sono le cose che il bot fa da solo, senza che glielo chieda: il riepilogo del mattino, le cose del giorno a ogni operaio, gli avvisi e i promemoria degli appuntamenti.")}
         </p>
@@ -201,6 +202,14 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
         </Button>
       </div>
 
+      {canale==="openwa" && lista.length>0 && <div className="flex items-center gap-2">
+        <select className="rounded-lg border bg-background p-2 text-sm" aria-label="Filtra automazioni" value={routineFilter} onChange={e=>setRoutineFilter(e.target.value)}>
+          <option value="">Tutte ({lista.length})</option>
+          <option value="on">Attive ({lista.filter(r=>r.attiva).length})</option>
+          <option value="off">Disattivate ({lista.filter(r=>!r.attiva).length})</option>
+        </select>
+        {routineFilter && !lista.some(r=>r.attiva===(routineFilter==="on")) && <span className="text-sm text-muted-foreground">Nessuna automazione con questo stato.</span>}
+      </div>}
       {lista.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
@@ -209,12 +218,12 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
         </Card>
       ) : (
         <div className="space-y-3">
-          {lista.map((r) => {
+          {lista.filter(r=>canale!=="openwa" || !routineFilter || r.attiva===(routineFilter==="on")).map((r) => {
             const Icon = TIPO_ICON[r.tipo];
             return (
               <Card key={r.id}>
                 <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                     <div className="flex items-start gap-3 min-w-0">
                       <div className="rounded-lg bg-primary/10 p-2 text-primary shrink-0">
                         <Icon className="h-4 w-4" />

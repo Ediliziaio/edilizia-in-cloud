@@ -1,3 +1,5 @@
+import {StudioUtente} from "@/components/preventivi/BozzaStudio";
+import {Building2} from "lucide-react";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileSpreadsheet, FileText, Loader2, ShoppingBag } from "lucide-react";
@@ -15,6 +17,7 @@ import {
 import { ModuliVenditaPanel } from "./ModuliVenditaPanel";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
+const IdentitaStudio = lazy(() => import("@/components/preventivi/IdentitaStudio"));
 const ComputoModelloPanel = lazy(() => import("@/components/computo/ComputoModelloPanel"));
 const VariationTemplatesPanel = lazy(() => import("./VariationTemplatesPanel").then(m => ({ default: m.VariationTemplatesPanel })));
 
@@ -52,6 +55,7 @@ export function SchedeModelliPreventivi({ companyId, puoModificare, unificato, c
   children?: ReactNode;
 }) {
   const t = useT();
+  const { user }=useAuth();
   const { scheda, cambiaScheda, modulo } = useSchedeModelliPreventivi(unificato);
   if (caricamentoLibreria && scheda === "documenti") {
     return <div role="status" aria-label={t("Caricamento dei modelli")} className="flex items-center justify-center py-12">
@@ -59,8 +63,10 @@ export function SchedeModelliPreventivi({ companyId, puoModificare, unificato, c
     </div>;
   }
   return (
+    <StudioUtente.Provider value={user?.id??""} key={companyId+":"+(user?.id??"")}>
     <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-4">
-      <TabsList className={`h-auto max-w-full flex-wrap bg-slate-100 max-sm:grid max-sm:w-full max-sm:gap-1 max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-xs max-sm:[&_svg]:hidden ${unificato ? "max-sm:grid-cols-3" : "max-sm:grid-cols-2"}`}>
+      <TabsList aria-label={t("Studio preventivi")} className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl border bg-slate-100/80 p-1.5 lg:flex lg:justify-start [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:rounded-lg [&>button]:text-xs [&>button]:font-semibold sm:[&>button]:text-sm [&_svg]:shrink-0">
+        <TabsTrigger value="identita" className="gap-1.5"><Building2 size={16}/>{t("Identità aziendale")}</TabsTrigger>
         {!unificato && <TabsTrigger value="documenti" className="gap-1.5">
           <FileText className="h-3.5 w-3.5" />{t("Libreria modelli")}
         </TabsTrigger>}
@@ -73,6 +79,7 @@ export function SchedeModelliPreventivi({ companyId, puoModificare, unificato, c
         <TabsTrigger value="varianti" className="gap-1.5">{t("Varianti e lavori extra")}</TabsTrigger>
       </TabsList>
 
+      <TabsContent value="identita"><Suspense fallback={<CaricamentoModelli/>}><IdentitaStudio edit={puoModificare}/></Suspense></TabsContent>
       <TabsContent value="computo">
         <Suspense fallback={<CaricamentoModelli />}><ComputoModelloPanel key={companyId} canEdit={puoModificare} /></Suspense>
       </TabsContent>
@@ -83,7 +90,7 @@ export function SchedeModelliPreventivi({ companyId, puoModificare, unificato, c
         <ModuliVenditaPanel initialModulo={modulo} />
       </TabsContent>
       {children}
-    </Tabs>
+    </Tabs></StudioUtente.Provider>
   );
 }
 

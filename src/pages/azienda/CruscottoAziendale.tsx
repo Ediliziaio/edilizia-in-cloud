@@ -27,7 +27,7 @@ import { CommesseGeneraliCruscotto } from "@/components/cruscotto/generali/Comme
 import { DashboardSelectorBar } from "@/components/dashboard/DashboardSelectorBar";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
 import { AlertCircle, Download, LayoutDashboard, RefreshCw } from "lucide-react";
-import { RiquadroNumero, type TonoNumero } from "@/components/dashboard/RiquadroNumero";
+import { RiquadroNumero } from "@/components/dashboard/RiquadroNumero";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -57,6 +57,8 @@ import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { Traduttore } from "@/lib/campo/lingua/traduttore";
+import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
+import { tonoControPrima } from "@/lib/cruscottoMetrics";
 
 
 // I colori del grafico: due linee e la barra della cassa (verde sopra lo zero,
@@ -77,15 +79,41 @@ function periodoInParole(f: { datePreset: string; dateFrom: Date; dateTo: Date }
   return `${g(f.dateFrom)} – ${g(f.dateTo)}`;
 }
 
-/** Variazione % contro il periodo precedente (null se prima era zero). */
+/** Variazione % contro il periodo precedente (null se prima era zero): la formula comune. */
 function variazioneSu(ora: number, prima: number, t: Traduttore) {
-  const a = safeNumber(ora);
-  const b = safeNumber(prima);
-  return { pct: b === 0 ? null : ((a - b) / Math.abs(b)) * 100, nota: t("Rispetto al periodo precedente") };
+  return { pct: variazionePercentuale(safeNumber(ora), safeNumber(prima)), nota: t("Rispetto al periodo precedente") };
 }
 
 function eur(value: number) {
   return formatCurrencyCompact(safeNumber(value));
+}
+
+/**
+ * Il conto per sede, solo per chi ne ha più d'una. La torta accanto ripeteva in percentuale
+ * la colonna «Inc. Ricavi».
+ * È un componente a sé (18/12/2026, tappa 8) perché la sua lettura parta solo quando la scheda
+ * «Commesse e margini» è aperta: prima la pagina chiamava la funzione delle sedi a ogni
+ * apertura, anche restando su «Incassi e cassa», dove non si vede.
+ */
+function ContoPerSede() {
+  const tr = useT();
+  const { sediSelezionate, periodo } = useSedeFilter();
+  const { data: sediData } = useSediAnalytics({ da: periodo.da, a: periodo.a });
+  const sediVisibili = (sediData?.sedi ?? []).filter(
+    (s) => sediSelezionate.length === 0 || sediSelezionate.includes(s.sede_id)
+  );
+  if (!((sediData?.sedi?.length ?? 0) > 1 && sediVisibili.length > 0)) return null;
+  return (
+    <SectionErrorBoundary sectionName={tr("Analytics per Sede")}>
+      <div className="space-y-3 rounded-lg border bg-card p-3 max-sm:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-eic-navy">{tr("P&L per Sede")}</h2>
+          <SedeFilterBar />
+        </div>
+        <SedeIncidenzaTable />
+      </div>
+    </SectionErrorBoundary>
+  );
 }
 
 export default function CruscottoAziendale() {
@@ -117,7 +145,7 @@ export default function CruscottoAziendale() {
   const effectiveCompanyId = useEffectiveCompanyId();
   const { data: billingKPI } = useDashboardBillingKPI(effectiveCompanyId, isNative);
 
-  const { data: executiveTrend = [] } = useQuery({
+  const { data: executiveTrend = [], isError: trendInErrore } = useQuery({
     queryKey: ["cruscotto-executive-trend-12m", effectiveCompanyId],
     queryFn: async () => {
       if (!effectiveCompanyId) return [];
@@ -175,6 +203,14 @@ export default function CruscottoAziendale() {
     if (!d) return null;
     return scadutoPerEtaDaIncassi(incassiScaduti(d.movements, d.today), d.today);
   }, [previsionale.data]);
+  // 18/12/2026: se il Previsionale non si legge lo scaduto NON è zero. Prima, senza dati,
+  // qui passava `totale: 0`: «Scaduto da incassare 0 €» in verde, e lo scaduto per età
+  // spariva. Ora in cima si ripiega sulle sole rate delle commesse (un numero vero, ma
+  // parziale): il riquadro scrive cosa non è stato letto, sotto c'è un avviso, e lo scaduto
+  // per età scrive «dato non disponibile».
+  const previsionaleNonLetto = previsionale.isError && !previsionale.data;
+  // Il venduto e l'incassato del periodo: se la loro lettura fallisce non sono «0 €».
+  const finanzaNonLetta = !!cruscotto.financeError;
 
   const trendIsEmpty = useMemo(
     () =>
@@ -219,8 +255,10 @@ export default function CruscottoAziendale() {
       label: tr("Venduto periodo (IVA escl.)"),
       etichetta: tr("Venduto"),
       value: eur(finance.revenueThisMonth),
-      hint: tr("prima {importo} · IVA escl.", { importo: eur(finance.revenuePrevMonth) }),
-      tone: (finance.revenueThisMonth >= finance.revenuePrevMonth ? "buono" : "attenzione") as TonoNumero,
+      // «Venduto» qui è il valore delle commesse create nel periodo (contratto più varianti
+      // approvate), non il fatturato emesso né l'incassato accanto.
+      hint: tr("Commesse create nel periodo · prima {importo} · IVA escl.", { importo: eur(finance.revenuePrevMonth) }),
+      tone: tonoControPrima(finance.revenueThisMonth, finance.revenuePrevMonth),
       tendenza: ultimiSei.map((m) => m.venduto),
       variazione: variazioneSu(finance.revenueThisMonth, finance.revenuePrevMonth, tr),
       drilldown: "revenue" as DrilldownType,
@@ -233,18 +271,12 @@ export default function CruscottoAziendale() {
       etichetta: tr("Incassato"),
       value: eur(finance.collectedInPeriod ?? 0),
       hint: tr("prima {importo} · IVA incl.", { importo: eur(finance.collectedPrevPeriod ?? 0) }),
-      tone: ((finance.collectedInPeriod ?? 0) >= (finance.collectedPrevPeriod ?? 0) ? "buono" : "attenzione") as TonoNumero,
+      tone: tonoControPrima(finance.collectedInPeriod ?? 0, finance.collectedPrevPeriod ?? 0),
       tendenza: ultimiSei.map((m) => m.incassato),
       variazione: variazioneSu(finance.collectedInPeriod ?? 0, finance.collectedPrevPeriod ?? 0, tr),
       drilldown: null as DrilldownType,
     },
   ], [finance, ultimiSei]);
-
-  const { sediSelezionate, periodo } = useSedeFilter();
-  const { data: sediData } = useSediAnalytics({ da: periodo.da, a: periodo.a });
-  const sediVisibili = (sediData?.sedi ?? []).filter(
-    (s) => sediSelezionate.length === 0 || sediSelezionate.includes(s.sede_id)
-  );
 
   // ── Sezioni visibili in base ai permessi ──────────────────────────
   // Admin vede tutto, staff vede solo le sezioni per cui ha i permessi
@@ -295,14 +327,31 @@ export default function CruscottoAziendale() {
         dati={cruscotto}
         tendenzaIncassato={ultimiSei.map((m) => m.incassato)}
         scaduto={{
-          totale: scadutoTesoreria?.totale ?? 0,
-          quanti: scadutoTesoreria?.rate ?? 0,
+          // Previsionale non letto: il ripiego sono le sole rate delle commesse (stessa regola,
+          // universo più stretto), e il riquadro lo scrive con «non letti: …».
+          totale: previsionaleNonLetto ? cruscotto.operations.overdueAmount : scadutoTesoreria?.totale ?? 0,
+          quanti: previsionaleNonLetto ? cruscotto.operations.overduePayments : scadutoTesoreria?.rate ?? 0,
           caricando: previsionale.isLoading,
-          fontiMancanti: previsionale.data?.issues ?? [],
+          fontiMancanti: previsionaleNonLetto ? [tr("scadenze e fatture del Previsionale")] : previsionale.data?.issues ?? [],
           // il Previsionale ha il suo permesso: senza, il numero resta ma non porta da nessuna parte
           url: perms.isAdmin || perms.canViewForecast ? "/azienda/previsionale" : undefined,
         }}
       />
+
+      {previsionaleNonLetto && (
+        <Alert role="status" className="border-amber-300 bg-amber-50 text-amber-900">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span>{tr("Lo scaduto completo non è disponibile: il Previsionale non risponde. «Scaduto da incassare» qui sopra conta solo le rate delle commesse, senza le altre scadenze e le fatture.")}</span>
+              <Button type="button" variant="outline" size="sm" className="gap-1.5 self-start bg-background sm:self-auto" onClick={() => { void previsionale.refetch(); }}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                {tr("Riprova")}
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Error banner */}
       {error && (
@@ -345,11 +394,11 @@ export default function CruscottoAziendale() {
                   key={item.label}
                   etichetta={item.etichetta}
                   periodo={periodoInParole(filters, tr)}
-                  valore={isLoading ? "…" : item.value}
-                  tono={isLoading ? "neutro" : item.tone}
-                  contesto={item.hint}
+                  valore={isLoading ? "…" : finanzaNonLetta ? tr("n.d.") : item.value}
+                  tono={isLoading || finanzaNonLetta ? "neutro" : item.tone}
+                  contesto={finanzaNonLetta ? tr("Dato non disponibile") : item.hint}
                   tendenza={item.tendenza}
-                  variazione={isLoading ? undefined : item.variazione}
+                  variazione={isLoading || finanzaNonLetta ? undefined : item.variazione}
                   etichettaTendenza={tr("{etichetta} degli ultimi sei mesi", { etichetta: item.etichetta })}
                   onClick={item.drilldown ? () => setDrilldown(item.drilldown) : undefined}
                 />
@@ -384,7 +433,12 @@ export default function CruscottoAziendale() {
                 )}
 
                 <div className="mt-3 h-[230px]">
-                  {trendIsEmpty ? (
+                  {trendInErrore ? (
+                    <div role="alert" className="flex h-full flex-col items-center justify-center gap-1 text-center">
+                      <p className="text-sm font-medium text-muted-foreground">{tr("Dato non disponibile")}</p>
+                      <p className="text-xs text-muted-foreground/80">{tr("L'andamento degli ultimi 12 mesi non è stato letto: non vuol dire che sia a zero.")}</p>
+                    </div>
+                  ) : trendIsEmpty ? (
                     <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
                       <p className="text-sm font-medium text-muted-foreground">{tr("Ancora nessun movimento negli ultimi 12 mesi")}</p>
                       <p className="text-xs text-muted-foreground/80">{tr("Registra il primo incasso o crea una commessa per vedere l'andamento.")}</p>
@@ -444,10 +498,11 @@ export default function CruscottoAziendale() {
           <SectionErrorBoundary sectionName={tr("I numeri che comandano")}>
             {indicatoriVisibili && <IndicatoriGuida />}
           </SectionErrorBoundary>
-          {companyTargets?.monthly_revenue_target && !isMobile && (
+          {/* senza il venduto del mese (lettura fallita o in corso) niente barra: non è «0%» */}
+          {companyTargets?.monthly_revenue_target && !isMobile && cashFlowForecast && (
             <SectionErrorBoundary sectionName={tr("Target Mensile")}>
               <TargetProgressBar
-                current={cashFlowForecast?.monthRevenue ?? 0}
+                current={cashFlowForecast.monthRevenue}
                 target={companyTargets.monthly_revenue_target}
                 label={tr("Target venduto · mese corrente")}
               />
@@ -475,7 +530,12 @@ export default function CruscottoAziendale() {
                 <SectionErrorBoundary sectionName={tr("Incassi e cassa")}>
                   <div className="space-y-3">
                     <CashFlowForecast cashFlowForecast={cashFlowForecast} isLoading={isLoading} />
-                    <ScadutoPerEtaWidget scaduto={scadutoTesoreria ?? { fasce: [], totale: 0, rate: 0, ritardoMedio: null }} isLoading={previsionale.isLoading} />
+                    <ScadutoPerEtaWidget
+                      scaduto={scadutoTesoreria ?? { fasce: [], totale: 0, rate: 0, ritardoMedio: null }}
+                      isLoading={previsionale.isLoading}
+                      nonDisponibile={previsionaleNonLetto}
+                      onRiprova={() => { void previsionale.refetch(); }}
+                    />
                   </div>
                 </SectionErrorBoundary>
               )}
@@ -498,19 +558,7 @@ export default function CruscottoAziendale() {
                   <SectionErrorBoundary sectionName={tr("Punto di Pareggio")}>
                     {indicatoriVisibili && <PuntoDiPareggio />}
                   </SectionErrorBoundary>
-                  {/* Il conto per sede, solo per chi ne ha più d'una. La torta
-                      accanto ripeteva in percentuale la colonna «Inc. Ricavi». */}
-                  {(sediData?.sedi?.length ?? 0) > 1 && sediVisibili.length > 0 && (
-                    <SectionErrorBoundary sectionName={tr("Analytics per Sede")}>
-                      <div className="space-y-3 rounded-lg border bg-card p-3 max-sm:hidden">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h2 className="text-lg font-semibold text-eic-navy">{tr("P&L per Sede")}</h2>
-                          <SedeFilterBar />
-                        </div>
-                        <SedeIncidenzaTable />
-                      </div>
-                    </SectionErrorBoundary>
-                  )}
+                  <ContoPerSede />
                 </>
               )}
             </TabsContent>

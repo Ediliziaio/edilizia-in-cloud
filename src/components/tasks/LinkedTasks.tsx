@@ -193,11 +193,13 @@ export function LinkedTasks({
         if (oppRes.error) throw oppRes.error;
 
         // Find the contact_id from the opportunity
-        const { data: opp } = await supabase
+        const { data: opp, error: erroreScheda } = await supabase
           .from("marketing_opportunities")
           .select("contact_id")
           .eq("id", opportunityId)
+          .eq("company_id", companyId)
           .maybeSingle();
+        if (erroreScheda) throw erroreScheda;
 
         let contactTasks: any[] = [];
         if (opp?.contact_id) {
@@ -409,7 +411,7 @@ export function LinkedTasks({
           // il passaggio di consegne.
           const isBlocked = task.status === "in_attesa";
           const isOverdue =
-            task.due_date && !isCompleted && isPast(parseISO(task.due_date));
+            task.due_date && !isCompleted && isPast(parseISO(task.callback_at || task.due_date));
 
           return (
             <div
@@ -503,6 +505,7 @@ export function LinkedTasks({
                       {isOverdue && <AlertTriangle className="h-3 w-3" />}
                       <CalendarDays className="h-3 w-3" />
                       {format(parseISO(task.due_date), "dd/MM")}
+                      {task.callback_at && " · " + new Date(task.callback_at).toLocaleTimeString("it-IT", {timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})}
                     </span>
                   )}
                 </div>

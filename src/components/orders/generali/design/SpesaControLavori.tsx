@@ -51,7 +51,7 @@ export function SpesaControLavori({ speso, budget, avanzamento, fasi, budgetParz
           percento={spesoPct}
           tono={spesoPct > 100 ? "bg-red-400" : "bg-orange-400"}
           nota={resta >= 0
-            ? `${t("restano {importo}", { importo: euro(resta) })}${budgetParziale ? t(" · stime da completare") : ""}`
+            ? `${t("Budget residuo {importo}", { importo: euro(resta) })}${budgetParziale ? t(" · stime da completare") : ""}`
             : budgetInBozza ? t("oltre la bozza di {importo}", { importo: euro(-resta) }) : t("oltre il budget di {importo}", { importo: euro(-resta) })}
         />
         {avanzamento !== null && (

@@ -50,11 +50,7 @@ const SopralluoghiList = lazy(() => import("@/pages/azienda/sopralluoghi/Soprall
 const RapportiniCommesse = lazy(() => import("@/pages/azienda/RapportiniCommesse"));
 // Chi va dove domani: persone, squadre e mezzi trascinati sugli interventi (26/11/2026).
 const ProgrammazioneGiornata = lazy(() => import("@/components/programmazione/ProgrammazioneGiornata"));
-const OrderCommissionsOverview = lazy(() =>
-  import("@/components/orders/OrderCommissionsOverview").then((module) => ({
-    default: module.OrderCommissionsOverview,
-  }))
-);
+const OrderCommissionsOverview = lazy(() => import("@/components/orders/OrderCommissionsOverview"));
 import { OrdersFilterSidebar, INITIAL_FILTER_STATE, countActiveFilters, type OrdersFilterState } from "@/components/orders/OrdersFilterSidebar";
 const PurchaseOrdersList = lazy(() => import("@/pages/azienda/PurchaseOrdersList"));
 const SupplierRfqsList = lazy(() => import("@/pages/azienda/SupplierRfqsList"));
@@ -67,7 +63,7 @@ import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
 import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
-const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart").then(module => ({default: module.OrdersMonthlyChart})));
+const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart"));
 
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -1519,8 +1515,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     enabled: !!effectiveCompany?.id && leggiFissi,
     staleTime: 5 * 60_000,
     meta: { silent: true },
-    queryFn: async () => {
-      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear });
+    queryFn: async ({ signal }) => {
+      const { data, error } = await cgRpc<BEPResult>("cg_get_bep_safe", { p_anno: currentYear }, signal);
       if (error) throw error;
       return data as BEPResult;
     },
@@ -1528,7 +1524,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const fissiSulFatturato = leggiFissi && pareggio && pareggio.ricavi_consuntivi > 0 && pareggio.costi_fissi > 0
     ? (pareggio.costi_fissi / pareggio.ricavi_consuntivi) * 100 : null;
   const costiDaPagare = useOrdersPayables(effectiveCompany?.id, riepilogoPeriodo?.ids ?? [],
-    riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewCosts && !!riepilogoPeriodo && !hasStatsError);
+    riepilogoVisibile && riquadriRiepilogo.includes("costi") && orderPerms.canViewOrderPayables === true && !!riepilogoPeriodo && !hasStatsError);
   // I numeri delle generali li dà il server, già filtrati per permesso: si chiedono solo se un riquadro li usa.
   const { data: numeriGenerali, isPending: numeriGeneraliPending } = useCruscottoGenerali(elencoInizializzato && usaGenerali(riquadriRiepilogo));
   const nettoIncassato = riepilogoPeriodo?.vat.collected;
@@ -1971,8 +1967,10 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                   {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da incassare")}</span><strong className="font-semibold tabular-nums text-white">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
                     {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-semibold tabular-nums text-white">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    {orderPerms.canViewOrderPayables && <>
                     <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-blue-100"><span>{t("Da pagare")}</span><strong className="font-semibold tabular-nums text-white">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-200 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
+                    </>}
                   </>}
                 </OrdersSummaryCard>;
               })}

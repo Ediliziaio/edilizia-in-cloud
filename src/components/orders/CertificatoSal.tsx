@@ -86,6 +86,8 @@ export function CertificatoSal({ salId, orderId, companyId, numero, cumulativo, 
       toast.success(t("Certificato salvato"));
       setBozza(null);
       void queryClient.invalidateQueries({ queryKey: ["sal-records", orderId, companyId] });
+      void queryClient.invalidateQueries({queryKey:["sal-presenza",orderId]});
+      void queryClient.invalidateQueries({queryKey:["order-supplier-payments","quadro",orderId]});
       void queryClient.invalidateQueries({ queryKey: ["order-sal-for-invoice", orderId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : t("Certificato non salvato")),

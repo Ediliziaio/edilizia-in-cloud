@@ -76,15 +76,16 @@ export function EditorSendEmailDialog({ companyId, state, open, onOpenChange, sa
   // Oggetto e messaggio di serie dell'azienda (Impostazioni → Fatturazione → Email al
   // cliente): chi spedisce se li trova già scritti e può cambiarli prima di inviare.
   const { data: testiAzienda } = useQuery({
-    queryKey: ["anagrafica-email-testi", companyId],
-    enabled: open && !!companyId,
+    // L'azienda del documento: senza filtro, chi vede più aziende poteva ricevere
+    // ragione sociale e testi email di un'altra.
+    queryKey: ["anagrafica-email-testi", state.company_id],
+    enabled: open && !!state.company_id,
     staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("anagrafica_azienda")
         .select("ragione_sociale, email_oggetto_default, email_messaggio_default")
-        .eq("company_id", companyId!)
-        .limit(1)
+        .eq("company_id", state.company_id!)
         .maybeSingle();
       if (error) throw error;
       return data as { ragione_sociale: string | null; email_oggetto_default: string | null; email_messaggio_default: string | null } | null;

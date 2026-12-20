@@ -1,3 +1,4 @@
+import { sitoStatico } from "./mobile";
 import MestiereEsploso from "@/components/landing/MestiereEsploso";
 import LavagnaFlussoSection from "@/components/landing/LavagnaFlussoSection";
 import { FLUSSO_MESTIERE } from "@/components/landing/flussiEic";
@@ -192,7 +193,7 @@ function FaqAccordion({ item }: { item: FaqItem }) {
 function useCountUp(end: number, duration: number, trigger: boolean): number {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    if (!trigger) return;
+    if (!trigger || sitoStatico()) return;
     let frame = 0;
     const totalFrames = Math.round(duration / 16);
     const increment = end / totalFrames;
@@ -208,7 +209,7 @@ function useCountUp(end: number, duration: number, trigger: boolean): number {
     }, 16);
     return () => clearInterval(timer);
   }, [trigger, end, duration]);
-  return count;
+  return sitoStatico() ? end : count;
 }
 
 function parseStatValue(value: string): { prefix: string; num: number; suffix: string } {

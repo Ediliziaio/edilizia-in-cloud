@@ -1,5 +1,7 @@
 import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
 import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/authorization/crmAdapter";
+import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
+import { regole, trova } from "@/lib/custom-fields/anagrafica";
 import { companyWaInvoke, useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useState, useMemo, useEffect, useLayoutEffect, useRef, forwardRef } from "react";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
@@ -147,12 +149,14 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const routePrefix = useMarketingRoutePrefix();
-  const { effectiveCompany, user } = useAuth();
+  const { effectiveCompany, user, role, viewAsUserId } = useAuth();
   const permissions = usePermissions();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
   const contactAccess = useCrmContactsAccess();
-  const canEditContacts = contactAccess.modify;
+  const puoLeggere = !!user?.id && !permissions.isLoading && !permissions.loadError && (permissions.isAdmin || permissions.canViewMarketingContacts);
+  const canEditContacts = puoLeggere && !permissions.solaLettura && contactAccess.modify;
+  const scope = JSON.stringify([companyId, user?.id, role, viewAsUserId, permissions.isAdmin, permissions.onlyAssigned, puoLeggere, canEditContacts, contactAccess.key]);
 
   const compatta = useSchedaCompatta();
   // Telefono e tablet: il pannello Note si apriva da solo a ogni scheda e
@@ -251,7 +255,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
   // ── Fetch contact ──
   const { data: contact, isLoading, isError, refetch } = useQuery({
-    queryKey: ["marketing_contact", id, companyId, contactAccess.key],
+    queryKey: ["marketing_contact", id, scope],
     queryFn: async () => {
       if (!companyId) throw new Error("Azienda non selezionata");
       const intent = contactAccess.sourceIntent === "modify" ? "modify" : "read";
@@ -266,7 +270,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       return data;
       });
     },
-    enabled: !!id && !!companyId,
+    enabled: puoLeggere && !!id && !!companyId,
     staleTime: 2 * 60 * 1000,
     gcTime: 8 * 60 * 1000,
   });
@@ -300,11 +304,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const callCenterUsers = allStaff;
 
   // ── Fetch custom fields (solo tipo "contact") ──
-  const { data: customFields = [] } = useContactCustomFields();
+  const definizioni = useContactCustomFields(puoLeggere, scope);
+  const customFields = useMemo(() => definizioni.data ?? [], [definizioni.data]);
 
   // ── Fetch custom field values ──
-  const { data: fieldValues = [] } = useQuery({
-    queryKey: ["marketing_contact_field_values", id],
+  const letturaCampi = useQuery({
+    queryKey: ["marketing_contact_field_values", id, scope],
     queryFn: async () => {
       if (!id) return [];
       const { data, error } = await supabase
@@ -314,10 +319,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       if (error) throw error;
       return data;
     },
-    enabled: !!id,
+    enabled: puoLeggere && !!id && contact?.company_id === companyId,
     staleTime: 2 * 60 * 1000,
     gcTime: 8 * 60 * 1000,
   });
+  const fieldValues = useMemo(() => letturaCampi.data ?? [], [letturaCampi.data]);
 
   // Campi del contatto risolti per le variabili dei template WhatsApp
   // (chiavi allineate al catalogo templateVariableFields + cf:<id> personalizzati).
@@ -337,11 +343,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       indirizzo: get("address"),
       cap: get("postal_code"),
     };
+    const attivi = new Set(customFields.map(c => c.id));
     for (const fv of fieldValues as Array<{ field_id?: string; value?: string | null }>) {
-      if (fv?.field_id) fields[`cf:${fv.field_id}`] = fv.value ?? "";
+      if (fv?.field_id && attivi.has(fv.field_id)) fields[`cf:${fv.field_id}`] = fv.value ?? "";
     }
     return fields;
-  }, [contact, fieldValues]);
+  }, [contact, fieldValues, customFields]);
 
   // ── Fetch activities ──
   const { data: activities = [] } = useQuery({
@@ -685,12 +692,13 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       const patch = { [field]: value, ...(extra ?? {}) };
       const command = contactMutationName(patch);
       await crmCommand(supabase as never, command, { _company: companyId, ...(command === "authorization_crm_modify" ? { _resource: "contacts" } : {}), _id: id, _patch: patch }, async () => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("marketing_contacts")
         .update({ [field]: value, ...(extra ?? {}), updated_at: new Date().toISOString() })
         .eq("id", id!)
-        .eq("company_id", companyId!);
+        .eq("company_id", companyId!).select("id").single();
       if (error) throw error;
+      if (!data) throw new Error("Il server non ha confermato il salvataggio.");
         return {};
       });
       // Activity logging for field updates (except assigned_to which has a DB trigger)
@@ -716,10 +724,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const updateCustomField = useMutation({
     mutationFn: async ({ fieldId, value }: { fieldId: string; value: string }) => {
       if (!contactAccess.nativeModify) throw new Error("Non hai i permessi per modificare i campi del contatto");
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("marketing_contact_field_values")
-        .upsert({ contact_id: id!, field_id: fieldId, value }, { onConflict: "contact_id,field_id" });
+        .upsert({ contact_id: id!, field_id: fieldId, value }, { onConflict: "contact_id,field_id" }).select("field_id").single();
       if (error) throw error;
+      if (!data) throw new Error("Il server non ha confermato il salvataggio.");
     },
     onSuccess: () => {
       void refreshCrmContacts(queryClient, companyId, id);
@@ -774,7 +783,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     setMessageChannel(!contact.phone && contact.email ? "email" : null);
   }
 
-  if (isLoading) {
+  if (isLoading || permissions.isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -811,10 +820,30 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const fullName = `${contact.first_name} ${contact.last_name || ""}`.trim();
   const initials = `${contact.first_name?.[0] || ""}${contact.last_name?.[0] || ""}`.toUpperCase();
 
-  const getFieldValue = (fieldId: string) => {
-    return fieldValues.find((fv: any) => fv.field_id === fieldId)?.value || "";
-  };
+  const valoriPerId = new Map(fieldValues.map(fv => [fv.field_id, fv.value]));
+  const getFieldValue = (fieldId: string) => valoriPerId.get(fieldId) ?? "";
 
+  const baseCampi: Record<string, unknown> = {
+    "Nome": contact.first_name,
+    "Cognome": contact.last_name,
+    "Email": contact.email,
+    "Telefono": contact.phone,
+    "Data di nascita": contact.date_of_birth,
+    "Fonte": contact.source,
+    "Tipo contatto": contact.contact_type ?? "lead",
+    "Azienda": contact.company_name,
+    "Partita IVA": contact.vat_number,
+    "Codice fiscale": contact.fiscal_code,
+    "Indirizzo": contact.address,
+    "Città": contact.city,
+    "Provincia": contact.province,
+    "Regione": contact.region,
+    "CAP": contact.postal_code,
+    "Paese": contact.country,
+    "Sito web": contact.website
+  };
+  const corrisponde = (nome: string) => trova(fieldSearch, tr(nome), baseCampi[nome]);
+  const visibili = new Set(customFields.filter(c => trova(fieldSearch, c.name, regole(c).gruppo, getFieldValue(c.id))));
   // Group activities by date for date separators
   const groupedActivities: { label: string; items: any[] }[] = [];
   activities.forEach((act: any) => {
@@ -1319,11 +1348,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </TabsContent>
 
               <TabsContent value="all_fields" className="mt-2 space-y-2">
-                {/* Search fields — mobile no: i campi stanno in una schermata. */}
-                <div className="relative max-lg:hidden">
+                <div className="relative">
                   <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
                   <Input
-                    placeholder={tr("Cerca campi e cartelle")}
+                    placeholder={tr("Cerca campi o valori")}
                     value={fieldSearch}
                     onChange={(e) => setFieldSearch(e.target.value)}
                     className="h-7 text-[11px] pl-7 pr-7"
@@ -1332,41 +1360,41 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </div>
 
                 {/* Collapsible: Contatto */}
-                <Collapsible defaultOpen>
+                <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!['Nome', 'Cognome', 'Email', 'Telefono', 'Data di nascita', 'Fonte', 'Tipo contatto'].some(corrisponde)}>
                   <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                     <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                     {tr("Contatto")}
                   </CollapsibleTrigger>
                   <CollapsibleContent className="px-1 space-y-0">
-                    <InlineField label={tr("Nome")} value={contact.first_name} onSave={(v) => updateField.mutate({ field: "first_name", value: v })} disabled={!canEditContacts} />
-                    <InlineField label={tr("Cognome")} value={contact.last_name || ""} onSave={(v) => updateField.mutate({ field: "last_name", value: v })} disabled={!canEditContacts} />
-                    <InlineField label="Email" value={contact.email || ""} onSave={(v) => updateField.mutate({ field: "email", value: v })} type="email" disabled={!canEditContacts} />
-                    <InlineField label={tr("Telefono")} value={contact.phone || ""} onSave={(v) => updateField.mutate({ field: "phone", value: v })} type="tel" disabled={!canEditContacts} />
-                    <InlineField label={tr("Data di nascita")} value={contact.date_of_birth || ""} onSave={(v) => updateField.mutate({ field: "date_of_birth", value: v || null })} type="date" disabled={!canEditContacts} />
-                    <InlineField label={tr("Fonte")} value={contact.source || ""} onSave={(v) => updateField.mutate({ field: "source", value: v })} disabled={!canEditContacts} />
-                    <InlineField
+                    {corrisponde("Nome") && <InlineField label={tr("Nome")} value={contact.first_name} onSave={(v) => updateField.mutate({ field: "first_name", value: v })} disabled={!canEditContacts} />}
+                    {corrisponde("Cognome") && <InlineField label={tr("Cognome")} value={contact.last_name || ""} onSave={(v) => updateField.mutate({ field: "last_name", value: v })} disabled={!canEditContacts} />}
+                    {corrisponde("Email") && <InlineField label="Email" value={contact.email || ""} onSave={(v) => updateField.mutate({ field: "email", value: v })} type="email" disabled={!canEditContacts} />}
+                    {corrisponde("Telefono") && <InlineField label={tr("Telefono")} value={contact.phone || ""} onSave={(v) => updateField.mutate({ field: "phone", value: v })} type="tel" disabled={!canEditContacts} />}
+                    {corrisponde("Data di nascita") && <InlineField label={tr("Data di nascita")} value={contact.date_of_birth || ""} onSave={(v) => updateField.mutate({ field: "date_of_birth", value: v || null })} type="date" disabled={!canEditContacts} />}
+                    {corrisponde("Fonte") && <InlineField label={tr("Fonte")} value={contact.source || ""} onSave={(v) => updateField.mutate({ field: "source", value: v })} disabled={!canEditContacts} />}
+                    {corrisponde("Tipo contatto") && <InlineField
                       label={tr("Tipo contatto")}
                       value={contact.contact_type || "lead"}
                       onSave={(v) => updateField.mutate({ field: "contact_type", value: v })}
                       type="select"
                       options={["lead", "cliente", "partner", "fornitore", "altro"]}
                       disabled={!canEditContacts}
-                    />
+                    />}
                   </CollapsibleContent>
-                </Collapsible>
+                </GruppoAnagrafica>
 
                 {/* Collapsible: General Info */}
-                <Collapsible defaultOpen>
+                <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!['Azienda', 'Partita IVA', 'Codice fiscale', 'Indirizzo', 'Città', 'Provincia', 'Regione', 'CAP', 'Paese', 'Sito web'].some(corrisponde)}>
                   <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                     <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                     {tr("Informazioni generali")}
                   </CollapsibleTrigger>
                   <CollapsibleContent className="px-1 space-y-0">
-                    <InlineField label={tr("Azienda")} value={contact.company_name || ""} onSave={(v) => updateField.mutate({ field: "company_name", value: v })} disabled={!canEditContacts} />
+                    {corrisponde("Azienda") && <InlineField label={tr("Azienda")} value={contact.company_name || ""} onSave={(v) => updateField.mutate({ field: "company_name", value: v })} disabled={!canEditContacts} />}
                     {/* Codice fiscale e partita IVA (30/10/2026): c'erano nel database ma non nella scheda; i preventivi li prendono da qui. */}
-                    <InlineField label={tr("Partita IVA")} value={contact.vat_number || ""} onSave={(v) => updateField.mutate({ field: "vat_number", value: v.replace(/\s+/g, "").toUpperCase().replace(/^IT/, "") || null })} disabled={!canEditContacts} />
-                    <InlineField label={tr("Codice fiscale")} value={contact.fiscal_code || ""} onSave={(v) => updateField.mutate({ field: "fiscal_code", value: v.replace(/\s+/g, "").toUpperCase() || null })} disabled={!canEditContacts} />
-                    <InlineField label={tr("Indirizzo")} value={contact.address || ""} onSave={(v) => updateField.mutate({ field: "address", value: v })} disabled={!canEditContacts}
+                    {corrisponde("Partita IVA") && <InlineField label={tr("Partita IVA")} value={contact.vat_number || ""} onSave={(v) => updateField.mutate({ field: "vat_number", value: v.replace(/\s+/g, "").toUpperCase().replace(/^IT/, "") || null })} disabled={!canEditContacts} />}
+                    {corrisponde("Codice fiscale") && <InlineField label={tr("Codice fiscale")} value={contact.fiscal_code || ""} onSave={(v) => updateField.mutate({ field: "fiscal_code", value: v.replace(/\s+/g, "").toUpperCase() || null })} disabled={!canEditContacts} />}
+                    {corrisponde("Indirizzo") && <InlineField label={tr("Indirizzo")} value={contact.address || ""} onSave={(v) => updateField.mutate({ field: "address", value: v })} disabled={!canEditContacts}
                       indirizzo
                       onSelectIndirizzo={(a) => {
                         const extra: Record<string, string | null> = {};
@@ -1379,8 +1407,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                         }
                         updateField.mutate({ field: "address", value: a.via || null, extra });
                       }}
-                    />
-                    <InlineField label={tr("Città")} value={contact.city || ""} onSave={(v) => updateField.mutate({ field: "city", value: v })} disabled={!canEditContacts}
+                    />}
+                    {corrisponde("Città") && <InlineField label={tr("Città")} value={contact.city || ""} onSave={(v) => updateField.mutate({ field: "city", value: v })} disabled={!canEditContacts}
                       comuneMode="comune"
                       onSelectComune={(c) => {
                         updateField.mutate({ field: "city", value: c.comune });
@@ -1388,10 +1416,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                         updateField.mutate({ field: "region", value: c.regione });
                         if (!contact.postal_code) updateField.mutate({ field: "postal_code", value: c.cap });
                       }}
-                    />
-                    <InlineField label={tr("Provincia")} value={contact.province || ""} onSave={(v) => updateField.mutate({ field: "province", value: v })} disabled={!canEditContacts} />
-                    <InlineField label={tr("Regione")} value={(contact as any).region || ""} onSave={(v) => updateField.mutate({ field: "region", value: v })} disabled={!canEditContacts} />
-                    <InlineField label="CAP" value={contact.postal_code || ""} onSave={(v) => updateField.mutate({ field: "postal_code", value: v })} disabled={!canEditContacts}
+                    />}
+                    {corrisponde("Provincia") && <InlineField label={tr("Provincia")} value={contact.province || ""} onSave={(v) => updateField.mutate({ field: "province", value: v })} disabled={!canEditContacts} />}
+                    {corrisponde("Regione") && <InlineField label={tr("Regione")} value={(contact as any).region || ""} onSave={(v) => updateField.mutate({ field: "region", value: v })} disabled={!canEditContacts} />}
+                    {corrisponde("CAP") && <InlineField label="CAP" value={contact.postal_code || ""} onSave={(v) => updateField.mutate({ field: "postal_code", value: v })} disabled={!canEditContacts}
                       comuneMode="cap"
                       onSelectComune={(c) => {
                         updateField.mutate({ field: "postal_code", value: c.cap });
@@ -1399,38 +1427,41 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                         updateField.mutate({ field: "province", value: c.provinciaSigla });
                         updateField.mutate({ field: "region", value: c.regione });
                       }}
-                    />
-                    <InlineField label={tr("Paese")} value={contact.country || ""} onSave={(v) => updateField.mutate({ field: "country", value: v })} disabled={!canEditContacts} />
-                    <InlineField label={tr("Sito web")} value={contact.website || ""} onSave={(v) => updateField.mutate({ field: "website", value: v })} disabled={!canEditContacts} />
+                    />}
+                    {corrisponde("Paese") && <InlineField label={tr("Paese")} value={contact.country || ""} onSave={(v) => updateField.mutate({ field: "country", value: v })} disabled={!canEditContacts} />}
+                    {corrisponde("Sito web") && <InlineField label={tr("Sito web")} value={contact.website || ""} onSave={(v) => updateField.mutate({ field: "website", value: v })} disabled={!canEditContacts} />}
                   </CollapsibleContent>
-                </Collapsible>
+                </GruppoAnagrafica>
 
                 {/* Collapsible: Custom Fields */}
-                {customFields.length > 0 && (
-                  <Collapsible defaultOpen>
+                {(definizioni.isError || letturaCampi.isError) ? <div role="alert">{tr("Campi personalizzati non disponibili")} <Button size="sm" variant="outline" onClick={() => { if (definizioni.isError) void definizioni.refetch(); if (letturaCampi.isError) void letturaCampi.refetch(); }}>{tr("Riprova")}</Button></div>
+                  : definizioni.isLoading || letturaCampi.isLoading ? <p role="status">{tr("Caricamento campi…")}</p>
+                  : customFields.length > 0 && (
+                  <GruppoAnagrafica defaultOpen ricerca={!!fieldSearch.trim()} hidden={!visibili.size}>
                     <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
                       <ChevronDown className="h-3 w-3 transition-transform group-data-[state=closed]:-rotate-90" />
                       {tr("Campi personalizzati")}
                     </CollapsibleTrigger>
                     <CollapsibleContent className="px-1 space-y-0">
                       {customFields
-                        .filter((cf: any) => !fieldSearch || cf.name.toLowerCase().includes(fieldSearch.toLowerCase()))
-                        .map((cf: any) => (
-                          <CustomFieldValueEditor
-                            key={`${companyId}:${id}:${cf.id}`}
+                        .map(cf => (
+                          <div key={cf.id} hidden={!visibili.has(cf)}><CustomFieldValueEditor
+                            key={scope + id + cf.id}
                             fieldId={cf.id}
-                            label={cf.name}
+                            label={[regole(cf).gruppo, cf.name].filter(Boolean).join(" · ")} required={cf.is_required} helpText={cf.help_text}
                             value={getFieldValue(cf.id)}
                             onSave={(v) => updateCustomField.mutateAsync({ fieldId: cf.id, value: v })}
                             type={cf.field_type}
                             options={cf.options}
                             disabled={!canEditContacts}
-                          />
+                          /></div>
                         ))}
                     </CollapsibleContent>
-                  </Collapsible>
+                  </GruppoAnagrafica>
                 )}
 
+                {!!fieldSearch.trim() && !visibili.size && !Object.keys(baseCampi).some(corrisponde) && definizioni.isSuccess && letturaCampi.isSuccess && <p role="status">{tr("Nessun campo trovato")}</p>}
+                <div hidden={!!fieldSearch.trim()}>
                 {/* Collapsible: Lead Score */}
                 <Collapsible defaultOpen>
                   <CollapsibleTrigger className="flex items-center gap-1 text-xs font-semibold w-full group py-1 hover:bg-muted/50 rounded px-1">
@@ -1576,6 +1607,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                   <p>{tr("Creato il: {valore}", { valore: format(new Date(contact.created_at), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() }) })}</p>
                   {contact.source && <p>{tr("Fonte: {source}", { source: String(etichettaFonte(contact.source) ?? "") })}</p>}
                 </div>
+              </div>
               </TabsContent>
 
               <TabsContent value="dnd" className="mt-2">
@@ -1586,7 +1618,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </TabsContent>
 
               <TabsContent value="actions" className="mt-2">
-                <ContactActionsTab contact={contact} companyId={companyId!} />
+                <ContactActionsTab campi={customFields} pronti={definizioni.isSuccess && letturaCampi.isSuccess} valori={Object.fromEntries(customFields.map(c => [c.id, getFieldValue(c.id)]))} contact={contact} companyId={companyId!} />
               </TabsContent>
             </Tabs>
           </div>

@@ -349,3 +349,15 @@ describe("rendiconto", () => {
     expect(d.incassato).toBeNull();
   });
 });
+
+it("avvisa a 30 giorni sul capitale effettivo e distingue la polizza scaduta", () => {
+  const f = fonte({ id: "p", tipo: "prestito", impegno: 900000, tassoPct: 10, dataInizio: "2027-01-01",
+    scadenza: "2027-10-30", assicurato: true, scadenzaPolizza: "2027-09-10" });
+  const avvisi = (oggi: string, movimenti: Movimento[] = []) =>
+    calcolaInvestitori({ fonti: [f], movimenti, numeri: numeri(), oggi }).avvisi.join(" ");
+  const pagamenti = [mov("p", "versamento", "2027-01-02", 50000)];
+  expect(avvisi("2027-09-29", pagamenti)).not.toContain("Capitale residuo");
+  expect(avvisi("2027-09-30", pagamenti)).toContain("Capitale residuo");
+  expect(avvisi("2027-09-30")).not.toContain("Capitale residuo");
+  expect(avvisi("2027-09-30")).toContain("polizza scaduta");
+});

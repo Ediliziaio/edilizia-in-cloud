@@ -15,17 +15,18 @@ export interface ListinoCliente {
   note: string | null;
 }
 
-export function useListinoCliente(contactId: string | null | undefined) {
+export function useListinoCliente(contactId: string | null | undefined, companyId?: string) {
   const query = useQuery({
-    queryKey: ["listino-cliente", contactId],
+    queryKey: companyId ? ["listino-cliente", contactId, companyId] : ["listino-cliente", contactId],
     queryFn: async (): Promise<ListinoCliente | null> => {
       // `as any`: tabella nuova (migration 20280202000000), fuori dai tipi
       // generati — convenzione di progetto.
-      const { data, error } = await (supabase as any)
+      const richiesta = (supabase as any)
         .from("listini_cliente")
         .select("id, sconto_globale_pct, attivo, note")
-        .eq("contact_id", contactId)
-        .maybeSingle();
+        .eq("contact_id", contactId);
+      if (companyId) richiesta.eq("company_id", companyId);
+      const { data, error } = await richiesta.maybeSingle();
       if (error) return null;
       return (data as ListinoCliente) ?? null;
     },

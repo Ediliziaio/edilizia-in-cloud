@@ -28,7 +28,6 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-type SyncStatus = "pending" | "syncing" | "synced" | "error";
 type DocType = "url" | "file" | "text";
 
 interface KBDoc {
@@ -86,7 +85,7 @@ export function KnowledgeBaseTab() {
     staleTime: 60_000,
   });
 
-  const { data: docs = [], isLoading } = useQuery({
+  const { data: docs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["kb-docs-v2", companyId, filtroSync, cerca],
     enabled: !!companyId,
     queryFn: async () => {
@@ -214,6 +213,7 @@ export function KnowledgeBaseTab() {
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    onDropRejected:()=>toast.error(tr("Seleziona un solo file PDF, TXT, MD, DOC o DOCX.")),
     maxFiles: 1,
     accept: {
       "application/pdf": [".pdf"],
@@ -266,7 +266,7 @@ export function KnowledgeBaseTab() {
       {/* Stats */}
       <div className="grid grid-cols-4 gap-3">
         {[
-          { label: tr("Totali"), value: docs.length, icon: BookOpen },
+          { label: tr("Documenti trovati"), value: docs.length, icon: BookOpen },
           { label: tr("Sincronizzati"), value: docs.filter(d => d.sync_status === "synced").length, icon: CheckCircle2 },
           { label: tr("In attesa"), value: docs.filter(d => d.sync_status === "pending").length, icon: Clock },
           { label: tr("Errori"), value: docs.filter(d => d.sync_status === "error").length, icon: AlertTriangle },
@@ -284,14 +284,14 @@ export function KnowledgeBaseTab() {
       </div>
 
       {/* Table */}
-      {isLoading ? (
+      {isError ? <p role="alert">{tr("Documenti non disponibili.")} <Button variant="outline" onClick={()=>void refetch()}>{tr("Riprova")}</Button></p> : isLoading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
       ) : docs.length === 0 ? (
         <div className="flex flex-col items-center py-16 text-center">
           <BookOpen className="h-10 w-10 text-muted-foreground mb-3" />
-          <p className="font-semibold text-foreground">{tr("Nessun documento")}</p>
+          <p className="font-semibold text-foreground">{tr(cerca || filtroSync!=="tutti"?"Nessun documento corrisponde ai filtri":"Nessun documento")}</p>
           <p className="text-sm text-muted-foreground mt-1">
             {tr("Aggiungi URL, file o testo per la Knowledge Base dei tuoi agenti.")}
           </p>

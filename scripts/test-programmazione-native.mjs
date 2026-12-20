@@ -72,6 +72,47 @@ try{
   await test('native days operation checks read-only permission on actual authenticated role',async()=>{
    await gb.exec("set test.readonly='si'");await assert.rejects(check(gb,[day('2026-12-10')]),e=>e.code==='42501');await gb.exec("set test.readonly='no'");
   });
+  await test('five editors race to reschedule work across New Year without partial changes',async()=>{
+   const editors=Array.from({length:5},()=>cluster.connect('giornate_sintetiche'));
+   try{
+    await Promise.all(editors.map((c,k)=>c.exec(`select set_config('test.user','${id(110+k)}',false);set test.permesso='si';set role authenticated`)));
+    const from='2026-12-31',to='2027-01-02';
+    const initial=day(from);initial.interventi[0].id=id(201);
+    await save(ga,[initial],{[from]:0},id(202));
+    const moves=editors.map((_,k)=>{
+      const next=day(to,'Destinazione '+k);next.interventi[0].id=id(220+k);
+      return [{giorno:from,interventi:[]},next];
+    });
+    const revisions=await Promise.all(editors.map((c,k)=>check(c,moves[k])));
+    const results=await Promise.allSettled(editors.map((c,k)=>save(c,moves[k],revisions[k].versioni,id(230+k))));
+    assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+    for(const r of results)if(r.status==='rejected')assert.equal(r.reason.code,'PT409');
+    const after=await check(ga,moves[0]);
+    assert.deepEqual(after.precedenti[from].interventi,[]);
+    assert.equal(after.precedenti[to].interventi.length,1);
+    assert.equal(after.precedenti[to].interventi[0].titolo,'Destinazione '+results.findIndex(r=>r.status==='fulfilled'));
+   }finally{await Promise.all(editors.map(c=>c.close()));}
+  });
+  await test('night shift survives midnight, rollback on second-day absence and repeat save',async()=>{
+   const migration=source('supabase/migrations/20291214200004_programmazione_mezzanotte.sql');
+   await g.exec(migration);await g.exec(migration);
+   assert.equal((await ga.query('select public.programmazione_supporta_mezzanotte() ok')).rows[0].ok,true);
+   const from='2027-01-31',to='2027-02-01';
+   const shifts=[day(from),day(to)];
+   Object.assign(shifts[0].interventi[0],{id:id(301),inizio:'22:15',fine:'24:00'});
+   Object.assign(shifts[1].interventi[0],{id:id(302),inizio:'00:00',fine:'06:30'});
+   const rev=(await check(ga,shifts)).versioni;
+   await g.query('insert into public.test_riposi values($1,$2)',[hr,to]);
+   await assert.rejects(save(ga,shifts,rev,id(303)),err=>err.code==='22023');
+   assert.deepEqual((await check(ga,shifts)).versioni,rev);
+   await g.query('delete from public.test_riposi where profilo_id=$1 and giorno=$2',[hr,to]);
+   await save(ga,shifts,rev,id(304));
+   const saved=await check(gb,shifts);
+   assert.equal(saved.precedenti[from].interventi[0].fine,'24:00');
+   assert.equal(saved.precedenti[to].interventi[0].inizio,'00:00');
+   await ga.query('select public.programmazione_salva($1,$2,$3::jsonb,$4,true)',[co,from,JSON.stringify(saved.precedenti[from].interventi),saved.versioni[from]]);
+   assert.equal((await check(gb,shifts)).precedenti[from].interventi[0].fine,'24:00');
+  });
  }finally{await Promise.all([ga.close(),gb.close(),g.close()]);}
 
  // DB distinto: le fixture dichiarano i soli contratti necessari, mentre
@@ -161,6 +202,52 @@ try{
    const preview=await prepare(ea,true);assert.equal(preview.messaggi.length,1);assert.equal((await e.query('select programmazione_meta from public.notifications')).rows[0].programmazione_meta,null);
    assert.equal((await prepare(ea)).accodati,1);const before=(await e.query('select programmazione_consegne from public.notifications')).rows;
    const jobs=await claim(ea,true);assert.equal(jobs.length,1);assert.equal(jobs[0].stato,'preview');assert.deepEqual((await e.query('select programmazione_consegne from public.notifications')).rows,before);assert.equal(await eventCount('email_outbox'),0);
+  });
+  await test('published baseline tracks changes, protects private fields and resets on re-publication',async()=>{
+   await reset();
+   // Completa il contratto minimo della fixture eventi per le impronte delle schede.
+   await e.exec(`
+     alter table public.programmazione_interventi
+       add column servono integer, add column richiede text[], add column tipo text default 'commessa',
+       add column codice text, add column fonte_id uuid, add column fase_id uuid,
+       add column fase_assistenza_id uuid, add column fase_manutenzione_id uuid,
+       add column lat numeric, add column lng numeric, add column note text;
+     create table public.programmazione_mezzi(intervento_id uuid, mezzo_id uuid);
+     create table public.programmazione_esterni(intervento_id uuid, external_team_id uuid);
+   `);
+   await e.exec(source('supabase/migrations/20291214200002_programmazione_ultima_pubblicazione.sql'));
+   await e.exec(source('supabase/migrations/20291214200003_programmazione_storico_giorno.sql'));
+   const history=async(company=A)=>(await e.query("select public.programmazione_storico($1,current_date+1,2) r",[company])).rows[0].r;
+   const diff=async(version)=>(await e.query(
+    'select public.programmazione_variazioni($1,current_date+1,$2) r',[A,version]
+   )).rows[0].r;
+   const clean={rimosse:0,schede:[]};
+   await actor(e);
+   assert.equal(await diff(1),null);
+   await publish(e);
+   assert.deepEqual(await diff(1),clean);
+   await assert.rejects(e.query('select * from private.programmazione_ultima_pubblicazione'),err=>err.code==='42501');
+   await e.exec("reset role");
+   await e.query("update public.programmazione_interventi set inizio='08:30',note='Chiavi in ufficio' where id=$1",[intervention]);
+   await e.query('insert into public.programmazione_mezzi values ($1,$2)',[intervention,'d0000000-0000-4000-8000-000000000001']);
+   await e.query('update public.programmazione_giornate set modificata_dopo=true,versione=2 where id=$1',[day]);
+   await actor(e);
+   await assert.rejects(diff(1),err=>err.code==='PT409');
+   const expected={rimosse:0,schede:[{id:intervention,nuova:false,campi:['Istruzioni','Mezzi','Orari']}]};
+   assert.deepEqual(await diff(2),expected);
+   await e.exec("begin");
+   await e.query('select public.programmazione_pubblica($1,current_date+1,2)',[A]);
+   assert.deepEqual(await diff(2),clean);
+   await e.exec("rollback");
+   assert.deepEqual(await diff(2),expected);
+   await e.query('select public.programmazione_pubblica($1,current_date+1,2)',[A]);
+   assert.deepEqual(await diff(2),clean);
+   assert.deepEqual((await history()).map(r=>[r.versione,r.pubblicazione]),[[2,true],[2,false],[1,true]]);
+   assert.ok(!(JSON.stringify(await history())).includes('Chiavi'));
+   await assert.rejects(e.query('select * from private.programmazione_storico_giorno'),err=>err.code==='42501');
+   await assert.rejects(history('00000000-0000-4000-8000-000000000022'),err=>err.code==='42501');
+   await e.exec("set test.readonly='true'");
+   await assert.rejects(history(),err=>err.code==='42501');
   });
  }finally{await Promise.all([ea.exec('rollback').catch(()=>{}),eb.exec('rollback').catch(()=>{})]);await Promise.all([ea.close(),eb.close(),e.close()]);}
 }catch(e){report.error={message:e.message,code:e.code};process.exitCode=1;}

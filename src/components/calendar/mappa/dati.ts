@@ -10,6 +10,7 @@ export type VoceMappa = Tappa & {
   indirizzo: string;
   stato: string;
   motivo?: string;
+  indirizzoSuggerito?: string;
   orarioIncompleto?: boolean;
   escluso?: boolean;
   cliente?: string | null;
@@ -103,12 +104,16 @@ export function appuntamentiMappa(
     const escluso = !!a.cancelled_at || annullati.has(stato) || remoto;
     const partiIndirizzo = [a.address_line, a.address_postal_code, a.address_city, a.address_province]
       .map(v => v?.trim()).filter(Boolean);
-    const indirizzo = a.formatted_address?.trim() || (partiIndirizzo.length
+    const luogo = a.formatted_address?.trim();
+    const indirizzo = (luogo && luogo !== a.meeting_url && !/^https?:/i.test(luogo) ? luogo : "") || (partiIndirizzo.length
       ? [...partiIndirizzo, a.address_country?.trim()].filter(Boolean).join(", ") : "");
     const inizio = precedente ? 0 : fascia.inizio;
     const fine = precedente ? (fascia.fine ?? 1440) - 1440 : fascia.fine;
     return [{
       id: a.id, tipo: "appuntamento", titolo: a.title, cliente: a.contact_name,
+      indirizzoSuggerito: !escluso && !indirizzo
+        ? a.title?.match(/\b(?:via|viale|piazza|piazzale|corso|largo|vicolo|strada)\s+[\p{L}.'’ -]{2,60}\s+\d{1,5}[a-z]?(?:[, ]+[\p{L}.'’ -]{2,36})?/iu)?.[0].trim()
+        : undefined,
       indirizzo, punto: escluso || a.place_id ? null : coordinate(a.lat, a.lng),
       motivo: remoto ? "Appuntamento da remoto" : escluso ? "Appuntamento annullato" : a.place_id ? "Verifica la posizione per questa cartografia" : undefined,
       escluso, stato, inizio, fine, orarioIncompleto: !a.appointment_time || (!a.appointment_end_time && !base?.duration_minutes),

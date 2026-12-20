@@ -71,3 +71,19 @@ describe("barra delle modifiche in blocco", () => {
     expect((screen.getByRole("button", { name: /Segna pagate/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+it.each(["rid", "carta"] as const)("propone %s e scadenza senza registrare prima della conferma", async metodo => {
+  finto.rpc.mockClear();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <AzioniInBloccoRicevute metodoAddebito={metodo} companyId="c1" filtrate={2}
+      righe={[riga({id:"a",scadenze:["2025-01-02"]}),riga({id:"b",bloccoAddebito:"Verifica i pagamenti già presenti"})]}
+      onSvuota={vi.fn()} onSelezionaTutte={vi.fn()} />
+  </QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button",{name:/Segna pagate/}));
+  await waitFor(() => expect(screen.getAllByRole("button",{name:"Segna pagate"}).at(-1)).toBeEnabled());
+  expect(finto.rpc).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole("button",{name:"Segna pagate"}).at(-1)!);
+  await waitFor(() => expect(finto.rpc).toHaveBeenCalledTimes(1));
+  expect(finto.rpc.mock.calls[0][1]).toMatchObject({p_id:"a",p_metodo:metodo});
+  expect(Object.values(finto.rpc.mock.calls[0][1])).toContain("2025-01-02");
+});

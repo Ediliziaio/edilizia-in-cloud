@@ -29,9 +29,10 @@ describe("Frase «rispondi no» spegnibile per brand", () => {
     expect(html).not.toContain(FRASE_USCITA_DEFAULT);
   });
 
-  it("l'interruttore è nella card del brand", () => {
+  it("l'interruttore è nel modulo del brand e arriva alla colonna", () => {
     const ui = leggi("src/components/admin/outreach/OutreachBrands.tsx");
-    expect(ui).toContain("frase_uscita_automatica: fu");
-    expect(ui).toContain("frase «rispondi no» in fondo");
+    const regole = leggi("src/components/admin/outreach/brandOutreach.ts");
+    expect(regole).toContain("frase_uscita_automatica: v.fraseAutomatica");
+    expect(ui).toContain("se l'email non ha già una via d'uscita, aggiungi in fondo:");
   });
 });

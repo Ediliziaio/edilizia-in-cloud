@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
+
+const m = vi.hoisted(() => ({
+  p: { isAdmin: true, canViewPersone: true, canViewCosts: true, canEditPersone: true, solaLettura: false, isLoading: false },
+  rpc: vi.fn(), invoke: vi.fn(), scheda: vi.fn(),
+}));
+const persona = (id: string, nome: string, cognome: string, altro: Record<string, unknown> = {}) =>
+  ({ id, nome, cognome, attivo: true, tipo_contratto: "indeterminato", user_id: null as string | null, ...altro });
+const PROFILI = [
+  persona("a", "Anna", "Bianchi", { mansione: "Muratore", reparto: "Squadra A", data_assunzione: "2024-03-01", responsabile_id: "b" }),
+  persona("b", "Luca", "Verdi", { telefono: "333 1112223" }),
+  persona("c", "Carlo", "Neri", { attivo: false }),
+];
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, effectiveCompany: { id: "demo" } }) }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "demo" }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.p }));
+vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: PROFILI, isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
+vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeCounts: () => ({ data: new Map([["a", { scaduti: 2, inScadenza: 0 }]]), isError: false }) }));
+vi.mock("@/components/hr/HrProfiloSheet", () => ({ HrProfiloSheet: (props: Record<string, unknown>): null => { m.scheda(props); return null; } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc, functions: { invoke: m.invoke } } }));
+
+const monta = () => {
+  const albero = () => <MemoryRouter><QueryClientProvider client={qc}><TabProfili /></QueryClientProvider></MemoryRouter>;
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const vista = render(albero());
+  return { ridisegna: () => vista.rerender(albero()) };
+};
+const riga = (nome: string) => screen.getByRole("button", { name: `Apri profilo di ${nome}` }).closest("tr")!;
+
+beforeEach(() => {
+  localStorage.clear();
+  m.p = { isAdmin: true, canViewPersone: true, canViewCosts: true, canEditPersone: true, solaLettura: false, isLoading: false };
+  m.scheda.mockClear();
+  m.rpc.mockReset().mockImplementation(async (fn: string) => ({
+    error: null as unknown,
+    data: fn === "programmazione_persone_extra" ? [{ hr_profilo_id: "a", costo_orario: 24.5 }, { hr_profilo_id: "b", costo_orario: null }]
+      : fn === "personale_senza_costo" ? [{ profilo_id: "b", nome: "Luca", cognome: "Verdi", mansione: null, stipendio_lordo: null, ore_mese: null }]
+      : [],
+  }));
+  m.invoke.mockReset().mockImplementation(async (_f: string, { body }: { body: { page: number } }) => ({
+    error: null as unknown,
+    data: { oltre: false, persone: body.page ? [] : [{ chiave: "e:1", nome: "Anna Bianchi", profilo: "a", utente: null, telefono: "393331111111", stato: "Riconosciuto", modo: "ruolo", ruolo: "operaio" }] },
+  }));
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("Personale → Profili a tabella", () => {
+  it("una riga per persona, un dato per colonna: costo, WhatsApp, scadenze, responsabile", async () => {
+    monta();
+    const r = within(riga("Anna Bianchi"));
+    await waitFor(() => expect(r.getByText(/24,50/)).toBeTruthy());
+    expect(await r.findByText("Riconosciuto")).toBeTruthy();
+    for (const testo of ["Muratore", "Squadra A", "Indeterminato", "2 scaduti", "01/03/2024", "Luca Verdi"]) expect(r.getByText(testo)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apri profilo di Carlo Neri" })).toBeNull();
+  });
+
+  it("l'avviso del costo orario non sta nella pagina e non si moltiplica quando si ridisegna", async () => {
+    const errori = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { ridisegna } = monta();
+    await within(riga("Luca Verdi")).findByText("Da scrivere");
+    for (let i = 0; i < 4; i++) ridisegna();
+    expect(screen.queryByText(/senza costo orario/i, { selector: "button span" })).toBeNull();
+    expect(screen.queryByText("Chi può scrivere?")).toBeNull();
+    expect(errori.mock.calls.filter((c) => /same key|unique "key"/.test(String(c[0])))).toEqual([]);
+  });
+
+  it("«Da scrivere» apre la scheda già sul costo; il nome la apre dall'anagrafica", async () => {
+    monta();
+    fireEvent.click(await within(riga("Luca Verdi")).findByText("Da scrivere"));
+    expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, apriSuCosto: true, profilo: PROFILI[1] }));
+    fireEvent.click(screen.getByRole("button", { name: "Apri profilo di Anna Bianchi" }));
+    expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: true, apriSuCosto: false, profilo: PROFILI[0] }));
+  });
+
+  it("dalla cella WhatsApp si aprono i permessi di quella persona, senza aprire la scheda", async () => {
+    monta();
+    fireEvent.click(await within(riga("Anna Bianchi")).findByText("Riconosciuto"));
+    expect(await screen.findByLabelText("Permessi di Anna Bianchi")).toBeTruthy();
+    expect(m.scheda).toHaveBeenLastCalledWith(expect.objectContaining({ open: false }));
+  });
+
+  it("chi non vede i costi o non è amministratore non ha quelle colonne e non le legge", async () => {
+    m.p = { ...m.p, isAdmin: false, canViewCosts: false };
+    monta();
+    await Promise.resolve();
+    expect(screen.queryByRole("columnheader", { name: "Costo orario" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "WhatsApp operativo" })).toBeNull();
+    expect(m.invoke).not.toHaveBeenCalled();
+    expect(m.rpc.mock.calls.map((c) => c[0] as string)).not.toContain("programmazione_persone_extra");
+  });
+
+  it.each(["can_view_costs.1", "can_view_costs.2", "can_view_costs.3", "can_view_employees.1", "can_view_employees.2"])(
+    "con revoca %s non carica né mostra tariffe", (id) => {
+      m.p = Object.assign({ ...m.p, isAdmin: false }, {
+        actionPolicy: { version: 1, actions: { [id]: { decision: "deny", scope: "company" } } },
+      });
+      monta();
+      expect(screen.queryByRole("columnheader", { name: /Costo orario/i })).toBeNull();
+      expect(m.rpc.mock.calls.map((c) => c[0] as string)).not.toContain("programmazione_persone_extra");
+    },
+  );
+
+  it("cliccando la testa si ordina", async () => {
+    monta();
+    const nomi = () => screen.getAllByRole("button", { name: /^Apri profilo di/ }).map((b) => b.getAttribute("aria-label"));
+    expect(nomi()[0]).toContain("Bianchi");
+    fireEvent.click(screen.getByRole("button", { name: "Persona" }));
+    expect(nomi()[0]).toContain("Verdi");
+  });
+});

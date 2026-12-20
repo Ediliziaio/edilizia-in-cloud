@@ -391,7 +391,7 @@ Deno.serve(async (req) => {
     if (action === "get_capabilities") {
       const ready = await adminClient.rpc("voice_campaign_runtime_ready");
       return json({ version: 2, tenant_scoped: true, draft_provisioning: true, campaign_preparation: true,
-        campaign_dispatch: !ready.error && ready.data === true, chat_history: true });
+        campaign_dispatch: !ready.error && ready.data === true, chat_history: true, scoped_chat_history: true });
     }
     if (CHAT_HISTORY_ACTIONS.includes(action)) {
       if (payload !== undefined && (!payload || typeof payload !== "object" || Array.isArray(payload))) return json({ error: "Dati chat non validi" }, 400);

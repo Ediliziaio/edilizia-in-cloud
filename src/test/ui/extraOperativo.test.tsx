@@ -1,0 +1,25 @@
+import {it,vi,expect,afterEach} from "vitest";
+import {cleanup,render,screen,fireEvent} from "@testing-library/react";
+import {OfferteExtra} from "@/components/orders/OfferteExtra";
+import {emptyVariationDraft} from "@/lib/orders/variationDraft";
+import {vociPerDitta} from "@/lib/orders/extraOperativo";
+const dati=vi.hoisted(()=>({richieste:[] as unknown[]}));
+vi.mock("@/lib/campo/lingua/LinguaCampo",()=>({useT:()=> (s:string)=>s}));
+vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"qa"}})}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{}}));
+vi.mock("@tanstack/react-query",()=>({useQuery:()=>({data:[{id:"A",ragione_sociale:"Impresa A"}]})}));
+vi.mock("@/hooks/useRegistroSubappaltoLocale",()=>({useRegistroSubappaltoLocale:()=>({registro:dati,disponibile:true})}));
+afterEach(cleanup);
+it("riprende solo la risposta completa relativa alle quantità attuali",()=>{
+ const form={...emptyVariationDraft(),title:"Extra",pricing:"voci" as const,lines:[{id:"a",description:"Posa",quantity:"12",price:"50",unit:"mq"}]};
+ const applica=vi.fn();
+ const props={id:"e",company:"c",order:"o",blocca:false,applica};
+ dati.richieste=[{id:"r",varianteId:"e",ditta:"Impresa A",dittaId:"A",righe:vociPerDitta(form),offerta:{prezzi:{"1":151.25}}}];
+ const {rerender}=render(<OfferteExtra {...props} form={form}/>);
+ fireEvent.click(screen.getByText("Usa come costo previsto"));
+ expect(applica).toHaveBeenCalledWith("151,25");
+ rerender(<OfferteExtra {...props} form={{...form,lines:[{...form.lines[0],quantity:"15"}]}}/>);
+ expect(screen.queryByText("Usa come costo previsto")).toBeNull();
+ expect(screen.getByText("Voci modificate")).toBeTruthy();
+ expect(screen.getByRole("checkbox")).toBeEnabled();
+});

@@ -47,26 +47,25 @@ export function useDettaglioProgressivo(id: string, apri: (open: boolean) => voi
   return ref;
 }
 
-/** La griglia a capitoli monta i dettagli solo sulla voce selezionata.
- * I campi numerici sono sulla riga principale, gli altri dentro VoceDettagli. */
-export function useRigaProgressiva<T extends Identita>(
-  voci: readonly T[], apri: (voce: T, dettagli: boolean) => void,
-) {
+/**
+ * Tabella a capitoli (gli otto preventivatori edili): «Completa il dato» apre il capitolo
+ * della voce e, per materiale e costo, i suoi dettagli (dove `VoceDettagli` punta il campo);
+ * quantità e prezzo stanno sulla riga e si puntano qui. La riga porta `id="progress-row-<id>"`
+ * e i campi `data-progress-input="quantita" | "vendita"`.
+ */
+export function useDatoRichiestoInTabella(voci: readonly (Identita & { id: string })[], apri: (voceId: string, dettagli: boolean) => void) {
   const { richiestaDato, datoPuntato, vediCosti } = useContext(ContestoProgressione);
-  const input = useRef<HTMLInputElement>(null);
-  const richiesta = richiestaDato?.campo === 'costo' && !vediCosti ? null : richiestaDato;
-  useQuoteInputHydration(richiesta, dato => {
-    if (!dato) return;
-    const voce = voci.find(v => identitaVoceProgressiva(v) === dato.id);
-    if (voce) apri(voce, dato.campo === 'materiale' || dato.campo === 'costo');
+  const richiesta = richiestaDato && (richiestaDato.campo !== 'costo' || vediCosti) ? richiestaDato : null;
+  const voce = richiesta ? voci.find(v => identitaVoceProgressiva(v) === richiesta.id) : undefined;
+  useQuoteInputHydration(richiesta, nuova => {
+    if (nuova && voce) apri(voce.id, nuova.campo === 'materiale' || nuova.campo === 'costo');
   });
   useLayoutEffect(() => {
-    const target = input.current;
-    if (!richiesta || !target || target.disabled) return;
+    if (!richiesta || !voce || (richiesta.campo !== 'quantita' && richiesta.campo !== 'vendita')) return;
+    const target = document.getElementById(`progress-row-${voce.id}`)?.querySelector<HTMLInputElement>(`input[data-progress-input="${richiesta.campo}"]`);
+    if (!target || target.disabled) return;
     target.focus();
     target.scrollIntoView?.({ block: 'nearest' });
     if (document.activeElement === target) datoPuntato?.(richiesta.seq);
-  }, [richiesta, datoPuntato]);
-  return (voce: T, campo: 'vendita' | 'quantita') =>
-    richiesta?.campo === campo && richiesta.id === identitaVoceProgressiva(voce) ? input : undefined;
+  }, [richiesta, voce, datoPuntato]);
 }

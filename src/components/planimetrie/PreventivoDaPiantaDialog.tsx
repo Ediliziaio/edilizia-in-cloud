@@ -114,7 +114,8 @@ export function PreventivoDaPiantaDialog({ aperto, onChiudi, lavori, daVariante,
       if (!collegato) toast.warning(tr("Preventivo creato. Collegamento alla pianta non confermato. Verifica eventuali associazioni esistenti."));
       else toast.success(tr("Preventivo creato dalla pianta"), { description: tr("{n} righe, {imponibile} + IVA.", { n: items.length, imponibile: euro(imponibile) }) });
       onChiudi();
-      navigate(`/azienda/marketing/preventivi/${id}`);
+      // «modifica» lo apre nel preventivatore nuovo, mai nel classico.
+      navigate(`/azienda/marketing/preventivi/${id}/modifica`);
     } catch (e) {
       toast.error(tr("Operazione non completata"), { description: messaggioErrore(e) });
     } finally {

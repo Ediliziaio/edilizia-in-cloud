@@ -1,3 +1,5 @@
+import {changeRoomMaterial} from "../../../shared/render-references/roomVisualCatalog.ts";
+import {automaticTone,isEffect} from "../../../shared/render-floor/effects.ts";
 import { ScelteVisiveStanza, RiepilogoCampioniStanza } from "./ScelteVisiveStanza";
 import { cambiaCodiceColore, cambiaNomeColore } from "../../../shared/render-room/colours.ts";
 import { useState } from "react";
@@ -124,7 +126,7 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
   const pavimentoSenzaPosa = value.pavimento.tipo === "mosaico" || ["resina_continua", "microcemento", "cemento_resina", "moquette"].includes(pavimentoNormalizzato.tipo);
   const effettoPavimentoLibero = ROOM_FLOOR_TYPES_WITH_FREE_EFFECT.includes(pavimentoNormalizzato.tipo);
   const effettoPavimento = effettoPavimentoLibero
-    ? value.pavimento.effetto_visivo ?? "cemento"
+    ? inferVisualEffect(pavimentoNormalizzato.tipo,pavimentoNormalizzato.effetto_visivo)
     : inferVisualEffect(pavimentoNormalizzato.tipo, undefined);
   // Le foto che il render riceverebbe per il pavimento (stessa funzione del motore, senza i
   // primi piani di dettaglio che la stanza non usa).
@@ -387,7 +389,9 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
                       <AnteprimaFoto foto={fotoSuperficiePavimento} alt={`Pavimento: ${value.pavimento.tipo ?? "gres_porcellanato"}`} />
                       <div className="min-w-0 flex-1">
                         <ScelteVisiveStanza gruppo="floor_type" config={value} value={value.pavimento.tipo ?? "gres_porcellanato"}
-                          onValueChange={(v) => set("pavimento", { ...value.pavimento, tipo: v })}
+                          onValueChange={(v) => {
+ if(value.pavimento.tipo!==v)set("pavimento",{...value.pavimento,...changeRoomMaterial(v),pattern:"dritto"})
+ }}
                           disabled={disabled || pavimentoBloccato}
                          />
                       </div>
@@ -399,7 +403,7 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
                       type="color"
                       className="w-full h-8 p-0.5 cursor-pointer"
                       value={value.pavimento.colore_hex ?? DEFAULT_STANZA_CONFIG.pavimento.colore_hex}
-                      onChange={(e) => set("pavimento", { ...value.pavimento, colore_hex: e.target.value })}
+                      onChange={(e) => set("pavimento", { ...value.pavimento, colore_hex: e.target.value, colore_nome: e.target.value, essenza_legno: undefined })}
                       disabled={disabled || pavimentoBloccato}
                     />
                   </div>
@@ -417,8 +421,8 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
                   <div className="space-y-1">
                     <Label className="text-xs max-md:text-[11px]">{t("Effetto visivo")}</Label>
                     <ScelteVisiveStanza gruppo="floor_effect" config={value} value={effettoPavimento}
-                      onValueChange={(v) => set("pavimento", { ...value.pavimento, effetto_visivo: v })}
-                      disabled={disabled || !effettoPavimentoLibero}
+                      onValueChange={(v) => {if(isEffect(v))set("pavimento",{...value.pavimento,...automaticTone(v),effetto_scelto:true})}}
+                      disabled={disabled || pavimentoBloccato || !effettoPavimentoLibero}
                      />
                   </div>
                   <div className="space-y-1">

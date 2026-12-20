@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { calcolaPianoEconomico, type RigaReale, type VocePiano } from "@/lib/orders/generali/pianoConti";
+import { serieMensile, capitaleMassimo, calcolaPianoEconomico, type RigaReale, type VocePiano } from "@/lib/orders/generali/pianoConti";
 import type { VersionePiano } from "@/lib/orders/generali/pianoLettura";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 
@@ -13,6 +13,8 @@ const m = vi.hoisted(() => ({
   mobile: false,
   chiudi: vi.fn(),
   numeri: null as unknown,
+  aggiungi: vi.fn(),
+  modifica: vi.fn(),
   crea: vi.fn(),
   mutazione: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -27,13 +29,19 @@ vi.mock("@/hooks/useCommesseGenerali", async (originale) => ({
   ...(await originale<object>()),
   useChiusuraGenerale: () => ({ mutate: m.chiudi, isPending: false }),
 }));
+// La vista «Con IVA» resta spenta qui: la provano generaleIvaScheda.test.tsx e generalePianoIva.test.ts.
+vi.mock("@/hooks/useIvaPiano", () => ({
+  chiaveIvaPiano: (id: string | undefined) => ["generale-piano-iva", id],
+  useConIvaRicordato: (): [boolean, (v: boolean) => void] => [false, () => undefined],
+  usePianoInVista: (piano: unknown) => ({ piano, conIva: null as unknown, caricamento: false, errore: false, riprova: (): void => undefined }),
+}));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useGeneralePianoNumeri: () => m.numeri,
   useNuovaVersionePiano: () => ({ mutate: m.crea, isPending: false }),
   useApprovaPiano: () => m.mutazione(),
   useEliminaBozzaPiano: () => m.mutazione(),
-  useModificaVoce: () => m.mutazione(),
-  useAggiungiVoci: () => m.mutazione(),
+  useModificaVoce: () => ({ ...m.mutazione(), mutateAsync: m.modifica }),
+  useAggiungiVoci: () => ({ mutate: m.aggiungi, isPending: false }),
   useImportaBusinessPlanPiano: () => m.mutazione(),
   useEliminaVoce: () => m.mutazione(),
   useFotografaOra: () => m.mutazione(),
@@ -110,6 +118,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("la scheda del piano economico", () => {
+  it("reinserisce una voce di progettazione anche quando la categoria è vuota", () => {
+    m.numeri = numeri("bozza");
+    disegna();
+    fireEvent.change(screen.getByLabelText("Aggiungi costo per categoria"), { target: { value: "progettazione" } });
+    expect(m.aggiungi).toHaveBeenCalledWith([expect.objectContaining({tipo:"costo", categoria:"progettazione", importo:0})], expect.anything());
+  });
   it("il filtro dal grafico mostra solo i costi selezionati e si può rimuovere", () => {
     m.numeri = numeri("approvata");
     const r = riepilogo();
@@ -197,6 +211,33 @@ describe("la scheda del piano economico", () => {
       .querySelectorAll<HTMLButtonElement>('th[scope="rowgroup"] button[aria-expanded="false"]')
       .forEach((b) => fireEvent.click(b));
 
+  it("duplica una voce in bozza senza importare importi o collegamenti contabili",async()=>{
+    m.numeri = numeri("bozza");
+    disegna();
+    apriGruppi();
+    const azione = screen.getByRole("button",{name:"Azioni per Terreno e notaio"});
+    fireEvent.keyDown(azione,{key:"Enter"});
+    fireEvent.click(await screen.findByText("Duplica struttura senza importi"));
+    expect(m.aggiungi).toHaveBeenCalledWith([expect.objectContaining({
+      tipo:"costo", categoria:"terreno",descrizione:"Copia di Terreno e notaio",importo:0,nota:"[EIC:DA_STIMARE]"
+    })],expect.anything());
+  });
+  it("salva solo i campi cambiati e distingue zero dal residuo automatico", () => {
+    m.numeri = numeri("bozza");
+    disegna();
+    apriGruppi();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica voce Costruzione" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const salva = dialog.getByRole("button", { name: "Salva voce" });
+    expect(salva).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Previsto (€)"), { target: { value: "-1" } });
+    expect(salva).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Previsto (€)"), { target: { value: "1.230.000,25" } });
+    fireEvent.change(dialog.getByLabelText("A finire (€)"), { target: { value: "0" } });
+    fireEvent.click(salva);
+    expect(m.modifica).toHaveBeenCalledWith({ id: "c", attendiConferma: true, modifica: { importo: 1230000.25, aFinire: 0 } });
+  });
+
   it("una bozza: celle modificabili, totali, reale fuori piano e Approva", () => {
     m.numeri = numeri("bozza");
     disegna();
@@ -211,6 +252,65 @@ describe("la scheda del piano economico", () => {
     expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
     expect(within(totaleCosti).getByText("1.556.000 €")).toBeVisible();
     expect(screen.getByText(/non ha una voce nel piano/)).toBeVisible();
+  });
+
+  it("fatturato e pagato insieme: colonne, nomi nuovi, costi prima dei ricavi", () => {
+    const d = numeri("approvata");
+    const ricavo: RigaReale = { id: "r4", fonte: "fattura", rifId: "i1", orderId: "f1", data: "2026-10-25", tipo: "ricavo", chiave: "ricavi", categoria: null, descrizione: "Fattura 1 · Rossi", importo: 100_000, voceId: "v" };
+    d.piano = calcolaPianoEconomico({
+      oggi: "2026-10-30", generaleId: "G", voci, righe: [...righe, ricavo], incassi: [], figlie: [{ id: "f1", nome: "C-101 · A1", importo: 1_200_000 }],
+      pagamenti: [
+        { rigaId: "r1", fonte: "spesa", tipo: "costo", data: "2026-10-14", importo: 352_000 },
+        { rigaId: "r2", fonte: "oda", tipo: "costo", data: "2026-10-28", importo: 10_000 },
+        { rigaId: "r4", fonte: "fattura", tipo: "ricavo", data: "2026-10-29", importo: 25_000 },
+        { rigaId: "rogito:u9:f9", fonte: "rogito", tipo: "ricavo", data: "2026-10-01", importo: 15_000 },
+      ],
+    });
+    m.numeri = d;
+    disegna(false);
+    apriGruppi();
+    const tabella = screen.getByRole("table");
+    const teste = within(tabella).getAllByRole("columnheader").map((x) => x.textContent?.trim());
+    expect(teste).toEqual(expect.arrayContaining(["Previsto", "Fatturato", "Pagato", "Da pagare", "A finire", "Stima finale", "Differenza sul previsto"]));
+    expect(teste.indexOf("Fatturato")).toBeLessThan(teste.indexOf("Pagato"));
+    expect(teste.indexOf("Da pagare")).toBeLessThan(teste.indexOf("A finire"));
+    expect(screen.queryByText("Reale a oggi")).not.toBeInTheDocument();
+    expect(within(tabella).queryByText("Scostamento")).not.toBeInTheDocument();
+    // Costi: fatturati 396.000, pagati 362.000, da pagare 34.000.
+    const totaleCosti = within(tabella).getByText("Totale costi").closest("tr")!;
+    expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
+    expect(within(totaleCosti).getByText("362.000 €")).toBeVisible();
+    expect(within(totaleCosti).getByText("34.000 €")).toBeVisible();
+    // La differenza porta anche la percentuale sul previsto: +6.000 € su 1.550.000.
+    expect(totaleCosti).toHaveTextContent("+6.000 €+0,4%");
+    // Ricavi: le stesse colonne si leggono Incassato e Da incassare; le caparre hanno la loro riga.
+    const testaRicavi = within(tabella).getByText("Ricavi").closest("tr")!;
+    expect(testaRicavi).toHaveTextContent("Incassato");
+    expect(testaRicavi).toHaveTextContent("Da incassare");
+    expect(within(tabella).getByText("Caparre e acconti di unità non ancora rogitate").closest("tr")).toHaveTextContent("15.000 €");
+    const totaleRicavi = within(tabella).getByText("Totale ricavi").closest("tr")!;
+    expect(within(totaleRicavi).getByText("40.000 €")).toBeVisible();
+    expect(within(totaleRicavi).getByText("75.000 €")).toBeVisible();
+    // Prima i costi, poi i ricavi, poi il margine.
+    const righeTabella = within(tabella).getAllByRole("row").map((x) => x.textContent ?? "");
+    const posto = (testo: string) => righeTabella.findIndex((x) => x.includes(testo));
+    expect(posto("Totale costi")).toBeLessThan(posto("Totale ricavi"));
+    expect(posto("Totale ricavi")).toBeLessThan(posto("Margine"));
+    // In testa: le scritte piccole dicono fatturato e pagato; i costi vengono prima dei ricavi.
+    const indicatori = screen.getByLabelText("Indicatori del piano economico");
+    expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("Fatturati 396.000 € · pagati 362.000 €");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("Fatturati 100.000 € · incassati 40.000 €");
+    const caselle = indicatori.textContent ?? "";
+    expect(caselle.indexOf("Costi finali stimati")).toBeLessThan(caselle.indexOf("Ricavi stimati"));
+  });
+
+  it("se il pagato non arriva le sue colonne restano con la lineetta, il fatturato no", () => {
+    m.numeri = numeri("approvata");
+    disegna(false);
+    const totaleCosti = within(screen.getByRole("table")).getByText("Totale costi").closest("tr")!;
+    expect(within(totaleCosti).getByText("396.000 €")).toBeVisible();
+    expect(totaleCosti).not.toHaveTextContent("pagati");
+    expect(within(screen.getByLabelText("Indicatori del piano economico")).getByText("Costi finali stimati").parentElement).toHaveTextContent("Fatturati 396.000 €");
   });
 
   it("una voce a zero confermato non segnala un mese mancante quando non ha movimenti o residui", () => {
@@ -258,7 +358,7 @@ describe("la scheda del piano economico", () => {
     apriGruppi(); // 2.000 € su 350.000: sotto la soglia, il gruppo parte chiuso
     fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /352\.000/ }));
     const dialogo = screen.getByRole("dialog");
-    expect(within(dialogo).getByText("Rogito · Studio Bianchi")).toBeVisible();
+    expect(within(dialogo).getByText("Rogito · Studio Bianchi").closest("a")).toHaveAttribute("href", "/azienda/costi?costo=s1");
     expect(within(dialogo).getByText("Generale (costo comune)")).toBeVisible();
   });
 
@@ -296,7 +396,7 @@ describe("il riquadro in Panoramica", () => {
     expect(screen.getByText("Capitale investito a oggi", { exact: false })).toBeVisible();
     expect(screen.queryByText("Margine previsto")).not.toBeInTheDocument();
     expect(screen.queryByText("Scostamento del margine")).not.toBeInTheDocument();
-    expect(screen.getByText(/compaiono quando il budget ha tutte le stime/)).toBeVisible();
+    expect(screen.getByText(/margine rimane provvisorio finché non completi tutte le stime/)).toBeVisible();
   });
 
   it("senza piano dice il prossimo passo; senza margini non c'è", () => {
@@ -314,17 +414,41 @@ describe("indicatori economici nella prima schermata", () => {
   it("presenta ricavi, costi e margine finali coerenti con i costi già registrati", () => {
     m.numeri = numeri("approvata"); disegna();
     const indicatori=screen.getByRole("region",{name:"Indicatori del piano economico"});
-    expect(within(indicatori).getByText("Incassi stimati").parentElement).toHaveTextContent("2.400.000");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("2.400.000");
     expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("1.556.000");
     expect(within(indicatori).getByText("Margine stimato a fine lavori").parentElement).toHaveTextContent("844.000");
+  });
+  it("separa il fabbisogno cumulato dalle vendite e dal ROI sui costi", async () => {
+    const n = numeri("approvata");
+    const stima = serieMensile([
+      { mese: "2026-12", partita: { tipo: "costo", importo: 744173, etichetta: "Registrato", origine: "reale" } },
+      { mese: "2027-08", partita: { tipo: "costo", importo: 1033929, etichetta: "Cantiere", origine: "a_finire" } },
+      { mese: "2027-09", partita: { tipo: "costo", importo: 120874, etichetta: "Saldo", origine: "a_finire" } },
+      { mese: "2027-09", partita: { tipo: "ricavo", importo: 2496000, etichetta: "Vendite", origine: "a_finire" } },
+    ], "2026-12");
+    const picco = capitaleMassimo(stima);
+    expect(picco).toEqual({ mese: "2027-08", importo: 1778102 });
+    const piano = n.piano!;
+    piano.cassa.stima = stima;
+    piano.capitale.massimoStima = picco.importo;
+    piano.capitale.meseMassimoStima = picco.mese;
+    piano.confronto.totali.ricavi.stima = 2496000;
+    piano.confronto.totali.costi.stima = 1898976;
+    piano.confronto.totali.margine.stima = 597024;
+    m.numeri = n;
+    disegna();
+    expect(screen.getByText("Margine sul capitale massimo")).toHaveTextContent("33,6%");
+    expect(screen.getByText("ROI (margine sui costi)")).toHaveTextContent("31,4%");
+    fireEvent.click(screen.getByText(/Come si arriva/));
+    expect(await screen.findByRole("table", { name: /Flussi mensili/ })).toHaveTextContent("1.778.102");
   });
   it("col budget ancora parziale i numeri finali sono segnati come provvisori", () => {
     const n=numeri("approvata");m.numeri={...n,piano:{...n.piano!,budgetCompleto:false}};disegna();
     const indicatori=screen.getByRole("region",{name:"Indicatori del piano economico"});
     // 15/11/2026: i numeri ci sono, segnati come provvisori (prima erano lineette).
     expect(within(indicatori).getByText("Margine stimato a fine lavori").parentElement).toHaveTextContent("provvisorio");
-    expect(within(indicatori).getByText("Incassi stimati").parentElement).toHaveTextContent("2.400.000");
-    expect(within(indicatori).getByText("Incassi stimati").parentElement).not.toHaveTextContent("provvisorio");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).toHaveTextContent("2.400.000");
+    expect(within(indicatori).getByText("Ricavi stimati").parentElement).not.toHaveTextContent("provvisorio");
     expect(within(indicatori).getByText("Costi finali stimati").parentElement).toHaveTextContent("provvisorio");
     expect(within(indicatori).getByText("Costi finali stimati").closest(".generale-indicator")).toHaveTextContent(/€/);
   });
@@ -357,4 +481,62 @@ it("da telefono cerca anche nei movimenti di costo e mantiene i totali del piano
   expect(riepilogoMobile.getByText("1.556.000 €")).toBeVisible();
   expect(riepilogoMobile.getByText("844.000 €")).toBeVisible();
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
+});
+
+it.each([true, false])("apre le scadenze senza versione del piano e torna al budget, telefono %s", telefono => {
+  m.mobile = telefono;
+  m.numeri = numeri(null);
+  const r = riepilogo();
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Torna al piano economico" }));
+  expect(screen.queryByText("Scadenze IVA inclusa")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Apri cassa e scadenze" }));
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  expect(m.crea).not.toHaveBeenCalled();
+});
+it("non apre le scadenze con un collegamento diretto senza permesso sui costi", () => {
+  m.numeri = numeri(null);
+  const r = riepilogo();
+  r.permessi.costi = false;
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.queryByText("Scadenze IVA inclusa")).toBeNull();
+  expect(screen.queryByText("Apri cassa e scadenze")).toBeNull();
+});
+
+it("su telefono con piano conserva gli indicatori accanto alle scadenze", () => {
+  m.mobile = true;
+  m.numeri = numeri("approvata");
+  const r = riepilogo();
+  render(<MemoryRouter initialEntries={["/azienda/ordini/G?scheda=piano&vista-piano=cassa"]}>
+    <PianoEconomico riepilogo={r} totali={totaliGenerale(r)} puoModificare={false} />
+  </MemoryRouter>);
+  expect(screen.getByText("Scadenze IVA inclusa")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Indicatori di cassa" })).toBeVisible();
+});
+
+it("distingue gli importi ancora da stimare dalle date mancanti in cassa", () => {
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],
+    voci:[voce({id:"m",nota:"[EIC:DA_STIMARE]",mese:null})]});
+  render(<CassaIndicatori piano={piano} scenario={{ prezzoPct: 0, ritardoMesi: 0, costiPct: 0 }} onScenario={vi.fn()} conUnita={false} />);
+  expect(screen.getByText(/conferma esplicitamente zero/)).toBeVisible();
+  expect(screen.queryByText(/Completa il mese/)).toBeNull();
+});
+
+it("consente prove provvisorie e segnala le vendite non collegate senza cambiare il piano", () => {
+  const scenario = { prezzoPct: 5, costiPct: 0, ritardoMesi: 0 };
+  const piano = calcolaPianoEconomico({oggi:"2026-10-30",generaleId:"G",righe:[],incassi:[],figlie:[],scenario,
+    voci:[voce({id:"m",nota:"[EIC:DA_STIMARE]"}),voce({id:"r",tipo:"ricavo",categoria:"vendite",mese:"2027-01",importo:365000,figliaId:null})]});
+  const cambia = vi.fn();
+  render(<CassaIndicatori piano={piano} scenario={scenario} onScenario={cambia} conUnita />);
+  expect(screen.getByText(/Simulazione provvisoria/)).toBeVisible();
+  expect(screen.getByText(/Vendite senza unità collegata/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Azzera"}));
+  expect(cambia).toHaveBeenCalledWith({prezzoPct:0,costiPct:0,ritardoMesi:0});
+  expect(piano.indicatori.stima.ricavi).toBe(365000);
+  expect(piano.indicatori.scenario?.ricavi).toBe(346750);
 });

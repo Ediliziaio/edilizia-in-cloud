@@ -36,6 +36,7 @@ vi.mock("@/components/mezzi/PianoMezziCantiere", () => ({ MezziFaseCantiere: ():
 vi.mock("@/hooks/useCalendarioCantiere", () => ({ useCalendarioCantiere: () => ({ lavorativo: () => true, sabato: false, setSabato: () => {} }) }));
 vi.mock("@/hooks/useSottofasi", () => ({
   useSottofasi: () => ({
+    riordina: { mutate: vi.fn(), isPending: false },
     sottofasi: [] as unknown[], perFase: new Map(), isLoading: false, isError: false,
     segna: { mutate: state.segnaSottofase }, aggiungi: { mutate: state.aggiungiSottofase },
     rinomina: { mutate: vi.fn() }, elimina: { mutate: vi.fn() },
@@ -52,6 +53,7 @@ vi.mock("@/hooks/useOrderWorkPhases", () => ({
     phases: state.phases, unassigned: state.unassigned, isLoading: state.loading, isError: state.error, refetch: state.refetch,
     employees: [{ id: "e1", label: "Mario Rossi" }], externalTeams: [{ id: "s1", label: "Edil Alfa", kind: "esterna" }, { id: "si", label: "Squadra dipendenti", kind: "interna" }],
     totals: { preventivo: 200, consuntivo: 120, scostamento: -80 },
+    riordinaFasi: { mutate: vi.fn(), isPending: false },
     addPhase: { mutate: state.addPhase }, applyTemplate: { mutate: state.applyTemplate }, updatePhase: { mutate: state.updatePhase }, deletePhase: { mutate: state.remove },
     addAssignment: { mutate: state.add }, updateAssignment: { mutateAsync: state.update }, deleteAssignment: { mutateAsync: state.remove },
     materialsByPhase: new Map(), unassignedMaterials: [] as unknown[], setMaterialPhase: { mutate: vi.fn() }, splitMaterial: { mutate: vi.fn() },

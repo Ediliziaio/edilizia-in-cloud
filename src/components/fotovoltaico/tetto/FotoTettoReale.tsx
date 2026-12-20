@@ -111,7 +111,7 @@ export function FotoTettoReale({ piano, onChange, modificabile, selezione, onSel
     {tool === "pannello" && <><button type="button" disabled={!modificabile} aria-pressed={!orizzontale} onClick={() => setOrizzontale(false)}>{t("Nuovi pannelli verticali")}</button><button type="button" disabled={!modificabile} aria-pressed={orizzontale} onClick={() => setOrizzontale(true)}>{t("Nuovi pannelli orizzontali")}</button><label>{t("Rotazione (°)")}<input aria-label={t("Rotazione nuovi pannelli sulla foto")} type="number" min={0} max={359} step={1} value={rotazione} disabled={!modificabile} onChange={e => {const n=Number(e.target.value);if(Number.isFinite(n)&&n>=0&&n<360)setRotazione(n);}}/></label></>}
 
     {!mostraImmagineIntera&&<><button type="button" aria-label={t("Avvicina la foto")} onClick={() => zoom(.8)}>+</button><button type="button" aria-label={t("Allontana la foto")} onClick={() => zoom(1.25)}>−</button></>}
-  </div><div style={sfondoMappa ? {position:"relative",aspectRatio:"640/440",width:"100%",overflow:"hidden",borderRadius:12} : undefined}>
+  </div><div style={sfondoMappa ? {position:"relative",height:"clamp(280px, 100dvh - 520px, 660px)",width:"100%",overflow:"hidden",borderRadius:12} : undefined}>
   {sfondoMappa}
   <svg ref={svg} viewBox={`${vista.x} ${vista.y} ${vista.w} ${vista.h}`} className="fv-roof-photo-canvas" role="group" aria-label={t("Foto del tetto con pannelli e ostacoli")} style={{ cursor: tool === "seleziona" ? "default" : "crosshair", ...(sfondoMappa ? {position:"absolute",inset:0,width:"100%",height:"100%",background:"transparent",clipPath:"inset(0 0 28px 0)",pointerEvents:navigazioneMappa ? "none" : "auto"} : {}) }} onPointerDown={e => {
             if (tool === "seleziona") {

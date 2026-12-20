@@ -6,6 +6,7 @@ import { PagaRataDialog, type RataDaPagare } from "../scadenzario/PagaRataDialog
 import { ScadenzaAMano } from "./ScadenzaAMano";
 import { statoConsentePagamentoRata } from "@/lib/fatturazione/rateFornitoriScadenzario";
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
+import { DocumentiInPopupSeServe } from "@/components/orders/DocumentiInPopup";
 import { nonSiPaga } from "@/lib/fatturazione/noteDiCredito";
 import { etichettaModalitaPagamento, pagamentoDaMostrare } from "@/lib/fatturazione/pagamentoFatturaRicevuta";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -14,14 +15,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useLetturaRicevuta } from "@/hooks/useLetturaRicevuta";
 import { ricevutaDaLeggere } from "@/lib/fatturazione/letturaRicevuta";
-import { AlertTriangle, ArrowLeftRight, Download, FileText, Link2, Receipt, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Download, FileText, Link2, PackageCheck, Receipt, Sparkles } from "lucide-react";
 import { ConfrontoFatturaDialog } from "./ConfrontoFatturaDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Dialog, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent, SheetContentOperativo as SheetContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -267,6 +268,7 @@ export function riepilogoQueryKey(fatturaId: string | null, companyId?: string |
 interface PropsRiepilogo {
   fatturaId: string | null;
   companyId: string | null | undefined;
+  navigazione?: { indice: number; totale: number; vai: (passo: number) => void };
   onClose: () => void;
   azioni?: AzioniRiepilogo;
   onApriFattura?: (id: string) => void;
@@ -275,13 +277,15 @@ interface PropsRiepilogo {
 }
 
 export function RiepilogoFatturaRicevuta(props: PropsRiepilogo) {
-  return <NavigazioneRiepilogo key={`${props.companyId}-${props.fatturaId}`} {...props} />;
+  // Fuori dalla commessa il chip «ODA-…» o il DDT portavano via e chiudevano il riepilogo (18/12/2026).
+  return <DocumentiInPopupSeServe><NavigazioneRiepilogo key={`${props.companyId}-${props.fatturaId}`} {...props} /></DocumentiInPopupSeServe>;
 }
 
 function NavigazioneRiepilogo(props: PropsRiepilogo) {
   const [fatturaAttiva, setFatturaAttiva] = useState(props.fatturaId);
   const [mostraFornitore, setMostraFornitore] = useState(false);
   return <ContenutoRiepilogo key={`${props.companyId}-${fatturaAttiva}`} {...props} fatturaId={fatturaAttiva}
+    navigazione={fatturaAttiva === props.fatturaId ? props.navigazione : undefined}
     azioni={fatturaAttiva === props.fatturaId ? props.azioni : undefined}
     apriConfronto={fatturaAttiva === props.fatturaId ? props.apriConfronto : false}
     analisiDaAprire={fatturaAttiva === props.fatturaId ? props.analisiDaAprire : undefined}
@@ -291,7 +295,7 @@ function NavigazioneRiepilogo(props: PropsRiepilogo) {
 function ContenutoRiepilogo({
   fatturaId,
   companyId,
-  onClose,
+  onClose, navigazione,
   azioni = {},
   apriConfronto = false,
   analisiDaAprire,
@@ -325,6 +329,9 @@ function ContenutoRiepilogo({
   const saldiFattura = useSaldiRicevute(d ? companyId : undefined, /^\d{4}$/.test(annoSaldo) ? annoSaldo : "all");
   const saldoFattura = fatturaId ? saldiFattura.data?.get(fatturaId) : undefined;
   const permessi = usePermissions();
+  // «Collega ricezione senza DDT» sta tra le azioni in alto: il pannello si apre sotto solo quando serve.
+  const puoCollegareRicezioni = !!permessi.canManagePurchasing && !!permessi.canEditWarehouse && !permessi.solaLettura;
+  const [ricezioniAperte, setRicezioniAperte] = useState(false);
   const [rataScelta, setRataScelta] = useState<RataDaPagare | null>(null);
   const [modificaQuote, setModificaQuote] = useState(false);
   const [confronto, setConfronto] = useState(apriConfronto);
@@ -464,7 +471,8 @@ function ContenutoRiepilogo({
     return c && typeof c === "object" && !Array.isArray(c) ? (c as Record<string, string>) : {};
   }, [f?.conti_righe]);
   const contiRighe = useContiRighe({ companyId: companyId ?? "", fatturaId: String(f?.id ?? ""), salvati: contiSalvati, righe, onCambiato: aggiorna,
-    fornitorePiva: f?.cedente_piva ? String(f.cedente_piva) : null });
+    fornitorePiva: f?.cedente_piva ? String(f.cedente_piva) : null,
+    fornitoreNome: f?.cedente_ragione_sociale ? String(f.cedente_ragione_sociale) : null });
   // Con il piano dei conti anche una fattura di una riga sola sceglie il conto della riga: è quello che va nel giornale.
   const contiPerRiga = !!f && permessi.canViewCosts && !permessi.solaLettura && f.stato !== "rifiutata" && (righe.length > 1 || (righe.length === 1 && contiRighe.modo === "piano"));
   const chiudiRiepilogo = () => {
@@ -538,6 +546,12 @@ function ContenutoRiepilogo({
         className={`commessa-modal-layout ricevuta-riepilogo ${isMobile ? "max-h-[94dvh] rounded-t-2xl px-4 pb-4" : "max-h-[92dvh]"} [&_dl_a]:min-h-0 [&_dl_a]:min-w-0`}
       >
         <SheetHeader data-ui="dialog-header" className="ricevuta-testata text-left space-y-2">
+          {navigazione && <div className="flex items-center gap-2 text-xs">
+            {[-1, 1].map(passo => <button key={passo} type="button" className="rounded border px-2 py-1 disabled:opacity-40"
+              disabled={contiRighe.salvando || contiRighe.modificati || !!pagamenti || navigazione.indice + passo < 0 || navigazione.indice + passo >= navigazione.totale}
+              onClick={() => navigazione.vai(passo)}>{passo < 0 ? t("Fattura precedente") : t("Fattura successiva")}</button>)}
+            {navigazione.indice + 1} / {navigazione.totale}
+          </div>}
           <div className="ricevuta-testata-riga">
             <div className="ricevuta-identita">
               <SheetTitle className="ricevuta-fornitore text-lg leading-tight">{String(f?.cedente_ragione_sociale || "Fattura ricevuta")}</SheetTitle>
@@ -554,6 +568,7 @@ function ContenutoRiepilogo({
                 <Button variant="outline" size="sm" title={t("Versione completa e stampa")} aria-label={t("Versione completa e stampa")} onClick={apriCompleta}><FileText />{t("Versione completa")}</Button>
                 <Button variant="outline" size="sm" title={t("Scarica il file originale")} aria-label={t("Scarica il file originale")} onClick={() => void scaricaOriginale()}><Download />{t("Originale")}</Button>
               </>}
+              {puoCollegareRicezioni && <Button variant="outline" size="sm" title={t("Collega una riga a merce già ricevuta senza DDT")} aria-label={t("Collega ricezione senza DDT")} aria-expanded={ricezioniAperte} onClick={() => setRicezioniAperte(v => !v)}><PackageCheck />{t("Ricezione senza DDT")}</Button>}
               {permessi.canViewCosts && <Button variant="outline" size="sm" title={t("Confronta con DDT e ordini")} aria-label={t("Confronta con DDT e ordini")} onClick={() => setConfronto(true)}><ArrowLeftRight />{t("DDT e ordini")}</Button>}
             </div>}
           </div>
@@ -562,6 +577,12 @@ function ContenutoRiepilogo({
               {f.data_ricezione_sdi ? ` · ${t("arrivata dallo SDI il {data}", { data: formatDateShort(String(f.data_ricezione_sdi)) })}` : ""}</> : t("Caricamento del documento")}
           </SheetDescription>
           <StatoFatturaChip chip={chipStato} etichetta={t("Stato")} />
+          {f && (f.ai_riassunto || f.categoria_ai) ? (
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+              {f.ai_riassunto ? <><Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden /><span>{String(f.ai_riassunto)}</span></> : null}
+              {f.categoria_ai ? <Badge variant="secondary" className="px-1.5 py-0 text-[11px] font-normal">{String(f.categoria_ai)}{f.sottocategoria_ai ? ` · ${String(f.sottocategoria_ai)}` : ""}</Badge> : null}
+            </p>
+          ) : null}
         </SheetHeader>
         <div className="commessa-modal-body">
         {isLoading || !f ? (
@@ -578,18 +599,17 @@ function ContenutoRiepilogo({
           </div>
         ) : (
           <div className="space-y-5">
-            {companyId && fatturaId && permessi.canManagePurchasing && permessi.canEditWarehouse && !permessi.solaLettura && <CollegaRicezioneAutonomaFattura key={`${companyId}:${fatturaId}`} companyId={companyId} fatturaId={fatturaId} righe={f.righe} abilitato={!!permessi.canManagePurchasing && !!permessi.canEditWarehouse && !permessi.solaLettura} />}
-            {/* Fornitore: senza dati non resta un riquadro vuoto. */}
-            {(f.ai_riassunto || f.categoria_ai) ? (
-            <section className="rounded-lg border p-3 text-sm space-y-1">
-              {f.ai_riassunto ? (
-                <p className="flex gap-1.5 pt-1"><Sparkles className="h-4 w-4 shrink-0 text-primary mt-0.5" />{String(f.ai_riassunto)}</p>
-              ) : null}
-              {f.categoria_ai ? (
-                <div className="pt-1"><Badge variant="secondary">{String(f.categoria_ai)}{f.sottocategoria_ai ? ` · ${String(f.sottocategoria_ai)}` : ""}</Badge></div>
-              ) : null}
-            </section>
-            ) : null}
+            {puoCollegareRicezioni && companyId && fatturaId && (
+              <Dialog open={ricezioniAperte} onOpenChange={setRicezioniAperte}>
+                <DialogContent ampiezza="modulo" className="max-h-[88dvh] overflow-y-auto" onOpenAutoFocus={(e) => e.preventDefault()}>
+                  <DialogHeader>
+                    <DialogTitle>{t("Ricezione senza DDT")}</DialogTitle>
+                    <DialogDescription>{t("Collega una riga della fattura a merce già ricevuta. Non viene creato un altro carico.")}</DialogDescription>
+                  </DialogHeader>
+                  <CollegaRicezioneAutonomaFattura key={`${companyId}:${fatturaId}`} companyId={companyId} fatturaId={fatturaId} righe={f.righe} abilitato apertoDaFuori={ricezioniAperte} />
+                </DialogContent>
+              </Dialog>
+            )}
 
             {anomalie.length > 0 && (
               <section className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
@@ -753,7 +773,7 @@ function ContenutoRiepilogo({
               {!nota && companyId && !saldata &&
                 <VerificaPrimaDelPagamento companyId={companyId} fatturaId={String(f.id)} />}
               {!nota && permessi.canViewCosts && f.fornitore_id &&
-                <PrezziListinoFattura fornitoreId={String(f.fornitore_id)} righe={f.righe} xmlRaw={typeof f.xml_raw === "string" ? f.xml_raw : null} indiceCorpo={f.indice_corpo == null ? null : Number(f.indice_corpo)} puoModificare={!permessi.solaLettura} />}
+                <PrezziListinoFattura dataFattura={String(f.data_fattura ?? "").slice(0, 10)} fornitoreId={String(f.fornitore_id)} righe={f.righe} xmlRaw={typeof f.xml_raw === "string" ? f.xml_raw : null} indiceCorpo={f.indice_corpo == null ? null : Number(f.indice_corpo)} puoModificare={!permessi.solaLettura} />}
               {azioni.extraCollegamenti?.(d)}
             </section>
 

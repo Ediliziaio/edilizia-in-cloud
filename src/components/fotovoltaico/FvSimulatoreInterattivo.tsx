@@ -166,6 +166,7 @@ export function FvSimulatoreInterattivo({
             {t("Muovi i parametri e guarda come cambiano risparmio e rientro dell'investimento.")}
           </p>
         </div>
+        {modificato && <span className="text-xs text-slate-600">{t("Prova temporanea. Il PDF usa i valori confermati nel preventivo.")}</span>}
         {modificato && (
           <button
             type="button"

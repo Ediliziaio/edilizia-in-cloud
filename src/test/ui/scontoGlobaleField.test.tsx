@@ -159,4 +159,19 @@ describe("ScontoGlobaleField", () => {
     expect(container.textContent).toContain("max 10.0%");
     cleanup();
   });
+
+  it("scrivere un decimale cifra per cifra non perde il punto (bug: '10,5' diventava '105')", () => {
+    const onCommit = vi.fn();
+    const { container, cleanup } = render(onCommit);
+    // Come digita davvero una tastiera: ogni carattere arriva col testo già accumulato.
+    scrivi(container, "1");
+    scrivi(container, "10");
+    scrivi(container, "10.");
+    // Il punto appena scritto resta a schermo, non sparisce prima di poter scrivere la cifra dopo.
+    expect(container.querySelector<HTMLInputElement>("input")!.value).toBe("10.");
+    scrivi(container, "10.5");
+    expect(container.querySelector<HTMLInputElement>("input")!.value).toBe("10.5");
+    expect(onCommit).toHaveBeenLastCalledWith(10.5);
+    cleanup();
+  });
 });

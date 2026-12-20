@@ -101,6 +101,8 @@ RESET ROLE;
 -- Tabelle dei costi: riga visibile a chi non ha regole, nascosta con il «no», visibile a chi ha anche gli acquisti.
 SET LOCAL session_replication_role=replica;
 INSERT INTO public.cost_categories(company_id,name) VALUES('afc20000-0000-4000-a000-000000000001','cm-prova');
+INSERT INTO public.conti_costo_voce_cantiere(company_id,conto,voce)
+VALUES('afc20000-0000-4000-a000-000000000001','cm-prova','materiali');
 SET LOCAL session_replication_role=origin;
 DO $tabs$
 DECLARE u text;expected int;got int;
@@ -113,8 +115,10 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',format('afc20000-0000-4000-a000-000000000%s',u),true);
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO got FROM public.cost_categories WHERE name='cm-prova';
+  IF got<>expected THEN RAISE EXCEPTION 'cost_categories: accesso inatteso per %',u;END IF;
+  SELECT count(*) INTO got FROM public.conti_costo_voce_cantiere WHERE conto='cm-prova';
   RESET ROLE;
-  IF got<>expected THEN RAISE EXCEPTION 'cost_categories utente %: attese % righe, viste %',u,expected,got;END IF;
+  IF got<>expected THEN RAISE EXCEPTION 'conti_costo_voce_cantiere utente %: attese % righe, viste %',u,expected,got;END IF;
  END LOOP;
 END $tabs$;
 -- Margini nelle regole di riga e nelle funzioni.

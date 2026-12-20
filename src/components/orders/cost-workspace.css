@@ -136,3 +136,56 @@
   .commessa-cost-workspace .commessa-filter-counters button,
   .commessa-cost-workspace .commessa-payment-filters button { flex-shrink: 0; white-space: nowrap; min-height: 36px; }
 }
+
+/* ── Una sola veste per le cinque viste (18/12/2026): numeri, barra, tabella densa. ─────────── */
+.commessa-numeri-costi > div { display: flex; flex-direction: column; justify-content: flex-start; }
+.commessa-cost-workspace .commessa-card-numeri dl.commessa-numeri-costi {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+}
+.commessa-cost-workspace .commessa-card-numeri dl.commessa-numeri-costi > div { padding: 8px 12px; }
+.commessa-cost-workspace .commessa-card-numeri dl.commessa-numeri-costi > div + div { border-left: 1px solid hsl(var(--border) / .7); }
+.commessa-numeri-costi dt { color: hsl(var(--muted-foreground)); font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.commessa-numeri-costi .commessa-numero { margin-top: 2px; font-size: 15px; font-weight: 600; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.commessa-cost-workspace .commessa-card-numeri .commessa-numeri-costi dd.commessa-numero { margin-top: 2px; font-size: 15px; }
+.commessa-numeri-costi .commessa-numero-nota { margin-top: 1px; font-size: 11.5px; line-height: 1.35; color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.commessa-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; margin-bottom: 8px; }
+.commessa-barra-colonne { margin-left: auto; }
+.commessa-barra-colonne button { min-height: 30px; height: 30px; font-size: 13px; }
+.commessa-pillole { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.commessa-pillole button {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 10px;
+  border: 1px solid hsl(var(--border)); border-radius: 999px;
+  background: hsl(var(--background)); color: hsl(var(--foreground) / .8);
+  font-size: 12.5px; font-weight: 500; white-space: nowrap;
+}
+.commessa-pillole button:hover { background: hsl(var(--muted)); }
+.commessa-pillole button[aria-pressed="true"] { border-color: hsl(var(--primary) / .35); background: hsl(var(--primary) / .09); color: hsl(var(--primary)); font-weight: 600; }
+.commessa-pillola-numero { font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); font-weight: 500; }
+.commessa-pillole button[data-avviso] .commessa-pillola-numero { color: hsl(32 90% 35%); }
+.commessa-pillole button[aria-pressed="true"] .commessa-pillola-numero { color: inherit; }
+.commessa-cerca {
+  height: 28px; width: 200px; max-width: 100%; padding: 0 10px;
+  border: 1px solid hsl(var(--border)); border-radius: 7px; background: hsl(var(--background));
+  font-size: 13px;
+}
+.commessa-cerca:focus { outline: 2px solid hsl(var(--ring) / .5); outline-offset: 0; }
+
+.commessa-troncato { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commessa-chip-conto {
+  display: inline-block; max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
+  padding: 1px 6px; border-radius: 4px; background: hsl(var(--muted)); color: hsl(var(--foreground) / .8); font-size: 12px;
+}
+.commessa-chip-conto-vuoto { background: hsl(48 96% 89%); color: hsl(32 81% 29%); }
+
+@media (min-width: 640px) {
+  .commessa-cost-workspace .commessa-table th { padding: 7px 8px; }
+  .commessa-cost-workspace .commessa-table td { padding: 6px 8px; vertical-align: middle; white-space: nowrap; }
+  .commessa-cost-workspace .commessa-table td button { min-height: 28px; }
+  .commessa-cost-workspace .commessa-table td .commessa-azione { height: 28px; min-height: 28px; padding: 0 8px; font-size: 12px; }
+}
+@media (max-width: 639px) {
+  .commessa-barra .commessa-pillole { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .commessa-cerca { width: 100%; }
+}

@@ -24,6 +24,7 @@ import {
   GripVertical, Copy, Trash2, Percent, ChevronDown, Package, HardHat,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { InputBozza } from "@/components/ui/input-bozza";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -169,10 +170,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
             {/* Quantità */}
             <label className="flex items-center gap-1 text-[11px] text-muted-foreground max-sm:order-4">
               <span>{t("Qtà")}</span>
-              <Input
-                type="number"
-                inputMode="decimal"
-                min={0}
+              <InputBozza
                 aria-label={t("Quantità {descrizione}", { descrizione: String(voce.descrizione ?? "") })}
                 placeholder={review ? t("Da definire") : undefined}
                 value={voce.quantita==null || review && voce.quantita <= 0 ? '' : Number.isFinite(voce.quantita) ? voce.quantita : ''}
@@ -184,11 +182,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
             <span className="text-muted-foreground/60 max-sm:order-6">×</span>
             {/* Prezzo unitario */}
             <label className="flex items-center gap-1 text-[11px] text-muted-foreground max-sm:order-7">
-              <Input
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="0.01"
+              <InputBozza
                 aria-label={t("Prezzo {descrizione}", { descrizione: String(voce.descrizione ?? "") })}
                 placeholder={review ? t("Da definire") : undefined}
                 value={review && voce.prezzo_unitario <= 0 ? '' : voce.prezzo_unitario!=null && Number.isFinite(voce.prezzo_unitario) ? voce.prezzo_unitario : ""}
@@ -218,11 +212,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
               <PopoverContent align="start" className="w-52">
                 <Label className="text-xs font-medium">{t("Sconto riga (%)")}</Label>
                 <div className="mt-2 flex items-center gap-2">
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={100}
+                  <InputBozza
                     value={Number.isFinite(voce.sconto_pct) ? voce.sconto_pct : 0}
                     onChange={(e) => onChange({ sconto_pct: Math.min(100, Math.max(0, num(e.target.value))) })}
                     className="h-8 text-right tabular-nums"
@@ -308,11 +298,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
                     <label className="flex items-center gap-1.5 text-[11px]">
                       <Package className="h-3 w-3 text-sky-500" />
                       <span className="text-muted-foreground">{t("Materiali")}</span>
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        step="0.01"
+                      <InputBozza
                         value={Number.isFinite(voce.costo_materiali) ? voce.costo_materiali : 0}
                         onChange={(e) => onChange({ costo_materiali: num(e.target.value) })}
                         className="h-6 w-full px-1.5 text-right text-[11px] tabular-nums"
@@ -321,11 +307,7 @@ export default function VoceRow({ voce, onChange, onDelete, onDuplicate, showMar
                     <label className="flex items-center gap-1.5 text-[11px]">
                       <HardHat className="h-3 w-3 text-violet-500" />
                       <span className="text-muted-foreground">{t("Manodopera")}</span>
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        step="0.01"
+                      <InputBozza
                         value={Number.isFinite(voce.costo_manodopera) ? voce.costo_manodopera : 0}
                         onChange={(e) => onChange({ costo_manodopera: num(e.target.value) })}
                         className="h-6 w-full px-1.5 text-right text-[11px] tabular-nums"

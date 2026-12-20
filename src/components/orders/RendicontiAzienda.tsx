@@ -1,3 +1,4 @@
+import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 /**
  * Commesse → Rapportini → Rendiconti: i rendiconti giornalieri di TUTTE le commesse, senza entrare
  * nelle singole. Stessa riga della scheda della commessa, più cantiere e committente. Il popup è lo
@@ -9,7 +10,8 @@ import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronLeft, ChevronRight, FileText, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
+import { SpostaRendiconto } from "./SpostaRendiconto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,8 +19,8 @@ import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { RendicontoGiornalieroEditor } from "@/components/orders/RendicontoGiornalieroEditor";
 import { PulsantePdfRendiconto } from "@/components/orders/PulsantePdfRendiconto";
 import { RiepilogoCommittentiRendiconti, type FiltroCommittente } from "@/components/orders/RiepilogoCommittentiRendiconti";
-import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { NumeriBarra, BARRA_VISTA, CERCA_VISTA } from "@/components/orders/NumeriBarra";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { ScriviRendicontoScegliCommessa } from "@/components/orders/ScriviRendicontoScegliCommessa";
 import { fmtSafeDate } from "@/components/orders/TesseraGiorno";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,19 +34,21 @@ import { meseValido, spostaMese } from "@/lib/orders/rapportiniMese";
 import { intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
 import { riassuntoTestata, type StatoRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
-  chiaveCommittente, elencoRendicontiAzienda, filtraRendicontiAzienda, FILTRI_AZIENDA_VUOTI,
+  chiaveCommittente, elencoRendicontiAzienda, righeSciolteAzienda, filtraRendicontiAzienda, FILTRI_AZIENDA_VUOTI,
   type FiltriRendicontiAzienda, type RendicontoAzienda,
 } from "@/lib/rendiconti/rendicontiAzienda";
 import { situazioneFatturazione, type FiltroFatturazione, type Situazione } from "@/lib/rendiconti/riepilogoCommittenti";
 
+// Stesse pastiglie tenui dello storico: il colore dice lo stato senza urlare (19/12/2026).
 const COLORE: Record<StatoRendiconto, string> = {
-  bozza: "border-slate-300 bg-slate-100 text-slate-600",
-  confermato: "border-green-600 bg-green-600 text-white",
-  annullato: "border-red-300 bg-red-50 text-red-600",
+  bozza: "bg-amber-50 text-amber-800",
+  confermato: "bg-emerald-50 text-emerald-700",
+  annullato: "bg-red-50 text-red-600",
 };
 const VUOTO: RendicontoAzienda[] = [];
 const RendicontiPeriodoAzienda = lazy(() => import("@/components/orders/RendicontiPeriodoAzienda"));
-type VistaRendiconti = "elenco" | "committenti" | "dafatturare";
+const StoricoRendicontiPeriodo = lazy(() => import("@/components/orders/StoricoRendicontiPeriodo"));
+type VistaRendiconti = "elenco" | "committenti" | "dafatturare" | "storico";
 
 /**
  * «Per committente» risponde a «cosa ha già fatturato e cosa no», senza aprire le commesse: un clic su un
@@ -71,16 +75,25 @@ export default function RendicontiAzienda() {
   }, { replace: true });
 
   const [filtri, setFiltri] = useState<FiltriRendicontiAzienda>(FILTRI_AZIENDA_VUOTI);
+  const [cercaCommittente, setCercaCommittente] = useState("");
   const rv = params.get("rap_rvista");
-  const vista: VistaRendiconti = rv === "committenti" || rv === "dafatturare" ? rv : "elenco";
+  const vista: VistaRendiconti = rv === "committenti" || rv === "dafatturare" || rv === "storico" ? rv : "elenco";
   const [daRapportini, setDaRapportini] = useState(false);
   // «Cosa è fatturato e cosa no» ha senso su tutto: alla prima apertura il riepilogo parte da «Tutti i periodi».
   const setVista = (v: VistaRendiconti) => imposta({ rap_rvista: v === "elenco" ? null : v });
   /** «Cosa è fatturato e cosa no» si guarda su tutto: il periodo filtra solo l'Elenco, e non si tocca
    *  `rap_periodo`, che è dei Rapportini. */
   const intervallo = vista === "elenco" ? intervalloScelto : { da: null, a: null };
+  const [sposta, setSposta] = useState<RendicontoAzienda | null>(null);
   const [aperto, setAperto] = useState<{ id: string; orderId: string } | null>(null);
 
+  // Righe confermate scritte direttamente sulle commesse: questa vista conta i rendiconti del giorno, ma il
+  // rendiconto di periodo prende anche quelle. Si dice quante sono, o i conti non tornano con «Da fatturare».
+  const sciolte = useQuery({
+    queryKey: ["appalto-rendiconto", "sciolte-azienda", companyId],
+    enabled: !!companyId && canViewOrderAmounts && vista === "committenti",
+    queryFn: () => righeSciolteAzienda(companyId!),
+  });
   const lettura = useQuery({
     queryKey: ["rendiconti-azienda", companyId, intervallo?.da ?? null, intervallo?.a ?? null],
     enabled: !!companyId && canViewOrderAmounts && !!intervallo,
@@ -90,12 +103,37 @@ export default function RendicontiAzienda() {
   });
   const righe = lettura.data ?? VUOTO;
   const filtrati = useMemo(() => filtraRendicontiAzienda(righe, filtri), [righe, filtri]);
+  // «Per committente»: la ricerca prende committente, cantiere e codice commessa.
+  const perCommittente = useMemo(() => {
+    const parole = cercaCommittente.toLocaleLowerCase("it").normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/\s+/).filter(Boolean);
+    if (parole.length === 0) return righe;
+    return righe.filter((r) => {
+      const t = `${r.committente_nome} ${r.commessa_nome} ${r.commessa_codice ?? ""}`.toLocaleLowerCase("it").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return parole.every((p) => t.includes(p));
+    });
+  }, [righe, cercaCommittente]);
+  const totCommittenti = useMemo(() => {
+    let euro = 0, daFatturare = 0;
+    const chi = new Set<string>();
+    for (const r of perCommittente) {
+      const s = situazioneFatturazione(r);
+      if (!s) continue;
+      euro += r.totale; chi.add(chiaveCommittente(r));
+      if (s !== "fatturato") daFatturare += r.totale;
+    }
+    return { euro, daFatturare, committenti: chi.size };
+  }, [perCommittente]);
 
   const opzioniCantieri = useMemo(() => {
     const m = new Map<string, string>();
-    for (const r of righe) m.set(r.order_id, r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome);
-    return [{ value: "", label: tr("Cantieri") }, ...[...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "it"))];
-  }, [righe, tr]);
+    const n = new Map<string, number>();
+    for (const r of righe) {
+      if (filtri.committente && chiaveCommittente(r) !== filtri.committente) continue;
+      n.set(r.order_id, (n.get(r.order_id) ?? 0) + 1);
+      m.set(r.order_id, r.commessa_codice ? `${r.commessa_nome} · ${r.commessa_codice}` : r.commessa_nome);
+    }
+    return [{ value: "", label: tr("Cantieri") }, ...[...m].map(([value, label]) => ({ value, label: label + " (" + n.get(value) + ")" })).sort((a, b) => a.label.localeCompare(b.label, "it"))];
+  }, [righe, tr, filtri.committente]);
   const opzioniCommittenti = useMemo(() => {
     const m = new Map<string, string>();
     for (const r of righe) m.set(chiaveCommittente(r), r.committente_nome);
@@ -124,7 +162,7 @@ export default function RendicontiAzienda() {
     { chiave: "fatturazione", titolo: tr("Fatturazione"), classe: "w-40 max-lg:hidden" },
     { chiave: "totale", titolo: tr("Totale"), valore: (r) => r.totale, destra: true, classe: "w-24" },
     { chiave: "stato", titolo: tr("Stato"), valore: (r) => r.stato, classe: "w-20" },
-    { chiave: "pdf", titolo: tr("PDF"), ultima: true, destra: true, classe: "w-16" },
+    { chiave: "pdf", titolo: tr("Azioni"), ultima: true, destra: true, classe: "w-32" },
   ]);
 
   if (!canViewOrderAmounts) {
@@ -158,24 +196,45 @@ export default function RendicontiAzienda() {
   };
   const dalRiepilogo = (f: FiltroCommittente) => {
     setFiltri((prima) => ({ ...prima, committente: f.chiave ?? "", cantiere: f.orderId ?? "", fatturazione: f.situazione, stato: "", cerca: "" }));
-    setVista("elenco");
+    // «Per committente» conta tutti i periodi: l'elenco che si apre deve contare le stesse righe,
+    // non solo quelle del mese in corso (19/12/2026).
+    imposta({ rap_rvista: null, rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null });
   };
   const apri = (r: RendicontoAzienda) => setAperto({ id: r.id, orderId: r.order_id });
 
-  const periodoEtichetta = vista !== "elenco" ? tr("Tutti i rendiconti") : periodo === "mese" ? tr("I rendiconti del mese") : periodo === "tutti" ? tr("Tutti i rendiconti") : periodo === "ultimi30" ? tr("Ultimi 30 giorni") : periodo === "anno" ? tr("Quest’anno") : `${intervallo?.da ?? ""} → ${intervallo?.a ?? ""}`;
   const caricato = !!intervallo && !lettura.isLoading && !lettura.isError;
 
   return (
     <div className="space-y-3">
+      {companyId && sposta && canEditOrders && <SpostaRendiconto key={companyId + sposta.id} companyId={companyId} documento={sposta} chiudi={() => setSposta(null)} />}
       {/* Stessa testata dei rapportini: titolo, periodo e mese, «Scrivi rendiconto» e nel «⋯» «Crea dai rapportini». */}
       <TestataScheda
         titolo={tr("Rendiconti")}
         nuovo={canEditOrders ? <ScriviRendicontoScegliCommessa daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} /> : undefined}
         altre={canEditOrders ? [{ etichetta: tr("Crea dai rapportini"), icona: Wand2, onSelect: () => setDaRapportini(true) }] : undefined}
-        azioni={<>
-          {lettura.isFetching && !lettura.isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={tr("Aggiornamento")} />}
-          {/* Il periodo filtra l'Elenco; «Per committente» e «Da fatturare» guardano sempre tutto. */}
-          {vista === "elenco" && <OfficeSelect label={tr("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
+        azioni={lettura.isFetching && !lettura.isLoading ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={tr("Aggiornamento")} /> : undefined}
+      />
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {/* Le quattro viste hanno la stessa forma (19/12/2026): linguette in cima, sotto la barra
+                (ricerca e filtri a sinistra, numeri a destra), sotto la tabella. */}
+            <div className="border-b border-slate-100 px-2 py-1.5">
+              <div role="group" aria-label={tr("Dividi i rendiconti")} className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-100 p-0.5 [scrollbar-width:none]">
+                {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")], ["storico", tr("Storico mensili")]] as const).map(([id, etichetta]) => (
+                  <button key={id} type="button" aria-pressed={vista === id} onClick={() => setVista(id)}
+                    className={cn("shrink-0 whitespace-nowrap rounded-md px-3 py-1 text-xs transition-colors", vista === id ? "bg-white font-semibold text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2 p-2">
+            {vista === "elenco" || vista === "committenti" ? <>
+              <div className={BARRA_VISTA}>
+                {vista === "elenco" && <>
+                  <div className={CERCA_VISTA}>
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <Input value={filtri.cerca} onChange={(e) => setFiltri((f) => ({ ...f, cerca: e.target.value }))} placeholder={tr("Cerca nei rendiconti")} aria-label={tr("Cerca nei rendiconti")} className="h-8 w-full pl-8 text-xs" />
+                  </div>
+                    {vista === "elenco" && <OfficeSelect label={tr("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
             options={[{ value: "tutti", label: tr("Tutti i periodi") }, { value: "ultimi30", label: tr("Ultimi 30 giorni") }, { value: "mese", label: tr("Mese") }, { value: "anno", label: tr("Quest’anno") }, { value: "personalizzato", label: tr("Periodo personalizzato") }]}
             className="h-8 w-44 text-xs max-sm:w-auto max-sm:flex-1" />}
           {vista === "elenco" && periodo === "personalizzato" && <div className="flex flex-wrap items-center gap-2">
@@ -191,40 +250,8 @@ export default function RendicontiAzienda() {
             <span className="min-w-[8rem] text-center text-xs font-semibold text-slate-900 max-sm:min-w-[7rem]" aria-live="polite">{fmtSafeDate(`${mese}-01`, "LLLL yyyy")}</span>
             <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Mese successivo")} disabled={mese >= meseCorrente} onClick={() => imposta({ rap_mese: spostaMese(mese, 1) })}><ChevronRight className="h-4 w-4" /></Button>
           </div>}
-        </>}
-      />
-
-      {vista === "dafatturare" ? null : !intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
-        : lettura.isLoading ? <Skeleton className="h-64 w-full rounded-xl" />
-        : lettura.isError ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {messaggioErrore(lettura.error, tr("Elenco non caricato"))}
-            <Button variant="outline" size="sm" onClick={() => void lettura.refetch()}><RefreshCcw className="mr-1.5 h-3.5 w-3.5" />{tr("Riprova")}</Button>
-          </div>
-        ) : null}
-
-      {caricato && vista !== "dafatturare" && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <OperationalSummary embedded compatto fascia label={tr("Riepilogo rendiconti")} title={periodoEtichetta} icon={FileText}>
-            <OperationalSummaryMetric label={tr("Rendiconti")} value={String(tot.vivi)} hint={tot.vivi !== filtrati.length ? tr("Gli annullati non si contano") : undefined} />
-            <OperationalSummaryMetric label={tr("Totale")} value={formatCurrency(tot.euro)} />
-            <OperationalSummaryMetric label={tr("Da confermare")} value={String(tot.bozze)} tone={tot.bozze > 0 ? "amber" : undefined} />
-            {tot.senzaPrezzo > 0 && <OperationalSummaryMetric label={tr("Righe senza prezzo")} value={String(tot.senzaPrezzo)} tone="amber" />}
-          </OperationalSummary>
-        </section>
-      )}
-
-      {(caricato || vista === "dafatturare") && (
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-2">
-              {/* I filtri sono dell'elenco: il riepilogo per committente guarda sempre tutto il periodo. */}
-              {vista === "elenco" && <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-              <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                <Input value={filtri.cerca} onChange={(e) => setFiltri((f) => ({ ...f, cerca: e.target.value }))} placeholder={tr("Cerca nei rendiconti")} aria-label={tr("Cerca nei rendiconti")} className="h-8 w-full pl-8 text-xs" />
-              </div>
               <OfficeSelect label={tr("Cantiere")} value={filtri.cantiere} onValueChange={(v) => setFiltri((f) => ({ ...f, cantiere: v }))} options={opzioniCantieri} className="h-8 w-36 text-xs max-sm:flex-1" />
-              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri((f) => ({ ...f, committente: v }))} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
+              <OfficeSelect label={tr("Committente")} value={filtri.committente} onValueChange={(v) => setFiltri((f) => ({ ...f, committente: v, cantiere: !v || righe.some(r => r.order_id === f.cantiere && chiaveCommittente(r) === v) ? f.cantiere : "" }))} options={opzioniCommittenti} className="h-8 w-40 text-xs max-sm:flex-1" />
               <OfficeSelect label={tr("Stato")} value={filtri.stato} onValueChange={(v) => setFiltri((f) => ({ ...f, stato: v as FiltriRendicontiAzienda["stato"] }))} className={cn(TENDINA_STATO_BARRA, "w-32 max-sm:flex-1")}
                 options={[{ value: "", label: tr("Stati") }, { value: "bozza", label: tr("Bozza") }, { value: "confermato", label: tr("Confermato") }, { value: "annullato", label: tr("Annullato") }]} />
               <OfficeSelect label={tr("Tipo")} value={filtri.tipo} onValueChange={(v) => setFiltri((f) => ({ ...f, tipo: v as FiltriRendicontiAzienda["tipo"] }))} className="h-8 w-32 text-xs max-sm:flex-1"
@@ -232,28 +259,63 @@ export default function RendicontiAzienda() {
               <OfficeSelect label={tr("Fatturazione")} value={filtri.fatturazione} onValueChange={(v) => setFiltri((f) => ({ ...f, fatturazione: v as FiltriRendicontiAzienda["fatturazione"] }))} className="h-8 w-40 text-xs max-sm:flex-1"
                 options={[{ value: "", label: tr("Fatturazione") }, ...(Object.entries(nomeFatturazione) as Array<[FiltroFatturazione, string]>).map(([value, label]) => ({ value, label }))]} />
               {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFiltri(FILTRI_AZIENDA_VUOTI)}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
-              <SceltaColonne colonne={tab.scelta} compatto />
-              </div>}
-              <div role="group" aria-label={tr("Dividi i rendiconti")} className="ml-auto flex max-w-full gap-1 overflow-x-auto rounded-lg p-0.5 [scrollbar-width:none] max-sm:ml-0">
-                {([["elenco", tr("Elenco")], ["committenti", tr("Per committente")], ["dafatturare", tr("Da fatturare")]] as const).map(([id, etichetta]) => (
-                  <button key={id} type="button" aria-pressed={vista === id} onClick={() => setVista(id)}
-                    className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors", vista === id ? "bg-orange-50 font-semibold text-slate-950 shadow-sm ring-1 ring-orange-100" : "text-slate-500 hover:text-slate-900")}>{etichetta}</button>
-                ))}
+                  <SceltaColonne colonne={tab.scelta} compatto />
+                  <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" righe={tab.ordina(filtrati).filter(r => r.stato !== "annullato" && r.righe > 0).map(r => ({
+                id: r.id, rendiconto: r, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
+              }))} />
+                </>}
+                {vista === "committenti" && <>
+                  <div className={CERCA_VISTA}>
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    <Input value={cercaCommittente} onChange={(e) => setCercaCommittente(e.target.value)} placeholder={tr("Cerca committente o commessa")} aria-label={tr("Cerca committente o commessa")} className="h-8 w-full pl-8 text-xs" />
+                  </div>
+                  <span className="text-xs text-slate-500" title={tr("Conta tutti i rendiconti dell'azienda, non solo quelli del periodo: «da fatturare» deve comprendere anche gli arretrati.")}>{tr("Tutti i periodi")}</span>
+                  {/* Le righe scritte direttamente sulle commesse: qui non si contano, ma finiscono nel rendiconto di
+                      periodo. Una riga discreta, non un riquadro (19/12/2026). */}
+                  {(sciolte.data?.length ?? 0) > 0 && (
+                    <button type="button" onClick={() => imposta({ rap_rvista: "dafatturare" })}
+                      title={tr("Righe confermate scritte direttamente sulle commesse, senza rendiconto del giorno: qui non si contano, ma entrano nel rendiconto di periodo. Si vedono in «Da fatturare».")}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-amber-800 hover:bg-amber-50">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                      {tr("+ {importo} scritti sulle commesse", { importo: formatCurrency(sciolte.data!.reduce((s, r) => s + r.totale, 0)) })}
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  )}
+                  {caricato && <NumeriBarra numeri={[
+                    { etichetta: tr("Committenti"), valore: totCommittenti.committenti },
+                    { etichetta: tr("Totale"), valore: formatCurrency(totCommittenti.euro) },
+                    totCommittenti.daFatturare > 0 && { etichetta: tr("Da fatturare"), valore: formatCurrency(totCommittenti.daFatturare), tono: "ambra" },
+                  ]} />}
+                </>}
+                {caricato && vista === "elenco" && <NumeriBarra numeri={[
+                  { etichetta: tr("Rendiconti"), valore: tot.vivi },
+                  { etichetta: tr("Totale"), valore: formatCurrency(tot.euro) },
+                  tot.bozze > 0 && { etichetta: tr("Da confermare"), valore: tot.bozze, tono: "ambra" },
+                  tot.senzaPrezzo > 0 && { etichetta: tr("Righe senza prezzo"), valore: tot.senzaPrezzo, tono: "ambra" },
+                ]} />}
               </div>
-            </div>
-            {vista === "dafatturare" ? <div className="p-2"><Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}><RendicontiPeriodoAzienda /></Suspense></div>
-              : righe.length === 0 ? <p className="px-6 py-10 text-center text-sm text-slate-600">{tr("Nessun rendiconto in questo periodo.")}</p>
-              : vista === "committenti" ? <div className="p-2">
-              <p className="mb-2 text-xs text-slate-500">{tr("Conta tutti i rendiconti dell'azienda, non solo quelli del periodo: «da fatturare» deve comprendere anche gli arretrati.")}</p>
-              <RiepilogoCommittentiRendiconti righe={righe} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
-            </div>
-              : filtrati.length === 0 ? <p className="p-4 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto con questi filtri.")}</p>
+              {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
+                : lettura.isLoading ? <Skeleton className="h-64 w-full rounded-xl" />
+                : lettura.isError ? (
+                  <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {messaggioErrore(lettura.error, tr("Elenco non caricato"))}
+                    <Button variant="outline" size="sm" onClick={() => void lettura.refetch()}><RefreshCcw className="mr-1.5 h-3.5 w-3.5" />{tr("Riprova")}</Button>
+                  </div>
+                ) : null}
+            </> : null}
+            {vista === "dafatturare" ? <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}><RendicontiPeriodoAzienda /></Suspense>
+              : vista === "storico" ? <Suspense fallback={<Skeleton className="h-40 w-full rounded-xl" />}><StoricoRendicontiPeriodo /></Suspense>
+              : !caricato ? null
+              : righe.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto in questo periodo.")}</p>
+              : vista === "committenti" ? perCommittente.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun committente o commessa con questo nome.")}</p>
+              : <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
+              : filtrati.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto con questi filtri.")}</p>
               : (
-                <div className="overflow-x-auto">
-                  <table className="w-full table-fixed border-collapse text-sm">
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full table-fixed border-collapse text-xs">
                     <caption className="sr-only">{tr("Rendiconti al committente")}</caption>
                     <thead>
-                      <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                      <tr className="border-b bg-slate-50 text-left text-[11px] text-slate-500">
                         {tab.teste("px-2 py-1.5 font-medium")}
                       </tr>
                     </thead>
@@ -263,11 +325,11 @@ export default function RendicontiAzienda() {
                           {tab.celle({
                             giorno: (
                           <td className="whitespace-nowrap px-3 py-1.5">
-                            <button type="button" onClick={() => apri(r)} className="text-left font-medium tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{fmtSafeDate(r.data, "dd/MM/yyyy")}</button>
+                            <button type="button" onClick={() => apri(r)} className="text-left tabular-nums focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{fmtSafeDate(r.data, "dd/MM/yyyy")}</button>
                           </td>
                             ),
                             numero: (
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right font-mono text-xs text-muted-foreground">{r.numero}</td>
+                          <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-slate-500">{r.numero}</td>
                             ),
                             cantiere: (
                           <td className="overflow-hidden px-2 py-1.5">
@@ -298,10 +360,12 @@ export default function RendicontiAzienda() {
                           <td className="whitespace-nowrap px-2 py-1.5 text-right font-semibold tabular-nums">{formatCurrency(r.totale)}</td>
                             ),
                             stato: (
-                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("rounded border px-1.5 text-[10px]", COLORE[r.stato])}>{nomeStato[r.stato]}</span></td>
+                          <td className="whitespace-nowrap px-2 py-1.5"><span className={cn("rounded px-1.5 py-0.5 text-[10px] font-medium", COLORE[r.stato])}>{nomeStato[r.stato]}</span></td>
                             ),
                             pdf: (
-                          <td className="whitespace-nowrap px-2 py-1.5 text-right">{r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-7 px-2 text-xs" />}</td>
+                          <td className="whitespace-nowrap px-2 py-1 text-right">
+                            {canEditOrders && r.stato !== "annullato" && <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={e => { e.stopPropagation(); setSposta(r); }}>{tr("Sposta")}</Button>}
+                            {r.stato !== "annullato" && <PulsantePdfRendiconto rendicontoId={r.id} className="h-6 gap-1 px-2 text-xs" />}</td>
                             ),
                           })}
                         </tr>
@@ -310,8 +374,8 @@ export default function RendicontiAzienda() {
                   </table>
                 </div>
               )}
-          </section>
-      )}
+            </div>
+      </section>
 
       {aperto && (
         <RendicontoGiornalieroEditor key={aperto.id} orderId={aperto.orderId} rendicontoId={aperto.id} puoModificare={canEditOrders}

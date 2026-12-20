@@ -16,6 +16,7 @@
  *
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
+import { anteprimaPeriodo, type RigaPeriodo } from "@/lib/rendiconti/anteprimaPeriodo";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,6 +90,11 @@ interface Props {
   vedeImporti: boolean;
   /** Dentro un pannello che ha già la sua cornice. */
   senzaCornice?: boolean;
+  /** Mostra solo questo rendiconto di periodo (dallo storico), con «Mostra tutti» per gli altri. */
+  soloSalId?: string | null;
+  /** Ogni volta che cresce apre «Componi il rendiconto»: lo usa la finestra di «Da fatturare»,
+   *  che ha il pulsante principale in testa (19/12/2026). Con questa prop il pulsante del blocco sparisce. */
+  richiestaComponi?: number;
 }
 
 const giornoIT = (iso: string) => {
@@ -96,7 +102,7 @@ const giornoIT = (iso: string) => {
   return g && m && a ? `${g}/${m}/${a.slice(2)}` : iso;
 };
 
-export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModificare, vedeImporti, senzaCornice = false }: Props) {
+export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModificare, vedeImporti, senzaCornice = false, soloSalId = null, richiestaComponi }: Props) {
   const t = useT();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -132,6 +138,38 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   );
 
   const [form, setForm] = useState<{ dal: string; al: string; soloQuesta: boolean; note: string } | null>(null);
+  const cumulativoModo = modoFatturazione === "mensile_cumulativa";
+  // Richiesta dalla finestra che contiene il blocco: si apre il modulo col periodo delle giornate in attesa.
+  const [ultimaRichiesta, setUltimaRichiesta] = useState(richiestaComponi ?? 0);
+  if ((richiestaComponi ?? 0) !== ultimaRichiesta) {
+    setUltimaRichiesta(richiestaComponi ?? 0);
+    if (richiestaComponi) setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativoModo && !!orderId, note: "" });
+  }
+  const ordineAnteprima = form?.soloQuesta ? orderId : null;
+  const periodoValido = !!form?.dal && !!form.al && form.dal <= form.al;
+  const anteprima = useQuery({
+    queryKey: ["appalto-rendiconto", "anteprima", committenteId, ordineAnteprima, form?.dal, form?.al],
+    enabled: periodoValido && vedeImporti && puoModificare && !!committenteId,
+    queryFn: async ({signal}) => {
+      if (!form) throw new Error("Periodo mancante");
+      const righe: RigaPeriodo[] = [];
+      for (let da = 0; ; ) {
+        let q = supabase.from("appalto_rendiconto_righe_visibili")
+          .select("id,stato,sal_id,importo,categoria,orders!inner(customer_id,deleted_at)")
+          .eq("orders.customer_id", committenteId).is("orders.deleted_at", null)
+          .in("stato", ["bozza", "confermata"]).is("sal_id", null)
+          .gte("data", form.dal).lte("data", form.al).order("id");
+        if (ordineAnteprima) q = q.eq("order_id", ordineAnteprima);
+        const {data,error} = await q.range(da,da+499).abortSignal(signal);
+        if (error) throw error;
+        if (!data?.length) break;
+        righe.push(...data as unknown as RigaPeriodo[]);
+        if (data.length < 500) break;
+        da += data.length;
+      }
+      return anteprimaPeriodo(righe);
+    },
+  });
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
   const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
@@ -160,17 +198,25 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
     },
   });
 
+  const [tuttiSal, setTuttiSal] = useState(false);
+  // I rendiconti già fatturati sono archivio: con gli anni diventano decine di schede e nascondono
+  // quelli da lavorare. Si vedono a richiesta (19/12/2026); lo storico completo sta in «Storico mensili».
+  const tantiSal = (sal.data ?? []).length > 3;
+  const elencoSal = (sal.data ?? []).filter((s) => tuttiSal || (soloSalId ? s.id === soloSalId : !tantiSal || s.stato !== "fatturato"));
+  const nascosti = (sal.data ?? []).length - elencoSal.length;
   const firme = useRichiesteFirmaRendiconti((sal.data ?? []).filter((s) => s.stato === "inviato").map((s) => s.id));
 
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
   // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
+  // Solo i rendiconti mostrati qui: senza, si leggevano le ritenute di tutte le aziende visibili.
+  const salMostrati = (sal.data ?? []).map((s) => s.id);
   const nelRegistro = useQuery({
-    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, companyId],
-    enabled: !!companyId && vedeImporti && !!committenteId && !!permessi.isAdmin,
+    queryKey: ["appalto-sal-ritenute-registro", committenteId, orderId, companyId, salMostrati],
+    enabled: !!companyId && vedeImporti && !!committenteId && !!permessi.isAdmin && salMostrati.length > 0,
     queryFn: async (): Promise<Set<string>> => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any).from("ritenute_garanzia")
-        .select("appalto_sal_id").eq("company_id", companyId).not("appalto_sal_id", "is", null);
+        .select("appalto_sal_id").eq("company_id", companyId).in("appalto_sal_id", salMostrati);
       if (error) throw error;
       return new Set(((data ?? []) as Array<{ appalto_sal_id: string }>).map((r) => r.appalto_sal_id));
     },
@@ -431,22 +477,31 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           ? t("Il contratto prevede un documento al mese con tutte le commesse di questo committente.")
           : t("Il contratto prevede un rendiconto per commessa.")
       }
-      action={puoModificare ? (
+      action={puoModificare && richiestaComponi === undefined ? (
         <Button size="sm" variant="outline"
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Componi")}
+          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
         </Button>
       ) : undefined}
     >
       {sal.isLoading ? (
         <Skeleton className="h-20 w-full" />
-      ) : (sal.data ?? []).length === 0 ? (
+      ) : elencoSal.length === 0 && nascosti > 0 ? (
         <p className="text-sm text-slate-500">
-          {t("Nessun rendiconto. Si compone da quello che è già confermato: le righe in bozza restano fuori finché non le guardi.")}
+          {t("Nessun rendiconto da lavorare: sono tutti fatturati.")}{" "}
+          <button type="button" className="underline-offset-2 hover:text-slate-900 hover:underline" onClick={() => setTuttiSal(true)}>
+            {t("Mostra anche i {n} già fatturati", { n: nascosti })}
+          </button>
+        </p>
+      ) : elencoSal.length === 0 ? (
+        <p className="text-sm text-slate-500">
+          {richiestaComponi !== undefined
+            ? t("Ancora nessun rendiconto: componilo dal pulsante qui sopra.")
+            : t("Nessun rendiconto. Si compone da quello che è già confermato: le righe in bozza restano fuori finché non le guardi.")}
         </p>
       ) : (
         <div className="space-y-2">
-          {(sal.data ?? []).map((s) => {
+          {elencoSal.map((s) => {
             const info = STATI_SAL[s.stato] ?? { etichetta: s.stato, spiega: "" };
             return (
               <div key={s.id} className={cn(
@@ -615,6 +670,13 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
               </div>
             );
           })}
+          {nascosti > 0 && (
+            <button type="button" className="text-xs text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline" onClick={() => setTuttiSal(true)}>
+              {soloSalId
+                ? t("Mostra anche gli altri {n} rendiconti di questo committente", { n: nascosti })
+                : t("Mostra anche i {n} già fatturati", { n: nascosti })}
+            </button>
+          )}
         </div>
       )}
 
@@ -650,6 +712,21 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                   <Switch checked={form.soloQuesta} onCheckedChange={(v) => setForm({ ...form, soloQuesta: v })} />
                 </div>
               )}
+              <div role="status" className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
+                {!periodoValido ? t("Verifica i dati prima di salvare.") :
+                  anteprima.isFetching ? t("Caricamento…") :
+                  anteprima.isError ? <button type="button" className="underline" onClick={() => void anteprima.refetch()}>{t("Controllo non riuscito")} · {t("Riprova")}</button> :
+                  anteprima.data && <>
+                    <div className="flex justify-between font-semibold">
+                      <span>{t("Anteprima")} · {t("Confermate")} {anteprima.data.confermate}</span>
+                      <span>{euro(anteprima.data.importo, true)}</span>
+                    </div>
+                    {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
+                      <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
+                    </div>)}
+                    {anteprima.data.bozze > 0 && <p className="text-amber-700">{t("In bozza")} · {anteprima.data.bozze}</p>}
+                  </>}
+              </div>
               <div>
                 <Label htmlFor="s-note">{t("Note per il committente")}</Label>
                 <Textarea id="s-note" rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
@@ -658,7 +735,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setForm(null)}>{t("Annulla")}</Button>
-            <Button disabled={!form?.dal || !form?.al || componi.isPending} onClick={() => form && componi.mutate(form)}>
+            <Button disabled={!periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || componi.isPending} onClick={() => form && componi.mutate(form)}>
               {componi.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               {t("Componi")}
             </Button>

@@ -147,7 +147,7 @@ const DEFINIZIONI: DefIndicatore[] = [
 function formattaValore(ind: Indicatore, unita: string, decimali = 0): string {
   if (ind.valore === null) {
     // Caso speciale: allarme senza valore calcolabile (es. solo acconti, ∞).
-    return ind.stato === "allarme" ? "∞" : "—";
+    return ind.stato === "allarme" && !ind.valoreAssente ? "∞" : "—";
   }
   return `${ind.valore.toLocaleString(intlCampo(), { maximumFractionDigits: decimali })}${unita}`;
 }

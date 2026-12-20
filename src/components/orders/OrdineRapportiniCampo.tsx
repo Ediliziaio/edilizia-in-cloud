@@ -519,13 +519,13 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                           </button>
                         </td>,
                         chi: <td className="overflow-hidden px-2 py-1.5">
-                          <button type="button" onClick={apri} className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                          <button type="button" onClick={apri} aria-expanded={aperto} className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                             <span dir="auto" className="truncate font-medium text-slate-900">{autore}</span>
                             <SourceBadge source={r.source} />
                           </button>
                         </td>,
                         lavori: <td className="overflow-hidden px-2 py-1.5">
-                          <button type="button" onClick={apri} className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                          <button type="button" onClick={apri} aria-expanded={aperto} className="flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                             <span dir="auto" className="truncate text-slate-700">{r.descrizione_lavori?.trim() || t("Senza descrizione")}</span>
                             {r.lavoro_completato && (
                               <Badge variant="outline" className="shrink-0 border-emerald-600 bg-emerald-600 py-0 text-[10px] text-white">{t("Fine lavori")}</Badge>

@@ -37,7 +37,7 @@ export interface UseArticleImageUpload {
   /** true mentre rimozione in corso. */
   isRemoving: boolean;
   /** Upload: ritorna URL pubblico con cache-bust, o errore. */
-  upload: (familyId: string, file: File) => Promise<UploadResult>;
+  upload: (familyId: string, file: File, nuovaVersione?: boolean) => Promise<UploadResult>;
   /** Rimuove tutti i file legati a quella famiglia dal bucket. */
   remove: (familyId: string) => Promise<{ ok: boolean; error?: string }>;
 }
@@ -50,6 +50,7 @@ export function useArticleImageUpload(): UseArticleImageUpload {
   const upload = async (
     familyId: string,
     file: File,
+    nuovaVersione = false,
   ): Promise<UploadResult> => {
     if (!companyId) return { ok: false, error: "Azienda non identificata" };
     if (!familyId) return { ok: false, error: "ID articolo mancante" };
@@ -72,10 +73,12 @@ export function useArticleImageUpload(): UseArticleImageUpload {
     try {
       const ext = file.name.split(".").pop()?.toLowerCase() || "png";
       const folder = companyId;
-      const filePath = `${folder}/${familyId}.${ext}`;
+      const filePath = nuovaVersione
+        ? `${folder}/${familyId}.${crypto.randomUUID()}.${ext}`
+        : `${folder}/${familyId}.${ext}`;
 
       // Pulisci eventuali file precedenti con altre estensioni (es. png → jpg)
-      const { data: existing } = await supabase.storage
+      const { data: existing } = nuovaVersione ? { data: null } : await supabase.storage
         .from(BUCKET)
         .list(folder, { search: familyId });
 
@@ -90,7 +93,7 @@ export function useArticleImageUpload(): UseArticleImageUpload {
 
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
-        .upload(filePath, file, { upsert: true, cacheControl: "3600" });
+        .upload(filePath, file, { upsert: !nuovaVersione, cacheControl: "3600" });
 
       if (uploadError) throw uploadError;
 

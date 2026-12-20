@@ -129,7 +129,14 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
     <div className="space-y-5">
       {/* Niente testata: il titolo della pagina lo mette già il layout delle impostazioni (un solo h1) e il saldo
           sta nel riquadro qui sotto. Una sola frase per i servizi bloccati, sia qui sia dentro Piano abbonamento. */}
-      {hasBlocked && (
+      {emailWallet?.welcomeAI && (
+        <Alert><AlertDescription>
+          {(emailWallet.freeBalance ?? 0) > 0
+            ? "Il credito di benvenuto è riservato all’AI e separato dalle ricariche aziendali."
+            : "Credito di benvenuto esaurito. I tuoi documenti e le funzioni manuali restano disponibili."}
+        </AlertDescription></Alert>
+      )}
+      {hasBlocked && !emailWallet?.welcomeAI && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>

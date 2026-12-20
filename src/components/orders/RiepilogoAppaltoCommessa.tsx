@@ -120,7 +120,7 @@ export function RiepilogoAppaltoCommessa({
         </>}
         {canViewMargins && <>
           <Riquadro
-            label={t("Margine €")}
+            label={totali.righeSenzaCosto > 0 ? t("Margine parziale €") : t("Margine €")}
             value={caricamento ? "…" : marg.margine === null ? "—" : euro(marg.margine, true)}
             hint={daSal && marg.margine === null ? notaMargineSal : marg.nota}
             icon={<TrendingUp className="h-3.5 w-3.5" />}
@@ -128,7 +128,7 @@ export function RiepilogoAppaltoCommessa({
             onClick={onApriRendiconto}
           />
           <Riquadro
-            label={t("Margine %")}
+            label={totali.righeSenzaCosto > 0 ? t("Margine parziale %") : t("Margine %")}
             value={caricamento ? "…" : marg.marginePct === null ? "—" : `${marg.marginePct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}
             hint={daSal && marg.marginePct === null ? notaMargineSal : marg.notaPct}
             icon={<Percent className="h-3.5 w-3.5" />}

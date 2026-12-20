@@ -74,13 +74,19 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
   // Bozza locale: serve perché un valore oltre il limite si vede scritto ma non
   // viene propagato al preventivo finché non rientra.
   const [bozza, setBozza] = useState<number | null>(null);
-  const mostrato = bozza ?? value;
-  const verdetto = classifyDiscount(mostrato, esito);
+  const valoreBozza = bozza ?? value;
+  // Testo digitato, finché si scrive: senza, il punto/virgola decimale appena
+  // battuto spariva subito (il campo mostra il numero già arrotondato) e la cifra
+  // dopo si attaccava a quella prima — "10,5" diventava "105" invece di restare 10,5.
+  const [testo, setTesto] = useState<string | null>(null);
+  const mostrato = testo ?? (Number.isFinite(valoreBozza) ? String(Math.round(valoreBozza * 100) / 100) : "0");
+  const verdetto = classifyDiscount(valoreBozza, esito);
   const bloccato = verdetto === "blocked" && !canApproveDiscounts;
   const daApprovare = verdetto === "approve" && !canApproveDiscounts;
 
   const scrivi = (raw: string) => {
     if (!sconti.imposta) return;
+    setTesto(raw);
     const v = toPct(raw);
     if (classifyDiscount(v, esito) === "blocked" && !canApproveDiscounts) {
       setBozza(v); // resta a schermo con l'avviso, ma non entra nel preventivo
@@ -92,6 +98,7 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
 
   const portaAlMassimo = () => {
     setBozza(null);
+    setTesto(null);
     onCommit(esito.scontoMaxPct);
   };
 
@@ -111,14 +118,15 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
       <div className="relative">
         <Input
           id={id}
-          type="number"
+          // Testo, non number: un <input type="number"> cancella da solo un valore
+          // a metà come "10." (non è un numero valido per il browser) prima ancora
+          // che il nostro codice lo veda — qui la cifra dopo il punto si perdeva sempre.
+          type="text"
           inputMode="decimal"
-          min={0}
-          max={100}
-          step="0.5"
-          value={Number.isFinite(mostrato) ? String(Math.round(mostrato * 100) / 100) : "0"}
+          value={mostrato}
           onChange={(e) => scrivi(e.target.value)}
           disabled={!sconti.imposta}
+          onBlur={() => setTesto(null)}
           aria-invalid={bloccato}
           className={`h-9 pr-7 text-sm tabular-nums ${bloccato ? "border-destructive focus-visible:ring-destructive" : ""}`}
         />
@@ -132,7 +140,7 @@ export function ScontoGlobaleField({ id, value, onCommit, imponibileLordo, tipoL
       {conScontoRapido && sconti.imposta && (
         <ScontoRapido
           className="pt-1"
-          valorePct={mostrato}
+          valorePct={valoreBozza}
           // Chi può approvare sconti non ha un tetto: vede solo il limite (come nel campo).
           massimoPct={canApproveDiscounts ? null : esito.scontoMaxPct}
           imponibileLordo={imponibileLordo}

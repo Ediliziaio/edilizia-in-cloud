@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSicurezzaCantiereAuthorization } from "@/hooks/useSicurezzaCantiereAuthorization";
-import { verificaIterNegativa } from "@/lib/sicurezza/posIter";
+import { statoPosCommessa } from "@/lib/sicurezza/posIter";
+import { useAvviiPerElencoPos } from "@/hooks/useAvviiPerElencoPos";
 import {
   useEliminaPos,
   usePosElenco,
@@ -57,6 +58,37 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
   const { data: elenco = [], isLoading, isError, refetch } = usePosElenco();
   const [riuso,setRiuso]=useState<PosRiga|null>(null);
   const elimina = useEliminaPos();
+  // L'Avvio sicurezza di tutte le commesse, in due letture: senza, l'elenco direbbe «Approvato» anche dopo il
+  // cambio del PSC in uso. Finché non arriva non si mostrano né verde né giallo: meglio niente che un verde non verificato.
+  const avvii = useAvviiPerElencoPos();
+  const bollino = (p: PosRiga) => {
+    const stato = statoPosCommessa(p, avvii.avvioDi(p.order_id));
+    // L'esito negativo è scritto nel POS: si vede subito, anche se l'Avvio sta caricando o non si legge.
+    if (stato.esitoNegativo) return (
+      <p data-stato-pos="negativo" className="rounded-md border border-red-200 bg-red-50 px-2 py-1 text-xs font-medium text-red-700">
+        {t("Verifica negativa: i lavori non possono iniziare")}
+      </p>
+    );
+    if (p.daCompilare) return null;
+    if (avvii.errore) return p.status === "approvato" ? (
+      <p className="text-xs font-medium text-amber-800">
+        {t("Stato rispetto alla commessa non disponibile.")}{" "}
+        <button type="button" className="underline" onClick={(e) => { e.stopPropagation(); avvii.riprova(); }}>{t("Riprova")}</button>
+      </p>
+    ) : null;
+    if (!avvii.pronto) return null;
+    if (stato.livello === "da_fare") return (
+      <p data-stato-pos="da_fare" className="text-xs text-muted-foreground">
+        <span className="font-medium text-amber-700">{t("Da fare:")}</span> {t(stato.prossimoPasso ?? "")}
+      </p>
+    );
+    if (stato.livello === "a_posto") return (
+      <p data-stato-pos="a_posto" className="text-xs font-medium text-emerald-700">
+        {t("Firma e verifiche registrate")}
+      </p>
+    );
+    return null;
+  };
 
   const [expandedMissing, setExpandedMissing] = useState<Set<string>>(
     new Set(),
@@ -214,9 +246,7 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
               {p.iter.firma_datore_il && (
                 <p className="text-xs text-muted-foreground">{t("Firma datore registrata: {firma_datore_il}", { firma_datore_il: String(dataIt(p.iter.firma_datore_il) ?? "") })}</p>
               )}
-              {verificaIterNegativa(p.contenuto, p.iter) && (
-                <p className="text-xs font-medium text-red-700">{t("Verifica negativa: i lavori non possono iniziare")}</p>
-              )}
+              {bollino(p)}
             </>
           )}
           renderActions={azioniPos}
@@ -264,6 +294,7 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
               render: (p) => dataIt(p.iter.firma_datore_il) || "—",
             },
             { label: t("Creazione"), render: (p) => dataIt(p.created_at) },
+            { label: t("Stato rispetto alla commessa"), render: (p) => bollino(p) ?? "—" },
           ]}
         />
       )}

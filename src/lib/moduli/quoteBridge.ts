@@ -120,6 +120,9 @@ export async function upsertModuleQuote(input: ModuleQuoteInput): Promise<Module
   const { quoteNumber, patch } = await preparaDatiModuleQuote(input, existing);
 
   if (existing) {
+    // Nato classico e portato nel preventivatore (stesso id): le voci di prima non seguono le modifiche e
+    // il cliente le vedrebbe nella pagina di firma accanto al totale nuovo. Quelle vere sono nel progetto.
+    if (existing.id === input.progettoId) await togliVociSuperate(input.companyId, existing.id);
     const { data, error } = await supabase
       .from("quotes")
       .update(patch)
@@ -143,6 +146,16 @@ export async function upsertModuleQuote(input: ModuleQuoteInput): Promise<Module
     .single();
   if (error) throw new Error(error.message);
   return data as ModuleQuoteRow;
+}
+
+async function togliVociSuperate(companyId: string, quoteId: string) {
+  const { error } = await supabase.from("quote_items").delete().eq("company_id", companyId).eq("quote_id", quoteId);
+  if (error) throw new Error(error.message);
+  // Senza permesso la cancellazione non dà errore: meglio fermarsi che mandare voci vecchie.
+  const { count, error: erroreConta } = await supabase.from("quote_items")
+    .select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("quote_id", quoteId);
+  if (erroreConta) throw new Error(erroreConta.message);
+  if (count) throw new Error("Non hai i permessi per aggiornare le voci di questo preventivo: chiedi a un amministratore di inviarlo.");
 }
 
 /** Prepara numerazione e PDF prima del salvataggio, anche quando il computo salva testata e righe in una sola transazione. */

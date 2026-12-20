@@ -11,9 +11,11 @@ import { PhoneCall, Sparkles, History, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { LeadHandling } from "@/hooks/useCallCenterReport";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { testoPercento } from "@/lib/reporting/callCenterNumeri";
 
+/** I tassi di risposta arrivano già calcolati dal database (`null` se non ci sono chiamate): qui solo «—» o «N%». */
 function pct(n: number | null | undefined) {
-  return n === null || n === undefined ? "—" : `${n}%`;
+  return testoPercento(n);
 }
 function num(n: number | null | undefined) {
   return (n ?? 0).toLocaleString(intlCampo());

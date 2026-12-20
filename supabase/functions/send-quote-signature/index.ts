@@ -179,6 +179,15 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Identità di sessione, mai il commerciale assegnato o un parametro del browser.
+    const { data: profilo } = await comeChiChiama.from("profiles").select("first_name,last_name")
+      .eq("id", userId).maybeSingle();
+    const traccia = {
+      quote_id: quote.id, quote_number: quote.quote_number, quote_revision: quote.revision_number ?? null,
+      quote_sender_id: userId,
+      quote_sender_name: [profilo?.first_name, profilo?.last_name].filter(Boolean).join(" ").trim() || null,
+    };
+
     // Calculate expires_at
     const daysValid = expires_days && expires_days > 0 ? expires_days : 30;
     const expiresAt = new Date();
@@ -237,7 +246,7 @@ Deno.serve(async (req) => {
         templateName: "quote_pdf_semplice",
         skipCredits:  false,
         adminClient:  supabaseAdmin,
-        metadata:     { quote_id: quote.id, quote_number: quote.quote_number, mode: "solo_pdf" },
+        metadata:     { ...traccia, mode: "solo_pdf" },
         attachments:  [{
           filename: `Preventivo_${quote.quote_number}.pdf`,
           content: pdfBase64,
@@ -258,7 +267,9 @@ Deno.serve(async (req) => {
         patch.sent_at = quote.sent_at ?? nowIsoPdf;
         patch.expires_at = expiresAt.toISOString();
       }
-      await supabaseAdmin.from("quotes").update(patch).eq("id", quote_id);
+      const { error: updateError } = await supabaseAdmin.from("quotes").update(patch)
+        .eq("id", quote_id).eq("company_id", quote.company_id).eq("status", quote.status);
+      if (updateError) console.error("quote_status_after_send_failed", updateError.code);
 
       return jsonResponse({ success: true, message: "Preventivo inviato in PDF", mode: "solo_pdf" });
     }
@@ -421,21 +432,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Update quote
-    await supabaseAdmin
-      .from("quotes")
-      .update({
-        status: "inviata",
-        signature_token: signatureToken,
-        sent_at: nowIso,
-        expires_at: expiresAt.toISOString(),
-        client_email: finalEmail,
-        client_name: finalName,
-        firma_digitale_abilitata: true,
-        updated_at: nowIso,
-      })
-      .eq("id", quote_id);
-
     const branding = await getBrandingForCompany(supabaseAdmin, quote.company_id);
     const appUrl = await getPlatformSetting("site_url", "SITE_URL")
       || Deno.env.get("SITE_URL")
@@ -477,7 +473,7 @@ Deno.serve(async (req) => {
       templateName: "quote_signature",
       skipCredits:  false,
       adminClient:  supabaseAdmin,
-      metadata:     { quote_id: quote.id, quote_number: quote.quote_number },
+      metadata:     { ...traccia, signature_request_id: signatureRequest.id },
     });
 
     const permissionResponse = emailAuthorizationResultResponse(result, corsH);
@@ -486,6 +482,22 @@ Deno.serve(async (req) => {
       console.error("Email send failed:", result);
       return errorResponse(`Errore invio email: ${JSON.stringify(result.body)}`, 500);
     }
+    // Solo dopo la conferma del provider. Non sovrascrivere una firma nel frattempo.
+    const { error: updateError } = await supabaseAdmin
+      .from("quotes")
+      .update({
+        status: "inviata",
+        signature_token: signatureToken,
+        sent_at: nowIso,
+        expires_at: expiresAt.toISOString(),
+        client_email: finalEmail,
+        client_name: finalName,
+        firma_digitale_abilitata: true,
+        updated_at: nowIso,
+      })
+      .eq("id", quote_id).eq("company_id", quote.company_id).eq("signature_token", signatureToken).eq("status", quote.status);
+    if (updateError) console.error("quote_status_after_send_failed", updateError.code);
+
     await supabaseAdmin.from("fea_audit_log").insert({
       request_id: signatureRequest.id, company_id: quote.company_id, evento: "link_inviato",
       metadati: { signer_email: finalEmail },
@@ -514,7 +526,7 @@ Deno.serve(async (req) => {
         companyId: quote.company_id, stream: "transactional", to: [coEmail],
         subject: invitoCo.subject, html: invitoCo.html, text: invitoCo.text, replyTo: invitoCo.replyTo,
         templateName: "quote_signature", skipCredits: false, adminClient: supabaseAdmin,
-        metadata: { quote_id: quote.id, quote_number: quote.quote_number, cointestatario: true },
+        metadata: { ...traccia, signature_request_id: richiestaCointestatario.id, cointestatario: true },
       });
       invitoCointestatarioInviato = esitoCo.ok;
       if (esitoCo.ok) {

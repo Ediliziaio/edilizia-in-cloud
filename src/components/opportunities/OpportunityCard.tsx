@@ -1,3 +1,4 @@
+import { STATUS_MAP } from "@/types/opportunities";
 import { commercialValueVisible } from '@/lib/commercial/access';
 import { memo, useState, useMemo, forwardRef } from "react";
 import { differenceInDays } from "date-fns";
@@ -160,7 +161,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
   // Mini layout — ultra-compact card
   if (layout === "mini") {
     const phoneVal = contact?.phone || "";
-    const valueStr = commercialValueVisible(opportunity) ? formatCurrency(Number(opportunity.value || 0)) : t("Valore riservato");
+    const valueStr = !commercialValueVisible(opportunity) ? t("Valore riservato") : Number(opportunity.value) ? formatCurrency(Number(opportunity.value)) : null;
     const updatedAgo = opportunity.updated_at
       ? formatDistanceToNow(new Date(opportunity.updated_at), { addSuffix: false, locale: dateFnsCampo() })
       : null;
@@ -173,6 +174,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
         onClick={handleCardClick}
         className={cn(
           "bg-background border rounded-md px-2 py-1.5 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-primary/30 transition-all border-l-[3px]",
+          opportunity.status !== "open" && !isDragging && "opacity-80 hover:opacity-100",
           opportunity.status === "open" && "border-l-blue-500",
           opportunity.status === "won" && "border-l-green-500",
           opportunity.status === "lost" && "border-l-red-500",
@@ -190,13 +192,18 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
           )}
           <p className="text-xs font-semibold leading-tight truncate flex-1 min-w-0">{displayName}</p>
           <RichiestaRipetutaBadge dati={opportunity.richiesta_ripetuta} compatta />
+          {opportunity.status !== "open" && STATUS_MAP[opportunity.status] && (
+            <span className={cn("shrink-0 rounded px-1 text-[10px] font-medium", STATUS_MAP[opportunity.status].className)}>
+              {t(STATUS_MAP[opportunity.status].label)}
+            </span>
+          )}
           {opportunity.status === 'open' && <DealHealthBadge opportunity={opportunity} compact />}
           {updatedAgo && (
             <span className="shrink-0 text-[9px] text-muted-foreground whitespace-nowrap max-md:text-[11px]">{t("Agg. {tempo}", { tempo: updatedAgo ?? "" })}</span>
           )}
         </div>
         <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-[11px] font-semibold text-primary">{valueStr}</span>
+          {valueStr && <span className="text-[11px] font-semibold text-primary">{valueStr}</span>}
           {phoneVal && <span className="text-[10px] text-muted-foreground truncate max-md:text-[11px]">{phoneVal}</span>}
         </div>
       </div>
@@ -243,6 +250,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
           // far stare più schede nella stessa altezza di schermo. (run density:
           // ulteriore giro di stretta — p-1.5/md:p-2, interlinea md a 1.)
           "bg-background border rounded-lg p-1.5 md:p-2 cursor-grab active:cursor-grabbing shadow-sm hover:shadow-md hover:border-primary/30 transition-all space-y-1 md:space-y-1 border-l-[3px]",
+          opportunity.status !== "open" && !isDragging && "opacity-80 hover:opacity-100",
           opportunity.status === "open" && "border-l-blue-500",
           opportunity.status === "won" && "border-l-green-500",
           opportunity.status === "lost" && "border-l-red-500",
@@ -279,6 +287,13 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
             )}
           </div>
           <div className="flex items-center gap-1.5">
+          {/* «Aperta» non si scrive: lo dice già il bordo blu, e su ogni scheda
+              toglieva posto al nome del contatto. Si segnano solo le chiuse. */}
+          {opportunity.status !== "open" && STATUS_MAP[opportunity.status] && (
+            <span className={cn("shrink-0 rounded px-1 text-[10px] font-medium", STATUS_MAP[opportunity.status].className)}>
+              {t(STATUS_MAP[opportunity.status].label)}
+            </span>
+          )}
           {opportunity.status === 'open' && <DealHealthBadge opportunity={opportunity} compact />}
           {isFieldActive("owner") && (
             <Tooltip>
@@ -331,7 +346,7 @@ export const OpportunityCard = memo(forwardRef<HTMLDivElement, OpportunityCardPr
                       ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 font-medium"
                       : "bg-muted"
                 }`}
-              >{t("{daysInStage}gg in stage", { daysInStage: String(daysInStage ?? "") })}</span>
+              >{t("{daysInStage} gg in fase", { daysInStage: String(daysInStage ?? "") })}</span>
             )}
             {/* Badge «già cliente / richiesta ripetuta»: in basso, a lato e compatto
                 (solo icona), così non ruba spazio al nome del contatto. */}
@@ -422,9 +437,10 @@ function CardDetailRows({ opportunity, contact, activeFields, layout }: {
     const r: { label: string; value: string; highlight?: boolean }[] = [];
     const fieldMap: Record<string, () => { label: string; value: string; highlight?: boolean } | null> = {
       source: () => ({ label: t("Fonte"), value: opportunity.source || "—" }),
-      value: () => ({
+      // Senza un valore scritto la riga non c'è: «0,00 €» su ogni scheda non dice niente.
+      value: () => commercialValueVisible(opportunity) && !Number(opportunity.value) ? null : ({
         label: t("Valore"),
-        value: commercialValueVisible(opportunity) ? formatCurrency(Number(opportunity.value || 0)) : t("Valore riservato"),
+        value: commercialValueVisible(opportunity) ? formatCurrency(Number(opportunity.value)) : t("Valore riservato"),
         highlight: true,
       }),
       contact_email: () => ({ label: "Email", value: contact?.email || "—" }),

@@ -254,3 +254,8 @@ describe("Confronto facoltativo del grafico", () => {
     expect(screen.getByText("Base precedente assente")).toBeVisible();
   });
 });
+
+it("il reimport diretto mantiene il componente OrdersMonthlyChart", async () => {
+  const modulo = await import("@/components/orders/OrdersMonthlyChart");
+  expect(modulo.default).toBe(OrdersMonthlyChart);
+});

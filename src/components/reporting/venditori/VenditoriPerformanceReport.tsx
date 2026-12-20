@@ -1,3 +1,5 @@
+import { PipelineOggi, usePipelineOggi } from "@/components/reporting/PipelineOggi";
+import { useReportPeriod } from "@/components/reporting/ReportPeriod";
 import { useMemo, useState } from "react";
 import { useURLFilters } from "@/hooks/useURLFilters";
 import { usePipelines } from "@/hooks/useOpportunitiesData";
@@ -129,18 +131,20 @@ const VenditoriPerformanceReport = () => {
     : undefined;
   const setPipelineId = (v: string) => setParam("pipelineId", v);
 
-  const { inizio, fine } = useMemo(
+  const shared = useReportPeriod();
+  const localRange = useMemo(
     () => resolveVendorRange(periodKey, customFrom, customTo),
     [periodKey, customFrom, customTo],
   );
+  const { inizio, fine } = shared ?? localRange;
   const effectiveAgentId = agentId === "tutti" ? undefined : agentId;
   // Sempre la lista completa: il venditore si sceglie qui. Chiedendo alla
   // funzione un venditore solo, la tendina restava con lui solo e il radar
   // (che confronta con il team) non poteva comparire.
   const { data: rawKpiList = [], isLoading, isError: erroreKpi, refetch: riprovaKpi } = useVendorKPI(inizio, fine, undefined, true, pipelineId);
   const precedenteRange = useMemo(
-    () => periodoPrecedente(inizio, fine, MESI_CONFRONTO[periodKey] ?? null),
-    [inizio, fine, periodKey],
+    () => periodoPrecedente(inizio, fine, shared ? null : MESI_CONFRONTO[periodKey] ?? null),
+    [inizio, fine, periodKey, shared],
   );
   const { data: rawKpiPrecedente = [] } = useVendorKPI(
     precedenteRange.inizio, precedenteRange.fine, undefined, activeTab === "overview", pipelineId,
@@ -175,6 +179,7 @@ const VenditoriPerformanceReport = () => {
     () => (pureCallCenter.size ? rawKpiList.filter((k) => !pureCallCenter.has(k.agent_id)) : rawKpiList),
     [rawKpiList, pureCallCenter],
   );
+  const aperte = usePipelineOggi(companyId, pipelineId, effectiveAgentId, new Set(kpiList.map(k => k.agent_id)));
   const kpiListPrecedente = useMemo(
     () => (pureCallCenter.size ? rawKpiPrecedente.filter((k) => !pureCallCenter.has(k.agent_id)) : rawKpiPrecedente),
     [rawKpiPrecedente, pureCallCenter],
@@ -217,12 +222,12 @@ const VenditoriPerformanceReport = () => {
 
   // Export data
   const exportRows = useMemo(() =>
-    kpiList.map(k => {
+    kpiList.filter(k => !effectiveAgentId || k.agent_id === effectiveAgentId).map(k => {
       const row: Record<string, string> = {};
       EXPORT_COLUMNS.forEach(c => { row[c.key] = String((k as any)[c.key] ?? ""); });
       return row;
     }),
-    [kpiList]
+    [kpiList, effectiveAgentId]
   );
 
   return (
@@ -250,7 +255,7 @@ const VenditoriPerformanceReport = () => {
               <ReportExportMenu
                 rows={exportRows}
                 columns={EXPORT_COLUMNS}
-                filenameBase={`report-venditori-${periodKey}${pipelineId ? "-pipeline" : ""}`}
+                filenameBase={`report-venditori-${shared?.label.replaceAll("/", "-") ?? periodKey}${pipelineId ? "-pipeline" : ""}`}
                 disabled={isLoading}
               />
               {pipelines.length > 1 && (
@@ -277,7 +282,7 @@ const VenditoriPerformanceReport = () => {
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={periodKey} onValueChange={setPeriodKey}>
+              {!shared && <Select value={periodKey} onValueChange={setPeriodKey}>
                 <SelectTrigger className="w-[180px] max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
                   <SelectValue />
                 </SelectTrigger>
@@ -286,8 +291,8 @@ const VenditoriPerformanceReport = () => {
                     <SelectItem key={p.value} value={p.value}>{t(p.label)}</SelectItem>
                   ))}
                 </SelectContent>
-              </Select>
-              {periodKey === "custom" && (
+              </Select>}
+              {!shared && periodKey === "custom" && (
                 <div className="flex items-center gap-1.5 max-sm:w-full">
                   <input
                     type="date"
@@ -355,12 +360,13 @@ const VenditoriPerformanceReport = () => {
               etichettaPrecedente={etichettaPrecedente}
             />
 
+            {!isLoading && <PipelineOggi stato={aperte} />}
             <ObiettivoTeam kpiList={kpiList} obiettivi={obiettivi} agentId={agentId} />
 
-            {!erroreIntegrazione && (
+            {!erroreIntegrazione && (!aperte.enabled || aperte.dati) && (
               <VendorOperationalDiagnosis
                 kpi={kpiSelected}
-                integration={integrationHealth}
+                integration={integrationHealth && aperte.dati ? { ...integrationHealth, staleOpenOpportunities: aperte.dati.gruppi["Priorità"].length } : integrationHealth}
                 isLoading={isLoading || isIntegrationLoading}
               />
             )}

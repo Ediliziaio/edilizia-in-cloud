@@ -1,0 +1,64 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { entry, unisci, moduli, verifica, stabile } from "../pubblica-moduli.mjs";
+
+function fixture(t) {
+  const tmp = mkdtempSync(join(tmpdir(),"eic-moduli-"));
+  t.after(()=>rmSync(tmp,{recursive:true,force:true}));
+  const dirs = ["11111111","22222222"].map(hash=>{
+    const dir=join(tmp,hash);
+    mkdirSync(join(dir,"assets-cb3"),{recursive:true});
+    writeFileSync(join(dir,"index.html"),'<script type="module" src="/assets-cb3/index-'+hash+'.js"></script>');
+    writeFileSync(join(dir,"assets-cb3","index-"+hash+".js"),'import("./Login-'+hash+'.js")');
+    writeFileSync(join(dir,"assets-cb3","Login-"+hash+".js"),hash);
+    writeFileSync(join(dir,"sw.js"),hash);
+    return dir;
+  });
+  return dirs;
+}
+test("ogni HTML vede i moduli vecchi e nuovi. Service worker, mappe e link restano separati",t=>{
+  const [a,b]=fixture(t);
+  writeFileSync(join(a,"assets-cb3/lingua-12345678.json"),"{}");
+  symlinkSync("../index.html",join(a,"assets-cb3/link-12345678.js"));
+  writeFileSync(join(a,"assets-cb3/entry-00000000.js.map"),"map");
+  assert.throws(()=>unisci(a,b,3),/budget/);
+  assert.equal(unisci(a,b),5);
+  assert.equal(readFileSync(join(b,"assets-cb3/lingua-12345678.json"),"utf8"),"{}");
+  assert.equal(unisci(a,b),0);
+  assert.equal(moduli(a).size,2);
+  assert.equal(readFileSync(join(a,"assets-cb3/Login-22222222.js"),"utf8"),"22222222");
+  assert.equal(readFileSync(join(b,"assets-cb3/Login-11111111.js"),"utf8"),"11111111");
+  assert.equal(readFileSync(join(a,"sw.js"),"utf8"),"11111111");
+  assert.equal(readFileSync(join(b,"sw.js"),"utf8"),"22222222");
+  assert.equal(existsSync(join(b,"assets-cb3/entry-00000000.js.map")),false);
+  assert.equal(existsSync(join(b,"assets-cb3/link-12345678.js")),false);
+});
+test("collisione bloccata prima della copia",t=>{
+  const [a,b]=fixture(t);
+  writeFileSync(join(b,"assets-cb3/Login-11111111.js"),"diverso");
+  assert.throws(()=>unisci(a,b),/stesso hash/);
+  assert.equal(existsSync(join(a,"assets-cb3/index-22222222.js")),false);
+});
+test("HTML 200, modulo troncato e versione inattesa bloccano la pubblicazione",async t=>{
+  const [a,b]=fixture(t);
+  const html=readFileSync(join(a,"index.html"),"utf8");
+  const check=(body,type)=>verifica(entry(html),moduli(a),async url=>{
+    const path=new URL(url).pathname;
+    return path.endsWith(".js") ? new Response(body??readFileSync(join(a,path)),{headers:{"content-type":type}}) : new Response(html);
+  });
+  await assert.rejects(check(html,"text/html"),/errato/);
+  await assert.rejects(check("troncato","application/javascript"),/errato/);
+  await assert.rejects(verifica(entry(readFileSync(join(b,"index.html"),"utf8")),moduli(a),async()=>new Response(html)),/inattesa/);
+  await check(null,"application/javascript");
+});
+test("il periodo stabile riparte dopo ogni errore e ha un limite",async()=>{
+  let n=0;
+  const check=async()=>{if(++n===3)throw Error("guasto simulato")};
+  await stabile(check,async()=>{});
+  assert.equal(n,6);
+  n=0;
+  await assert.rejects(stabile(check,async()=>{},5),/consecutive/);
+});

@@ -2,7 +2,8 @@ import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA }
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useEffect, useState, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   Plus, FileText, Loader2, Send, AlertTriangle,
   Search, CheckCircle2, Clock, XCircle,
@@ -39,13 +40,13 @@ import type { DocumentoTemplate } from '@/types/fea';
 import { toast } from 'sonner';
 import { apriPdfFirmato } from '@/lib/fea/pdfFirmatoDownload';
 import {
-  filterSignatureRequests,
+  filterSignatureRequests, moduliPerFirma, TIPO_DOC_LABEL,
   formatFirmaDate,
   getLegacyQuoteStatusFilter,
   getFirmaRequestErrorMessage,
   isFirmaExpired,
   shouldShowFirmaRequestsLoader,
-  sortSignatureRequestsByCreatedAt,
+  unisciPagineFirma,
 } from '@/lib/fea/firmaElettronicaHub';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -69,6 +70,11 @@ export interface SignatureRequestRow {
   documento_url: string | null;
   firma_url: string | null;
   metodo_firma: "FEA OTP" | "Link preventivo";
+  gruppo_firma_id?: string | null;
+  ordine_firmatario?: number;
+  firmatari_richiesti?: number;
+  contratto_subappalto_id?: string | null;
+  sal_id?: string | null;
   sent_at?: string | null;
   source_kind: "fea" | "quote";
 }
@@ -122,36 +128,27 @@ const STATUS_CFG: Record<string, { label: string; icon: React.ElementType; class
   cancelled: { label: "Annullato", icon: XCircle, className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
-const TIPO_DOC_LABEL: Record<string, string> = {
-  order: "Ordine",
-  quote: "Preventivo",
-  sessione: "Documento",
-  odv: "Ordine di vendita",
-  rendiconto: "Rendiconto",
-};
 const SIGNATURE_REQUESTS_TIMEOUT_MS = 12_000;
 const SIGNATURE_OPTIONAL_LOOKUP_TIMEOUT_MS = 4_000;
+type PaginaFirma = { righe: SignatureRequestRow[]; incompleto: boolean; ancora: boolean };
+const VUOTO: SignatureRequestRow[] = [];
 const SIGNATURE_ARCHIVE_PAGE_SIZE = 100;
 
 // Solo per query SECONDARIE (dettagli ordini/preventivi/sessioni, legacy quotes):
-// su errore fa fallback a [] ma logga un warning per non perdere il segnale.
+// null distingue una lettura fallita da una lista vuota.
 async function readOptionalRows<T>(
   task: PromiseLike<{ data: T[] | null; error?: unknown }> | null,
   label: string,
   timeoutMs = SIGNATURE_OPTIONAL_LOOKUP_TIMEOUT_MS,
-): Promise<T[]> {
+): Promise<T[] | null> {
   if (!task) return [];
   try {
     const { data, error } = await withClientTimeout(task, label, timeoutMs);
-    if (error) {
-      console.warn(`[FirmaElettronica] ${label}:`, (error as { message?: string })?.message ?? error);
-      return [];
-    }
-    return data ?? [];
-  } catch (err) {
-    console.warn(`[FirmaElettronica] ${label}:`, err instanceof Error ? err.message : err);
-    return [];
+    if (!error) return data ?? [];
+  } catch {
+    // Conserva le altre fonti e segnala in pagina la lettura incompleta.
   }
+  return null;
 }
 
 function aperta(r: SignatureRequestRow) {
@@ -172,6 +169,12 @@ function corrispondeStato(r: SignatureRequestRow, filtro: string) {
 }
 
 export default function FirmaElettronicaHub() {
+  const companyId = useEffectiveCompanyId();
+  const { user } = useAuth();
+  return <ArchivioAzienda key={JSON.stringify([companyId, user?.id])} />;
+}
+
+function ArchivioAzienda() {
   const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
@@ -180,11 +183,14 @@ export default function FirmaElettronicaHub() {
   // Azioni della Firma elettronica (20290914111000): contano solo i «nega».
   const azioniFirma = useFirmaElettronicaAuthorization();
   const puoRichiedere = azioniFirma.prepara && azioniFirma.invia;
+  const permessi = usePermissions();
+  const gestisceModelli = !permessi.isLoading && (permessi.isAdmin || permessi.canEditSettingsCustomization);
   const colonneFirme = useColonneFirme(`firma-colonne-v1:${user?.id}:${companyId}`);
-  const { sessioni, isLoading: sessioniLoading } = useDocumentoSessioni();
+  const { sessioni, isLoading: sessioniLoading, isError: erroreModuli, refetch: ricaricaModuli } = useDocumentoSessioni();
   const isMarketingContext = location.pathname.startsWith("/azienda/marketing/");
 
   const [activeTab, setActiveTab] = useState("richieste");
+  const [ricercaModulo, setRicercaModulo] = useState("");
   const [scegliDocumento, setScegliDocumento] = useState(false);
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -200,18 +206,22 @@ export default function FirmaElettronicaHub() {
   }>({ open: false, documento_id: "", titolo: "", pdfMissing: false });
 
   // ── Richieste di firma (signature_requests) ──────────────────────────────
+  const [archivioEsteso, setArchivioEsteso] = useState(false);
   const opzioniArchivio = (statusFilter: string, tipoDocFilter: string) => ({
-    queryKey: ["signature-requests", companyId, statusFilter, tipoDocFilter],
+    queryKey: ["signature-requests", companyId, user?.id, "pagine", statusFilter, tipoDocFilter],
     enabled: !!companyId,
-    // L'admin vede le firme completate senza refresh manuale
-    refetchInterval: 15000,
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    initialPageParam: 0,
+    getNextPageParam: (last: PaginaFirma, pages: PaginaFirma[]) => last.ancora ? pages.length : undefined,
+    refetchInterval: () => activeTab === "richieste" && !archivioEsteso ? 15000 : false as const,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal, pageParam }: { signal: AbortSignal; pageParam: number }) => {
+      const offset = pageParam * SIGNATURE_ARCHIVE_PAGE_SIZE;
       let q = supabase
         .from("signature_requests" as never)
-        .select("id, token, signer_name, signer_email, status, tipo_documento, tipo_firmatario, order_id, quote_id, sessione_id, created_at, expires_at, signed_at, otp_tentativi")
+        .select("id, token, signer_name, signer_email, status, tipo_documento, tipo_firmatario, order_id, quote_id, sessione_id, created_at, expires_at, signed_at, otp_tentativi, gruppo_firma_id, ordine_firmatario, firmatari_richiesti, contratto_subappalto_id, sal_id")
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false })
-        .limit(SIGNATURE_ARCHIVE_PAGE_SIZE);
+        .order("id", { ascending: false }).range(offset, offset + SIGNATURE_ARCHIVE_PAGE_SIZE);
       if (["aperte", "scadenza", "pending", "otp_verified"].includes(statusFilter)) {
         const stati = ["aperte", "scadenza"].includes(statusFilter) ? ["pending", "otp_verified"] : [statusFilter];
         q = q.in("status", stati).or(`expires_at.is.null,expires_at.gte.${new Date().toISOString()}`);
@@ -241,26 +251,35 @@ export default function FirmaElettronicaHub() {
         requestTimeout.dispose();
       }
 
+      const altreFea = feaRows.length > SIGNATURE_ARCHIVE_PAGE_SIZE;
+      feaRows = feaRows.slice(0, SIGNATURE_ARCHIVE_PAGE_SIZE);
       const unique = (values: Array<string | null | undefined>) => Array.from(new Set(values.filter(Boolean))) as string[];
       const orderIds = unique(feaRows.map((r) => r.order_id));
       const quoteIds = unique(feaRows.map((r) => r.quote_id));
       const sessioneIds = unique(feaRows.map((r) => r.sessione_id));
-      const legacyQuoteStatuses = getLegacyQuoteStatusFilter(["aperte", "scadenza"].includes(statusFilter) ? "pending" : statusFilter);
+      const legacyQuoteStatuses = getLegacyQuoteStatusFilter(statusFilter);
       const shouldFetchLegacyQuotes = (tipoDocFilter === "tutti" || tipoDocFilter === "quote") && legacyQuoteStatuses.length > 0;
 
+      const subIds = unique(feaRows.map(r => r.contratto_subappalto_id));
+      const salIds = unique(feaRows.map(r => r.sal_id));
       const optionalTimeout = createTimeoutSignal(SIGNATURE_OPTIONAL_LOOKUP_TIMEOUT_MS, signal);
+      let incompleto: boolean;
+      let altreOfferte: boolean;
+      const riferimenti = new Map<string, string>();
+      const quoteIdsAlreadyInFea = new Set(quoteIds);
       let orderRows: OrderLite[];
       let quoteRows: QuoteLite[];
       let sessioneRows: SessioneLite[];
       let legacyQuotes: QuoteSignatureRow[];
 
       try {
-        [orderRows, quoteRows, sessioneRows, legacyQuotes] = await Promise.all([
+        const risultati = await Promise.all([
           readOptionalRows<OrderLite>(
             orderIds.length
               ? supabase
                   .from("orders")
                   .select("id, order_code, description")
+                  .eq("company_id", companyId!)
                   .in("id", orderIds)
                   .abortSignal(optionalTimeout.signal) as unknown as PromiseLike<{ data: OrderLite[] | null; error?: unknown }>
               : null,
@@ -271,6 +290,7 @@ export default function FirmaElettronicaHub() {
               ? supabase
                   .from("quotes")
                   .select("id, quote_number, client_name, title")
+                  .eq("company_id", companyId!)
                   .in("id", quoteIds)
                   .abortSignal(optionalTimeout.signal) as unknown as PromiseLike<{ data: QuoteLite[] | null; error?: unknown }>
               : null,
@@ -281,6 +301,7 @@ export default function FirmaElettronicaHub() {
               ? supabase
                   .from("documento_sessioni" as never)
                   .select("id, nome, template:documento_templates(nome, tipo_doc)")
+                  .eq("company_id", companyId!)
                   .in("id", sessioneIds)
                   .abortSignal(optionalTimeout.signal) as unknown as PromiseLike<{ data: SessioneLite[] | null; error?: unknown }>
               : null,
@@ -295,12 +316,35 @@ export default function FirmaElettronicaHub() {
                   .in("status", legacyQuoteStatuses)
                   .not("signature_token", "is", null)
                   .order("created_at", { ascending: false })
-                  .limit(SIGNATURE_ARCHIVE_PAGE_SIZE)
+                  .order("id", { ascending: false }).range(offset, offset + SIGNATURE_ARCHIVE_PAGE_SIZE)
                   .abortSignal(optionalTimeout.signal) as unknown as PromiseLike<{ data: QuoteSignatureRow[] | null; error?: unknown }>
               : null,
             "Preventivi legacy firma",
           ),
+          readOptionalRows(subIds.length ? supabase.from("contratti_subappalto").select("id,numero_contratto")
+            .eq("company_id", companyId!).in("id", subIds).abortSignal(optionalTimeout.signal) : null, "Subappalti"),
+          readOptionalRows(salIds.length ? supabase.from("sal_records").select("id,numero_sal")
+            .eq("company_id", companyId!).in("id", salIds).abortSignal(optionalTimeout.signal) : null, "SAL"),
         ]);
+        incompleto = risultati.some(r => r === null);
+        orderRows = risultati[0] ?? [];
+        quoteRows = risultati[1] ?? [];
+        sessioneRows = risultati[2] ?? [];
+        legacyQuotes = risultati[3] ?? [];
+        altreOfferte = legacyQuotes.length > SIGNATURE_ARCHIVE_PAGE_SIZE;
+        legacyQuotes = legacyQuotes.slice(0, SIGNATURE_ARCHIVE_PAGE_SIZE);
+        for (const r of risultati[4] ?? []) riferimenti.set(r.id, r.numero_contratto || r.id.slice(0, 8));
+        for (const r of risultati[5] ?? []) riferimenti.set(r.id, String(r.numero_sal));
+        // Una FEA può trovarsi in un'altra pagina o avere uno stato diverso dal preventivo.
+        const candidati = legacyQuotes.filter(q => !quoteIdsAlreadyInFea.has(q.id)).map(q => q.id);
+        if (candidati.length) {
+          const esistenti = await readOptionalRows(supabase.from("signature_requests").select("quote_id")
+            .eq("company_id", companyId!).in("quote_id", candidati).abortSignal(optionalTimeout.signal), "Firma preventivi");
+          if (esistenti === null || esistenti.length >= 1000) {
+            incompleto = true;
+            legacyQuotes = [];
+          } else for (const r of esistenti) if (r.quote_id) quoteIdsAlreadyInFea.add(r.quote_id);
+        }
       } finally {
         optionalTimeout.dispose();
       }
@@ -308,14 +352,14 @@ export default function FirmaElettronicaHub() {
       const ordersById = new Map(orderRows.map((o) => [o.id, o]));
       const quotesById = new Map(quoteRows.map((quote) => [quote.id, quote]));
       const sessioniById = new Map(sessioneRows.map((s) => [s.id, s]));
-      const quoteIdsAlreadyInFea = new Set(quoteIds);
-
       const mappedFeaRows: SignatureRequestRow[] = feaRows.map((r) => {
         const quote = r.quote_id ? quotesById.get(r.quote_id) : null;
         const order = r.order_id ? ordersById.get(r.order_id) : null;
         const sessione = r.sessione_id ? sessioniById.get(r.sessione_id) : null;
         const token = typeof r.token === "string" ? r.token : "";
+        const ref = r.contratto_subappalto_id ?? r.sal_id;
         const documentoLabel =
+          ref ? `${TIPO_DOC_LABEL[r.tipo_documento] ?? "Documento"} · ${riferimenti.get(ref) ?? ref.slice(0, 8)}` :
           quote ? `${quote.quote_number ?? "Preventivo"}${quote.title ? ` · ${quote.title}` : ""}` :
           order ? `${order.order_code ?? "Ordine"}${order.description ? ` · ${order.description}` : ""}` :
           sessione ? sessione.nome :
@@ -376,21 +420,25 @@ export default function FirmaElettronicaHub() {
         })
         .filter((quote) => corrispondeStato(quote, statusFilter));
 
-      return sortSignatureRequestsByCreatedAt([...mappedFeaRows, ...mappedQuoteRows]);
+      return { righe: [...mappedFeaRows, ...mappedQuoteRows], incompleto, ancora: altreFea || altreOfferte };
     },
     retry: 0,
   });
 
   const {
-    data: requests = [],
+    data: archivio, hasNextPage, fetchNextPage, isFetchNextPageError,
     isLoading: reqLoading,
     fetchStatus: reqFetchStatus,
     isError: reqIsError,
     error: reqError,
     refetch: refetchRequests,
     isFetching: reqFetching,
-  } = useQuery(opzioniArchivio(statusFilter, tipoDocFilter));
-  const { data: riepilogo = [] } = useQuery(opzioniArchivio("tutti", "tutti"));
+  } = useInfiniteQuery(opzioniArchivio(statusFilter, tipoDocFilter));
+  const richiesteTotali = useInfiniteQuery(opzioniArchivio("tutti", "tutti"));
+  const requests = useMemo(() => archivio ? unisciPagineFirma(archivio.pages, statusFilter === "scadenza") : VUOTO, [archivio, statusFilter]);
+  const riepilogo = useMemo(() => richiesteTotali.data ? unisciPagineFirma(richiesteTotali.data.pages, false) : VUOTO, [richiesteTotali.data]);
+  const parziale = archivio?.pages.some(p => p.incompleto) || richiesteTotali.data?.pages.some(p => p.incompleto) || richiesteTotali.isError;
+  const filtrato = !!search.trim() || statusFilter !== "tutti" || tipoDocFilter !== "tutti";
   const dettaglio = requests.find(r => r.id === dettaglioId);
   const storico = useQuery({
     queryKey: ["firma-storico", companyId, dettaglioId],
@@ -398,6 +446,17 @@ export default function FirmaElettronicaHub() {
     queryFn: async () => {
       const { data, error } = await supabase.from("fea_audit_log").select("id, evento, created_at")
         .eq("company_id", companyId!).eq("request_id", dettaglioId!).order("created_at");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const gruppo = useQuery({
+    queryKey: ["firma-gruppo", companyId, user?.id, dettaglio?.gruppo_firma_id],
+    enabled: !!companyId && !!dettaglio?.gruppo_firma_id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("signature_requests")
+        .select("id, signer_name, ordine_firmatario, status, expires_at")
+        .eq("company_id", companyId!).eq("gruppo_firma_id", dettaglio!.gruppo_firma_id!).order("ordine_firmatario");
       if (error) throw error;
       return data;
     },
@@ -411,7 +470,7 @@ export default function FirmaElettronicaHub() {
     isLoading: reqLoading,
     fetchStatus: reqFetchStatus,
   });
-  const showRequestsError = reqIsError || requestsLoadingTimedOut;
+  const showRequestsError = (reqIsError && !isFetchNextPageError) || requestsLoadingTimedOut;
   const requestErrorMessage = requestsLoadingTimedOut
     ? getFirmaRequestErrorMessage(new Error("Richieste firma: timeout dopo 12 secondi"))
     : getFirmaRequestErrorMessage(reqError);
@@ -461,6 +520,8 @@ export default function FirmaElettronicaHub() {
     ["scadenza", "In scadenza entro 7 giorni", kpi.inScadenza],
     ["expired", "Scadute", kpi.scaduti],
     ["signed", "Firmate", kpi.firmati],
+    ["refused", "Rifiutate", riepilogo.filter(r => r.status === "refused").length],
+    ["cancelled", "Annullate", riepilogo.filter(r => r.status === "cancelled").length],
   ] as const;
   const selezionaIndicatore = (filtro: string) => {
     setActiveTab("richieste");
@@ -468,7 +529,21 @@ export default function FirmaElettronicaHub() {
     setTipoDocFilter("tutti");
     setStatusFilter(statusFilter === filtro ? "tutti" : filtro);
   };
-  const moduliPronti = sessioni.filter(s => s.pdf_url && (s.stato === "generato" || s.stato === "bozza"));
+  const moduliPronti = scegliDocumento ? moduliPerFirma(sessioni, ricercaModulo) : [];
+  const selezionato = richiediFirmaOpen.open ? sessioni.find(s => s.id === richiediFirmaOpen.documento_id) : undefined;
+  const contatto = useQuery({
+    queryKey: ["firma-contatto", companyId, user?.id, selezionato?.contact_id],
+    enabled: !!companyId && !!selezionato?.contact_id,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    retry: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("marketing_contacts").select("first_name,last_name,email")
+        .eq("company_id", companyId!).eq("id", selezionato!.contact_id!).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
   const ultimoInvio = storico.data?.filter(e => e.evento === "link_inviato").at(-1)?.created_at ?? dettaglio?.sent_at;
 
   const handleSelectTemplate = (template: DocumentoTemplate) => {
@@ -507,6 +582,7 @@ export default function FirmaElettronicaHub() {
   const handleRefetchRequests = () => {
     setRequestsLoadingTimedOut(false);
     void refetchRequests();
+    if (statusFilter !== "tutti" || tipoDocFilter !== "tutti") void richiesteTotali.refetch();
   };
 
   return (
@@ -548,7 +624,7 @@ export default function FirmaElettronicaHub() {
               <FileText />
               {isMarketingContext ? t("Apri preventivi") : t("Apri commesse")}
             </Button>
-            <Button size="sm" className={BOTTONE_NUOVO} disabled={!puoRichiedere} onClick={() => setScegliDocumento(true)}><Send className="h-3.5 w-3.5" />{t("Richiedi firma")}</Button>
+            <Button size="sm" className={BOTTONE_NUOVO} disabled={!puoRichiedere} onClick={() => { setRicercaModulo(""); setScegliDocumento(true); }}><Send className="h-3.5 w-3.5" />{t("Richiedi firma")}</Button>
           </div>
         </div>
       </div>
@@ -558,13 +634,13 @@ export default function FirmaElettronicaHub() {
           numeri). La pagina resta l'archivio; le firme si mandano dal documento. */}
 
       <KpiMobili className="sm:hidden" voci={indicatori.map(([filtro, label, valore]) => ({
-        label: t(label), valore: String(valore), attivo: statusFilter === filtro, onClick: () => selezionaIndicatore(filtro),
+        label: t(label), valore: richiesteTotali.data ? String(valore) : "—", attivo: statusFilter === filtro, onClick: () => selezionaIndicatore(filtro),
       }))} />
       <div className="max-sm:hidden">
         <OperationalSummary compatto fascia label={t("Riepilogo firme")} title={t("Dal documento alla firma")} icon={FileStack}
           note={t("Conteggi sulle richieste recenti. Seleziona un indicatore per filtrare l’archivio.")}>
           {indicatori.map(([filtro, label, valore]) =>
-            <OperationalSummaryMetric key={filtro} label={t(label)} value={String(valore)}
+            <OperationalSummaryMetric key={filtro} label={t(label)} value={richiesteTotali.data ? String(valore) : "—"}
               active={statusFilter === filtro} onClick={() => selezionaIndicatore(filtro)} />)}
         </OperationalSummary>
       </div>
@@ -612,10 +688,11 @@ export default function FirmaElettronicaHub() {
             <span className="max-sm:hidden"><MenuColonneFirme {...colonneFirme} /></span>
           </div>
           {/* Filtri in riga sopra la tabella, senza riquadro attorno. */}
-          <div className="flex items-center gap-2 rounded-xl border bg-white p-2.5 shadow-sm max-sm:hidden">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 shadow-sm max-sm:hidden">
             <div className={RICERCA_BARRA}>
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
+                aria-label={t("Cerca documento")}
                 placeholder={t("Cerca per documento, cliente, email o token...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -623,7 +700,7 @@ export default function FirmaElettronicaHub() {
               />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className={TENDINA_STATO_BARRA}>
+              <SelectTrigger aria-label={t("Stato")} className={TENDINA_STATO_BARRA}>
                 <SelectValue placeholder={t("Stato")} />
               </SelectTrigger>
               <SelectContent>
@@ -639,20 +716,27 @@ export default function FirmaElettronicaHub() {
               </SelectContent>
             </Select>
             <Select value={tipoDocFilter} onValueChange={setTipoDocFilter}>
-              <SelectTrigger className={TENDINA_STATO_BARRA}>
+              <SelectTrigger aria-label={t("Tipo documento")} className={TENDINA_STATO_BARRA}>
                 <SelectValue placeholder={t("Tipo documento")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="tutti">{t("Tutti i tipi")}</SelectItem>
-                <SelectItem value="sessione">{t("Documento custom")}</SelectItem>
-                <SelectItem value="quote">{t("Preventivo")}</SelectItem>
-                <SelectItem value="order">{t("Ordine")}</SelectItem>
-                <SelectItem value="odv">{t("Ordine di vendita")}</SelectItem>
+                {Object.entries(TIPO_DOC_LABEL).map(([value, label]) =>
+                  <SelectItem key={value} value={value}>{t(label)}</SelectItem>)}
               </SelectContent>
             </Select>
             <span className="max-sm:hidden"><MenuColonneFirme {...colonneFirme} /></span>
           </div>
 
+          {filtrato && <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span role="status">{!reqLoading && !showRequestsError && `${t("Risultati")} · ${filteredRequests.length}`}</span>
+            <Button size="sm" variant="ghost" onClick={() => { setStatusFilter("tutti"); setTipoDocFilter("tutti"); setSearch(""); }}>{t("Azzera filtri")}</Button>
+          </div>}
+          {parziale && !showRequestsError && <div role="alert" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <AlertTriangle className="h-4 w-4" />{t("Dati incompleti")}
+            <Button size="sm" className="ml-auto" variant="outline" disabled={reqFetching || richiesteTotali.isFetching} onClick={handleRefetchRequests}>{t("Riprova")}</Button>
+          </div>}
+          {archivioEsteso && <Button size="sm" variant="outline" disabled={reqFetching} onClick={handleRefetchRequests}><RefreshCw className="mr-2 h-4 w-4" />{t("Aggiorna")}</Button>}
           {!companyId && (
             <Alert className="border-blue-200 bg-blue-50/60">
               <AlertTriangle className="h-4 w-4 text-blue-600" />
@@ -686,14 +770,14 @@ export default function FirmaElettronicaHub() {
               <Loader2 className="h-5 w-5 animate-spin" />
               {t("Caricamento richieste...")}
             </div>
-          ) : filteredRequests.length === 0 ? (
+          ) : !companyId || (parziale && !requests.length) ? null : filteredRequests.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center max-sm:p-5">
                 <Send className="h-12 w-12 text-slate-300 mx-auto mb-3 max-sm:hidden" />
                 <p className="text-slate-500 font-medium max-sm:text-sm">
-                  {requests.length === 0 ? t("Nessuna richiesta di firma ancora") : t("Nessuna richiesta corrisponde ai filtri")}
+                  {hasNextPage ? t("Altri risultati") : !filtrato ? t("Nessuna richiesta di firma ancora") : t("Nessuna richiesta corrisponde ai filtri")}
                 </p>
-                {requests.length === 0 && (
+                {!filtrato && !hasNextPage && (
                   <p className="text-slate-400 text-sm mt-1 max-sm:hidden">
                     {t("Invia un preventivo dalla sua scheda oppure richiedi una firma da un modulo custom.")}
                   </p>
@@ -719,11 +803,17 @@ export default function FirmaElettronicaHub() {
               }}
             />
           )}
+          {(hasNextPage || isFetchNextPageError) && !showRequestsError &&
+            <div className="flex items-center justify-center gap-3">
+              <Button variant="outline" disabled={reqFetching} onClick={() => { setArchivioEsteso(true); void fetchNextPage(); }}>
+                {reqFetching ? t("Caricamento…") : isFetchNextPageError ? t("Riprova caricamento") : t("Mostra altre")}
+              </Button>
+            </div>}
         </TabsContent>
 
         {/* ── Tab DOCUMENTI COMPILATI ──────────────────────────────────────── */}
         <TabsContent value="documenti" className="mt-4 max-sm:mt-3">
-          {sessioniLoading ? (
+          {erroreModuli ? <Button variant="outline" onClick={() => void ricaricaModuli()}>{t("Moduli")} · {t("Riprova caricamento")}</Button> : sessioniLoading ? (
             <div className="flex items-center gap-2 text-slate-500 py-8">
               <Loader2 className="h-5 w-5 animate-spin" />
               {t("Caricamento documenti...")}
@@ -759,8 +849,8 @@ export default function FirmaElettronicaHub() {
 
         {/* ── Tab TEMPLATE ─────────────────────────────────────────────────── */}
         <TabsContent value="template" className="mt-4">
-          <Button className="mb-3" onClick={() => navigate('/azienda/firma-elettronica/nuovo-template')}><Plus className="mr-2 h-4 w-4" />{t("Nuovo modello")}</Button>
-          <DocumentiList onSelect={handleSelectTemplate} layout="table" />
+          {gestisceModelli && <Button className="mb-3" onClick={() => navigate('/azienda/firma-elettronica/nuovo-template')}><Plus className="mr-2 h-4 w-4" />{t("Nuovo modello")}</Button>}
+          <DocumentiList canManage={gestisceModelli} onSelect={handleSelectTemplate} layout="table" />
         </TabsContent>
 
         {/* ── Tab FIRMATARI (firma avanzata) ──────────────────────────────── */}
@@ -784,6 +874,8 @@ export default function FirmaElettronicaHub() {
             { value: "tutti", label: t("Tutti") },
             { value: "aperte", label: t("Da firmare") },
             { value: "scadenza", label: t("In scadenza") },
+            { value: "pending", label: t("In attesa firma") },
+            { value: "otp_verified", label: t("OTP verificato") },
             { value: "cancelled", label: t("Annullate") },
             { value: "signed", label: t("Firmati") },
             { value: "refused", label: t("Rifiutati") },
@@ -796,16 +888,13 @@ export default function FirmaElettronicaHub() {
           onScegli={setTipoDocFilter}
           scelte={[
             { value: "tutti", label: t("Tutti") },
-            { value: "quote", label: t("Preventivi") },
-            { value: "order", label: t("Ordini") },
-            { value: "odv", label: t("Ordini di vendita") },
-            { value: "sessione", label: t("Moduli") },
+            ...Object.entries(TIPO_DOC_LABEL).map(([value, label]) => ({ value, label: t(label) })),
           ]}
         />
       </PannelloFiltri>
 
       <Dialog open={scegliDocumento} onOpenChange={setScegliDocumento}>
-        <DialogContent className="max-h-[80dvh] overflow-y-auto">
+        <DialogContent className="max-h-[80dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere]">
           <DialogTitle>{t("Richiedi firma")}</DialogTitle>
           <DialogDescription>{t("Scegli il documento, poi verifica il firmatario prima dell’invio.")}</DialogDescription>
           <div className="flex flex-wrap gap-2">
@@ -813,13 +902,14 @@ export default function FirmaElettronicaHub() {
             <Button variant="outline" onClick={() => navigate("/azienda/ordini")}>{t("Scegli commessa")}</Button>
           </div>
           <h3 className="text-sm font-semibold">{t("Moduli pronti per la firma")}</h3>
-          {sessioniLoading ? <p>{t("Caricamento moduli…")}</p> : !moduliPronti.length ? <p className="text-sm text-muted-foreground">{t("Nessun modulo pronto.")}</p> :
+          <Input type="search" aria-label={t("Cerca documento")} placeholder={t("Cerca documento")} value={ricercaModulo} onChange={e => setRicercaModulo(e.target.value)} />
+          {erroreModuli ? <Button variant="outline" onClick={() => void ricaricaModuli()}>{t("Riprova caricamento")}</Button> : sessioniLoading ? <p>{t("Caricamento moduli…")}</p> : !moduliPronti.length ? <p className="text-sm text-muted-foreground">{ricercaModulo.trim() ? t("Nessun risultato") : t("Nessun modulo pronto.")}</p> :
             moduliPronti.map(s =>
-              <Button key={s.id} variant="outline" onClick={() => { setScegliDocumento(false); setRichiediFirmaOpen({open:true, documento_id:s.id, titolo:s.nome, pdfMissing:false}); }}>{s.nome}</Button>)}
+              <Button key={s.id} className="h-auto min-w-0 justify-start whitespace-normal text-left" variant="outline" onClick={() => { setScegliDocumento(false); setRichiediFirmaOpen({open:true, documento_id:s.id, titolo:s.nome, pdfMissing:false}); }}>{s.nome}</Button>)}
         </DialogContent>
       </Dialog>
       <Dialog open={!!dettaglio} onOpenChange={open => { if (!open) setDettaglioId(null); }}>
-        {dettaglio && <DialogContent className="max-h-[80dvh] overflow-y-auto">
+        {dettaglio && <DialogContent className="max-h-[80dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere]">
           <DialogTitle>{dettaglio.documento_label || t("Richiesta di firma")}</DialogTitle>
           <DialogDescription>{t(dettaglio.metodo_firma)} · {t(STATUS_CFG[statoArchivio(dettaglio)]?.label ?? "")}</DialogDescription>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -827,14 +917,24 @@ export default function FirmaElettronicaHub() {
             <dt>{t("Email")}</dt><dd className="break-all">{dettaglio.signer_email || "—"}</dd>
             <dt>{t("Creata il")}</dt><dd>{formatFirmaDate(dettaglio.created_at)}</dd>
             {ultimoInvio && <><dt>{t("Ultimo invio registrato")}</dt><dd>{formatFirmaDate(ultimoInvio, "dd MMM yyyy HH:mm")}</dd></>}
-            <dt>{t("Scadenza")}</dt><dd>{formatFirmaDate(dettaglio.expires_at)}</dd>
+            <dt>{t("Scadenza")}</dt><dd>{formatFirmaDate(dettaglio.expires_at, "dd MMM yyyy HH:mm")}</dd>
             {dettaglio.signed_at && <><dt>{t("Firmata il")}</dt><dd>{formatFirmaDate(dettaglio.signed_at)}</dd></>}
           </dl>
+          {dettaglio.gruppo_firma_id && <section className="rounded-lg border p-3 text-sm">
+            <h3 className="font-semibold">{t("Firmatari")} · {gruppo.data ? gruppo.data.filter(r => r.status === "signed").length : "—"}/{dettaglio.firmatari_richiesti}</h3>
+            {gruppo.isError ? <Button variant="ghost" onClick={() => void gruppo.refetch()}>{t("Riprova")}</Button> :
+              gruppo.data?.map(r => <div key={r.id} className="mt-2 flex justify-between gap-2">
+                <span>{r.ordine_firmatario}. {r.signer_name}</span>
+                <span>{t(STATUS_CFG[["pending","otp_verified"].includes(r.status) && isFirmaExpired(r.expires_at, r.status) ? "expired" : r.status]?.label ?? r.status)}</span>
+              </div>)}
+          </section>}
           {dettaglio.source_kind === "fea" && <div className="text-sm"><h3 className="font-semibold">{t("Cronologia")}</h3>
             {storico.isLoading ? t("Caricamento…") : storico.isError ? t("Cronologia non disponibile.") : !storico.data?.length ? t("Nessun evento registrato.") : storico.data.map(e =>
               <p key={e.id}>{formatFirmaDate(e.created_at, "dd MMM yyyy HH:mm")} · {e.evento.replaceAll("_", " ")}</p>)}
           </div>}
           <div className="flex flex-wrap gap-2">
+            {statoArchivio(dettaglio) === "signed" && dettaglio.source_kind === "fea" &&
+              <Button disabled={pdfFirmatoInCorso === dettaglio.id} onClick={() => void scaricaPdfFirmato(dettaglio.id)}>{t("Scarica PDF")}</Button>}
             {corrispondeStato(dettaglio, "aperte") && dettaglio.firma_url && <>
               {dettaglio.signer_email && <Button asChild><a href={`mailto:${encodeURIComponent(dettaglio.signer_email)}?subject=${encodeURIComponent("Promemoria firma · " + dettaglio.documento_label)}&body=${encodeURIComponent("Buongiorno, ricordiamo che il documento " + dettaglio.documento_label + " è in attesa della sua firma. Può utilizzare il link ricevuto con l’invito.")}`}>{t("Prepara email di sollecito")}</a></Button>}
               <Button variant="outline" onClick={() => void copyLink(dettaglio.firma_url!)}>{t("Copia link firma")}</Button>
@@ -846,8 +946,15 @@ export default function FirmaElettronicaHub() {
           </div>
         </DialogContent>}
       </Dialog>
+      {richiediFirmaOpen.open && contatto.isLoading && <Dialog open onOpenChange={() => setRichiediFirmaOpen(prev => ({ ...prev, open: false }))}>
+        <DialogContent><DialogTitle>{t("Firmatario")}</DialogTitle><DialogDescription>{t("Caricamento…")}</DialogDescription></DialogContent>
+      </Dialog>}
       <RichiediFirmaDialog
-        open={richiediFirmaOpen.open}
+        key={richiediFirmaOpen.documento_id}
+        open={richiediFirmaOpen.open && !contatto.isLoading}
+        default_nome={[contatto.data?.first_name, contatto.data?.last_name].filter(Boolean).join(" ")}
+        default_email={contatto.data?.email ?? ""}
+        anteprima={selezionato?.pdf_url?.startsWith(import.meta.env.VITE_SUPABASE_URL + "/storage/v1/object/") ? selezionato.pdf_url : undefined}
         onOpenChange={(o) => setRichiediFirmaOpen((prev) => ({ ...prev, open: o }))}
         tipo_documento="sessione"
         documento_id={richiediFirmaOpen.documento_id}

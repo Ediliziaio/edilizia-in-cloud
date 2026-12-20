@@ -29,6 +29,7 @@ export function CompanyWhatsappLocaleQueue(
   { companyId, canCancel }: { companyId: string; canCancel: boolean },
 ) {
   const access = useWhatsAppAccess();
+  const [filter,setFilter]=useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ["company-openwa-queue", companyId, access.key],
@@ -38,6 +39,7 @@ export function CompanyWhatsappLocaleQueue(
     refetchIntervalInBackground: false,
     retry: false,
   });
+  const jobs=(q.data?.jobs??[]).filter(job=>!filter || job.status===filter);
   const cancel = async (id: string) => {
     if (
       busy || !canCancel || !access.queue || !window.confirm("Annullare questo invio in coda?")
@@ -65,7 +67,7 @@ export function CompanyWhatsappLocaleQueue(
     <div className="space-y-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Invii dalle automazioni</h2>
+          <h2 className="font-semibold">Invii da chat e automazioni</h2>
           <p className="text-sm text-muted-foreground">
             Ultimi 50 invii programmati con il numero WhatsApp Locale
             dell’azienda.
@@ -83,16 +85,25 @@ export function CompanyWhatsappLocaleQueue(
         ? <p role="status">Caricamento invii…</p>
         : q.isError
         ? <p role="alert">Impossibile leggere gli invii in coda. Riprova.</p>
-        : !q.data?.jobs.length
+        : !access.queueRead || !q.data?.jobs.length
         ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             Nessun invio programmato con WhatsApp Locale.
           </p>
         )
         : (
-          <div className="overflow-x-auto">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Filtra per stato" className="rounded-lg border bg-background px-3 py-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value)}>
+                <option value="">Tutti gli stati</option>
+                {Object.entries(labels).map(([k,label])=><option key={k} value={k}>{label} ({q.data.jobs.filter(j=>j.status===k).length})</option>)}
+              </select>
+              <span role="status" className="text-xs text-muted-foreground">{jobs.length} di {q.data.jobs.length}</span>
+            </div>
+            {!jobs.length && <p className="text-sm">Nessun invio con questo stato.</p>}
+            <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-left text-sm">
-              <thead>
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr className="border-b">
                   <th className="p-2">Invio</th>
                   <th className="p-2">Creato</th>
@@ -104,7 +115,7 @@ export function CompanyWhatsappLocaleQueue(
                 </tr>
               </thead>
               <tbody>
-                {(access.queueRead ? q.data.jobs : []).map((job) => (
+                {(access.queueRead ? jobs : []).map((job) => (
                   <tr key={job.id} className="border-b">
                     <td className="p-2 font-mono text-xs" title={job.id}>
                       {job.id}
@@ -121,7 +132,7 @@ export function CompanyWhatsappLocaleQueue(
                         : "Comunicazione operativa"}
                     </td>
                     <td className="p-2">
-                      <Badge variant="secondary">
+                      <Badge variant="outline" className={job.status==="failed"?"text-destructive":job.status==="sent"?"bg-emerald-50 text-emerald-800":"bg-muted"}>
                         {labels[job.status] ?? "Da verificare"}
                       </Badge>
                       {job.error && (
@@ -149,7 +160,7 @@ export function CompanyWhatsappLocaleQueue(
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
     </div>

@@ -14,3 +14,9 @@ describe('Prezzi importati senza confondere acquisto e vendita', () => {
     expect(prezziPerImport({cost:0},false).cost).toBe(0);
   });
 });
+
+it("in solo vendita non manda il costo duplicato al salvataggio", () => {
+  const r = {cost:39.935, base_price:39.935, list_price:39.935};
+  expect(prezziPerImport(r,true,true)).toMatchObject({...r,cost:null});
+  expect(r.cost).toBe(39.935);
+});

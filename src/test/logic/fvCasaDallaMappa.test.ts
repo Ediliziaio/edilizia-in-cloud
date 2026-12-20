@@ -52,3 +52,47 @@ describe("casa e 3D derivati dalla falda dell’immobile",()=>{
     expect(falda.map(({x,y})=>({x,y}))).toEqual(ps);
   });
 });
+
+it("aggiunge una seconda falda conservando materiale, altezza e moduli della prima",async()=>{
+ const {aggiornaPianoDaMappaFv}=await import("@/components/fotovoltaico/tetto/mappaGeometria");
+ const m=mappa();
+ const p=disponiModuliAutomaticamente(pianoDaMappaFv(m,modulo),4);
+ p.schema3d={altezza:6,pendenza:22,copertura:"antracite"};
+ const seconda={...m.falde[0],id:"seconda",punti:[{x:14,y:0},{x:20,y:0},{x:20,y:5},{x:14,y:5}]};
+ const q=aggiornaPianoDaMappaFv({...m,falde:[...m.falde,seconda]},p);
+ expect(q.pannelli).toHaveLength(4);
+ expect(q.schema3d).toEqual(p.schema3d);
+ const svg=svgVistaTetto(q);
+ expect(svg).toContain('data-fv-roof="seconda"');
+ expect(svg.match(/data-fv-material="antracite"/g)).toHaveLength(2);
+ expect(svg).toBe(svgTettoDocumento(geometriaTettoDocumento(q)!,"3d"));
+});
+
+it("sposta il tetto intero nel PDF conservando le pose su entrambe le falde", async () => {
+  const {aggiornaPianoDaMappaFv}=await import("@/components/fotovoltaico/tetto/mappaGeometria");
+  const m=mappa(), prima=m.falde[0];
+  m.falde.push({...prima,id:"seconda",punti:prima.punti.map(p=>({...p,x:p.x+18}))});
+  let piano=pianoDaMappaFv(m,modulo);
+  for(const f of piano.falde) piano=disponiModuliAutomaticamente(piano,3,false,f.id);
+  const spostato=aggiornaPianoDaMappaFv({...m,falde:m.falde.map(f=>({...f,punti:f.punti.map(p=>({x:p.x+.3,y:p.y-2}))}))},piano);
+  expect(spostato.pannelli).toHaveLength(6);
+  expect(spostato.pannelli).toEqual(piano.pannelli);
+  const originali=geometriaTettoDocumento(piano)!.pannelli;
+  geometriaTettoDocumento(spostato)!.pannelli.forEach((f,i)=>f.punti.forEach((p,j)=>{
+    expect(p.x).toBeCloseTo(originali[i].punti[j].x+.3,5);
+    expect(p.y).toBeCloseTo(originali[i].punti[j].y-2,5);
+  }));
+});
+
+it("proietta l'ortofoto soltanto sulla falda coperta, senza alterare la pianta",()=>{
+  const m=mappa(), geo=geometriaTettoDocumento(pianoDaMappaFv(m,modulo))!;
+  const foto:NonNullable<Parameters<typeof svgTettoDocumento>[4]>={
+    img:"data:image/jpeg;base64,/9j/2Q==",centro:m.origine,zoom:20,w:640,h:440,provider:"google",
+    solar:{path:"demo/tetto.jpg",larghezza:640,altezza:440,data:"2025-07-09",qualita:"HIGH",risoluzione:.1,
+      angoli:[{lat:45.001,lng:8.999},{lat:45.001,lng:9.001},{lat:44.999,lng:8.999}]}
+  };
+  expect(svgTettoDocumento(geo,"3d",0,false,foto)).toContain('fill="url(#fv-ortofoto-0-0)"');
+  expect(svgTettoDocumento(geo,"pianta",0,false,foto)).toBe(svgTettoDocumento(geo,"pianta"));
+  foto.solar!.angoli.forEach(p=>p.lat+=1);
+  expect(svgTettoDocumento(geo,"3d",0,false,foto)).not.toContain('fill="url(#fv-ortofoto-');
+});

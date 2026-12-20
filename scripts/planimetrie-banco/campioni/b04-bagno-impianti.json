@@ -1,0 +1,148 @@
+{
+ "id": "b04-bagno-impianti",
+ "ingresso": "schizzo",
+ "stile": "bagno",
+ "file": "b04-bagno-impianti.png",
+ "mime": "image/png",
+ "larghezza_px": 1070,
+ "altezza_px": 1301,
+ "foto_piccola": false,
+ "altezza_cm": 270,
+ "locali": [
+  {
+   "nome": "Bagno",
+   "destinazione": "bagno",
+   "area_mq": 4.14,
+   "contorno_cm": [
+    [
+     0,
+     0
+    ],
+    [
+     180,
+     0
+    ],
+    [
+     180,
+     230
+    ],
+    [
+     0,
+     230
+    ]
+   ],
+   "lati_cm": [
+    180,
+    230,
+    180,
+    230
+   ],
+   "misure_scritte": true,
+   "rivestimento_cm": 210
+  }
+ ],
+ "aperture": [
+  {
+   "tipo": "porta",
+   "da_cm": [
+    70,
+    230
+   ],
+   "a_cm": [
+    150,
+    230
+   ],
+   "parete": "basso",
+   "larghezza_cm": 80,
+   "luce_netta_cm": 64
+  },
+  {
+   "tipo": "finestra",
+   "da_cm": [
+    180,
+    80
+   ],
+   "a_cm": [
+    180,
+    140
+   ],
+   "parete": "destra",
+   "larghezza_cm": 60,
+   "davanzale_cm": 140,
+   "sistema": "vasistas"
+  }
+ ],
+ "catene": [
+  {
+   "parete": "basso",
+   "valori_cm": [
+    70,
+    8,
+    80,
+    8,
+    30
+   ],
+   "apertura_indice": 1
+  }
+ ],
+ "punti": [
+  {
+   "tipo": "termosifone",
+   "posizione_cm": [
+    0,
+    203.5
+   ],
+   "parete": "sinistra",
+   "distanza_angolo_cm": 9,
+   "riferimento": "bordo",
+   "larghezza_cm": 35,
+   "nota": "A/R"
+  },
+  {
+   "tipo": "attacco_lavatrice",
+   "posizione_cm": [
+    0,
+    31
+   ],
+   "parete": "sinistra",
+   "distanza_angolo_cm": 31,
+   "riferimento": "asse",
+   "quota_cm": 60,
+   "nota": "LVC"
+  },
+  {
+   "tipo": "colonna_scarico",
+   "posizione_cm": [
+    180,
+    12
+   ],
+   "parete": "destra",
+   "distanza_angolo_cm": 12,
+   "riferimento": "asse",
+   "nota": "col. Ø110"
+  }
+ ],
+ "sanitari": [
+  {
+   "tipo": "lavabo",
+   "riquadro_cm": [
+    60,
+    0,
+    120,
+    45
+   ],
+   "lato_muro": "alto"
+  },
+  {
+   "tipo": "wc",
+   "riquadro_cm": [
+    125,
+    160,
+    180,
+    198
+   ],
+   "lato_muro": "destra"
+  }
+ ],
+ "misura_utente": null
+}

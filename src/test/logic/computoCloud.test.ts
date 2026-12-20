@@ -16,7 +16,10 @@ beforeEach(() => { vi.clearAllMocks(); api.getUser.mockResolvedValue({data:{user
 function table(result: unknown) {
   const chain = { insert: vi.fn(), update: vi.fn(), select: vi.fn(), eq: vi.fn(), single: vi.fn(), maybeSingle: vi.fn() };
   for (const key of ["insert", "update", "select", "eq"] as const) chain[key].mockReturnValue(chain);
-  chain.single.mockResolvedValue(result); chain.maybeSingle.mockResolvedValue(result); api.from.mockReturnValue(chain); return chain;
+  chain.single.mockResolvedValue(result); chain.maybeSingle.mockResolvedValue(result); 
+  // Nessuna offerta in mano al cliente: il controllo del vecchio link non c'entra con questi casi.
+  const nessuna = { select: () => nessuna, eq: () => nessuna, maybeSingle: async (): Promise<unknown> => ({ data: null, error: null }) };
+  api.from.mockImplementation((nome: string) => nome === "quotes" ? nessuna : chain); return chain;
 }
 describe("computo nel gestionale per ogni azienda", () => {
   it.each(["identiche", "bozza diversa", "pianta diversa"])("risposta persa dopo la conferma con copie %s", async caso => {
@@ -70,11 +73,11 @@ describe("computo nel gestionale per ogni azienda", () => {
     table(result); api.rpc.mockResolvedValue({data:null,error:{code:"PT409"}}); await expect(salvaComputoCloud(company, id, "scope", bozzaVuota(), 1)).rejects.toBeInstanceOf(ConflittoComputoCloud);
   });
   it("non segnala successo e non avanza la revisione se il salvataggio atomico dei costi fallisce",async()=>{
-    const bozza=bozzaVuota();
+    const bozza=bozzaVuota();table({data:null,error:null});
     api.rpc.mockResolvedValue({data:null,error:{code:'42501'}});
     await expect(salvaComputoCloud(company,id,'scope',bozza,1)).rejects.toThrow('Bozza e costi non salvati');
     expect(api.rpc).toHaveBeenCalledExactlyOnceWith('computo_preventivo_salva_progressivo',expect.objectContaining({p_revision:1}));
-    expect(api.from).not.toHaveBeenCalled();
+    expect(api.from.mock.calls).toEqual([['quotes']]);
     api.rpc.mockResolvedValue({data:{id,revision:2,updated_at:'2026-12-01T10:00:00Z'},error:null});
     expect(await salvaComputoCloud(company,id,'scope',bozza,1)).toMatchObject({revision:2});
   });

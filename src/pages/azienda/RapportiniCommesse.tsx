@@ -1,3 +1,4 @@
+import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
 import { BarraApprovazioneMultipla } from "@/components/orders/BarraApprovazioneMultipla";
@@ -264,10 +265,12 @@ function Pagina({ companyId }: { companyId?: string }) {
     }, { replace });
 
   const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
-  const righeNative = letturaRapportini.isError ? RAPPORTINI_VUOTI : letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  const righeNative = letturaRapportini.data ?? RAPPORTINI_VUOTI;
   const righe = useMemo(()=>reportAuthorization.others ? righeNative : righeNative.filter(r=>r.user_id===user?.id),[righeNative,reportAuthorization.others,user?.id]);
   const isLoading = letturaRapportini.isLoading;
-  const isError = letturaRapportini.isError;
+  // Rilettura fallita con i rapportini del periodo già letti: si resta su quelli. Prima l'avviso prendeva il
+  // posto dell'elenco e del riepilogo del periodo, e chiudeva il pop-up aperto (18/12/2026).
+  const isError = letturaRapportini.isError && !letturaRapportini.data;
   const isFetching = letturaRapportini.isFetching;
   const refetch = () => letturaRapportini.refetch();
   const cercaNeiRapportini = !!testo.trim();
@@ -392,6 +395,10 @@ function Pagina({ companyId }: { companyId?: string }) {
         </>}
       />
 
+      {!isError && !isLoading && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" righe={filtrate.filter(r => ["inviato", "approvato"].includes(statoDi(r))).map(r => ({
+        id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
+        pdf_url: (r as RapportinoCompleto).pdf_url,
+      }))} />}
       {intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
       {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">

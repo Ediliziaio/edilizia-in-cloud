@@ -1,3 +1,4 @@
+import { ControlloPaghe } from "@/components/personale/ControlloPaghe";
 /**
  * Gli F24 del consulente letti dal PDF: saldo, scadenza, stato del pagamento e le righe
  * (erario, INPS, regione, tributi locali). Il versamento sta nello Scadenzario e si
@@ -10,7 +11,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Landmark } from
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
-import { descrizioneRiga, gruppiF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
+import { descrizioneRiga, gruppiF24, verificaRigheF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
 import { IntestazionePaghe } from "@/components/personale/PeriodoPaghe";
 import { NOMI_MESI } from "@/lib/paghe/lettoreBustePaga";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
@@ -37,17 +38,24 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
   const [riepilogoInCorso, setRiepilogoInCorso] = useState<string | null>(null);
   const { effectiveCompany } = useAuth();
 
-  const { data: tutti = [] } = useQuery({
+  const { data: tutti = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["f24-versamenti", companyId, anno],
     queryFn: async (): Promise<Versamento[]> => {
-      const { data: v, error } = await supabase.from("f24_versamenti" as never).select("*").eq("company_id", companyId).eq("anno", Number(anno))
-        .order("anno", { ascending: false }).order("mese", { ascending: false }).limit(24);
-      if (error) throw error;
-      const lista = (v ?? []) as unknown as (Omit<Versamento, "scadenza_status" | "scadenza_pagata"> & { id: string })[];
+      const lista: Omit<Versamento, "scadenza_status" | "scadenza_pagata">[] = [];
+      for (;;) {
+        const { data, error } = await supabase.from("f24_versamenti" as never).select("*")
+          .eq("company_id", companyId).eq("anno", Number(anno))
+          .order("mese", { ascending: false }).order("id").range(lista.length, lista.length + 99);
+        if (error) throw error;
+        if (!data?.length) break;
+        lista.push(...(data as unknown as typeof lista));
+        if (data.length < 100) break;
+      }
       const ids = lista.map((x) => x.scadenza_id).filter((x): x is string => !!x);
       const stati = new Map<string, { status: string; paid_date: string | null }>();
-      if (ids.length) {
-        const { data: s } = await supabase.from("scadenze").select("id, status, paid_date").in("id", ids);
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data: s, error } = await supabase.from("scadenze").select("id, status, paid_date").eq("company_id", companyId).in("id", ids.slice(i, i + 100));
+        if (error) throw error;
         for (const r of s ?? []) stati.set(r.id, { status: r.status, paid_date: r.paid_date });
       }
       return lista.map((x) => ({ ...x, scadenza_status: x.scadenza_id ? stati.get(x.scadenza_id)?.status ?? null : null, scadenza_pagata: x.scadenza_id ? stati.get(x.scadenza_id)?.paid_date ?? null : null }));
@@ -56,17 +64,19 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
   });
 
   const versamenti = tutti.filter((v) => mese === "tutti" || v.mese === Number(mese));
-  const { data: righe = [] } = useQuery({
+  const { data: righe = [], isLoading: carica, isError: errore, refetch: riprova } = useQuery({
     queryKey: ["f24-versamenti", companyId, "righe", aperto],
     queryFn: async (): Promise<Riga[]> => {
       const { data: r, error } = await supabase.from("f24_versamenti_righe" as never).select("id, sezione, codice, causale, ente, mese, anno, debito, credito")
-        .eq("versamento_id", aperto as string).order("sezione").order("codice");
+        .eq("company_id", companyId).eq("versamento_id", aperto as string).order("sezione").order("codice");
       if (error) throw error;
       return (r ?? []) as unknown as Riga[];
     },
-    enabled: !!aperto,
+    enabled: !!aperto && versamenti.some(v => v.id === aperto),
   });
 
+  if (isError) return <p role="alert">F24 o scadenze non disponibili. <Button onClick={() => void refetch()}>Riprova</Button></p>;
+  if (isLoading) return <p role="status">Caricamento F24…</p>;
   return (
     <div className="space-y-2">
       <IntestazionePaghe icona={<Landmark className="h-5 w-5 text-primary" aria-hidden="true" />} titolo="F24 del consulente" conteggio={versamenti.length} nota="letti dal PDF · il pagamento è nello Scadenzario" />
@@ -74,7 +84,8 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
       {versamenti.length > 0 && <div className="divide-y rounded-lg border bg-white">
         {versamenti.map((v) => {
           const stato = STATO[v.scadenza_status ?? ""] ?? null;
-          const dubbi = !v.quadra_letto || v.quadra_cedolini === false;
+          const completo = aperto === v.id && !errore && verificaRigheF24(righe, v);
+          const dubbi = !v.quadra_letto || v.quadra_cedolini !== true || !stato || (aperto === v.id && !completo);
           return (
             <div key={v.id}>
               <button type="button" onClick={() => setAperto(aperto === v.id ? null : v.id)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/50">
@@ -87,10 +98,18 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
               </button>
               {aperto === v.id && (
                 <div className="space-y-3 bg-muted/20 px-4 py-3 text-sm">
+                  {!stato && <p>Stato del pagamento non disponibile.</p>}
+                  {carica ? <p role="status">Caricamento righe…</p> : !completo && <p role="alert">
+                    {errore ? "Righe F24 non disponibili." : "Righe mancanti o importi diversi dai totali del modello."}
+                    <Button variant="link" onClick={() => void riprova()}>Riprova</Button>
+                  </p>}
+                  {completo && <ControlloPaghe versamentoId={v.id} companyId={companyId} anno={v.anno} mese={v.mese} righe={righe} />}
+                  <p>Il confronto usa i documenti al caricamento, inclusi eventuali collaboratori. Verifica separatamente le scritture nei mastrini.</p>
                   <div className="flex flex-wrap gap-2 text-xs">
+                    {v.quadra_cedolini == null && <Badge variant="outline">Ritenute non confrontate</Badge>}
                     <Badge variant="outline">Debiti {formatCurrency(v.totale_debiti)}</Badge>
                     {v.totale_crediti > 0 && <Badge variant="outline">Crediti compensati {formatCurrency(v.totale_crediti)}</Badge>}
-                    <Badge variant={v.quadra_letto ? "secondary" : "destructive"}>{v.quadra_letto ? "Righe quadrate con i totali del modello" : "Le righe lette non quadrano con i totali del modello"}</Badge>
+                    <Badge variant={completo && v.quadra_letto ? "secondary" : "destructive"}>{completo && v.quadra_letto ? "Righe quadrate con i totali del modello" : "Quadratura righe da verificare"}</Badge>
                     {v.quadra_cedolini != null && (
                       <Badge variant={v.quadra_cedolini ? "secondary" : "destructive"}>
                         {v.quadra_cedolini ? `Ritenute = IRPEF dei cedolini (${formatCurrency(v.ritenute_cedolini ?? 0)})` : `Ritenute F24 ${formatCurrency(v.erario_ritenute ?? 0)} ≠ IRPEF dei cedolini ${formatCurrency(v.ritenute_cedolini ?? 0)}`}
@@ -129,7 +148,7 @@ export function F24Consulente({ companyId, anno, mese }: { companyId: string; an
                         <Download className="h-3 w-3" aria-hidden="true" />Scarica l'F24 (PDF)
                       </Button>
                     )}
-                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" disabled={riepilogoInCorso === v.id || !righe.length}
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" disabled={riepilogoInCorso === v.id || !completo}
                       onClick={async () => {
                         setRiepilogoInCorso(v.id);
                         try {

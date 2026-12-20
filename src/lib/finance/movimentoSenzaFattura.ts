@@ -44,7 +44,21 @@ const ENTRATE: VoceSenzaFattura[] = [
 export const vociSenzaFattura = (uscita: boolean): VoceSenzaFattura[] => (uscita ? USCITE : ENTRATE);
 
 /** Se la categoria del movimento dice già cos'è, la voce parte scelta. */
-export function voceSenzaFatturaProposta(categoria: string | null | undefined, uscita: boolean): VoceSenzaFattura | null {
+export function voceSenzaFatturaProposta(categoria: string | null | undefined, uscita: boolean,
+  esito?: { natura: string; scartato_at?: string | null; conflitti?: readonly unknown[]; candidati?: readonly unknown[]; esito?: string },
+): VoceSenzaFattura | null {
+  if (esito?.scartato_at || esito?.conflitti?.length || esito?.candidati?.length || esito?.esito === "conflitto") return null;
+  const natura = esito?.natura;
+  if (natura && ["possibile_acconto", "documento", "acconto", "parziale", "eccedenza", "anticipo", "anticipo_fatture", "gia_riconciliato"].includes(natura)) return null;
+  if (natura && ["stipendi", "f24", "tributi", "finanziamento"].includes(natura)) {
+    const nome = natura === "stipendi" ? "Stipendi"
+      : natura === "f24" || natura === "tributi" ? "F24 e tasse"
+      : natura === "finanziamento" ? "Rata finanziamento o leasing" : null;
+    if (!uscita || !nome) return null;
+    const precedente = voceSenzaFatturaProposta(categoria, uscita);
+    if (precedente && precedente.etichetta !== nome) return null;
+    return USCITE.find(v => v.etichetta === nome) ?? null;
+  }
   const c = (categoria ?? "").toLowerCase();
   if (!c) return null;
   const trova = (etichetta: string) => vociSenzaFattura(uscita).find((v) => v.etichetta === etichetta) ?? null;

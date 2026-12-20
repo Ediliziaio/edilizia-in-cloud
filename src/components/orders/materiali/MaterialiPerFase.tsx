@@ -759,7 +759,9 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
     ...(authorization.hasOverride?{materialActions:authorization}:{}),
   };
   const canViewCosts = !!perm.canViewCosts;
-  const { fasi, isLoading, isError, refetch } = useMaterialiPerFase(orderId);
+  const { fasi, isLoading, isError: erroreLettura, data: datiMateriali, refetch } = useMaterialiPerFase(orderId);
+  // Rilettura fallita con dati già letti: si resta su quelli, i pop-up aperti qui sotto non si smontano (18/12/2026).
+  const isError = erroreLettura && !datiMateriali;
   const azioni = useAzioniMateriali(orderId, orderCode);
   const { suppliers } = useOperationalSuppliers();
   const [selezione, setSelezione] = useState<Set<string>>(new Set());

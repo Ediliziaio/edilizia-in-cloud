@@ -1,3 +1,4 @@
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { FvConfrontoConfigurazioni } from "./FvConfrontoConfigurazioni";
 import { proposteImpiantoFv, type PropostaImpiantoFv } from "@/lib/fotovoltaico/proposteImpianto";
@@ -107,7 +108,7 @@ export function FvProfiloEnergetico(
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">
           {t("Quando si usa l’energia?")}
-          <select
+          <UniformSelect
             aria-label={t("Utilizzo rapido dell’energia")}
             className="mt-1 w-full rounded-lg border p-2"
             disabled={!modificabile}
@@ -131,11 +132,11 @@ export function FvProfiloEnergetico(
             {selezionato === "personalizzato" && (
               <option value="personalizzato">{t("Orari personalizzati")}</option>
             )}
-          </select>
+          </UniformSelect>
         </label>
         <label className="text-sm">
           {t("Cosa conta per il cliente?")}
-          <select
+          <UniformSelect
             aria-label={t("Obiettivo del cliente")}
             className="mt-1 w-full rounded-lg border p-2"
             value={a.obiettivo}
@@ -149,7 +150,7 @@ export function FvProfiloEnergetico(
             <option value="spesa">{t("Ridurre la spesa in bolletta")}</option>
             <option value="autoconsumo">{t("Usare più energia prodotta")}</option>
             <option value="copertura">{t("Coprire una quota dei consumi")}</option>
-          </select>
+          </UniformSelect>
         </label>
         {a.obiettivo === "copertura" && (
           <label className="text-sm">
@@ -501,6 +502,13 @@ export function FvScenariEnergia({
       <p className="mt-1 text-sm text-slate-600">
         {piano ? t("La capienza deriva dai moduli che entrano nelle falde, provando posa verticale e orizzontale. La proposta è una ricerca limitata di griglie, da verificare nel sopralluogo.") : t("Confronta quantità, consumo nelle diverse ore e prezzi delle voci inserite. Il riferimento energetico annuo non coincide necessariamente con la taglia più conveniente.")}
       </p>
+      {a.scenario && (
+        <div className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-950" role="status">
+          <strong>{t("Scenario di partenza")} · {a.scenario}</strong>
+          <p>{t("Configurazione attuale")} · {data.numero_pannelli_scelti} {t("pannelli")} · {data.potenza_kwp} kWp · {data.con_accumulo ? data.capacita_accumulo_kwh + " kWh" : t("senza accumulo")}</p>
+          <p>{t("Salva il preventivo per aggiornare la simulazione nel PDF.")}</p>
+        </div>
+      )}
       {piano
         ? (
           <>
@@ -617,7 +625,7 @@ export function FvScenariEnergia({
         )
         : (
           <div>
-            <p className="mt-3 text-sm text-slate-600">{t("Disegna le falde nella fase Tetto per verificare lo spazio disponibile. Prima del disegno puoi confrontare le taglie usando consumi, orari e catalogo.")}</p>
+            <p className="mt-3 text-sm text-slate-600">{t("Disegna le falde in Impianto · Posa sul tetto per verificare lo spazio disponibile. Prima del disegno puoi confrontare le taglie usando consumi, orari e catalogo.")}</p>
             {schede || <p role="status" className="mt-3 text-sm text-amber-800">{t("Completa consumo annuo, modello di pannello e stima solare per ottenere le proposte.")}</p>}
           </div>
         )}

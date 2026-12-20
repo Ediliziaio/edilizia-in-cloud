@@ -1,3 +1,4 @@
+import { useTeamCalendars } from "./useTeamCalendars";
 /**
  * Le caselle di calendario collegate all'azienda (Google, Outlook, Apple) e i
  * calendari che ci sono dentro.
@@ -41,15 +42,19 @@ export interface CalendarioEsterno {
   nome: string;
   colore?: string | null;
   principale?: boolean;
+  scrivibile?: boolean;
+  leggibile?: boolean;
 }
 
 /** Tutte le caselle collegate dell'azienda: quelle che la RLS lascia vedere a chi guarda. */
 export function useCaselleCalendario() {
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
   const companyId = effectiveCompany?.id;
-  return useQuery({
-    queryKey: ["caselle-calendario", companyId],
-    enabled: !!companyId,
+  const gestore = role === "company_admin" || role === "super_admin";
+  const team = useTeamCalendars(gestore);
+  const personali = useQuery({
+    queryKey: ["caselle-calendario", companyId, user?.id],
+    enabled: !!companyId && !gestore,
     staleTime: 60_000,
     queryFn: async (): Promise<CasellaCalendario[]> => {
       const [g, o, a] = await Promise.all([
@@ -57,6 +62,7 @@ export function useCaselleCalendario() {
         supabase.from("outlook_calendar_connections").select("id, microsoft_account_email, status").eq("company_id", companyId!),
         supabase.from("apple_calendar_connections").select("id, apple_id_email, status").eq("company_id", companyId!),
       ]);
+      if (g.error || a.error || o.error) throw new Error("Lettura incompleta");
       const caselle: CasellaCalendario[] = [];
       for (const r of (g.data ?? []) as Array<{ id: string; google_account_email: string | null; status: string }>) {
         caselle.push({ provider: "google", connectionId: r.id, email: r.google_account_email ?? "Account Google", status: r.status });
@@ -71,14 +77,16 @@ export function useCaselleCalendario() {
       return caselle.sort((x, y) => Number(y.status === "connected") - Number(x.status === "connected") || x.email.localeCompare(y.email));
     },
   });
+  if (!gestore) return personali;
+  return { ...team, data: team.data?.accounts.map(c=>({provider:c.provider,connectionId:c.id,email:c.account||PROVIDER_LABEL[c.provider],status:c.status})) };
 }
 
 /** I calendari dentro una casella. Google e Apple passano dalle edge (serve il token), Outlook dalla cache. */
 export function useCalendariDiCasella(casella: CasellaCalendario | null) {
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user, role } = useAuth();
   const companyId = effectiveCompany?.id;
   return useQuery({
-    queryKey: ["calendari-di-casella", casella?.provider, casella?.connectionId],
+    queryKey: ["calendari-di-casella", companyId, user?.id, role, casella?.provider, casella?.connectionId],
     enabled: !!companyId && !!casella,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<CalendarioEsterno[]> => {
@@ -114,6 +122,8 @@ export function useCalendariDiCasella(casella: CasellaCalendario | null) {
         nome: String(c.summary ?? c.name ?? c.displayName ?? "Calendario"),
         colore: (c.backgroundColor as string) ?? (c.color as string) ?? null,
         principale: !!c.primary,
+        scrivibile: casella.provider !== "google" || ["writer","owner"].includes(String(c.accessRole)),
+        leggibile: casella.provider !== "google" || ["reader","writer","owner"].includes(String(c.accessRole)),
       })).filter((c) => !!c.id);
     },
   });

@@ -439,6 +439,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const revenue = safeNumber(row.preventivo_totale);
     const directMargin = safeNumber(row.margine);
     const automatic = calculateOrderStructureImpact({
+      storico: structure.data?.storico?.perOrdine.get(row.id) ?? null,
       directMargin,
       revenue,
       monthlyPerActiveOrder: structure.data?.monthlyPerActiveOrder ?? null,

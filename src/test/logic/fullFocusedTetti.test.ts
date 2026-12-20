@@ -11,7 +11,7 @@ describe.each(["riparazioni", "isolamento", "impermeabilizzazione", "lattoneria"
     const t = createFullTettiTemplate(base, id);
     expect(FULL_TETTI_MODULES).toContain(id);
     expect(t.pdf_blocchi?.modulo_edizione).toBe(2);
-    expect(t.pdf_ordine_capitoli?.every(c => c.visibile)).toBe(true);
+    expect(t.pdf_ordine_capitoli?.every(p => p.visibile === !["documenti", "diario"].includes(p.chiave))).toBe(true);
     expect(t.esigenze).toHaveLength(3); expect(t.soluzione).toHaveLength(3); expect(t.usp).toHaveLength(3);
     expect(t.percorso).toHaveLength(4); expect(t.cronoprogramma).toHaveLength(4); expect(t.garanzie).toHaveLength(4); expect(t.faq).toHaveLength(8);
     expect(t.gallery_lavori).toEqual([]); expect(t.testimonianze).toEqual([]);

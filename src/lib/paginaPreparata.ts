@@ -30,6 +30,7 @@
 export function mettiDaParteLaPaginaPreparata(
   root: HTMLElement,
   opzioni: {
+    preparata?: HTMLElement;
     attesaMassimaMs?: number;
     limiteAssolutoMs?: number;
     prossimoFrame?: (fn: () => void) => void;
@@ -47,10 +48,12 @@ export function mettiDaParteLaPaginaPreparata(
   const percorsoIniziale = percorso();
   const inizio = Date.now();
 
-  const preparata = document.createElement("div");
+  const preparata = opzioni.preparata ?? document.createElement("div");
   preparata.id = "pagina-preparata";
-  while (root.firstChild) preparata.appendChild(root.firstChild);
-  root.before(preparata);
+  if (!opzioni.preparata) {
+    while (root.firstChild) preparata.appendChild(root.firstChild);
+    root.before(preparata);
+  }
 
   const stilePrecedente = root.getAttribute("style");
   // Nascosto ma disegnato davvero (niente display:none): layout,
@@ -69,6 +72,7 @@ export function mettiDaParteLaPaginaPreparata(
   const altrove = () => percorso() !== percorsoIniziale;
 
   let fatto = false;
+  let programmato = false;
   let timer = 0;
 
   function scambia() {
@@ -83,8 +87,11 @@ export function mettiDaParteLaPaginaPreparata(
   }
 
   function prova() {
-    if (fatto || !cssPronto()) return;
-    if (completa() || (altrove() && !sulVelo() && root.childElementCount > 0)) prossimoFrame(scambia);
+    if (fatto || programmato || !cssPronto()) return;
+    if (completa() || (altrove() && !sulVelo() && root.childElementCount > 0)) {
+      programmato = true;
+      prossimoFrame(scambia);
+    }
   }
   const osservatore = new MutationObserver(prova);
   for (const foglio of fogliCompleti) foglio.addEventListener("load", prova);

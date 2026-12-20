@@ -9,7 +9,7 @@ vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:state.rpc}}));
 vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (s:string)=>s}));
 const page={servizio_pronto:true,documento_compatibile:true,riga:{numero:'1',descrizione:'Guarnizione fattura',codice:'A',unita:'m',residuo:4,prezzo_unitario:10},candidati:[{ricezione_id:'rec',receipt_date:'2026-11-30',description:'Guarnizione ricevuta',sku:'A',unit_of_measure:'m',oda_number:'ODA-1',residuo_ricezione:6,compatibile:true,unita_da_verificare:false}],altra_pagina:false};
 function apri(abilitato=true){const client=new QueryClient({defaultOptions:{queries:{retry:false}}});return render(<QueryClientProvider client={client}><CollegaRicezioneAutonomaFattura companyId="az" fatturaId="fatt" righe={[{numero_linea:1,descrizione:'Guarnizione fattura'}]} abilitato={abilitato}/></QueryClientProvider>);}
-async function scegli(){fireEvent.click(screen.getByRole('button',{name:'Collega ricezione senza DDT'}));fireEvent.change(screen.getByLabelText('Riga fattura'),{target:{value:'1'}});}
+async function scegli(){fireEvent.click(screen.getByRole('button',{name:'Collega ricezione senza DDT'}));fireEvent.click(screen.getByRole('button',{name:/Guarnizione fattura/}));}
 beforeEach(()=>{sessionStorage.clear();state.userId='utente';state.rpc.mockReset();state.rpc.mockImplementation(async (name:string)=>name==='fattura_ricezioni_autonome_candidati'?{data:page,error:null}:{data:{},error:null});});
 afterEach(()=>cleanup());
 it('senza permessi non mostra azioni né legge dati',()=>{apri(false);expect(screen.queryByText('Collega ricezione senza DDT')).not.toBeInTheDocument();expect(state.rpc).not.toHaveBeenCalled();});
@@ -65,7 +65,7 @@ it('mantiene la posizione originale delle righe anche se un elemento non è legg
  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
  render(<QueryClientProvider client={client}><CollegaRicezioneAutonomaFattura companyId="az" fatturaId="fatt" righe={[null,{descrizione:'Seconda riga'}]} abilitato /></QueryClientProvider>);
  fireEvent.click(screen.getByRole('button',{name:'Collega ricezione senza DDT'}));
- expect(screen.getByRole('option',{name:'2 · Seconda riga'})).toHaveValue('2');
+ expect(screen.getByRole('button',{name:'2 · Seconda riga'})).toHaveAttribute('aria-pressed','false');
 });
 it('nota credito: mostra righe autorizzate, richiede identità e rispetta entrambi i residui',async()=>{
  const p={...page,candidati:[{...page.candidati[0],quote:[{quota_id:'quota',quantita:4,residuo:3,prezzo_unitario:10}]}]};

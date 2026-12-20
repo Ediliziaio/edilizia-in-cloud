@@ -19,7 +19,7 @@ const DEFAULT_TABS: TabConfig[] = [
   { id: "pipeline", label: "Pipeline", icon: "BarChart3", visible: true },
   { id: "attivita", label: "Attività", icon: "Phone", visible: true },
   { id: "team", label: "Team", icon: "Users", visible: true },
-  { id: "fonti", label: "Fonti & ROI", icon: "Radio", visible: true },
+  { id: "fonti", label: "Fonti & ROAS", icon: "Radio", visible: true },
   { id: "trend", label: "Trend", icon: "TrendingUp", visible: true },
   { id: "commerciale", label: "Commerciale", icon: "Target", visible: true },
 ];

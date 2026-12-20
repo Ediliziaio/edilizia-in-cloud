@@ -133,3 +133,12 @@ it.each([400,503])('actual Gmail HTTP %s response is classified by certain rejec
  expect((await invoke(f.scoped,f.args)).success).toBe(false);const row=(await q('SELECT * FROM email_outbox'))[0];expect(row.last_error).toContain('gmail_send_'+status);expect(row.commercial_delivery_unknown).toBe(status===503);expect(row.status).toBe(status===503?'sending':'failed');
  expect((await invoke(f.scoped,f.args)).success).toBe(false);expect(providerCalls).toBe(status===503?1:2);expect(await v('select count(*)::int from email_outbox')).toBe(1);
 });
+
+it('holds ordinary mailbox automation as well when the SMTP confirmation is lost', async () => {
+  let attempts = 0;
+  const f = await legacyFixture(async () => { attempts++; throw new Error('smtp_acceptance_unknown'); });
+  expect(await f.invoke(f.scoped, f.args)).toMatchObject({ success: false, manualReviewRequired: true });
+  expect(attempts).toBe(1);
+  const rows = await q('SELECT status, commercial_delivery_unknown FROM email_outbox WHERE company_id=$1', [f.company]);
+  expect(rows).toEqual([{ status: 'sending', commercial_delivery_unknown: true }]);
+});

@@ -92,3 +92,20 @@ describe("Listino della ditta", () => {
     expect(screen.queryByText("Intonaco civile")).not.toBeInTheDocument();
   });
 });
+
+it("anteprima su filtri, annullamento e ripristino non scrivono prima di Salva",async()=>{
+  apri({canViewCosts:true,canEditSettingsPricing:true});
+  const campo=await screen.findByLabelText("Prezzo di Rossi srl per Intonaco civile");
+  fireEvent.change(screen.getByLabelText("Cerca nel listino"),{target:{value:"Intonaco"}});
+  fireEvent.click(screen.getByText("Aggiorna i prezzi"));
+  fireEvent.change(screen.getByPlaceholderText("+5 / -10"),{target:{value:"5"}});
+  expect(campo).toHaveValue("14,00");
+  fireEvent.click(screen.getByRole("button",{name:"Applica (1)"}));
+  expect(campo).toHaveValue("14,70");
+  fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
+  expect(campo).toHaveValue("14,00");
+  fireEvent.click(screen.getByRole("button",{name:/Prezzi passati/}));
+  fireEvent.click(screen.getByRole("button",{name:"Ripristina"}));
+  expect(campo).toHaveValue("13,00");
+  expect(finto.rpc).not.toHaveBeenCalled();
+});

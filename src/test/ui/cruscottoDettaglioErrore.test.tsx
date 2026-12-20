@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 const query = vi.hoisted(() => ({ isError: false, retry: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-test" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: [] as unknown[], isLoading: false, isError: query.isError, refetch: query.retry }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: { righe: [] as unknown[], totale: 0 }, isLoading: false, isError: query.isError, refetch: query.retry }) }));
 import { DrilldownDrawer } from "@/components/cruscotto/DrilldownDrawer";
 beforeEach(() => { query.isError = false; query.retry.mockClear(); });
 afterEach(cleanup);

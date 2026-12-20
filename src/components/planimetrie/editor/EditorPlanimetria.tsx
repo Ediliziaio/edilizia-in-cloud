@@ -4,6 +4,7 @@ import { StanzaGuidata } from "./StanzaGuidata";
 import { SuperficiFinitureDialog } from "./SuperficiFinitureDialog";
 import { InterventiEdiliziDialog } from "./InterventiEdiliziDialog";
 import { ProspettiDialog } from "../ProspettiDialog";
+import { ProspettiInterniDialog } from "../ProspettiInterniDialog";
 import { pianiProspetto } from "@/lib/planimetrie/prospetti";
 import { CompletezzaPiantaDialog } from "./CompletezzaPiantaDialog";
 import { DimensionamentoCasaDialog } from "../DimensionamentoCasaDialog";
@@ -71,6 +72,7 @@ import {
   type Planimetria,
   type Punto,
   type TipoApertura,
+  capovolgi as capovolgiPunto,
 } from "./adattatore";
 import { copiaGruppoSuTuttiIPiani, copiaSuTuttiIPiani } from "@/lib/planimetrie/copiaSuiPiani";
 import * as C from "./comandi";
@@ -329,6 +331,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
   const [superficiAperte, setSuperficiAperte] = useState(false);
   const [interventiAperti, setInterventiAperti] = useState(false);
   const [prospettiAperti, setProspettiAperti] = useState(false);
+  const [paretiAperte, setParetiAperte] = useState(false);
   const [rilievoGuidato, setRilievoGuidato] = useState(false);
   const [calcoliCasaAperti, setCalcoliCasaAperti] = useState(false);
   const [verificaScala, setVerificaScala] = useState<{ muroId: string; misura: string; errore?: string } | null>(null);
@@ -2518,6 +2521,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setSuperficiAperte(true)}>{tr("Superfici e strati")}</Button>
               {vista === "progetto" && <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setInterventiAperti(true)}>{tr("Interventi edilizi")}</Button>}
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setProspettiAperti(true)}>{tr("Prospetti e sezioni")}</Button>
+              <Button size="sm" variant="outline" disabled={bloccoChat || !statoImpianti.locali.length} onClick={() => setParetiAperte(true)}>{tr("Prospetti pareti")}</Button>
             </>}
             {strumentiVisibili && <Button size="sm" variant="outline" onClick={() => setCompletezzaAperta(true)}>{tr("Controlla completezza")}</Button>}
             {strumentiVisibili && vista === "progetto" && livelloCorrente.proposte.some(p=>p.id===propostaId) &&
@@ -2668,6 +2672,24 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
         piani={pianiProspetto(documento, vista === "progetto" && propostaId ? `progetto:${propostaId}` : "fatto")}
         tagli={statoImpianti.sezioniProgetto} onTagliChange={sola || bloccoChat ? undefined : sezioni => applicaOpere({ sezioniProgetto: {
           ...storia.presente.sezioniProgetto, [vista === "progetto" ? "progetto" : "fatto"]: sezioni } })} />}
+      {/* Prospetti delle pareti interne: le correzioni tornano qui come modifiche degli elementi della pianta. */}
+      {paretiAperte && <ProspettiInterniDialog aperto={paretiAperte} onChiudi={() => setParetiAperte(false)} titolo={documento.titolo ?? tr("Planimetria")}
+        stato={statoImpianti} localeIniziale={selezione?.tipo === "locale" ? selezione.id : undefined} solaLettura={sola || bloccoChat} planimetriaId={planimetriaId}
+        onSposta={(id, campi) => applica(C.modificaElemento(storia.presente, id, {
+          ...(campi.posizione ? { centro: capovolgiPunto(campi.posizione) } : {}),
+          ...(campi.quotaDaPavimento !== undefined ? { quotaDaPavimento: campi.quotaDaPavimento } : {}) }))}
+        onAggiungi={el => {
+          const centro = capovolgiPunto(el.posizione);
+          const r = C.aggiungiElemento(storia.presente, { tipo: el.tipo, larghezza: el.larghezza, profondita: el.profondita, altezza: el.altezza, etichetta: el.etichetta, origine: "rilevata" },
+            centro, { stato: C.statoNuovo(vista), rotazione: -el.rotazione });
+          applica(C.modificaElemento(r.pianta, r.id, { centro, ...(el.quotaDaPavimento !== undefined ? { quotaDaPavimento: el.quotaDaPavimento } : {}) }));
+        }}
+        onElimina={id => applica(C.eliminaElemento(storia.presente, id, vista))}
+        onRivestimento={(id, altezza) => {
+          const l = storia.presente.locali.find(x => x.id === id);
+          if (l) applica(C.rinominaStanza(storia.presente, id, l, { finiture: { ...l.finiture,
+            rivestimento: { ...l.finiture?.rivestimento, altezza, origine: "da_documento" } } }, vista));
+        }} />}
       {completezzaAperta && livelloCorrente && <CompletezzaPiantaDialog documento={documento} livelloId={livelloCorrente.id}
         propostaId={vista === "progetto" ? propostaId : undefined} solaLettura={sola || bloccoChat}
         onChiudi={() => setCompletezzaAperta(false)} onVai={r => {
@@ -2790,7 +2812,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           </Button>
         </div>}
         <div ref={contenitoreRef} id={idPianta2D} hidden={piantaNascosta}
-          className="relative min-h-[280px] min-w-0 flex-1 lg:min-h-0" style={{ cursor: cursore }}>
+          className="relative min-h-[280px] min-w-0 flex-1 lg:min-h-[420px]" style={{ cursor: cursore }}>
           {!piantaNascosta && <>
           <TelaPlanimetria
             ref={svgRef}

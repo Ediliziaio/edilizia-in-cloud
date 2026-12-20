@@ -10,6 +10,10 @@
  * menu propone i CONTI DI COSTO del piano (con la ricerca) e permette di crearne uno nuovo: la riga
  * ricorda «conto:<id>» e la scrittura va su quel conto (migrazione 20290219100000). Per le altre
  * aziende restano le categorie.
+ *
+ * Dal 18/12/2026 la proposta porta il motivo e il grado di sicurezza (`propostaContoRiga.ts`): sotto
+ * il menu si legge da dove viene («come la fattura n. … dello stesso fornitore», «conto abituale di
+ * …», «dalla descrizione») e si accetta riga per riga, o tutte insieme. Niente si salva da solo.
  */
 import { codiceNuovoConto } from "@/lib/contabilita/libroGiornale";
 import { useMemo, useRef, useState } from "react";
@@ -27,7 +31,8 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CATEGORIE_DI_BASE, chiaveRiga, contoPropostoRiga, etichettaCategoria, proposteDalPiano, proposteDalleScelte, type FatturaStorica, type SceltaPassata } from "@/lib/fatturazione/contoPerRiga";
+import { CATEGORIE_DI_BASE, chiaveRiga, etichettaCategoria, proposteDalPiano, type FatturaStorica } from "@/lib/fatturazione/contoPerRiga";
+import { proponiContiRighe, type PropostaConto, type RigaClassificata } from "@/lib/fatturazione/propostaContoRiga";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -43,11 +48,29 @@ export interface ContoDiCosto { id: string; codice: string; descrizione: string;
 const VALORE_CONTO = /^conto:([0-9a-f-]{36})$/i;
 export const valoreDelConto = (id: string) => `conto:${id}`;
 
-export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato, fornitorePiva = null }: {
+/** Le righe classificate di un elenco di fatture ricevute, con la fattura da cui vengono. */
+type RigaClassificataInFattura = RigaClassificata & { fattura: string };
+function righeClassificate(fatture: ReadonlyArray<{ id?: unknown; cedente_piva?: unknown; numero_fattura?: unknown; data_fattura?: unknown; righe?: unknown; conti_righe?: unknown }>): RigaClassificataInFattura[] {
+  return fatture.flatMap((f) => {
+    const conti = (f.conti_righe ?? {}) as Record<string, string>;
+    const righeF = Array.isArray(f.righe) ? (f.righe as Array<{ numero_linea?: unknown; descrizione?: unknown }>) : [];
+    return righeF.flatMap((r, i) => {
+      const conto = conti[chiaveRiga(r, i)];
+      return conto ? [{
+        fattura: String(f.id), fornitore: f.cedente_piva ? String(f.cedente_piva) : null, descrizione: String(r?.descrizione ?? ""), conto,
+        numeroFattura: f.numero_fattura ? String(f.numero_fattura) : null, dataFattura: f.data_fattura ? String(f.data_fattura) : null,
+      }] : [];
+    });
+  });
+}
+
+export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato, fornitorePiva = null, fornitoreNome = null }: {
   companyId: string;
   fatturaId: string;
   /** La partita IVA del fornitore: le sue fatture passate dicono quale conto dare alle righe. */
   fornitorePiva?: string | null;
+  /** Il nome del fornitore, per dire di chi è il «conto abituale». */
+  fornitoreNome?: string | null;
   salvati: Record<string, string>;
   righe: RigaPerConto[];
   onCambiato: () => void;
@@ -95,32 +118,37 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
   }, [proprie, salvati]);
   // Le fatture passate dello stesso fornitore, con i conti che hanno avuto le loro righe (dalla più
   // recente), e i riferimenti di questa (il contratto nell'XML): servono a proporre il conto giusto.
-  const { data: storico = { fatture: [], riferimenti: "" } } = useQuery({
-    queryKey: ["conti-righe-del-fornitore", companyId, fatturaId, fornitorePiva],
-    enabled: !!companyId && !!fornitorePiva && contiDelPiano.length > 0,
+  // Dal 18/12/2026 si leggono anche senza piano dei conti: sono lo storico e il conto abituale del fornitore.
+  const conPiano = contiDelPiano.length > 0;
+  const { data: storico = { fatture: [], riferimenti: "", classificate: [] } } = useQuery({
+    queryKey: ["conti-righe-del-fornitore", companyId, fatturaId, fornitorePiva, conPiano],
+    enabled: !!companyId && !!fornitorePiva,
     staleTime: 5 * 60 * 1000,
-    queryFn: async (): Promise<{ fatture: FatturaStorica[]; riferimenti: string }> => {
+    queryFn: async (): Promise<{ fatture: FatturaStorica[]; riferimenti: string; classificate: RigaClassificataInFattura[] }> => {
       const [passate, questa] = await Promise.all([
-        supabase.from("fatture_ricevute").select("righe, conti_righe")
+        supabase.from("fatture_ricevute").select("id, cedente_piva, numero_fattura, data_fattura, righe, conti_righe")
           .eq("company_id", companyId).eq("cedente_piva", fornitorePiva!).neq("id", fatturaId)
           .order("data_fattura", { ascending: false }).limit(40),
-        supabase.from("fatture_ricevute").select("xml_raw").eq("id", fatturaId).eq("company_id", companyId).maybeSingle(),
+        // L'XML serve solo a riconoscere il contratto fra i conti del piano.
+        conPiano
+          ? supabase.from("fatture_ricevute").select("xml_raw").eq("id", fatturaId).eq("company_id", companyId).maybeSingle()
+          : null,
       ]);
       if (passate.error) throw passate.error;
-      if (questa.error) throw questa.error;
+      if (questa?.error) throw questa.error;
       const fatture: FatturaStorica[] = (passate.data ?? []).map((f) => {
         const conti = (f.conti_righe ?? {}) as Record<string, string>;
         const righeF = Array.isArray(f.righe) ? (f.righe as Array<{ numero_linea?: unknown; descrizione?: unknown }>) : [];
         return { righe: righeF.map((r, i) => {
-          const chiave = r.numero_linea != null && String(r.numero_linea).trim() !== "" ? String(r.numero_linea).trim() : String(i + 1);
-          const conto = conti[chiave];
+          const conto = conti[chiaveRiga(r, i)];
           return { descrizione: String(r.descrizione ?? ""), conto: conto && VALORE_CONTO.test(conto) ? conto : null };
         }) };
       });
       // I riferimenti della fattura: contratto, ordine, convenzione (dove le società di leasing mettono il numero).
-      const xml = typeof questa.data?.xml_raw === "string" ? questa.data.xml_raw : "";
+      const xmlLetto: unknown = questa?.data?.xml_raw;
+      const xml = typeof xmlLetto === "string" ? xmlLetto : "";
       const riferimenti = Array.from(xml.matchAll(/<(?:IdDocumento|RiferimentoTesto|CodiceCommessaConvenzione|Causale)>([^<]{3,200})</g), (m) => m[1]).join(" ");
-      return { fatture, riferimenti };
+      return { fatture, riferimenti, classificate: righeClassificate(passate.data ?? []) };
     },
   });
   // Le righe già classificate a mano nelle altre fatture dell'azienda (24/11/2026): la scelta fatta
@@ -130,24 +158,20 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
     queryKey: ["conti-righe-scelti-in-azienda", companyId],
     enabled: !!companyId,
     staleTime: 60 * 1000,
-    queryFn: async (): Promise<Array<SceltaPassata & { fattura: string }>> => {
-      const { data, error } = await supabase.from("fatture_ricevute").select("id, cedente_piva, righe, conti_righe")
+    queryFn: async (): Promise<RigaClassificataInFattura[]> => {
+      const { data, error } = await supabase.from("fatture_ricevute").select("id, cedente_piva, numero_fattura, data_fattura, righe, conti_righe")
         .eq("company_id", companyId).neq("conti_righe", "{}")
         .order("updated_at", { ascending: false }).limit(150);
       if (error) throw error;
-      return (data ?? []).flatMap((f) => {
-        const conti = (f.conti_righe ?? {}) as Record<string, string>;
-        const righeF = Array.isArray(f.righe) ? (f.righe as Array<{ numero_linea?: unknown; descrizione?: unknown }>) : [];
-        return righeF.flatMap((r, i) => {
-          const conto = conti[chiaveRiga(r, i)];
-          return conto ? [{ fattura: String(f.id), fornitore: f.cedente_piva ? String(f.cedente_piva) : null, descrizione: String(r?.descrizione ?? ""), conto }] : [];
-        });
-      });
+      return righeClassificate(data ?? []);
     },
   });
-  const scelteFatte = useMemo(() => scelteInAzienda.filter((s) => s.fattura !== fatturaId), [scelteInAzienda, fatturaId]);
+  // Lo storico: le fatture del fornitore più le ultime classificate in azienda, ognuna una volta sola.
+  const scelteFatte = useMemo(() => {
+    const delFornitore = new Set(storico.classificate.map((s) => s.fattura));
+    return [...storico.classificate, ...scelteInAzienda.filter((s) => !delFornitore.has(s.fattura))].filter((s) => s.fattura !== fatturaId);
+  }, [storico.classificate, scelteInAzienda, fatturaId]);
   const proposte = useMemo(() => {
-    const m: Record<string, string> = {};
     // Con il piano dei conti: il conto del contratto o quello delle fatture passate del fornitore.
     const dalPiano = contiDelPiano.length > 0
       ? proposteDalPiano({ righe, riferimenti: storico.riferimenti, conti: contiDelPiano, storico: storico.fatture }) : {};
@@ -155,14 +179,12 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
       const c = VALORE_CONTO.exec(v);
       return c ? contiDelPiano.length > 0 && perId.has(c[1]) && !!perId.get(c[1])?.movimentabile : categorie.includes(v);
     };
-    const dalleScelte = proposteDalleScelte({ righe, fornitore: fornitorePiva, scelte: scelteFatte, disponibili: valido });
-    for (const r of righe) {
-      if (scelti[r.chiave]) continue;
-      const p = dalPiano[r.chiave] ?? dalleScelte[r.chiave] ?? contoPropostoRiga(r.descrizione, categorie);
-      if (p) m[r.chiave] = p;
-    }
+    const tutte = proponiContiRighe({ righe, fornitore: fornitorePiva, storico: scelteFatte, valido, categorie, dalPiano });
+    const m: Record<string, PropostaConto> = {};
+    for (const r of righe) if (!scelti[r.chiave] && tutte[r.chiave]) m[r.chiave] = tutte[r.chiave];
     return m;
   }, [righe, scelti, categorie, contiDelPiano, storico, scelteFatte, fornitorePiva, perId]);
+  const contiProposti = useMemo(() => Object.fromEntries(Object.entries(proposte).map(([k, p]) => [k, p.conto])), [proposte]);
 
   const salva = async () => {
     if (!corrente || corrente.salvata || invio.current || uguali(corrente.valori, corrente.base)) return;
@@ -195,6 +217,21 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
     return c ? `${c.codice} ${c.descrizione}` : t("Conto del piano");
   };
 
+  /** Da dove viene una proposta, detto a chi deve accettarla. */
+  const motivo = (p: PropostaConto): string => {
+    const numero = p.numeroFattura?.trim();
+    switch (p.fonte) {
+      case "storico_fornitore": return numero ? t("Come la fattura n. {numero} dello stesso fornitore", { numero }) : t("Come una riga già classificata dello stesso fornitore");
+      case "storico_simile": return numero ? t("Riga simile nella fattura n. {numero} dello stesso fornitore", { numero }) : t("Riga simile già classificata dello stesso fornitore");
+      case "storico_azienda": return t("Come la stessa riga di altri fornitori");
+      case "conto_abituale": return fornitoreNome?.trim()
+        ? t("Conto abituale di {fornitore} ({quante} righe su {su})", { fornitore: fornitoreNome.trim(), quante: p.quante ?? 0, su: p.su ?? 0 })
+        : t("Conto abituale del fornitore ({quante} righe su {su})", { quante: p.quante ?? 0, su: p.su ?? 0 });
+      case "piano": return t("Dal contratto o dalle fatture passate del fornitore");
+      default: return t("Dalla descrizione");
+    }
+  };
+
   const cambia = (chiave: string, valore: string | null): void => {
     setBozza((prima) => {
       const attuale = prima?.id === fatturaId && (!prima.salvata || uguali(salvati, prima.base)) ? prima : null;
@@ -216,11 +253,16 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
     mastriDelPiano,
     etichetta,
     /** Il conto da mostrare: quello scelto, altrimenti la proposta. */
-    valore: (chiave: string): string | null => scelti[chiave] ?? proposte[chiave] ?? null,
+    valore: (chiave: string): string | null => scelti[chiave] ?? proposte[chiave]?.conto ?? null,
     proposto: (chiave: string): boolean => !scelti[chiave] && !!proposte[chiave],
+    /** La proposta della riga, se non ha già un conto scelto: conto, fonte e grado di sicurezza. */
+    proposta: (chiave: string): PropostaConto | null => (scelti[chiave] ? null : proposte[chiave] ?? null),
+    motivo,
     quanteProposte: Object.keys(proposte).length,
     cambia,
-    confermaProposte: (): void => setBozza({ id: fatturaId, base: corrente && !corrente.salvata ? corrente.base : { ...scelti }, valori: { ...proposte, ...scelti }, salvata: false }),
+    /** Accetta la proposta di una riga: va nella bozza come una scelta fatta a mano, da salvare. */
+    accetta: (chiave: string): void => { const p = proposte[chiave]; if (p && !scelti[chiave]) cambia(chiave, p.conto); },
+    confermaProposte: (): void => setBozza({ id: fatturaId, base: corrente && !corrente.salvata ? corrente.base : { ...scelti }, valori: { ...contiProposti, ...scelti }, salvata: false }),
     /** Crea un conto di costo nel piano (sotto un mastro di costo) e lo mette sulla riga. */
     creaConto: async (chiave: string, nuovo: { codice: string; descrizione: string; mastroId: string }): Promise<boolean> => {
       const mastro = perId.get(nuovo.mastroId);
@@ -243,7 +285,28 @@ export function useContiRighe({ companyId, fatturaId, salvati, righe, onCambiato
 type ContiRighe = ReturnType<typeof useContiRighe>;
 
 export function ContoRigaMenu({ chiave, conti }: { chiave: string; conti: ContiRighe }) {
-  return conti.modo === "piano" ? <ContoDelPianoMenu chiave={chiave} conti={conti} /> : <CategoriaMenu chiave={chiave} conti={conti} />;
+  const menu = conti.modo === "piano" ? <ContoDelPianoMenu chiave={chiave} conti={conti} /> : <CategoriaMenu chiave={chiave} conti={conti} />;
+  const p = conti.proposta(chiave);
+  if (!p) return menu;
+  return <div className="space-y-0.5">{menu}<PropostaDellaRiga chiave={chiave} proposta={p} conti={conti} /></div>;
+}
+
+const COLORE_SICUREZZA: Record<PropostaConto["sicurezza"], string> = { alta: "bg-emerald-500", media: "bg-amber-500", bassa: "bg-muted-foreground/50" };
+
+/** Sotto il menu di una riga non ancora classificata: da dove viene la proposta, e «Accetta». */
+function PropostaDellaRiga({ chiave, proposta, conti }: { chiave: string; proposta: PropostaConto; conti: ContiRighe }) {
+  const t = useT();
+  const grado = proposta.sicurezza === "alta" ? t("Proposta sicura") : proposta.sicurezza === "media" ? t("Proposta probabile") : t("Proposta da verificare");
+  return (
+    <div data-proposta={proposta.fonte} data-sicurezza={proposta.sicurezza} className="flex items-start justify-between gap-1.5 text-[11px] leading-tight text-muted-foreground">
+      <span className="min-w-0">
+        <span aria-hidden className={cn("mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle", COLORE_SICUREZZA[proposta.sicurezza])} />
+        <span className="font-medium">{grado}</span>{": "}{conti.motivo(proposta)}
+      </span>
+      <button type="button" disabled={conti.salvando} onClick={() => conti.accetta(chiave)}
+        className="shrink-0 rounded px-1 font-medium text-primary underline-offset-2 hover:underline disabled:opacity-50">{t("Accetta")}</button>
+    </div>
+  );
 }
 
 function CategoriaMenu({ chiave, conti }: { chiave: string; conti: ContiRighe }) {
@@ -253,7 +316,7 @@ function CategoriaMenu({ chiave, conti }: { chiave: string; conti: ContiRighe })
   return (
     <Select value={v ?? DELLA_FATTURA} disabled={conti.salvando}
       onValueChange={(x) => conti.cambia(chiave, x === DELLA_FATTURA ? null : x)}>
-      <SelectTrigger aria-label={t("Conto di costo della riga")} title={proposto ? t("Proposto dalla descrizione: conferma o cambia") : undefined}
+      <SelectTrigger aria-label={t("Conto di costo della riga")} title={proposto ? t("Conto proposto: accetta o cambia") : undefined}
         className={`h-7 w-full min-w-[9rem] text-xs ${proposto ? "border-dashed italic text-muted-foreground" : ""}`}>
         <SelectValue />
       </SelectTrigger>
@@ -281,7 +344,7 @@ function ContoDelPianoMenu({ chiave, conti }: { chiave: string; conti: ContiRigh
       <Popover open={aperto} onOpenChange={setAperto}>
         <PopoverTrigger asChild>
           <Button variant="outline" role="combobox" aria-expanded={aperto} aria-label={t("Conto di costo della riga")} disabled={conti.salvando}
-            title={proposto ? t("Proposto (dal contratto, dalle fatture passate del fornitore o dalla descrizione): conferma o cambia") : testo}
+            title={proposto ? t("Conto proposto: accetta o cambia") : testo}
             className={cn("h-7 w-full min-w-[9rem] justify-between px-2 text-xs font-normal", proposto && "border-dashed italic text-muted-foreground")}>
             <span className="truncate">{testo}</span>
             <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
@@ -380,7 +443,7 @@ export function ProposteContiRighe({ conti }: { conti: ContiRighe }) {
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-1.5 text-xs text-muted-foreground">
       <span aria-live="polite">{conti.modificati ? t("Conti modificati: salva insieme tutte le righe della fattura.") : t("{quanteProposte} righe hanno un conto proposto, da confermare.", { quanteProposte: conti.quanteProposte })}</span>
       <div className="flex flex-wrap gap-2">
-        {conti.quanteProposte > 0 && <Button size="sm" variant="outline" disabled={conti.salvando} onClick={conti.confermaProposte}>{t("Usa le proposte")}</Button>}
+        {conti.quanteProposte > 0 && <Button size="sm" variant="outline" disabled={conti.salvando} onClick={conti.confermaProposte}>{t("Accetta tutte le proposte")}</Button>}
         {conti.modificati && <><Button size="sm" variant="outline" disabled={conti.salvando} onClick={conti.annulla}>{t("Annulla modifiche ai conti")}</Button><Button size="sm" disabled={conti.salvando} onClick={conti.salva}>{conti.salvando ? t("Salvataggio…") : t("Salva conti della fattura")}</Button></>}
       </div>
     </div>

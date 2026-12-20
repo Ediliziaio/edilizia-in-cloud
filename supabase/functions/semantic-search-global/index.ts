@@ -37,6 +37,7 @@ interface SearchBody {
   min_similarity?: number;
   // 🆕 GAP 8b: filtro per tipo (kb_documents | entities) e tipi entità
   search_in?: ("kb_documents" | "entities")[];
+  drive_only?: boolean;
   entity_types?: string[];
   company_id?: string;  // necessario per entity search
 }
@@ -196,7 +197,11 @@ Deno.serve(async (req) => {
     : Promise.resolve({ data: [], error: null });
 
   // 2b) Entity search (clienti/cantieri/fatture) — richiede company_id
-  const entityPromise = (searchIn.includes("entities") && body.company_id)
+  const entityPromise = body.drive_only && body.company_id
+    ? supa.rpc("drive_match_orders",{
+        p_company_id:body.company_id,p_query_embedding:queryEmbedding,p_top_k:topK,p_min_similarity:minSim,
+      })
+    : (searchIn.includes("entities") && body.company_id)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ? (supa as any).rpc("search_entities_semantic", {
         p_company_id: body.company_id,

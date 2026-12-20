@@ -5,7 +5,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
  * è risolta lato DB tramite get_my_company_id().
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueries } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
 
@@ -64,18 +64,27 @@ export interface SPResult {
   quadratura: { differenza: number; quadrato: boolean };
 }
 
-export function useStatoPatrimoniale(anno: number) {
-  const companyId = useEffectiveCompanyId();
-  return useQuery({
+function opzioniAnno(companyId: ReturnType<typeof useEffectiveCompanyId>, anno: number) {
+  return {
     queryKey: [...queryKeys.controlloGestione.sp(anno), "reconciled-v1", companyId],
     enabled: !!companyId,
-    queryFn: async (): Promise<SPResult> => {
-      const { data, error } = await cgRpc<SPResult>("cg_get_sp_safe", { p_anno: anno });
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<SPResult> => {
+      const { data, error } = await cgRpc<SPResult>("cg_get_sp_safe", { p_anno: anno }, signal);
       if (error) throw error;
-      return data as SPResult;
+      if (!data?.attivo || !data.passivo || !data.quadratura) throw new Error("Stato patrimoniale non disponibile.");
+      if (data.meta?.company_id && data.meta.company_id !== companyId)
+        throw new Error("Dati di un’altra azienda. Riprova.");
+      if (data.meta?.anno != null && Number(data.meta.anno) !== anno)
+        throw new Error("Esercizio non corrispondente. Riprova.");
+      return data;
     },
     staleTime: 5 * 60_000,
-  });
+  };
+}
+
+export function useStatoPatrimoniale(anno: number, attivo = true) {
+  const companyId = useEffectiveCompanyId();
+  return useQuery({ ...opzioniAnno(companyId, anno), enabled: !!companyId && attivo });
 }
 
 // ── Rating bancario ────────────────────────────────────────────────────────
@@ -107,15 +116,16 @@ export interface RatingResult {
   indicatori: RatingIndicatore[];
 }
 
-export function useRating(anno: number) {
+export function useRating(anno: number, attivo = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: [...queryKeys.controlloGestione.rating(anno), "reconciled-v1", companyId],
-    enabled: !!companyId,
-    queryFn: async (): Promise<RatingResult> => {
-      const { data, error } = await cgRpc<RatingResult>("cg_get_rating_safe", { p_anno: anno });
+    enabled: attivo && !!companyId,
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<RatingResult> => {
+      const { data, error } = await cgRpc<RatingResult>("cg_get_rating_safe", { p_anno: anno }, signal);
       if (error) throw error;
-      return data as RatingResult;
+      if (!data) throw new Error("Rating non disponibile.");
+      return data;
     },
     staleTime: 5 * 60_000,
   });
@@ -131,19 +141,13 @@ export interface SPMultiAnnoRow {
 
 export function useSPMultiAnno(anniDaConfrontare: number[]) {
   const companyId = useEffectiveCompanyId();
-  return useQuery({
-    queryKey: ["cg", "sp-multi-anno", anniDaConfrontare, "reconciled-v1", companyId],
-    enabled: !!companyId,
-    queryFn: async (): Promise<SPMultiAnnoRow[]> => {
-      const results = await Promise.all(
-        anniDaConfrontare.map(async (anno) => {
-          const { data, error } = await cgRpc<SPResult>("cg_get_sp_safe", { p_anno: anno });
-          if (error) return { anno, data: null };
-          return { anno, data };
-        })
-      );
-      return results;
-    },
-    staleTime: 5 * 60_000,
-  });
+  // Stessa chiave del singolo esercizio, anche quando la lettura è ancora in corso.
+  const anni = useQueries({ queries: anniDaConfrontare.map(anno => opzioniAnno(companyId, anno)) });
+  return {
+    isLoading: anni.some(q => q.isLoading),
+    isFetching: anni.some(q => q.isFetching),
+    isError: anni.length > 0 && anni.every(q => q.isError),
+    refetch: () => Promise.all(anni.filter(q => q.isError).map(q => q.refetch())),
+    data: anni.map((q, i): SPMultiAnnoRow => ({ anno: anniDaConfrontare[i], data: q.isError ? null : q.data ?? null })),
+  };
 }

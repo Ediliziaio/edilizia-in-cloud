@@ -1,3 +1,5 @@
+import { getCatalogItem } from "@/lib/flow-node-catalog";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useLayoutEffect, useRef, useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigate } from "react-router-dom";
@@ -92,7 +94,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
       return;
     }
     if (!automationTemplateInScope(template, companyId === PLATFORM_ADMIN_COMPANY_ID)) {
-      toast.error(tr("Questo template non appartiene a quest’area."));
+      toast.error(tr("Questo modello non appartiene a quest’area."));
       return;
     }
 
@@ -190,10 +192,10 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
 
       if (publish) {
         toast.success(tr("\"{nome}\" ATTIVA e già operativa", { nome: String(template.nome ?? "") }), {
-          description: tr("Il flusso è pubblicato: scatterà al prossimo evento. Puoi personalizzarlo nel builder."),
+          description: tr("L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi."),
         });
       } else {
-        toast.success(tr("Template \"{nome}\" creato! Apro il builder...", { nome: String(template.nome ?? "") }));
+        toast.success(tr("Automazione \"{nome}\" creata: la apro per modificarla…", { nome: String(template.nome ?? "") }));
       }
       navigate(`${routePrefix}/automazioni/${flowId}`);
     } catch (err: any) {
@@ -220,12 +222,12 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
       const preset = createOperationsPreset(id, user.id);
       void handleUseTemplate(preset.template, false, preset.initialConfig);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : tr("Bozza non disponibile."));
+      toast.error(messaggioErrore(error, tr("Bozza non disponibile.")));
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Grouped grid */}
       {groups.map(group => (
         <div key={group.label || 'flat'} className="space-y-3">
@@ -235,7 +237,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
               <span className="text-muted-foreground font-normal">({group.templates.length + group.operational.length})</span>
             </h3>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {group.operational.map(entry => (
               <div key={entry.id} className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3 hover:shadow-md transition-all">
                 <div className="flex items-start gap-3">
@@ -283,7 +285,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
                   {/* Una riga al posto del riquadro colorato «Trigger / Step: N nodi ·
                       N connessioni»: nodi e connessioni sono parole del builder. */}
                   <p className="truncate text-xs text-muted-foreground">
-                    {tr("Scatta con:")} {template.triggerTipo.replace(/_/g, ' ')} · {nodeCount} {tr("passaggi")}
+                    {tr("Scatta con:")} {tr(getCatalogItem(template.triggerTipo)?.label ?? template.triggerTipo.replace(/_/g, ' '))} · {nodeCount} {tr("passaggi")}
                   </p>
 
                   {/* Niente etichetta della categoria: è già il titolo del gruppo
@@ -331,8 +333,8 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
       ))}
 
       {filtered.length === 0 && operationalEntries.length === 0 && (
-        <div className="text-center py-12 text-muted-foreground text-sm">
-          {tr("Nessun template trovato")}{cerca ? tr(" per \"{cerca}\"", { cerca: String(cerca ?? "") }) : ""}.
+        <div className="text-center py-6 text-muted-foreground text-sm">
+          {tr("Nessun modello trovato")}{cerca ? tr(" per \"{cerca}\"", { cerca: String(cerca ?? "") }) : ""}.
         </div>
       )}
     </div>

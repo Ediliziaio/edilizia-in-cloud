@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { OutreachConvertContactDialog } from "../OutreachConvertContactDialog";
+import { separaCitazione } from "../postaViste";
 import {
   costruisciFasi, faseIniziale, percentuale, numeroPasso, numero, followupSchiacciati,
   giorniLeggibili, rimbalziAlti, STATO_CAMPAGNA,
@@ -53,6 +54,7 @@ const INTENTO: Record<string, string> = {
 const MOTIVO: Record<string, string> = {
   hard_bounce: "Rimbalzo definitivo: indirizzo inesistente",
   "indirizzo impossibile": "Il dominio non riceve posta",
+  "dominio escluso": "Impresa esclusa dalla blocklist (dominio)",
   send_failed: "Invio non riuscito",
   send_rejected: "Rifiutato dal server del destinatario",
   optout_email: "Ha chiesto di non ricevere email",
@@ -69,9 +71,14 @@ function dataBreve(iso: string | null | undefined, conOra = true): string {
   return conOra ? `${g} ${d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : g;
 }
 
-/** Quando parte il prossimo messaggio: un orario già passato vuol dire «in coda». */
-function prossimo(iso: string | null, adesso: number): string {
+/**
+ * Quando parte il prossimo messaggio: un orario già passato vuol dire «in coda».
+ * Con la campagna in pausa non parte niente: «in coda, alla prossima finestra»
+ * faceva credere il contrario.
+ */
+function prossimo(iso: string | null, adesso: number, ferma = false): string {
   if (!iso) return "";
+  if (ferma) return "fermo: campagna in pausa";
   const d = new Date(iso);
   if (d.getTime() <= adesso) return "in coda, alla prossima finestra d'invio";
   const oggi = new Date(adesso);
@@ -182,6 +189,7 @@ export function CampagnaPipeline({ companyId, campagna, stima }: {
                 onClick={() => setScelta(f.chiave)}
                 caricamento={!pronta}
                 adesso={adesso}
+                ferma={campagna.stato !== "active"}
               />
             ))}
           </div>
@@ -212,6 +220,7 @@ export function CampagnaPipeline({ companyId, campagna, stima }: {
           fase={faseAttiva}
           nPassi={passiQ.data?.length ?? 0}
           adesso={adesso}
+          ferma={campagna.stato !== "active"}
         />
         </div>
       )}
@@ -316,7 +325,7 @@ function Riepilogo({
             <>
               {" "}Al ritmo di oggi ({numero(stima.capOggi)} email al giorno){" "}
               {stima.primi
-                ? <>i primi contatti finiscono verso <span className="font-semibold text-foreground">{dataBreve(stima.primi.fine.toISOString(), false)}</span>, circa {numero(stima.primi.giorni)} giorni d'invio.</>
+                ? <>i primi contatti finiscono verso <span className="font-semibold text-foreground">{dataBreve(stima.primi.fine.toISOString(), false)}</span>, circa {numero(stima.primi.giorni)} {stima.primi.giorni === 1 ? "giorno" : "giorni"} d'invio.</>
                 : stima.oltre
                   ? <span className="text-amber-700 dark:text-amber-400">servirebbero più di tre anni: alza il tetto delle caselle in Deliverability.</span>
                   : <>restano {numero(daContattare)} contatti da raggiungere.</>}
@@ -366,8 +375,8 @@ function finestraAdesso(giorni: number[], oraInizio: number, oraFine: number, d:
  * Una tappa del percorso. Vuota si stringe e sbiadisce: serve a tenere la
  * forma del flusso, non a occupare spazio con uno zero.
  */
-function Tappa({ f, iscritti, attiva, onClick, caricamento, adesso }: {
-  f: FaseVista; iscritti: number; attiva: boolean; onClick: () => void; caricamento: boolean; adesso: number;
+function Tappa({ f, iscritti, attiva, onClick, caricamento, adesso, ferma }: {
+  f: FaseVista; iscritti: number; attiva: boolean; onClick: () => void; caricamento: boolean; adesso: number; ferma: boolean;
 }) {
   const vuota = f.contatti === 0;
   const tono = TONO[f.tono];
@@ -397,7 +406,7 @@ function Tappa({ f, iscritti, attiva, onClick, caricamento, adesso }: {
           </span>
           {f.prossimoInvio && f.gruppo === "flusso" && (
             <span className="mt-1.5 inline-flex items-start gap-1 text-[11px] leading-snug text-muted-foreground">
-              <Clock className="mt-0.5 h-3 w-3 shrink-0" /> {prossimo(f.prossimoInvio, adesso)}
+              <Clock className="mt-0.5 h-3 w-3 shrink-0" /> {prossimo(f.prossimoInvio, adesso, ferma)}
             </span>
           )}
           {f.inPausa > 0 && <Badge variant="outline" className="mt-1.5 w-fit text-[10px]">{f.inPausa} in pausa</Badge>}
@@ -540,8 +549,8 @@ function Intestazione({ icona: Icona, titolo, nota }: { icona: typeof Mail; tito
   );
 }
 
-function ElencoContatti({ companyId, sequenceId, fase, nPassi, adesso }: {
-  companyId: string; sequenceId: string; fase: FaseVista; nPassi: number; adesso: number;
+function ElencoContatti({ companyId, sequenceId, fase, nPassi, adesso, ferma }: {
+  companyId: string; sequenceId: string; fase: FaseVista; nPassi: number; adesso: number; ferma: boolean;
 }) {
   const [testo, setTesto] = useState("");
   const [cerca, setCerca] = useState("");
@@ -627,7 +636,7 @@ function ElencoContatti({ companyId, sequenceId, fase, nPassi, adesso }: {
               {righe.map((r) => (
                 <Riga
                   key={r.enrollment_id} r={r} gruppo={fase.gruppo} nPassi={Math.max(nPassi, passo ?? 0)}
-                  companyId={companyId} adesso={adesso}
+                  companyId={companyId} adesso={adesso} ferma={ferma}
                   opportunitaId={r.contact_id ? opportunitaPerContatto.get(r.contact_id) ?? null : null}
                 />
               ))}
@@ -653,8 +662,8 @@ function ElencoContatti({ companyId, sequenceId, fase, nPassi, adesso }: {
   );
 }
 
-function Riga({ r, gruppo, nPassi, companyId, adesso, opportunitaId }: {
-  r: ContattoCampagna; gruppo: FaseVista["gruppo"]; nPassi: number; companyId: string; adesso: number;
+function Riga({ r, gruppo, nPassi, companyId, adesso, ferma, opportunitaId }: {
+  r: ContattoCampagna; gruppo: FaseVista["gruppo"]; nPassi: number; companyId: string; adesso: number; ferma: boolean;
   opportunitaId: string | null;
 }) {
   const titolo = r.azienda || r.nome || r.email || "Contatto";
@@ -664,6 +673,8 @@ function Riga({ r, gruppo, nPassi, companyId, adesso, opportunitaId }: {
   const zona = [r.citta, r.provincia && r.provincia !== r.citta ? r.provincia : null].filter(Boolean).join(" · ") || "—";
   const ricevute = nPassi > 0 ? `${r.inviati} di ${nPassi}` : String(r.inviati);
   const interessante = r.risposta_intent === "interested" || r.risposta_intent === "question";
+  // Le parole della persona, senza la nostra email citata sotto e senza «&amp;nbsp;».
+  const risposta = r.risposta_testo ? separaCitazione(r.risposta_testo).testo.replace(/\s+/g, " ").trim() : "";
 
   return (
     <tr className="border-b border-border/70 align-top last:border-0 hover:bg-muted/20">
@@ -684,7 +695,7 @@ function Riga({ r, gruppo, nPassi, companyId, adesso, opportunitaId }: {
               <Badge variant="outline" className="text-[10px] font-medium">{r.risposta_intent ? INTENTO[r.risposta_intent] ?? "Altro" : "Da classificare"}</Badge>
               {dataBreve(r.risposta_at)}
             </div>
-            {r.risposta_testo && <p className="mt-1 line-clamp-2 text-xs text-foreground/80">«{r.risposta_testo}»</p>}
+            {risposta && <p className="mt-1 line-clamp-2 text-xs text-foreground/80" title={risposta}>«{risposta}»</p>}
           </td>
           <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs tabular-nums text-muted-foreground">{ricevute}</td>
           <td className="whitespace-nowrap px-4 py-2.5 text-right">
@@ -720,7 +731,7 @@ function Riga({ r, gruppo, nPassi, companyId, adesso, opportunitaId }: {
           <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">
             {r.ultimo_invio_at ? <>{dataBreve(r.ultimo_invio_at)}{r.casella && <div className="text-[11px]">da {r.casella}</div>}</> : "—"}
           </td>
-          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-foreground/80">{r.prossimo_invio_at ? prossimo(r.prossimo_invio_at, adesso) : "—"}</td>
+          <td className="whitespace-nowrap px-4 py-2.5 text-xs text-foreground/80">{r.prossimo_invio_at ? prossimo(r.prossimo_invio_at, adesso, ferma) : "—"}</td>
         </>
       )}
     </tr>

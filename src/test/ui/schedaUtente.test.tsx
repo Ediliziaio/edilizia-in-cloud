@@ -36,6 +36,7 @@ vi.mock("@/integrations/supabase/client", () => {
     const b: Record<string, unknown> = {};
     for (const m of ["select", "eq", "in", "neq", "order", "limit", "is", "not", "or", "gte", "lte", "abortSignal"]) b[m] = () => b;
     const risposta = (): { data: unknown; error: unknown } => {
+      if (tabella === "platform_feature_flags") return { data: [], error: null };
       if (tabella === "profiles") return { data: stato.profilo, error: null as unknown };
       if (tabella === "user_roles") return { data: stato.ruoli, error: null };
       if (tabella === "companies") return { data: { titolare_user_id: null }, error: null };
@@ -54,7 +55,7 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       from: (t: string) => builder(t),
       rpc: (nome:string) => {
-        const data=nome==='authorization_catalog'?{version:1,actions:{'can_view_warehouse.1':{ready:true,read_only_blocked:false,scopes:['legacy','company']}}}
+        const data=nome==="resolve_company_features"?[]:nome==='authorization_catalog'?{version:1,actions:{'can_view_warehouse.1':{ready:true,read_only_blocked:false,scopes:['legacy','company']}}}
           :nome==='authorization_user_workspace'?{company_id:AZ,user_id:ELENA,revision:0,permissions:stato.permessi,catalog_version:1}
           :{ok:true};
         const result=Promise.resolve({data,error:null as unknown});return Object.assign(result,{abortSignal:()=>result});
