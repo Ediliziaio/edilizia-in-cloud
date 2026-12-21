@@ -64,12 +64,15 @@ async function righe<T>(q: PromiseLike<{ data: T[] | null; error: unknown }>): P
   return data ?? [];
 }
 
-export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: { strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
+export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
+  quadroAttuale?: QuadroPagamenti | null;
+  consuntivoAttuale?: ReturnType<typeof canonicalOrderEconomics>;
+  strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
   const conUscite = opzioni.conUscite !== false;
   const campiCosto = CAMPI_COSTO_DIRETTO + ", order_work_phase_id";
   const [ordine, marg, persone, ditte, fasi, materiali, voci, acquisti, movimenti, costiDiretti, costiRipartiti, quadroRaw, personePagate, commercialiPagati] = await Promise.all([
     db.from("orders").select("company_id, order_code, description, percentuale_avanzamento, work_start_date, work_end_date").eq("id", orderId).maybeSingle(),
-    db.from("v_ordine_marginalita").select(ORDER_ECONOMICS_COLUMNS).eq("id", orderId).maybeSingle(),
+    opzioni.consuntivoAttuale ? { data: null, error: null } : db.from("v_ordine_marginalita").select(ORDER_ECONOMICS_COLUMNS).eq("id", orderId).maybeSingle(),
     righe<Record<string, unknown>>(db.rpc("commessa_costo_personale_per_fase", {p_order_id: orderId})),
     righe<Record<string, unknown>>(db.from("order_external_teams").select("phase_id, total_cost, cost_preventivo, vat_rate").eq("order_id", orderId)),
     righe<Record<string, unknown>>(db.from("order_work_phases").select("id, name, position, status, percentuale, start_date, end_date, importo_venduto").eq("order_id", orderId).order("position")),
@@ -81,14 +84,14 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       .eq("order_id", orderId).in("movement_type", ["carico", "scarico"]).order("id").range(da, a)),
     allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).eq("order_id", orderId).filter("annullato_il","is","null").order("id").range(da,a)),
     allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
-    conUscite ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
+    conUscite && !opzioni.quadroAttuale ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
     righe<Record<string, unknown>>(db.from("order_employees").select("total_cost, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("order_salespeople").select("commission_amount, deduction_amount, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
   ]);
   if (ordine.error) throw ordine.error;
   if (marg.error) throw marg.error;
   const o = (ordine.data ?? {}) as Record<string, unknown>;
-  const actual = canonicalOrderEconomics(marg.data ?? null);
+  const actual = opzioni.consuntivoAttuale ?? canonicalOrderEconomics(marg.data ?? null);
 
   const assegnazioni: AssegnazioneFase[] = [
     ...persone.map((e) => ({ phase_id: (e.phase_id as string) ?? null, source: "employee" as const, cost_preventivo: n(e.cost_preventivo), cost_consuntivo: n(e.total_cost) })),
@@ -169,7 +172,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     },
   });
 
-  const quadro = quadroRaw?.error ? null : normalizzaQuadro(quadroRaw?.data);
+  const quadro = !conUscite ? null : opzioni.quadroAttuale ?? (quadroRaw?.error ? null : normalizzaQuadro(quadroRaw?.data));
   let dateSub: DossierEconomico["dateSub"];
   if (quadro && o.company_id && quadro.uscite.some(u => u.origine_tipo === "subappalto" && u.pagato > 0)) {
     const movimenti = await allPaymentRows<{cost_id:string|null;entry_date:string;amount:number}>((da, a) =>

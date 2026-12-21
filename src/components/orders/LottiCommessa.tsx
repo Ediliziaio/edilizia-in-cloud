@@ -28,7 +28,7 @@ export function LottiCommessa({
   const azienda = effectiveCompany?.id;
   const [fattura, apriFattura] = useState<string | null>(null);
   const [attivo, set] = useState<Lotto | null>(null);
-  const [mostraSal, setMostraSal] = useState(false);
+  const [mostraSal, setMostraSal] = useState(true);
   const [aperto, apri] = useState(false);
   const q = useQuery({
     queryKey: [
@@ -69,6 +69,13 @@ export function LottiCommessa({
               onClick={() => set(lotto)}>
               <span className="break-words">{lotto.nome}</span><ArrowUpRight aria-hidden="true" size={13} className="shrink-0"/>
             </button>
+            <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
+              <span>Offerta {lotto.offerta == null ? "—" : formatCurrency(lotto.offerta)}</span>
+              <span>Contratto {formatCurrency(lotto.contratto)}</span>
+              <span>SAL approvati {formatCurrency(lotto.approvato)}</span>
+              <span>Fatturato {lotto.fatturato == null ? "—" : formatCurrency(lotto.fatturato)}</span>
+              <span>Pagato SAL {formatCurrency(lotto.pagato)}</span>
+            </span>
             {lotto.avvisi.length > 0 && <span className="ml-1 text-amber-700" title={lotto.avvisi.join(" · ")}>Da verificare</span>}
           </th>
           {celle(valori)}

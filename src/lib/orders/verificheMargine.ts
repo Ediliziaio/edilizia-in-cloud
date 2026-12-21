@@ -5,6 +5,17 @@ export function eccedenzaVenduto(contratto: number, importi: readonly number[]) 
   return contratto > 0 ? Math.max(0, totale - cent(contratto)) / 100 : 0;
 }
 
+/** Il riparto non è un ricavo aggiuntivo. Senza una base valida resta da confermare per intero. */
+export function verificaRipartoFasi(contratto: number, importi: readonly number[]) {
+  const totale = importi.reduce((s, v) => s + cent(v), 0);
+  const eccesso = eccedenzaVenduto(contratto, importi);
+  return {
+    dichiarato: totale / 100,
+    eccesso,
+    daRipartire: eccesso > 0 ? cent(contratto) / 100 : Math.max(0, cent(contratto) - totale) / 100,
+  };
+}
+
 export function oltreFine(data: string | null, fine: string | null) {
   return !!data && !!fine && data.slice(0, 10) > fine.slice(0, 10);
 }

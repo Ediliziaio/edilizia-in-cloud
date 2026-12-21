@@ -109,9 +109,22 @@ describe("Voci di un preventivo", () => {
 });
 
 describe("Scrittura nel database", () => {
+  const fasi = (importo: number) => [{ nome: "Fase", voci: [{ descrizione: "Lavoro", unita: "pz", quantita: 1, importo }] }];
+  it.each([28034.84, 133529.09])("ferma il riparto della 052 prima della scrittura per %s", async importo => {
+    m.rpc.mockClear().mockResolvedValueOnce({ data: { valore_commessa: 20396 } });
+    await expect(importaFasiNelDatabase("o", fasi(importo), "computo", null, 0)).rejects.toThrow("Importazione sospesa");
+    expect(m.rpc).toHaveBeenCalledTimes(1);
+    expect(m.rpc).toHaveBeenCalledWith("commessa_iva", { p_order_id: "o" });
+  });
+  it("considera le fasi presenti e accetta esattamente il residuo", async () => {
+    m.rpc.mockClear().mockResolvedValueOnce({data:{valore_commessa:100}})
+      .mockResolvedValueOnce({data:{valore_commessa:100}}).mockResolvedValueOnce({data:{aggiunte:1}});
+    await expect(importaFasiNelDatabase("o", fasi(10.01), "preventivo", null, 90)).rejects.toThrow("Importazione sospesa");
+    await expect(importaFasiNelDatabase("o", fasi(10), "preventivo", null, 90)).resolves.toMatchObject({aggiunte:1});
+  });
   it("col database di prima dice che non è ancora attivo", async () => {
     m.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "not found" } });
-    await expect(importaFasiNelDatabase("o1", [{ nome: "Murature", voci: [] }], "computo", null)).rejects.toThrow(/non è ancora attivo/);
+    await expect(importaFasiNelDatabase("o1", [{ nome: "Murature", voci: [] }], "computo", null, 0)).rejects.toThrow(/non è ancora attivo/);
   });
 });
 

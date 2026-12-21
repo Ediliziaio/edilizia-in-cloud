@@ -8,6 +8,7 @@ import { quotaDellaCommessa, type CostoDellaVoce } from "@/lib/orders/filtroDett
 export type DocumentoCosto = {
   id: string;
   numero: string | null;
+  iva?: number | null;
   imponibile?: number | null;
   totale?: number | null;
   quota?: number | null;
@@ -21,6 +22,7 @@ type Fattura = {
   id: string;
   company_cost_id: string;
   numero_fattura: string | null;
+  iva_totale?: number | null;
   imponibile_totale?: number | null;
   totale_documento?: number | null;
   tipo_documento?: string | null;
@@ -75,7 +77,7 @@ export function useDocumentiCostoCommessa(orderId: string, conRighe: boolean) {
         const colonne =
           "id, company_cost_id, numero_fattura, data_fattura" +
           (conRighe
-            ? ",cedente_ragione_sociale,righe,conti_righe,imponibile_totale,totale_documento,tipo_documento"
+            ? ",cedente_ragione_sociale,righe,conti_righe,iva_totale,imponibile_totale,totale_documento,tipo_documento"
             : "");
         const righe = await allPaymentRows<Fattura>((da, a) =>
           db
@@ -93,6 +95,7 @@ export function useDocumentiCostoCommessa(orderId: string, conRighe: boolean) {
           }
           const costo = perId.get(f.company_cost_id);
           fatture.set(f.company_cost_id, {
+            iva: f.iva_totale,
             imponibile: f.imponibile_totale,
             totale: f.totale_documento,
             quota: costo ? quotaDellaCommessa(costo, orderId) : null,

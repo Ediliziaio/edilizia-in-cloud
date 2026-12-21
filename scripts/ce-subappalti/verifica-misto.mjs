@@ -109,10 +109,10 @@ export async function verifica({ p, b, conto, voce }) {
   assert.equal(await voce("Costi diretti").getAttribute("aria-expanded"), "true");
   const somma = conto.getByRole("region", { name: "Somma dei costi di commessa" });
   const importi = await somma
-    .locator("dl > div")
+    .locator("tbody tr, tfoot tr")
     .evaluateAll((rows) =>
       rows.map((r) =>
-        Math.round(Number(r.lastElementChild.innerText.replace(/[^0-9,-]/g, "").replace(",", ".")) * 100),
+        Math.round(Number(r.cells[2].innerText.replace(/[^0-9,-]/g, "").replace(",", ".")) * 100),
       ),
     );
   assert.equal(importi.pop(), 4932000);

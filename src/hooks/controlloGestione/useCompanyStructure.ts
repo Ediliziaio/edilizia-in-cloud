@@ -18,6 +18,7 @@ import {
 
 export interface CompanyStructureResult extends CompanyStructureSnapshot {
   today: string;
+  speseFisse?: import("@/lib/controlloGestione/strutturaStorica").SpesaMensile[];
   activeOrderIds: string[];
   storico: ReturnType<typeof strutturaStorica>;
   /** Le fasi che chiudono il cantiere: serve anche alla singola commessa. */
@@ -119,7 +120,7 @@ export function useCompanyStructure(enabled = true) {
       });
 
       const activeOrderIds=ordersRes.filter(o=>isOrderActiveForStructure(o,today,statiChiusi)).map(o=>o.id);
-      return { ...snapshot, storico, today, statiChiusi, activeOrderIds };
+      return { ...snapshot, speseFisse: spese.filter(s => s.importo > 0), storico, today, statiChiusi, activeOrderIds };
     },
   });
 }

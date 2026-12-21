@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { it, expect } from "vitest";
-import { ElencoCosti } from "@/components/orders/CostiSostenuti";
+import { ElencoCosti, FornitoriMateriali } from "@/components/orders/CostiSostenuti";
 
 import type { SaldoRicevuta } from "@/hooks/useSaldiRicevute";
 import type { RigaCosto } from "@/lib/orders/righeCostoVoce";
@@ -132,4 +132,53 @@ it("un flag senza pagamento riconciliato non azzera il residuo e i permessi prot
   rerender(<ElencoCosti {...conFt} saldi={saldi} />);
   expect(screen.queryByRole("button")).toBeNull();
   expect(screen.queryByText("Pagamento")).toBeNull();
+});
+
+it("apre solo il prodotto selezionato e mantiene il totale", () => {
+  render(
+    <MemoryRouter>
+      <ElencoCosti
+        {...props}
+        link
+        righe={[{ ...base, articoloId: "a" }]}
+        dettaglio={(r) => <span>DDT {r.articoloId}</span>}
+      />
+    </MemoryRouter>,
+  );
+  const toggle = screen.getByRole("button", { name: "Pannelli" });
+  expect(screen.queryByText("DDT a")).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.getByText("DDT a")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.queryByText("DDT a")).toBeNull();
+});
+
+it("raggruppa per fornitore e mostra una sola fattura per due articoli con IVA esplicita e quota parziale", () => {
+  const f = { id: "doc", numero: "F-1", data: "2026-11-23", imponibile: 100, iva: 22, totale: 124, quota: 10 };
+  const a = { ...base, cent: 500, fatture: [f] };
+  render(
+    <MemoryRouter>
+      <FornitoriMateriali
+        {...props}
+        link
+        apri={() => {}}
+        righe={[a, { ...a, voce: "Kit" }, { ...base, soggetto: "Secondo", cent: 234 }]}
+      />
+    </MemoryRouter>,
+  );
+  const tab = within(screen.getByRole("table", { name: "Documenti e costi della commessa" }));
+  expect(tab.getAllByRole("button", { name: "F-1" })).toHaveLength(1);
+  expect(tab.getByText("Secondo")).toBeTruthy();
+  expect(tab.getByText("10,00 €")).toBeTruthy();
+  expect(tab.queryByText("22,00 €")).toBeNull();
+  fireEvent.click(tab.getByRole("button", { name: "F-1" }));
+  expect(tab.getByText("Pannelli")).toBeTruthy();
+  expect(tab.getByText("Kit")).toBeTruthy();
+  fireEvent.click(tab.getByRole("button", { name: /IVA e pagamenti/ }));
+  expect(tab.getByText(/IVA 22,00/)).toBeTruthy();
+  for (const value of ["Conto", "Mese", "Fase", "Fornitore", "Documento"]) {
+    fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  }
 });

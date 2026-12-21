@@ -104,3 +104,17 @@ it("mostra l'unica spesa una volta e apre le singole componenti quando sono più
   expect(screen.getByText("Dettaglio spese da verificare.")).toBeTruthy();
   expect(screen.queryByText("Affitto")).toBeNull();
 });
+
+it("separa le spese fuori periodo dalla quota senza aggiungere costi", () => {
+  render(<ComposizioneConto tipo="struttura" periodo="consuntivo" p={p} apri={vi.fn()}
+    riparto={new Map([["Ufficio",10]])}
+    intervallo={{dal:"2025-10-02",al:"2025-12-03",elenco:[
+      {nome:"Affitto",dal:"2026-01-01",importo:500},
+      {nome:"Telefono",al:"2025-10-01",importo:15},
+      {nome:"Ufficio",dal:"2025-12-03",importo:310},
+    ]}}/>);
+  expect(screen.getByText(/Affitto · attiva dal 01\/01\/2026/)).toBeTruthy();
+  expect(screen.getByText(/Telefono · terminata il 01\/10\/2025/)).toBeTruthy();
+  expect(screen.queryByText(/Ufficio · attiva/)).toBeNull();
+  expect(screen.getAllByText(/10,00/)).toHaveLength(2);
+});

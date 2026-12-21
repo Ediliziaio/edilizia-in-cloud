@@ -9,6 +9,10 @@ import { etichettaCategoria } from "@/lib/fatturazione/contoPerRiga";
 import { valorizzaRighe, type MovimentoMagazzino, type RigaAcquisto } from "./economiaFasi";
 
 export type RigaCosto = {
+  dataOrigine?: string | null;
+  articoloId?: string;
+  ordinati?: number;
+  umOrdine?: string | null;
   soggetto: string;
   soggettoId?: string | null;
   voce: string;
@@ -35,6 +39,7 @@ export type Prodotto = {
 };
 export type OrdineCosto = {
   id: string;
+  issue_date?: string | null;
   oda_number: string | null;
   registrato: number;
   supplier_id?: string | null;
@@ -43,7 +48,7 @@ export type OrdineCosto = {
   fatture?: DocumentoCosto[];
 };
 type Documenti = { costi: CostoDellaVoce[]; fatture: Map<string, DocumentoCosto> };
-type Articolo = Pick<PhaseMaterial, "name" | "id" | "phase_id" | "unita_misura">;
+type Articolo = Pick<PhaseMaterial, "name" | "id" | "phase_id" | "unita_misura" | "ddt_riga_origine_id">;
 type Squadra = Pick<
   PhaseAssignment,
   | "source"
@@ -105,6 +110,7 @@ export function registrazioniVoce(
   return costiDellaVoce(d.costi, filtro, orderId, mappa).flatMap(({ costo: c, quota }) => {
     const f = d.fatture.get(c.id);
     const base = {
+      dataOrigine: c.documento_data,
       soggetto: c.suppliers?.name || f?.fornitore || "Fornitore non indicato",
       soggettoId: c.supplier_id,
       fase: c.order_work_phase_id,
@@ -191,6 +197,7 @@ export function righeAcquisti(
   const base = (o: OrdineCosto) => ({
     soggetto: o.suppliers?.name || "Fornitore non indicato",
     soggettoId: o.supplier_id,
+    dataOrigine: o.issue_date,
     ordine: o.id,
     documento: o.oda_number || "Ordine",
     conto: "Acquisti",
@@ -228,7 +235,16 @@ export function righeAcquisti(
       const articolo =
         prodotti.length === 1 && prodotti[0].order_item_id ? perId.get(prodotti[0].order_item_id) : null;
       if (dettagli.length && (fase || prodotti.length === 1)) {
-        for (const r of dettagli) righe.push({ ...base(o), ...r, fase: fase || articolo?.phase_id, fatture });
+        for (const r of dettagli)
+          righe.push({
+            ...base(o),
+            ...r,
+            ...(articolo && dettagli.length === 1
+              ? { articoloId: articolo.id, ordinati: prodotti[0].quantity, umOrdine: prodotti[0].unit_of_measure }
+              : {}),
+            fase: fase || articolo?.phase_id,
+            fatture,
+          });
         continue;
       }
     }
@@ -240,7 +256,10 @@ export function righeAcquisti(
       righe.push({
         ...base(o),
         fatture: perFase ? undefined : fatture,
-        voce: p.description || a?.name || "Fornitura",
+        articoloId: a?.id,
+        ordinati: p.quantity,
+        umOrdine: p.unit_of_measure,
+        voce: (a?.ddt_riga_origine_id && a.name) || p.description || a?.name || "Fornitura",
         fase: fase || a?.phase_id,
         quantita: p.quantity,
         unita: p.unit_of_measure || a?.unita_misura,
@@ -283,6 +302,7 @@ export function righeAcquisti(
       righe.push({
         soggetto: "Magazzino",
         documento: "Scarichi netti",
+        articoloId: a?.id,
         voce: a?.name || "Materiale",
         fase: a?.phase_id,
         cent: cent(valore),

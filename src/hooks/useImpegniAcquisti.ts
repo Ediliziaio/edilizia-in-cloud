@@ -7,7 +7,7 @@ import { dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegn
 type QuotaDocumento = QuotaImpegno & {
   fattura: {
     id: string; numero_fattura: string | null; data_fattura: string | null;
-    totale_documento: number | null; imponibile_totale: number | null; tipo_documento: string | null;
+    iva_totale: number | null; totale_documento: number | null; imponibile_totale: number | null; tipo_documento: string | null;
   } | null;
 };
 
@@ -29,7 +29,7 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
           readAllOrderRows<CostoImpegno>((from, to) => db.from('company_costs').select('id,purchase_order_id,amount')
             .eq('company_id', companyId).is('annullato_il', null).in('purchase_order_id', ids).order('id').range(from, to)),
           readAllOrderRows<QuotaDocumento>((from, to) => db.from('fattura_ricevuta_ordini')
-            .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(id,numero_fattura,data_fattura,totale_documento,imponibile_totale,tipo_documento,stato,company_cost_id,costo:company_costs!fatture_ricevute_company_cost_id_fkey!inner(id))')
+            .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(id,numero_fattura,data_fattura,iva_totale,totale_documento,imponibile_totale,tipo_documento,stato,company_cost_id,costo:company_costs!fatture_ricevute_company_cost_id_fkey!inner(id))')
             .eq('company_id', companyId).is('fattura.costo.annullato_il', null).in('purchase_order_id', ids).order('id').range(from, to)),
         ]);
         costi.push(...c); quote.push(...q);
@@ -56,7 +56,7 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
         ...o,
         fatture: (perOrdine.get(o.id) ?? []).map(f => ({
           id: f.id, numero: f.numero_fattura, data: f.data_fattura, tipo: f.tipo_documento,
-          imponibile: f.imponibile_totale, totale: f.totale_documento, quota: perFattura.get(f.id)! / 100,
+          iva: f.iva_totale, imponibile: f.imponibile_totale, totale: f.totale_documento, quota: perFattura.get(f.id)! / 100,
         })),
       }));
       return {

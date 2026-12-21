@@ -3,6 +3,7 @@ import { cantiereChiuso, type StructureOrder } from "./strutturaCommessa";
 type Cantiere = StructureOrder & { id: string };
 export type SpesaMensile = { id?: string; nome?: string | null; categoria?: string | null; importo: number; dal?: string | null; al?: string | null };
 export type StoricoQuota = {
+  periodo?: { dal: string; al: string };
   mesi: number;
   totale: number | null;
   voci?: Map<string, number>;
@@ -31,7 +32,7 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
       esclusi++;
       return [];
     }
-    perOrdine.set(o.id, { mesi: 0, totale: null, righe: [] });
+    perOrdine.set(o.id, { periodo: { dal: o.work_start_date!, al: chiuso ? o.work_end_date! : oggi }, mesi: 0, totale: null, righe: [] });
     return [{ id: o.id, dal, al: chiuso ? al : fine }];
   });
   const costi = spese.filter(s => s.importo > 0).map(s => ({

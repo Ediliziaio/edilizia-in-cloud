@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { verificheMargine } from "@/lib/orders/verificheMargine";
+import { verificaRipartoFasi, verificheMargine } from "@/lib/orders/verificheMargine";
 import { costoConsuntivoRighe, type MovimentoMagazzino } from "@/lib/orders/economiaFasi";
 
 describe("Reso su una riga di acquisto a corpo", () => {
@@ -44,4 +44,12 @@ describe("Segnali del conto economico", () => {
       .toEqual({ eccessoFasi: 9982.18, dopoFine: 5, rischioDaImpegni: 0 });
     expect(verificheMargine({ ...input, fasi: [{ importo_venduto: 15800 }, {}] }).eccessoFasi).toBe(0);
   });
+});
+
+it("isola un riparto eccedente senza attribuire ricavi arbitrari alle fasi", () => {
+  expect(verificaRipartoFasi(20396, [161563.93])).toEqual({
+    dichiarato: 161563.93, eccesso: 141167.93, daRipartire: 20396,
+  });
+  expect(verificaRipartoFasi(20396, [10000, 10396]).daRipartire).toBe(0);
+  expect(verificaRipartoFasi(20396, [10000, 10395.99]).daRipartire).toBe(0.01);
 });

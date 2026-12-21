@@ -1,14 +1,15 @@
+import { verificaRipartoFasi } from "@/lib/orders/verificheMargine";
 import { useState } from "react";
 import type { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 import { useCostiDirettiFasi } from "@/hooks/useCostiDirettiFasi";
-import { economiaFasi, extraDaConsegna, valorizzaRighe } from "@/lib/orders/economiaFasi";
+import { economiaFasi, valorizzaRighe } from "@/lib/orders/economiaFasi";
 import { ripartisciCostiDiretti } from "@/lib/orders/costiDirettiFasi";
-import { consumiPerArticolo, posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
+import { posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
 import { formatCurrency as euro } from "@/lib/formatters";
 
 type Fonti = ReturnType<typeof useCostoPrevistoCommessa>["fonti"];
-const numero = (x: number) => x.toLocaleString("it-IT", { maximumFractionDigits: 4 });
+
 function Griglia({ titoli, righe }: { titoli: string[]; righe: { id: string; valori: string[] }[] }) {
   if (!righe.length) return <p className="text-xs text-muted-foreground">Nessuna riga disponibile.</p>;
   return (
@@ -59,63 +60,7 @@ export function RiepilogoAcquisti({ orderId, netto, registrato, impegno }: {
   );
 }
 
-export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fonti }) {
-  const q = useCostiMaterialiFasi(orderId, true);
-  if (q.isError)
-    return (
-      <button type="button" onClick={() => void q.refetch()}>
-        Consumi non disponibili · Riprova
-      </button>
-    );
-  if (!q.data) return <p role="status">Lettura dei consumi…</p>;
-  const consumi = consumiPerArticolo(
-    q.data.rapportini,
-    new Map(fonti.materials.map((r) => [r.id, { unita: r.unita_misura, stock: r.stock_item_id }])),
-  );
-  type Lotto = { scarichi: number; resi: number; nome: string; articolo: string | null };
-  const mov = new Map<string, Map<string, Lotto>>();
-  for (const m of q.data.movimenti) {
-    if (!m.order_item_id) continue;
-    const lotti = mov.get(m.order_item_id) ?? new Map<string, Lotto>();
-    const id = JSON.stringify([m.stock_item_id, m.lot_number]);
-    const r = lotti.get(id) ?? { scarichi: 0, resi: 0, nome: m.lot_number || "—", articolo: m.stock_item_id ?? null };
-    if (m.movement_type === "scarico") r.scarichi += m.quantity;
-    else if (m.rientro_commessa && m.notes?.startsWith("Divisione tra le fasi:")) r.scarichi -= m.quantity;
-    else if (m.rientro_commessa) r.resi += m.quantity;
-    lotti.set(id, r);
-    mov.set(m.order_item_id, lotti);
-  }
-  if (fonti.materials.length === 0) return null;
-  return (
-    <details className="mt-1 text-xs">
-      <summary className="cursor-pointer py-1 font-medium text-primary">Quantità, lotti e resi</summary>
-      <p className="pb-1 text-muted-foreground">
-        Scarichi e posa nei rapportini approvati si riferiscono agli stessi materiali.
-      </p>
-      <Griglia
-        titoli={["Articolo", "U.M.", "Previsti", "Scarichi", "Posati", "Resi"]}
-        righe={fonti.materials.flatMap((r) => {
-          const c = consumi.get(r.id);
-          const lotti = Array.from(mov.get(r.id)?.values() ?? []).sort((a, b) => a.nome.localeCompare(b.nome, "it", { numeric: true }));
-          const misto = new Set(lotti.map(l => l.articolo)).size > 1;
-          const quantita = (campo: "scarichi" | "resi") => !lotti.length || misto ? "—"
-            : numero(lotti.reduce((s, l) => s + l[campo], 0));
-          const totale = {
-            id: r.id,
-            valori: [r.name, r.unita_misura || "—", extraDaConsegna(r) ? "Extra da DDT" : numero(r.quantity), quantita("scarichi"),
-              c?.altreUnita.size ? "Verifica U.M." : c ? numero(c.posati) : "—", quantita("resi")],
-          };
-          return misto ? [totale, ...lotti.map((l, i) => ({
-            id: r.id + "-" + i,
-            valori: ["↳ Lotto " + l.nome, "—", "—", numero(l.scarichi), "—", numero(l.resi)],
-          }))] : [totale];
-        })}
-      />
-    </details>
-  );
-}
-
-export function FasiConto({ orderId, fonti, totale }: { orderId: string; fonti: Fonti; totale: number }) {
+export function FasiConto({ orderId, fonti, totale, contratto }: { contratto: number; orderId: string; fonti: Fonti; totale: number }) {
   const [aperto, apri] = useState(false);
   const a = useCostiMaterialiFasi(orderId, aperto);
   const b = useCostiDirettiFasi(orderId, aperto);
@@ -149,6 +94,7 @@ export function FasiConto({ orderId, fonti, totale }: { orderId: string; fonti: 
       ...phases.map((p) => ({ id: p.id, nome: p.name, d: f.perFase.get(p.id)! })),
       { id: "senza", nome: "Senza fase", d: f.senzaFase },
     ];
+    const riparto = verificaRipartoFasi(contratto, phases.map(p => f.perFase.get(p.id)!.venduto));
     const residuo =
       (Math.round(totale * 100) - righe.reduce((s, r) => s + Math.round(r.d.costoConsuntivo * 100), 0)) / 100;
     return (
@@ -156,8 +102,15 @@ export function FasiConto({ orderId, fonti, totale }: { orderId: string; fonti: 
         <p className="text-xs text-muted-foreground">
           Dati delle lavorazioni, inclusi gli ordini emessi. Le attribuzioni per ditta possono essere stimate.
         </p>
+        {riparto.eccesso > 0 && (
+          <p role="status" className="text-xs text-amber-800">
+            Riparto da verificare · {euro(riparto.dichiarato)} indicati nelle fasi.
+            Il contratto di {euro(riparto.daRipartire)} resta da ripartire.
+            Gli importi dichiarati sono esclusi dal calcolo dei ricavi.
+          </p>
+        )}
         <Griglia
-          titoli={["Fase", "Venduto", "Materiali", "Personale", "Ditte", "Altri", "Totale fase"]}
+          titoli={["Fase", riparto.eccesso ? "Dichiarato" : "Venduto", "Materiali", "Personale", "Ditte", "Altri", "Totale fase"]}
           righe={righe.map(({ id, nome, d }) => ({
             id,
             valori: [

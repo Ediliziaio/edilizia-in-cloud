@@ -88,6 +88,7 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
   const [id, setId] = useState<string | null>(null);
   const dati = operaiConto(fonti.allAssignments, fonti.phases, totale, personale);
   const attivo = dati.righe.find((r) => r.id === id);
+  const budgetOre = dati.righe.some(r=>r.budget==null) ? null : dati.righe.reduce((s,r)=>s+Math.round((r.budget??0)*100),0)/100;
   if (!dati.righe.length && !totale && !personale && !verifiche?.length) return <p className="text-xs text-muted-foreground">Nessun operaio o costo interno registrato.</p>;
   return (
     <div className="space-y-2 text-xs">
@@ -104,7 +105,9 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
                   "Ore registrate",
                   "Δ ore",
                   "Costo medio / h",
+                  "Budget",
                   "Costo ad oggi",
+                  "Δ costo",
                 ].map((t, i) => (
                   <th
                     className={
@@ -145,7 +148,9 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
                   <td className="p-2">{ore(r.ore)}</td>
                   <td className="p-2">{delta(r.delta)}</td>
                   <td className="p-2">{r.media == null ? "—" : euro(r.media)}</td>
+                  <td className="p-2">{r.budget == null ? "—" : euro(r.budget)}</td>
                   <td className="p-2 font-semibold">{r.daVerificare ? "Da verificare" : euro(r.costo)}</td>
+                  <td className="p-2">{r.daVerificare || r.budget == null ? "—" : euro(r.costo-r.budget)}</td>
                 </tr>
               ))}
             </tbody>
@@ -158,7 +163,9 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
                 <td className="p-2">{ore(dati.ore)}</td>
                 <td className="p-2">{delta(dati.delta)}</td>
                 <td />
+                <td className="p-2">{budgetOre == null ? "—" : euro(budgetOre)}</td>
                 <td className="p-2">{euro(dati.costo)}</td>
+                <td className="p-2">{budgetOre == null || dati.righe.some(r=>r.daVerificare) ? "—" : euro(dati.costo-budgetOre)}</td>
               </tr>
             </tfoot>
           </table>

@@ -243,3 +243,32 @@ it("squadra con due fatture senza raddoppiare il lavoro registrato", () => {
   expect(righe[0].fatture?.map((f) => f.quota)).toEqual([2200, 2000]);
   expect(sommaRighe(righe)).toBe(420000);
 });
+
+import { prospettoDocumenti } from "@/lib/orders/prospettoDocumenti";
+it("separa acconto e saldo solo se interamente attribuibili, conserva i resi e non ripete la fattura multiordine", () => {
+  const f = { id: "f", numero: "Acconto", quota: 48, data: "2026-10-01" };
+  const g = { id: "g", numero: "Saldo", quota: 90, data: "2026-11-01" };
+  const base = { voce: "Kit", documento: "ODA", soggetto: "Demo", ordine: "o", cent: 13800, fatture: [f, g] };
+  const reso: typeof base = { ...base, voce: "Reso · Kit", cent: -1200, fatture: [] };
+  const v = (rows: (typeof base)[]) => prospettoDocumenti(rows, "Documento", new Map()).map((x) => x.cent);
+  expect(v([base, reso])).toEqual([9000, 4800, -1200]);
+  expect(v([{ ...base, cent: 12000 }])).toEqual([12000]);
+  expect(
+    v([
+      { ...base, cent: 1000, fatture: [f] },
+      { ...base, ordine: "b", cent: 3800, fatture: [f] },
+    ]),
+  ).toEqual([4800]);
+});
+
+it("non usa il mese dell'ordine per un reso privo di data", () => {
+  const r = {
+    voce: "Reso · Kit",
+    documento: "ODA",
+    soggetto: "Demo",
+    ordine: "o",
+    cent: -1200,
+    dataOrigine: "2026-01-10",
+  };
+  expect(prospettoDocumenti([r], "Mese", new Map())[0].gruppo).toBe("Data da verificare");
+});

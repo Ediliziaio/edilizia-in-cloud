@@ -1,3 +1,7 @@
+import { controlliProspetto } from "@/lib/orders/controlliProspetto";
+import { prospettoDocumenti, type Ripartizione } from "@/lib/orders/prospettoDocumenti";
+import { extraDaConsegna } from "@/lib/orders/economiaFasi";
+import { consumiPerArticolo } from "@/lib/distinta/consumiMateriali";
 import { Fragment, lazy, Suspense, useState } from "react";
 import { useSaldiVoce, type SaldoRicevuta } from "@/hooks/useSaldiRicevute";
 import { conflittoPagamento, etichettaPagamento } from "@/lib/fatturazione/saldoDocumento";
@@ -30,6 +34,7 @@ const Riepilogo = lazy(() =>
 );
 
 type Props = {
+  raggruppa?: Ripartizione;
   fatturazione: boolean;
   orderId: string;
   voce: VoceConto;
@@ -41,7 +46,18 @@ type Props = {
   link: boolean;
 };
 
-export function CostiSostenuti({ orderId, voce, totale, fonti, ordini, squadre, sal, link, fatturazione }: Props) {
+export function CostiSostenuti({
+  raggruppa,
+  orderId,
+  voce,
+  totale,
+  fonti,
+  ordini,
+  squadre,
+  sal,
+  link,
+  fatturazione,
+}: Props) {
   const { effectiveCompany, user } = useAuth();
   const azienda = effectiveCompany?.id;
   const documenti = useDocumentiCostoCommessa(orderId, true);
@@ -109,6 +125,8 @@ export function CostiSostenuti({ orderId, voce, totale, fonti, ordini, squadre, 
   }
   return (
     <CostiConSaldi
+      raggruppa={raggruppa}
+      dettaglio={materiali ? (r) => <DettaglioMateriale r={r} orderId={orderId} fonti={fonti} /> : undefined}
       righe={righe}
       totale={totale}
       fonti={fonti}
@@ -120,7 +138,10 @@ export function CostiSostenuti({ orderId, voce, totale, fonti, ordini, squadre, 
   );
 }
 
+type Espansione = { raggruppa?: Ripartizione; dettaglio?: (r: RigaCosto) => React.ReactNode };
 function CostiConSaldi({
+  raggruppa,
+  dettaglio,
   righe,
   totale,
   fonti,
@@ -128,18 +149,22 @@ function CostiConSaldi({
   ditte,
   azienda,
   utente,
-}: Pick<Props, "totale" | "fonti" | "link"> & {
-  righe: RigaCosto[];
-  ditte: boolean;
-  azienda?: string;
-  utente?: string;
-}) {
+}: Pick<Props, "totale" | "fonti" | "link"> &
+  Espansione & {
+    righe: RigaCosto[];
+    ditte: boolean;
+    azienda?: string;
+    utente?: string;
+  }) {
   const [aperta, apri] = useState<string | null>(null);
   const ids = azienda && utente ? righe.flatMap((r) => r.fatture?.map((f) => f.id) ?? []) : [];
   const saldi = useSaldiVoce(azienda, utente, ids);
+  const Vista = azienda && utente ? FornitoriMateriali : ElencoCosti;
   return (
     <>
-      <ElencoCosti
+      <Vista
+        raggruppa={raggruppa}
+        dettaglio={dettaglio}
         righe={righe}
         totale={totale}
         fasi={new Map(fonti.phases.map((p) => [p.id, p.name]))}
@@ -182,6 +207,7 @@ function SaldoFattura({ f, saldo }: { f: DocumentoCosto; saldo?: SaldoRicevuta }
           {f.numero || "Documento"} {f.data && "· " + f.data.slice(0, 10).split("-").reverse().join("/")}
         </strong>
         <span>Imponibile {importo(f.imponibile)}</span>
+        <span>IVA {importo(f.iva)}</span>
         <span className="font-semibold">Quota commessa {importo(f.quota)}</span>
       </div>
       <dl className="grid gap-3 tabular-nums sm:grid-cols-4">
@@ -206,6 +232,7 @@ function SaldoFattura({ f, saldo }: { f: DocumentoCosto; saldo?: SaldoRicevuta }
 }
 
 export function ElencoCosti({
+  dettaglio,
   righe,
   totale,
   fasi,
@@ -214,7 +241,7 @@ export function ElencoCosti({
   apri,
   saldi,
   caricamento,
-}: {
+}: Espansione & {
   apri?: (id: string) => void;
   saldi?: Map<string, SaldoRicevuta>;
   caricamento?: boolean;
@@ -224,6 +251,7 @@ export function ElencoCosti({
   link: boolean;
   ditte: boolean;
 }) {
+  const [espansa, espandi] = useState<string>();
   const [selezione, seleziona] = useState<{ riga: string; id: string } | null>(null);
   const documenti = !!apri && righe.some((r) => r.fatture?.length);
   const gruppi = new Map<string, RigaCosto[]>();
@@ -297,7 +325,7 @@ export function ElencoCosti({
                   </tr>
                 )}
                 {lista.map((r, i) => {
-                  const ref = JSON.stringify([key, i]);
+                  const ref = JSON.stringify([key, r.ordine, r.articoloId, r.voce, i]);
                   const fatture = apri ? (r.fatture ?? []) : [];
                   const scelta = selezione?.riga === ref && fatture.find((f) => f.id === selezione.id);
                   return (
@@ -308,7 +336,23 @@ export function ElencoCosti({
                             {r.soggetto}
                           </th>
                         )}
-                        {!soloSquadre && <td>{r.voce}</td>}
+                        {!soloSquadre && (
+                          <td>
+                            {r.articoloId && dettaglio ? (
+                              <button
+                                type="button"
+                                className="text-primary font-medium"
+                                aria-expanded={espansa === ref}
+                                onClick={() => espandi(espansa === ref ? undefined : ref)}
+                              >
+                                <span aria-hidden>{espansa === ref ? "⌄ " : "› "}</span>
+                                {r.voce}
+                              </button>
+                            ) : (
+                              r.voce
+                            )}
+                          </td>
+                        )}
                         <td>
                           {r.fase ? (
                             (fasi.get(r.fase) ?? "Fase non disponibile")
@@ -406,6 +450,11 @@ export function ElencoCosti({
                           {r.cent == null ? "—" : euro(r.cent / 100)}
                         </td>
                       </tr>
+                      {espansa === ref && dettaglio && (
+                        <tr className="bg-muted/40 border-b">
+                          <td colSpan={colspan + 1}>{dettaglio(r)}</td>
+                        </tr>
+                      )}
                       {scelta && (
                         <tr>
                           <td colSpan={colspan + 1}>
@@ -437,17 +486,6 @@ export function ElencoCosti({
           costi registrati.
         </p>
       )}
-      {documenti && (
-        <p className="text-muted-foreground">
-          Apri lo stato di pagamento per vedere la quota della commessa e il saldo dell’intera fattura.
-        </p>
-      )}
-      {prezzi && righe.some((r) => r.riferimento) && (
-        <p className="text-muted-foreground">
-          Quantità e prezzi da ordine o tariffa. Il costo ad oggi considera gli importi registrati, al netto dei
-          resi.
-        </p>
-      )}
       {righe.some((r) => r.cent == null) && (
         <p>Le righe senza importo descrivono i prodotti. Il costo è riportato nelle registrazioni dell’ordine.</p>
       )}
@@ -456,6 +494,323 @@ export function ElencoCosti({
           Dettaglio parziale · differenza rispetto al costo ad oggi {euro(residuo / 100)} da verificare.
         </p>
       )}
+    </div>
+  );
+}
+
+type Consegna = {
+  tipo: string;
+  quantita: number;
+  unita_misura: string;
+  ddt_ricezione: { numero_ddt: string; purchase_order_id: string | null };
+};
+
+function DettaglioMateriale({ r, orderId, fonti }: Pick<Props, "orderId" | "fonti"> & { r: RigaCosto }) {
+  const { effectiveCompany, user } = useAuth();
+  const azienda = effectiveCompany?.id;
+  const q = useCostiMaterialiFasi(orderId, true);
+  const ddt = useQuery({
+    queryKey: ["ddt-consegne", azienda, "articolo", orderId, r.articoloId, user?.id],
+    enabled: !!azienda && !!r.articoloId,
+    staleTime: 60000,
+    queryFn: () =>
+      readAllOrderRows<Consegna>((da, a) =>
+        db
+          .from("ddt_consegne")
+          .select("tipo,quantita,unita_misura,ddt_ricezione!inner(numero_ddt,purchase_order_id)")
+          .eq("company_id", azienda)
+          .eq("order_id", orderId)
+          .eq("order_item_id", r.articoloId)
+          .eq("destinazione", "cantiere")
+          .in("tipo", ["ingresso", "reso"])
+          .order("id")
+          .range(da, a),
+      ),
+  });
+  const a = fonti.materials.find((m) => m.id === r.articoloId);
+  if (!a || !q.data) return <span>Dettaglio articolo non disponibile</span>;
+  const posa = consumiPerArticolo(
+    q.data.rapportini,
+    new Map([[a.id, { unita: a.unita_misura, stock: a.stock_item_id }]]),
+  ).get(a.id);
+  const lotti = new Map<string, { nome: string; uscite: number; resi: number }>();
+  for (const m of q.data.movimenti) {
+    if (m.order_item_id !== a.id || (m.movement_type !== "scarico" && !m.rientro_commessa)) continue;
+    const id = JSON.stringify([m.stock_item_id, m.lot_number]);
+    const l = lotti.get(id) ?? { nome: m.lot_number || "Senza lotto", uscite: 0, resi: 0 };
+    if (m.movement_type === "scarico") l.uscite += m.quantity;
+    else if (m.notes?.startsWith("Divisione tra le fasi:")) l.uscite -= m.quantity;
+    else l.resi += m.quantity;
+    lotti.set(id, l);
+  }
+  const qty = (n: number, u?: string | null) =>
+    Number(n).toLocaleString("it-IT", { maximumFractionDigits: 4 }) + " " + (u || "");
+  const docs = ddt.data?.filter((d) => !r.ordine || d.ddt_ricezione.purchase_order_id === r.ordine);
+  return (
+    <div className="space-y-2 px-3 py-1 whitespace-normal">
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        {r.ordinati != null && (
+          <span>
+            Ordinati <b>{qty(r.ordinati, r.umOrdine)}</b>
+          </span>
+        )}
+        {ddt.isError ? (
+          <button className="text-primary" type="button" onClick={() => void ddt.refetch()}>
+            DDT non disponibili · Riprova
+          </button>
+        ) : !docs ? (
+          "Lettura DDT…"
+        ) : !docs.length ? (
+          "Nessun DDT diretto collegato"
+        ) : (
+          docs.map((d, i) => (
+            <span key={i}>
+              {d.ddt_ricezione.numero_ddt} · {d.tipo === "reso" ? "Resi" : "Ricevuti"}{" "}
+              <b>{qty(d.quantita, d.unita_misura)}</b>
+            </span>
+          ))
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
+        <span>
+          Articolo in commessa ·{" "}
+          {extraDaConsegna(a) ? "Extra da DDT" : "Previsti " + qty(a.quantity, a.unita_misura)}
+        </span>
+        <span>
+          Posati ·{" "}
+          {posa?.altreUnita.size ? "Verifica unità" : posa ? qty(posa.posati, a.unita_misura) : "Nessun dato"}
+        </span>
+        {[...lotti].map(([id, l]) => (
+          <span key={id}>
+            Lotto {l.nome} · Scaricati {qty(l.uscite)} · Rientrati {qty(l.resi)}
+          </span>
+        ))}
+        <Link to="/azienda/magazzino" className="text-primary">
+          Apri magazzino ↗
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCosti>) {
+  const { righe, totale, apri, saldi, caricamento, fasi, dettaglio, link } = props;
+  const [locale, cambia] = useState<Ripartizione>("Documento");
+  const [aperto, mostra] = useState<string>();
+  const [extra, leggi] = useState<string>();
+  const modo = props.raggruppa ?? locale;
+  const controlli = controlliProspetto(righe, fasi);
+  const elenco = prospettoDocumenti(righe, modo, fasi);
+  const gruppi = new Map<string, typeof elenco>();
+  for (const v of elenco) {
+    const k = modo === "Fornitore" ? JSON.stringify([v.gruppo, v.fonti[0].soggettoId]) : v.gruppo;
+    if (!gruppi.has(k)) gruppi.set(k, []);
+    gruppi.get(k)!.push(v);
+  }
+  const somma = (lista: typeof elenco) => lista.reduce((s, v) => s + (v.cent ?? 0), 0);
+  const delta = Math.round(totale * 100) - somma(elenco);
+  const fase = (r: RigaCosto) => fasi.get(r.fase ?? "") || "Senza fase";
+  if (!righe.length) return <ElencoCosti {...props} />;
+  return (
+    <div className="space-y-2 text-xs">
+      <div className="flex items-center justify-between gap-3 flex-wrap text-muted-foreground">
+        {!props.raggruppa && (
+          <label>
+            Raggruppa per{" "}
+            <select
+              className="rounded border bg-background p-1 text-foreground"
+              value={modo}
+              onChange={(e) => {
+                cambia(e.target.value as Ripartizione);
+                mostra(undefined);
+                leggi(undefined);
+              }}
+            >
+              {["Documento", "Conto", "Fase", "Fornitore", "Mese"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <span>Costi netti imputati alla commessa</span>
+        {!caricamento && (controlli.fase + controlli.fornitore + controlli.eccessi.length > 0) && <details className="text-amber-800 dark:text-amber-300" open={controlli.eccessi.length>0}>
+          <summary className="cursor-pointer">Verifica collegamenti{controlli.eccessi.length ? " · possibile duplicazione" : ""}</summary>
+          {!!controlli.fase && <p>Righe senza fase verificabile · {controlli.fase}</p>}
+          {!!controlli.fornitore && <p>Righe senza fornitore · {controlli.fornitore}</p>}
+          {controlli.eccessi.map((q,i)=><p key={i}>{q.numero} · {q.n} righe superano la quota fattura di {importo((q.somma-q.limite)/100)}. Controlla il riparto.</p>)}
+        </details>}
+      </div>
+      <div className="ce-documenti overflow-auto rounded-md border bg-background">
+        <table className="w-full whitespace-nowrap text-left tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td]:py-2 [&_th]:py-2">
+          <caption className="sr-only">Documenti e costi della commessa</caption>
+          <thead className="bg-muted text-muted-foreground">
+            <tr>
+              <th>Fattura / Origine</th>
+              <th>Fornitore</th>
+              <th>Data</th>
+              <th>Fase</th>
+              <th>Stato</th>
+              <th className="text-right">Costo commessa</th>
+            </tr>
+          </thead>
+          {[...gruppi].map(([key, lista]) => (
+            <tbody key={key}>
+              {key && (
+                <tr className="bg-blue-50 font-semibold dark:bg-muted">
+                  <th colSpan={5}>{lista[0].gruppo}</th>
+                  <td className="text-right">{euro(somma(lista) / 100)}</td>
+                </tr>
+              )}
+              {lista.map(({ id, cent, docs, fonti, data, fornitore }) => {
+                const r = fonti[0],
+                  reso = r.voce.startsWith("Reso ·"),
+                  f = docs[0];
+                const titolo =
+                  docs.length > 1
+                    ? docs.length + " documenti collegati"
+                    : f?.numero || (f ? "Fattura" : reso ? "Reso di magazzino" : r.ordine ? r.documento : r.voce);
+                const stato = f
+                  ? docs.length > 1
+                    ? "Vedi dettaglio"
+                    : caricamento
+                      ? "Verifica…"
+                      : etichettaPagamento(saldi?.get(f.id))
+                  : reso
+                    ? "Rientrato"
+                    : r.ordine
+                      ? "Da verificare"
+                      : r.documento === "Scarichi netti"
+                        ? "Magazzino"
+                        : "—";
+                const on = aperto === id;
+                return (
+                  <Fragment key={id}>
+                    <tr
+                      className={
+                        on
+                          ? "ce-documento border-t bg-blue-50/60 dark:bg-muted"
+                          : "ce-documento border-t hover:bg-muted/30"
+                      }
+                    >
+                      <td>
+                        <button
+                          type="button"
+                          className="text-primary font-medium"
+                          aria-expanded={on}
+                          onClick={() => {
+                            mostra(on ? undefined : id);
+                            leggi(undefined);
+                          }}
+                        >
+                          <span aria-hidden>{on ? "⌄ " : "› "}</span>
+                          {titolo}
+                        </button>
+                      </td>
+                      <td>{fornitore}</td>
+                      <td>{reso ? "—" : data?.slice(0, 10).split("-").reverse().join("/") || "—"}</td>
+                      <td>{new Set(fonti.map(fase)).size === 1 ? fase(r) : "Più fasi"}</td>
+                      <td>
+                        <span
+                          className={
+                            "rounded px-2 py-1 " +
+                            (stato === "Pagata"
+                              ? "bg-emerald-50 text-emerald-800"
+                              : stato === "Parziale" || stato === "Da verificare"
+                                ? "bg-amber-50 text-amber-900"
+                                : "bg-muted")
+                          }
+                        >
+                          {stato}
+                        </span>
+                      </td>
+                      <td className="text-right font-semibold">{cent == null ? "—" : euro(cent / 100)}</td>
+                    </tr>
+                    {on && (
+                      <tr>
+                        <td colSpan={6} className="bg-muted/25">
+                          <div className="overflow-x-auto">
+                            <table className="w-full">
+                              <thead className="text-muted-foreground">
+                                <tr>
+                                  <th>Voce</th>
+                                  <th>Conto di costo</th>
+                                  <th>Fase</th>
+                                  <th className="text-right">Quantità</th>
+                                  <th className="text-right">Prezzo unit.</th>
+                                  <th className="text-right">Quota netta</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {fonti.map((a, i) => (
+                                  <Fragment key={i}>
+                                    <tr className="border-t">
+                                      <td>{a.voce}</td>
+                                      <td>{a.conto || "—"}</td>
+                                      <td>{fase(a)}</td>
+                                      <td className="text-right">
+                                        {a.quantita == null
+                                          ? "—"
+                                          : a.quantita.toLocaleString("it-IT") + " " + (a.unita || "")}
+                                      </td>
+                                      <td className="text-right">
+                                        {a.riferimento && a.ordine && a.prezzo != null ? "ODA " : ""}
+                                        {importo(a.prezzo)}
+                                      </td>
+                                      <td className="text-right">{a.cent == null ? "—" : euro(a.cent / 100)}</td>
+                                    </tr>
+                                    {a.articoloId && dettaglio && (
+                                      <tr>
+                                        <td colSpan={6}>{dettaglio(a)}</td>
+                                      </tr>
+                                    )}
+                                  </Fragment>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          <div className="flex flex-wrap gap-4 px-3 py-2 text-primary">
+                            {docs.map((doc) => (
+                              <Fragment key={doc.id}>
+                                <button type="button" onClick={() => apri?.(doc.id)}>
+                                  Apri fattura {docs.length > 1 ? doc.numero : ""} ↗
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-expanded={extra === doc.id}
+                                  onClick={() => leggi(extra === doc.id ? undefined : doc.id)}
+                                >
+                                  IVA e pagamenti {docs.length > 1 ? doc.numero : ""} ⌄
+                                </button>
+                              </Fragment>
+                            ))}
+                            {link &&
+                              [...new Map(fonti.filter((a) => a.ordine).map((a) => [a.ordine, a.documento]))].map(
+                                ([ordine, n]) => (
+                                  <Link key={ordine} to={"/azienda/ordini-acquisto/" + ordine}>
+                                    Ordine {n} ↗
+                                  </Link>
+                                ),
+                              )}
+                            {!f && r.ordine && !reso && (
+                              <span className="text-amber-800">Costo registrato senza fattura collegata</span>
+                            )}
+                          </div>
+                          {docs
+                            .filter((doc) => doc.id === extra)
+                            .map((doc) => (
+                              <SaldoFattura key={doc.id} f={doc} saldo={saldi?.get(doc.id)} />
+                            ))}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      {!!delta && <p role="alert">Differenza da verificare {euro(delta / 100)}</p>}
     </div>
   );
 }
