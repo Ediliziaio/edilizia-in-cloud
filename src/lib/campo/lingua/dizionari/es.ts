@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "Falta movimiento",
+  "Scrittura mancante": "Falta asiento",
+  "Controlli non disponibili": "Controles no disponibles",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "Revisa movimientos, anticipos y anulaciones antes de registrar otros pagos.",
+  "La spunta non crea un movimento di prima nota.": "Marcar la casilla no crea un movimiento de caja.",
   "Crea e salva bozza": "Crear y guardar borrador",
   "Crea e salva le bozze": "Crear y guardar borradores",
   "Bozze separate per contratto": "Borradores separados por contrato",

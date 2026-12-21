@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "Bewegung fehlt",
+  "Scrittura mancante": "Buchung fehlt",
+  "Controlli non disponibili": "Prüfung nicht verfügbar",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "Vor weiteren Zahlungen Bewegungen, Anzahlungen und Stornos prüfen.",
+  "La spunta non crea un movimento di prima nota.": "Das Häkchen erzeugt keinen Kassenbucheintrag.",
   "Crea e salva bozza": "Entwurf erstellen und speichern",
   "Crea e salva le bozze": "Entwürfe erstellen und speichern",
   "Bozze separate per contratto": "Getrennte Entwürfe je Vertrag",

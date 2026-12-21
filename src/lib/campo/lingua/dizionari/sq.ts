@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "Mungon lëvizja",
+  "Scrittura mancante": "Mungon regjistrimi",
+  "Controlli non disponibili": "Kontrollet nuk janë të disponueshme",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "Kontrollo lëvizjet, parapagimet dhe anulimet para se të regjistrosh pagesa të tjera.",
+  "La spunta non crea un movimento di prima nota.": "Shënimi nuk krijon lëvizje në librin e arkës.",
   "Crea e salva bozza": "Krijo dhe ruaj draftin",
   "Crea e salva le bozze": "Krijo dhe ruaj draftet",
   "Bozze separate per contratto": "Drafte të ndara sipas kontratës",

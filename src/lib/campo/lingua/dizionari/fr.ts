@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "Mouvement absent",
+  "Scrittura mancante": "Écriture manquante",
+  "Controlli non disponibili": "Contrôles indisponibles",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "Vérifiez les mouvements, acomptes et extournes avant de saisir d’autres paiements.",
+  "La spunta non crea un movimento di prima nota.": "Cocher cette case ne crée aucun mouvement de trésorerie.",
   "Crea e salva bozza": "Créer et enregistrer le brouillon",
   "Crea e salva le bozze": "Créer et enregistrer les brouillons",
   "Bozze separate per contratto": "Brouillons distincts par contrat",

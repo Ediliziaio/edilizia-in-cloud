@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "Lipsește mișcarea",
+  "Scrittura mancante": "Lipsește înregistrarea",
+  "Controlli non disponibili": "Verificări indisponibile",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "Verifică mișcările, avansurile și stornările înainte de a înregistra alte plăți.",
+  "La spunta non crea un movimento di prima nota.": "Bifarea nu creează o mișcare în registrul de casă.",
   "Crea e salva bozza": "Creează și salvează ciorna",
   "Crea e salva le bozze": "Creează și salvează ciornele",
   "Bozze separate per contratto": "Ciorne separate pe contract",

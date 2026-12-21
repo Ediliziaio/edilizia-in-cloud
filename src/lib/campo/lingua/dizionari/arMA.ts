@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "حركة مفقودة",
+  "Scrittura mancante": "قيد مفقود",
+  "Controlli non disponibili": "الفحوصات غير متاحة",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "راجع الحركات والتسبيقات والقيود العكسية قبل تسجيل مدفوعات أخرى.",
+  "La spunta non crea un movimento di prima nota.": "تحديد هذا الخيار لا ينشئ حركة في دفتر النقدية.",
   "Crea e salva bozza": "أنشئ واحفظ المسودة",
   "Crea e salva le bozze": "أنشئ واحفظ المسودات",
   "Bozze separate per contratto": "مسودات منفصلة حسب العقد",

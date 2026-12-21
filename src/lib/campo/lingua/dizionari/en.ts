@@ -2,6 +2,11 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Manca movimento": "Missing transaction",
+  "Scrittura mancante": "Missing journal entry",
+  "Controlli non disponibili": "Checks unavailable",
+  "Verifica movimenti, acconti e storni prima di registrare altri pagamenti.": "Check transactions, advances and reversals before recording more payments.",
+  "La spunta non crea un movimento di prima nota.": "Checking this box does not create a cashbook entry.",
   "Crea e salva bozza": "Create and save draft",
   "Crea e salva le bozze": "Create and save drafts",
   "Bozze separate per contratto": "Separate drafts by contract",
