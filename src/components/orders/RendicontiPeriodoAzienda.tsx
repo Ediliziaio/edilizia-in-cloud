@@ -4,9 +4,11 @@
  *
  * 19/12/2026: una tabella sola, committente → commesse, pensata per centinaia di righe. Si cerca per
  * committente o commessa, si ordina, si apre a pagine. «Prepara» su una commessa fa il rendiconto di
- * quella commessa (Impresa Vulcano: uno per commessa Techbau); «Uno unico» sul committente li prende
+ * quella commessa (Impresa Vulcano: uno per commessa Techbau); «Per contratto» sul committente li prende
  * tutte. Le giornate e la composizione stanno nel pannello laterale, non più accodate sotto.
  */
+import { ControlliPeriodo } from "./ControlliPeriodo";
+import { bloccoBozza } from "@/lib/rendiconti/controlliBozza";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,7 +44,9 @@ export default function RendicontiPeriodoAzienda() {
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { canViewOrderAmounts } = usePermissions();
+  const permessi = usePermissions();
+  const { canViewOrderAmounts, canViewOrders } = permessi;
+  const blocco = bloccoBozza(permessi);
   const [cerca, setCerca] = useState("");
   const [ordine, setOrdine] = useState<Ordine>("importo");
   // Raggruppate per committente (di serie) o una riga per commessa, senza gruppi (19/12/2026).
@@ -55,7 +59,7 @@ export default function RendicontiPeriodoAzienda() {
   // La chiave comincia con «appalto-rendiconto»: quando SalAppalto compone o collega, si ricarica da sola.
   const lettura = useQuery({
     queryKey: ["appalto-rendiconto", "azienda-giornalieri", companyId],
-    enabled: !!companyId && canViewOrderAmounts,
+    enabled: !!companyId && canViewOrders && canViewOrderAmounts,
     // Le giornate (rendiconti del giorno) e le righe scritte direttamente sulla commessa: il rendiconto di
     // periodo le prende tutte e due, e «Da fatturare» deve dire quanto ci finirà dentro davvero.
     queryFn: async () => {
@@ -67,7 +71,7 @@ export default function RendicontiPeriodoAzienda() {
   });
   const salAperti = useQuery({
     queryKey: ["appalto-sal", "aperti-azienda", companyId],
-    enabled: !!companyId && canViewOrderAmounts,
+    enabled: !!companyId && canViewOrders && canViewOrderAmounts,
     queryFn: async () => {
       const db = supabase as unknown as { from: (t: string) => any };
       const { data, error } = await db.from("appalto_sal").select("committente_id, order_id")
@@ -104,6 +108,7 @@ export default function RendicontiPeriodoAzienda() {
   const quanti = pagina.chiave === chiavePagina ? pagina.n : PAGINA;
   const setQuanti = (f: (q: number) => number) => setPagina({ chiave: chiavePagina, n: f(quanti) });
 
+  if (!canViewOrders || permessi.isLoading || permessi.loadError) return <p role="status">{blocco && tr(blocco)}</p>;
   if (!canViewOrderAmounts) {
     return <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
       {tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}
@@ -165,6 +170,8 @@ export default function RendicontiPeriodoAzienda() {
 
   return (
     <div className="space-y-2">
+      {blocco && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr(blocco)}</p>}
+      {companyId && <ControlliPeriodo key={companyId} companyId={companyId} dati={lettura.data ?? []} cerca={setCerca} />}
       <div className={BARRA_VISTA}>
         <div className={CERCA_VISTA}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -214,7 +221,7 @@ export default function RendicontiPeriodoAzienda() {
                   </td>
                   {celle(c)}
                   <td className="whitespace-nowrap px-3 py-1 text-right">
-                    {c.g.committenteId && <Button size="sm" variant={c.giornate > 0 ? "default" : "outline"} className="h-7 px-2.5 text-xs" onClick={() => apri(c.g, c)}>{c.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>}
+                    {c.g.committenteId && <Button size="sm" variant={c.giornate > 0 ? "default" : "outline"} className="h-7 px-2.5 text-xs" onClick={() => apri(c.g, c)}>{!blocco && c.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>}
                   </td>
                 </tr>
               )) : visibili.map((g) => {
@@ -244,10 +251,10 @@ export default function RendicontiPeriodoAzienda() {
                       {celle(g)}
                       <td className="whitespace-nowrap px-3 py-1 text-right">
                         {!senzaScheda && (una
-                          ? <Button size="sm" variant={una.giornate > 0 ? "default" : "outline"} className="h-7 px-2.5 text-xs" onClick={() => apri(g, una)}>{una.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>
-                          : <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" title={tr("Un solo rendiconto con tutte le commesse di questo committente")} onClick={() => amplia ? setDaEstendere(g.chiave) : apri(g)}>
+                          ? <Button size="sm" variant={una.giornate > 0 ? "default" : "outline"} className="h-7 px-2.5 text-xs" onClick={() => apri(g, una)}>{!blocco && una.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>
+                          : <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" title={tr("Una bozza per contratto")} onClick={() => amplia ? setDaEstendere(g.chiave) : apri(g)}>
                             {amplia ? <>{tr("Tutte le commesse")} ({completo.commesse.length}) · {formatCurrency(completo.importo)}</>
-                              : g.giornate > 0 ? tr("Uno unico") : tr("Apri")}
+                              : !blocco && g.giornate > 0 ? tr("Per contratto") : tr("Apri")}
                           </Button>)}
                       </td>
                     </tr>
@@ -258,7 +265,7 @@ export default function RendicontiPeriodoAzienda() {
                         </td>
                         {celle(c)}
                         <td className="whitespace-nowrap px-3 py-1 text-right">
-                          {!senzaScheda && <Button size="sm" variant={c.giornate > 0 ? "secondary" : "ghost"} className="h-6 px-2.5 text-xs" onClick={() => apri(g, c)}>{c.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>}
+                          {!senzaScheda && <Button size="sm" variant={c.giornate > 0 ? "secondary" : "ghost"} className="h-6 px-2.5 text-xs" onClick={() => apri(g, c)}>{!blocco && c.giornate > 0 ? tr("Prepara") : tr("Apri")}</Button>}
                         </td>
                       </tr>
                     ))}
