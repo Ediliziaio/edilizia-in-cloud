@@ -159527,6 +159527,10 @@ export type Database = {
         Args: { p_committente_id: string; p_order_id: string | null; p_dal: string | null; p_al: string | null; p_sal_id?: string }
         Returns: Json
       }
+      appalto_sal_crea_per_contratto: {
+        Args: { p_committente_id: string; p_dal: string; p_al: string; p_note: string | null; p_versione: string }
+        Returns: string[]
+      }
       appalto_sal_crea_verificato: {
         Args: { p_committente_id: string; p_order_id: string | null; p_dal: string; p_al: string; p_note: string | null; p_versione: string }
         Returns: string
