@@ -76156,5 +76156,11 @@ const dizionario: Dizionario = {
   "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "Kontrollo orët dhe koston e periudhës. Totali nuk përfshin koston e këtyre orëve.",
   "Ore lavorate senza costo": "Orë pune pa kosto",
   "Ore pianificate mancanti": "Mungojnë orët e planifikuara",
+  "Anticipi compensati": "Paradhënie të kompensuara",
+  "Compensazione": "Kompensim",
+  "Totale coperto": "Totali i mbuluar",
+  "Saldo da verificare": "Saldo për verifikim",
+  "Contabilizza e apri pagamenti": "Kontabilizo dhe hap pagesat",
+  "Contabilizza e apri il pannello": "Kontabilizo dhe hap panelin",
 };
 export default dizionario;

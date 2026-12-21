@@ -75879,5 +75879,11 @@ const dizionario: Dizionario = {
   "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "Check hours and costs for the period. The cost of these hours is excluded from the total.",
   "Ore lavorate senza costo": "Hours worked without a cost",
   "Ore pianificate mancanti": "Missing planned hours",
+  "Anticipi compensati": "Advances applied",
+  "Compensazione": "Offset",
+  "Totale coperto": "Total covered",
+  "Saldo da verificare": "Balance to verify",
+  "Contabilizza e apri pagamenti": "Post and open payments",
+  "Contabilizza e apri il pannello": "Post and open the panel",
 };
 export default dizionario;

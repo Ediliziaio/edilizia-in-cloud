@@ -76176,5 +76176,11 @@ const dizionario: Dizionario = {
   "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "Verifică orele și costul perioadei. Totalul exclude costul acestor ore.",
   "Ore lavorate senza costo": "Ore lucrate fără cost",
   "Ore pianificate mancanti": "Lipsesc orele planificate",
+  "Anticipi compensati": "Avansuri compensate",
+  "Compensazione": "Compensare",
+  "Totale coperto": "Total acoperit",
+  "Saldo da verificare": "Sold de verificat",
+  "Contabilizza e apri pagamenti": "Înregistrează în contabilitate și deschide plățile",
+  "Contabilizza e apri il pannello": "Înregistrează în contabilitate și deschide panoul",
 };
 export default dizionario;

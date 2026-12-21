@@ -75879,5 +75879,11 @@ const dizionario: Dizionario = {
   "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "راجع الساعات وتكلفة الفترة. الإجمالي لا يشمل تكلفة الساعات دي.",
   "Ore lavorate senza costo": "ساعات عمل من غير تكلفة",
   "Ore pianificate mancanti": "ساعات العمل المخططة غير متوفرة",
+  "Anticipi compensati": "الدفعات المقدمة المخصومة",
+  "Compensazione": "مقاصة",
+  "Totale coperto": "الإجمالي المغطى",
+  "Saldo da verificare": "رصيد للمراجعة",
+  "Contabilizza e apri pagamenti": "سجّل محاسبيًا وافتح المدفوعات",
+  "Contabilizza e apri il pannello": "سجّل محاسبيًا وافتح اللوحة",
 };
 export default dizionario;
