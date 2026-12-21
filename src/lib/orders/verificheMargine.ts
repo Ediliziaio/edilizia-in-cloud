@@ -5,6 +5,10 @@ export function eccedenzaVenduto(contratto: number, importi: readonly number[]) 
   return contratto > 0 ? Math.max(0, totale - cent(contratto)) / 100 : 0;
 }
 
+export function oltreFine(data: string | null, fine: string | null) {
+  return !!data && !!fine && data.slice(0, 10) > fine.slice(0, 10);
+}
+
 /** Controlli di coerenza. Non modificano né i ricavi né i costi della commessa. */
 export function verificheMargine(input: {
   contratto: number;
@@ -17,10 +21,9 @@ export function verificheMargine(input: {
   const contratto = cent(input.contratto);
   const venduto = input.fasi.map(f => Math.max(0, f.importo_venduto ?? 0));
   const perdita = cent(input.costi) - contratto;
-  const fine = input.fine?.slice(0, 10);
   return {
     eccessoFasi: eccedenzaVenduto(input.contratto, venduto),
-    dopoFine: fine ? input.dateOrdini.filter(d => d.slice(0, 10) > fine).length : 0,
+    dopoFine: input.dateOrdini.filter(d => oltreFine(d, input.fine)).length,
     rischioDaImpegni: contratto > 0 && perdita > 0 && input.impegno != null &&
       perdita <= cent(input.impegno) ? input.impegno : 0,
   };

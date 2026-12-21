@@ -250,6 +250,11 @@ export function costoConsuntivoRighe(
   acquisti: ReadonlyArray<RigaAcquisto>,
   movimenti: ReadonlyArray<MovimentoMagazzino>,
 ): Map<string, number> {
+  return valorizzaRighe(acquisti, movimenti).costo;
+}
+
+export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, movimenti: ReadonlyArray<MovimentoMagazzino>) {
+  let resiAcquisti = 0;
   const costo = new Map<string, number>();
   const coperte = new Set<string>();
   const quantitaOda = new Map<string, number>();
@@ -282,6 +287,7 @@ export function costoConsuntivoRighe(
     const base = Math.max(scaricato.get(id) ?? 0, quantitaOda.get(id) ?? 0, tornato);
     const valore = costo.get(id) ?? 0;
     const reso = valoreResiMisti(dettaglio.get(id) ?? [], valore) ?? valore * Math.min(1, tornato / base);
+    resiAcquisti += reso;
     costo.set(id, valore - reso);
   }
   const magazzino = new Map<string, number>();
@@ -292,7 +298,7 @@ export function costoConsuntivoRighe(
     magazzino.set(m.order_item_id, (magazzino.get(m.order_item_id) ?? 0) + delta);
   }
   for (const [id, valore] of magazzino) costo.set(id, (costo.get(id) ?? 0) + Math.max(0, valore));
-  return costo;
+  return { costo, resiAcquisti: centesimi(resiAcquisti) };
 }
 
 function chiudi(s: Somme, { venduto: lordo, fonte }: { venduto: number; fonte: FonteVenduto }): EconomiaFase {

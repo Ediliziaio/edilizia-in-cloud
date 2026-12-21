@@ -6,12 +6,13 @@ type Props = {
   tipo: "costi" | "margineDiretto" | "struttura" | "margineDopo";
   periodo: "consuntivo" | "finale";
   p: PrevisioneAFinire;
+  spese?: import("@/lib/controlloGestione/strutturaStorica").StoricoQuota["spese"];
   riparto?: ReadonlyMap<string, number>;
   apri: (key: string) => void;
 };
 const euro = (x: number | null) => (x == null ? "Da verificare" : formatCurrency(x));
 
-export function ComposizioneConto({ tipo, periodo, p, riparto, apri }: Props) {
+export function ComposizioneConto({ tipo, periodo, p, riparto, spese, apri }: Props) {
   const t = useT();
   const oggi = periodo === "consuntivo";
   const costi = tipo === "costi";
@@ -107,14 +108,25 @@ export function ComposizioneConto({ tipo, periodo, p, riparto, apri }: Props) {
           <div className="max-w-3xl rounded-lg border bg-background px-3 py-2">
             <h5 className="font-semibold">Composizione della quota di struttura</h5>
             {quote.length > 0 && quadrata ? (
-              <dl>
-                {quote.map(([nome, importo]) => (
-                  <div key={nome} className="flex justify-between gap-3 py-1">
-                    <dt>{nome}</dt>
-                    <dd>{euro(importo)}</dd>
-                  </div>
-                ))}
-              </dl>
+              <div className="divide-y">
+                {quote.map(([nome, importo]) => {
+                  const righe = Array.from(spese?.get(nome) ?? []);
+                  const unica = righe.length === 1 ? righe[0][1].nome : null;
+                  const etichetta = !unica || unica === nome ? nome : unica.startsWith(nome + " · ") ? unica : nome + " · " + unica;
+                  const quadra = righe.reduce((s, [, r]) => s + Math.round(r.quota * 100), 0) === Math.round(importo * 100);
+                  return <div key={nome} className="py-1.5">
+                    <div className="flex justify-between gap-3 font-medium">
+                      <span>{quadra ? etichetta : nome}</span><span>{euro(importo)}</span>
+                    </div>
+                    {righe.length > 1 && quadra && <dl>
+                      {righe.map(([id, s]) => <div key={id} className="flex justify-between gap-3 py-1 pl-3 text-muted-foreground">
+                        <dt>{s.nome}</dt><dd className="shrink-0">{euro(s.quota)}</dd>
+                      </div>)}
+                    </dl>}
+                    {righe.length > 0 && !quadra && <p className="text-amber-800">Dettaglio spese da verificare.</p>}
+                  </div>;
+                })}
+              </div>
             ) : (
               <p className="text-muted-foreground">
                 {quota == null

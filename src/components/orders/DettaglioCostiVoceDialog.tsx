@@ -37,7 +37,7 @@ const db = supabase as any;
 
 const dataIt = (iso?: string | null) => (iso && !iso.startsWith("9999") ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
-export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, onClose }: {
+export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, riepilogoAcquisti, onClose }: {
   orderId: string;
   titolo: string;
   filtro: FiltroCostiVoce;
@@ -45,6 +45,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
   manodopera?: number;
   /** Il numero che il conto mostra per questa riga: se le fatture non lo coprono, si dice quanto manca. */
   nelConto?: number;
+  riepilogoAcquisti?: React.ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -129,8 +130,9 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                   <div><dt className="text-xs text-muted-foreground">{t("Consuntivo meno documenti e costi collegati")}</dt>
                     <dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>
                 )}
-                {!sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
+                {!riepilogoAcquisti && !sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
               </dl>
+              {riepilogoAcquisti}
               {righe.length > 0 && <div role="group" aria-label="Raggruppa documenti" className="flex flex-wrap gap-1">
                 {(["documenti","fornitore","fase","mese"] as const).map((v,i) =>
                   <button type="button" key={v} aria-pressed={vista === v} onClick={() => scegli(v)}

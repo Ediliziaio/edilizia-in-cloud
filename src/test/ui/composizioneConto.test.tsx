@@ -89,3 +89,18 @@ it("distingue otto ore senza valorizzazione da uno scarto sul piano", () => {
   expect(screen.getByRole("dialog")).toHaveTextContent("Ore pianificate assenti");
   expect(screen.getByRole("alert")).toHaveTextContent("Il totale non comprende il costo di queste ore");
 });
+
+it("mostra l'unica spesa una volta e apre le singole componenti quando sono più di una", () => {
+  const quadro = (righe: [string, { nome: string; quota: number }][]) =>
+    <ComposizioneConto tipo="struttura" periodo="consuntivo" p={p} apri={vi.fn()}
+      riparto={new Map([["Sede", 10]])} spese={new Map([["Sede", new Map(righe)]])}/>;
+  const vista = render(quadro([["1", { nome:"Sede · Affitto", quota:10 }]]));
+  expect(screen.getAllByText(/10,00/)).toHaveLength(2); // spesa e totale
+  expect(screen.getByText("Sede · Affitto")).toBeTruthy();
+  vista.rerender(quadro([["1", { nome:"Affitto", quota:9.55 }], ["2", { nome:"Utenze", quota:.45 }]]));
+  expect(screen.getByText("Utenze")).toBeTruthy();
+  expect(screen.getByText(/0,45/)).toBeTruthy();
+  vista.rerender(quadro([["1", { nome:"Affitto", quota:9.55 }]]));
+  expect(screen.getByText("Dettaglio spese da verificare.")).toBeTruthy();
+  expect(screen.queryByText("Affitto")).toBeNull();
+});

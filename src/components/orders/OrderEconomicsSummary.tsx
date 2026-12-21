@@ -1,6 +1,6 @@
 import { verificaPersonale } from "@/lib/orders/operaiConto";
 import { OperaiConto } from "./OperaiConto";
-import { ConsumiCantiere, FasiConto } from "./DettagliOperativi";
+import { RiepilogoAcquisti, ConsumiCantiere, FasiConto } from "./DettagliOperativi";
 import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { Flussi, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { QuadroCantiere } from "./QuadroCantiere";
@@ -32,6 +32,7 @@ import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
+import { OrdiniTardivi } from "./OrdiniTardivi";
 import { verificheMargine } from "@/lib/orders/verificheMargine";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -153,8 +154,9 @@ export function OrderEconomicsSummary({
   const budgetPreventivo = offerta?.totale_overhead ?? null;
   const structure = useCompanyStructure(permessi.canViewMargins && permessi.canViewCosts);
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
-  const mensileSimulazione = storico?.totale != null && storico.mesi > 0 &&
-    ((avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" || !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId)))
+  const lavoriTerminati = (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
+    !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId));
+  const mensileSimulazione = storico?.totale != null && storico.mesi > 0 && lavoriTerminati
     ? storico.totale / storico.mesi : structure.data?.monthlyPerActiveOrder;
   const structureImpact = useMemo(
     () => calculateOrderStructureImpact({
@@ -257,9 +259,8 @@ export function OrderEconomicsSummary({
     maturata: conto.struttura.consuntivo,
     futura: strutturaResidua(workStartDate, workEndDate, structure.data?.today ?? "",
       structure.data?.monthlyPerActiveOrder ?? null,
-      (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
-        !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId))),
-  }), [conto.struttura, workStartDate, workEndDate, structure.data, avanzamentoPct, fulfillmentStatus, currentStatusId]);
+      lavoriTerminati),
+  }), [conto.struttura, workStartDate, workEndDate, structure.data, lavoriTerminati]);
   const [controlliAperti, setControlliAperti] = useState(false);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
 
@@ -462,8 +463,7 @@ export function OrderEconomicsSummary({
           const verificheAperte = [
             permessi.canViewOrderAmounts && esito.eccessoFasi > 0 &&
               t("Venduto delle fasi superiore al contratto di {importo}", { importo: formatCurrency(esito.eccessoFasi) }),
-            permessi.canViewCosts && esito.dopoFine > 0 &&
-              t("Ordini di acquisto dopo la fine lavori · {n}", { n: esito.dopoFine }),
+            permessi.canViewCosts && impegniOda.isError && "Impegni di acquisto non disponibili",
             permessi.canViewMargins && permessi.canViewCosts && permessi.canViewOrderAmounts && esito.rischioDaImpegni > 0 &&
               t("Rischio a finire · {importo} di impegni di acquisto inclusi nei costi", { importo: formatCurrency(esito.rischioDaImpegni) }),
             controlWorkflow.isError && "Controlli non disponibili",
@@ -486,7 +486,9 @@ export function OrderEconomicsSummary({
             permessi.canViewMargins && !!workStartDate && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
               : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
           ].filter(Boolean);
-          const tuttoOk = daFare.length === 0 && !verificheAperte.length && !controlWorkflow.isLoading &&
+          const tardivi = permessi.canViewCosts ? esito.dopoFine : 0;
+          const avvisi = verificheAperte.length + Number(tardivi > 0);
+          const tuttoOk = daFare.length === 0 && !avvisi && !controlWorkflow.isLoading &&
             (!permessi.canViewCosts || impegniOda.isSuccess);
           return (
             <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/30">
@@ -495,7 +497,11 @@ export function OrderEconomicsSummary({
                   {tuttoOk ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <ListChecks className="h-3.5 w-3.5 text-orange-500" />}
                   {t("Controllo commessa")}
                 </span>
-                <span className={tuttoOk ? "text-emerald-700" : "text-orange-700"}>{completedControlChecks}/{totale}</span>
+                {!controlWorkflow.isError && !controlWorkflow.isLoading && totale > 0 &&
+                  <span className="text-muted-foreground">Controlli operativi superati · {completedControlChecks} su {totale}</span>}
+                {avvisi > 0 && <strong className="rounded bg-amber-100 px-2 py-0.5 text-amber-900">
+                  {avvisi === 1 ? "1 verifica aperta" : `${avvisi} verifiche aperte`}
+                </strong>}
                 {daFare.slice(0, 3).map((check) => (
                   <Link key={check.key} to={check.state === "scheduled" ? "/azienda/attivita" : check.fixTo}
                     className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] hover:bg-white",
@@ -524,6 +530,10 @@ export function OrderEconomicsSummary({
                 <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" role="status">
                   {verificheAperte.join(" · ")}
                 </p>
+              )}
+              {tardivi > 0 && workEndDate && impegniOda.data && (
+                <OrdiniTardivi key={orderId} fine={workEndDate} ordini={impegniOda.data.dettaglio}
+                  link={!!permessi.canViewOrders} />
               )}
               {controlliAperti && (
                 <ul className="mt-1.5 grid gap-x-4 gap-y-0.5 border-t pt-1.5 sm:grid-cols-2">
@@ -569,7 +579,11 @@ export function OrderEconomicsSummary({
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          <PrevisioneFineLavori lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            riepilogoAcquisti={permessi.canViewCosts && permessi.canViewWarehouse && impegniOda.data && (
+              <RiepilogoAcquisti orderId={orderId} netto={actual.purchases}
+                registrato={impegniOda.data.registrato} impegno={impegniOda.data.impegno} />
+            )}
             approfondimenti={previsto.fonti && permessi.canViewCosts ? {
               manodopera: !permessi.isLoading && (permessi.canViewEmployees || permessi.canViewPersone) && (
                 previsto.isError ? <p role="alert">Dettaglio operai non disponibile.</p> :
@@ -588,6 +602,8 @@ export function OrderEconomicsSummary({
               ? (voce, colonne, celle) => <LottiCommessa orderId={orderId} voce={voce} colonne={colonne} celle={celle}
                   modifica={!!permessi.canEditOrders && !permessi.solaLettura} />
               : undefined}
+            spese={quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts
+              ? storico?.spese : undefined}
             riparto={quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts
               ? storico?.voci : undefined}
             dettagliTotali={{

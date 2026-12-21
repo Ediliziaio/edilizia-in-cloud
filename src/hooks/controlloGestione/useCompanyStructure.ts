@@ -42,7 +42,7 @@ export function useCompanyStructure(enabled = true) {
       const [costsRes, employeesRes, ordersRes, parametriRes, statiRes] = await Promise.all([
         leggiTutteLeRighe((da, a) => supabase
           .from("company_costs")
-          .select("amount, documento_data, due_date, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", { count: "exact" })
+          .select("id, name, amount, documento_data, due_date, recurrence, recurrence_end_date, allocations, quota_magazzino, category, cost_type, purchase_order_id", { count: "exact" })
           .eq("company_id", companyId!)
           // Anche i variabili senza commessa: non entrano nella quota mensile, ma
           // vanno contati fra quelli «da attribuire», o spariscono dal conto economico.
@@ -103,7 +103,7 @@ export function useCompanyStructure(enabled = true) {
       const operativi = new Set(operationalRes.map(r => r.employee_id));
       const ufficio = employeesRes.filter(e => personaleInterno(e) && !isOperationalEmployee(e, operativi.has(e.id)));
       const spese = [
-        ...costsRes.map(c => ({ categoria: c.category, importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
+        ...costsRes.map(c => ({ id: c.id, nome: c.name, categoria: c.category, importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
         ...ufficio.map(e => ({ categoria: "Personale di struttura", importo: costoMensileVero(e, parametri), dal: e.data_inizio_lavoro ?? e.data_assunzione })),
       ];
       const storico = strutturaStorica(ordersRes, spese, today, statiChiusi);

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
 import { documentiDb as db } from '@/lib/ddt/documentiPersistenti';
 import { readAllOrderRows } from '@/lib/orders/listScope';
-import { impegniAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
+import { dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
 
 /** Solo gli ODA della commessa aperta, paginati; nessuna lettura di tutte le aziende. */
 export function useImpegniAcquisti(orderId: string, enabled: boolean) {
@@ -12,8 +12,8 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
     enabled: enabled && !!companyId && !!orderId,
     staleTime: 60_000,
     queryFn: async () => {
-      const ordini = await readAllOrderRows<OrdineImpegno & { issue_date: string | null }>((from, to) => db.from('purchase_orders')
-        .select('id,subtotal,issue_date').eq('company_id', companyId).eq('order_id', orderId)
+      const ordini = await readAllOrderRows<OrdineImpegno & { issue_date: string | null; oda_number: string | null }>((from, to) => db.from('purchase_orders')
+        .select('id,subtotal,issue_date,oda_number').eq('company_id', companyId).eq('order_id', orderId)
         .in('status', ['inviato', 'confermato', 'parziale', 'ricevuto']).order('id').range(from, to));
       const costi: CostoImpegno[] = [], quote: QuotaImpegno[] = [], note: NotaImpegno[] = [];
       for (let i = 0; i < ordini.length; i += 100) {
@@ -33,8 +33,9 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
           .in('company_cost_id', costi.slice(i, i + 100).map(c => c.id)).in('tipo_documento', ['TD04', 'passive_credit_note'])
           .order('id').range(from, to)));
       }
+      const dettaglio = dettaglioAcquisti(ordini, costi, quote, note);
       return {
-        ...impegniAcquisti(ordini, costi, quote, note),
+        dettaglio, ...totaliAcquisti(dettaglio),
         dateOrdini: ordini.flatMap(o => o.issue_date ? [o.issue_date] : []),
       };
     },

@@ -1,11 +1,12 @@
 import { cantiereChiuso, type StructureOrder } from "./strutturaCommessa";
 
 type Cantiere = StructureOrder & { id: string };
-export type SpesaMensile = { categoria?: string | null; importo: number; dal?: string | null; al?: string | null };
+export type SpesaMensile = { id?: string; nome?: string | null; categoria?: string | null; importo: number; dal?: string | null; al?: string | null };
 export type StoricoQuota = {
   mesi: number;
   totale: number | null;
   voci?: Map<string, number>;
+  spese?: Map<string, Map<string, { nome: string; quota: number }>>;
   righe: { mese: string; giorni: number; min: number; max: number; quota: number }[];
 };
 
@@ -34,6 +35,7 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
     return [{ id: o.id, dal, al: chiuso ? al : fine }];
   });
   const costi = spese.filter(s => s.importo > 0).map(s => ({
+    id: s.id, nome: s.nome?.trim(),
     dal: s.dal ? data(s.dal) : -Infinity, al: s.al ? data(s.al) : fine, importo: s.importo, categoria: s.categoria?.trim() || "Altre spese generali",
   }));
   const primo = periodi.reduce((n, p) => Math.min(n, p.dal), fine);
@@ -61,6 +63,10 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
       }
       return { n, cent: n ? importo * 100 / giorni / n : 0, parti };
     });
+    // Peso cumulato dei giorni del mese. Ogni spesa vale solo per i giorni
+    // in cui erano attivi sia la spesa che il cantiere.
+    const pesi = [0];
+    for (const g of giornate) pesi.push(pesi[pesi.length - 1] + (g.n ? 1 / giorni / g.n : 0));
     const quote = presenti.map(p => {
       const date = giornate.slice(Math.max(0, p.dal - inizio), p.al - inizio + 1);
       const attivi = date.map(g => g.n);
@@ -68,7 +74,19 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
       const perCategoria = new Map<string, number>();
       for (const g of date) for (const [nome, v] of g.parti)
         perCategoria.set(nome, (perCategoria.get(nome) ?? 0) + v);
-      return { id: p.id, perCategoria, cent, resto: cent - Math.floor(cent), giorni: date.length, min: Math.min(...attivi), max: Math.max(...attivi) };
+      const dettagli = new Map<string, Map<string, { nome: string; valore: number }>>();
+      for (const s of speseMese) {
+        const dal = Math.max(inizio, p.dal, s.dal);
+        const al = Math.min(fineMese, p.al, s.al);
+        if (al < dal) continue;
+        const valore = s.importo * 100 * (pesi[al - inizio + 1] - pesi[dal - inizio]);
+        // I costi del personale restano aggregati, senza nominativi né cedolini.
+        const id = s.id ?? "aggregato";
+        const gruppo = dettagli.get(s.categoria) ?? new Map<string, { nome: string; valore: number }>();
+        gruppo.set(id, { nome: s.nome || s.categoria, valore: (gruppo.get(id)?.valore ?? 0) + valore });
+        dettagli.set(s.categoria, gruppo);
+      }
+      return { id: p.id, dettagli, perCategoria, cent, resto: cent - Math.floor(cent), giorni: date.length, min: Math.min(...attivi), max: Math.max(...attivi) };
     }).sort((a,b) => b.resto - a.resto || a.id.localeCompare(b.id));
     const residuo = Math.round(quote.reduce((v, q) => v + q.cent, 0)) - quote.reduce((v, q) => v + Math.floor(q.cent), 0);
     quote.forEach((q, i) => {
@@ -80,7 +98,20 @@ export function strutturaStorica(ordini: Cantiere[], spese: SpesaMensile[], oggi
       const extra = Math.round(quota * 100) - parti.reduce((s, p) => s + p.interi, 0);
       const voci = storico.voci ??= new Map<string, number>();
       parti.forEach(({ nome, interi }, j) => {
-        voci.set(nome, (Math.round((voci.get(nome) ?? 0) * 100) + interi + Number(j < extra)) / 100);
+        const assegnati = interi + Number(j < extra);
+        voci.set(nome, (Math.round((voci.get(nome) ?? 0) * 100) + assegnati) / 100);
+        const gruppo = q.dettagli.get(nome);
+        if (!gruppo) return;
+        const spese = storico.spese ??= new Map();
+        const righe = spese.get(nome) ?? new Map<string, { nome: string; quota: number }>();
+        const elementi = Array.from(gruppo, ([id, s]) => ({ id, ...s }))
+          .sort((a,b) => b.valore % 1 - a.valore % 1 || a.id.localeCompare(b.id));
+        const resti = assegnati - elementi.reduce((s, e) => s + Math.floor(e.valore), 0);
+        elementi.forEach((e, k) => {
+          const precedente = Math.round((righe.get(e.id)?.quota ?? 0) * 100);
+          righe.set(e.id, { nome: e.nome, quota: (precedente + Math.floor(e.valore) + Number(k < resti)) / 100 });
+        });
+        spese.set(nome, righe);
       });
       storico.mesi += q.giorni / giorni;
       storico.righe.push({ mese, giorni: q.giorni, min: q.min, max: q.max, quota });

@@ -25,9 +25,9 @@ vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canViewCosts: true, canEditOrders: true }),
 }));
 vi.mock("@/hooks/useStimeAFinire", () => ({
-  useStimeAFinire: () => ({
+  useStimeAFinire: (id: string) => ({
     isSuccess: true,
-    data: { companyId: "A", stime: { materiali: 30000 }, quando: {} },
+    data: { companyId: "A", stime: id === "008" ? {} : { materiali: 30000 }, quando: {} },
   }),
   useSalvaStimeAFinire: () => ({ mutate: stato.mutate }),
 }));
@@ -165,4 +165,23 @@ it("mantiene la bozza passando fra contratto, SAL e lavorazioni senza salvare", 
   fireEvent.keyDown(scheda("Contratto"), { key: "Enter" });
   expect((screen.getByLabelText("Budget interno (€)") as HTMLInputElement).value).toBe("16500,00");
   expect(stato.mutate).not.toHaveBeenCalled();
+});
+
+it("008 distingue la perdita già a budget dallo scostamento, anche nella vista ad oggi", () => {
+  const renderizza = (visibile: boolean) => <PrevisioneFineLavori
+    orderId="008" mostraMargini={visibile} maturatoStimato={false} impegniOda={11748} subappaltiDaMaturare={0}
+    ricavi={{ budget: 15800, maturati: null, finali: 15800 }}
+    struttura={{ budget: null, maturata: null, futura: null }}
+    righe={[
+      { key: "materiali", label: "Materiali", preventivo: 15248, consuntivo: 15248, gruppo: "diretti" },
+      { key: "altri", label: "Altro", preventivo: 1131.33, consuntivo: 1131.33, gruppo: "diretti" },
+    ]} />;
+  const vista = render(renderizza(true));
+  expect(vista.container.textContent).toContain("Perdita diretta prevista · 579,33");
+  fireEvent.click(screen.getByRole("button", { name: "Fine lavori" }));
+  expect(vista.container.textContent).toContain("Perdita a budget");
+  expect(vista.container.textContent).toContain("16.379,33");
+  vista.rerender(renderizza(false));
+  expect(vista.container.textContent).not.toContain("Perdita diretta prevista");
+  expect(vista.container.textContent).not.toContain("Perdita a budget");
 });

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 import { useCostiDirettiFasi } from "@/hooks/useCostiDirettiFasi";
-import { economiaFasi } from "@/lib/orders/economiaFasi";
+import { economiaFasi, valorizzaRighe } from "@/lib/orders/economiaFasi";
 import { ripartisciCostiDiretti } from "@/lib/orders/costiDirettiFasi";
 import { consumiPerArticolo, posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
 import { formatCurrency as euro } from "@/lib/formatters";
@@ -39,6 +39,26 @@ function Griglia({ titoli, righe }: { titoli: string[]; righe: { id: string; val
   );
 }
 
+export function RiepilogoAcquisti({ orderId, netto, registrato, impegno }: {
+  orderId: string; netto: number; registrato: number; impegno: number;
+}) {
+  const q = useCostiMaterialiFasi(orderId, true);
+  if (!q.data) return q.isError ? <p role="alert">Resi da verificare.</p> : null;
+  const { resiAcquisti } = valorizzaRighe(q.data.acquisti, q.data.movimenti);
+  const lordo = Math.round(registrato * 100) + Math.round(impegno * 100);
+  const differenza = Math.round(netto * 100) - (lordo - Math.round(resiAcquisti * 100));
+  if (!resiAcquisti && !differenza && !impegno) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-1 text-xs tabular-nums">
+      <span>Acquisti prima dei resi <strong>{euro(lordo / 100)}</strong></span>
+      {impegno > 0 && <span>di cui ordini aperti {euro(impegno)}</span>}
+      <span>− Resi su acquisti <strong>{euro(resiAcquisti)}</strong></span>
+      {differenza !== 0 && <span className="text-amber-800">Differenza da verificare {euro(differenza / 100)}</span>}
+      <span>= Acquisti netti <strong>{euro(netto)}</strong></span>
+    </div>
+  );
+}
+
 export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fonti }) {
   const q = useCostiMaterialiFasi(orderId, true);
   if (q.isError)
@@ -52,14 +72,18 @@ export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fo
     q.data.rapportini,
     new Map(fonti.materials.map((r) => [r.id, { unita: r.unita_misura, stock: r.stock_item_id }])),
   );
-  const mov = new Map<string, { scarichi: number; resi: number }>();
+  type Lotto = { scarichi: number; resi: number; nome: string; articolo: string | null };
+  const mov = new Map<string, Map<string, Lotto>>();
   for (const m of q.data.movimenti) {
     if (!m.order_item_id) continue;
-    const r = mov.get(m.order_item_id) ?? { scarichi: 0, resi: 0 };
+    const lotti = mov.get(m.order_item_id) ?? new Map<string, Lotto>();
+    const id = JSON.stringify([m.stock_item_id, m.lot_number]);
+    const r = lotti.get(id) ?? { scarichi: 0, resi: 0, nome: m.lot_number || "—", articolo: m.stock_item_id ?? null };
     if (m.movement_type === "scarico") r.scarichi += m.quantity;
     else if (m.rientro_commessa && m.notes?.startsWith("Divisione tra le fasi:")) r.scarichi -= m.quantity;
     else if (m.rientro_commessa) r.resi += m.quantity;
-    mov.set(m.order_item_id, r);
+    lotti.set(id, r);
+    mov.set(m.order_item_id, lotti);
   }
   return (
     <>
@@ -68,20 +92,21 @@ export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fo
       </p>
       <Griglia
         titoli={["Articolo", "U.M.", "Previsti", "Scarichi", "Posati", "Resi"]}
-        righe={fonti.materials.map((r) => {
-          const c = consumi.get(r.id),
-            m = mov.get(r.id);
-          return {
+        righe={fonti.materials.flatMap((r) => {
+          const c = consumi.get(r.id);
+          const lotti = Array.from(mov.get(r.id)?.values() ?? []);
+          const misto = new Set(lotti.map(l => l.articolo)).size > 1;
+          const quantita = (campo: "scarichi" | "resi") => !lotti.length || misto ? "—"
+            : numero(lotti.reduce((s, l) => s + l[campo], 0));
+          const totale = {
             id: r.id,
-            valori: [
-              r.name,
-              r.unita_misura || "—",
-              numero(r.quantity),
-              m ? numero(m.scarichi) : "—",
-              c?.altreUnita.size ? "Verifica U.M." : c ? numero(c.posati) : "—",
-              m ? numero(m.resi) : "—",
-            ],
+            valori: [r.name, r.unita_misura || "—", numero(r.quantity), quantita("scarichi"),
+              c?.altreUnita.size ? "Verifica U.M." : c ? numero(c.posati) : "—", quantita("resi")],
           };
+          return misto ? [totale, ...lotti.map((l, i) => ({
+            id: r.id + "-" + i,
+            valori: ["↳ Lotto " + l.nome, "—", "—", numero(l.scarichi), "—", numero(l.resi)],
+          }))] : [totale];
         })}
       />
     </>
