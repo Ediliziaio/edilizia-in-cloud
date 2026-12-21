@@ -32,6 +32,8 @@ import { DESTINAZIONE_COPERTINA_COMPUTO } from "@/lib/computo/destinazioniPdf";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const COLORI = ["#1E3A5F", "#244C3A", "#8B4C36", "#252525", "#3746A0", "#A65A13"];
+/** Secondi colori proposti: toni vivi che stanno bene accanto ai principali qui sopra. */
+const COLORI_SECONDARI = ["#C2410C", "#B8860B", "#0E7490", "#B91C1C", "#15803D", "#6D28D9"];
 
 function bozzaEsempio(m: ModelloComputo): BozzaComputo {
   const voce = (capitolo: string, descrizione: string, unita: string, quantita: string, prezzo: string) => ({ ...voceVuota(), capitolo, descrizione, unita, quantita, prezzo });
@@ -78,6 +80,9 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
   useSettingsDraftGuard(cambiato);
   const cambia = (patch: Partial<ModelloComputo>) => setModello(prev => ({ ...(prev ?? salvato ?? modelloComputoDiSerie()), ...patch }));
   const colore = m.colorePrimario || effectiveCompany?.brand_primary_color || "#1e3a5f";
+  // Il secondo colore: quello del modello, altrimenti quello dell'azienda, altrimenti il principale (come prima).
+  const coloreSecondarioAzienda = effectiveCompany?.brand_secondary_color || "";
+  const coloreSecondario = m.coloreSecondario || coloreSecondarioAzienda || colore;
   const aliquota = numeroEditor(m.ivaAliquota);
   const ivaInvalida = m.ivaModalita === "applicata" && (aliquota == null || aliquota < 0 || aliquota > 100);
   const modelloInvalido = !modelloComputoSchema.safeParse(m).success || ((m.fontFamiglia === "personalizzato" || m.fontTitoli === "personalizzato") && !m.fontPersonalizzato?.file);
@@ -98,7 +103,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
   }, [modelloDocumento,numeroVoci,estese]);
   const nomeAzienda = effectiveCompany?.business_name || effectiveCompany?.name || "La tua azienda";
   const dettagliAzienda = [effectiveCompany?.legal_address, effectiveCompany?.legal_city, effectiveCompany?.vat_number && `P.IVA ${effectiveCompany.vat_number}`, effectiveCompany?.email, effectiveCompany?.phone].filter(Boolean).join(" | ");
-  const depsKey = useMemo(() => JSON.stringify([numeroVoci,estese,modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]), [numeroVoci,estese,modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]);
+  const depsKey = useMemo(() => JSON.stringify([numeroVoci,estese,modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, coloreSecondarioAzienda, archivioInAttesa]), [numeroVoci,estese,modelloDocumento, logo, effectiveCompany?.id, nomeAzienda, dettagliAzienda, colore, archivioInAttesa]);
   const anteprima = async () => {
     if (archivioInAttesa && m.sezioni.contrattuali) throw new Error("Verifica l’archivio dei contratti prima di generare il PDF.");
     if (contrattoTroppoLungo && m.sezioni.contrattuali) throw new Error("Il contratto supera il limite di 100.000 caratteri: riducilo nell’archivio prima di generare il PDF.");
@@ -111,7 +116,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
       senzaPrezzi: b.formatoPdf === "senza-prezzi", presentazione: b.formatoPdf === "cliente" ? "preventivo" : "tecnico",
       impaginazione: b.formatoPdf === "elenco-prezzi" ? "elenco-prezzi" : b.formatoPdf === "tecnico" || b.formatoPdf === "senza-prezzi" ? "primus" : "editoriale", soloRiepilogo: b.formatoPdf === "riepilogo",
       dettaglioMisure: true, riferimentoPrezzi: b.riferimentoPrezzi, condizioni: b.condizioni, inclusioni: b.inclusioni, esclusioni: b.esclusioni, tempi: b.tempi, pagamenti: b.pagamenti,
-      ivaModalita: b.ivaModalita, ivaAliquota: b.ivaAliquota, ivaNota: "", veste: { ...vesteDalModello(modelloDocumento), logo }, sezioni: b.sezioniPdf,
+      ivaModalita: b.ivaModalita, ivaAliquota: b.ivaAliquota, ivaNota: "", veste: { ...vesteDalModello(modelloDocumento), coloreSecondario: modelloDocumento.coloreSecondario || coloreSecondarioAzienda, logo }, sezioni: b.sezioniPdf,
       condizioniContrattuali: modelloDocumento.condizioniContrattuali, contrattoOrigine: modelloDocumento.contrattoOrigine, firmaCommittente: b.committente,
     }, []);
     return createPdfPreviewUrl(blob);
@@ -187,9 +192,15 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
                 <div className="grid gap-3 sm:grid-cols-3">{dimensione("Titolo di copertina", "dimensioneTitolo", 18, 48)}{dimensione("Titoli delle sezioni", "dimensioneSottotitoli", 9, 20)}{dimensione("Testo del documento", "dimensioneTesto", 8, 12, .5)}</div>
                 <p className="text-xs text-muted-foreground">{tr("Il carattere scelto viene incluso nel PDF. I titoli molto lunghi si adattano allo spazio della copertina; le tabelle tecniche mantengono proporzioni adatte alle misure.")}</p>
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-2">{COLORI.map(c => <button type="button" key={c} aria-label={tr("Colore {c}", { c: String(c ?? "") })} aria-pressed={colore.toLowerCase() === c.toLowerCase()} className={`h-8 w-8 rounded-full border-2 border-white shadow-sm outline-offset-2 ${colore.toLowerCase() === c.toLowerCase() ? "outline outline-1 outline-slate-900" : ""}`} style={{ background: c }} onClick={() => cambia({ colorePrimario: c })} />)}
+              <p className="mt-4 text-xs font-medium">{tr("Colore principale")} <span className="font-normal text-muted-foreground">{tr("· copertina, fasce e titoli")}</span></p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">{COLORI.map(c => <button type="button" key={c} aria-label={tr("Colore {c}", { c: String(c ?? "") })} aria-pressed={colore.toLowerCase() === c.toLowerCase()} className={`h-8 w-8 rounded-full border-2 border-white shadow-sm outline-offset-2 ${colore.toLowerCase() === c.toLowerCase() ? "outline outline-1 outline-slate-900" : ""}`} style={{ background: c }} onClick={() => cambia({ colorePrimario: c })} />)}
                 <Label htmlFor="modello-colore" className="sr-only">{tr("Colore personalizzato")}</Label><input id="modello-colore" type="color" aria-label={tr("Colore personalizzato")} className="h-9 w-12 cursor-pointer rounded-lg border bg-white p-1" value={colore} onChange={e => cambia({ colorePrimario: e.target.value })} /><span className="text-xs uppercase text-muted-foreground">{colore}</span>
                 {m.colorePrimario && <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => cambia({ colorePrimario: "" })}>{tr("Usa il marchio")}</Button>}
+              </div>
+              <p className="mt-4 text-xs font-medium">{tr("Colore secondario")} <span className="font-normal text-muted-foreground">{tr("· filetti, numeri dei capitoli, totali e sopratitolo")}</span></p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">{COLORI_SECONDARI.map(c => <button type="button" key={c} aria-label={tr("Colore secondario {c}", { c })} aria-pressed={coloreSecondario.toLowerCase() === c.toLowerCase()} className={`h-8 w-8 rounded-full border-2 border-white shadow-sm outline-offset-2 ${coloreSecondario.toLowerCase() === c.toLowerCase() ? "outline outline-1 outline-slate-900" : ""}`} style={{ background: c }} onClick={() => cambia({ coloreSecondario: c })} />)}
+                <Label htmlFor="modello-colore-secondario" className="sr-only">{tr("Colore secondario personalizzato")}</Label><input id="modello-colore-secondario" type="color" aria-label={tr("Colore secondario personalizzato")} className="h-9 w-12 cursor-pointer rounded-lg border bg-white p-1" value={coloreSecondario} onChange={e => cambia({ coloreSecondario: e.target.value })} /><span className="text-xs uppercase text-muted-foreground">{coloreSecondario}</span>
+                {m.coloreSecondario && <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => cambia({ coloreSecondario: "" })}>{tr("Usa il marchio")}</Button>}
               </div>
             </details>
             <div className="space-y-4 border-t pt-5"><h3 className="text-sm font-semibold">{tr("Identità del documento")}</h3>

@@ -45,6 +45,8 @@ export interface IntestazioneComputo extends ImpostazioniIvaComputo {
   datiAzienda?: { partitaIva?: string | null; indirizzo?: string | null; email?: string | null; telefono?: string | null };
   datiCliente?: { codiceFiscale?: string; partitaIva?: string; email?: string; telefono?: string; indirizzo?: string; sdi?: string };
   colore?: string;
+  /** Il secondo colore (filetti, numeri, totali). La veste del modello, se lo sceglie, vince. Vuoto = come `colore`. */
+  coloreSecondario?: string | null;
   /** La veste del modello del computo dell'azienda (Impostazioni → Modelli preventivi): copertina, logo, premessa, firme, piè di pagina. */
   veste?: import("./modelloComputo").VesteComputo;
   /** Il cronoprogramma dei lavori: se ha fasi, esce in una pagina sua dopo il riepilogo. */

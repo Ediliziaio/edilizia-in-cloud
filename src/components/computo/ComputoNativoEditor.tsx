@@ -114,10 +114,12 @@ function costoDaListino(p: PickedVoce): string {
 
 const ModelliComputo = lazy(() => import("./ModelliComputo"));
 
-export default function ComputoNativoEditor({ storageKey, companyId, azienda, dettagliAzienda, datiAzienda, datiIniziali, colore: coloreMarchio, onBack, onComputoDaPlanimetria, fase, initialFase = 0, onFaseChange, consentiListini = false, consentiRiuso = false, ai, cloud, modello, logoUrl, vediMargini = false, firmaOnline, puoRiscrivereCondizioni = true, analisiCosti, puoAggiornarePianta = false, azioniCollegate }: {
+export default function ComputoNativoEditor({ storageKey, companyId, azienda, dettagliAzienda, datiAzienda, datiIniziali, colore: coloreMarchio, coloreSecondario: coloreSecondarioMarchio, onBack, onComputoDaPlanimetria, fase, initialFase = 0, onFaseChange, consentiListini = false, consentiRiuso = false, ai, cloud, modello, logoUrl, vediMargini = false, firmaOnline, puoRiscrivereCondizioni = true, analisiCosti, puoAggiornarePianta = false, azioniCollegate }: {
   /** Collegamenti del preventivo (planimetrie, scheda): stanno fra i comandi, non sopra l'editor. */
   azioniCollegate?: React.ReactNode;
-  storageKey: string; companyId?: string; azienda?: string; dettagliAzienda?: string; colore?: string; onBack?: () => void;
+  storageKey: string; companyId?: string; azienda?: string; dettagliAzienda?: string; colore?: string;
+  /** Il secondo colore dell'azienda: vale se il modello non ne sceglie uno. */
+  coloreSecondario?: string; onBack?: () => void;
   datiAzienda?: import("@/lib/computo/esportaComputo").IntestazioneComputo["datiAzienda"];
   /** Il modello del computo dell'azienda: veste del PDF e condizioni con cui parte un computo nuovo. */
   modello?: ModelloComputo; logoUrl?: string | null;
@@ -202,7 +204,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     void leggiAllegatoLocale(storageKey, idFoto).catch((): null => null).then(b => fotoPerCopertina(b, 595.28 / (841.89 * 0.44))).then(f => { if (attivo) setFotoCopertina(f); });
     return () => { attivo = false; };
   }, [idFoto, storageKey]);
-  const veste = useMemo(() => modello ? { ...vesteDalModello(modello), logo: modello.mostraLogo === false || !logoUrl ? null : logo } : undefined, [modello, logo, logoUrl]);
+  const veste = useMemo(() => modello ? { ...vesteDalModello(modello), coloreSecondario: modello.coloreSecondario || coloreSecondarioMarchio || "", logo: modello.mostraLogo === false || !logoUrl ? null : logo } : undefined, [modello, logo, logoUrl, coloreSecondarioMarchio]);
   const cloudChange = cloud?.onChange;
   useEffect(() => { cloudChange?.(bozza); }, [bozza, cloudChange]);
   const [storico, setStorico] = useState<BozzaComputo[]>([]);
