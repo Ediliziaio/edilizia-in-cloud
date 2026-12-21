@@ -6,10 +6,10 @@ revoke all on public.task_refresh_signal from public,anon,authenticated;
 grant select on public.task_refresh_signal to authenticated;
 create policy task_signal_company on public.task_refresh_signal for select to authenticated
  using (company_id=(select public.get_effective_company_id()) and (select public.utente_bloccato()) is false
- and (select public.utente_e_cliente_esterno()) is false and exists (
+ and (select public.utente_e_cliente_esterno()) is false and (public.e_amministratore_di(company_id) or exists (
  select from public.profiles p join public.user_roles u on u.user_id=p.id
  where p.company_id=task_refresh_signal.company_id and p.id=(select auth.uid()) and p.deleted_at is null
- and not coalesce(p.is_blocked,false) and u.role::text in ('company_staff','company_admin')));
+ and not coalesce(p.is_blocked,false) and u.role::text='company_staff')));
 create function public.task_refresh_notify() returns trigger language plpgsql security definer set search_path='' as $$
 declare cid uuid;
 begin
