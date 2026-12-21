@@ -23,6 +23,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface YearlyStats {
   total: number;
+  personaleStimato?: number;
   totalPaid: number;
   totalUnpaid: number;
   totalOverdue: number;
@@ -152,27 +153,27 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
             <NavyStatCard
               label={t("Totale {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
               value={formatCurrency(yearlyStats.total)}
-              sub={`${yearlyStats.count} costi · senza IVA`}
+              sub={yearlyStats.personaleStimato ? t("Di cui personale stimato") + " " + formatCurrency(yearlyStats.personaleStimato) : `${yearlyStats.count} costi · senza IVA`}
               icon={WalletCards}
               tone="text-orange-100"
             />
             <NavyStatCard
-              label={t("Pagato")}
+              label={t("Imponibile saldato")}
               value={formatCurrency(yearlyStats.totalPaid)}
-              sub={`${yearlyStats.pctPaid}% del totale · ${yearlyStats.paidCount} pagati`}
+              sub={`${yearlyStats.pctPaid}% escluse stime del personale · ${yearlyStats.paidCount} pagati`}
               icon={CheckCircle2}
               tone="text-emerald-200"
               onClick={() => handleCardClick("sostenuti")}
               active={activeStatusTab === "sostenuti"}
             />
             <NavyStatCard
-              label={t("Da pagare")}
+              label={t("Imponibile aperto")}
               value={formatCurrency(yearlyStats.totalUnpaid)}
-              sub={`${100 - yearlyStats.pctPaid}% rimanente`}
+              sub={t("Prima dei pagamenti parziali")}
               icon={Clock}
             />
             <NavyStatCard
-              label={t("Scaduti")}
+              label={t("Imponibile scaduto")}
               value={formatCurrency(yearlyStats.totalOverdue)}
               sub={`${yearlyStats.overdueCount} da saldare`}
               icon={AlertTriangle}
@@ -217,10 +218,10 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
         <div className="p-4 rounded-lg bg-violet-50 dark:bg-violet-900/10 border border-violet-200 dark:border-violet-800">
           <div className="flex items-center gap-2 mb-1">
             <Calculator className="h-4 w-4 text-violet-600" />
-            <span className="text-xs font-medium">{t("IVA detraibile {selectedYear}", { selectedYear: String(selectedYear ?? "") })}</span>
+            <span className="text-xs font-medium">{t("IVA stimata sulle spese {selectedYear}", { selectedYear: String(selectedYear ?? "") })}</span>
           </div>
           <p className="text-xl font-bold text-violet-600 tabular-nums">{formatCurrency(yearlyStats.vatYear)}</p>
-          <p className="text-[10px] text-muted-foreground">{t("di cui da pagare: {vatYearUnpaid}", { vatYearUnpaid: formatCurrency(yearlyStats.vatYearUnpaid) })}</p>
+          <p className="text-[10px] text-muted-foreground">{t("su spese aperte {vatYearUnpaid}", { vatYearUnpaid: formatCurrency(yearlyStats.vatYearUnpaid) })}</p>
         </div>
 
         {/* Al posto del vecchio "Scostamento" (previsti futuri − pagato storico:

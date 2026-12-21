@@ -8,6 +8,7 @@ const stato = vi.hoisted(() => ({
   tabelle: {} as Record<string, Record<string, unknown>[]>,
   chiamate: [] as { tabella: string; metodo: string; args: unknown[] }[],
   companyId: "azienda",
+  struttura: null as unknown,
   timeoutConteggio: false,
   structureError: null as unknown,
   impostazioni: null as unknown,
@@ -34,7 +35,7 @@ vi.mock("@/lib/orders/archivedOrderScope", () => ({
   excludeArchivedOrders: <T,>(q: T) => q,
 }));
 vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({
-  useCompanyStructure: () => ({ data: null as unknown, error: stato.structureError, refetch: stato.refetchStruttura }),
+  useCompanyStructure: () => ({ data: stato.struttura, error: stato.structureError, refetch: stato.refetchStruttura }),
 }));
 vi.mock("@/hooks/controlloGestione/useMarginalitaCommesse", () => ({
   useMarginalitaCommesse: () => ({ data: { righe: stato.cdg }, refetch: stato.refetchCdg }),
@@ -92,6 +93,7 @@ const codici = () => within(tabella()).getAllByRole("row").slice(1).map((r) => w
 beforeEach(() => {
   stato.companyId = "azienda";
   stato.timeoutConteggio = false;
+  stato.struttura = null;
   stato.structureError = null;
   stato.chiamate = [];
   stato.errore = null;
@@ -510,4 +512,20 @@ it("un errore sui collegamenti lascia visibili le stime e permette di riprovare"
   const d = await screen.findByRole("dialog");
   expect(await within(d).findByRole("button", {name:"Riprova costi"})).toBeTruthy();
   expect(within(d).getByText(/Costi collegati non disponibili/)).toBeTruthy();
+});
+
+it("il riepilogo non somma la stima percentuale allo storico già assorbito",async()=>{
+  stato.tabelle.v_ordine_marginalita=[
+    riga("A",{preventivo_totale:30000,preventivo_contratto:30000,consuntivo:25000,costo_acquisti:25000,margine:5000,margine_perc:16.67,work_start_date:"2026-04-01"}),
+    riga("B",{preventivo_totale:20000,preventivo_contratto:20000,consuntivo:10000,costo_acquisti:10000,margine:10000,margine_perc:50})
+  ];
+  stato.struttura={today:"2026-04-30",monthlyStructure:9000,monthlyPerActiveOrder:4500,
+    activeOrders:2,daAttribuire:{totale:0,righe:0},giaContati:{totale:0,righe:0},
+    storico:{perOrdine:new Map([["A",{totale:9000,mesi:1,righe:[]}]]),esclusi:1}};
+  stato.impostazioni={overhead_percentuale:10,margine_target_default:10};
+  apri();
+  expect(await screen.findByText(/Storico 1 · Stime escluse 1/)).toHaveTextContent("8.000,00");
+  fireEvent.change(screen.getByPlaceholderText("Cerca ordine, cliente..."), {target:{value:"lavori A"}});
+  await waitFor(()=>expect(within(tabella()).getAllByRole("row")).toHaveLength(2));
+  expect(tabella().textContent).toContain("9.000,00");
 });

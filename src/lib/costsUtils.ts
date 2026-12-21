@@ -286,6 +286,11 @@ export function buildDynamicCategories(
   return Array.from(cats).sort();
 }
 
+/** Proiezioni da contratto, prive di un pagamento verificato. */
+export function stimaPersonale(c: {id?: string | null}) {
+  return c.id?.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY) === true;
+}
+
 /** 12-month cost distribution (6 past + 6 future) */
 export function buildMonthlyDistribution(costs: any[], allOrderDerivedCosts: UnifiedCost[]) {
   const now = new Date();
@@ -308,6 +313,7 @@ export function buildMonthlyDistribution(costs: any[], allOrderDerivedCosts: Uni
   const lastMonth = months[months.length - 1].me.getTime();
 
   for (const c of allRaw) {
+    if (c.annullato_il) continue;
     if (c.due_date) {
       const d = new Date(c.due_date);
       const dt = d.getTime();
@@ -321,7 +327,7 @@ export function buildMonthlyDistribution(costs: any[], allOrderDerivedCosts: Uni
         }
       }
     }
-    if (c.is_paid && c.paid_date) {
+    if (!stimaPersonale(c) && c.is_paid && c.paid_date) {
       const pd = new Date(c.paid_date);
       const pdt = pd.getTime();
       if (pdt >= firstMonth && pdt <= lastMonth) {
@@ -409,8 +415,8 @@ export function exportCostsToCSV(filteredCosts: any[], filteredOrderItemCosts: a
       c.supplier?.name || c.supplierName || "",
       RECURRENCE_LABELS[c.recurrence] || c.recurrence,
       c.due_date ? format(new Date(c.due_date), "dd/MM/yyyy") : "",
-      c.is_paid ? "Pagato" : c.due_date && new Date(c.due_date) < new Date() ? "Scaduto" : "Da pagare",
-      c.isFromOrder ? "Da Ordine" : "Manuale",
+      stimaPersonale(c) ? "Stima personale" : c.is_paid ? "Pagato" : c.due_date && new Date(c.due_date) < new Date() ? "Scaduto" : "Da pagare",
+      stimaPersonale(c) ? "Personale" : c.isFromOrder ? "Da Ordine" : "Manuale",
     ]);
   });
   const csv = rows.map((r) => r.map((v) => escapeCsvCell(v, ";")).join(";")).join("\n");
