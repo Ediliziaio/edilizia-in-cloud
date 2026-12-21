@@ -293,7 +293,7 @@ export default function TaskDiscussion({
   return (
     <section className="task-collaboration min-w-0 space-y-3 rounded-2xl border bg-background p-3 text-sm shadow-sm">
       {summary?.target && !teamProps.loading && !teamProps.failed && createPortal(
-        <TaskJobSummary jobs={jobs} total={children.length} person={person} base={summary.base}
+        <TaskJobSummary company={company} readOnly={readOnly || locked} jobs={jobs} total={children.length} person={person} base={summary.base}
           add={canDelegate && !composing ? () => { summary.reveal(); open("delegate"); } : undefined} />,
         summary.target,
       )}
@@ -692,6 +692,8 @@ export default function TaskDiscussion({
         </div>
         {active === "jobs" && (
           <TaskJobs
+            company={company}
+            readOnly={readOnly || locked}
             {...teamProps}
             key={id + ":" + owner + ":" + children.length}
             total={children.length}

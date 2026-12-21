@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { SubtaskList } from "./SubtaskList";
 import { actions, mail, type MailRow } from "@/lib/attivita/collaboration";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { officeStatus } from "@/lib/orders/officeWorkspace";
 
 type Props = {
   company: string;
@@ -40,7 +39,8 @@ export function TaskBranch({
         0,
         batch.map((x) => x.id),
       );
-      return { rows: visible, more: links.length > (page + 1) * 20 };
+      const locks = new Set(batch.filter(link => link.blocking).map(link => link.id));
+      return { rows: visible.map(task => ({ task, blocking: locks.has(task.id) })), more: links.length > (page + 1) * 20 };
     },
   });
   if (!row?.children || path.includes(row.id)) return <>{children}</>;
@@ -73,32 +73,15 @@ export function TaskBranch({
           ) : (
             <>
               {!q.data.rows.length && <p>{t("Incarico non disponibile")}</p>}
-              {q.data.rows.map((c) => (
-                <TaskBranch
-                  key={c.id}
-                  row={c}
-                  company={company}
-                  scope={scope}
-                  path={next}
-                >
-                  <Link
-                    to={"/azienda/attivita?tab=posta&scheda=" + c.id}
-                    className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 hover:bg-muted"
-                  >
-                    <span className="min-w-0 break-words font-medium">
-                      {c.title}
-                    </span>
-                    <small>
-                      {t(officeStatus(c.status))} ·{" "}
-                      {c.due_date
-                        ?.slice(0, 10)
-                        .split("-")
-                        .reverse()
-                        .join("/") ?? t("Senza data")}
-                    </small>
-                  </Link>
-                </TaskBranch>
-              ))}
+              <SubtaskList
+                company={company}
+                rows={q.data.rows}
+                wrap={(child, content) => (
+                  <TaskBranch row={child} company={company} scope={scope} path={next}>
+                    {content}
+                  </TaskBranch>
+                )}
+              />
             </>
           )}
           {page > 0 && (
