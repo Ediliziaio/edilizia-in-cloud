@@ -50,8 +50,8 @@ describe("passo che fallisce: continua solo se il flusso lo chiede", () => {
     expect(ciclo).toContain('status: "canceled"');
   });
 
-  it("i tentativi si fanno comunque prima di andare avanti (nessuno scarto al primo errore)", () => {
-    const retry = ciclo.indexOf("if (attempts < item.max_attempts)");
+  it("gli errori temporanei usano tutti i tentativi prima di andare avanti", () => {
+    const retry = ciclo.indexOf("if (result.permanentFailure !== true && attempts < item.max_attempts)");
     const prosegui = ciclo.indexOf("else if (continuaComunque)");
     expect(retry).toBeGreaterThan(0);
     expect(prosegui).toBeGreaterThan(retry);

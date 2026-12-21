@@ -137,6 +137,17 @@ function sender(overrides: Record<string,any> = {}) {
 }
 const emailConfig = {email_subject:"Ciao {{contatto.first_name}}",email_body:"<p>Ciao {{contatto.first_name}}</p>", stream:"transactional"};
 describe("email delivery preparation, only simulated providers",()=>{
+  it("holds ambiguous outcomes without replaying delivery", async()=>{
+    for(const overrides of [
+      {sendViaProviderWithFailover:async()=>{throw new Error("timeout")}},
+      {sendViaProviderWithFailover:async()=>({ok:false,status:503})},
+      {logEmailDelivery:async()=>{throw new Error("log unavailable")}},
+    ]){
+      const s=sender(overrides);
+      expect((await s.fn(db(),emailConfig,contactId,company,{})).manualReviewRequired).toBe(true);
+      expect(s.sent.length).toBeLessThanOrEqual(1);
+    }
+  });
   it("connected mailbox replaces spaced unsubscribe token and retains sender name",async()=>{
     const delivered:any[]=[];
     const s=sender({mittenteDelPasso:()=>({nome:"Team"}),inviaDaCasellaAzienda:async(_db:any,p:any)=>{delivered.push(p);return {success:true};}});
@@ -146,7 +157,7 @@ describe("email delivery preparation, only simulated providers",()=>{
   it("renders subject and HTML correctly, applies company branding and forwards CC",async()=>{
     const s=sender();const mock=db(q=>q.table==="marketing_contacts" && has(q,"in")?{data:[]}:undefined);
     expect((await s.fn(mock,{...emailConfig,cc:"CC@example.invalid, cc@example.invalid"},contactId,company,{})).success).toBe(true);
-    expect(s.sent).toHaveLength(1);expect(s.sent[0][2]).toMatchObject({cc:["cc@example.invalid"],subject:`Ciao ${contact.first_name}`});
+    expect(s.sent).toHaveLength(1);expect(s.sent[0][3].idempotencyKey).toBe(`automation-${company}-${relatedId}`);expect(s.sent[0][2]).toMatchObject({cc:["cc@example.invalid"],subject:`Ciao ${contact.first_name}`});
     expect(s.sent[0][2].html).toContain("Marco &lt;&amp;&gt;");expect(s.branded).toEqual([company]);
   });
   it.each([
