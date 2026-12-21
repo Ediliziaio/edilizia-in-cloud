@@ -1,3 +1,4 @@
+import { useTaskDraft } from "@/lib/attivita/useTaskDraft";
 import {TaskCommands} from "@/components/attivita/TaskCommands";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import {TaskExtras} from "@/components/attivita/TaskExtras";
@@ -389,7 +390,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const [dialogExpanded,setExpanded]=useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<any>(null);
-  const [quickAddTitle, setQuickAddTitle] = useState("");
+
   const quickAddRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   // Mobile: la riga «Aggiungi attività…» non sta fissa sopra la lista, la apre
@@ -429,8 +430,10 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const [formOrder, setFormOrder] = useState("");
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
   const taskSaveRef = useRef(false);
-  const quickAttempt = useRef<{key:string; id:string} | null>(null);
+
   const [areaView, setAreaView] = useState(initial?.areaView ?? "all");
+  const draft = useTaskDraft(JSON.stringify([scope,areaView,calendarDate,solaLettura]));
+  const {text:quickAddTitle, edit:setQuickAddTitle} = draft;
   const [ordering, setOrdering] = useState(initial?.ordering ?? "priority");
   const [lastFocus, setLastFocus] = useState(focusRequest);
   if (lastFocus !== focusRequest) {
@@ -751,7 +754,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   };
 
   const pendingDelete = usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
-  const [literal,setLiteral]=useState(false);
+  const {literal,setLiteral}=draft;
   const intent=quickIntent(quickAddTitle,format(today,"yyyy-MM-dd"),literal);
   const quickDate=intent.due || calendarDate;
   const handleQuickAdd = () => {
@@ -761,14 +764,13 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
       return;
     }
     const key = JSON.stringify([companyId, user?.id, selectedOffice?.id, intent.title,intent.priority,quickDate]);
-    if (quickAttempt.current?.key !== key) quickAttempt.current = {key, id:crypto.randomUUID()};
+    const requestId = draft.request(key);
     taskSaveRef.current = true;
     createTask.mutate({
-      requestId: quickAttempt.current.id, ufficio_id: selectedOffice?.id, title: intent.title,
+      requestId, ufficio_id: selectedOffice?.id, title: intent.title,
       priority: intent.priority, category: "altro", due_date: quickDate || undefined, assigned_to: defaultAssignee,
     }, {onSuccess: () => {
-      quickAttempt.current = null;
-      setQuickAddTitle("");
+      draft.clear(requestId);
       if (isMobile) setAggiuntaAperta(false);
     }});
   };
@@ -1292,13 +1294,13 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
           ) : (
             <div className="space-y-4">
               {/* Quick add (su mobile solo dopo «Nuova») */}
-              {(!isMobile || aggiuntaAperta) && (
+              {(!isMobile || aggiuntaAperta || quickAddTitle) && (
               <div className="flex items-center gap-2">
                 <div className="flex-1 relative">
                   <Input ref={quickAddRef} aria-label={tr("Titolo della nuova attività rapida")} placeholder={solaLettura ? tr("Sei in sola lettura") : tr("Aggiungi attività…")} value={quickAddTitle}
                     disabled={solaLettura || mutationBusy}
                     onBlur={() => { if (isMobile && !quickAddTitle.trim()) setAggiuntaAperta(false); }}
-                    onChange={e => {setLiteral(false);setQuickAddTitle(e.target.value);}}
+                    onChange={e => {setQuickAddTitle(e.target.value);}}
                     onKeyDown={e => { if (e.key === "Enter" && !createTask.isPending) handleQuickAdd(); if (e.key === "Escape") { setQuickAddTitle(""); quickAddRef.current?.blur(); } }}
                     className="h-9 text-base sm:h-8 md:text-xs pr-8" />
                   {quickAddTitle && <button aria-label={tr("Cancella il titolo della nuova attività")} onClick={() => setQuickAddTitle("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>}

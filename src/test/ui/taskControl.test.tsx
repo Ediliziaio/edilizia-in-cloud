@@ -65,5 +65,13 @@ it("prepara un sollecito solo su conferma e non legge HR e ordini senza permessi
     target: { value: "office" },
   });
   expect(screen.getByText("Non assegnato")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Previsione carichi"),{target:{value:"90"}});
+  expect(screen.getByText("Carico 61–90 gg")).toBeVisible();
+  const onBrief=vi.fn();
+  window.addEventListener("silvio:open-chat",onBrief);
+  fireEvent.change(screen.getByLabelText("Tipo di briefing"),{target:{value:"risk"}});
+  fireEvent.click(screen.getByText("Prepara briefing con Silvio"));
+  window.removeEventListener("silvio:open-chat",onBrief);
+  expect(onBrief.mock.calls[0][0].detail.draft).toContain("piano di recupero");
   expect(query).not.toHaveBeenCalled();
 });

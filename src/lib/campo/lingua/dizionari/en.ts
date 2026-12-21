@@ -75885,5 +75885,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "Balance to verify",
   "Contabilizza e apri pagamenti": "Post and open payments",
   "Contabilizza e apri il pannello": "Post and open the panel",
+  "In questa pagina": "On this page",
+  "Nessuna corrispondenza in questa pagina": "No matches on this page",
+  "Avanzamento per fase": "Progress by stage",
+  "In attesa oltre il termine": "On hold past deadline",
+  "Ultima scadenza": "Latest due date",
+  "Oltre il termine": "Overdue",
+  "In carico a me": "Assigned to me",
+  "Quali modifiche servono?": "What needs changing?",
+  "Invia di nuovo in verifica": "Resubmit for review",
 };
 export default dizionario;

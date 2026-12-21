@@ -75885,5 +75885,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "Saldo prüfen",
   "Contabilizza e apri pagamenti": "Buchen und Zahlungen öffnen",
   "Contabilizza e apri il pannello": "Buchen und Übersicht öffnen",
+  "In questa pagina": "Auf dieser Seite",
+  "Nessuna corrispondenza in questa pagina": "Keine Treffer auf dieser Seite",
+  "Avanzamento per fase": "Fortschritt je Phase",
+  "In attesa oltre il termine": "Überfällig und wartend",
+  "Ultima scadenza": "Letzte Frist",
+  "Oltre il termine": "Überfällig",
+  "In carico a me": "Mir zugewiesen",
+  "Quali modifiche servono?": "Was muss geändert werden?",
+  "Invia di nuovo in verifica": "Erneut zur Prüfung senden",
 };
 export default dizionario;

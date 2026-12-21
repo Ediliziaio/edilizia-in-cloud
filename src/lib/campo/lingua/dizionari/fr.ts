@@ -75885,5 +75885,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "Solde à vérifier",
   "Contabilizza e apri pagamenti": "Comptabiliser et ouvrir les paiements",
   "Contabilizza e apri il pannello": "Comptabiliser et ouvrir le panneau",
+  "In questa pagina": "Sur cette page",
+  "Nessuna corrispondenza in questa pagina": "Aucun résultat sur cette page",
+  "Avanzamento per fase": "Avancement par phase",
+  "In attesa oltre il termine": "En attente après échéance",
+  "Ultima scadenza": "Dernière échéance",
+  "Oltre il termine": "En retard",
+  "In carico a me": "À ma charge",
+  "Quali modifiche servono?": "Que faut-il modifier ?",
+  "Invia di nuovo in verifica": "Renvoyer pour validation",
 };
 export default dizionario;

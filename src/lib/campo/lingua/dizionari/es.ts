@@ -75885,5 +75885,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "Saldo por verificar",
   "Contabilizza e apri pagamenti": "Contabilizar y abrir pagos",
   "Contabilizza e apri il pannello": "Contabilizar y abrir el panel",
+  "In questa pagina": "En esta página",
+  "Nessuna corrispondenza in questa pagina": "Sin resultados en esta página",
+  "Avanzamento per fase": "Avance por fase",
+  "In attesa oltre il termine": "En espera fuera de plazo",
+  "Ultima scadenza": "Último vencimiento",
+  "Oltre il termine": "Fuera de plazo",
+  "In carico a me": "A mi cargo",
+  "Quali modifiche servono?": "¿Qué cambios hacen falta?",
+  "Invia di nuovo in verifica": "Volver a enviar a revisión",
 };
 export default dizionario;

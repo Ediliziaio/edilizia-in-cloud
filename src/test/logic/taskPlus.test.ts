@@ -149,3 +149,17 @@ it("prevede il carico per trenta giorni senza contare due volte le scadenze di c
  const rows=["2026-12-27","2026-12-28","2027-01-04","2027-01-19","2027-01-20"].map((due_date,i)=>({id:String(i),due_date,status:"da_fare",estimated_hours:2,actual_hours:1})) as DashboardTask[];
  expect(indicators(rows,DEFAULT_TASK_STATUS_DEFINITIONS,"2026-12-21",7,()=>"u",30)[0][1].load).toEqual([1,1,2]);
 });
+
+it("separa i carichi a 30, 60 e 90 giorni e segnala stime mancanti",()=>{
+ const rows=["2027-01-30","2027-01-31","2027-03-01","2027-03-02","2027-03-31","2027-04-01",null].map((due_date,i)=>({id:String(i),due_date,status:"da_fare",estimated_hours:1})) as DashboardTask[];
+ const stats=indicators(rows,DEFAULT_TASK_STATUS_DEFINITIONS,"2027-01-01",7,()=>"u",90)[0][1];
+ expect(stats.load).toEqual([0,0,1,2,2]);
+ expect(stats.incomplete).toBe(1);
+});
+
+it("evita di unire titoli uguali di commesse o scadenze diverse",async()=>{
+ const {possibleDuplicates}=await import("@/lib/attivita/taskControl");
+ const a={title:"Posa  porta",order_id:"A",due_date:"2027-01-01"} as DashboardTask;
+ const b={...a,title:" posa porta "};
+ expect(possibleDuplicates([a,b,{...b,order_id:"B"},{...a,due_date:null}])).toEqual([[a,b]]);
+});

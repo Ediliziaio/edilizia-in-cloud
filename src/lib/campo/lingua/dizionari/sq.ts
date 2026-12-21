@@ -76162,5 +76162,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "Saldo për verifikim",
   "Contabilizza e apri pagamenti": "Kontabilizo dhe hap pagesat",
   "Contabilizza e apri il pannello": "Kontabilizo dhe hap panelin",
+  "In questa pagina": "Në këtë faqe",
+  "Nessuna corrispondenza in questa pagina": "Asnjë rezultat në këtë faqe",
+  "Avanzamento per fase": "Ecuria sipas fazës",
+  "In attesa oltre il termine": "Në pritje pas afatit",
+  "Ultima scadenza": "Afati i fundit",
+  "Oltre il termine": "Me vonesë",
+  "In carico a me": "Në ngarkimin tim",
+  "Quali modifiche servono?": "Çfarë ndryshimesh duhen?",
+  "Invia di nuovo in verifica": "Ridërgo për verifikim",
 };
 export default dizionario;

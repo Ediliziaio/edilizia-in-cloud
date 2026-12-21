@@ -29,12 +29,17 @@ export type Attendance = {
   ore_lavorate: number | null;
   ore_previste: number | null;
 };
+export type Horizon = 14 | 30 | 60 | 90;
+export const windows = (days:Horizon) => [7,14,30,60,90].filter(end=>end<=days);
+function bucket(days:Horizon, index:number){
+  return windows(days).findIndex(end=>index<end);
+}
 export function capacity(
   p: Profile,
   from: string,
   leaves: Leave[],
   days: Attendance[],
-  horizon: 14 | 30 = 14,
+  horizon: Horizon = 14,
 ) {
   const until = shiftWorkDay(from, horizon - 1),
     startYear = +from.slice(0, 4);
@@ -55,7 +60,7 @@ export function capacity(
     return { absent, weeks: null };
   }
   if (!p.ore_giornaliere) return { absent, weeks: null };
-  const weeks = horizon === 30 ? [0, 0, 0] : [0, 0];
+  const weeks = windows(horizon).map(()=>0);
   for (let i = 0; i < horizon; i++) {
     const date = shiftWorkDay(from, i),
       record = days.find((d) => d.profilo_id === p.id && d.data === date);
@@ -69,7 +74,7 @@ export function capacity(
         return { absent, weeks: null };
       left -= l.ore_richieste || planned;
     }
-    weeks[Math.min(2, Math.floor(i / 7))] += Math.max(0, left);
+    weeks[bucket(horizon,i)] += Math.max(0, left);
   }
   return { absent, weeks };
 }
@@ -80,7 +85,7 @@ export function indicators(
   today: string,
   period: number,
   group: (r: DashboardTask) => string,
-  horizon: 14 | 30 = 14,
+  horizon: Horizon = 14,
 ) {
   const since = shiftWorkDay(today, 1 - period);
   const groups = new Map<
@@ -94,11 +99,10 @@ export function indicators(
       actual: number;
       unknown: number;
       load: number[];
+      incomplete: number;
     }
   >();
-  const next = shiftWorkDay(today, 7),
-    fortnight = shiftWorkDay(today, 14),
-    end = shiftWorkDay(today, horizon);
+  const limits=windows(horizon).map(end=>shiftWorkDay(today,end));
   for (const r of rows) {
     const key = group(r);
     const g = groups.get(key) ?? {
@@ -109,7 +113,8 @@ export function indicators(
       estimate: 0,
       actual: 0,
       unknown: 0,
-      load: horizon === 30 ? [0, 0, 0] : [0, 0],
+      incomplete: 0,
+      load: windows(horizon).map(()=>0),
     };
     groups.set(key, g);
     const due = r.due_date?.slice(0, 10),
@@ -127,10 +132,12 @@ export function indicators(
       g.actual += r.actual_hours ?? 0;
       if (r.actual_hours == null || r.estimated_hours == null) g.unknown++;
     }
+    if(!done && (!due || (due<limits[limits.length-1] && r.estimated_hours==null))) g.incomplete++;
     if (!done && due) {
       if (due < today) g.late.push(r);
-      if (due < end)
-        g.load[due < next ? 0 : due < fortnight ? 1 : 2] += Math.max(
+      const index=limits.findIndex(limit=>due<limit);
+      if (index>=0)
+        g.load[index] += Math.max(
           0,
           (r.estimated_hours ?? 0) - (r.actual_hours ?? 0),
         );
@@ -195,4 +202,18 @@ export function proposals(
           (r) => r.title === p.title && (r.order_id || "") === p.order,
         ),
     );
+}
+
+// Solo corrispondenze nello stesso contesto visibile. Nessuna unione automatica.
+export function possibleDuplicates(active:DashboardTask[]) {
+  const groups=new Map<string,DashboardTask[]>();
+  for(const row of active){
+    const title=row.title.trim().normalize("NFC").toLocaleLowerCase("it").replace(/\s+/g," ");
+    if(!title) continue;
+    const key=JSON.stringify([row.order_id,row.ufficio_id,title,row.due_date?.slice(0,10),row.assigned_to]);
+    const group=groups.get(key)??[];
+    group.push(row);
+    groups.set(key,group);
+  }
+  return [...groups.values()].filter(group=>group.length>1);
 }

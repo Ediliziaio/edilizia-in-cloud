@@ -75885,5 +75885,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "رصيد للمراجعة",
   "Contabilizza e apri pagamenti": "سجّل محاسبيًا وافتح المدفوعات",
   "Contabilizza e apri il pannello": "سجّل محاسبيًا وافتح اللوحة",
+  "In questa pagina": "في هذه الصفحة",
+  "Nessuna corrispondenza in questa pagina": "لا توجد نتائج في هذه الصفحة",
+  "Avanzamento per fase": "التقدم حسب المرحلة",
+  "In attesa oltre il termine": "قيد الانتظار بعد الموعد",
+  "Ultima scadenza": "آخر موعد",
+  "Oltre il termine": "متأخر",
+  "In carico a me": "مسندة إليّ",
+  "Quali modifiche servono?": "ما التعديلات المطلوبة؟",
+  "Invia di nuovo in verifica": "إعادة الإرسال للمراجعة",
 };
 export default dizionario;

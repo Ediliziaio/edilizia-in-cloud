@@ -154,7 +154,7 @@ export default function TaskDiscussion({
     onSuccess: (_, cmd) => {
       attempt.current = { payload: "", key: "" };
       if (
-        ["delegate", "review", "request", "watch", "invite", "answer"].includes(
+        ["delegate", "review", "request", "watch", "invite", "answer", "reject"].includes(
           cmd.kind,
         )
       )
@@ -228,7 +228,7 @@ export default function TaskDiscussion({
         .map((s) => ({ value: s.id, label: person(s.id) }))
     : [];
   const validRecipient = (!previous||(approved&&previous===lastReview?.id)) && (
-    form?.kind === "answer" ||
+    form?.kind === "answer" || form?.kind === "reject" ||
     (!!form &&
       recipients.some((o) => o.value === form.recipient) &&
       (!membership || members.get(form.recipient) !== form.kind)));
@@ -371,6 +371,7 @@ export default function TaskDiscussion({
               · {person(a.recipient)}
             </b>
             <p className="break-words">{a.subject}</p>
+            {answers.get(a.id)==="reject" && <p className="break-words text-sm text-amber-800 dark:text-amber-200">{rows.find(r=>r.kind==="reject" && r.reference_id===a.id)?.subject}</p>}
             {ready &&
               a.recipient === me &&
               !answers.has(a.id) &&
@@ -393,13 +394,7 @@ export default function TaskDiscussion({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      send({
-                        kind: "reject",
-                        recipient: a.actor,
-                        reference_id: a.id,
-                      })
-                    }
+                    onClick={() => open("reject", "", a.id, a.actor)}
                   >
                     {tr("Chiedi modifiche")}
                   </Button>
@@ -413,6 +408,11 @@ export default function TaskDiscussion({
                   {tr("Rispondi alla richiesta")}
                 </button>
               ))}
+            {ready && admin && a.actor===me && a.kind==="review" && answers.get(a.id)==="reject" && !completed && (
+              <Button type="button" variant="outline" size="sm" onClick={()=>send({
+                kind:"review",subject:a.subject,recipient:a.recipient,replaceRejected:a.id,
+              })}>{tr("Invia di nuovo in verifica")}</Button>
+            )}
             {ready && admin && (
               <button
                 type="button"
@@ -514,7 +514,7 @@ export default function TaskDiscussion({
               </p>
             </div>
           )}
-          {form.kind !== "answer" && (
+          {form.kind !== "answer" && form.kind !== "reject" && (
             <div className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
                 {tr("Destinatario")}
@@ -528,9 +528,9 @@ export default function TaskDiscussion({
               />
             </div>
           )}
-          {["delegate", "review", "request", "answer"].includes(form.kind) && (
+          {["delegate", "review", "request", "answer", "reject"].includes(form.kind) && (
             <label className="block space-y-1">
-              {form.kind === "answer"
+              {form.kind === "reject" ? tr("Quali modifiche servono?") : form.kind === "answer"
                 ? tr("Risposta")
                 : tr("Risultato richiesto")}
               <textarea

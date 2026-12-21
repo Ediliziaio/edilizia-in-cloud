@@ -1,3 +1,4 @@
+import { phaseProgress } from "@/lib/attivita/phaseProgress";
 import { TaskCommands } from "@/components/attivita/TaskCommands";
 import { useTaskRefresh } from "@/hooks/useTaskRefresh";
 import { AudioNote } from "@/components/attivita/AudioNote";
@@ -266,6 +267,8 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
   const done = (status: string) => isTaskDoneStatus(status, statuses);
   const waitingState = (status: string) =>
     isTaskBlockedStatus(status, statuses);
+  const progress=phaseProgress<Task>(rows,today,gruppoAttivita,done,waitingState);
+  const blockedLate=Array.from(progress.phases.values()).reduce((sum,g)=>sum+g.blockedLate,0);
   const counts = officeCounts(rows, today, statuses);
   const who = (f: Task) =>
     f.ufficio_id
@@ -561,6 +564,39 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
       {/* I quattro numeri servono a filtrare: su una commessa senza attività
           erano quattro riquadri grandi con quattro zeri, e la prima cosa da
           fare — aggiungerne una — finiva sotto la piega. */}
+      {tasks.isSuccess && rows.length>0 && (
+        <details className="rounded-xl border bg-background px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-medium">
+            {t("Avanzamento per fase")} · {t("Tutte le attività")}
+            {blockedLate>0 && <span className="ml-2 text-destructive">{t("In attesa oltre il termine")} · {blockedLate}</span>}
+          </summary>
+          <div className="mt-2 divide-y">
+            {[...OFFICE_STAGES,...GRUPPI_AMBITO].map(([key,label])=>{
+              const g=progress.phases.get(key);
+              if(!g) return null;
+              const next=g.next;
+              return <div key={key} className="grid gap-2 py-3 md:grid-cols-2">
+                <div>
+                  <div className="flex items-center justify-between gap-2"><strong>{t(label)}</strong><span>{g.closed}/{g.total}</span></div>
+                  <progress className="h-1.5 w-full accent-primary" aria-label={t(label)} value={g.closed} max={g.total}/>
+                  <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    {g.last && <span>{t("Ultima scadenza")} · {g.last.split("-").reverse().join("/")}</span>}
+                    {g.missing>0 && <span>{t("Senza data")} · {g.missing}</span>}
+                    {g.late>0 && <span className="text-destructive">{t("Oltre il termine")} · {g.late}</span>}
+                  </div>
+                </div>
+                {next ? <button type="button" className="min-w-0 rounded-lg px-2 text-left hover:bg-muted" onClick={()=>setSelected(next.id)}>
+                  <span className="block text-xs text-muted-foreground">{t("Prossima attività")} · {who(next)}</span>
+                  <span className="block truncate text-primary">{next.title}</span>
+                </button> : <span className="self-center text-muted-foreground">{g.closed===g.total?t("Completata"):t("In attesa")}</span>}
+              </div>
+            })}
+          </div>
+          {progress.blockers.map(({row,count})=><button key={row.id} type="button" onClick={()=>setSelected(row.id)} className="block min-h-10 text-left text-primary">
+            {row.title} · {t("Attività in attesa")} {count}
+          </button>)}
+        </details>
+      )}
       {!tasks.isLoading && !tasks.isError && counts.total > 0 && (
         <div
           className="grid grid-cols-2 gap-2 lg:grid-cols-4"

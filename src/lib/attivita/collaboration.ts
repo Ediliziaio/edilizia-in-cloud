@@ -33,7 +33,7 @@ export type Action = {
   blocking?: boolean;
   created_at: string;
 };
-export type Command = Pick<Action, "kind" | "recipient"> &
+export type Command = { replaceRejected?:string } & Pick<Action, "kind" | "recipient"> &
   Partial<
     Pick<
       Action,
@@ -143,9 +143,14 @@ export async function commitAction(
   key: string,
   command: Command,
 ) {
-  const { error } = await client
-    .from("task_actions")
-    .insert({ ...command, id: key, task_id: id, company_id: company });
+  const {replaceRejected,...fields}=command;
+  const entry={...fields,id:key,task_id:id,company_id:company};
+  // Un unico INSERT: il ritiro non può lasciare la scheda senza approvazione.
+  const payload=replaceRejected && fields.kind==="review" ? [
+    {...entry,reference_id:null},
+    {id:crypto.randomUUID(),task_id:id,company_id:company,kind:"cancel",recipient:actor,reference_id:replaceRejected,subject:null},
+  ] : entry;
+  const { error } = await client.from("task_actions").insert(payload);
   if (!error) return;
   if (
     error.code === "23505" &&

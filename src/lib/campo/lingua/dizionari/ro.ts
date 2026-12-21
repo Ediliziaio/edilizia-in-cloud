@@ -76182,5 +76182,14 @@ const dizionario: Dizionario = {
   "Saldo da verificare": "Sold de verificat",
   "Contabilizza e apri pagamenti": "Înregistrează în contabilitate și deschide plățile",
   "Contabilizza e apri il pannello": "Înregistrează în contabilitate și deschide panoul",
+  "In questa pagina": "Pe această pagină",
+  "Nessuna corrispondenza in questa pagina": "Niciun rezultat pe această pagină",
+  "Avanzamento per fase": "Progres pe etapă",
+  "In attesa oltre il termine": "În așteptare după termen",
+  "Ultima scadenza": "Ultimul termen",
+  "Oltre il termine": "Termen depășit",
+  "In carico a me": "În sarcina mea",
+  "Quali modifiche servono?": "Ce modificări sunt necesare?",
+  "Invia di nuovo in verifica": "Retrimite pentru verificare",
 };
 export default dizionario;
