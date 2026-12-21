@@ -162,3 +162,28 @@ it("noleggio senza fornitore: conserva fase, costo e assenza di prezzo", () => {
   expect(r).toMatchObject([{ cent: 170616, fase: "f", soggetto: "Fornitore non indicato" }]);
   expect(r[0].prezzo).toBeUndefined();
 });
+
+it("un ODA extra con due fasi mostra il prodotto una volta e ogni costo nella sua fase", () => {
+  const righe = righeAcquisti(
+    [{ ...oda, prodotti: [{ ...prodotto, order_item_id: null }] }],
+    [],
+    materiali,
+    [
+      { ...c, purchase_order_id: "a", amount: 40 },
+      { ...c, id: "d", purchase_order_id: "a", amount: 60, order_work_phase_id: "g" },
+    ],
+  );
+  expect(righe.map(r => [r.fase, r.cent])).toEqual([[undefined, null], ["f", 4000], ["g", 6000]]);
+  expect(sommaRighe(righe)).toBe(10000);
+});
+
+it("una registrazione parziale non attribuisce l'intero acquisto alla sua fase", () => {
+  const righe = righeAcquisti(
+    [{ ...oda, prodotti: [{ ...prodotto, order_item_id: null }] }],
+    [],
+    materiali,
+    [{ ...c, purchase_order_id: "a", amount: 40 }],
+  );
+  expect(righe[0].fase).toBeFalsy();
+  expect(sommaRighe(righe)).toBe(10000);
+});

@@ -257,7 +257,7 @@ export function ElencoCosti({
         </p>
       )}
       {righe.some((r) => r.cent == null) && (
-        <p>Importo non ripartito per prodotto. Il costo compare una volta sola sul relativo ordine.</p>
+        <p>Le righe senza importo descrivono i prodotti. Il costo è riportato nelle registrazioni dell’ordine.</p>
       )}
       {!!residuo && (
         <p role="alert" className="text-amber-800">

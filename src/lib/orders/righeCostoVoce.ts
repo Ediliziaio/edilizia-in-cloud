@@ -199,16 +199,17 @@ export function righeAcquisti(
     if (!registrato) continue;
     const spese = perOrdine.get(o.id) ?? [];
     const fasi = [...new Set(spese.map((c) => c.order_work_phase_id))];
-    const fase = fasi.length === 1 ? fasi[0] : null;
+    const coperto = spese.reduce((s, c) => s + cent(Number(c.amount)), 0) === registrato;
+    const fase = coperto && fasi.length === 1 ? fasi[0] : null;
     const intero =
       prodotti.length > 0 &&
       prodotti.every((p) => !p.price_pending && p.line_total != null) &&
       prodotti.reduce((s, p) => s + cent(Number(p.line_total)), 0) === registrato;
     const registrazioni = spese.map((c) => Number(c.amount));
-    const dettaglio =
-      registrazioni.length > 1 && registrazioni.reduce((s, n) => s + cent(n), 0) === registrato
-        ? registrazioni
-        : undefined;
+    const dettaglio = registrazioni.length > 1 && coperto ? registrazioni : undefined;
+    // Più fasi sullo stesso ODA extra. Non replicare quantità o prezzi
+    // d'ordine sulle singole registrazioni, che possono essere acconti.
+    const perFase = coperto && fasi.length > 1 && !prodotti.some(p => p.order_item_id);
     for (const p of prodotti) {
       const a = p.order_item_id ? perId.get(p.order_item_id) : null;
       righe.push({
@@ -219,11 +220,19 @@ export function righeAcquisti(
         unita: p.unit_of_measure || a?.unita_misura,
         prezzo: p.price_pending ? null : p.unit_price,
         riferimento: true,
-        registrazioni: prodotti.length === 1 ? dettaglio : undefined,
-        cent: prodotti.length === 1 ? registrato : intero ? cent(Number(p.line_total)) : null,
+        registrazioni: !perFase && prodotti.length === 1 ? dettaglio : undefined,
+        cent: perFase ? null : prodotti.length === 1 ? registrato : intero ? cent(Number(p.line_total)) : null,
       });
     }
-    if (!prodotti.length || (prodotti.length > 1 && !intero))
+    if (perFase) {
+      for (const c of spese)
+        righe.push({
+          ...base(o),
+          voce: c.name || "Quota registrata",
+          fase: c.order_work_phase_id,
+          cent: cent(Number(c.amount)),
+        });
+    } else if (!prodotti.length || (prodotti.length > 1 && !intero))
       righe.push({ ...base(o), voce: "Registrato sull’ordine", fase, cent: registrato });
   }
   const { resiPerArticolo, costo } = valorizzaRighe(materiali.acquisti, materiali.movimenti);

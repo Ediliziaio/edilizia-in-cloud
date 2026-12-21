@@ -383,6 +383,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       righe: materials,
       assegnazioni: allAssignments,
       acquisti: costiMateriali?.acquisti,
+      registrazioniOda: costiMateriali?.registrazioniOda,
       movimenti: costiMateriali?.movimenti,
       posaPerFase,
       vociPreviste,

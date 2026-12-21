@@ -334,6 +334,8 @@ export function economiaFasi(input: {
   righe: ReadonlyArray<RigaContrattoFase>;
   assegnazioni: ReadonlyArray<AssegnazioneFase>;
   acquisti?: ReadonlyArray<RigaAcquisto>;
+  /** Soli costi registrati su ODA privi di articoli di contratto, esclusi gli impegni residui. */
+  registrazioniOda?: ReadonlyArray<{ phase_id: string | null; importo: number }>;
   movimenti?: ReadonlyArray<MovimentoMagazzino>;
   /**
    * Quanto di ogni riga il cantiere ha posato su ogni fase (rapportini
@@ -353,6 +355,8 @@ export function economiaFasi(input: {
   for (const f of input.fasi) somme.set(f.id, vuote(importoFase(f.importo_venduto)));
   const fuori = vuote();
   const di = (faseId: string | null) => (faseId && somme.get(faseId)) || fuori;
+
+  for (const c of input.registrazioniOda ?? []) di(c.phase_id).consuntivo.materiali += numero(c.importo);
 
   const consuntivoRighe = costoConsuntivoRighe(input.acquisti ?? [], input.movimenti ?? []);
   // Quanto di ogni riga è stato comprato (ordini emessi) o preso dal magazzino, e quanto è rientrato:

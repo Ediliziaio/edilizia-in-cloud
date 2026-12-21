@@ -139,6 +139,7 @@ export function FasiConto({ orderId, fonti, totale }: { orderId: string; fonti: 
       righe: materials,
       assegnazioni: allAssignments,
       acquisti: a.data.acquisti,
+      registrazioniOda: a.data.registrazioniOda,
       movimenti: a.data.movimenti,
       posaPerFase: posaPerFaseDi(a.data.rapportini, materials),
       vociPreviste,
