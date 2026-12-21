@@ -75796,5 +75796,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Keine Schätzungen verfügbar. Prognose ausgesetzt.",
   "Totale documenti e costi collegati": "Summe der zugehörigen Belege und Kosten",
   "di struttura": "Gemeinkosten",
+  "Cliente da collegare": "Kunde zu verknüpfen",
+  "Committente non collegato": "Auftraggeber nicht verknüpft",
+  "Questa commessa non è collegata a un cliente in anagrafica.": "Dieser Auftrag ist mit keinem Kunden in den Stammdaten verknüpft.",
 };
 export default dizionario;

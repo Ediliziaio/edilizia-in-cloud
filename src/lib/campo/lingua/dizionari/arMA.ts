@@ -75796,5 +75796,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "التقديرات غير متاحة. التوقعات معلّقة.",
   "Totale documenti e costi collegati": "إجمالي المستندات والتكاليف المرتبطة",
   "di struttura": "من المصاريف العامة",
+  "Cliente da collegare": "خاص ربط الزبون",
+  "Committente non collegato": "صاحب المشروع ما مربوطش",
+  "Questa commessa non è collegata a un cliente in anagrafica.": "هاد الورش ما مربوط حتى بشي زبون فالسجل.",
 };
 export default dizionario;

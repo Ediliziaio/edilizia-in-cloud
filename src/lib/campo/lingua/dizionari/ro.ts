@@ -76093,5 +76093,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimări indisponibile. Prognoză suspendată.",
   "Totale documenti e costi collegati": "Total documente și costuri asociate",
   "di struttura": "din cheltuielile generale",
+  "Cliente da collegare": "Client de asociat",
+  "Committente non collegato": "Beneficiar neasociat",
+  "Questa commessa non è collegata a un cliente in anagrafica.": "Această lucrare nu este asociată niciunui client din registru.",
 };
 export default dizionario;
