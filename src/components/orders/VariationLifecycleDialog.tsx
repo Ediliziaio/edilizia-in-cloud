@@ -1,5 +1,4 @@
 import { OfferteExtra } from "./OfferteExtra";
-import { usePermissions } from "@/hooks/usePermissions";
 /**
  * Il lavoro extra, in tre passi (06/11/2026). Florin: «il popup delle varianti per la creazione non è troppo
  * complicato?». Prima: dodici campi, tre sezioni richiudibili, «Salva bozza», «Prepara PDF», «Crea link»,
@@ -57,7 +56,6 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   const tr = useT();
   // La conferma dell'app: `window.confirm` nei pannelli non compare e risponde «no» da solo.
   const chiediConferma = useConfirm();
-  const permessi=usePermissions();
   const [mostraOfferte,apriOfferte]=useState(false);
   const workflow = useVariationWorkflow(order, company);
   const { refresh } = workflow;
@@ -391,7 +389,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
         {editable && <VariationTemplatePicker companyId={company} draft={form} context={variationDocumentContext(form,context)} disabled={busy} onApply={draft => {setForm(draft);setPdf(null);}} />}
         {phases.isError && <p role="alert" className="text-sm text-destructive">{tr("Lavorazioni non disponibili.")} <Button variant="outline" size="sm" onClick={() => void phases.refetch()}>{tr("Riprova")}</Button></p>}
         <VariationEditor orderId={order} draft={form} setDraft={draft => {setForm(draft);setPdf(null);}} phases={phases.data ?? []} chiPuo={chiPuo.data} context={variationDocumentContext(form,context)} busy={busy || !editable} review={false} onBack={()=>setPasso("cosa")} persistentDraft showPdfPreview={false} error="" />
-        {editable && form.kind!=="riduzione" && permessi.canViewCosts && permessi.canViewSubappaltatoriAmministrazione &&
+        {editable && form.kind!=="riduzione" && permissions.canViewCosts && permissions.canViewSubappaltatoriAmministrazione &&
           <details className="rounded-lg border p-3" onToggle={e=>apriOfferte(e.currentTarget.open)}>
             <summary className="cursor-pointer text-sm font-medium">{tr("Chiedi il costo ai subappaltatori")}</summary>
             {dirty || !receipt ? <Button className="mt-2" variant="outline" disabled={busy} onClick={()=>void run("Salvo…",async()=>{await save();})}>{tr("Salva la bozza per preparare le richieste")}</Button>

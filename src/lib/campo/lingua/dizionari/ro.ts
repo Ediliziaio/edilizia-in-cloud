@@ -76187,5 +76187,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimări indisponibile. Prognoză suspendată.",
   "Totale documenti e costi collegati": "Total documente și costuri asociate",
   "di struttura": "din cheltuielile generale",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "Totaluri parțiale. Sunt incluse doar costurile pe care le poți consulta.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "Șablonul s-a schimbat. Reîncarcă-l înainte de a salva.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "Șablonul înlocuiește permisiunile personalizate. Activează {n} și dezactivează {n2}. Păstrează limitele existente. Șablonul de vânzări limitează accesul CRM la înregistrările atribuite, iar cel de gestionar permite vizualizarea doar a propriului depozit.",
 };
 export default dizionario;

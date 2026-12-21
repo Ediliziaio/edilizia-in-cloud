@@ -76167,5 +76167,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Vlerësimet mungojnë. Parashikimi është pezulluar.",
   "Totale documenti e costi collegati": "Totali i dokumenteve dhe kostove të lidhura",
   "di struttura": "për shpenzime të përgjithshme",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "Totale të pjesshme. Përfshihen vetëm zërat e kostos që mund të shohësh.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "Modeli ka ndryshuar. Ringarkoje para se ta ruash.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "Modeli zëvendëson lejet e personalizuara. Aktivizon {n} dhe çaktivizon {n2}. Kufizimet ekzistuese ruhen. Modeli i shitjeve e kufizon qasjen në CRM te të dhënat e caktuara për përdoruesin, ndërsa magazinieri sheh vetëm magazinën e vet.",
 };
 export default dizionario;

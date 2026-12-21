@@ -81,17 +81,27 @@ it("reproduces the native owner-reader bypass and fences only the generic gatewa
   expect(await scalar("SELECT private.office_visible_order($1)", [O])).toBe(true);
   await policy();expect(await scalar("SELECT count(*)::int FROM public.economia_commesse($1)", [[O]])).toBe(1);
 }));
-it("accepts only the exact expanded projector reviewed by the canonical adapter and preserves its other source fences", run(async () => {
+async function installExpandedProjection(normalized: string) {
   await installGateways();
   expect(createHash("md5").update(expandedProjection.source).digest("hex")).toBe(expandedProjection.expectedNormalizedMd5);
   await db.exec(`CREATE FUNCTION public.marginalita_costo_oda(uuid) RETURNS TABLE(order_id uuid,importo numeric) LANGUAGE sql AS $$SELECT NULL::uuid,0::numeric$$;
    CREATE FUNCTION public.oda_copertura_righe(uuid) RETURNS TABLE(order_item_id uuid,order_id uuid,coperta numeric,valore_oda numeric) LANGUAGE sql AS $$SELECT NULL::uuid,NULL::uuid,0::numeric,0::numeric$$`);
   const cost = await scalar("SELECT 'public.marginalita_costo_oda(uuid)'::regprocedure::oid"), cover = await scalar("SELECT 'public.oda_copertura_righe(uuid)'::regprocedure::oid");
-  const source = expandedProjection.source.replaceAll("private.commercial_raw_rpc_COST_BIND", `private.commercial_raw_rpc_${cost}`).replaceAll("private.commercial_raw_rpc_COVER_BIND", `private.commercial_raw_rpc_${cover}`);
+  const source = normalized.replaceAll("private.commercial_raw_rpc_COST_BIND", `private.commercial_raw_rpc_${cost}`).replaceAll("private.commercial_raw_rpc_COVER_BIND", `private.commercial_raw_rpc_${cover}`);
   // Only install/check the source contract. Its full original business
   // dependencies and actual execution are verified by the canonical replay.
   await db.exec("SET LOCAL check_function_bodies=off");
   await db.exec(`CREATE OR REPLACE FUNCTION private.office_order_economics_projection() RETURNS SETOF private.office_order_economics_base LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $projection_native$${source}$projection_native$`);
+  return source;
+}
+
+it("rejects an unreviewed allocation source even when it mentions active shares", run(async () => {
+  await installExpandedProjection(expandedProjection.source + "\n/* private.ce_quote_attive( */");
+  await expect(applyGate()).rejects.toThrow("Vista o proiezione delle quote attive cambiata");
+}));
+
+it("accepts only the exact expanded projector reviewed by the canonical adapter and preserves its other source fences", run(async () => {
+  const source = await installExpandedProjection(expandedProjection.source);
   await applyGate();
   await db.exec("SET LOCAL check_function_bodies=on");
   const patched = await scalar("SELECT prosrc FROM pg_proc WHERE oid='private.office_order_economics_projection()'::regprocedure") as string;

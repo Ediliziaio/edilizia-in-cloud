@@ -302,7 +302,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     allAssignments = [],
     setMaterialPhase,
     splitMaterial,
-  } = useOrderWorkPhases(orderId,true,role === "company_admin" && !!canViewEmployees && !!canEditOrders && !solaLettura);
+  } = useOrderWorkPhases(orderId,true,role === "company_admin" && !!permessiFasi.canViewEmployees && !!canEditOrders && !solaLettura);
   const { perFase: sottofasiDi, segna: segnaSottofase, segnaTutte: segnaSottofasi, avanza: avanzaSottofase, avanzaTante: avanzaSottofasi, aggiungi: aggiungiSottofase, aggiungiTante: aggiungiSottofasi, salvaVoce, salvaScheda, rinomina: rinominaSottofase, pianifica: pianificaSottofase, pianificaTutte: pianificaSottofasi, riordina: riordinaSottofasi, parallelo: paralleloSottofase, risorse: risorseSottofase, dalleVoci: sottofasiDalleVoci, pesa: pesaSottofasi, elimina: eliminaSottofase } = useSottofasi(orderId);
 
   const indiceSottofasi=useMemo(()=>new Map(Array.from(sottofasiDi.values()).flat().map(s=>[s.id,s] as const)),[sottofasiDi]);

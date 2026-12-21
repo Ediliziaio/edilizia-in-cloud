@@ -75890,5 +75890,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "التقديرات غير متاحة. التوقعات معلّقة.",
   "Totale documenti e costi collegati": "إجمالي المستندات والتكاليف المرتبطة",
   "di struttura": "من المصاريف العامة",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "مجاميع جزئية. تشمل فقط بنود التكلفة التي يمكنك الاطلاع عليها.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "تغيّر النموذج. أعد تحميله قبل الحفظ.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "يستبدل النموذج الأذونات المخصصة. عدد الأذونات التي ستُفعّل {n} والتي ستُعطّل {n2}. تبقى القيود الحالية سارية. يقتصر الوصول إلى نظام CRM في نموذج المبيعات على ما أُسند إلى المستخدم، ولا يرى أمين المستودع إلا مستودعه.",
 };
 export default dizionario;

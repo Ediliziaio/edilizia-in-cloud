@@ -55,6 +55,7 @@ END $economic_gateway$;
 
 DO $economic_projection$
 DECLARE item record;changed text;normal text;cost_name text;cover_name text;
+ saved_path text := current_setting('search_path');
  anchor text:='private.office_visible_order(b.id)';
  gate text:='coalesce((((SELECT public.authorization_orders_read_context())->b.company_id::text)->>''allowed'')::boolean,true)';
 BEGIN
@@ -72,7 +73,19 @@ BEGIN
   SELECT format('private.commercial_raw_rpc_%s',oid) INTO cost_name FROM pg_proc WHERE oid=to_regprocedure('public.marginalita_costo_oda(uuid)');
   SELECT format('private.commercial_raw_rpc_%s',oid) INTO cover_name FROM pg_proc WHERE oid=to_regprocedure('public.oda_copertura_righe(uuid)');
   normal:=replace(replace(item.prosrc,cost_name,'private.commercial_raw_rpc_COST_BIND'),cover_name,'private.commercial_raw_rpc_COVER_BIND');
-  IF md5(normal) IS DISTINCT FROM '5e527c85e52a7a15fa31bc8986ade943' THEN
+  -- Dopo 20291224210000 il riparto viene ricavato dalla vista canonica.
+  -- Verifica congiunta di vista e corpo completo confrontati con una
+  -- installazione cronologica indipendente. Nessuna sostituzione del riparto.
+  IF position('private.ce_quote_attive(' in normal)>0 THEN
+   PERFORM set_config('search_path','',true);
+   IF encode(sha256(convert_to(normal,'UTF8')),'hex') IS DISTINCT FROM
+      '6eaf6ccace1bb7a24b16801e45cd33c2df76b511edd4cfc2c214f42325e8e6b4'
+      OR encode(sha256(convert_to(pg_get_viewdef('private.office_order_economics_base'::regclass,true),'UTF8')),'hex')
+      IS DISTINCT FROM '3708ac87c89a43f9de372f6de3698b21d2254250bda2e584fd615acfb894f22b' THEN
+    RAISE EXCEPTION 'Vista o proiezione delle quote attive cambiata.';
+   END IF;
+   PERFORM set_config('search_path',saved_path,true);
+  ELSIF md5(normal) IS DISTINCT FROM '5e527c85e52a7a15fa31bc8986ade943' THEN
    RAISE EXCEPTION 'Sorgente espansa della proiezione economica commesse cambiata.';END IF;
  END IF;
  changed:=replace(item.prosrc,anchor,anchor||' AND '||gate);

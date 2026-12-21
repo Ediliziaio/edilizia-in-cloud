@@ -75890,5 +75890,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimaciones no disponibles. Previsión suspendida.",
   "Totale documenti e costi collegati": "Total de documentos y costes vinculados",
   "di struttura": "de gastos de estructura",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "Totales parciales. Solo se incluyen las partidas de coste que puedes consultar.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "La plantilla ha cambiado. Vuelve a cargarla antes de guardar.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "La plantilla sustituye los permisos personalizados. Activa {n} y desactiva {n2}. Conserva los límites existentes. La plantilla comercial limita el CRM a los registros asignados y la de almacén solo permite ver el almacén propio.",
 };
 export default dizionario;

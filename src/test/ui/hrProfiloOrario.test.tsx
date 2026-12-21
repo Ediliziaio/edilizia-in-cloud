@@ -9,7 +9,8 @@ vi.mock('@/hooks/useOrganigramma',()=>({useUpdateHrProfilo:()=>({mutateAsync:sta
 vi.mock('@/hooks/useCreateHrProfilo',()=>({useCreateHrProfilo:()=>({mutateAsync:state.save,isPending:false})}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=> 'company'}));
 vi.mock('@/hooks/useCompanyStaffUsers',()=>({useCompanyStaffUsers:()=>({data:[] as never[]})}));
-vi.mock('@/hooks/useHrSedi',()=>({useHrSedi:()=>({data:[] as never[]})}));
+vi.mock('@/hooks/useHrSedi',()=>({useHrSiteAuthorization:()=>({revision:1,assign:false})}));
+vi.mock('@/hooks/useHrSiteReferences',()=>({useHrSiteReferences:()=>({data:[] as never[],isSuccess:true})}));
 vi.mock('@/hooks/useHrMansioni',()=>({useHrMansioni:()=>({data:[] as never[]})}));
 vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (s:string)=>s}));
 vi.mock('@/components/hr/PresenzeDaOrario',()=>({PresenzeDaOrario:():null=>null}));

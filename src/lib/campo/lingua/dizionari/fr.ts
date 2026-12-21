@@ -75890,5 +75890,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimations indisponibles. Prévision suspendue.",
   "Totale documenti e costi collegati": "Total des documents et coûts associés",
   "di struttura": "de frais de structure",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "Totaux partiels. Seuls les postes de coût que vous pouvez consulter sont inclus.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "Le modèle a changé. Rechargez-le avant d’enregistrer.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "Le modèle remplace les autorisations personnalisées. Il en active {n} et en désactive {n2}. Les limites existantes sont conservées. Le modèle commercial limite le CRM aux fiches attribuées. Le magasinier ne voit que son entrepôt.",
 };
 export default dizionario;

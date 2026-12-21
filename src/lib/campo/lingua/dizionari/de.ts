@@ -75890,5 +75890,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Keine Schätzungen verfügbar. Prognose ausgesetzt.",
   "Totale documenti e costi collegati": "Summe der zugehörigen Belege und Kosten",
   "di struttura": "Gemeinkosten",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "Teilsummen. Nur für dich sichtbare Kostenpositionen sind enthalten.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "Die Vorlage wurde geändert. Lade sie vor dem Speichern erneut.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "Die Vorlage ersetzt individuelle Berechtigungen. Sie aktiviert {n} und deaktiviert {n2}. Bestehende Einschränkungen bleiben erhalten. Die Vertriebsvorlage beschränkt den CRM-Zugriff auf zugewiesene Einträge. Mit der Lagervorlage ist nur das eigene Lager sichtbar.",
 };
 export default dizionario;

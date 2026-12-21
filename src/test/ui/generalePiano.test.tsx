@@ -35,6 +35,9 @@ vi.mock("@/hooks/useIvaPiano", () => ({
   useConIvaRicordato: (): [boolean, (v: boolean) => void] => [false, () => undefined],
   usePianoInVista: (piano: unknown) => ({ piano, conIva: null as unknown, caricamento: false, errore: false, riprova: (): void => undefined }),
 }));
+vi.mock("@/hooks/useGeneraleInvestitori", () => ({
+  useMovimentiFonti: () => ({ data: [] as never[], isLoading: false, isError: false }),
+}));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useGeneralePianoNumeri: () => m.numeri,
   useNuovaVersionePiano: () => ({ mutate: m.crea, isPending: false }),

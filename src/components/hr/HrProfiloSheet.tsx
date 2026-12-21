@@ -74,7 +74,7 @@ export function HrProfiloSheet(props: Props) {
   const t = useT();
   const permissions = usePermissions();
   const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || (permissions.canEditPersone && !azioneNegata(permissions, "can_view_persone.7")));
-  if (canEdit) return <HrProfiloEditor {...props} />;
+  if (canEdit) return <HrProfiloEditor {...props} permissions={permissions} />;
   return <Dialog open={props.open && !!props.profilo} onOpenChange={props.onOpenChange}>
     <DialogContent aria-describedby={undefined} className="top-1/2 w-[calc(100%-1.5rem)] rounded-xl sm:max-w-lg"><DialogHeader className="pr-8"><DialogTitle>{props.profilo?.nome} {props.profilo?.cognome}</DialogTitle></DialogHeader>
       {props.profilo?.lavora_in_cantiere && <AccessoAppInScheda profiloId={props.profilo.id} />}
@@ -85,7 +85,7 @@ export function HrProfiloSheet(props: Props) {
   </Dialog>;
 }
 
-function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto }: Props) {
+function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto, permissions }: Props & { permissions: ReturnType<typeof usePermissions> }) {
   const t = useT();
   const updateMutation = useUpdateHrProfilo();
   const createMutation = useCreateHrProfilo();

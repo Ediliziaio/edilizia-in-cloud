@@ -75890,5 +75890,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimates unavailable. Forecast on hold.",
   "Totale documenti e costi collegati": "Total linked documents and costs",
   "di struttura": "in overhead",
+  "Totali parziali. Sono incluse solo le voci di costo che puoi consultare.": "Partial totals. Only costs you can view are included.",
+  "Il modello è cambiato. Ricaricalo prima di salvare.": "The template has changed. Reload it before saving.",
+  "Il modello sostituisce i permessi personalizzati: {n} da abilitare, {n2} da disabilitare. Conserva i limiti esistenti. Il modello commerciale limita il CRM alle assegnazioni e quello del magazziniere limita la visibilità al proprio magazzino.": "The template replaces custom permissions. It enables {n} and disables {n2}. Existing limits still apply. The sales template restricts CRM access to assigned records. The warehouse template only shows the user's own warehouse.",
 };
 export default dizionario;

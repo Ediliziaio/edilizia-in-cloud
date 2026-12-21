@@ -43,7 +43,6 @@ const CARTELLE_ESCLUSE = [
 const ECCEZIONI: Record<string, string> = {
   "src/pages/campo/subappaltatore/SubOrdiniServizio.tsx|ordini_servizio_ditte": "Casella personale multi-committente. ordini_servizio_lettura verifica subappaltatore o autore con auth.uid(). Prova subOrdiniServizio.test.tsx.",
   "src/lib/finanziamenti/verificaSupportoModalita.ts|orders": "sonda dello schema con limit(0): non legge righe; il test dedicato impone il limite zero",
-  "src/hooks/useCostiDirettiPerTipo.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",
   "src/lib/orders/dossierEconomico.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",
   "src/lib/orders/dossierEconomico.ts|purchase_order_items": "join purchase_orders!inner filtrato su purchase_orders.order_id; controllo specifico sotto",
   "src/components/settings/MarketingCalendarsConfig.tsx|marketing_calendars": "lo slug di prenotazione è unico in tutta la piattaforma",
@@ -182,6 +181,15 @@ describe("ogni elenco filtra l'azienda", () => {
     const tabelle = tabelleConAzienda();
     for (const t of ["quotes", "orders", "marketing_contacts", "invoices", "bank_accounts", "tasks"]) {
       expect(tabelle.has(t), t).toBe(true);
+    }
+  });
+
+  it("i costi diretti e ripartiti filtrano entrambi per azienda", () => {
+    const codice = readFileSync(join(ROOT, "src/hooks/useCostiDirettiPerTipo.ts"), "utf8");
+    const letture = codice.split('db.from("company_costs")').slice(1);
+    expect(letture).toHaveLength(2);
+    for (const lettura of letture) {
+      expect(lettura.split(".range(")[0]).toContain('.eq("company_id", companyId)');
     }
   });
 
