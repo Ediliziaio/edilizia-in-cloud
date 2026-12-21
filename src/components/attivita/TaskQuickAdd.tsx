@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { quickIntent } from "@/lib/attivita/quickIntent";
+import { taskToday } from "@/lib/attivita/workspace";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,22 +20,24 @@ interface TaskQuickAddProps {
 }
 
 export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickAddProps) {
+  const {user,effectiveCompany}=useAuth();
+  return <QuickForm key={JSON.stringify([effectiveCompany?.id,user?.id,defaultAssignedTo])} defaultAssignedTo={defaultAssignedTo} onAdvancedCreate={onAdvancedCreate}/>;
+}
+function QuickForm({defaultAssignedTo,onAdvancedCreate}:TaskQuickAddProps){
   const t = useT();
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const [value, setValue] = useState("");
+  const [literal,setLiteral]=useState(false);
+  const intent=quickIntent(value,taskToday(),literal);
   const resolveAssignedTo = () => (
     defaultAssignedTo === null ? "none" : (defaultAssignedTo || user?.id || "none")
   );
   const [assignedTo, setAssignedTo] = useState(resolveAssignedTo);
   const { data: teamMembers = [] } = useCompanyStaffUsers(companyId);
 
-  useEffect(() => {
-    setAssignedTo(resolveAssignedTo());
-  }, [defaultAssignedTo, user?.id]);
-
-  const assignableUsers = useMemo(() => {
+  const assignableUsers = (() => {
     const map = new Map<string, { id: string; name: string }>();
     if (user?.id) map.set(user.id, { id: user.id, name: t("Me stesso") });
     teamMembers.forEach((member) => {
@@ -43,7 +47,7 @@ export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickA
       });
     });
     return Array.from(map.values());
-  }, [teamMembers, user?.id, t]);
+  })();
 
   const createMutation = useMutation({
     mutationFn: async (title: string) => {
@@ -52,7 +56,7 @@ export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickA
         company_id: companyId,
         title: title.trim(),
         status: "da_fare",
-        priority: "normale",
+        priority: intent.priority, due_date:intent.due||null,
         category: "generale",
         created_by: user.id,
         assigned_to: assignedTo === "none" ? null : assignedTo,
@@ -84,7 +88,7 @@ export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickA
 
   const handleSubmit = () => {
     if (!value.trim()) return;
-    createMutation.mutate(value);
+    if(!createMutation.isPending) createMutation.mutate(intent.title);
   };
 
   // Una riga sola, senza riquadro né titolo: sta nella barra dei filtri della
@@ -96,7 +100,7 @@ export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickA
         <Plus className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {setLiteral(false);setValue(e.target.value);}}
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSubmit();
           }}
@@ -107,6 +111,7 @@ export function TaskQuickAdd({ defaultAssignedTo, onAdvancedCreate }: TaskQuickA
           aria-label={t("Aggiunta rapida attività")}
         />
       </div>
+      {intent.parsed && <button type="button" onClick={()=>setLiteral(true)} className="rounded-md bg-primary/10 px-2 py-1 text-xs text-primary">{intent.due} · {intent.priority} ×</button>}
       <Select value={assignedTo} onValueChange={setAssignedTo}>
         <SelectTrigger className="h-9 w-full sm:w-[190px]" aria-label={t("Assegna a")}>
           <UserPlus className="mr-2 h-4 w-4 text-muted-foreground" />

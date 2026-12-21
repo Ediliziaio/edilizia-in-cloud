@@ -1,3 +1,7 @@
+import "@/components/tasks/task-editor-dialog.css";
+import { useTableLayout } from "@/components/attivita/useTableLayout";
+import { usePendingDelete } from "@/components/attivita/usePendingDelete";
+import { TaskGestures } from "@/components/attivita/TaskGestures";
 import { TaskBranch } from "@/components/attivita/TaskBranch";
 import { useTaskSignals } from "@/hooks/useTaskSignals";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
@@ -402,7 +406,10 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "stato", etichetta: tr("Stato") },
   ]);
+  const layout=useTableLayout(companyId+"-"+user?.id);
+  const pendingDelete=usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
   const chiaviAttivita = colonneAttivita.colonne.map((c) => c.chiave);
+  if(layout.pinned && chiaviAttivita.includes("titolo")) chiaviAttivita.unshift(...chiaviAttivita.splice(chiaviAttivita.indexOf("titolo"),1));
   const intestazione = (col: ColonnaOrdinabile, label: string) => {
     const attiva = sort?.col === col;
     const Icona = !attiva ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
@@ -572,7 +579,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
       if (task.assigned_to) write.eq("assigned_to", task.assigned_to);
       else write.is("assigned_to", null);
     }
-    const { error } = await write.select("id").single();
+    const { data: saved, error } = await write.select("id,updated_at").single();
     if (error) { invalidaTask(); toast.error(tr("Modifica non salvata"), { description: error.message }); return; }
     await logTaskActivity({
       companyId, userId: user?.id, taskId: task.id, taskTitle: task.title,
@@ -584,7 +591,14 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
       void queryClient.invalidateQueries({queryKey: ["task-mail", companyId]});
       void queryClient.invalidateQueries({queryKey: ["task-children"]});
     }
-    toast.success(messaggio);
+    const field = "due_date" in updates ? "due_date" : "priority" in updates ? "priority" : "assigned_to";
+    toast.success(messaggio,saved?.updated_at ? {duration:10000,action:{label:tr("Annulla"),onClick:async()=>{
+      const {error}=await supabase.from("tasks").update({[field]:task[field]??null} as TablesUpdate<"tasks">).eq("company_id",companyId!).eq("id",task.id).eq("updated_at",saved.updated_at).select("id").single();
+      if(error)toast.error(tr("Modifica non salvata"));
+      invalidaTask();
+      void queryClient.invalidateQueries({queryKey:["task-mail",companyId]});
+      void queryClient.invalidateQueries({queryKey:["task-children"]});
+    }}}:undefined);
   };
 
   const duplicaTask = async (task: any) => {
@@ -624,11 +638,14 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     const task = taskToDelete;
     if (!task) return;
     setTaskToDelete(null);
-    const { error } = await supabase.from("tasks").delete().eq("id", task.id);
+    if(!canEditRow(task)||!task.updated_at){toast.error(tr("Eliminazione non riuscita"));return;}
+    pendingDelete(task.id,async()=>{
+    const { error } = await supabase.from("tasks").delete().eq("company_id",companyId!).eq("id", task.id).eq("updated_at",task.updated_at).select("id").single();
     if (error) { toast.error(tr("Eliminazione non riuscita"), { description: error.message }); return; }
     if (selectedTask?.id === task.id) setSelectedTask(null);
     invalidaTask();
     toast.success(tr("Attività eliminata"), { description: task.title });
+    });
   };
 
   const costruisciAzioni = (task: any): AzioniRiga => ({
@@ -649,7 +666,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
       : undefined,
     onDuplicate: () => { void duplicaTask(task); },
     onPostpone: (giorni) => {
-      const base = task.due_date ? parseISO(String(task.due_date).slice(0, 10)) : startOfDay(new Date());
+      const base = giorni !== 1 && task.due_date ? parseISO(String(task.due_date).slice(0, 10)) : startOfDay(new Date());
       const nuova = format(addDays(base, giorni), "yyyy-MM-dd");
       void aggiornaCampo(task, { due_date: nuova }, tr("Rimandata al {data}", { data: format(parseISO(nuova), "d MMM yyyy", { locale: dateFnsCampo() }) }), "la scadenza");
     },
@@ -1001,13 +1018,14 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
             ) : isMobile ? (
               <Card className="divide-y overflow-hidden">
                 {pageTasks.map((task) => (
+                  <TaskGestures key={task.id} task={task} nextLabel={tr(getNextTaskStatusForQuickAction(task.status,statusOptions).label)} complete={()=>handleToggleComplete(task)} actions={canEditRow(task)?costruisciAzioni(task):undefined}>
                   <RigaAttivitaMobile readOnly={!canEditRow(task)}
                     key={task.id}
                     task={task}
                     statusOptions={statusOptions}
                     onSelect={() => openTask(task)}
                     onToggleComplete={() => handleToggleComplete(task)}
-                  />
+                  /></TaskGestures>
                 ))}
               </Card>
             ) : (
@@ -1025,9 +1043,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                         maniglia di trascinamento e celle più strette: a 1024 la tabella
                         da 800px scorreva di lato dentro una pagina di 736 e lo Stato
                         restava fuori. */}
-                    <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneAttivita} compatto /></div>
+                    <div className="flex items-center justify-end gap-2 px-3 pt-2"><button type="button" className="rounded-md border px-2 py-1 text-xs aria-pressed:bg-primary/10" aria-pressed={layout.pinned} onClick={layout.toggle}>Blocca titolo</button><SceltaColonne colonne={colonneAttivita} compatto /></div>
                     <div className="overflow-x-auto">
-                      <Table className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
+                      <Table wrapperClassName={layout.pinned?"task-grid-pinned max-h-[68vh]":"max-h-[68vh]"} className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="hidden w-6 px-1 xl:table-cell" />
@@ -1035,13 +1053,13 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                               <Checkbox aria-label={tr("Seleziona attività della pagina")} disabled={!editableRows.length} checked={pageSelected > 0 && pageSelected < editableRows.length ? "indeterminate" : editableRows.length > 0 && pageSelected === editableRows.length} onCheckedChange={selectPage} />
                             </TableHead>
                             {chiaviAttivita.map((k) => <Fragment key={k}>{({
-                              titolo: <TableHead>{intestazione("title", tr("Titolo"))}</TableHead>,
-                              assegnatario: <TableHead>{intestazione("assignee", tr("Assegnatario"))}</TableHead>,
-                              collegamento: <TableHead className={crmIndex?undefined:"hidden xl:table-cell"}>{crmIndex?"Contatto e storico":tr("Collegamento")}</TableHead>,
-                              categoria: <TableHead className="hidden xl:table-cell">{tr("Categoria")}</TableHead>,
-                              priorita: <TableHead>{intestazione("priority", tr("Priorità"))}</TableHead>,
-                              scadenza: <TableHead>{intestazione("due_date", tr("Scadenza"))}</TableHead>,
-                              stato: <TableHead>{intestazione("status", tr("Stato"))}</TableHead>,
+                              titolo: <TableHead className="task-grid-title" style={{...layout.style(k),position:"relative"}}>{intestazione("title", tr("Titolo"))}{layout.handle(k)}</TableHead>,
+                              assegnatario: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("assignee", tr("Assegnatario"))}{layout.handle(k)}</TableHead>,
+                              collegamento: <TableHead style={{...layout.style(k),position:"relative"}} className={crmIndex?undefined:"hidden xl:table-cell"}>{crmIndex?"Contatto e storico":tr("Collegamento")}{layout.handle(k)}</TableHead>,
+                              categoria: <TableHead style={{...layout.style(k),position:"relative"}} className="hidden xl:table-cell">{tr("Categoria")}{layout.handle(k)}</TableHead>,
+                              priorita: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("priority", tr("Priorità"))}{layout.handle(k)}</TableHead>,
+                              scadenza: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("due_date", tr("Scadenza"))}{layout.handle(k)}</TableHead>,
+                              stato: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("status", tr("Stato"))}{layout.handle(k)}</TableHead>,
                             } as Record<string, ReactNode>)[k]}</Fragment>)}
                             <TableHead className="w-10" />
                           </TableRow>

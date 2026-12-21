@@ -1,3 +1,4 @@
+import {TaskControl} from "./TaskControl";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { Direzione } from "./Direzione";
 import { addDays, parseISO, format } from "date-fns";
@@ -17,6 +18,7 @@ import { lavoroSquadra, giornoRoma } from "@/lib/attivita/squadra";
 import { z } from "zod";
 
 type Props = {
+  create?:(project:string,who?:string,title?:string,date?:string,notes?:string)=>void;canLink?:boolean;
   companyId: string;
   userId: string;
   admin: boolean;
@@ -45,11 +47,12 @@ export function Squadra({
   person,
   project,
   open,
-  comment,
+  comment,create,canLink,
 }: Props) {
   const t = useT(),
     today = giornoRoma(new Date());
   const [expanded, setExpanded] = useState("");
+  const [control,showControl]=useState(false);
   const groups = lavoroSquadra(rows, statuses, today);
   const [hours, setHours] = useState<Record<string, string>>({});
   const until = format(addDays(parseISO(today), 6), "yyyy-MM-dd");
@@ -132,6 +135,10 @@ export function Squadra({
           </button>
         ))}
       </div>
+      {admin&&create&&<details className="space-y-3 rounded-xl border bg-card p-4" onToggle={e=>showControl(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">Pianificazione, regole e report</summary>
+      {control&&<TaskControl {...{companyId,userId,rows,statuses,person,project,open,today,create,canLink:!!canLink}}/>}
+      </details>}
       <Direzione
         {...{
           groups,

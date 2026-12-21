@@ -391,3 +391,19 @@ it("incrocia priorità e ricerca prima della paginazione e ripristina l'elenco",
   expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("");
   expect(screen.getByRole("button", { name: "Attività 1" })).toBeVisible();
 });
+
+it("naviga dalla prima attività alla successiva e protegge le modifiche locali",()=>{
+ state.tasks=[task("A"),task("B")];page();
+ const first=screen.getAllByRole("button",{name:/^Attività [AB]$/})[0];
+ const title=first.textContent;
+ fireEvent.click(first);
+ fireEvent.click(screen.getByRole("button",{name:"Attività successiva"}));
+ const field=screen.getByLabelText("Titolo *") as HTMLInputElement;
+ expect(field.value).not.toBe(title);
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+ try{
+ fireEvent.change(field,{target:{value:"Bozza locale"}});
+ fireEvent.click(screen.getByRole("button",{name:"Attività precedente"}));
+ expect(confirm).toHaveBeenCalled();expect(field.value).toBe("Bozza locale");
+ }finally{confirm.mockRestore()}
+});

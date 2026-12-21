@@ -760,3 +760,15 @@ it("Posta mostra i totali server e segna la singola conversazione come letta",as
   await waitFor(()=>expect(state.action).toHaveBeenCalledWith("A","c","me",expect.any(String),{kind:"read",recipient:"me"}));
   expect(await screen.findByRole("button",{name:/Menzioni.*87/})).toBeVisible();
 });
+
+it("esclude il primo approvatore dal secondo livello",async()=>{
+ state.actions.mockResolvedValue([
+ {kind:"approve",actor:"luca",recipient:"me",reference_id:"rev",id:"ok"},
+ {kind:"review",id:"rev",actor:"me",recipient:"luca",subject:"Verbale"}
+ ]);
+ mount();await tab("Persone");
+ fireEvent.click(await screen.findByRole("button",{name:/Richiedi un secondo livello/}));
+ expect(screen.getByDisplayValue("Secondo livello · Verbale")).toBeVisible();
+ expect(screen.getByText("Conferma")).toBeDisabled();
+ expect(state.action).not.toHaveBeenCalled();
+});

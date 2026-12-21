@@ -1,3 +1,6 @@
+import {TaskExtras} from "@/components/attivita/TaskExtras";
+import { quickIntent } from "@/lib/attivita/quickIntent";
+import { usePendingDelete } from "@/components/attivita/usePendingDelete";
 import {TaskBranch} from "@/components/attivita/TaskBranch";
 import { useTaskSignals } from "@/hooks/useTaskSignals";
 import { TaskSignals } from "@/components/attivita/TaskSignals";
@@ -304,7 +307,7 @@ function MeteoWidget({ compatto = false }: { compatto?: boolean }) {
 // Task Manager — Le mie Attività (stile Asana)
 // Features: CRUD, multi-select + bulk actions, grouping, search, compact view
 // ─────────────────────────────────────────────────────────────────────────────
-type GroupBy = "none" | "priority" | "category" | "date";
+type GroupBy = "order" | "status" | "assignee" | "none" | "priority" | "category" | "date";
 
 /**
  * Il campo «Collegata a» e le colonne della riga: un'opportunità porta con sé
@@ -340,6 +343,9 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
   { value: "priority", label: "Priorità" },
   { value: "category", label: "Categoria" },
   { value: "date", label: "Data" },
+  { value: "order", label: "Commessa" },
+  { value: "status", label: "Stato" },
+  { value: "assignee", label: "Assegnatario" },
 ];
 
 // Una sola posizione, solo in memoria. Nessuna selezione o bozza viene ripristinata.
@@ -497,6 +503,9 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
       let key: string;
       if (groupBy === "priority") key = PRIORITY_CONFIG[t.priority ?? "normale"]?.label ?? "Normale";
       else if (groupBy === "category") key = CATEGORY_OPTIONS.find(c => c.value === t.category)?.label ?? "Altro";
+      else if (groupBy === "order") key=t.order?.order_code||"Senza commessa";
+      else if (groupBy === "status") key=getTaskStatusDefinition(t.status,taskStatuses).label;
+      else if (groupBy === "assignee") key=[t.assignee?.first_name,t.assignee?.last_name].filter(Boolean).join(" ")||"Da assegnare";
       else key = dashboardTaskDateGroup(t, today, taskStatuses);
       const arr = groups.get(key) ?? [];
       arr.push(t);
@@ -738,18 +747,22 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
     }
   };
 
+  const pendingDelete = usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
+  const [literal,setLiteral]=useState(false);
+  const intent=quickIntent(quickAddTitle,format(today,"yyyy-MM-dd"),literal);
+  const quickDate=intent.due || calendarDate;
   const handleQuickAdd = () => {
     if (!quickAddTitle.trim() || solaLettura || mutationBusy || taskSaveRef.current) return;
     if (!["all","direct","personal"].includes(areaView) && !selectedOffice) {
       toast.error(tr("Area non disponibile"));
       return;
     }
-    const key = JSON.stringify([companyId, user?.id, selectedOffice?.id, quickAddTitle.trim(), calendarDate]);
+    const key = JSON.stringify([companyId, user?.id, selectedOffice?.id, intent.title,intent.priority,quickDate]);
     if (quickAttempt.current?.key !== key) quickAttempt.current = {key, id:crypto.randomUUID()};
     taskSaveRef.current = true;
     createTask.mutate({
-      requestId: quickAttempt.current.id, ufficio_id: selectedOffice?.id, title: quickAddTitle.trim(),
-      priority: "normale", category: "altro", due_date: calendarDate || undefined, assigned_to: defaultAssignee,
+      requestId: quickAttempt.current.id, ufficio_id: selectedOffice?.id, title: intent.title,
+      priority: intent.priority, category: "altro", due_date: quickDate || undefined, assigned_to: defaultAssignee,
     }, {onSuccess: () => {
       quickAttempt.current = null;
       setQuickAddTitle("");
@@ -822,6 +835,20 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
     } catch {
       toast.error(tr("Impossibile copiare il link"));
     }
+  }
+  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
+  function stepTask(step:number){
+    const target=filteredTasks[position+step];
+    if(!target||!editingTask||mutationBusy)return;
+    const dirty=formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
+      formPriority!==(editingTask.priority??"normale") || formStatus!==editingTask.status ||
+      formDueDate!==(editingTask.due_date?.slice(0,10)??"") || formOrder!==(editingTask.order_id??"") ||
+      formOffice!==(editingTask.ufficio_id??"") || formAssignedTo!==(editingTask.assigned_to??(editingTask.ufficio_id?"":user?.id??"")) ||
+      formCategory!==(editingTask.category??"altro") || Object.keys(extra).length>0 || internal!==undefined ||
+      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask));
+    if((dirty || !!document.querySelector(".task-workspace-body > section textarea:not(:placeholder-shown)")) &&
+      !window.confirm("Lasciare la scheda e scartare le modifiche non salvate?")) return;
+    openEdit(target);
   }
   const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)}>{renderRow(t)}</TaskBranch>;
   const renderRow = (t: any) => {
@@ -1051,7 +1078,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
       {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
         <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={priorityFilter !== "all" || areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
           admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
-          open={openEdit} create={(id,who)=>{openCreate();if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
+          open={openEdit} create={(id,who,title,date,notes)=>{openCreate(date);if(title)setFormTitle(title);if(notes)setFormNotes(notes);if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
           move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
       </Suspense> : <Card data-testid="dashboard-task-manager" role="region" aria-label={tr("Gestione delle attività")}>
         <CardHeader className="p-3 sm:p-4 sm:pb-3">
@@ -1260,7 +1287,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
                   <Input ref={quickAddRef} aria-label={tr("Titolo della nuova attività rapida")} placeholder={solaLettura ? tr("Sei in sola lettura") : tr("Aggiungi attività…")} value={quickAddTitle}
                     disabled={solaLettura || mutationBusy}
                     onBlur={() => { if (isMobile && !quickAddTitle.trim()) setAggiuntaAperta(false); }}
-                    onChange={e => setQuickAddTitle(e.target.value)}
+                    onChange={e => {setLiteral(false);setQuickAddTitle(e.target.value);}}
                     onKeyDown={e => { if (e.key === "Enter" && !createTask.isPending) handleQuickAdd(); if (e.key === "Escape") { setQuickAddTitle(""); quickAddRef.current?.blur(); } }}
                     className="h-9 text-base sm:h-8 md:text-xs pr-8" />
                   {quickAddTitle && <button aria-label={tr("Cancella il titolo della nuova attività")} onClick={() => setQuickAddTitle("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>}
@@ -1272,7 +1299,8 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
               )}
 
               {quickAddTitle.trim() && <p className="text-xs text-muted-foreground" role="status">
-                {tr("Assegnata a me")} · {selectedOffice?.nome ?? tr("Senza area")} · {calendarDate || tr("Senza data")} · {tr("Aperte")}
+                {tr("Assegnata a me")} · {selectedOffice?.nome ?? tr("Senza area")} · {quickDate || tr("Senza data")} · {tr(PRIORITY_CONFIG[intent.priority].label)}
+                {intent.parsed && <button type="button" className="ms-2 text-primary underline" onClick={()=>setLiteral(true)}>{tr("Annulla")}</button>}
               </p>}
               {/* Grouped view */}
               <div className="max-h-[560px] space-y-4 overflow-y-auto pr-1" aria-label={tr("Elenco attività")}>
@@ -1342,6 +1370,11 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
           </DialogHeader>
           {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
+            {position>=0 && filteredTasks.length>1 && <div className="flex items-center rounded-lg border text-xs tabular-nums">
+              <button type="button" disabled={!position||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività precedente" onClick={()=>stepTask(-1)}>↑</button>
+              {position+1} / {filteredTasks.length}
+              <button type="button" disabled={position===filteredTasks.length-1||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività successiva" onClick={()=>stepTask(1)}>↓</button>
+            </div>}
             <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
               {tr("Attività")}
               {editingTask.order?.order_code && <span className="ms-2 text-primary">/ {editingTask.order.order_code}</span>}
@@ -1389,6 +1422,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
               <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
               <Textarea id="task-notes" placeholder={tr("Aggiungi dettagli, link, note...")} value={formNotes} onChange={e => setFormNotes(e.target.value)} rows={2} className="resize-none" />
             </div>
+            {companyId&&user&&!readOnlyDialog&&<TaskExtras key={[companyId,user.id,formCategory,editingTask?.id].join(":")} scope={companyId+":"+user.id} category={formCategory} id={isAdmin?editingTask?.id:undefined} notes={formNotes} setNotes={setFormNotes}/>}
             <TaskAssignmentFields offices={availableOffices}
               people={[
                 ...(user ? [{ id: user.id, name: tr("Me stesso") }] : []),
@@ -1499,7 +1533,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             <AlertDialogAction
               className="bg-red-600 hover:bg-red-700 text-white"
               onClick={() => {
-                if (taskToDelete) deleteTask.mutate(taskToDelete);
+                if (taskToDelete) pendingDelete(taskToDelete.id,()=>deleteTask.mutate(taskToDelete));
                 setTaskToDelete(null);
               }}
             >

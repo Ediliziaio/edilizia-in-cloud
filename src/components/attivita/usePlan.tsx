@@ -247,6 +247,7 @@ export function usePlan(
     </Dialog>
   );
   return {
+    edges:q.data,
     start,
     drop,
     parents,

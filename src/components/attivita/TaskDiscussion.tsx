@@ -1,3 +1,5 @@
+import {quickIntent} from "@/lib/attivita/quickIntent";
+import {giornoRoma} from "@/lib/attivita/squadra";
 import { createPortal } from "react-dom";
 import { TaskJobSummary } from "./TaskJobSummary";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
@@ -191,6 +193,9 @@ export default function TaskDiscussion({
       write.mutate(cmd);
     }
   };
+  const lastReview=rows.find(a=>a.kind==="review"&&a.actor===me);
+  const approved=lastReview&&rows.some(a=>a.kind==="approve"&&a.reference_id===lastReview.id&&a.actor===lastReview.recipient);
+  const [previous,chain]=useState("");
   const open = (
     kind: Kind,
     subject = "",
@@ -199,13 +204,16 @@ export default function TaskDiscussion({
     deadline = "",
   ) => {
     setAi("");
+    chain("");
+    const parsed=quickIntent(subject,giornoRoma(new Date()),kind!=="delegate"||!!deadline);
+    const matches=kind==="delegate"&&!recipient?staff.filter(u=>canReceiveTask(u)&&[u.first_name,[u.first_name,u.last_name].filter(Boolean).join(" ")].some(n=>n&&parsed.title.toLowerCase().startsWith("a "+n.toLowerCase()+" "))):[];
     setForm({
       kind,
-      subject: subject.slice(0, 200),
+      subject: parsed.title.slice(0, 200),
       reference_id,
-      recipient,
-      deadline,
-      priority: "normale",
+      recipient:matches.length===1?matches[0].id:recipient,
+      deadline:deadline||parsed.due,
+      priority: parsed.priority,
       blocking: false,
     });
   };
@@ -215,15 +223,15 @@ export default function TaskDiscussion({
   const recipients = form
     ? staff
         .filter(
-          (s) => (form.kind === "delegate" || s.id !== me) && canReceiveTask(s),
+          (s) => (form.kind === "delegate" || s.id !== me) && (!previous||s.id!==lastReview?.recipient) && canReceiveTask(s),
         )
         .map((s) => ({ value: s.id, label: person(s.id) }))
     : [];
-  const validRecipient =
+  const validRecipient = (!previous||(approved&&previous===lastReview?.id)) && (
     form?.kind === "answer" ||
     (!!form &&
       recipients.some((o) => o.value === form.recipient) &&
-      (!membership || members.get(form.recipient) !== form.kind));
+      (!membership || members.get(form.recipient) !== form.kind)));
   const editable = admin && ready;
   const canDelegate = editable && !completed;
   const teamProps = {
@@ -347,6 +355,8 @@ export default function TaskDiscussion({
             {tr("Foto richiesta prima della chiusura · Aggiungila nei file")}
           </p>
         )}
+        {active==="people"&&canDelegate&&approved&&lastReview&&!lastReview.subject?.startsWith("Secondo livello · ")&&!form&&<div className="rounded-lg border p-3 text-sm">Approvato da {person(lastReview.recipient)} · {lastReview.subject}
+        <button type="button" className="block text-primary" onClick={()=>{open("review","Secondo livello · "+lastReview.subject);chain(lastReview.id)}}>Richiedi un secondo livello a un’altra persona</button></div>}
         {pending.map((a) => (
           <div
             key={a.id}

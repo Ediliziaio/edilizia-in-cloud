@@ -61,7 +61,7 @@ type Props = {
   canOpenOffice: boolean;
   canLink: boolean;
   open: (row: DashboardTask) => void;
-  create: (project: string, who?: string) => void;
+  create: (project: string, who?: string,title?:string,date?:string,notes?:string) => void;
   move: (
     row: DashboardTask,
     status: string,
@@ -329,6 +329,7 @@ export function VisteLavoro({
       )}
       {mode === "squadra" ? (
         <Squadra
+          create={!busy&&!readOnly?create:undefined} canLink={canLink}
           {...{
             companyId,
             userId,
