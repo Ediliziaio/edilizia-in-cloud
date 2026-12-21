@@ -1,3 +1,4 @@
+import { matchesTask } from "./workspace";
 import { format, addDays } from "date-fns";
 import { isTaskReviewStatus, isTaskBlockedStatus, isTaskDoneStatus, type TaskStatusDefinition } from "@/lib/taskStatuses";
 
@@ -38,14 +39,12 @@ export function dashboardTasksForAssignee<T extends Pick<DashboardTask, "assigne
   return assignee === "all" ? tasks : tasks.filter(t => t.assigned_to === assignee);
 }
 
-type TaskForFilters = Pick<DashboardTask, "id" | "title" | "notes" | "category" | "status" | "due_date" | "priority"> & Partial<Pick<DashboardTask, "order" | "assignee">>;
+type TaskForFilters = Pick<DashboardTask, "id" | "title" | "notes" | "category" | "status" | "due_date" | "priority"> & Partial<Pick<DashboardTask, "order" | "assignee" | "contatto" | "opportunita" | "stock_item">>;
 
 export function matchesTaskSearch(task: TaskForFilters, query: string, project = "") {
-  const needle = query.trim().toLocaleLowerCase("it");
-  if (!needle) return true;
-  const person = [task.assignee?.first_name, task.assignee?.last_name].filter(Boolean).join(" ");
-  return [task.title, task.notes, task.category, task.order?.order_code, person, project]
-    .some(field => field?.toLocaleLowerCase("it").includes(needle));
+  return matchesTask(query, task.title, task.notes, task.category, task.order?.order_code,
+    task.assignee?.first_name, task.assignee?.last_name, project, task.contatto?.first_name,
+    task.contatto?.last_name, task.opportunita?.name, task.stock_item?.name);
 }
 export function isDashboardTaskOverdue(task: Pick<DashboardTask, "status" | "due_date">, today: Date, statuses?: TaskStatusDefinition[]) {
   const due = dashboardDateKey(task.due_date);

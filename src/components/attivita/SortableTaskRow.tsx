@@ -1,3 +1,4 @@
+import { TaskRowAssignee } from "./TaskRowAssignee";
 import { compactTitle } from "@/lib/attivita/compactTitle";
 import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
@@ -43,6 +44,7 @@ export interface AzioniRiga {
   onChangePriority: (priority: string) => void;
   onChangeDueDate: (date: string | null) => void;
   /** undefined quando l'attività è già dell'utente corrente */
+  onAssign?: (id: string) => Promise<void>;
   onAssignToMe?: () => void;
   onDuplicate: () => void;
   onPostpone: (giorni: number) => void;
@@ -235,10 +237,12 @@ export function SortableTaskRow({
       </TableCell>
         ),
         assegnatario: (
-      <TableCell className="max-w-[160px] truncate whitespace-nowrap text-muted-foreground">
-        {task.assigned_profile
-          ? `${task.assigned_profile.first_name} ${task.assigned_profile.last_name}`
-          : "—"}
+      <TableCell onClick={azioni?.onAssign ? ferma : undefined} className="max-w-[176px] truncate whitespace-nowrap text-muted-foreground">
+        {!readOnly && azioni?.onAssign ? <TaskRowAssignee key={task.updated_at ?? task.assigned_to}
+          company={task.company_id} current={task.assigned_to} title={task.title}
+          name={[task.assigned_profile?.first_name, task.assigned_profile?.last_name].filter(Boolean).join(" ") || (task.assigned_to ? t("Utente") : "")}
+          onAssign={azioni.onAssign} />
+          : [task.assigned_profile?.first_name, task.assigned_profile?.last_name].filter(Boolean).join(" ") || "—"}
       </TableCell>
         ),
         collegamento: (

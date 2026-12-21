@@ -3,13 +3,14 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import UnifiedTasks from "@/pages/azienda/UnifiedTasks";
-const data = vi.hoisted(() => ({ readOnly:false, filters: {} as Record<string,string>, reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
+const data = vi.hoisted(() => ({ admin:true, office:false, writes: [] as unknown[], readOnly:false, filters: {} as Record<string,string>, reads: [] as string[], companyId: "tenant-a", count: 125, denyLink: false, holdLink: null as null | Promise<unknown> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: data.companyId }, user: { id: "user-a" }, role: "company_admin" }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewTeamTasks: true, solaLettura: data.readOnly, permissionsLoading: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: data.admin, canViewTeamTasks: true, solaLettura: data.readOnly, permissionsLoading: false }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [{ value: "da_fare", label: "Da fare", stage: "todo", order: 0 }], saveStatuses: vi.fn(), resetStatuses: vi.fn() }) }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string, args?: Record<string, unknown>) => s.replace(/\{([^}]+)\}/g, (_, key) => String(args?.[key] ?? key)), dateFnsCampo: (): undefined => undefined }));
 vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async (): Promise<unknown[]> => [], excludeArchivedOrders: (q: unknown) => q }));
+vi.mock("@/lib/taskActivityLog", () => ({ logTaskActivity: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  rpc: async (_name: string, args: any) => {
   data.filters = args.p_filters; data.reads.push("rpc-page");
@@ -21,12 +22,18 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  from: (table: string) => {
   data.reads.push(table); const q: Record<string, unknown> = {}; let ids: string[]=[];
   for(const name of ["select","eq","order"])q[name]=()=>q;
+  q.update=(patch: unknown) => {
+    data.writes.push(patch);
+    for(const method of ["eq","is"]) q[method]=(...args: unknown[])=>{ data.writes.push([method,...args]); return q; };
+    return q;
+  };
+  q.single=async () => ({data:{id:"task-0"},error:null as null});
   q.in=(_key: string, values: string[])=>{ids=values;return q};
-  q.then=(resolve: (v:unknown)=>void)=> { if(table === "tasks" && ids.length === 1 && data.denyLink) return resolve({ data: null, error: new Error("revoked") }); if(table === "tasks" && ids.length === 1 && data.holdLink) return data.holdLink.then(resolve); return resolve({data:table==="tasks"?ids.map(id=>({id,company_id:data.companyId,title:`Lavoro ${id.slice(5)}`,status:"da_fare",priority:"normale",assigned_to:"user-a",created_by:null as string | null,due_date:null as string | null})):[],error:null}); };
+  q.then=(resolve: (v:unknown)=>void)=> { if(table === "tasks" && ids.length === 1 && data.denyLink) return resolve({ data: null, error: new Error("revoked") }); if(table === "tasks" && ids.length === 1 && data.holdLink) return data.holdLink.then(resolve); return resolve({data:table==="tasks"?ids.map(id=>({id,company_id:data.companyId,ufficio_id:data.office?"office":null,updated_at:"v1",title:`Lavoro ${id.slice(5)}`,status:"da_fare",priority:"normale",assigned_to:"user-a",created_by:null as string | null,due_date:null as string | null})):[],error:null}); };
   return q;
  }
 } }));
-vi.mock("@/components/attivita/SortableTaskRow", () => ({ SortableTaskRow: ({ task, onSelect, onToggleSelect, isSelected, dragDisabled }: any) => <tr><td><button onClick={onSelect}>{task.title}</button><input aria-label={`Seleziona ${task.title}`} type="checkbox" checked={isSelected} onChange={onToggleSelect} /><span data-testid="drag-state">{dragDisabled ? "disabled" : "enabled"}</span></td></tr> }));
+vi.mock("@/components/attivita/SortableTaskRow", () => ({ SortableTaskRow: ({ task, onSelect, onToggleSelect, isSelected, dragDisabled, azioni }: any) => <tr><td>{task.id==="task-0" && azioni?.onAssign && <button onClick={()=>azioni.onAssign("user-b")}>Riassegna</button>}<button onClick={onSelect}>{task.title}</button><input aria-label={`Seleziona ${task.title}`} type="checkbox" checked={isSelected} onChange={onToggleSelect} /><span data-testid="drag-state">{dragDisabled ? "disabled" : "enabled"}</span></td></tr> }));
 vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task }: any) => task ? <div data-testid="task-detail">{task.title}</div> : null }));
 vi.mock("@/components/attivita/MyDayView", () => ({ MyDayView: () => <div>Giornata personale</div> }));
 vi.mock("@/components/attivita/TaskQuickAdd", () => ({ TaskQuickAdd: (): null => null }));
@@ -35,7 +42,7 @@ vi.mock("@/components/campo/DaApprovareCantieri", () => ({ DaApprovareCantieri: 
 vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: (): null => null }));
 vi.mock("@/components/tasks/TaskStatusSettingsDialog", () => ({ TaskStatusSettingsDialog: (): null => null }));
 vi.mock("@/components/tasks/BulkActionsBar", () => ({ BulkActionsBar: ({ selectedIds }: any) => <p data-testid="selection-count">{selectedIds.size}</p> }));
-afterEach(cleanup); beforeEach(() => { data.readOnly = false; data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
+afterEach(cleanup); beforeEach(() => { data.admin = true; data.writes = []; data.office = false; data.readOnly = false; data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
 function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita") {
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
  const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded /></QueryClientProvider></MemoryRouter>);
@@ -136,4 +143,48 @@ it("Agenda applica il periodo del link sul server e azzera anche le date", async
  await waitFor(() => expect(data.filters).toMatchObject({fromDay:"2026-11-21",toDay:"2026-11-21"}));
  fireEvent.click(screen.getAllByText("Azzera filtri")[0]);
  await waitFor(() => expect(data.filters).toMatchObject({fromDay:"",toDay:""}));
+});
+
+it("mantiene il periodo tra lista, kanban e agenda e lo rimuove senza perdere la priorità", async () => {
+  mount("all", "/azienda/attivita?priorita=alta&dal=2026-11-02&al=2026-11-20");
+  const expected = {fromDay:"2026-11-02",toDay:"2026-11-20",priority:"alta"};
+  await waitFor(() => expect(data.filters).toMatchObject(expected));
+  fireEvent.click(screen.getByRole("button", {name:"Vista kanban"}));
+  await waitFor(() => expect(data.filters).toMatchObject({...expected, columns:"true"}), {timeout:5000});
+  fireEvent.click(screen.getByRole("button", {name:"Vista agenda"}));
+  await waitFor(() => expect(data.filters).toMatchObject({...expected, columns:"false"}), {timeout:5000});
+  fireEvent.click(await screen.findByRole("button", {name:"Rimuovi filtro data"}));
+  await waitFor(() => expect(data.filters).toMatchObject({fromDay:"",toDay:"",priority:"alta"}));
+});
+
+it("riassegna dalla riga con i controlli su azienda, versione e responsabile corrente", async () => {
+  data.count = 2;
+  mount();
+  fireEvent.click(await screen.findByRole("button", {name:"Riassegna"}));
+  await waitFor(() => expect(data.writes).toEqual([
+    {assigned_to:"user-b"}, ["eq","company_id","tenant-a"], ["eq","id","task-0"],
+    ["eq","updated_at","v1"], ["is","ufficio_id",null], ["eq","assigned_to","user-a"],
+  ]));
+});
+it.each(["staff", "office", "readOnly"])("protegge la riassegnazione in modalità %s", async mode => {
+  data.count = 2;
+  data.admin = mode !== "staff";
+  data.office = mode === "office";
+  data.readOnly = mode === "readOnly";
+  mount();
+  await screen.findByRole("button", {name:"Lavoro 0"});
+  expect(screen.queryByRole("button", {name:"Riassegna"})).toBeNull();
+});
+
+it("applica sette giorni inclusivi prima della paginazione", async () => {
+  data.count = 2;
+  mount();
+  fireEvent.click(screen.getByRole("button", {name:"Filtri · Scadenza"}));
+  fireEvent.click(screen.getByRole("button", {name:"Prossimi 7 giorni"}));
+  await waitFor(() => {
+    const {fromDay, toDay} = data.filters;
+    expect(Date.parse(toDay) - Date.parse(fromDay)).toBe(6 * 86400000);
+  });
+  fireEvent.click(screen.getByRole("button", {name:"Rimuovi filtro data"}));
+  await waitFor(() => expect(data.filters).toMatchObject({fromDay:"",toDay:""}));
 });
