@@ -73,6 +73,7 @@ type Result<T> = Promise<{
   data: T | null;
   error: { code: string; message: string } | null;
 }>;
+type InsertAction = Omit<Command,"replaceRejected"> & {id:string; task_id:string; company_id:string};
 interface Client {
   rpc(
     name: "attivita_posta",
@@ -85,7 +86,7 @@ interface Client {
   ): Result<MailRow[]>;
   from(table: "task_actions"): {
     insert(
-      row: Command & { id: string; task_id: string; company_id: string },
+      row: InsertAction | InsertAction[],
     ): Result<null>;
     select(fields: "*"): {
       eq(
@@ -146,7 +147,7 @@ export async function commitAction(
   const {replaceRejected,...fields}=command;
   const entry={...fields,id:key,task_id:id,company_id:company};
   // Un unico INSERT: il ritiro non può lasciare la scheda senza approvazione.
-  const payload=replaceRejected && fields.kind==="review" ? [
+  const payload:InsertAction|InsertAction[]=replaceRejected && fields.kind==="review" ? [
     {...entry,reference_id:null},
     {id:crypto.randomUUID(),task_id:id,company_id:company,kind:"cancel",recipient:actor,reference_id:replaceRejected,subject:null},
   ] : entry;
