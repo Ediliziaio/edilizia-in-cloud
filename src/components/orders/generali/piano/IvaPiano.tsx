@@ -21,8 +21,8 @@ export function InterruttoreIva({ conIva, onCambia, className }: { conIva: boole
   const tr = useT();
   return (
     <div className={cn("generale-iva-interruttore", className)} role="group" aria-label={tr("Importi del piano: senza o con IVA")}>
-      <button type="button" aria-pressed={!conIva} onClick={() => onCambia(false)}>{tr("Senza IVA")}</button>
       <button type="button" aria-pressed={conIva} onClick={() => onCambia(true)}>{tr("Con IVA")}</button>
+      <button type="button" aria-pressed={!conIva} onClick={() => onCambia(false)}>{tr("Senza IVA")}</button>
     </div>
   );
 }

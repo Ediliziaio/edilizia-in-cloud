@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   removeChannel: vi.fn(),
   mail: vi.fn(),
   invoke: vi.fn(),
+  emptyThread: false,
   content: [] as {
     id: string;
     user_id: string;
@@ -35,6 +36,10 @@ vi.mock("@/lib/attivita/collaboration", async (importOriginal) => ({
   actions: state.actions,
   mail: state.mail,
 }));
+vi.mock("@/hooks/useTaskStatuses", async () => {
+  const { DEFAULT_TASK_STATUS_DEFINITIONS } = await import("@/lib/taskStatuses");
+  return { useTaskStatuses: () => ({ statuses: DEFAULT_TASK_STATUS_DEFINITIONS }) };
+});
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
   useCompanyStaffUsers: () => ({
     data: [{ id: "luca", first_name: "Luca", last_name: "Sala" }],
@@ -105,7 +110,7 @@ vi.mock("@/integrations/supabase/client", () => ({
                       position: 5,
                     },
                   ]
-                : state.content.length
+                : state.emptyThread || state.content.length
                   ? state.content
                   : [
                       {
@@ -125,6 +130,7 @@ setupRadixMenus();
 afterEach(cleanup);
 beforeEach(() => {
   state.channel.mockReset();
+  state.emptyThread = false;
   state.content = [];
   state.role = "company_admin";
   state.readonly = false;
@@ -138,6 +144,7 @@ beforeEach(() => {
 function mount(
   inbox = false,
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  summary?: { target: HTMLElement; reveal: () => void; base: string },
 ) {
   return render(
     <MemoryRouter>
@@ -146,6 +153,7 @@ function mount(
           <TaskInbox />
         ) : (
           <TaskDiscussion
+            summary={summary}
             completed={state.completed}
             company="A"
             id="parent"
@@ -461,7 +469,7 @@ const assignedJobs = [
     assigned_to: "me",
   },
 ];
-function teamSetup() {
+function teamSetup(summary?: Parameters<typeof mount>[2]) {
   state.actions.mockResolvedValue([
     {
       id: "watch",
@@ -481,7 +489,7 @@ function teamSetup() {
     })),
   ]);
   state.mail.mockResolvedValue(assignedJobs);
-  mount();
+  mount(false, undefined, summary);
 }
 async function tab(name: string) {
   await screen.findByText("Misurare la porta");
@@ -683,4 +691,45 @@ it("limita l'elenco ai collaboratori e cerca per nome fra i partecipanti", async
   expect(screen.getByText("Responsabile")).toBeVisible();
   expect(screen.queryByText("Osservatore", { selector: "span" })).toBeNull();
   expect(screen.getByRole("button", { name: "Osservatore 0" })).toBeVisible();
+});
+
+it("ordina le sottoattività accanto al modulo e apre la delega senza inviarla", async () => {
+  const target = document.createElement("div");
+  const reveal = vi.fn();
+  teamSetup({ target, reveal, base: "/azienda/attivita" });
+  await waitFor(() => expect(target.querySelectorAll("a")).toHaveLength(3));
+  expect(target.querySelector("progress")?.value).toBe(1);
+  expect(target.querySelector("a")?.target).toBe("_blank");
+  fireEvent.change(target.querySelector("select")!, { target: { value: "date" } });
+  expect(target.querySelector("a")?.textContent).toContain("Controlla pavimento");
+  fireEvent.change(target.querySelector("select")!, { target: { value: "priority" } });
+  expect(target.querySelector("a")?.textContent).toContain("Verifica umidità");
+  fireEvent.click(target.querySelector("button")!);
+  expect(reveal).toHaveBeenCalledOnce();
+  expect(await screen.findByLabelText("Risultato richiesto")).toBeVisible();
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("il riepilogo dello staff non offre la delega e nasconde i dati non accessibili", async () => {
+  state.role = "company_staff";
+  const target = document.createElement("div");
+  teamSetup({ target, reveal: vi.fn(), base: "/azienda/attivita" });
+  state.mail.mockResolvedValue(assignedJobs.slice(1));
+  await waitFor(() => expect(target.querySelectorAll("a")).toHaveLength(2));
+  expect(target.textContent).not.toContain("Verifica umidità");
+  expect(target.querySelector("progress")).toBeNull();
+  expect(target.textContent).not.toContain("Delega");
+  expect(target.querySelector('[aria-label^="Cambia assegnatario"]')).toBeNull();
+  expect(target.querySelector('[aria-label="Cambia priorità · Rilievo"]')).not.toBeNull();
+  expect(target.querySelector('[aria-label="Cambia priorità · Controlla pavimento"]')).toBeNull();
+});
+
+it("avvia una menzione nella conversazione vuota senza inviare il messaggio", async () => {
+  state.emptyThread = true;
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Menziona" }));
+  const editor = screen.getByLabelText("Scrivi un commento...");
+  expect(editor).toHaveFocus();
+  expect(editor).toHaveValue("@");
+  expect(screen.getByText("@Luca Sala")).toBeVisible();
+  expect(state.action).not.toHaveBeenCalled();
 });

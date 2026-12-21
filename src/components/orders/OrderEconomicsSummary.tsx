@@ -294,7 +294,7 @@ export function OrderEconomicsSummary({
   };
 
   // CONSUNTIVO materiali = somma degli ordini fornitore (ODA) realmente emessi.
-  const { data: oda = [], isPending: odaPending } = useQuery({
+  const { data: oda = [], isPending: odaPending, isError: odaError } = useQuery({
     queryKey: ["oes-oda", orderId], // chiave DEDICATA
     enabled: !!orderId,
     staleTime: 2 * 60 * 1000,
@@ -414,7 +414,7 @@ export function OrderEconomicsSummary({
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
   const costsLoading = maturato.isLoading || itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
-  if (baseError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
+  if (baseError || odaError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
       <Card id="section-conto-economico" className="scroll-mt-24">
@@ -483,7 +483,25 @@ export function OrderEconomicsSummary({
         {(() => {
           const totale = controlWorkflow.controls.length;
           const daFare = controlWorkflow.controls.filter((c) => !c.resolved);
-          const tuttoOk = daFare.length === 0;
+          // I controlli operativi non certificano la quadratura del conto economico.
+          const esclusi = structure.data?.storico?.esclusi ?? 0;
+          const operai = (previsto.fonti?.allAssignments ?? []).filter(a => a.source === "employee" && (a.hours ?? 0) > 0);
+          const verificheAperte = [
+            controlWorkflow.isError && "Controlli non disponibili",
+            quality.status !== "ready" && quality.label,
+            budgetIncompleto && "Budget incompleto",
+            permessi.canViewCosts && operai.some(a => a.cost_consuntivo === 0) && "Ore lavorate senza costo",
+            permessi.canViewCosts && operai.some(a => a.planned_hours == null) && "Ore pianificate mancanti",
+            controlloPersonale && "Costi del personale da verificare",
+            salIncluso > 0 && actual.labor - conto.risorseDedicate.consuntivo > 0.005 &&
+              "Confronta squadre e SAL residui prima di confermare i costi",
+            quadro?.sal_cliente.some(s => (s.stato === "approvato" || s.stato === "firmato") && s.importo_totale == null)
+              && "Progressivi SAL da verificare",
+            permessi.canViewOrderPayables && (cassaIncerta || quadroPagamenti.isError) && "Cassa da riconciliare",
+            permessi.canViewMargins && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
+              : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
+          ].filter(Boolean);
+          const tuttoOk = daFare.length === 0 && !verificheAperte.length && !controlWorkflow.isLoading;
           return (
             <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/30">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -516,6 +534,11 @@ export function OrderEconomicsSummary({
                   </button>
                 </span>
               </div>
+              {verificheAperte.length > 0 && (
+                <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" role="status">
+                  {verificheAperte.join(" · ")}
+                </p>
+              )}
               {controlliAperti && (
                 <ul className="mt-1.5 grid gap-x-4 gap-y-0.5 border-t pt-1.5 sm:grid-cols-2">
                   {controlWorkflow.controls.map((check) => {

@@ -1,0 +1,59 @@
+name: Controlli MCP locali
+on:
+  pull_request:
+    paths:
+      - 'src/**/*.tsx'
+      - 'src/lib/fatturazione/**'
+      - 'supabase/functions/**'
+      - 'scripts/mcp-*'
+      - 'scripts/test-mcp-*.mjs'
+      - 'src/lib/computo/**'
+      - 'scripts/build-mcp-*.mjs'
+      - 'src/lib/orders/**'
+      - 'src/lib/orderUtils.ts'
+      - 'supabase/migrations/**'
+      - 'docs/mcp-v2/**'
+      - '.github/workflows/mcp-inventario.yml'
+permissions:
+  contents: read
+jobs:
+  inventario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.6
+      - name: Controlla schema e accessi, confronta inventario
+        run: |
+          python3 scripts/mcp-matrice.py
+          if ! git diff --quiet -- docs/mcp-v2/*ui.csv docs/mcp-v2/percorsi.csv; then
+            echo "::warning::Azioni o percorsi UI cambiati. Classificare le differenze nella matrice MCP."
+            git diff --stat -- docs/mcp-v2
+          fi
+          git diff --exit-code -- docs/mcp-v2/strumenti.csv docs/mcp-v2/profili.csv docs/mcp-v2/capacita.csv
+      - name: Prove isolate senza listener
+        run: deno test --no-lock --node-modules-dir=none --allow-env=APP_URL,SUPABASE_URL --import-map=supabase/functions/platform-mcp/import_map.json scripts/mcp-v2.test.ts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Confronta i calcoli e verifica le transazioni su PostgreSQL isolato
+        run: |
+          npm install --prefix "$RUNNER_TEMP/mcp" --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.8 esbuild@0.25.12
+          ln -s "$RUNNER_TEMP/mcp/node_modules" scripts/node_modules
+          node scripts/build-mcp-commessa.mjs
+          node scripts/build-mcp-registro.mjs
+          git diff --exit-code -- supabase/functions/_shared/calcoloCommessa.mjs supabase/functions/platform-mcp/registroVendite.mjs
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+          node scripts/test-mcp-computo-pdf.mjs
+          node scripts/test-mcp-personale.mjs --pdf-classico
+          node scripts/test-mcp-safety.mjs "$(node -p "require.resolve('@electric-sql/pglite',{paths:['./scripts']})")"
+          node scripts/test-mcp-variante.mjs
+          export MCP_PGBIN="$(pg_config --bindir)"
+          test -x "$MCP_PGBIN/initdb"
+          node scripts/test-mcp-commesse.mjs --concorrenza

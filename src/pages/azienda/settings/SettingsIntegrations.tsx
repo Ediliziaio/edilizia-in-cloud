@@ -46,7 +46,6 @@ import {
   statoWhatsAppDaiNumeri,
   type NumeroPerStato,
 } from "@/lib/impostazioni/statoWhatsAppIntegrazione";
-import { useApiKeys } from "@/hooks/useApiKeys";
 import { MetaIntegrationWizard } from "@/components/integrations/MetaIntegrationWizard";
 import { MetaTroubleshootDialog } from "@/components/integrations/MetaTroubleshootDialog";
 // Stato delle schede «di squadra»: stesse query dei loro popup (una sola chiamata).
@@ -137,11 +136,9 @@ function makeMetaWizardWrapper(
 export default function SettingsIntegrations() {
   const t = useT();
   const { effectiveCompany, user, role } = useAuth();
-  const companyId = (effectiveCompany as any)?.id;
+  const companyId = effectiveCompany?.id;
 
-  // Assistenti AI: quante chiavi attive e non scadute (le usano Claude Code e
-  // Claude Desktop) e quanti collegamenti OAuth, divisi per Claude e ChatGPT.
-  const { data: aiKeys = [], isError: aiKeysError, isLoading: aiKeysLoading } = useApiKeys(companyId);
+  // La scheda mostra il collegamento web personale. Le chiavi sono gestite separatamente.
   const { data: aiGrants = [], isError: aiGrantsError, isLoading: aiGrantsLoading } = useOAuthGrants(companyId);
   const userId = user?.id;
   const permissions = usePermissions();
@@ -434,11 +431,11 @@ export default function SettingsIntegrations() {
 
     // A saved credential is configuration, not evidence of a working client.
     for (const client of ["claude", "chatgpt"] as const) {
-      result[client] = aiGrantsError || (client === "claude" && aiKeysError)
+      result[client] = aiGrantsError
         ? { status: "warning", detail: t("Stato non verificabile · riprova") }
-        : aiGrantsLoading || (client === "claude" && aiKeysLoading)
+        : aiGrantsLoading
           ? { status: "warning", detail: t("Verifica collegamenti…") }
-          : statoCollegamentoAi(client, aiGrants, aiKeys);
+          : statoCollegamentoAi(client, aiGrants.filter(g => userId && g.user_id === userId), []);
     }
 
     return result;
@@ -457,22 +454,23 @@ export default function SettingsIntegrations() {
     domini.daSistemare,
     contiBanca,
     incassiCarta,
-    aiKeys, aiGrants, aiKeysError, aiGrantsError, aiKeysLoading, aiGrantsLoading,
+    userId, aiGrants, aiGrantsError, aiGrantsLoading,
     t,
   ]);
 
   // ── Stale token warnings (>60gg) ──────────────────────────────────────────
+  const [aperturaPagina] = useState(() => Date.now());
   const staleTokenWarnings = useMemo(() => {
     const warnings: Array<{ nome: string; giorni: number }> = [];
-    if (gcalConnection?.status === "connected" && (gcalConnection as any).updated_at) {
+    if (gcalConnection?.status === "connected" && gcalConnection.updated_at) {
       const ageDays = Math.floor(
-        (Date.now() - new Date((gcalConnection as any).updated_at).getTime()) / 86400000,
+        (aperturaPagina - new Date(gcalConnection.updated_at).getTime()) / 86400000,
       );
       if (ageDays > TOKEN_STALE_DAYS) warnings.push({ nome: "Google Calendar", giorni: ageDays });
     }
-    if (appleCalConnection?.status === "connected" && (appleCalConnection as any).updated_at) {
+    if (appleCalConnection?.status === "connected" && appleCalConnection.updated_at) {
       const ageDays = Math.floor(
-        (Date.now() - new Date((appleCalConnection as any).updated_at).getTime()) / 86400000,
+        (aperturaPagina - new Date(appleCalConnection.updated_at).getTime()) / 86400000,
       );
       if (ageDays > TOKEN_STALE_DAYS) warnings.push({ nome: "Apple Calendar", giorni: ageDays });
     }
@@ -484,7 +482,7 @@ export default function SettingsIntegrations() {
       warnings.push({ nome: "Outlook", giorni: outlookCalConnection.giorniDalRinnovo });
     }
     return warnings;
-  }, [gcalConnection, appleCalConnection, outlookCalConnection]);
+  }, [aperturaPagina, gcalConnection, appleCalConnection, outlookCalConnection]);
 
   // ── "Risolvi problemi" Meta (stile GHL) + wizard con passo iniziale ───────
   // metaWizardStep = null → chiuso; "oauth" → ri-consenso permessi (Ricollega);

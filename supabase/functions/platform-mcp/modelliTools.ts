@@ -1,3 +1,5 @@
+import { caricaBozzaMcp } from "./computoNativo.ts";
+import { dettaglioComputoMcp } from "./modelliVendita.mjs";
 import { conversioneIntervento } from "./commessaIntervento.ts";
 import { leggiProgetto, revisionePreventivo } from "./revisionePreventivo.ts";
 import { emailPreventivo } from "./emailPreventivo.ts";
@@ -88,10 +90,14 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
     name: "simula_margine_preventivo",
     scope: "quotes:read",
     description:
-      "Simula il prezzo minimo per un margine percentuale sul ricavo netto IVA, distinto dal ricarico sul costo. Usa costi complessivi confermati e, se disponibile, il prezzo finale già scontato senza IVA. Massimo due decimali. Non modifica il preventivo e non stima costi mancanti.",
+      "Simula il prezzo minimo per un margine percentuale sul ricavo netto IVA, distinto dal ricarico sul costo. Usa costi complessivi confermati e, se disponibile, il prezzo finale già scontato senza IVA. Per il computo indica bozza_id e revisione al posto della vendita. Per una variante di manodopera indica ore_extra e costo_orario_eur. Massimo due decimali. Non modifica il preventivo e non stima costi mancanti.",
     inputSchema: {
       type: "object",
       properties: {
+        bozza_id: { type: "string", format: "uuid" },
+        revisione: { type: "integer", minimum: 1 },
+        ore_extra: { type: "number", minimum: 0.01, maximum: 100000 },
+        costo_orario_eur: { type: "number", minimum: 0.01, maximum: 10000 },
         costo_netto_eur: { type: "number", minimum: 0.01, maximum: 1000000000 },
         margine_obiettivo_pct: { type: "number", minimum: 0, maximum: 99.99 },
         vendita_netta_eur: {
@@ -110,16 +116,31 @@ export const MODELLI_VENDITA_TOOLS: ToolDef[] = [
         if (c / 100 !== n) throw new ToolError("Usa al massimo due decimali.");
         return c;
       };
-      const costo = centesimi(a.costo_netto_eur);
+      if ((a.ore_extra == null) !== (a.costo_orario_eur == null)) throw new ToolError("Specifica sia le ore extra sia il costo orario.");
+      if ((a.bozza_id == null) !== (a.revisione == null) || (a.bozza_id && a.vendita_netta_eur != null))
+        throw new ToolError("Usa bozza e revisione insieme, in alternativa alla vendita manuale.");
+      const extra = a.ore_extra == null ? 0 : Math.round(centesimi(a.ore_extra) * centesimi(a.costo_orario_eur) / 100);
+      const costo = centesimi(a.costo_netto_eur) + extra;
+      if (costo > 100000000000) throw new ToolError("Costo totale fuori intervallo.");
+      let ricavo = a.vendita_netta_eur;
+      if (a.bozza_id) {
+        const { data } = await caricaBozzaMcp(_ctx, a);
+        const riepilogo = dettaglioComputoMcp(data.payload, 0).importi;
+        if (riepilogo?.imponibile == null || riepilogo.imponibile <= 0 || data.total == null || Number(data.total) !== riepilogo.totale)
+          throw new ToolError("Imponibile non riconciliato. Verifica le voci e il totale in EIC.");
+        ricavo = riepilogo.imponibile;
+      }
       const punti = centesimi(a.margine_obiettivo_pct);
       // Arrotonda in alto al centesimo per non scendere sotto la soglia richiesta.
       const minimo = Math.ceil(costo * 10000 / (10000 - punti));
-      const vendita = a.vendita_netta_eur === undefined
+      const vendita = ricavo === undefined
         ? minimo
-        : centesimi(a.vendita_netta_eur);
+        : centesimi(ricavo);
       return {
         simulazione: true,
         iva_inclusa: false,
+        ...(a.bozza_id ? { bozza_id: a.bozza_id, revisione: a.revisione } : {}),
+        ...(extra ? { costo_extra_eur: extra / 100, costo_iniziale_eur: a.costo_netto_eur } : {}),
         costo_netto_eur: costo / 100,
         margine_obiettivo_pct: punti / 100,
         prezzo_minimo_eur: minimo / 100,

@@ -65,7 +65,7 @@ describe("Assistente AI: permessi leggibili e avviso a chi approva (18/12/2026)"
 
   it("la proposta in coda avvisa gli amministratori, una volta sola e senza argomenti", () => {
     expect(indice).toContain("if (coda.cached !== true)");
-    expect(indice.indexOf("avvisaPropostaInAttesa(admin")).toBeLessThan(indice.indexOf("L'amministratore è stato avvisato adesso"));
+    expect(indice.indexOf("avvisaPropostaInAttesa(admin")).toBeLessThan(indice.indexOf("Un altro amministratore autorizzato"));
     expect(avviso).toContain('rpc("mcp_e_admin_azienda"');
     expect(avviso).toContain("PAGINA_DA_APPROVARE");
     expect(avviso).not.toContain("args");

@@ -194,3 +194,14 @@ describe("lettura dal database", () => {
     ]);
   });
 });
+
+it("simula solo il residuo vendite senza aliquota, conservando documenti, zero e utile netto", async () => {
+  const { riepilogoIvaVendite } = await import("@/lib/orders/generali/pianoIva");
+  const vendite = [null, 0, 10].map((aliquotaIva,i)=>voce({id:String(i),tipo:"ricavo",categoria:"vendite",importo:100,aliquotaIva}));
+  const c = confrontoConIva(confrontoVoci(vendite,[riga({id:"f",voceId:"0",tipo:"ricavo",importo:40})]),[iva("f",8)]);
+  const sim = riepilogoIvaVendite(c,4);
+  expect(sim.totali.ricavi).toMatchObject({previsto:314,reale:48,aFinire:272.4,stima:320.4});
+  expect(c.totali.ricavi.stima).toBe(318);
+  expect(sim.totali.margine).toEqual(c.totali.margine);
+  expect(riepilogoIvaVendite(c,null)).toBe(c);
+});

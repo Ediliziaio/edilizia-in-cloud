@@ -1,6 +1,6 @@
 import { TaskSearch } from "./TaskFilter";
 import { matchesTask } from "@/lib/attivita/workspace";
-import { AtSign, Ellipsis, X, Users } from "lucide-react";
+import { AtSign, Ellipsis, MessageSquare, X, Users } from "lucide-react";
 import {
   Popover,
   PopoverTrigger,
@@ -322,9 +322,16 @@ export function TaskComments({
         {t("Commenti")} · {comments.length}
       </h3>
       {isSuccess && !comments.length && (
-        <p className="py-2 text-center text-sm text-muted-foreground">
-          {t("Nessun messaggio in questa conversazione.")}
-        </p>
+        <div className="flex flex-col items-center gap-2 py-5 text-center text-sm text-muted-foreground">
+          <MessageSquare aria-hidden size={22} className="text-primary/70" />
+          <p>{t("Nessun messaggio in questa conversazione.")}</p>
+          {!readOnly && !content && (!!choices.size || office.data) && (
+            <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium text-foreground hover:bg-muted"
+              onClick={() => { setContent("@"); editor.current?.focus(); }}>
+              <AtSign size={15} />{t("Menziona")}
+            </button>
+          )}
+        </div>
       )}
       {(comments.length > 2 || messageSearch) && (
         <TaskSearch

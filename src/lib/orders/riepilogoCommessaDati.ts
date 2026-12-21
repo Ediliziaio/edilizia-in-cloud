@@ -8,7 +8,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { importoDocumentoValido, incassoQuotaCommessa } from "@/lib/fatturazione/incassoQuotaCommessa";
-type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => PromiseLike<{ data: unknown; error: unknown }>; storage?: any };
+type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => { setHeader: (nome: string, valore: string) => PromiseLike<{ data: unknown; error: unknown }> }; storage?: any };
 type Riga = Record<string, any>;
 
 /** Le parti del documento che si possono togliere prima di scaricarlo. */
@@ -475,7 +475,7 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     if (!permessi.vedeFatture) return null;
     try {
       if (!db.rpc || !opzioni.companyId) throw new Error("Azienda non disponibile");
-      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId });
+      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId }).setHeader("x-azienda-scheda", opzioni.companyId);
       if (error) throw error;
       return fattureProtettePerRiepilogo(data);
     } catch (e) {

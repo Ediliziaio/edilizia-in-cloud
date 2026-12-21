@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { TaskJobSummary } from "./TaskJobSummary";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { canReceiveTask } from "@/lib/attivita/recipients";
@@ -57,6 +59,7 @@ export default function TaskDiscussion({
   estimate,
   disabled,
   completed = false,
+  summary,
 }: {
   id: string;
   orderId?: string | null;
@@ -69,6 +72,7 @@ export default function TaskDiscussion({
   estimate?: number | null;
   disabled?: boolean;
   completed?: boolean;
+  summary?: { target: HTMLElement | null; base: string; reveal: () => void };
 }) {
   const tr = useTaskLanguage();
   const { user, role } = useAuth();
@@ -288,6 +292,11 @@ export default function TaskDiscussion({
   };
   return (
     <section className="task-collaboration min-w-0 space-y-3 rounded-2xl border bg-background p-3 text-sm shadow-sm">
+      {summary?.target && !teamProps.loading && !teamProps.failed && createPortal(
+        <TaskJobSummary company={company} readOnly={readOnly || locked} jobs={jobs} total={children.length} person={person} base={summary.base}
+          add={canDelegate && !composing ? () => { summary.reveal(); open("delegate"); } : undefined} />,
+        summary.target,
+      )}
       <div hidden={composing} className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <strong className="me-auto text-base tracking-tight">
@@ -683,6 +692,8 @@ export default function TaskDiscussion({
         </div>
         {active === "jobs" && (
           <TaskJobs
+            company={company}
+            readOnly={readOnly || locked}
             {...teamProps}
             key={id + ":" + owner + ":" + children.length}
             total={children.length}

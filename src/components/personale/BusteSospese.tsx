@@ -1,5 +1,6 @@
 import { useState, lazy, Suspense } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { profiloBusta } from "@/lib/paghe/profiloBusta";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { supabase } from "@/integrations/supabase/client";
 import { type Doc, useBusteMese } from "@/lib/paghe/useBusteMese";
@@ -150,11 +151,35 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
     [busy, B] = useState(false),
     [newP, N] = useState(false);
   const { data: profili = [], refetch, isError } = useAllHrProfili();
+  const codice = useQuery({
+    queryKey: ["paghe-cf", company, d.id],
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .from("hr_paghe_documenti")
+        .select("codice_fiscale_letto")
+        .eq("company_id", company)
+        .eq("id", d.id)
+        .eq("tipo", "cedolino")
+        .is("sostituito_da", null)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.codice_fiscale_letto ?? null;
+    },
+  });
+  const proposta = profiloBusta(profili, codice.data, d.nome_letto);
   const scelto = profili.find((p) => p.id === id);
+  const verificato =
+    proposta?.esatto &&
+    proposta.persona.id === id &&
+    !codice.isError &&
+    !isError;
   const client = useQueryClient();
   async function save() {
     if (
       busy ||
+      !verificato ||
       !id ||
       !window.confirm(
         "Associa solo in archivio alla persona selezionata? Controlla prima il codice fiscale sul PDF.",
@@ -184,6 +209,45 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
   }
   return (
     <>
+      {codice.isError ? (
+        <span role="alert">
+          Codice non disponibile.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void codice.refetch()}
+          >
+            Riprova
+          </button>
+        </span>
+      ) : codice.isPending ? (
+        <span>Verifico il documento…</span>
+      ) : proposta ? (
+        <div className="basis-full">
+          {proposta.esatto
+            ? "Codice fiscale corrispondente"
+            : "Possibile corrispondenza dalle prime sei lettere del codice fiscale. Controlla il PDF"}{" "}
+          ·{" "}
+          <b>
+            {proposta.persona.nome} {proposta.persona.cognome}
+          </b>{" "}
+          {id !== proposta.persona.id && (
+            <button
+              type="button"
+              disabled={busy}
+              className="underline"
+              onClick={() => set(proposta.persona.id)}
+            >
+              Seleziona profilo
+            </button>
+          )}
+        </div>
+      ) : (
+        <span>
+          Nessuna corrispondenza univoca. Controlla il codice completo e gli
+          eventuali duplicati.
+        </span>
+      )}
       <select
         aria-label="Profilo della busta"
         disabled={busy}
@@ -203,12 +267,7 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
       </select>
       <button
         type="button"
-        disabled={
-          busy ||
-          !scelto?.codice_fiscale?.trim() ||
-          !scelto.employee_id ||
-          isError
-        }
+        disabled={busy || !verificato}
         className="text-primary disabled:opacity-50"
         onClick={save}
       >
@@ -216,17 +275,24 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
       </button>
       <button
         type="button"
-        disabled={busy || isError}
+        disabled={busy || isError || (!scelto && !!proposta)}
         className="underline"
         onClick={() => N(true)}
       >
-        {scelto ? "Modifica profilo" : "Nuovo profilo"}
+        {scelto
+          ? scelto.codice_fiscale?.trim()
+            ? "Modifica profilo"
+            : "Completa profilo"
+          : "Nuovo profilo"}
       </button>
       {scelto && !scelto.codice_fiscale?.trim() && (
         <span>
           Codice fiscale assente. Verificalo sul PDF e completa il profilo
           esistente.
         </span>
+      )}
+      {scelto?.codice_fiscale?.trim() && !verificato && (
+        <span>Codice fiscale non verificato per questo profilo.</span>
       )}
       {newP && (
         <Suspense fallback="Caricamento…">

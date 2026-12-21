@@ -22,7 +22,9 @@ const stato = vi.hoisted(() => ({
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-demo" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  rpc: (nome: string, args: unknown) => {
+  rpc: (nome: string, args: unknown) => ({setHeader(header:string,azienda:string) {
+    expect(header).toBe("x-azienda-scheda");
+    expect(azienda).toBe("azienda-demo");
     stato.chiamate.push({ nome, args });
     if (nome !== "fattura_documenti_commessa_protetti") return Promise.resolve({ data: null, error: new Error("RPC inattesa") });
     const errore = stato.erroreCollisione ?? stato.erroreQuote ?? stato.erroreCollegati ?? stato.erroreProiezioni;
@@ -40,7 +42,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     });
     const incassi = stato.proiezioni ?? native.map(d => ({ fattura_id:d.id, credito_quota:Number(d.totale_da_pagare ?? 0), incassato_quota:Number(d.importo_pagato ?? 0) }));
     return Promise.resolve({ data: { ambito: stato.ambito, attribuzioni, native, importate: stato.importate, incassi }, error: null });
-  },
+  }}),
   from(tabella: string) {
     let perId = false;
     let origine: unknown;
