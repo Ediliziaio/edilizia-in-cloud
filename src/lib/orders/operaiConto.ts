@@ -55,7 +55,7 @@ export function operaiConto(assegnazioni: Impiego[], fasi: Fase[], totale: numbe
   };
 }
 export type OperaioConto = ReturnType<typeof operaiConto>["righe"][number];
-export type StatoPaga = { anno: number; mese: number; stato: string; data_pagamento: string | null };
+export type StatoPaga = { netto?: number | null; anno: number; mese: number; stato: string; data_pagamento: string | null };
 
 export function mesiPaga(dal: string, al: string, cedolini: StatoPaga[]) {
   const chiave = (a: number, m: number) => a * 12 + m - 1;
@@ -76,7 +76,9 @@ export function mesiPaga(dal: string, al: string, cedolini: StatoPaga[]) {
           : c?.stato === "bozza"
             ? "Bozza"
             : "Non disponibile";
-    return { periodo, stato, data: stato === "Pagato" ? c?.data_pagamento?.split("-").reverse().join("/") : null };
+    const netto = (stato === "Pagato" || stato === "Emesso") && c?.netto != null && Number.isFinite(Number(c.netto))
+      ? Number(c.netto) : null;
+    return { periodo, stato, netto, data: stato === "Pagato" ? c?.data_pagamento?.split("-").reverse().join("/") : null };
   });
 }
 

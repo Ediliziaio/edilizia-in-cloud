@@ -33,7 +33,7 @@ function Cedolini({ r }: { r: OperaioConto }) {
       readAllPages<StatoPaga>((from, to) =>
         supabase
           .from("hr_cedolini")
-          .select("anno,mese,stato,data_pagamento")
+          .select("anno,mese,stato,data_pagamento,netto")
           .eq("company_id", company!)
           .eq("employee_id", dipendente!)
           .gte("anno", Number(dal!.slice(0, 4)))
@@ -60,6 +60,7 @@ function Cedolini({ r }: { r: OperaioConto }) {
         {mesiPaga(dal!, al!, q.data).map((m) => (
           <div key={m.periodo} className="flex items-center justify-between gap-3 p-3">
             <dt>{m.periodo}</dt>
+            {m.netto != null && <dd className="tabular-nums">Netto {euro(m.netto)}</dd>}
             <dd className={m.stato === "Pagato" ? "font-semibold text-emerald-700" : ""}>
               {m.stato}
               {m.data && " il " + m.data}
@@ -90,6 +91,7 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
   if (!dati.righe.length && !totale && !personale && !verifiche?.length) return <p className="text-xs text-muted-foreground">Nessun operaio o costo interno registrato.</p>;
   return (
     <div className="space-y-2 text-xs">
+      {mostraCedolini && dati.righe.length > 0 && <p className="text-muted-foreground">Apri un operaio per vedere ore, costi e stato dei cedolini mensili.</p>}
       {dati.righe.length > 0 && (
         <div className="max-h-80 overflow-auto rounded-lg border bg-background">
           <table aria-label="Operai per fase" className="w-full whitespace-nowrap text-right tabular-nums">

@@ -164,26 +164,82 @@ it("noleggio senza fornitore: conserva fase, costo e assenza di prezzo", () => {
 });
 
 it("un ODA extra con due fasi mostra il prodotto una volta e ogni costo nella sua fase", () => {
-  const righe = righeAcquisti(
-    [{ ...oda, prodotti: [{ ...prodotto, order_item_id: null }] }],
-    [],
-    materiali,
-    [
-      { ...c, purchase_order_id: "a", amount: 40 },
-      { ...c, id: "d", purchase_order_id: "a", amount: 60, order_work_phase_id: "g" },
-    ],
-  );
-  expect(righe.map(r => [r.fase, r.cent])).toEqual([[undefined, null], ["f", 4000], ["g", 6000]]);
+  const righe = righeAcquisti([{ ...oda, prodotti: [{ ...prodotto, order_item_id: null }] }], [], materiali, [
+    { ...c, purchase_order_id: "a", amount: 40 },
+    { ...c, id: "d", purchase_order_id: "a", amount: 60, order_work_phase_id: "g" },
+  ]);
+  expect(righe.map((r) => [r.fase, r.cent])).toEqual([
+    [undefined, null],
+    ["f", 4000],
+    ["g", 6000],
+  ]);
   expect(sommaRighe(righe)).toBe(10000);
 });
 
 it("una registrazione parziale non attribuisce l'intero acquisto alla sua fase", () => {
-  const righe = righeAcquisti(
-    [{ ...oda, prodotti: [{ ...prodotto, order_item_id: null }] }],
-    [],
-    materiali,
-    [{ ...c, purchase_order_id: "a", amount: 40 }],
-  );
+  const righe = righeAcquisti([{ ...oda, prodotti: [{ ...prodotto, order_item_id: null }] }], [], materiali, [
+    { ...c, purchase_order_id: "a", amount: 40 },
+  ]);
   expect(righe[0].fase).toBeFalsy();
   expect(sommaRighe(righe)).toBe(10000);
+});
+
+it("privilegia il dettaglio della fattura riconciliata senza aggiungerlo all'ODA", () => {
+  const ft = {
+    id: "x",
+    numero: "F-001",
+    data: "2026-03-10",
+    imponibile: 104,
+    totale: 126.88,
+    quota: 104,
+    righe: [{ numero_linea: 1, descrizione: "Laterizi", quantita: 2, prezzo_unitario: 52, imponibile: 104 }],
+  };
+  const righe = righeAcquisti(
+    [{ ...oda, registrato: 104 }],
+    [],
+    materiali,
+    [{ ...c, amount: 104, purchase_order_id: "a" }],
+    new Map([["c", ft]]),
+  );
+  expect(righe).toHaveLength(1);
+  expect(righe[0]).toMatchObject({ fatture: [ft], ordine: "a", voce: "Laterizi", prezzo: 52, cent: 10400 });
+});
+it("una sola fattura per due ODA lascia ogni costo nella propria riga e il reso in magazzino", () => {
+  const f = { id: "f", numero: "FT1", data: "2026-04-14", imponibile: 500, totale: 610, quota: 300 };
+  const righe = righeAcquisti(
+    [
+      { ...oda, fatture: [f] },
+      { ...oda, id: "b", registrato: 200, fatture: [f] },
+    ],
+    [],
+    materiali,
+    [],
+  );
+  expect(righe.map((r) => r.fatture?.[0].quota)).toEqual([300, 300]);
+  expect(sommaRighe(righe)).toBe(30000);
+});
+it("squadra con due fatture senza raddoppiare il lavoro registrato", () => {
+  const costi = [
+    { ...c, order_external_team_id: "s", amount: 2200 },
+    { ...c, id: "d", order_external_team_id: "s", amount: 2000 },
+  ];
+  const fatture = new Map(
+    costi.map((k) => [k.id, { id: k.id, numero: "FT" + k.id, data: "2026-05-01", quota: k.amount }]),
+  );
+  const righe = righeSquadre(
+    [
+      {
+        id: "s",
+        source: "team",
+        external_team_id: "t",
+        executor_label: "Ditta",
+        phase_id: "p",
+        cost_consuntivo: 4200,
+      },
+    ],
+    { costi, fatture },
+    4200,
+  );
+  expect(righe[0].fatture?.map((f) => f.quota)).toEqual([2200, 2000]);
+  expect(sommaRighe(righe)).toBe(420000);
 });

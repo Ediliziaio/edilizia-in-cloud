@@ -4,6 +4,13 @@ import { documentiDb as db } from '@/lib/ddt/documentiPersistenti';
 import { readAllOrderRows } from '@/lib/orders/listScope';
 import { dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
 
+type QuotaDocumento = QuotaImpegno & {
+  fattura: {
+    id: string; numero_fattura: string | null; data_fattura: string | null;
+    totale_documento: number | null; imponibile_totale: number | null; tipo_documento: string | null;
+  } | null;
+};
+
 /** Solo gli ODA della commessa aperta, paginati; nessuna lettura di tutte le aziende. */
 export function useImpegniAcquisti(orderId: string, enabled: boolean) {
   const companyId = useEffectiveCompanyId();
@@ -15,14 +22,14 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
       const ordini = await readAllOrderRows<OrdineImpegno & { supplier_id:string|null; suppliers:{name:string|null}|null; issue_date: string | null; oda_number: string | null }>((from, to) => db.from('purchase_orders')
         .select('id,subtotal,issue_date,oda_number,supplier_id,suppliers(name)').eq('company_id', companyId).eq('order_id', orderId)
         .in('status', ['inviato', 'confermato', 'parziale', 'ricevuto']).order('id').range(from, to));
-      const costi: CostoImpegno[] = [], quote: QuotaImpegno[] = [], note: NotaImpegno[] = [];
+      const costi: CostoImpegno[] = [], quote: QuotaDocumento[] = [], note: NotaImpegno[] = [];
       for (let i = 0; i < ordini.length; i += 100) {
         const ids = ordini.slice(i, i + 100).map(o => o.id);
         const [c, q] = await Promise.all([
           readAllOrderRows<CostoImpegno>((from, to) => db.from('company_costs').select('id,purchase_order_id,amount')
             .eq('company_id', companyId).is('annullato_il', null).in('purchase_order_id', ids).order('id').range(from, to)),
-          readAllOrderRows<QuotaImpegno>((from, to) => db.from('fattura_ricevuta_ordini')
-            .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(stato,company_cost_id,costo:company_costs!fatture_ricevute_company_cost_id_fkey!inner(id))')
+          readAllOrderRows<QuotaDocumento>((from, to) => db.from('fattura_ricevuta_ordini')
+            .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(id,numero_fattura,data_fattura,totale_documento,imponibile_totale,tipo_documento,stato,company_cost_id,costo:company_costs!fatture_ricevute_company_cost_id_fkey!inner(id))')
             .eq('company_id', companyId).is('fattura.costo.annullato_il', null).in('purchase_order_id', ids).order('id').range(from, to)),
         ]);
         costi.push(...c); quote.push(...q);
@@ -33,7 +40,25 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
           .in('company_cost_id', costi.slice(i, i + 100).map(c => c.id)).in('tipo_documento', ['TD04', 'passive_credit_note'])
           .order('id').range(from, to)));
       }
-      const dettaglio = dettaglioAcquisti(ordini, costi, quote, note);
+      // Una fattura può coprire più ODA della stessa commessa. Conserva una sola
+      // quota di commessa per documento, separata dai costi dei singoli ordini.
+      const perFattura = new Map<string, number>();
+      const perOrdine = new Map<string, NonNullable<QuotaDocumento["fattura"]>[]>();
+      for (const q of quote) {
+        const f = q.fattura;
+        if (f?.stato !== "contabilizzata" || !f.company_cost_id) continue;
+        perFattura.set(f.id, (perFattura.get(f.id) ?? 0) + Math.round(Number(q.importo) * 100));
+        const lista = perOrdine.get(q.purchase_order_id) ?? [];
+        lista.push(f);
+        perOrdine.set(q.purchase_order_id, lista);
+      }
+      const dettaglio = dettaglioAcquisti(ordini, costi, quote, note).map(o => ({
+        ...o,
+        fatture: (perOrdine.get(o.id) ?? []).map(f => ({
+          id: f.id, numero: f.numero_fattura, data: f.data_fattura, tipo: f.tipo_documento,
+          imponibile: f.imponibile_totale, totale: f.totale_documento, quota: perFattura.get(f.id)! / 100,
+        })),
+      }));
       return {
         dettaglio, ...totaliAcquisti(dettaglio),
         dateOrdini: ordini.flatMap(o => o.issue_date ? [o.issue_date] : []),

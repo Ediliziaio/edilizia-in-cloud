@@ -3,11 +3,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { documentiDb as db } from "@/lib/ddt/documentiPersistenti";
 import { costiPerDestinazione } from "@/lib/orders/quoteCostoCommessa";
-import type { CostoDellaVoce } from "@/lib/orders/filtroDettaglioConto";
+import { quotaDellaCommessa, type CostoDellaVoce } from "@/lib/orders/filtroDettaglioConto";
 
 export type DocumentoCosto = {
   id: string;
   numero: string | null;
+  imponibile?: number | null;
+  totale?: number | null;
+  quota?: number | null;
+  tipo?: string | null;
   data: string | null;
   fornitore?: string | null;
   righe?: unknown;
@@ -17,6 +21,9 @@ type Fattura = {
   id: string;
   company_cost_id: string;
   numero_fattura: string | null;
+  imponibile_totale?: number | null;
+  totale_documento?: number | null;
+  tipo_documento?: string | null;
   data_fattura: string | null;
   cedente_ragione_sociale?: string | null;
   righe?: unknown;
@@ -60,13 +67,16 @@ export function useDocumentiCostoCommessa(orderId: string, conRighe: boolean) {
         [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()],
         orderId,
       );
+      const perId = new Map(costi.map((c) => [c.id, c]));
       const ambigui = new Set<string>();
       const fatture = new Map<string, DocumentoCosto>();
       for (let i = 0; i < costi.length; i += 100) {
         const blocco = costi.slice(i, i + 100).map((c) => c.id);
         const colonne =
           "id, company_cost_id, numero_fattura, data_fattura" +
-          (conRighe ? ",cedente_ragione_sociale,righe,conti_righe" : "");
+          (conRighe
+            ? ",cedente_ragione_sociale,righe,conti_righe,imponibile_totale,totale_documento,tipo_documento"
+            : "");
         const righe = await allPaymentRows<Fattura>((da, a) =>
           db
             .from("fatture_ricevute")
@@ -81,7 +91,12 @@ export function useDocumentiCostoCommessa(orderId: string, conRighe: boolean) {
             ambigui.add(f.company_cost_id);
             continue;
           }
+          const costo = perId.get(f.company_cost_id);
           fatture.set(f.company_cost_id, {
+            imponibile: f.imponibile_totale,
+            totale: f.totale_documento,
+            quota: costo ? quotaDellaCommessa(costo, orderId) : null,
+            tipo: f.tipo_documento,
             id: f.id,
             numero: f.numero_fattura,
             data: f.data_fattura,

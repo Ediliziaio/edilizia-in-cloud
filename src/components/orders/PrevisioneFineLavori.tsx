@@ -299,6 +299,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           ) : sotto(`${v.key}-libero`,
             <label htmlFor={`stima-${v.key}`} className="cursor-pointer">
               {t("Ancora da spendere")}
+              {stime[v.key] === 0 && <span className="ml-1.5 text-[11px]">· nessuna spesa aggiuntiva stimata</span>}
               {props.lavoriTerminati && v.budget != null && stime[v.key] == null && (v.budget > (v.finale ?? v.budget)) &&
                 <span className="ml-1.5 text-[11px]"> · lavori conclusi, risparmio escluso</span>}
               {approssimata && <span className="ml-1.5 text-[11px]">{t("· dal budget")}</span>}

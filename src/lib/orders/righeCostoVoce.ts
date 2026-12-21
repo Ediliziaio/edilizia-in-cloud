@@ -14,6 +14,7 @@ export type RigaCosto = {
   voce: string;
   fase?: string | null;
   documento: string;
+  fatture?: DocumentoCosto[];
   ordine?: string;
   conto?: string;
   quantita?: number | null;
@@ -39,6 +40,7 @@ export type OrdineCosto = {
   supplier_id?: string | null;
   suppliers?: { name: string | null } | null;
   prodotti?: Prodotto[];
+  fatture?: DocumentoCosto[];
 };
 type Documenti = { costi: CostoDellaVoce[]; fatture: Map<string, DocumentoCosto> };
 type Articolo = Pick<PhaseMaterial, "name" | "id" | "phase_id" | "unita_misura">;
@@ -106,6 +108,7 @@ export function registrazioniVoce(
       soggetto: c.suppliers?.name || f?.fornitore || "Fornitore non indicato",
       soggettoId: c.supplier_id,
       fase: c.order_work_phase_id,
+      ...(f ? { fatture: [f] } : {}),
       documento: f?.numero || c.documento_riferimento || "Costo diretto",
     };
     const parti = contiDelDettaglio(c, filtro, orderId, mappa);
@@ -141,10 +144,13 @@ export function registrazioniVoce(
 export function righeSquadre(assegnazioni: Squadra[], d: Documenti, totale: number): RigaCosto[] {
   if (!cent(totale)) return [];
   const documenti = new Map<string, string[]>();
+  const fatture = new Map<string, DocumentoCosto[]>();
   for (const c of d.costi)
     if (c.order_external_team_id) {
       const id = c.order_external_team_id;
-      const numero = d.fatture.get(c.id)?.numero || c.documento_riferimento;
+      const documento = d.fatture.get(c.id);
+      if (documento) fatture.set(id, [...(fatture.get(id) ?? []), documento]);
+      const numero = documento?.numero || c.documento_riferimento;
       if (numero) documenti.set(id, [...(documenti.get(id) ?? []), numero]);
     }
   const righe = assegnazioni
@@ -154,6 +160,7 @@ export function righeSquadre(assegnazioni: Squadra[], d: Documenti, totale: numb
       soggettoId: a.external_team_id,
       fase: a.phase_id,
       voce: "Squadra esterna",
+      ...(fatture.has(a.id) ? { fatture: fatture.get(a.id) } : {}),
       documento: documenti.get(a.id)?.join(", ") || "Assegnazione",
       quantita: a.quantita,
       prezzo: a.costo_unitario,
@@ -169,6 +176,7 @@ export function righeAcquisti(
   articoli: Articolo[],
   materiali: { acquisti: RigaAcquisto[]; movimenti: MovimentoMagazzino[] },
   costi: CostoDellaVoce[],
+  documenti = new Map<string, DocumentoCosto>(),
 ): RigaCosto[] {
   const righe: RigaCosto[] = [];
   const perId = new Map(articoli.map((a) => [a.id, a]));
@@ -198,6 +206,12 @@ export function righeAcquisti(
     const registrato = cent(o.registrato);
     if (!registrato) continue;
     const spese = perOrdine.get(o.id) ?? [];
+    const perIdFattura = new Map((o.fatture ?? []).map((f) => [f.id, f]));
+    for (const c of spese) {
+      const f = documenti.get(c.id);
+      if (f && !perIdFattura.has(f.id)) perIdFattura.set(f.id, f);
+    }
+    const fatture = [...perIdFattura.values()];
     const fasi = [...new Set(spese.map((c) => c.order_work_phase_id))];
     const coperto = spese.reduce((s, c) => s + cent(Number(c.amount)), 0) === registrato;
     const fase = coperto && fasi.length === 1 ? fasi[0] : null;
@@ -207,13 +221,25 @@ export function righeAcquisti(
       prodotti.reduce((s, p) => s + cent(Number(p.line_total)), 0) === registrato;
     const registrazioni = spese.map((c) => Number(c.amount));
     const dettaglio = registrazioni.length > 1 && coperto ? registrazioni : undefined;
+    // Prezzi della fattura solo con attribuzione certa, senza ripartire quantità a percentuale.
+    const fattura = fatture.length === 1 && spese.length === 1 ? documenti.get(spese[0].id) : undefined;
+    if (fattura && coperto && fattura.quota != null && cent(fattura.quota) === registrato) {
+      const dettagli = prodottiFattura(fattura, spese[0], spese[0].order_id ?? "", null, null, true, registrato);
+      const articolo =
+        prodotti.length === 1 && prodotti[0].order_item_id ? perId.get(prodotti[0].order_item_id) : null;
+      if (dettagli.length && (fase || prodotti.length === 1)) {
+        for (const r of dettagli) righe.push({ ...base(o), ...r, fase: fase || articolo?.phase_id, fatture });
+        continue;
+      }
+    }
     // Più fasi sullo stesso ODA extra. Non replicare quantità o prezzi
     // d'ordine sulle singole registrazioni, che possono essere acconti.
-    const perFase = coperto && fasi.length > 1 && !prodotti.some(p => p.order_item_id);
+    const perFase = coperto && fasi.length > 1 && !prodotti.some((p) => p.order_item_id);
     for (const p of prodotti) {
       const a = p.order_item_id ? perId.get(p.order_item_id) : null;
       righe.push({
         ...base(o),
+        fatture: perFase ? undefined : fatture,
         voce: p.description || a?.name || "Fornitura",
         fase: fase || a?.phase_id,
         quantita: p.quantity,
@@ -228,12 +254,13 @@ export function righeAcquisti(
       for (const c of spese)
         righe.push({
           ...base(o),
+          fatture: documenti.has(c.id) ? [documenti.get(c.id)!] : [],
           voce: c.name || "Quota registrata",
           fase: c.order_work_phase_id,
           cent: cent(Number(c.amount)),
         });
     } else if (!prodotti.length || (prodotti.length > 1 && !intero))
-      righe.push({ ...base(o), voce: "Registrato sull’ordine", fase, cent: registrato });
+      righe.push({ ...base(o), fatture, voce: "Registrato sull’ordine", fase, cent: registrato });
   }
   const { resiPerArticolo, costo } = valorizzaRighe(materiali.acquisti, materiali.movimenti);
   for (const [id, valore] of resiPerArticolo) {

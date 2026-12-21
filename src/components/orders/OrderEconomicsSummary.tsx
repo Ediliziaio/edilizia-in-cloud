@@ -558,7 +558,7 @@ export function OrderEconomicsSummary({
                 const riga = conto.righe.find(r => r.key === v.key);
                 if (!riga || v.consuntivo == null) return null;
                 return <CostiSostenuti orderId={orderId} voce={riga.key} totale={v.consuntivo}
-                  fonti={previsto.fonti} ordini={impegniOda.data?.dettaglio ?? []} link={!!permessi.canViewOrders}
+                  fonti={previsto.fonti} ordini={impegniOda.data?.dettaglio ?? []} link={!!permessi.canViewOrders} fatturazione={!!permessi.canViewBilling}
                   squadre={costoSquadre} sal={dettagliVoci.subappalti?.find(r => r.id === "sal-incluso")?.value ?? 0} />;
               } : undefined}
             approfondimenti={previsto.fonti && permessi.canViewCosts ? {
