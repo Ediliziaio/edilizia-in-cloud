@@ -1,6 +1,6 @@
 # Rendiconti di periodo · verifica locale del 21 dicembre 2026
 
-Ramo `codex/rendiconti-cinque-2112` a partire da `9e2d9070bd`. Nessun invio al repository remoto e nessuna migrazione o scrittura in produzione.
+Ramo `codex/rendiconti-cinque-2112` a partire da `9e2d9070bd`. Risultati raccolti prima del rilascio.
 
 ## Percorso di lavoro
 
@@ -21,9 +21,13 @@ Ramo `codex/rendiconti-cinque-2112` a partire da `9e2d9070bd`. Nessun invio al r
 - TypeScript in modalità a memoria ridotta ha verificato 18.560 file con zero errori.
 - Nessun errore ESLint sui file controllati. Restano 11 avvisi su tipi `any` nelle componenti esistenti.
 
-## Limiti e rilascio futuro
+## Collaudo integrato dopo il merge con 6abfb8dad1
 
-La migrazione `supabase/migrations/20291225120000_bozze_per_contratto.sql` è locale. Prima del rilascio occorre provarla con l’intero schema e le policy di staging, verificare gli utenti con accesso commerciale limitato e applicarla prima del frontend. Il percorso di salvataggio con account reali non è stato eseguito. Per tornare alla versione precedente del frontend si possono conservare le funzioni aggiuntive, che non riscrivono i documenti storici.
+Ripetuti i 122 test mirati con esito positivo. Su un database locale senza rete con 7.228 migrazioni applicate, GoTrue e PostgREST, il test React in jsdom ha usato una sessione company_staff sintetica. Il contesto utente e i permessi dell'interfaccia erano simulati. Il database ha applicato le policy effettive. Nessun salvataggio con account reali.
+
+Dal riepilogo Da fatturare, ricerca della commessa di prova, verifica del mese e della singola commessa, salvataggio, apertura automatica e riapertura dallo storico dopo aver svuotato la cache. La rilettura SQL ha confermato una bozza da 1.736 € per sei righe del 14 e 15 dicembre 2026. Respinto il secondo tentativo. Su altri due lavori il salvataggio per contratto ha prodotto due bozze con netti di 95 e 100 €. Con modifica revocata nei permessi dettagliati il tentativo di salvataggio per contratto è stato respinto e il conteggio documenti è rimasto invariato. In sola lettura l'anteprima non ha restituito righe componibili.
+
+Applicare `supabase/migrations/20291225120000_bozze_per_contratto.sql` prima del frontend. Il frontend precedente rimane compatibile. Le funzioni non riscrivono i documenti storici durante l'installazione.
 
 ## File con errori riprodotti sul commit iniziale
 
