@@ -77,3 +77,15 @@ it("il dettaglio di un operaio senza accesso amministrativo esclude il modulo ce
   expect(screen.getByRole("dialog")).toHaveTextContent("Andrea");
   expect(screen.getByRole("dialog")).not.toHaveTextContent(/Fornitore|Cedolini/);
 });
+
+it("distingue otto ore senza valorizzazione da uno scarto sul piano", () => {
+  const fonti = {
+    phases: [],
+    allAssignments: [{ id: "x", source: "employee", employee_id: "e", executor_label: "Operaio demo",
+      cost_consuntivo: 0, cost_preventivo: 0, hours: 8, planned_hours: null, phase_id: null }],
+  } as unknown as Parameters<typeof OperaiConto>[0]["fonti"];
+  render(<OperaiConto fonti={fonti} totale={0} personale={0} mostraCedolini={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Operaio demo" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Ore pianificate assenti");
+  expect(screen.getByRole("alert")).toHaveTextContent("Il totale non comprende il costo di queste ore");
+});

@@ -35,7 +35,6 @@ export async function verifica({ css, result }) {
         await page.waitForTimeout(500);
 
         for (const n of [
-          "1.400,00",
           "12.600,00",
           "5.400,00",
           "Pavimenti in gres",
@@ -54,9 +53,13 @@ export async function verifica({ css, result }) {
           path: "/tmp/ce21-" + motore.name() + "-" + width + ".png",
         });
         assert.ok(size[1] <= size[0] + 1);
-        await page.getByText(/Documenti ·/).click();
-        assert.ok(await page.getByText(/FT-14/).isVisible());
-        await page.getByText(/Budget e offerta/).click();
+        await dialog.getByRole("tab", { name: "SAL e fatture" }).click();
+        const documenti = dialog.getByRole("tabpanel", { name: "SAL e fatture" });
+        for (const valore of ["1.400,00", "4.000,00", "2.000,00", "3.400,00", "FT-14"]) {
+          await documenti.getByText(valore).first().waitFor({ state: "visible", timeout: 6000 });
+        }
+        await dialog.getByRole("tab", { name: "Contratto" }).click();
+        await dialog.getByText("Registra una nuova versione").click();
         await page.getByLabel(/Documento di riferimento/).fill("Variazione");
         await page.getByText("Salva versione").click();
         assert.equal(await page.evaluate(() => window.ultima.versione), 2);

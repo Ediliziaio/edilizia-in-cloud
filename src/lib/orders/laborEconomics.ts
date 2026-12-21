@@ -53,6 +53,10 @@ export function laborEconomics(rows: LaborLedgerRow[], canReadEmployeeRates: boo
     const unpriced = entries.some(r => (laborAmount(r.hours_worked) ?? 0) > 0 && laborAmount(r.total_cost) === 0);
     return {
       id, name: [employee?.first_name, employee?.last_name].filter(Boolean).join(" ") || "Dipendente non disponibile",
+      // Il costo a corpo resta valido. La media non è la tariffa storica dell'operaio.
+      missingSavedRate: canReadEmployeeRates && entries.some(r =>
+        (laborAmount(r.hours_worked) ?? 0) > 0 && (laborAmount(r.total_cost) ?? 0) > 0 &&
+        !laborAmount(r.hourly_rate)),
       hours, cost, budget, rate, unpriced, plannedHours: sumLaborAmounts(entries.map(r=>r.planned_hours)),
       // Saved rounded rates cannot be multiplied again to reconstruct historical money.
       averageRate: hours != null && hours > 0 && cost != null && laborAmount(cost / hours) != null ? laborHourlyCost(cost, hours) : null,
@@ -81,5 +85,5 @@ export function externalLaborNet(row: ExternalLaborRow): number | null {
  * Non creare un operaio fittizio. Conservare le ore prive di tariffa. */
 export function righeCostoPersonale(dato: { cost: number; budget: number | null; unpriced: boolean } | null) {
   if (!dato || (dato.cost === 0 && dato.budget === null && dato.unpriced === false)) return [];
-  return [{ total_cost: dato.cost, cost_preventivo: dato.budget }];
+  return [{ total_cost: dato.cost, cost_preventivo: dato.budget, unpriced: dato.unpriced }];
 }

@@ -76163,5 +76163,13 @@ const dizionario: Dizionario = {
   "Chiave API per Claude Code o Desktop": "Cheie API pentru Claude Code sau Desktop",
   "La chiave scade dopo 90 giorni. Per il sito e l’app usa il collegamento web.": "Cheia expiră după 90 de zile. Pentru site și aplicație folosește conexiunea web.",
   "Consente email, solleciti, automazioni e strumenti a pagamento.": "Permite e-mailuri, notificări de plată, automatizări și instrumente cu plată.",
+  "Tariffa storica mancante. Il costo registrato resta valido. La media è calcolata dalle ore.": "Lipsește tariful istoric. Se păstrează costul înregistrat. Media se calculează pe baza orelor lucrate.",
+  "Costi registrati senza valore contrattuale": "Costuri înregistrate fără valoare contractuală",
+  "Lavori al 100% senza costi registrati": "Lucrări finalizate 100% fără costuri înregistrate",
+  "Data di inizio mancante per il riparto della struttura": "Lipsește data de început pentru repartizarea cheltuielilor generale",
+  "Ore pianificate assenti. Lo scarto resta indeterminato.": "Lipsesc orele planificate. Abaterea nu se poate calcula.",
+  "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "Verifică orele și costul perioadei. Totalul exclude costul acestor ore.",
+  "Ore lavorate senza costo": "Ore lucrate fără cost",
+  "Ore pianificate mancanti": "Lipsesc orele planificate",
 };
 export default dizionario;
