@@ -227,9 +227,9 @@ dettaglio_automazione,contacts:read,"{""permessi"": [""can_view_automazioni""], 
 esecuzioni_automazione,contacts:read,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,False,0f3d9bd76448486e572012619c758116338a65eba32d49b74f23766c40c885c6
 crea_automazione,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,False,98191c893bb19f39065e80e99af7c3fa6ac7350e29a5425f44599867cfe23ce2
 modifica_automazione,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,False,588705e1fbc7a05540d12001d2830e494e0730edd7d7027c0552d90473e877d6
-attiva_automazione,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,True,6c477388b8607a209becd4b261bd9e33346e24ff47d7abf2ad91f83fa1a1d9d9
+attiva_automazione,actions:sensitive,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,True,cbf8c27953bd564dbaef78af37d1cfbaf701332c0a543cca03dcb6cfeef964f6
 metti_in_pausa,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,True,6be1e01503092ce15a4134e58e5813e13af22d8037f19e8017991b804854bb84
-iscrivi_contatto,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",crm_modulo,True,False,0ef1593c08ae7421708a4bb6da7f28066164fadfae6e7d0928531f53ad8d1c7b
+iscrivi_contatto,actions:sensitive,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",crm_modulo,True,True,70c3340212b609d0ad7af44708f7eafed50be42eef39c4154d4b90504d45c788
 rimuovi_contatto,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",crm_modulo,True,False,b455b097449e042678286d5ed5b4e5e49f1ad023ffd5fb6de59354b6c43aef2a
 duplica_automazione,contacts:write,"{""permessi"": [""can_view_automazioni""], ""ampio"": true}",,False,False,5d404907b29628ebc3331906d761f517dfaed7b60e291fae4bb7e8a5d4b04ebc
 lista_pipeline,opportunities:read,"{""permessi"": [""can_view_marketing_opportunities""], ""ampio"": true}",crm_modulo,False,False,05489cf7067ee53844c312004896861f0bba491900ce796af0f6d82b9fb92c08

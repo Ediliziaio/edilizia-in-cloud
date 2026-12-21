@@ -65,12 +65,11 @@ const SCOPE_SENSIBILI = [
   "email:send",
 ] as const;
 
-/** Gli scope da assegnare alla chiave per il livello scelto. "proponi" ha gli
- *  stessi scope di "operativo": l'intercettazione che accoda le scritture
- *  invece di eseguirle avviene nel server MCP, non sugli scope. */
+/** Le chiavi non hanno una coda di approvazione. Proponi richiede OAuth. */
 export function scopePerLivello(livello: LivelloConnettore, includiSensibili = false): string[] {
-  const base = livello === "consulente" ? [...SCOPE_LETTURA] : [...SCOPE_LETTURA, ...SCOPE_AZIONI];
-  return includiSensibili && livello !== "consulente" ? [...base, ...SCOPE_SENSIBILI] : base;
+  if (livello === "consulente") return [...SCOPE_LETTURA];
+  if (livello !== "operativo") throw new Error("Per proporre azioni da approvare usa il collegamento OAuth.");
+  return [...SCOPE_LETTURA, ...SCOPE_AZIONI, ...(includiSensibili ? SCOPE_SENSIBILI : [])];
 }
 
 export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: string; esempi: string[] }[] = [
@@ -203,13 +202,13 @@ export const PASSI_CLAUDE_CONNETTORE: string[] = [
   "Fatto: il connettore vale anche nell'app Claude sul telefono e in Claude Desktop.",
 ];
 
-/** ChatGPT: connettore personalizzato in Modalità sviluppatore, accesso OAuth. */
+/** Collegamento personale da ChatGPT. */
 export const PASSI_CHATGPT: string[] = [
-  "Su chatgpt.com apri Impostazioni → Connettori (o «App e connettori») → Avanzate e attiva la «Modalità sviluppatore». Nei piani Business ed Enterprise può doverla abilitare l'amministratore dell'area di lavoro.",
-  "Torna in Connettori e premi «Crea» (o «Aggiungi connettore personalizzato»).",
-  "Nome: «Edilizia in Cloud» · URL del server MCP: quello qui sotto · Autenticazione: OAuth. Conferma che ti fidi dell'app e crea.",
-  "Si apre Edilizia in Cloud: entri con il tuo account e scegli azienda e livello.",
-  "In una nuova chat, dal «+» attiva la Modalità sviluppatore e scegli il connettore «Edilizia in Cloud».",
+  "Su chatgpt.com apri Plugin → Aggiungi → Aggiungi un server MCP personalizzato. Se vedi il menu Connettori, verifica la Modalità sviluppatore nelle impostazioni avanzate.",
+  "Inserisci il nome «Edilizia in Cloud», incolla l’URL qui sotto e scegli OAuth.",
+  "Verifica l’indirizzo del server, scegli «Crea come plugin» e poi «Connetti».",
+  "In Edilizia in Cloud controlla azienda e livello. Lascia disattivati gli invii se vuoi solo preparare i messaggi.",
+  "Apri il plugin e scegli «Prova in chat».",
 ];
 
 /**

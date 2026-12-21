@@ -149,7 +149,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
               <span className="block truncate text-sm font-medium">{g.client_name ?? nomeDiRiserva} · {g.intestatario}</span>
               <span className="block text-[11px] text-muted-foreground">
                 {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")}
-                {g.invii ? ` ${t("· invii")}` : ""}
+                {g.invii ? t(" · invii abilitati") : t(" · invii disattivati")}
                 {g.last_used_at ? ` ${t("· usato il {valore}", { valore: new Date(g.last_used_at).toLocaleDateString(intlCampo()) })}` : ` ${t("· mai usato")}`}
               </span>
             </span>
@@ -249,6 +249,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
   const { data: chiavi = [] } = useApiKeys(companyId);
   const creaChiave = useCreateApiKey(companyId);
 
+  const [apertura] = useState(() => Date.now());
   const [livello, setLivello] = useState<LivelloConnettore>("consulente");
   const [invii, setInvii] = useState(false);
   const [chiaveNuova, setChiaveNuova] = useState<string | null>(null);
@@ -265,8 +266,8 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
   const mesiChiavePiuVecchia = useMemo(() => {
     if (chiaviAttive.length === 0) return 0;
     const piuVecchia = Math.min(...chiaviAttive.map((k) => new Date(k.created_at).getTime()));
-    return Math.floor((Date.now() - piuVecchia) / (30 * 24 * 60 * 60 * 1000));
-  }, [chiaviAttive]);
+    return Math.floor((apertura - piuVecchia) / (30 * 24 * 60 * 60 * 1000));
+  }, [chiaviAttive, apertura]);
   const consigliaRotazione = mesiChiavePiuVecchia >= 3;
 
   const vaiAdApi = () => {
@@ -358,12 +359,13 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
         <BloccoCopia testo={MCP_ENDPOINT} etichetta={t("URL del connettore")} />
       </section>
 
-      {/* 2. Claude Code e Claude Desktop: serve una chiave limitata all'azienda. */}
-      <section className="space-y-3 rounded-xl border p-3">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 shrink-0 text-primary" />
-          <span className="text-sm font-semibold">Claude Code e Claude Desktop</span>
-        </div>
+      <details className="space-y-3 rounded-xl border p-3">
+        <summary className="cursor-pointer text-sm font-semibold">
+          {t("Configurazione manuale con chiave API per Claude Code o Desktop")}
+        </summary>
+        <p className="text-xs text-muted-foreground">
+          {t("Se hai già collegato Claude dal sito, non serve una chiave per Desktop. Per proporre azioni da approvare usa il collegamento dal sito.")}
+        </p>
         <p className="text-xs text-muted-foreground max-sm:hidden">
           {t("Qui serve una chiave limitata alla tua azienda: scegli cosa può fare l'assistente e creala. Scade dopo 90 giorni; puoi rinnovarla in Impostazioni → API.")}
         </p>
@@ -390,13 +392,13 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="grid gap-2">
-          {LIVELLI.map((l) => {
+          {LIVELLI.filter(l => l.id !== "proponi").map((l) => {
             const attivo = livello === l.id;
             return (
               <button
                 key={l.id}
                 type="button"
-                onClick={() => setLivello(l.id)}
+                onClick={() => { if (!attivo) setInvii(false); setLivello(l.id); }}
                 className={cn(
                   "rounded-xl border p-3 text-left transition-colors",
                   attivo ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "hover:bg-muted/50",
@@ -430,7 +432,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{t("Permetti invii reali e strumenti a pagamento")}</span>
               <span className="block text-xs text-muted-foreground">
-                {t("Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI. Spento di serie: lascialo così se vuoi che l'assistente prepari ma non invii nulla.")}
+                {t("Attiva solo se vuoi consentire email, solleciti, automazioni e strumenti con costo AI.")}
               </span>
             </span>
           </label>
@@ -444,7 +446,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
         )}
-      </section>
+      </details>
 
       <div className="flex justify-end">
         <Button variant="ghost" onClick={onClose}>{t("Chiudi")}</Button>

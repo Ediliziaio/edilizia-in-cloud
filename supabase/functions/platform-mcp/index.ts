@@ -895,6 +895,10 @@ export function visibile(ctx: KeyCtx, t: ToolDef): boolean {
 
 /** Permessi dell'app di chi ha collegato (vedi permessiStrumenti.ts). */
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
+  // Avviare un flusso può produrre invii. Servono entrambi i permessi.
+  if (["attiva_automazione", "iscrivi_contatto"].includes(t.name) && !hasScope(ctx, "contacts:write")) {
+    return "Serve anche il permesso di scrittura sui contatti.";
+  }
   if (t.name==="cerca_progetto_fotovoltaico" && !ctx.company_id) return "Serve un collegamento aziendale.";
   if (["stato_proposta","stato_lavoro","le_mie_proposte"].includes(t.name) && ctx.kind!=="oauth") return "Serve un collegamento personale.";
   if ((t.name === "crea_preventivo" || t.name === "voci_computo_importato" || OPERAZIONI_TOOLS.includes(t) || MODELLI_VENDITA_TOOLS.includes(t) || COMPUTI_MCP.includes(t) || COMPUTO_NATIVO_TOOLS.includes(t)) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {

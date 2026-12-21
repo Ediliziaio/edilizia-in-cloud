@@ -1,19 +1,19 @@
 Profilo,Livello,Invii,Nomi,Byte JSON
 Piattaforma,consulente,False,95,56307
-Piattaforma,proponi,False,146,120021
-Piattaforma,proponi,True,151,127495
-Piattaforma,operativo,False,163,147940
-Piattaforma,operativo,True,171,158923
+Piattaforma,proponi,False,145,118834
+Piattaforma,proponi,True,151,127494
+Piattaforma,operativo,False,161,145477
+Piattaforma,operativo,True,171,159106
 Admin A,consulente,False,138,92587
-Admin A,proponi,False,178,144136
-Admin A,proponi,True,183,151610
-Admin A,operativo,False,222,217300
-Admin A,operativo,True,232,230919
+Admin A,proponi,False,177,142949
+Admin A,proponi,True,183,151609
+Admin A,operativo,False,220,214837
+Admin A,operativo,True,232,231102
 Admin B,consulente,False,138,92587
-Admin B,proponi,False,178,144136
-Admin B,proponi,True,183,151610
-Admin B,operativo,False,222,217300
-Admin B,operativo,True,232,230919
+Admin B,proponi,False,177,142949
+Admin B,proponi,True,183,151609
+Admin B,operativo,False,220,214837
+Admin B,operativo,True,232,231102
 Commerciale assegnato,consulente,False,6,4532
 Commerciale assegnato,proponi,False,6,4532
 Commerciale assegnato,operativo,False,6,4532
@@ -30,8 +30,8 @@ Revocato,consulente,False,0,2
 Revocato,proponi,False,0,2
 Revocato,operativo,False,0,2
 Moduli spenti,consulente,False,103,68325
-Moduli spenti,proponi,False,131,105270
-Moduli spenti,proponi,True,134,109841
-Moduli spenti,operativo,False,154,141573
-Moduli spenti,operativo,True,161,150936
-API azienda,chiave,False,138,119931
+Moduli spenti,proponi,False,130,104083
+Moduli spenti,proponi,True,134,109840
+Moduli spenti,operativo,False,153,140386
+Moduli spenti,operativo,True,161,150935
+API azienda,chiave,False,138,120114

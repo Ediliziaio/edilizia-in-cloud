@@ -164,7 +164,7 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     id: "chatgpt",
     name: "ChatGPT",
     description:
-      "Chiedi a ChatGPT i dati del gestionale e fagli creare contatti e attività. Serve la Modalità sviluppatore.",
+      "Chiedi a ChatGPT i dati del gestionale e fagli creare contatti e attività. Collegalo da Plugin con OAuth.",
     category: "ai",
     Logo: ChatGptLogo,
     gestisciMode: "popup",

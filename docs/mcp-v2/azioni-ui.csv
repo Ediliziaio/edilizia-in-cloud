@@ -524,7 +524,7 @@ src/pages/dev/PreventivoSerramentiAnteprima.tsx,4,ea3f74690a5cb862,da classifica
 src/pages/feedback/NpsSurvey.tsx,2,241b51bbe38fa815,da classificare
 src/pages/funzionalita/RenderInfissi.tsx,13,a12240dd6488a64a,da classificare
 src/pages/funzionalita/render/RenderPageTemplate.tsx,10,6ffcba004316ea10,da classificare
-src/pages/oauth/OAuthConsent.tsx,5,2de9887d491cbcb6,S21 A01 A51
+src/pages/oauth/OAuthConsent.tsx,5,8967aaa2bb2ad701,S21 A01 A51
 src/pages/partner/PartnerCommissions.tsx,1,730e120c73d16df0,da classificare
 src/pages/partner/PartnerDashboard.tsx,1,2366c50ba7790d7c,da classificare
 src/pages/partner/PartnerLink.tsx,4,7dc8e6a9a6df11ab,da classificare
@@ -1544,7 +1544,7 @@ src/components/integrations/BankConsentScreen.tsx,1,deeb6ebd802ee17b,da classifi
 src/components/integrations/CalendarCheck.tsx,1,e3b8c77535449538,da classificare
 src/components/integrations/CompanyCalendarsOverview.tsx,4,4fef8cf691967ed8,da classificare
 src/components/integrations/CompanyEmailsOverview.tsx,1,3d4d3f46d39cded5,da classificare
-src/components/integrations/ConnettoreAiPopup.tsx,10,64c14b06cac502d0,da classificare
+src/components/integrations/ConnettoreAiPopup.tsx,10,e37060ea1f70d5c7,da classificare
 src/components/integrations/EmailDomainAuthPanel.tsx,2,0ca75a8b03c1d96c,da classificare
 src/components/integrations/EmailOAuthConnectionsCard.tsx,10,127ffbb156a50f31,da classificare
 src/components/integrations/EmailSignatureEditor.tsx,1,4c40bee53b5bd7bc,da classificare

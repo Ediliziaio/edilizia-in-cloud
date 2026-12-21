@@ -13,7 +13,8 @@ import { createHash, webcrypto } from "node:crypto";
 import { TextEncoder, TextDecoder } from "node:util";
 import { createRequire } from "node:module";
 import { argumentError, canonicalJson, domainError, validOAuthClaims, validRpcMessage } from "../../../supabase/functions/platform-mcp/protocol";
-import { assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
+import { ALL_SCOPE_IDS } from "@/types/apiKeys";
+import { scopePerLivello, assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
 import { destinazioneNegata, REGOLE_STRUMENTI, SOLO_AMMINISTRATORI, motivoNegato } from "../../../supabase/functions/platform-mcp/permessiStrumenti";
 import { assertCommercialServiceSurface } from "../../../supabase/functions/_shared/commercialService";
 
@@ -243,6 +244,30 @@ function server(options: { letturaOrdineFallita?:boolean; client?:string; staff?
 
 describe("Assistenti personali e modelli", () => {
   const elenco=async (s: ReturnType<typeof server>) => (await s.post({jsonrpc:"2.0",id:1,method:"tools/list"})).body.result.tools.map((t:{name:string})=>t.name);
+  it("accetta le chiavi manuali senza simulare la coda OAuth", () => {
+    for (const livello of ["consulente", "operativo"] as const) {
+      for (const invii of [false, true]) {
+        const scopes = scopePerLivello(livello, invii);
+        expect(scopes.filter(scope => !ALL_SCOPE_IDS.includes(scope))).toEqual([]);
+        expect(scopes.includes("quotes:write")).toBe(livello === "operativo");
+        for (const scope of ["actions:sensitive", "email:send"]) {
+          expect(scopes.includes(scope)).toBe(livello === "operativo" && invii);
+        }
+      }
+    }
+    expect(() => scopePerLivello("proponi", true)).toThrow(/OAuth/);
+  });
+  it("impedisce di avviare flussi senza il consenso agli invii", async () => {
+    const allowed = await elenco(server({ scopes: scopePerLivello("operativo", true) }));
+    for (const name of ["attiva_automazione", "iscrivi_contatto"]) {
+      if (name === "attiva_automazione") expect(allowed).toContain(name);
+      for (const s of [server({ scopes: scopePerLivello("operativo") }), server({ scopes: ["actions:sensitive"] }), server({ staff: { can_view_automazioni: true } })]) {
+        expect(await elenco(s)).not.toContain(name);
+        expect((await s.call(name, { confirmed: true, request_id: REQUEST })).body.result.isError).toBe(true);
+        expect(s.calls.some(c => c.name === "mcp_reserve_tool_call")).toBe(false);
+      }
+    }
+  });
   const input={cliente_nome:"Demo",voci:[{nome:"Modulo",quantita:2,prezzo_unitario:100}],request_id:REQUEST};
   it("ricontrolla la pagina prima della chiamata diretta e del replay",async()=>{
     const s=server({staff:{can_edit_preventivi:true,can_view_preventivi:true}});
