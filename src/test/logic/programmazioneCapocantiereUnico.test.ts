@@ -33,6 +33,11 @@ describe("programmazione_pubblica: un solo capocantiere per commessa", () => {
     expect(correzione).toContain("is_capocantiere = coalesce(order_campo_assignments.is_capocantiere, false) or excluded.is_capocantiere");
   });
 
+  it("ripubblicare una giornata passata non toglie il capocantiere messo da una più recente", () => {
+    const dopo = readFileSync(join(CARTELLA, "20291226140000_programmazione_capocantiere_non_torna_indietro.sql"), "utf8");
+    expect(dopo).toContain("and coalesce(a.data_fine_prevista, p_giorno) <= p_giorno -- capocantiere_non_torna_indietro");
+  });
+
   it("nessuna migrazione successiva riscrive il corpo della pubblicazione", () => {
     const successive = readdirSync(CARTELLA)
       .filter((f) => /^\d{14}_.+\.sql$/.test(f) && f > FILE_CORREZIONE)

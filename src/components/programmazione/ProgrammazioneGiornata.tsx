@@ -878,7 +878,7 @@ export default function ProgrammazioneGiornata() {
           </div>
           </div>
         </section></details>
-        {!["tutti_cantieri", "periodo", "riepilogo","settimana","mese"].includes(vista) && <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} />}
+        {!["tutti_cantieri", "periodo", "riepilogo","settimana","mese"].includes(vista) && <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />}
         </div>
 
         {vistaDellaGiornata && promemoria === "prepara" && (
@@ -1257,13 +1257,14 @@ function nomeDi(d: Trascinato, personaDi: Map<string, PersonaGiorno>, mezzoDi: M
 
 // ── Dove sta la giornata: browser o database, salvata, pubblicata ──────────
 
-function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicarica }: {
+function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicarica, onTieniLaMia }: {
   nelDatabase: boolean;
   salvataggio: StatoSalvataggio;
   server: GiornataServer | null;
   /** La lettura dal database è fallita: non è «manca la migrazione». */
   erroreServer: Error | null;
   onRicarica: () => void;
+  onTieniLaMia?: () => void;
 }) {
   if (erroreServer) {
     return (
@@ -1290,6 +1291,7 @@ function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicar
         <span className="inline-flex items-center gap-1.5 text-rose-700">
           <AlertTriangle className="h-3 w-3" aria-hidden="true" />Qualcun altro ha cambiato questa giornata.
           <button type="button" onClick={onRicarica} className="font-semibold underline">Ricarica la sua versione</button>
+          {onTieniLaMia && <button type="button" onClick={() => { if (window.confirm("Salvo la tua versione sopra la sua: le modifiche dell'altra persona su questa giornata si perdono. Procedo?")) onTieniLaMia(); }} className="font-semibold underline">Tieni la mia</button>}
         </span>
       ) : salvataggio === "errore" ? (
         <span className="text-rose-700">Non salvato: controlla la connessione, riprovo alla prossima modifica.</span>
