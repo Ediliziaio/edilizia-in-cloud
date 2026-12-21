@@ -444,7 +444,7 @@ function Numero({ etichetta, valore, nota, tono, href, tipo = "valore" }: { etic
   return (
     <div className={cn("generale-kpi", `generale-kpi--${tipo}`, tono === "verde" && "generale-kpi--positive", tono === "rosso" && "generale-kpi--negative")}>
       <p className="generale-kpi-label"><Icona aria-hidden="true" />{etichetta}</p>
-      <p className={cn("generale-kpi-value tabular-nums", tono === "rosso" && "generale-negative", tono === "verde" && "generale-positive")}>{href ? <Link to={href} aria-label={etichetta} className="rounded underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}</p>
+      <p className={cn("generale-kpi-value tabular-nums", tono === "rosso" && "generale-negative", tono === "verde" && "generale-positive")}>{href ? <Link to={href} aria-label={etichetta} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}</p>
       {nota && <p className="generale-kpi-note">{nota}</p>}
     </div>
   );
@@ -635,7 +635,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             <tr key={v.nome}><th className="text-left">{v.nome}</th><td>{euroPreciso(v.previsto)}</td><td>{euroPreciso(v.stima)}</td><td>{euroPreciso(v.stima-v.previsto)}</td></tr>)}</tbody>
         </table></div>
       </details>
-      <footer><button type="button" className="underline" onClick={()=>setAnalisi(true)}>{tr("Tutti gli indicatori")}</button>
+      <footer><button type="button" className="hover:underline" onClick={()=>setAnalisi(true)}>{tr("Tutti gli indicatori")}</button>
         {linkUnita && <Link to={linkUnita}>{tr("Unità e vendite")}{r.figlie.some(f=>!f.divisa) && <> · {confermate.length}/{r.figlie.filter(f=>!f.divisa).length} {tr("confermate")}</>}</Link>}
         {!n.piano.chiusa && <Link to={base+"?scheda=piano&vista-piano=cassa"}>{tr("Simula il fabbisogno")} →</Link>}</footer>
     </section>;
@@ -645,22 +645,25 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
     <section aria-labelledby="generale-numeri-titolo" className="generale-hero">
       <header className="generale-hero-heading">
         <div className="flex-wrap"><span className="generale-hero-icon"><LayoutDashboard aria-hidden="true" /></span><h2 id="generale-numeri-titolo">{tr("La commessa in numeri")}</h2>{budgetInBozza && <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs">{tr("Piano in bozza")}</span>}</div>
-        {filtri && <Popover>
-          <PopoverTrigger asChild>
-            <button type="button" className="inline-flex items-center gap-1 text-sm underline underline-offset-2">
-              {tr("Importi")} <ChevronDown className="size-3.5" aria-hidden="true" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="max-h-[80vh] overflow-y-auto">
-            <FiltriQuadro pref={pref} modello={r.generale.modello} compatto />
-          </PopoverContent>
-        </Popover>}
-        {(mostraDettaglio || compatto) && <button type="button" className="generale-kpi-toggle"
-          aria-label={aperto ? tr("Riduci i numeri") : compatto ? tr("Mostra i numeri") : tr("Dettaglio dei numeri")} aria-expanded={aperto}
-          aria-controls={compatto ? "generale-numeri-sintesi generale-numeri-dettaglio" : "generale-numeri-indicatori generale-numeri-dettaglio"}
-          onClick={alterna}>
-          <span>{aperto ? tr("Riduci") : compatto ? tr("Mostra") : tr("Dettaglio")}<span className="generale-kpi-toggle-suffisso"> {aperto || compatto ? tr("i numeri") : tr("dei numeri")}</span></span><ChevronDown className={cn("size-3.5", aperto && "rotate-180")} aria-hidden="true" />
-        </button>}
+        <div className="ml-auto flex-wrap justify-end">
+          {direzione && dettagliAperti && <button type="button" className="generale-kpi-toggle" onClick={()=>setAnalisi(false)}>{tr("Vista sintetica")}</button>}
+          {filtri && <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className="generale-kpi-toggle">
+                {tr("Importi")} <ChevronDown className="size-3.5" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="max-h-[min(80vh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-24px)] overflow-y-auto">
+              <FiltriQuadro pref={pref} modello={r.generale.modello} compatto />
+            </PopoverContent>
+          </Popover>}
+          {(mostraDettaglio || compatto) && <button type="button" className="generale-kpi-toggle"
+            aria-label={aperto ? tr("Riduci i numeri") : compatto ? tr("Mostra i numeri") : tr("Dettaglio dei numeri")} aria-expanded={aperto}
+            aria-controls={compatto ? "generale-numeri-sintesi generale-numeri-dettaglio" : "generale-numeri-indicatori generale-numeri-dettaglio"}
+            onClick={alterna}>
+            <span>{aperto ? tr("Riduci") : compatto ? tr("Mostra") : tr("Dettaglio")}<span className="generale-kpi-toggle-suffisso"> {aperto || compatto ? tr("i numeri") : tr("dei numeri")}</span></span><ChevronDown className={cn("size-3.5", aperto && "rotate-180")} aria-hidden="true" />
+          </button>}
+        </div>
       </header>
       <div id="generale-numeri-sintesi" className={cn("generale-kpi-grid", compatto && !aperto && "!hidden", sintesiVuota && "!hidden")}>
         {r.permessi.importi
@@ -724,7 +727,6 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
         </div>
       </div>
       <div id="generale-numeri-dettaglio" hidden={!dettagliAperti}>
-        {direzione && <button type="button" className="text-sm underline" onClick={()=>setAnalisi(false)}>{tr("Vista sintetica")}</button>}
         {dettagliAperti && <>
           {costiComuni.errore && (
             <div role="alert" className="generale-kpi-avviso">
@@ -756,7 +758,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             const pagatiCosti = n.piano!.pagatoNoto !== false ? tot.costi.pagato : null;
             const ripartizione = n.inVista?.criteri && Object.keys(n.inVista.criteri).length ? "Residui comuni ripartiti per categoria." : n.piano!.costiComuni.ripartizione.motivo;
             return (
-              <Link to={linkPiano!} title={ripartizione} className="block rounded-md border border-current/20 px-3 py-2 text-sm hover:underline">
+              <Link to={linkPiano!} title={ripartizione} className="block rounded-md border border-current/20 px-3 py-2 text-sm hover:bg-white/5 focus-visible:outline focus-visible:outline-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
                   <span className="text-xs">Apri il dettaglio del piano →</span>
