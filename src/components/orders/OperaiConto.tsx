@@ -87,7 +87,7 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
   const [id, setId] = useState<string | null>(null);
   const dati = operaiConto(fonti.allAssignments, fonti.phases, totale, personale);
   const attivo = dati.righe.find((r) => r.id === id);
-  if (!dati.righe.length && !totale && !personale && !verifiche?.length) return null;
+  if (!dati.righe.length && !totale && !personale && !verifiche?.length) return <p className="text-xs text-muted-foreground">Nessun operaio o costo interno registrato.</p>;
   return (
     <div className="space-y-2 text-xs">
       {dati.righe.length > 0 && (

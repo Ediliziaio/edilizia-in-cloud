@@ -28,6 +28,7 @@ export function LottiCommessa({
   const azienda = effectiveCompany?.id;
   const [fattura, apriFattura] = useState<string | null>(null);
   const [attivo, set] = useState<Lotto | null>(null);
+  const [mostraSal, setMostraSal] = useState(false);
   const [aperto, apri] = useState(false);
   const q = useQuery({
     queryKey: [
@@ -49,14 +50,19 @@ export function LottiCommessa({
   );
   if (q.isError) return stato(<button type="button" onClick={() => void q.refetch()}>Contratti non disponibili · Riprova</button>);
   if (q.isLoading) return stato(<span role="status">Caricamento contratti…</span>);
-  if (!q.data?.length) return stato("Nessun contratto collegato alla commessa.");
+  if (!q.data?.length) return voce?.consuntivo ? null : stato("Nessun contratto collegato alla commessa.");
   const righe = righeContratti(q.data);
   const scarto = voce?.consuntivo == null ? null : cent(voce.consuntivo - righe.reduce((s, r) => s + r.valori.consuntivo, 0));
   const preventivi = righe.every(r => r.valori.budget != null);
   const scartoBudget = !preventivi || voce?.budget == null ? null : cent(voce.budget - righe.reduce((s,r) => s + (r.valori.budget ?? 0), 0));
   return (
     <>
-      {righe.map(({lotto, valori}) => (
+      {stato(<div className="flex flex-wrap items-center justify-between gap-2 pr-3">
+        <button type="button" className="font-medium text-primary hover:underline" aria-expanded={mostraSal}
+          onClick={() => setMostraSal(v=>!v)}>{mostraSal ? "▾" : "▸"} {righe.length === 1 ? "1 contratto" : righe.length+" contratti"} · Budget, SAL e residuo</button>
+        <button type="button" className="font-medium text-primary hover:underline" onClick={() => apri(true)}>Offerte e pagamenti</button>
+      </div>)}
+      {mostraSal && righe.map(({lotto, valori}) => (
         <tr key={lotto.id} data-contratto={lotto.id} className="border-t bg-muted/20 text-xs hover:bg-blue-50/60 dark:hover:bg-muted">
           <th scope="row" className="py-1.5 pl-10 pr-2 text-left font-normal max-md:pl-5">
             <button type="button" className="inline-flex max-w-full items-center gap-1 text-left font-medium text-primary hover:underline"
@@ -74,10 +80,6 @@ export function LottiCommessa({
           {!!scartoBudget && <p>Budget della voce meno budget dei contratti · {formatCurrency(scartoBudget)}</p>}
           {!!scarto && <p>Costi della voce meno SAL approvati · {formatCurrency(scarto)}. Verifica squadre e fatture collegate.</p>}
         </div>)}
-      {stato(<div className="flex flex-wrap items-center justify-between gap-2 pr-3">
-        <span>{righe.length === 1 ? "1 contratto" : righe.length + " contratti"} · SAL approvati e residuo contrattuale</span>
-        <button type="button" className="font-medium text-primary hover:underline" onClick={() => apri(true)}>Offerte e pagamenti</button>
-      </div>)}
       <tr><td colSpan={colonne} className="p-0">
         <Dialog open={aperto} onOpenChange={apri}>
           <DialogContent className="grid-cols-[minmax(0,1fr)] max-h-[92dvh] w-[96vw] max-w-[1440px] overflow-auto">

@@ -197,3 +197,23 @@ it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare"
   expect(screen.getByRole("spinbutton")).toHaveAttribute("placeholder","0");
   expect(stato.mutate).not.toHaveBeenCalled();
 });
+
+it("mantiene la voce aperta quando il conto si rimonta, senza trasferire stime o aperture ad altre commesse", () => {
+  const commessa = { chiave: "A-008", voci: new Set<string>() };
+  const vista = (aperturaConto: typeof commessa) => <PrevisioneFineLavori aperturaConto={aperturaConto}
+    orderId="008" mostraMargini lavoriTerminati maturatoStimato={false} impegniOda={0} subappaltiDaMaturare={0}
+    ricavi={{budget:100,maturati:100,finali:100}} struttura={{budget:0,maturata:0,futura:0}}
+    righe={[{key:"materiali",label:"Materiali",preventivo:80,consuntivo:60,gruppo:"diretti"}]} />;
+  const voce = () => screen.getByRole("button", {name:"Materiali"});
+  const prima = render(vista(commessa));
+  fireEvent.click(voce());
+  fireEvent.click(screen.getByRole("button", {name:/Aggiungi spesa a finire/}));
+  prima.unmount();
+  const seconda = render(vista(commessa));
+  expect(voce()).toHaveAttribute("aria-expanded", "true");
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  seconda.unmount();
+  render(vista({chiave:"B-008",voci:new Set()}));
+  expect(voce()).toHaveAttribute("aria-expanded", "false");
+  expect(stato.mutate).not.toHaveBeenCalled();
+});

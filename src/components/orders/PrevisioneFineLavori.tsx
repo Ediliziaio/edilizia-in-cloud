@@ -69,6 +69,7 @@ function leggiStime(orderId?: string): Record<string, number | undefined> {
 }
 
 export interface PrevisioneFineLavoriProps {
+  aperturaConto?: { chiave: string; voci: Set<string> };
   /** La commessa: per tenere le stime e collegare ogni voce alle sue uscite. */
   orderId?: string;
   righe: Parameters<typeof vociDaConto>[0];
@@ -83,6 +84,7 @@ export interface PrevisioneFineLavoriProps {
   riparto?: ReadonlyMap<string, number>;
   dettagliTotali?: Partial<Record<Totale, ReactNode>>;
   perFase?: (totale: number) => ReactNode;
+  elencoCosti?: (voce: RigaPrevisione) => ReactNode;
   approfondimenti?: Partial<Record<string, ReactNode>>;
   riepilogoAcquisti?: React.ReactNode;
   lavoriTerminati?: boolean;
@@ -139,7 +141,16 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     if (daPortare.length === 0) { if (Object.keys(locali).length > 0) pulisci(); return; }
     salvaStime({ companyId: companyId!, stime: daPortare.map(([voce, importo]) => ({ voce, importo })) }, { onSuccess: pulisci });
   }, [props.orderId, salvate.isSuccess, localiVisibili, locali, puoSalvare, companyId, salvaStime]);
-  const [aperte, setAperte] = useState<Record<string, boolean>>({});
+  const memoria = props.aperturaConto?.voci;
+  const [aperte, setAperte] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(Array.from(memoria ?? [], k => [k, true])));
+  useEffect(() => {
+    if (!memoria) return;
+    memoria.clear();
+    for (const [k, visibile] of Object.entries(aperte)) {
+      if (visibile && !k.startsWith("stima-")) memoria.add(k);
+    }
+  }, [aperte, memoria]);
   const [finestra, setFinestra] = useState<{ titolo: string; filtro: FiltroCostiVoce; manodopera?: number; nelConto?: number } | null>(null);
   const [spiegato, setSpiegato] = useState<Totale | null>(null);
   const [ritardo, setRitardo] = useState(0);
@@ -228,7 +239,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     const approssimata = approssimate.includes(v.key) && stime[v.key] == null;
     const stimaChiusa = props.lavoriTerminati && v.libero === 0 && stime[v.key] == null;
     const modifica = "stima-" + v.key;
-    const provenienza = (props.dettagli?.[v.key] ?? []).map(d =>
+    const elenco = aperta && VOCI_DA_FATTURE.has(v.key) ? props.elencoCosti?.(v) : null;
+    const provenienza = elenco ? [] : (props.dettagli?.[v.key] ?? []).map(d =>
       d.id === "acquisti" && v.coperto > 0
         ? { ...d, label: t("Acquisti al netto degli ordini aperti"), value: d.value - v.coperto }
         : d
@@ -246,11 +258,12 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           {valori({ c: v, costo: true })}
         </tr>
         {aperta && <>
+          {elenco && <tr><td colSpan={colonne} className="bg-muted/20 py-2 pl-7 pr-3 text-left text-xs max-md:pl-2">{elenco}</td></tr>}
           {v.key === "subappalti" && contratti(v)}
           {v.key === "subappalti" && provenienza.length > 0 && (
             <tr><th colSpan={colonne} className="border-t pl-7 pt-2 text-left text-xs font-medium">{t("Origine del costo ad oggi")}</th></tr>
           )}
-          {v.key !== "subappalti" && !provenienza.length && !props.approfondimenti?.[v.key] && v.consuntivo === 0 && (
+          {!elenco && v.key !== "subappalti" && !provenienza.length && !props.approfondimenti?.[v.key] && v.consuntivo === 0 && (
             <tr><td colSpan={colonne} className="bg-muted/30 py-2 pl-7 text-xs text-muted-foreground">{t("Nessun costo ad oggi")}</td></tr>
           )}
           {provenienza.map((d) => {
@@ -265,7 +278,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 ? null : formatCurrency(d.value));
           })}
           {props.approfondimenti?.[v.key] && <tr><td className="bg-muted/20 py-2 pl-7 pr-3" colSpan={colonne}>
-            {v.key === "materiali" && props.riepilogoAcquisti}
+            {!elenco && v.key === "materiali" && props.riepilogoAcquisti}
             {props.approfondimenti[v.key]}
           </td></tr>}
           {v.coperto !== 0 && sotto(`${v.key}-coperto`, t("Coperto da ordini e contratti"), "finire", eur(v.coperto),
@@ -599,7 +612,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       })()}
       {finestra && props.orderId && (
         <Suspense fallback={null}>
-          <DettaglioCostiVoceDialog riepilogoAcquisti={finestra.filtro.per === "ordini" ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
+          <DettaglioCostiVoceDialog riepilogoAcquisti={finestra.filtro.per === "ordini" || (finestra.filtro.per === "voce" && finestra.filtro.voce === "materiali") ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
         </Suspense>
       )}
     </section>

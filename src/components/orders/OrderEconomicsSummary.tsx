@@ -32,6 +32,7 @@ import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
+import { CostiSostenuti } from "./CostiSostenuti";
 import { OrdiniTardivi } from "./OrdiniTardivi";
 import { verificheMargine } from "@/lib/orders/verificheMargine";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
@@ -60,6 +61,7 @@ interface EconItem {
 }
 
 interface OrderEconomicsSummaryProps {
+  aperturaConto?: import("./PrevisioneFineLavori").PrevisioneFineLavoriProps["aperturaConto"];
   quoteId?: string | null;
   salConfermato?: number | null;
   orderId: string;
@@ -92,6 +94,7 @@ interface OrderEconomicsSummaryProps {
 const pct1 = percentualeSincera;
 
 export function OrderEconomicsSummary({
+  aperturaConto,
   quoteId,
   salConfermato = null,
   orderId,
@@ -216,6 +219,7 @@ export function OrderEconomicsSummary({
     : "Budget di struttura non disponibile";
   // Da dove arriva ogni macro-voce del consuntivo: la riga si apre e lo mostra.
   // Nessun numero nuovo — sono le stesse fonti che compongono il totale.
+  const costoSquadre = actual.labor - conto.risorseDedicate.consuntivo;
   const dettagliVoci = useMemo(() => {
     // Le fatture e i costi diretti si contano per voce, come il conto: dal conto di costo.
     const perVoce = direttiPerVoce.data ?? {};
@@ -229,7 +233,7 @@ export function OrderEconomicsSummary({
     ]);
     // Ripartiamo solo quanto è già nel conto. Una squadra coperta da una
     // fattura può comparire nell'anagrafica senza contribuire al costo.
-    const squadre = actual.labor - conto.risorseDedicate.consuntivo;
+    const squadre = costoSquadre;
     const sub = n(conto.righe.find(r => r.key === "subappalti")?.consuntivo);
     const salNellaVoce = sub - squadre - n(perVoce.subappalti);
     const ditte = vivi([
@@ -241,7 +245,7 @@ export function OrderEconomicsSummary({
       ...(materiali.length > 0 ? { materiali } : {}),
       ...(ditte.length > 1 || salNellaVoce >= 0.005 ? { subappalti: ditte } : {}),
     };
-  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, actual.labor, conto.risorseDedicate.consuntivo, t]);
+  }, [costoSquadre, actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, t]);
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
   const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts);
@@ -542,11 +546,21 @@ export function OrderEconomicsSummary({
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          <PrevisioneFineLavori aperturaConto={aperturaConto} lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={aperturaConto?.chiave ?? orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
             riepilogoAcquisti={permessi.canViewCosts && permessi.canViewWarehouse && impegniOda.data && (
               <RiepilogoAcquisti orderId={orderId} netto={actual.purchases}
                 registrato={impegniOda.data.registrato} impegno={impegniOda.data.impegno} />
             )}
+            elencoCosti={!permessi.isLoading && permessi.canViewCosts && permessi.canViewOrderAmounts &&
+              permessi.canViewOrderPayables && quality.canShowMargin ? v => {
+                if (v.key === "materiali" && !permessi.canViewWarehouse) return null;
+                if (v.key === "subappalti" && (!permessi.canViewSubappaltatori || !permessi.canViewSubappaltatoriAmministrazione)) return null;
+                const riga = conto.righe.find(r => r.key === v.key);
+                if (!riga || v.consuntivo == null) return null;
+                return <CostiSostenuti orderId={orderId} voce={riga.key} totale={v.consuntivo}
+                  fonti={previsto.fonti} ordini={impegniOda.data?.dettaglio ?? []} link={!!permessi.canViewOrders}
+                  squadre={costoSquadre} sal={dettagliVoci.subappalti?.find(r => r.id === "sal-incluso")?.value ?? 0} />;
+              } : undefined}
             approfondimenti={previsto.fonti && permessi.canViewCosts ? {
               manodopera: !permessi.isLoading && (permessi.canViewEmployees || permessi.canViewPersone) && (
                 previsto.isError ? <p role="alert">Dettaglio operai non disponibile.</p> :
