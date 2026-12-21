@@ -1,3 +1,4 @@
+import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 /**
  * Le stime «ancora da spendere» della previsione a fine lavori, salvate sulla commessa
  * (tabella `order_stime_a_finire`, migrazione 20291223100000_order_stime_a_finire).
@@ -10,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 /** La riga della tabella: non è ancora nei tipi generati (si toglie il cast dopo la rigenerazione). */
 export interface RigaStimaAFinire {
+  id?: string;
   voce: string;
   importo: number | string | null;
   creato_il: string;
@@ -33,7 +35,7 @@ export const chiaveStimeAFinire = (orderId: string | undefined) => ["order-stime
 /** Dalle righe (le più recenti prima) all'ultima stima di ogni voce. */
 export function ultimeStime(righe: RigaStimaAFinire[]): Pick<StimeAFinire, "stime" | "quando"> {
   const stime: Record<string, number> = {}, quando: Record<string, string> = {};
-  const ordinate = [...righe].sort((a, b) => (a.creato_il < b.creato_il ? 1 : a.creato_il > b.creato_il ? -1 : 0));
+  const ordinate = [...righe].sort((a, b) => (a.creato_il < b.creato_il ? 1 : a.creato_il > b.creato_il ? -1 : (b.id ?? "").localeCompare(a.id ?? "")));
   for (const r of ordinate) {
     if (r.voce in quando) continue;
     quando[r.voce] = r.creato_il;
@@ -46,11 +48,13 @@ export function ultimeStime(righe: RigaStimaAFinire[]): Pick<StimeAFinire, "stim
 export async function leggiStimeAFinire(orderId: string): Promise<StimeAFinire> {
   const [ordine, righe] = await Promise.all([
     supabase.from("orders").select("company_id").eq("id", orderId).maybeSingle(),
-    db.from("order_stime_a_finire").select("voce, importo, creato_il").eq("order_id", orderId).order("creato_il", { ascending: false }),
+    loadCatalogPages<RigaStimaAFinire & { id: string }>((a,b) => db.from("order_stime_a_finire")
+      .select("id, voce, importo, creato_il").eq("order_id", orderId).order("creato_il", { ascending: false })
+      .order("id", {ascending:false}).range(a,b)),
   ]);
   if (ordine.error) throw ordine.error;
-  if (righe.error) throw righe.error;
-  return { companyId: (ordine.data as { company_id?: string } | null)?.company_id ?? null, ...ultimeStime((righe.data ?? []) as RigaStimaAFinire[]) };
+
+  return { companyId: (ordine.data as { company_id?: string } | null)?.company_id ?? null, ...ultimeStime(righe) };
 }
 
 export function useStimeAFinire(orderId: string | undefined, attivo = true) {

@@ -77,3 +77,25 @@ describe("pianta dal «Rilievo del locale» compilato a mano (senza AI)", () => 
     expect(dopo.generazione.avvisi.join(" ")).not.toMatch(/al centro/);
   });
 });
+
+describe("vani senza correzioni silenziose", () => {
+  const genera = (valori: Record<string, unknown>) =>
+    planimetriaDaSopralluogo(stanzeDaAreeSopralluogo([area], [rilievo(valori)]));
+  it("rifiuta distanza negativa, luce eccessiva e somma fuori parete", () => {
+    expect(() => genera({ porta_distanza_spigolo: -1 })).toThrow(/porta.*A.*167/);
+    expect(() => genera({ porta_larghezza: 80, porta_distanza_spigolo: 120 })).toThrow(/porta.*80.*120/);
+    expect(() => genera({ fin_larghezza: 168, fin_distanza_spigolo: null })).toThrow(/finestra.*C.*168/);
+    expect(() => genera({ fin_parete: "D", fin_distanza_spigolo: 160 })).toThrow(/finestra.*D.*232/);
+  });
+  it("accetta il bordo esatto e i mezzi centimetri", () => {
+    expect(genera({ porta_distanza_spigolo: 99.5, fin_distanza_spigolo: 0 }).planimetria.livelli[0].fatto.aperture).toHaveLength(2);
+  });
+  it("conserva le altezze rilevate degli omonimi anche con un nome numerato riservato", () => {
+    const g = planimetriaDaSopralluogo([281, 255, 270].map((h, i) => ({
+      nome: i === 2 ? "Bagno 1" : "Bagno", superficie_mq: 4, altezza_m: h / 100,
+    })));
+    expect(g.planimetria.livelli[0].fatto.locali.map(l => [l.nome, l.altezza, l.origineMisure?.altezza]))
+      .toEqual([["Bagno 2", 281, "rilevata"], ["Bagno 3", 255, "rilevata"], ["Bagno 1", 270, "rilevata"]]);
+    expect(g.generazione.avvisi.join(" ")).not.toContain("Altezza non indicata");
+  });
+});

@@ -57,7 +57,7 @@ import { differenceInDays, parseISO, isBefore, startOfDay, format } from "date-f
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
-import { consultazioneNegata } from "@/lib/authorization/consultazioniAccess";
+import { consultazioneNegata, contoCommessaCompleto } from "@/lib/authorization/consultazioniAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrderAuthorization } from "@/hooks/useOrderAuthorization";
 import { useOrderMoneyAuthorization } from "@/hooks/useOrderMoneyAuthorization";
@@ -566,14 +566,15 @@ function OrderDetailInner() {
       const campi = ["importo", "stato", "extra_contratto", "appalto_sal(stato)"];
       if (permissions.canViewCosts) campi.push("costo_interno");
       if (permissions.canViewCosts && permissions.canViewMargins) campi.push("margine");
-      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
+      type RigaConSal = RigaPerTotali & { appalto_sal?: { stato?: string | null } | null };
+      const data = await leggiTutteLeRighe((da, a) => supabase
         .from("appalto_rendiconto_righe")
         .select(campi.join(","), { count: "exact" })
         .eq("order_id", id!).eq("company_id", companyId!)
-        .order("id").range(da, a));
+        .order("id").range(da, a).overrideTypes<RigaConSal[], { merge: false }>());
       /* Lo stato del rendiconto arriva annidato: lo appiattiamo qui, cosi' i
          conti restano una funzione pura che si prova senza PostgREST. */
-      return ((data ?? []) as Array<RigaPerTotali & { appalto_sal?: { stato?: string | null } | null }>)
+      return data
         .map((r) => ({ ...r, costo_interno: r.costo_interno ?? null, margine: r.margine ?? null, sal_stato: r.appalto_sal?.stato ?? null }));
     },
   });
@@ -609,7 +610,7 @@ function OrderDetailInner() {
     enabled: !!order?.appalto_contratto_id,
     staleTime: 10 * 60 * 1000,
     queryFn: async (): Promise<{ nome: string; modo_fatturazione: "per_commessa" | "mensile_cumulativa" } | null> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("appalto_contratti")
         .select("nome, modo_fatturazione")
         .eq("id", order!.appalto_contratto_id)
@@ -867,8 +868,7 @@ function OrderDetailInner() {
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      // deno-lint-ignore no-explicit-any
-      return (data ?? null) as any;
+      return data ?? null;
     },
   });
 
@@ -1659,6 +1659,7 @@ function OrderDetailInner() {
   const puoImportareNellaCommessa = permissions.canEditOrders && permissions.canViewOrderAmounts && !permissions.solaLettura && !operationalIntervention;
   const contestoVarianti = { currentNet: agreedAmount, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
   const contoProps = {
+    quoteId: order.quote_id,
     salConfermato: salConfermato,
     orderId: id!,
     totalAmount: order.total_amount,
@@ -1678,8 +1679,8 @@ function OrderDetailInner() {
   // 18/12/2026: bolle, ordini e documenti citati nel conto si aprono in un pop-up sopra, non portano fuori
   // (dal pop-up del conto un clic su «ODA-…» chiudeva conto, voce e fattura insieme).
   const contoEconomico = <DocumentiInPopup orderId={id!}><OrderEconomicsSummary {...contoProps} /></DocumentiInPopup>;
-  const puoAprireConto = incassiAffidabili && permissions.canViewMargins && permissions.canViewCosts &&
-    permissions.canViewOrderAmounts && contractLink.data?.workflow_kind !== "contratto" &&
+  const contoVisibile = incassiAffidabili && contoCommessaCompleto(permissions) && contractLink.data?.workflow_kind !== "contratto";
+  const puoAprireConto = contoVisibile &&
     visteEconomiche.some(v => v.value === "margini") && !inAppalto && !operationalIntervention;
   const mostraConto = puoAprireConto && contoAperto === id;
   return (
@@ -2151,7 +2152,7 @@ function OrderDetailInner() {
             {/* Conto economico: riepilogo a colpo d'occhio, sempre in cima */}
             {/* Conto economico = costi + margine → solo a chi può vederli. */}
             {activeEconomiaView === "margini" && !incassiAffidabili && avvisoQuoteFatture}
-            {activeEconomiaView === "margini" && !mostraConto && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && !riepilogoNegato && (permissions.canViewCosts || permissions.canViewMargins) && (
+            {activeEconomiaView === "margini" && !mostraConto && contoVisibile && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Conto economico non disponibile. Ricarica la pagina per riprovare.")}</p>}>
                 {contoEconomico}
               </ErrorBoundary>

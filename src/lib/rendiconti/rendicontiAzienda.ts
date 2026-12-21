@@ -108,7 +108,7 @@ async function commesseEProfili(ids: string[]) {
   return { commesse, profili };
 }
 
-export interface RigaSciolta { order_id: string; data: string; importo: number | null; prezzo_unitario: number | null; categoria: string | null }
+export interface RigaSciolta { order_id: string; data: string; importo: number | null; prezzo_unitario: number | null; prezzo_a_mano?: boolean | null; categoria: string | null }
 
 /** Le righe sciolte raggruppate per commessa e giorno, nella forma di un rendiconto del giorno confermato. */
 export function giornateDaRigheSciolte(righe: readonly RigaSciolta[]): RendicontoGiornaliero[] {
@@ -124,7 +124,7 @@ export function giornateDaRigheSciolte(righe: readonly RigaSciolta[]): Rendicont
     }
     g.righe += 1;
     g.totale = Math.round((g.totale + (Number(r.importo) || 0)) * 100) / 100;
-    if (r.prezzo_unitario == null) g.senza_prezzo += 1;
+    if (r.prezzo_unitario == null || (r.prezzo_unitario === 0 && !r.prezzo_a_mano)) g.senza_prezzo += 1;
     const cat = r.categoria ?? "voce";
     if (cat === "manodopera") g.n_manodopera += 1;
     else if (cat === "mezzo") g.n_mezzi += 1;
@@ -143,7 +143,7 @@ export function giornateDaRigheSciolte(righe: readonly RigaSciolta[]): Rendicont
 export async function righeSciolteAzienda(companyId: string): Promise<RendicontoAzienda[]> {
   const grezze: RigaSciolta[] = [];
   for (let da0 = 0; ; da0 += PAGINA) {
-    const lettura = await (db.from("appalto_rendiconto_righe_visibili").select("id, order_id, data, importo, prezzo_unitario, categoria")
+    const lettura = await (db.from("appalto_rendiconto_righe_visibili").select("id, order_id, data, importo, prezzo_unitario, prezzo_a_mano, categoria")
       .eq("company_id", companyId).eq("stato", "confermata").is("sal_id", null).is("rendiconto_giornaliero_id", null)
       .order("id", { ascending: true }).range(da0, da0 + PAGINA - 1) as unknown as Esito<RigaSciolta[]>);
     if (lettura.error) throw lettura.error;

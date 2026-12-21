@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "react-router-dom";
-import { format, isBefore, isAfter, addHours, addDays } from "date-fns";
+import { format, parseISO, addDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { TaskStatusBadge } from "@/components/tasks/TaskStatusBadge";
 import {
@@ -26,7 +26,7 @@ import {
   TASK_STATUS_TONE_CLASSES,
   DEFAULT_TASK_STATUS_DEFINITIONS,
   getNextTaskStatusForQuickAction,
-  isTaskDoneStatus,
+  isTaskDoneStatus, isTaskBlockedStatus,
 } from "@/lib/taskStatuses";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -53,6 +53,7 @@ interface SortableTaskRowProps {
   compact?: boolean;
   task: any;
   isSelected: boolean;
+  readOnly?: boolean;
   onToggleSelect: () => void;
   onSelect: () => void;
   onToggleComplete: () => void;
@@ -95,7 +96,7 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
   const prefix = useMarketingRoutePrefix();
@@ -110,15 +111,16 @@ export function SortableTaskRow({
   };
 
   const now = new Date();
-  const in48h = addHours(now, 48);
+  const day = format(now,"yyyy-MM-dd");
   const stati = (statusOptions && statusOptions.length > 0 ? statusOptions : DEFAULT_TASK_STATUS_DEFINITIONS)
     .slice()
     .sort((a, b) => a.order - b.order);
   const isCompleted = isTaskDoneStatus(task.status, statusOptions);
   const nextStatus = getNextTaskStatusForQuickAction(task.status, statusOptions);
-  const isOverdue = !isCompleted && task.due_date && isBefore(new Date(task.due_date), now);
-  const isExpiring = !isOverdue && !isCompleted && task.due_date &&
-    isAfter(new Date(task.due_date), now) && isBefore(new Date(task.due_date), in48h);
+  const due = task.due_date?.slice(0, 10);
+  const actionable = !isCompleted && !isTaskBlockedStatus(task.status, statusOptions);
+  const isOverdue = actionable && due && due < day;
+  const isExpiring = actionable && due && due >= day && due <= format(addDays(now,1),"yyyy-MM-dd");
   const creatorName = task.creator_profile
     ? `${task.creator_profile.first_name ?? ""} ${task.creator_profile.last_name ?? ""}`.trim()
     : "";
@@ -175,7 +177,7 @@ export function SortableTaskRow({
       isOverdue && "text-destructive font-medium",
       isExpiring && "text-warning font-medium",
     )}>
-      {format(new Date(task.due_date), "dd/MM/yyyy")}
+      {format(parseISO(task.due_date.slice(0,10)), "dd/MM/yyyy")}
     </span>
   ) : <span className="text-sm text-muted-foreground">—</span>;
 
@@ -212,7 +214,7 @@ export function SortableTaskRow({
 
       {/* Checkbox */}
       <TableCell className="w-10" onClick={ferma}>
-        <Checkbox checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
+        <Checkbox disabled={readOnly} checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
       </TableCell>
 
       {colonne.map((k) => <Fragment key={k}>{({
@@ -285,7 +287,7 @@ export function SortableTaskRow({
           <button
             type="button"
             className="rounded-md p-1 transition-colors hover:bg-muted"
-            onClick={onToggleComplete}
+            disabled={readOnly} onClick={onToggleComplete}
             title={isCompleted ? t("Riapri (torna a {stato})", { stato: t(nextStatus.label) }) : t("Segna come {stato}", { stato: t(nextStatus.label) })}
             aria-label={isCompleted ? t("Riapri attività") : t("Segna come {stato}", { stato: t(nextStatus.label) })}
           >
@@ -307,7 +309,7 @@ export function SortableTaskRow({
                   const tone = TASK_STATUS_TONE_CLASSES[s.tone] || TASK_STATUS_TONE_CLASSES.slate;
                   const corrente = s.value === task.status;
                   return (
-                    <DropdownMenuItem key={s.value} disabled={corrente} onSelect={() => azioni.onChangeStatus(s.value)} className="text-sm">
+                    <DropdownMenuItem key={s.value} disabled={corrente || s.stage === "blocked"} onSelect={() => azioni.onChangeStatus(s.value)} className="text-sm">
                       <span className={cn("mr-2 h-2 w-2 rounded-full", tone.dot)} />
                       {t(s.label)}
                       {corrente && <Check className="ml-auto h-3.5 w-3.5" />}

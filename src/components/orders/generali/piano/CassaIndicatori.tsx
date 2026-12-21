@@ -1,3 +1,4 @@
+import { Finanziamenti } from "./Finanziamenti";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/piano/CassaIndicatori.tsx
 // Flusso di cassa mese per mese, capitale impegnato e indicatori (margine, ROI, TIR, durata,
@@ -110,6 +111,7 @@ export function CassaIndicatori({
   conUnita: boolean;
 }) {
   const t = useT();
+  const [capitale, setCapitale] = useState("");
   const [tabella, setTabella] = useState(false);
   const [meseSelezionato, setMese] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<"tutto" | "futuro" | "passato">(
@@ -290,6 +292,10 @@ export function CassaIndicatori({
   const datiInVista = datiGrafico.filter((m) => nelPeriodo(m.mese));
   const serieInVista = serie.filter((m) => nelPeriodo(m.mese));
   const picco = ind.scenario ?? ind.stima;
+  const valido = capitale === "" || /^\d+([.,]\d{1,2})?$/.test(capitale) && Number.isSafeInteger(Math.round(Number(capitale.replace(",", "."))*100));
+  const disponibile = Number(capitale.replace(",", "."));
+  const primo = (piano.cassa.scenario ?? piano.cassa.stima).find(m => m.cumulato < -disponibile);
+  const residuo = Math.max(0, picco.capitaleMassimo - disponibile);
 
   return (
     <div className="generale-cassa-piano space-y-4">
@@ -352,7 +358,19 @@ export function CassaIndicatori({
         </div>
         {prove}
       </section>
+      <section className="uv-direzione">
+        <header><h3>{t("Copertura finanziaria")} · {conScenario ? t("Scenario") : t("Stima finale")}</h3>
+          <label>{t("Capitale iniziale disponibile (€)")}<input type="text" inputMode="decimal" placeholder="0" value={capitale} aria-invalid={!valido} onChange={e=>setCapitale(e.target.value)}/></label>
+        </header>
+        {valido ? <div className="uv-valori" aria-live="polite">
+          <div><small>{t("Fabbisogno massimo")}</small><strong>{euro(picco.capitaleMassimo)}</strong><small>{picco.meseCapitaleMassimo && nomeMese(picco.meseCapitaleMassimo)}</small></div>
+          <div><small>{t("Primo mese scoperto")}</small><strong>{primo ? nomeMese(primo.mese) : t("Coperto")}</strong></div>
+          <div><small>{t("Ancora da finanziare")}</small><strong>{euro(residuo)}</strong><small>{t("Stima di base")} · {euro(Math.max(0,ind.stima.capitaleMassimo-disponibile))}</small></div>
+        </div> : <p role="alert">{t("Inserisci un importo positivo o zero con al massimo due decimali.")}</p>}
+        <small>{t("Saldi di fine mese senza IVA. Inserisci solo capitale disponibile fin dall’inizio e non già incluso nei flussi. La simulazione non modifica il piano.")}</small>
+      </section>
 
+      <Finanziamenti flussi={piano.cassa.scenario ?? piano.cassa.stima} capitale={valido ? disponibile : NaN}/>
       <section
         aria-labelledby="indicatori-titolo"
         className="generale-panel overflow-x-auto"

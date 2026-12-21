@@ -1,3 +1,4 @@
+import type { TaskReport } from "@/lib/attivita/serverPage";
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { format, subDays, startOfDay, isSameDay, differenceInHours } from "date-fns";
@@ -29,6 +30,7 @@ interface StatsTask {
 
 interface TaskStatsViewProps {
   tasks: StatsTask[];
+  report?: TaskReport | null;
 }
 
 function StatCard({ icon: Icon, label, value, sub }: {
@@ -76,29 +78,29 @@ function HorizontalBar({ label, count, total, color }: {
   );
 }
 
-export function TaskStatsView({ tasks }: TaskStatsViewProps) {
+export function TaskStatsView({ tasks, report }: TaskStatsViewProps) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
-  const observedStatuses = useMemo(() => Array.from(new Set(tasks.map((task) => task.status).filter(Boolean))), [tasks]);
+  const observedStatuses = useMemo(() => report ? Object.keys(report.statuses) : Array.from(new Set(tasks.map((task) => task.status).filter(Boolean))), [tasks, report]);
   const { statuses: statusOptions } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
 
   const stats = useMemo(() => {
-    const total = tasks.length;
-    const completed = tasks.filter((t) => isTaskDoneStatus(t.status, statusOptions)).length;
+    const total = report?.total ?? tasks.length;
+    const completed = report?.completed ?? tasks.filter((t) => isTaskDoneStatus(t.status, statusOptions)).length;
     const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
     // Avg hours to complete (only completed tasks with both created_at and completed_at)
     const completionTimes = tasks
       .filter((t) => isTaskDoneStatus(t.status, statusOptions) && t.created_at && t.completed_at)
       .map((t) => differenceInHours(new Date(t.completed_at!), new Date(t.created_at!)));
-    const avgHours = completionTimes.length > 0
+    const avgHours = report ? report.avgHours : completionTimes.length > 0
       ? Math.round(completionTimes.reduce((s, h) => s + h, 0) / completionTimes.length)
       : null;
 
     // Last 14 days completions
     const last14 = Array.from({ length: 14 }, (_, i) => {
       const day = subDays(startOfDay(new Date()), 13 - i);
-      const count = tasks.filter(
+      const count = report ? report.days[format(day, "yyyy-MM-dd")] ?? 0 : tasks.filter(
         (t) => isTaskDoneStatus(t.status, statusOptions) && t.completed_at && isSameDay(new Date(t.completed_at), day)
       ).length;
       return { day: format(day, "dd/MM"), count };
@@ -107,7 +109,7 @@ export function TaskStatsView({ tasks }: TaskStatsViewProps) {
     // By status
     const byStatus = statusOptions.map((status) => ({
       name: tr(status.label),
-      value: tasks.filter((t) => t.status === status.value).length,
+      value: report ? report.statuses[status.value] ?? 0 : tasks.filter((t) => t.status === status.value).length,
       color: TASK_STATUS_TONE_CLASSES[status.tone]?.chart || "#64748b",
     })).filter((e) => e.value > 0);
 
@@ -115,13 +117,13 @@ export function TaskStatsView({ tasks }: TaskStatsViewProps) {
     const byPriority = Object.entries(PRIORITY_COLORS).map(([p, color]) => ({
       key: p,
       label: tr(p.charAt(0).toUpperCase() + p.slice(1)),
-      count: tasks.filter((t) => t.priority === p).length,
+      count: report ? report.priorities[p] ?? 0 : tasks.filter((t) => t.priority === p).length,
       color,
     }));
 
     // By category (top 6)
-    const catMap = new Map<string, number>();
-    for (const t of tasks) {
+    const catMap = new Map<string, number>(Object.entries(report?.categories ?? {}));
+    for (const t of report ? [] : tasks) {
       const cat = t.category ?? "generale";
       catMap.set(cat, (catMap.get(cat) ?? 0) + 1);
     }
@@ -131,15 +133,15 @@ export function TaskStatsView({ tasks }: TaskStatsViewProps) {
       .map(([cat, count]) => ({ label: CATEGORY_LABELS[cat] ? tr(CATEGORY_LABELS[cat]) : cat, count }));
 
     return { total, completed, completionRate, avgHours, last14, byStatus, byPriority, byCategory };
-  }, [tasks, statusOptions, tr]);
+  }, [tasks, statusOptions, tr, report]);
 
   return (
     <div className="space-y-6">
-      {/* Overview cards */}
+      {report && <p className="text-sm text-muted-foreground">{tr("Tutti gli stati · Intero risultato dei filtri e della ricerca. Il tasso indica le completate sul totale.")}</p>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={ListTodo}      label={tr("Totale attività")}       value={stats.total} />
-        <StatCard icon={CheckCircle2}  label={tr("Completate")}            value={stats.completed} sub={tr("{n}% del totale", { n: stats.completionRate })} />
-        <StatCard icon={TrendingUp}    label={tr("Tasso completamento")}   value={`${stats.completionRate}%`} />
+        <StatCard icon={CheckCircle2}  label={tr("Completate")}            value={stats.completed} sub={stats.total ? tr("{n}% del totale", { n: stats.completionRate }) : tr("nessun dato")} />
+        <StatCard icon={TrendingUp}    label={tr("Tasso completamento")}   value={stats.total ? `${stats.completionRate}%` : "—"} />
         <StatCard
           icon={Clock}
           label={tr("Tempo medio chiusura")}
@@ -148,7 +150,7 @@ export function TaskStatsView({ tasks }: TaskStatsViewProps) {
               ? `${stats.avgHours}h`
               : tr("{n}g", { n: Math.round(stats.avgHours / 24) })
             : "—"}
-          sub={stats.avgHours != null ? tr("dalla creazione") : tr("nessun dato")}
+          sub={stats.avgHours != null ? report ? tr("dalla creazione · {n} attività", { n: report.sample }) : tr("dalla creazione") : tr("nessun dato")}
         />
       </div>
 

@@ -76,3 +76,10 @@ export function externalLaborNet(row: ExternalLaborRow): number | null {
   if (gross == null || vat == null || vat > 100) return null;
   return calculateNetFromGross(gross, vat).netAmount;
 }
+
+/** La RPC aggregata restituisce una riga vuota anche senza ore né budget.
+ * Non creare un operaio fittizio. Conservare le ore prive di tariffa. */
+export function righeCostoPersonale(dato: { cost: number; budget: number | null; unpriced: boolean } | null) {
+  if (!dato || (dato.cost === 0 && dato.budget === null && dato.unpriced === false)) return [];
+  return [{ total_cost: dato.cost, cost_preventivo: dato.budget }];
+}

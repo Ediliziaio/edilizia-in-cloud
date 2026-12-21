@@ -1,0 +1,79 @@
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { OperaiConto } from "@/components/orders/OperaiConto";
+import { ComposizioneConto } from "@/components/orders/ComposizioneConto";
+import { previsioneAFinire } from "@/lib/orders/previsioneAFinire";
+
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+vi.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => {
+    throw Error("Query HR non autorizzata");
+  },
+}));
+afterEach(cleanup);
+const p = previsioneAFinire({
+  ricavi: { budget: 100, maturati: 75, finali: 110 },
+  struttura: { budget: 18, maturata: 10, futura: 5 },
+  voci: [
+    { key: "materiali", label: "Acquisti", budget: 40, maturato: 20, coperto: 8, libero: 12 },
+    { key: "cantiere", label: "Rettifica", budget: null, maturato: -2, coperto: 0, libero: 0 },
+  ],
+});
+it("separa ordini aperti e rettifiche secondo la colonna scelta", () => {
+  const apri = vi.fn();
+  const { rerender } = render(<ComposizioneConto tipo="costi" periodo="consuntivo" p={p} apri={apri} />);
+  expect(screen.getByText(/18,00/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "− Rettifica" }));
+  expect(apri).toHaveBeenCalledWith("cantiere");
+  rerender(<ComposizioneConto tipo="costi" periodo="finale" p={p} apri={apri} />);
+  expect(screen.getByText(/38,00/)).toBeInTheDocument();
+});
+it("distingue il riparto maturato dalla previsione futura e non mostra somme di dettaglio incoerenti", () => {
+  const { rerender } = render(
+    <ComposizioneConto
+      tipo="margineDopo"
+      periodo="finale"
+      p={p}
+      riparto={new Map([["Ufficio", 10]])}
+      apri={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("Ufficio")).toBeInTheDocument();
+  expect(screen.getByText(/57,00/)).toBeInTheDocument();
+  rerender(
+    <ComposizioneConto
+      tipo="margineDopo"
+      periodo="consuntivo"
+      p={p}
+      riparto={new Map([["Ufficio", 9]])}
+      apri={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText("Ufficio")).toBeNull();
+  expect(screen.getByText(/Riparto per categoria da verificare/)).toBeInTheDocument();
+  expect(screen.getByText(/47,00/)).toBeInTheDocument();
+});
+it("il dettaglio di un operaio senza accesso amministrativo esclude il modulo cedolini", () => {
+  const fonti = {
+    phases: [{ id: "f", name: "Posa", start_date: "2026-03-01", end_date: "2026-03-15", position: 1 }],
+    allAssignments: [
+      {
+        id: "a",
+        source: "employee",
+        phase_id: "f",
+        employee_id: "e",
+        executor_label: "Andrea",
+        cost_consuntivo: 60,
+        cost_preventivo: 40,
+        hours: 3,
+        planned_hours: 2,
+      },
+    ],
+  } as unknown as Parameters<typeof OperaiConto>[0]["fonti"];
+  render(<OperaiConto fonti={fonti} totale={65} personale={0} mostraCedolini={false} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("5,00");
+  fireEvent.click(screen.getByRole("button", { name: "Posa" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Andrea");
+  expect(screen.getByRole("dialog")).not.toHaveTextContent(/Fornitore|Cedolini/);
+});

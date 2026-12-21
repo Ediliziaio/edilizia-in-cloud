@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashFlowMensileQuadro } from "@/lib/orders/cashFlowQuadro";
+import { cashFlowMensileQuadro, datePagamentiSubappalti } from "@/lib/orders/cashFlowQuadro";
 
 describe("cash flow mese per mese del documento", () => {
   it("mette rate e uscite in fila nel tempo e porta avanti il cumulato", () => {
@@ -42,4 +42,15 @@ describe("cash flow mese per mese del documento", () => {
     );
     expect(lunga.length).toBe(36);
   });
+});
+
+it("distribuisce il pagato su più mesi solo se quadra, senza contare due volte il contratto", () => {
+  const lettura = (pagato:number) => datePagamentiSubappalti(
+    [{ origine_tipo:"subappalto", origine_id:"A", pagato, chiave:"sub:A" }],
+    [{company_cost_id:"k",contratto_subappalto_id:"A"}],
+    [{cost_id:"k",entry_date:"2026-03-15",amount:25},{cost_id:"k",entry_date:"2026-04-15",amount:75},
+      {cost_id:"x",entry_date:"2026-05-10",amount:300}]);
+  expect(lettura(99.99).size).toBe(0);
+  expect(cashFlowMensileQuadro([{paid_date:"2026-03-10",amount:400,incassato:0}],
+    lettura(100).get("sub:A")!).map(r=>r.saldo)).toEqual([-25,-100]);
 });

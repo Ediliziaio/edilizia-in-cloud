@@ -131,3 +131,12 @@ export function costiSchedaPersona(p: Permissions): Permissions {
   if (!p.canViewCosts || (tariffePersonaleVisibili(p) && !consultazioneNegata(p, "can_view_employees.3"))) return p;
   return { ...p, canViewCosts: false };
 }
+
+/** Il conto completo mostra insieme ricavi, costi, manodopera e margini.
+ * Il chiamante passa gli importi già limitati all'ambito della commessa. */
+export function contoCommessaCompleto(p: Permissions) {
+  return !p.isLoading && !p.loadError && !p.actionPolicyInvalid
+    && !!p.canViewCosts && !!p.canViewMargins && !!p.canViewOrderAmounts
+    && !consultazioneNegata(p, "can_view_costs.2") && !consultazioneNegata(p, "can_view_costs.3")
+    && !consultazioneNegata(p, "can_view_margins.2") && !consultazioneNegata(p, "can_view_margins.3");
+}

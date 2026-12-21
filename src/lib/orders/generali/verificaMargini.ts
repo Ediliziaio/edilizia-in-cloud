@@ -105,3 +105,12 @@ export function stimePerUnita(righe: RigaEconomica[], piano: Confronto, criteri:
     }),
   };
 }
+
+// Positivo = ancora da vendere, negativo = eccedenza sui ricavi necessari.
+export function obiettivoResiduo(costo: number, obiettivo: number, confermato: number) {
+  const base = cent(costo) * 10000;
+  const divisore = 10000 - cent(obiettivo);
+  if (!Number.isSafeInteger(base) || !Number.isSafeInteger(cent(confermato)) ||
+      !Number.isFinite(divisore) || divisore <= 0 || divisore > 10000 || costo < 0) return null;
+  return (Math.ceil(base / divisore) - cent(confermato)) / 100;
+}

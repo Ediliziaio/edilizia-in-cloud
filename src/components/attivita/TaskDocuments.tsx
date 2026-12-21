@@ -1,3 +1,4 @@
+import {useT} from "@/lib/campo/lingua/LinguaCampo";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -346,7 +347,8 @@ type Event = {
   next_project: string | null;
   created_at: string;
 };
-export function TaskHistory({ company, id }: { company: string; id: string }) {
+export function TaskHistory({ company, id, showEmpty=false }: { company: string; id: string; showEmpty?:boolean }) {
+  const t=useT();
   const { user } = useAuth();
   const catalog = useInternalProjects(company, user!.id);
   const project = (key: string | null) =>
@@ -394,19 +396,19 @@ export function TaskHistory({ company, id }: { company: string; id: string }) {
         </Link>
       )}
       {isError ? (
-        <span>Storico non disponibile</span>
+        <span>{t("Storico non disponibile")}</span>
       ) : (
-        !!data?.length && (
+        showEmpty && data?.length===0 ? <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">{t("Nessun aggiornamento registrato.")}</p> : !!data?.length && (
           <details>
-            <summary className="cursor-pointer">
-              Ultimi passaggi ({data.length})
+            <summary className="cursor-pointer rounded-lg bg-muted px-3 py-2 font-medium">
+              {t("Modifiche")} ({data.length})
             </summary>
             {data.map((r) => (
               <div key={r.id} className="border-b py-2">
-                {new Date(r.created_at).toLocaleString("it-IT", {
+                {new Date(r.created_at).toLocaleString(document.documentElement.lang || "it-IT", {
                   timeZone: "Europe/Rome",
                 })}{" "}
-                · {r.who} · Assegnato a {r.owner}
+                · {r.who} · {t("Assegnato a")} {r.owner}
                 <br />
                 {r.previous_status !== r.next_status &&
                   [r.previous_status, r.next_status]

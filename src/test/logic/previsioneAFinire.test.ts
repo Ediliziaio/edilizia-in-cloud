@@ -31,10 +31,11 @@ describe("previsioneAFinire", () => {
 
   it("le cause chiudono sul totale perso: 7.000 di costi diretti e 3.000 di struttura", () => {
     const p = previsioneAFinire(prospetto);
-    const totale = p.cause.reduce((s, c) => s + c.impatto, 0) + p.altreCause;
+    expect(p.cause).toHaveLength(4);
+    const totale = p.cause.reduce((s, c) => s + c.impatto, 0);
     expect(totale).toBe(p.margineDopoStruttura.delta);
     expect(p.cause.find((c) => c.key === "struttura")?.impatto).toBe(-3_000);
-    expect(p.cause.filter((c) => c.key !== "struttura").reduce((s, c) => s + c.impatto, 0) + p.altreCause).toBe(-7_000);
+    expect(p.cause.filter((c) => c.key !== "struttura").reduce((s, c) => s + c.impatto, 0)).toBe(-7_000);
   });
 
   it("stima mancante non è zero: il finale resta sospeso, il consuntivo no", () => {
@@ -113,6 +114,16 @@ describe("dalle righe del conto ai tre insiemi", () => {
     { key: "manodopera", label: "Manodopera", gruppo: "diretti" as const, preventivo: null, consuntivo: 896 },
     { key: "provvigioni", label: "Provvigioni", gruppo: "commerciali" as const, preventivo: null, consuntivo: 1_400 },
   ];
+  it("conserva il credito maturato anche quando il totale è inferiore all'ordine aperto", () => {
+    const { voci } = vociDaConto([{ ...righe[0], consuntivo: 800, preventivo: 800 }], {
+      impegniInclusi: { materiali: 1000 },
+    });
+    expect(voci[0]).toMatchObject({ maturato: -200, coperto: 1000, libero: 0 });
+    const p = previsioneAFinire({ ricavi: { budget: 1200, maturati: 0, finali: 1200 }, voci,
+      struttura: { budget: null, maturata: null, futura: null } });
+    expect(p.costiDiretti).toMatchObject({ consuntivo: -200, aFinire: 1000, finale: 800 });
+    expect(p.margineDiretto.finale).toBe(400);
+  });
   it("gli ODA dentro il consuntivo passano al coperto una volta sola", () => {
     const { voci, approssimate } = vociDaConto(righe, { impegniInclusi: { materiali: 12_000 } });
     expect(voci[0]).toMatchObject({ maturato: 28_000, coperto: 12_000, libero: 10_000 });

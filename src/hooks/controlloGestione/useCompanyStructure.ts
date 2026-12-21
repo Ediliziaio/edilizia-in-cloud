@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
   calculateCompanyStructureSnapshot, spesaFissaMensile,
-  isOperationalEmployee,
+  isOperationalEmployee, personaleInterno,
   isOrderActiveForStructure,
   type CompanyStructureSnapshot,
   type StructureEmployee,
@@ -30,12 +30,12 @@ export interface CompanyStructureResult extends CompanyStructureSnapshot {
  * cantieri restano nella manodopera, non vengono ripetuti nell'overhead.
  */
 export function useCompanyStructure(enabled = true) {
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   return useQuery({
-    queryKey: ["economics", "company-structure", companyId, today],
+    queryKey: ["economics", "company-structure", companyId, today, user?.id],
     enabled: enabled && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<CompanyStructureResult> => {
@@ -61,7 +61,7 @@ export function useCompanyStructure(enabled = true) {
           .eq("company_id", companyId!)
           .is("deleted_at", null)
           .order("id").range(da, a)),
-        (supabase as any)
+        supabase
           .from("costo_personale_parametri")
           .select("profilo, mensilita, inps, inail, cassa_edile, tfr, altri, ore_produttive")
           .eq("company_id", companyId!),
@@ -85,7 +85,7 @@ export function useCompanyStructure(enabled = true) {
         // solo un blocco, senza rivalutare tutte le assegnazioni dell'azienda.
         for (let start = 0; start < orderIds.length; start += 25) {
           for (let employeeStart = 0; employeeStart < fallbackEmployeeIds.length; employeeStart += 50) {
-            operationalRes.push(...await leggiTutteLeRighe<{ employee_id: string }>((da, a) => (supabase as any)
+            operationalRes.push(...await leggiTutteLeRighe<{ employee_id: string }>((da, a) => supabase
               .from("order_employees")
               .select("employee_id, orders!inner(company_id, deleted_at)", { count: "exact" })
               .in("order_id", orderIds.slice(start, start + 25))
@@ -101,10 +101,10 @@ export function useCompanyStructure(enabled = true) {
 
       const parametri = parametriDaRighe(parametriRes.data);
       const operativi = new Set(operationalRes.map(r => r.employee_id));
-      const ufficio = employeesRes.filter(e => !isOperationalEmployee(e, operativi.has(e.id)));
+      const ufficio = employeesRes.filter(e => personaleInterno(e) && !isOperationalEmployee(e, operativi.has(e.id)));
       const spese = [
-        ...costsRes.map(c => ({ importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
-        ...ufficio.map(e => ({ importo: costoMensileVero(e, parametri), dal: e.data_inizio_lavoro ?? e.data_assunzione })),
+        ...costsRes.map(c => ({ categoria: c.category, importo: spesaFissaMensile(c), dal: c.documento_data ?? c.due_date, al: c.recurrence_end_date })),
+        ...ufficio.map(e => ({ categoria: "Personale di struttura", importo: costoMensileVero(e, parametri), dal: e.data_inizio_lavoro ?? e.data_assunzione })),
       ];
       const storico = strutturaStorica(ordersRes, spese, today, statiChiusi);
       const snapshot = calculateCompanyStructureSnapshot({

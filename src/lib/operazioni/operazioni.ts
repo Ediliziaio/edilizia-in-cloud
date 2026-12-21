@@ -15,6 +15,8 @@ export async function operazioniRpc<T>(funzione: string, args: Record<string, Js
 export type TipoEccezione = "ddt" | "pagamento" | "cantiere";
 
 export interface ControlloPagamento {
+  data?: string | null;
+  fornitore?: string | null;
   stato: "non_applicabile" | "pronta" | "da_verificare" | "verificata" | "chiusa";
   bloccata: boolean;
   impronta: string;

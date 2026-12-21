@@ -8,7 +8,7 @@
 .task-workspace-body > section { min-width: 0; }
 @media (min-width: 1024px) {
   [role="dialog"].dialog-readable.task-workspace-dialog {
-    width: min(1120px, calc(100vw - 64px));
+    width: min(1280px, calc(100vw - 64px));
     max-width: calc(100vw - 64px);
   }
   .task-workspace-body {
@@ -23,5 +23,18 @@
     margin-top: 0;
     max-height: 65dvh;
     overflow-y: auto;
+  }
+}
+@media (max-width: 1023px) {
+  .task-chat-open > [data-ui="dialog-footer"],
+  .task-workspace-body:not(.show-collaboration) > section,
+  .task-workspace-body.show-collaboration > form { display: none; }
+}
+@media (min-width: 1024px) {
+  [role="dialog"].dialog-readable.task-workspace-dialog.task-expanded {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    height: calc(100dvh - 24px);
+    max-height: calc(100dvh - 24px);
   }
 }

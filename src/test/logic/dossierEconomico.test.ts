@@ -72,10 +72,24 @@ describe("dossier economico della commessa", () => {
     if (process.env.CONTO_HTML_PROVA) writeFileSync(process.env.CONTO_HTML_PROVA, html);
   });
 
+  it("riconcilia la fattura sulla fase una sola volta ed esclude il costo già nella squadra", async () => {
+    const costi = [{ ...(tabelle.company_costs as object[])[0], order_work_phase_id: "f1" }];
+    const db = dbFinto({ ...tabelle, company_costs: [...costi, {
+      ...costi[0], id: "squadra", order_external_team_id: "t", amount: 11204.52,
+    }] }, quadro);
+    const d = await caricaDossierEconomico(db, "o");
+    const base = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    expect(d.fasi[0].economia.costoConsuntivo - base.fasi[0].economia.costoConsuntivo).toBeCloseTo(1727.79);
+    expect(d.conto.costiConsuntivo).toBe(base.conto.costiConsuntivo);
+  });
+
   it("senza i permessi su margini e incassi quelle parti non escono", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
     const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: false, mostraIncassi: false });
     expect(html).not.toContain("Margine dopo struttura (stima)");
+    expect(html).not.toContain("Acconto 30%");
+    expect(html).not.toContain("Flussi mensili");
+    expect(html).not.toContain("Margine diretto");
     expect(html).not.toContain("Incassi dal cliente");
   });
 

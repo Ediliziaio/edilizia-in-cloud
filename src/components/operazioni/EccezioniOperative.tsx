@@ -1,3 +1,6 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { differenceInCalendarDays, parseISO } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -50,11 +53,17 @@ function MaterialeARischio({ dati }: { dati: RischioMateriale }) {
 
 export function EccezioniOperative({ companyId, tipo, commessaId }: { companyId: string; tipo?: TipoEccezione; commessaId?: string }) {
   const t = useT();
+  const {user, role, effectiveCompany, isImpersonating} = useAuth();
+  const {solaLettura, isLoading, canViewOrders, canManageSuppliers, canManagePayments} = usePermissions();
+  const ready = !!user?.id && effectiveCompany?.id === companyId && !isLoading;
   const [chiuse, setChiuse] = useState(false);
   const [offset, setOffset] = useState(0);
   const qc = useQueryClient();
   const dati = useQuery({
-    queryKey: ["operazioni-eccezioni", companyId, tipo ?? null, commessaId ?? null, chiuse, offset],
+    queryKey: ["operazioni-eccezioni", companyId, tipo ?? null, commessaId ?? null, chiuse, offset,
+      user?.id, role, isImpersonating, solaLettura, canViewOrders, canManageSuppliers, canManagePayments],
+    enabled: ready,
+    gcTime: 0,
     queryFn: () => operazioniRpc<EccezioneOperativa[]>("operazioni_eccezioni_elenco", {
       p_company: companyId, p_tipo: tipo ?? null, p_chiuse: chiuse, p_commessa: commessaId ?? null, p_offset: offset,
     }),
@@ -64,11 +73,13 @@ export function EccezioniOperative({ companyId, tipo, commessaId }: { companyId:
     mutationFn: (id: string) => operazioniRpc<void>("operazioni_eccezione_prendi", { p_company: companyId, p_id: id }),
     onSuccess: () => {
       toast.success(t("Attività presa in carico"));
-      void qc.invalidateQueries({ queryKey: ["operazioni-eccezioni", companyId] });
+
     },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["operazioni-eccezioni", companyId] }),
   });
-  const lista = dati.data ?? [];
+  if (!ready) return null;
+  const lista = dati.isSuccess ? dati.data : [];
   // Telefono e tablet: vuoto (niente aperto) non occupa tre righe per dire che non c'è niente.
   const vuotoAperte = dati.isSuccess && !lista.length && !chiuse && offset === 0;
   return <section className={cn("space-y-2", vuotoAperte && "max-lg:hidden")} aria-label={tipo === "cantiere" ? t("Materiali a rischio") : t("Da fare operativo")}>
@@ -89,17 +100,20 @@ export function EccezioniOperative({ companyId, tipo, commessaId }: { companyId:
       {lista.map(e => <li key={e.id} className="space-y-2 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-medium" dir="auto">{e.titolo}</p>
-          <Badge variant="outline">{chiuse ? t("Chiusa") : t("Entro il {data}", { data: formatDateIt(e.scadenza) })}</Badge>
+          <Badge variant="outline">{chiuse ? t("Chiusa") : t("Termine operativo {data}", { data: formatDateIt(e.scadenza) })}</Badge>
         </div>
         <p className="text-xs text-muted-foreground">{e.nome_responsabile ?? t(GRUPPO[e.tipo])}</p>
+        {!chiuse && e.scadenza && differenceInCalendarDays(new Date(), parseISO(e.scadenza)) > 0 &&
+          <p className="text-sm text-destructive">{t("Giorni di ritardo · {n}", {n: differenceInCalendarDays(new Date(), parseISO(e.scadenza))})}</p>}
+        {e.tipo !== "cantiere" && <RiferimentiFattura dati={e.dati as ControlloPagamento} />}
         {e.tipo === "cantiere" ? <MaterialeARischio dati={e.dati as RischioMateriale} />
           : <DettagliVerificaPagamento esito={e.dati as ControlloPagamento} />}
         <div className="flex flex-wrap items-center gap-2">
           <Link className="text-sm text-primary underline" to={e.tipo === "cantiere" ? "/azienda/ordini/" + e.commessa_id : riepilogoFatturaHref(e.origine_id)}>
             {e.tipo === "cantiere" ? t("Apri commessa") : t("Apri fattura")}
           </Link>
-          {!chiuse && e.puo_prendere && <Button size="sm" variant="ghost" disabled={prendi.isPending} onClick={() => prendi.mutate(e.id)}>
-            {t("Prendi in carico")}
+          {!chiuse && !solaLettura && e.responsabile !== user?.id && e.puo_prendere && <Button size="sm" variant="ghost" disabled={prendi.isPending} onClick={() => prendi.mutate(e.id)}>
+            {e.responsabile ? t("Riassegna a me") : t("Prendi in carico")}
           </Button>}
         </div>
       </li>)}
@@ -111,3 +125,15 @@ export function EccezioniOperative({ companyId, tipo, commessaId }: { companyId:
   </section>;
 }
 
+
+function RiferimentiFattura({dati}: {dati: ControlloPagamento}) {
+  const t = useT();
+  const mancanti = dati.ddt?.filter(r => r.candidati === 0).length ?? 0;
+  const ambigui = dati.ddt?.filter(r => r.candidati > 1).length ?? 0;
+  return <div className="flex flex-wrap gap-2 text-sm">
+    {dati.fornitore && <strong dir="auto">{dati.fornitore}</strong>}
+    {dati.data && <span>{t("Data documento {data}", {data:formatDateIt(dati.data)})}</span>}
+    {mancanti > 0 && <Badge variant="outline">{t("{n} DDT da reperire", {n:mancanti})}</Badge>}
+    {ambigui > 0 && <Badge variant="outline">{t("{n} DDT con più corrispondenze", {n:ambigui})}</Badge>}
+  </div>;
+}

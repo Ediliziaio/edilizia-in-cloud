@@ -55,3 +55,11 @@ describe("cercaCommittenti", () => {
     expect(cercaCommittenti(base, "citta")[0].nome).toBe("Città di Novara");
   });
 });
+
+it("conta righe senza prezzo e aperti delle sole commesse trovate", () => {
+  const gruppi = committentiDaFatturare([
+    r({order_id:"A",commessa_nome:"Nord",senza_prezzo:2}),
+    r({order_id:"B",commessa_nome:"Sud"}),
+  ],new Map([["a",3]]),new Map([["B",3]]));
+  expect(cercaCommittenti(gruppi,"Nord")[0]).toMatchObject({senzaPrezzo:2,aperti:0});
+});

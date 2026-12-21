@@ -164,7 +164,7 @@ export function ConfrontoPiano({
               classe: "generale-plan-bar--budget",
             },
             {
-              nome: "Fatturato a oggi",
+              nome: "Registrato a oggi",
               valore: t.reale,
               classe: "generale-plan-bar--reale",
             },
@@ -223,7 +223,7 @@ export function ConfrontoPiano({
         </div>
         <footer className="generale-panel-footer generale-plan-formula">
           <span>
-            {tr("Fatturato {importo}", { importo: formatCurrency(t.reale) })} <b>+</b>{" "}
+            {tr("Registrato {importo}", { importo: formatCurrency(t.reale) })} <b>+</b>{" "}
             {tr("a finire {importo}", { importo: formatCurrency(t.aFinire) })} <b>=</b>{" "}
             {tr("stima {importo}", { importo: formatCurrency(t.stima) })}
           </span>
@@ -305,7 +305,7 @@ export function ConfrontoPiano({
                 {r.righe.length > 0 && <div className="px-2 pt-1">
                   <button type="button" className="text-xs font-medium text-primary underline-offset-2 hover:underline"
                     onClick={() => onApriRighe(r.etichetta, r.righe)}>
-                    {tr("Movimenti")} ({r.righe.length}) · {tr("Fatturato {importo}", { importo: formatCurrency(r.reale) })}
+                    {tr("Movimenti")} ({r.righe.length}) · {tr("Registrato {importo}", { importo: formatCurrency(r.reale) })}
                     {piano.pagatoNoto !== false && <> · {r.tipo === "costo"
                       ? tr("pagato {importo}", { importo: formatCurrency(r.pagato) })
                       : tr("incassato {importo}", { importo: formatCurrency(r.pagato) })}</>}

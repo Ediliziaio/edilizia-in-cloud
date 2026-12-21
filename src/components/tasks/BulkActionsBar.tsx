@@ -13,6 +13,7 @@ import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/Confe
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface BulkActionsBarProps {
+  canAssign: boolean;
   selectedIds: Set<string>;
   onClear: () => void;
   statusOptions?: TaskStatusDefinition[];
@@ -22,9 +23,9 @@ interface BulkActionsBarProps {
   companyId?: string | null;
 }
 
-export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks = [], companyId = null }: BulkActionsBarProps) {
+export function BulkActionsBar({ canAssign, selectedIds, onClear, statusOptions = [], tasks = [], companyId = null }: BulkActionsBarProps) {
   const tr = useT();
-  const { data: staff = [] } = useCompanyStaffUsers(companyId);
+  const { data: staff = [] } = useCompanyStaffUsers(canAssign ? companyId : null);
   const queryClient = useQueryClient();
   const count = selectedIds.size;
   const [dialogoAperto, setDialogoAperto] = useState(false);
@@ -39,7 +40,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
       gruppi.get(k)!.ids.push(p.id);
     }
     for (const g of gruppi.values()) {
-      const { error } = await supabase.from("tasks").update({ status: g.status ?? "da_fare", completed_at: g.completed_at } as any).in("id", g.ids);
+      const { error } = await supabase.from("tasks").update({ status: g.status ?? "da_fare", completed_at: g.completed_at } as any).eq("company_id", companyId!).in("id", g.ids);
       if (error) { toast.error(tr("Annullamento non riuscito"), { description: error.message }); return; }
     }
     queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
@@ -56,7 +57,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
     const { error } = await supabase
       .from("tasks")
       .update(buildTaskStatusUpdate(doneStatus, statusOptions) as any)
-      .in("id", ids);
+      .eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -71,7 +72,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
 
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from("tasks").delete().in("id", ids);
+    const { error } = await supabase.from("tasks").delete().eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -83,7 +84,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
 
   const handleBulkPriority = async (priority: string) => {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from("tasks").update({ priority }).in("id", ids);
+    const { error } = await supabase.from("tasks").update({ priority }).eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -95,7 +96,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
 
   const handleBulkStatus = async (status: string) => {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from("tasks").update(buildTaskStatusUpdate(status, statusOptions) as any).in("id", ids);
+    const { error } = await supabase.from("tasks").update(buildTaskStatusUpdate(status, statusOptions) as any).eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -109,7 +110,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
   const handleBulkAssign = async (userId: string) => {
     const ids = Array.from(selectedIds);
     const assegnatario = userId === "none" ? null : userId;
-    const { error } = await supabase.from("tasks").update({ assigned_to: assegnatario }).in("id", ids);
+    const { error } = await supabase.from("tasks").update({ assigned_to: assegnatario }).eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Assegnazione non riuscita"), { description: error.message });
       return;
@@ -122,7 +123,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
     onClear();
   };
 
-  if (count === 0) return null;
+  if (!companyId || count === 0) return null;
 
   return (
     <div className="flex items-center gap-3 rounded-lg border bg-muted/50 px-4 py-2.5">
@@ -152,13 +153,13 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
           <SelectValue placeholder={tr("Stato")} />
         </SelectTrigger>
         <SelectContent>
-          {statusOptions.map((status) => (
+          {statusOptions.filter(s => s.stage !== "blocked").map((status) => (
             <SelectItem key={status.value} value={status.value}>{tr(status.label)}</SelectItem>
           ))}
         </SelectContent>
       </Select>
 
-      <Select onValueChange={handleBulkAssign}>
+      {canAssign && <Select onValueChange={handleBulkAssign}>
         <SelectTrigger className="w-[190px] h-8 text-sm" aria-label={tr("Assegna le attività selezionate")}>
           <UserPlus className="h-3.5 w-3.5 mr-1.5" />
           <SelectValue placeholder={tr("Assegna a")} />
@@ -169,7 +170,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
             <SelectItem key={u.id} value={u.id}>{`${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || tr("Utente")}</SelectItem>
           ))}
         </SelectContent>
-      </Select>
+      </Select>}
 
       <AlertDialog open={dialogoAperto} onOpenChange={setDialogoAperto}>
         <AlertDialogTrigger asChild>

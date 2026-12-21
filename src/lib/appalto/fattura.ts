@@ -107,6 +107,8 @@ export interface DatiFatturaDaRendiconto {
   riferimentoCommittente?: string | null;
   regimeIva: RegimeIvaAppalto;
   ritenutaPct: number;
+  /** Importo già arrotondato e congelato alla composizione. */
+  trattenutaSal?: number;
   giorniPagamento?: number | null;
   /** L'aliquota ordinaria dell'azienda. Ignorata in reverse charge. */
   aliquotaIva?: string;
@@ -205,7 +207,7 @@ export function prefillFatturaDaRendiconto(d: DatiFatturaDaRendiconto): Partial<
 
   // Trattenuta a garanzia: una riga negativa, con la stessa aliquota delle righe.
   const lordoLavori = arrotonda(righe.reduce((s, r) => s + r.imponibile, 0));
-  const trattenuta = d.ritenutaPct > 0 ? arrotonda((lordoLavori * d.ritenutaPct) / 100) : 0;
+  const trattenuta = d.trattenutaSal ?? (d.ritenutaPct > 0 ? arrotonda((lordoLavori * d.ritenutaPct) / 100) : 0);
   if (trattenuta > 0) {
     const impostaTrattenuta = reverse ? 0 : arrotonda((trattenuta * Number(aliquota)) / 100);
     righe.push({

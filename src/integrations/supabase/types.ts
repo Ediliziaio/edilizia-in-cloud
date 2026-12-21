@@ -159523,6 +159523,14 @@ export type Database = {
         Args: { p_documento_id: string; p_sal_id: string }
         Returns: undefined
       }
+      appalto_sal_anteprima: {
+        Args: { p_committente_id: string; p_order_id: string | null; p_dal: string | null; p_al: string | null; p_sal_id?: string }
+        Returns: Json
+      }
+      appalto_sal_crea_verificato: {
+        Args: { p_committente_id: string; p_order_id: string | null; p_dal: string; p_al: string; p_note: string | null; p_versione: string }
+        Returns: string
+      }
       appalto_sal_crea: {
         Args: {
           p_al: string

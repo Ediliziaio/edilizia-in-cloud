@@ -19,7 +19,21 @@ export default function RipartoStruttura({
   company: string;
   puoFatture: boolean;
 }) {
-  const [criterio, scegli] = useState<CriterioStruttura>("uniforme");
+  return <RipartoAzienda key={company} company={company} puoFatture={puoFatture}/>;
+}
+
+function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boolean}) {
+  const chiave = "eic:riparto-simulato:" + company;
+  const [selezione, scegli] = useState<CriterioStruttura>(() => {
+    try {
+      const dato = localStorage.getItem(chiave);
+      if (dato && Object.hasOwn(criteriStruttura,dato) && dato !== "manuale") return dato as CriterioStruttura;
+    } catch { /* preferenze facoltative */ }
+    return "uniforme";
+  });
+  const criterio = selezione === "fatturato" && !puoFatture ? "uniforme" : selezione;
+  const [quota, setQuota] = useState(50);
+  const [manuale, cambia] = useState<Record<string,string>>({});
   const [ricerca, cerca] = useState("");
   const struttura = useCompanyStructure();
   const dati = struttura.data;
@@ -80,7 +94,8 @@ export default function RipartoStruttura({
       </div>
     );
   if (!dati) return <p role="status">Calcolo della struttura…</p>;
-  const riparto = ripartisciStruttura(dati.monthlyStructure, base, criterio);
+  const pesi = Object.fromEntries(base.map(r=>[r.id, manuale[r.id] === "" ? NaN : Number(manuale[r.id] ?? 1)]));
+  const riparto = ripartisciStruttura(dati.monthlyStructure, base, criterio, {percentualeDiretti: quota, pesi});
   const uniformi = new Map(
     ripartisciStruttura(dati.monthlyStructure, base, "uniforme")?.map((r) => [
       r.id,
@@ -90,9 +105,7 @@ export default function RipartoStruttura({
   const visibili = riparto
     ?.filter((r) => r.nome.toLowerCase().includes(ricerca.trim().toLowerCase()))
     .sort((a, b) => b.quota - a.quota);
-  const esclusi = base.filter(
-    (r) => criterio !== "uniforme" && r[criterio] <= 0,
-  ).length;
+  const esclusi = riparto?.filter(r=>r.peso === 0).length ?? 0;
   return (
     <section className="space-y-4 rounded-2xl border bg-card p-4">
       <h2 className="font-semibold">
@@ -133,12 +146,31 @@ export default function RipartoStruttura({
               key={k}
               aria-pressed={criterio === k}
               variant={criterio === k ? "default" : "outline"}
-              onClick={() => scegli(k)}
+              onClick={() => {
+                scegli(k);
+                try {
+                  if (k !== "manuale" && k !== "misto") localStorage.setItem(chiave,k);
+                  else localStorage.removeItem(chiave);
+                } catch { /* browser senza memoria locale */ }
+              }}
             >
               {criteriStruttura[k]}
             </Button>
           ))}
       </div>
+      {criterio === "misto" && <label className="block text-sm">
+        {quota}% per costi diretti · {100-quota}% in quote uguali
+        <input type="range" min="0" max="100" step="1" className="ml-3 align-middle" value={quota} onChange={e=>setQuota(Number(e.target.value))}/>
+      </label>}
+      {criterio === "manuale" && base.length === dati.activeOrders && <div>
+        <p className="text-sm">Pesi relativi temporanei. Imposta zero per escludere un cantiere.</p>
+        <div className="grid max-h-48 gap-2 overflow-auto sm:grid-cols-2">
+          {base.map(r=><label key={r.id} className="flex items-center justify-between gap-2 text-sm">{r.nome}
+            <input type="number" step="any" min="0" className="w-24 rounded border p-1 text-right"
+              value={manuale[r.id] ?? "1"} onChange={e=>cambia({...manuale,[r.id]:e.target.value})}/>
+          </label>)}
+        </div>
+      </div>}
       {usaRicavi && (
         <p className="text-sm">
           Imponibili collegati alla commessa, al netto delle note di credito.
@@ -203,7 +235,7 @@ export default function RipartoStruttura({
                       {r.nome}
                     </th>
                     <td className="p-2">
-                      {criterio === "uniforme"
+                      {criterio === "manuale" ? pesi[r.id] : criterio === "misto" ? euro(r.diretti) : criterio === "uniforme"
                         ? "1"
                         : criterio === "ore"
                           ? r.ore.toLocaleString("it-IT") + " h"

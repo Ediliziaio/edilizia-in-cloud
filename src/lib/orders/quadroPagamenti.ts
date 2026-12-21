@@ -193,3 +193,16 @@ export function statoRata(r: RataCliente): { label: string; classe: string } {
   if (r.scaduta) return { label: "Scaduta", classe: "bg-red-100 text-red-800" };
   return { label: "Da incassare", classe: "bg-amber-100 text-amber-800" };
 }
+
+/** Le uscite sono finanziarie. In previsione serve il residuo imponibile prima delle ritenute. */
+export function residuoSubappaltiNetto(uscite: readonly Uscita[]): number | null {
+  let cent = 0;
+  for (const u of uscite) {
+    if (u.origine_tipo !== "subappalto" || u.contratto == null) continue;
+    if (u.maturato_lordo == null || (!u.reverse_charge && (u.iva_pct == null || u.iva_pct < 0))) return null;
+    const fattore = u.reverse_charge ? 1 : 1 + Number(u.iva_pct) / 100;
+    const netto = (n: number) => Math.round(n * 100 / fattore);
+    cent += Math.max(0, netto(u.contratto) - netto(u.maturato_lordo));
+  }
+  return Number.isSafeInteger(cent) ? cent / 100 : null;
+}

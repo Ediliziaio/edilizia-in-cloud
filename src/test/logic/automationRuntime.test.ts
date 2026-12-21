@@ -1164,9 +1164,9 @@ describe.each(["company_whatsapp_locale_message_received", "company_whatsapp_met
 describe("restricted commercial workflow transitions use atomic queue-bound RPCs",()=>{
  const company="10000000-0000-4000-a000-000000000001",opp="10000000-0000-4000-a000-000000000002",stage="10000000-0000-4000-a000-000000000003",flow="10000000-0000-4000-a000-000000000004";
  const restricted=()=>load("executeAction",{commercialDatabaseMode:async()=>({restricted:true})});
- it.each([['iscrivi_in_automazione','commercial_automation_start_flow'],['rimuovi_da_automazione','commercial_automation_stop_flow'],['remove_from_automation','commercial_automation_stop_flow']])("%s never uses generic enrollment CRUD",async(action_type,rpc)=>{
+ for (const restrictedMode of [false, true]) it.each([['iscrivi_in_automazione','commercial_automation_start_flow'],['rimuovi_da_automazione','commercial_automation_stop_flow'],['remove_from_automation','commercial_automation_stop_flow']])(`%s never uses generic enrollment CRUD (restricted=${restrictedMode})`,async(action_type,rpc)=>{
   const mock=db(()=>({data:{step_avviati:1,iscrizioni_rimosse:1},error:null as null}));const queue={id:'source-queue',flow_id:'source-flow',entity_type:'opportunity',context_json:{payload:{}}};
-  const result=await restricted()(mock,{action_type,flow_id:flow,target_flow_id:flow},opp,company,queue);
+  const result=await load('executeAction',{commercialDatabaseMode:async()=>({restricted:restrictedMode})})(mock,{action_type,flow_id:flow,target_flow_id:flow},opp,company,queue);
   expect(result.success).toBe(true);expect(mock.calls.map(q=>q.table)).toEqual([rpc]);expect(mock.calls[0].steps[0][1]).toMatchObject({p_company_id:company,p_queue_id:'source-queue',p_target_flow_id:flow});
  });
  it('updates the live context with the atomic MOVE result before the next node persists it',async()=>{
@@ -1564,4 +1564,15 @@ describe("condizioni sui numeri del segnale", () => {
     const esito = await load("executeCondition")(db(() => ({ data: null, error: null })), cond("segnale.margine_perc", "minore", 10), "44444444-4444-4444-8444-444444444444", "company", segnale);
     expect(esito.branch).toBe("no");
   });
+});
+
+it("riconosce solo il rifiuto definitivo per piano marketing Elastic scaduto", () => {
+  const scaduto = load("pianoMarketingScaduto");
+  const errore = { MessageID: "plan_expired_for_campaign" };
+  expect(scaduto("elastic_email", "marketing", 400, errore)).toBe(true);
+  expect(scaduto("elastic_email", "marketing", 429, errore)).toBe(false);
+  expect(scaduto("elastic_email", "transactional", 400, errore)).toBe(false);
+  expect(scaduto("resend", "marketing", 400, errore)).toBe(false);
+  expect(scaduto("elastic_email", "marketing", 400, null)).toBe(false);
+  expect(scaduto("elastic_email", "marketing", 400, { MessageID: "other" })).toBe(false);
 });

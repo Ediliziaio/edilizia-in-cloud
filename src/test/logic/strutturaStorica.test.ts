@@ -37,3 +37,13 @@ it("Vulcano, senza costi non inventa un margine e segnala le date mancanti", () 
   expect(ipotesi.perOrdine.get("d")?.totale).toBe(350);
   expect(x.perOrdine.get("a")?.totale).toBeNull();
 });
+
+it("quadra per categoria anche con mesi parziali, costi scaduti e cantieri sovrapposti", () => {
+  const x = strutturaStorica([ordine("a","2026-03-01"),ordine("b","2026-03-15"),ordine("c","2026-03-19")],
+    [{ importo: 100, categoria: "Affitto" }, { importo: 60, categoria: "Utenze", al: "2026-03-15" },
+     { importo: 100, categoria: "Affitto" }], "2026-03-31", stati);
+  for (const q of x.perOrdine.values()) {
+    expect([...q.voci!.values()].reduce((s,v)=>s+Math.round(v*100),0)).toEqual(Math.round(q.totale!*100));
+  }
+  expect(x.perOrdine.get("c")!.voci!.has("Utenze")).toBe(false);
+});

@@ -112,3 +112,16 @@ graphify-out/
 # Laboratorio del registro giornaliero
 /work/registro-demo/
 /work/operations-os360/local-api-requests.jsonl
+
+# Collaudo economico locale CE22, solo output sintetici
+/work/ce22.json
+/work/ce23-build/
+/work/Conto-cantiere.html
+/work/CE22.pdf
+/work/Conto-*.png
+/work/Posa-*.png
+/work/Dettaglio-*.png
+/work/confronto-chromium.xlsx
+/work/confronto-webkit.xlsx
+/output/pdf/CE33*.png
+/output/pdf/CE33*.pdf

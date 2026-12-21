@@ -70,9 +70,8 @@ export interface PrevisioneAFinire {
   costiFinaliNoti: number;
   /** Ricavi finali − costi già certi: con stime mancanti il margine diretto non può essere più alto di così. */
   margineDirettoMassimo: number;
-  /** Le tre cause più pesanti, poi «altre» a chiudere il totale. */
+  /** Tutte le variazioni, ordinate per impatto assoluto sul margine. */
   cause: CausaScostamento[];
-  altreCause: number;
 }
 
 export interface InputPrevisione {
@@ -129,7 +128,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
       fuoriBudget: b == null && c + i + (l ?? 0) !== 0,
       ...riga,
       // Senza budget il confronto è con zero: tutto il finale è scostamento.
-      delta: riga.finale == null ? null : riga.finale - (riga.budget ?? 0),
+      delta: riga.finale == null ? null : euro(cent(riga.finale) - cent(riga.budget)),
     };
   });
   const costi = { budget: haBudget ? cB : null, consuntivo: cC, aFinire: cA, finale: somma(cC, cA) };
@@ -162,18 +161,15 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
   if (rF !== rB) tutte.push({ key: "ricavi", label: "Ricavi", impatto: euro(rF - rB) });
   for (const v of voci) {
     const d = v.delta != null ? cent(v.delta) : sforiCerti.get(v.key) ?? 0;
-    if (d !== 0) tutte.push({ key: v.key, label: v.label, impatto: euro(-d) });
+    if (d !== 0) tutte.push({ key: v.key === "struttura" ? "struttura-diretta" : v.key, label: v.label, impatto: euro(-d) });
   }
   if (strutt.finale != null && sB != null && strutt.finale !== sB) tutte.push({ key: "struttura", label: "Quota struttura", impatto: euro(sB - strutt.finale) });
   tutte.sort((a, b) => Math.abs(b.impatto) - Math.abs(a.impatto));
-  const cause = tutte.slice(0, 3);
-  const altreCause = euro(tutte.slice(3).reduce((s, c) => s + cent(c.impatto), 0));
-
   return {
     ricavi: colonne(ricavi), voci, costiDiretti: colonne(costi), margineDiretto: colonne(diretto),
     struttura: colonne(strutt), margineDopoStruttura: colonne(dopo), marginePct,
-    stimaCompleta: vociDaStimare.length === 0 && sA != null,
-    vociDaStimare, cause, altreCause,
+    stimaCompleta: vociDaStimare.length === 0 && sA != null && sC != null && dopo.finale != null,
+    vociDaStimare, cause: tutte,
     costiFinaliNoti: euro(noti), margineDirettoMassimo: euro(rF - noti),
   };
 }
@@ -236,7 +232,8 @@ export function vociDaConto(
   }
   const approssimate: string[] = [];
   const voci = tutte.map((r): VocePrevisione => {
-    const incluso = Math.min(Math.max(0, cent(inclusi[r.key])), Math.max(0, cent(r.consuntivo)));
+    // Una nota di credito può rendere il maturato negativo senza ridurre l’ordine aperto.
+    const incluso = Math.max(0, cent(inclusi[r.key]));
     const c = cent(r.consuntivo) - incluso;
     const i = incluso + Math.max(0, cent(aggiuntivi[r.key]?.importo));
     const b = r.preventivo == null ? null : cent(r.preventivo);

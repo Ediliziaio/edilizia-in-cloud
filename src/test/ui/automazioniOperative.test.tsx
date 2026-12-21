@@ -12,6 +12,8 @@ vi.mock("@/lib/operazioni/operazioni", async (originale) => ({
   ...await originale<typeof import("@/lib/operazioni/operazioni")>(),
   operazioniRpc: rpc,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operatore" }, role: "company_staff", effectiveCompany: {id:"azienda"} }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: false }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => async () => true }));
 
 const monta = (elemento: ReactNode) => render(
@@ -28,12 +30,14 @@ describe("Operazioni prima del pagamento", () => {
     rpc.mockResolvedValue([{
       id: "attivita", tipo: "ddt", origine_id: "fattura-1", titolo: "Completa i DDT della fattura 881/A",
       scadenza: "2026-11-26", nome_responsabile: "Operatore acquisti", puo_prendere: false,
-      dati: { ddt: [{ numero: "609/A", candidati: 0 }, { numero: "610/A", candidati: 0 }] },
+      dati: { data: "2026-01-15", ddt: [{ numero: "609/A", candidati: 0 }, { numero: "610/A", candidati: 0 }] },
     }]);
     monta(<EccezioniOperative companyId="azienda" />);
     expect(await screen.findAllByText("Completa i DDT della fattura 881/A")).toHaveLength(1);
     expect(screen.getByText(/DDT 609\/A/)).toBeVisible();
     expect(screen.getByText(/DDT 610\/A/)).toBeVisible();
+    expect(screen.getByText(/2 DDT da reperire/)).toBeVisible();
+    expect(screen.getByText(/Data documento/)).toBeVisible();
     expect(screen.getByText("Operatore acquisti")).toBeVisible();
     expect(screen.getByRole("link", { name: "Apri fattura" })).toHaveAttribute("href", "/azienda/documenti/fatture-ricevute?fattura=fattura-1");
   });

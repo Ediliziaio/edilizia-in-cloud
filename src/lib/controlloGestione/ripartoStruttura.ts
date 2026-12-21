@@ -3,6 +3,8 @@ export const criteriStruttura = {
   fatturato: "Fatturato netto",
   ore: "Ore interne",
   diretti: "Costi diretti",
+  misto: "Misto",
+  manuale: "Pesi manuali",
 };
 export type CriterioStruttura = keyof typeof criteriStruttura;
 export type BaseRiparto = {
@@ -18,6 +20,7 @@ export function ripartisciStruttura(
   mensile: number,
   righe: BaseRiparto[],
   criterio: CriterioStruttura,
+  opzioni: { percentualeDiretti?: number; pesi?: Record<string, number> } = {},
 ) {
   const cent = Math.round(mensile * 100);
   if (
@@ -27,9 +30,16 @@ export function ripartisciStruttura(
     new Set(righe.map((r) => r.id)).size !== righe.length
   )
     return null;
-  const pesi = righe.map((r) =>
-    criterio === "uniforme" ? 1 : Math.max(0, r[criterio]),
-  );
+  const quota = (opzioni.percentualeDiretti ?? 50) / 100;
+  const diretti = righe.reduce((s,r)=>s+Math.max(0,r.diretti),0);
+  if (criterio === "misto" && (quota < 0 || quota > 1 || (quota > 0 && !diretti))) return null;
+  const pesi = righe.map(r => {
+    if (criterio === "uniforme") return 1;
+    if (criterio === "manuale") return opzioni.pesi?.[r.id] ?? NaN;
+    if (criterio === "misto") return (1-quota)/righe.length + (quota ? quota*Math.max(0,r.diretti)/diretti : 0);
+    return Math.max(0,r[criterio]);
+  });
+  if (pesi.some(n=>!Number.isFinite(n) || n<0)) return null;
   const totale = pesi.reduce((s, n) => s + n, 0);
   if (!Number.isFinite(totale) || totale <= 0) return null;
   const voci = righe.map((r, i) => {

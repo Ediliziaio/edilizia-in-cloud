@@ -57,6 +57,8 @@ import { planimetriaDaSopralluogo, stanzeDaAreeSopralluogo } from "./daSopralluo
 import { planimetriaConSfondoDxf } from "./sfondoDxf.ts";
 import { dimensioniPdf } from "./dimensioniPdf.ts";
 import { VERSIONE_PROMPT } from "./prompt.ts";
+import { AiRequestGuardError } from "../_shared/aiRequestGuard.ts";
+import { operazioneProspetto } from "./operazioneProspetto.ts";
 import { leggiProspetto } from "./prospetto.ts";
 import { origineVersione, type PiantaGenerata } from "./generazione.ts";
 import { leggiRispostaFrazionamento, leggiRispostaUrbanistica, validaAlternative } from "../../../shared/planimetrie/assistenzaStudio.ts";
@@ -343,76 +345,86 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       }
     }
 
-    const sessionId = crypto.randomUUID();
-    creditoGenerazione = "incerto";
-    const credito = await deductRenderCreditSafe(supabase, {
-      companyId, sessionId, userId,
-      reasonMeta: { vertical: "planimetria", edge_fn: NOME, ingresso },
-      logTag: NOME,
-    });
-    if (credito.status === "insufficient") {
-      creditoGenerazione = "non_addebitato";
-      return rifiutoGenerazione("crediti", "Crediti AI esauriti: ricaricali per generare la pianta.", 402);
-    }
-    addebito = { companyId, sessionId, userId };
-
-    const chiaveBase = await buildStableAiIdempotencyKey("planimetria_genera", [companyId, userId, ingresso, impronta, VERSIONE_PROMPT]);
-    const inizioChiamate = Date.now();
-    const chiama: ChiamaModello = async (messaggi: Messaggio[], tentativo: number) => {
-      // Il primo modello; se il provider non risponde, il secondo con il tempo che resta (il gateway chiude
-      // a 150 s). Nessun ripiego automatico del router: la catena di default ha modelli che non vedono immagini.
-      let ultimoErrore: unknown = null;
-      const aMano = ingresso === "schizzo" || ingresso === "prospetto";
-      for (const modello of aMano ? MODELLI_SCHIZZO : MODELLI) {
-        const resto = TEMPO_TOTALE_MS - (Date.now() - inizioChiamate);
-        if (resto < 20_000) break;
-        try {
-          const r = await aiRouterComplete({
-            supabase,
-            taskKey: "planimetria_genera",
-            forceModel: modello,
-            disableModelFallback: true,
-            skipCharge: true,
-            messages: messaggi,
-            params: { temperature: 0.1, max_tokens: tentativo === 3 ? 4000 : 12000, timeoutMs: tentativo === 3 ? Math.min(25_000, resto) : aMano ? Math.min(TEMPO_PER_MODELLO_SCHIZZO_MS, resto - 5_000) : Math.min(TEMPO_PER_MODELLO_MS, Math.max(1_000, resto - 25_000)) },
-            responseFormat: { type: "json_object" },
-            companyId,
-            userId,
-            sessionId,
-            idempotencyKey: `${chiaveBase}:${tentativo}:${modello}`,
-          });
-          return { testo: r.content, modello: r.modelUsed, costoUsd: r.costUsd };
-        } catch (e) {
-          // I modelli condividono il conto OpenRouter: dopo un 402 si rimborsa subito.
-          if (isProviderCreditError(e)) throw e;
-          ultimoErrore = e;
-          console.warn(`[${NOME}] ${modello} non ha risposto:`, e instanceof Error ? e.message : e);
-        }
+    const eseguiGenerazione = async () => {
+      const sessionId = crypto.randomUUID();
+      creditoGenerazione = "incerto";
+      const credito = await deductRenderCreditSafe(supabase, {
+        companyId, sessionId, userId,
+        reasonMeta: { vertical: "planimetria", edge_fn: NOME, ingresso },
+        logTag: NOME,
+      });
+      if (credito.status === "insufficient") {
+        creditoGenerazione = "non_addebitato";
+        return rifiutoGenerazione("crediti", "Crediti AI esauriti: ricaricali per generare la pianta.", 402);
       }
-      throw ultimoErrore ?? new Error("Nessun modello disponibile");
-    };
+      addebito = { companyId, sessionId, userId };
 
-    if (ingresso === "prospetto") {
-      const letto = await leggiProspetto({ file: richiesta.file!, nota: richiesta.nota }, chiama);
-      const tentativiProspetto = letto.tentativi.map((t) => ({ modello: t.modello, durata_ms: t.durataMs, problemi: t.errori }));
-      if (!letto.ok) {
-        const rimborso = await refundRenderCreditSafe(supabase, { ...addebito, reasonMeta: { motivo: letto.codice, edge_fn: NOME }, logTag: NOME });
+      const chiaveBase = await buildStableAiIdempotencyKey("planimetria_genera", [companyId, userId, ingresso, impronta, VERSIONE_PROMPT]);
+      const inizioChiamate = Date.now();
+      const chiama: ChiamaModello = async (messaggi: Messaggio[], tentativo: number) => {
+        // Il primo modello; se il provider non risponde, il secondo con il tempo che resta (il gateway chiude
+        // a 150 s). Nessun ripiego automatico del router: la catena di default ha modelli che non vedono immagini.
+        let ultimoErrore: unknown = null;
+        const aMano = ingresso === "schizzo" || ingresso === "prospetto";
+        for (const modello of aMano ? MODELLI_SCHIZZO : MODELLI) {
+          const resto = TEMPO_TOTALE_MS - (Date.now() - inizioChiamate);
+          if (resto < 20_000) break;
+          try {
+            const r = await aiRouterComplete({
+              supabase,
+              taskKey: "planimetria_genera",
+              forceModel: modello,
+              disableModelFallback: true,
+              skipCharge: true,
+              messages: messaggi,
+              params: { temperature: 0.1, max_tokens: tentativo === 3 ? 4000 : 12000, timeoutMs: tentativo === 3 ? Math.min(25_000, resto) : aMano ? Math.min(TEMPO_PER_MODELLO_SCHIZZO_MS, resto - 5_000) : Math.min(TEMPO_PER_MODELLO_MS, Math.max(1_000, resto - 25_000)) },
+              responseFormat: { type: "json_object" },
+              companyId,
+              userId,
+              sessionId,
+              idempotencyKey: `${chiaveBase}:${tentativo}:${modello}`,
+            });
+            return { testo: r.content, modello: r.modelUsed, costoUsd: r.costUsd };
+          } catch (e) {
+            // I modelli condividono il conto OpenRouter: dopo un 402 si rimborsa subito.
+            if (isProviderCreditError(e)) throw e;
+            ultimoErrore = e;
+            console.warn(`[${NOME}] ${modello} non ha risposto:`, e instanceof Error ? e.message : e);
+          }
+        }
+        throw ultimoErrore ?? new Error("Nessun modello disponibile");
+      };
+
+      if (ingresso === "prospetto") {
+        const letto = await leggiProspetto({ file: richiesta.file!, nota: richiesta.nota }, chiama);
+        const tentativiProspetto = letto.tentativi.map((t) => ({ modello: t.modello, durata_ms: t.durataMs, problemi: t.errori }));
+        if (!letto.ok) {
+          const rimborso = await refundRenderCreditSafe(supabase, { ...addebito, reasonMeta: { motivo: letto.codice, edge_fn: NOME }, logTag: NOME });
+          creditoGenerazione = statoCreditoDopoRimborso(rimborso);
+          addebito = null;
+          return jsonResponse({ success: false, codice: letto.codice, messaggio: letto.messaggio, tentativi: tentativiProspetto, stato_credito: creditoGenerazione }, 422, cors);
+        }
+        return jsonResponse({ success: true, versione_prompt: VERSIONE_PROMPT, prospetto: letto.prospetto, tentativi: tentativiProspetto }, 200, cors);
+      }
+
+      const esito = await generaPlanimetria(richiesta, chiama, { tempoMassimoMs: TEMPO_TOTALE_MS });
+      const tentativi = esito.tentativi.map((t) => ({ modello: t.modello, durata_ms: t.durataMs, problemi: t.errori }));
+      if (!esito.ok) {
+        const rimborso = await refundRenderCreditSafe(supabase, { ...addebito, reasonMeta: { motivo: esito.codice, edge_fn: NOME }, logTag: NOME });
         creditoGenerazione = statoCreditoDopoRimborso(rimborso);
         addebito = null;
-        return jsonResponse({ success: false, codice: letto.codice, messaggio: letto.messaggio, tentativi: tentativiProspetto, stato_credito: creditoGenerazione }, 422, cors);
+        return jsonResponse({ success: false, codice: esito.codice, messaggio: esito.messaggio, tentativi, stato_credito: creditoGenerazione }, 422, cors);
       }
-      return jsonResponse({ success: true, versione_prompt: VERSIONE_PROMPT, prospetto: letto.prospetto, tentativi: tentativiProspetto }, 200, cors);
+      return risposta(esito.pianta, tentativi, richiesta.file?.mime ?? null, cors);
+    };
+    if (ingresso !== "prospetto") return await eseguiGenerazione();
+    const operazione = body.operazione_id;
+    if (operazione !== undefined && (typeof operazione !== "string" || !/^[0-9a-f-]{36}$/i.test(operazione))) {
+      return rifiutoGenerazione("richiesta", "Identificativo della lettura non valido.", 400);
     }
-
-    const esito = await generaPlanimetria(richiesta, chiama, { tempoMassimoMs: TEMPO_TOTALE_MS });
-    const tentativi = esito.tentativi.map((t) => ({ modello: t.modello, durata_ms: t.durataMs, problemi: t.errori }));
-    if (!esito.ok) {
-      const rimborso = await refundRenderCreditSafe(supabase, { ...addebito, reasonMeta: { motivo: esito.codice, edge_fn: NOME }, logTag: NOME });
-      creditoGenerazione = statoCreditoDopoRimborso(rimborso);
-      addebito = null;
-      return jsonResponse({ success: false, codice: esito.codice, messaggio: esito.messaggio, tentativi, stato_credito: creditoGenerazione }, 422, cors);
-    }
-    return risposta(esito.pianta, tentativi, richiesta.file?.mime ?? null, cors);
+    const esitoProspetto = await operazioneProspetto(supabase, companyId, userId, operazione,
+      [richiesta.file, richiesta.nota], eseguiGenerazione);
+    return jsonResponse(esitoProspetto.corpo, esitoProspetto.status, cors);
   } catch (err) {
     if (err instanceof Response) return err;
     if (addebito && supabase) {
@@ -422,6 +434,11 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       } catch (erroreRimborso) {
         console.warn(`[${NOME}] Rimborso non confermato`, erroreRimborso);
       }
+    }
+    if (err instanceof AiRequestGuardError) {
+      return jsonResponse({ success: false, codice: err.code, stato_credito: creditoGenerazione,
+        messaggio: err.code === "in_progress" ? "Lettura già in corso. Riprova con la stessa foto tra poco."
+          : "Lettura non confermata. Verifica il saldo prima di avviare una nuova lettura." }, 409, cors);
     }
     const noto = erroreAiPerUtente(err);
     const statoCredito = creditoGenerazione === undefined ? {} : { stato_credito: creditoGenerazione };

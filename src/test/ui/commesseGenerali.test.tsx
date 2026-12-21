@@ -55,7 +55,7 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.canEditOrders, isLoading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: {} }) }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: () => ({ data: {} }) }));
 vi.mock("@/components/orders/generali/CollegaCommesseDialog", () => ({ CollegaCommesseDialog: (): null => null }));
 vi.mock("@/components/orders/generali/ModificaGeneraleDialog", () => ({ ModificaGeneraleDialog: (): null => null }));
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -209,7 +209,7 @@ describe("la pagina della commessa generale", () => {
     expect(within(grafico).getByText("Stimato a nov 2026")).toBeVisible();
     expect(within(grafico).getByText("240 €")).toBeVisible();
     expect(within(grafico).getByText("−60 € sul previsto")).toBeVisible();
-    expect(within(grafico).getByText(/Il grafico cresce di un punto a fine mese/)).toBeVisible();
+    expect(within(grafico).getByText(/Aggiornamento automatico il 30, a febbraio l’ultimo giorno/)).toBeVisible();
     // In questa prova la scheda del piano è spenta: niente collegamento verso Andamento.
     expect(within(grafico).queryByRole("button", { name: /Dettaglio in Andamento/ })).not.toBeInTheDocument();
   });
@@ -389,6 +389,7 @@ describe("le schede dei moduli", () => {
       righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
     });
     disegna();
+    expect(screen.queryByRole("region", { name: "Quadro imprenditore" })).not.toBeInTheDocument();
     const confronto = screen.queryByText("Margine a fine operazione · Bozza");
     if (!margini) expect(confronto).not.toBeInTheDocument();
     else {
@@ -405,6 +406,7 @@ describe("le schede dei moduli", () => {
       voci:vociPiano(ipotesiDiPartenza("sviluppo","2026-01")),righe:[],incassi:[],immobiliare:true,figlie:[],unita:null});
     m.piano.budgetCompleto=false;
     disegna();
+    expect(screen.getByRole("heading", { name: "La commessa in numeri" })).toBeVisible();
     const area=screen.getByText("Margine a fine operazione · Bozza").closest("a")!;
     expect(area).toHaveTextContent("Stima provvisoria");
     expect(area).toHaveTextContent("Margine a budget");
