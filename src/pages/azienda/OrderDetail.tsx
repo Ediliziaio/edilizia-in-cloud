@@ -317,7 +317,7 @@ function getOrderAlerts(
 
 // ── Types ────────────────────────────────────────────────────────
 
-interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
+interface OrderDetail extends Pick<Tables<"orders">, "status" | "percentuale_avanzamento" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
   deleted_at?: string | null;
   id: string;
   order_code: string | null;
@@ -1501,8 +1501,8 @@ function OrderDetailInner() {
                 </div>);
 
   const cashTotalGross = Math.max(0,incassi.totaleLordo-nettoUnitaInLordo(incassiUnita.data?.permute??0,order.vat_rate??22));
-  // Avanzamento fisico (media % fasi) per esposizione e proiezione margine.
-  const avanzamentoPct = avanzamentoDellaCommessa(phaseProgress?.avgPct ?? null);
+  // Stessa base della lista. La media locale serve se il dato di commessa manca.
+  const avanzamentoPct = avanzamentoDellaCommessa(order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
 
   const vaiAllaFinanza = (section: OrderDetailSection = "section-pagamenti") => {
     navigateTo({ tab: "finanza", section });

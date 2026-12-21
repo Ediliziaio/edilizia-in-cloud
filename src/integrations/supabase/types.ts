@@ -89334,6 +89334,7 @@ export type Database = {
       }
       order_external_teams: {
         Row: {
+          ce_contratto_id: string | null
           cost_preventivo: number | null
           cost_preventivo_manuale: number | null
           costo_origine: string | null
@@ -89353,6 +89354,7 @@ export type Database = {
           vat_rate: number
         }
         Insert: {
+          ce_contratto_id?: string | null
           cost_preventivo?: number | null
           cost_preventivo_manuale?: number | null
           costo_origine?: string | null
@@ -89372,6 +89374,7 @@ export type Database = {
           vat_rate?: number
         }
         Update: {
+          ce_contratto_id?: string | null
           cost_preventivo?: number | null
           cost_preventivo_manuale?: number | null
           costo_origine?: string | null
@@ -115272,6 +115275,7 @@ export type Database = {
       }
       sal_records: {
         Row: {
+          ce_base_importo: string | null
           company_id: string
           created_at: string
           created_by: string | null
@@ -115286,6 +115290,7 @@ export type Database = {
           stato: string
         }
         Insert: {
+          ce_base_importo?: string | null
           company_id: string
           created_at?: string
           created_by?: string | null
@@ -115300,6 +115305,7 @@ export type Database = {
           stato?: string
         }
         Update: {
+          ce_base_importo?: string | null
           company_id?: string
           created_at?: string
           created_by?: string | null
