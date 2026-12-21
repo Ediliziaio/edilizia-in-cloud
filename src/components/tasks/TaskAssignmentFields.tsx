@@ -140,7 +140,7 @@ export function TaskAssignmentFields({
         <p role="status" className="text-xs text-muted-foreground">
           {t("Caricamento aree e responsabili…")}
         </p>
-      ) : !offices.length && !officeId ? (
+      ) : !offices.length && !officeId && !officeDisabled ? (
         <p className="text-xs text-muted-foreground">
           {t(
             "Nessuna area attiva disponibile. Puoi assegnare l’attività a una persona.",

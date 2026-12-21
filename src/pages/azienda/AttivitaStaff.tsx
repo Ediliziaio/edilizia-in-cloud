@@ -9,7 +9,7 @@ import type {Extra} from "@/components/attivita/TaskDocuments";
  *
  * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
-import { List, FolderKanban, Columns3, Maximize2, Minimize2 } from "lucide-react";
+import { List, FolderKanban, Columns3, Link2, MessageSquare, Maximize2, Minimize2 } from "lucide-react";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -377,6 +377,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const filter = controlledFilter ?? localFilter;
   const setFilter = (next: TaskFilter) => { setLocalFilter(next); onFilterChange?.(next); };
   const [collaboration,setCollaboration]=useState(false);
+  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
   const [dialogExpanded,setExpanded]=useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<any>(null);
@@ -798,6 +799,18 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   };
   const signals=useTaskSignals(companyId,user?.id,JSON.stringify([role,seesTeamTasks,solaLettura]),visibleTasks.map(t=>t.id),
     columns.activity&&!platform&&!loadingAccess&&!isError&&!isLoading&&(vista==="elenco"||vista==="agenda"));
+  const taskBase = platform ? "/admin/attivita" : "/azienda/attivita";
+  async function copyTaskLink(id: string) {
+    const url = new URL(taskBase, window.location.origin);
+    url.searchParams.set("tab", "posta");
+    url.searchParams.set("scheda", id);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast.success(tr("Link copiato"));
+    } catch {
+      toast.error(tr("Impossibile copiare il link"));
+    }
+  }
   const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)}>{renderRow(t)}</TaskBranch>;
   const renderRow = (t: any) => {
     const indicators=<TaskSignals row={signals.get(t.id)} open={()=>{openEdit(t);setCollaboration(true)}}/>;
@@ -976,9 +989,16 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
         {/* Actions */}
         {canManage && <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 md:h-7 md:w-7 md:opacity-0 md:group-hover:opacity-100 md:transition-opacity" aria-label={tr("Azioni attività")}><MoreHorizontal className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 md:h-7 md:w-7 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:data-[state=open]:opacity-100 md:transition-opacity" aria-label={tr("Azioni attività")}><MoreHorizontal className="h-4 w-4" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuItem onSelect={() => { openEdit(t); setCollaboration(true); }}>
+              <MessageSquare className="me-2 size-4" />{tr("Messaggi")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void copyTaskLink(t.id)}>
+              <Link2 className="me-2 size-4" />{tr("Copia link")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {/* Mobile: «Modifica» è il tocco sulla card e «Segna come fatta» il cerchio. */}
             {!isMobile && <DropdownMenuItem onClick={() => openEdit(t)}><Pencil className="h-3.5 w-3.5 mr-2" />{tr("Modifica")}</DropdownMenuItem>}
             {!isDone && !blocked && !isMobile && <DropdownMenuItem onClick={() => markDone(t)}><CheckCircle2 className="h-3.5 w-3.5 mr-2" />{tr("Passa a {stato}", { stato: tr(nextStatus.label) })}</DropdownMenuItem>}
@@ -1292,12 +1312,16 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
       {/* ── Dialog crea/modifica task ── */}
       <Dialog open={dialogOpen} onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
         <DialogContent ampiezza={editingTask?"spazio":"modulo"} struttura="scorrevole" className={cn("task-editor-dialog gap-4",editingTask&&"task-workspace-dialog",dialogExpanded&&"task-expanded",editingTask&&collaboration&&"task-chat-open")}>
-          <DialogHeader>
+          <DialogHeader className={editingTask ? "sr-only" : undefined}>
             <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
             <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
           </DialogHeader>
-          {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
-            <div className="min-w-0 basis-full break-words sm:flex-1"><span className="block text-xs font-medium text-primary">{editingTask.order?.order_code}</span><b className="text-base">{editingTask.title}</b></div>
+          {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
+            <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
+              {tr("Attività")}
+              {editingTask.order?.order_code && <span className="ms-2 text-primary">/ {editingTask.order.order_code}</span>}
+              {collaboration && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{formTitle}</strong>}
+            </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
                 <span aria-hidden className={cn("size-1.5 rounded-full", editingTask.completed_at ? "bg-emerald-500" : "bg-slate-400")} />
@@ -1307,11 +1331,15 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
                 <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
                 {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")}
               </span>
-              <span className="inline-flex items-center gap-1.5 tabular-nums">
+              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>
                 <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
                 {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
               </span>
             </div>
+            <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted"
+              onClick={() => void copyTaskLink(editingTask.id)}>
+              <Link2 size={15} aria-hidden />{tr("Copia link")}
+            </button>
             <button type="button" className="ms-2 hidden items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-muted lg:flex" onClick={()=>setExpanded(!dialogExpanded)}>
               {dialogExpanded ? <Minimize2 size={14} aria-hidden/> : <Maximize2 size={14} aria-hidden/>}
               {dialogExpanded?tr("Riduci"):tr("Espandi")}
@@ -1319,11 +1347,18 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             <div className="flex w-full gap-1 rounded-xl bg-muted p-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</button>)}</div>
           </div>}
           <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
-          <form className="min-w-0" id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>
+          <form className="min-w-0 space-y-3" id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>
           <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="task-title">{tr("Titolo *")}</Label>
-              <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus={!isMobile || !editingTask} />
+              <Label className={editingTask ? "sr-only" : undefined} htmlFor="task-title">{tr("Titolo *")}</Label>
+              {editingTask ? (
+                <Textarea id="task-title" rows={1} required maxLength={250} value={formTitle}
+                  className="border-transparent bg-transparent px-1 py-1 font-semibold tracking-tight shadow-none hover:border-input"
+                  onChange={e => setFormTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); document.getElementById("task-notes")?.focus(); } }} />
+              ) : (
+                <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus />
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
@@ -1366,7 +1401,15 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
                 </Button>;
               })}
             </div>
+            </fieldset>
+            {editingTask && <div ref={setSummaryTarget} />}
+            <fieldset disabled={readOnlyDialog || mutationBusy} className="min-w-0 space-y-3">
+            <details open={!editingTask} className="rounded-xl border p-3" onInvalidCapture={e => { e.currentTarget.open = true; }}>
+              <summary className="cursor-pointer text-sm font-medium">{tr("Pianificazione")}</summary>
+              <div className="mt-3">
               {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
+              </div>
+            </details>
             <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
             <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
@@ -1406,7 +1449,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             </details>
           </fieldset>
           </form>
-          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
+          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion summary={{target:summaryTarget, base:taskBase, reveal:()=>setCollaboration(true)}} completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
           </div>
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>

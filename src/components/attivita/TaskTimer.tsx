@@ -79,9 +79,9 @@ export function TaskTimer({
     </button>
   );
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-blue-50/70 p-3 text-xs dark:bg-muted">
+    <div className="flex flex-wrap items-center gap-2 border-b pb-2 text-xs text-muted-foreground">
       <Timer size={16} /> <span>Il mio tempo</span>
-      <strong className="font-mono text-base">{total}</strong>
+      <strong className="font-mono text-sm text-foreground">{total}</strong>
       {estimate != null && <span>di {estimate} h previste</span>}
       {state.running && state.running !== id ? (
         <Link
@@ -101,7 +101,7 @@ export function TaskTimer({
           {state.id && !state.finished && action("finish", "Termina")}
         </>
       )}
-      <p className="w-full text-muted-foreground">
+      <p className="sr-only">
         Il timer misura il tempo personale. Il consuntivo della scheda resta
         manuale.
       </p>

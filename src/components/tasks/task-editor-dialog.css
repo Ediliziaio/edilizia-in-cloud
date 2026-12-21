@@ -38,3 +38,27 @@
     max-height: calc(100dvh - 24px);
   }
 }
+
+.task-workspace-dialog textarea#task-title {
+  field-sizing: content;
+  min-height: 2.75rem;
+  max-height: 10rem;
+  font-size: clamp(1.2rem, 1.6vw, 1.6rem);
+  line-height: 1.35;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+.task-workspace-dialog #task-notes {
+  field-sizing: content;
+  min-height: 4.5rem;
+  max-height: 14rem;
+}
+@media (min-width: 1024px) {
+  .task-workspace-body > .task-collaboration {
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    padding: 0 .25rem .75rem 1rem;
+    box-shadow: none;
+    scrollbar-gutter: stable;
+  }
+}
