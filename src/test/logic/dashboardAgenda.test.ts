@@ -123,3 +123,10 @@ it("cerca i dati visibili della commessa e della persona", () => {
  for(const query of ["a01","ada rossi"]) expect(ids(filterDashboardTasks(input,"tutte",today,query))).toEqual(["old"]);
  expect(filterDashboardTasks(rows,"tutte",today,"Ada")).toHaveLength(0);
 });
+
+it("trova parole distribuite fra attività, contatto e commessa anche senza accenti", () => {
+  const lavoro = { ...task("posa", null), order: {order_code: "MI-23"},
+    contatto: {id:"a", first_name: "Niccolò", last_name:"Rossi"} };
+  expect(ids(filterDashboardTasks([lavoro], "tutte", today, "niccolo  MI-23 posa"))).toEqual(["posa"]);
+  expect(filterDashboardTasks([lavoro], "tutte", today, "niccolo MI-24 posa")).toEqual([]);
+});

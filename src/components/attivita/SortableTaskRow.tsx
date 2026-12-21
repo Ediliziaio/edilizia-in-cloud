@@ -1,3 +1,4 @@
+import { TaskRowAssignee } from "./TaskRowAssignee";
 import { compactTitle } from "@/lib/attivita/compactTitle";
 import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
@@ -43,6 +44,7 @@ export interface AzioniRiga {
   onChangePriority: (priority: string) => void;
   onChangeDueDate: (date: string | null) => void;
   /** undefined quando l'attività è già dell'utente corrente */
+  onAssign?: (id: string) => Promise<void>;
   onAssignToMe?: () => void;
   onDuplicate: () => void;
   onPostpone: (giorni: number) => void;
@@ -50,6 +52,7 @@ export interface AzioniRiga {
 }
 
 interface SortableTaskRowProps {
+  branch?: React.ReactNode;
   compact?: boolean;
   task: any;
   isSelected: boolean;
@@ -96,7 +99,7 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  branch, readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
   const prefix = useMarketingRoutePrefix();
@@ -222,6 +225,7 @@ export function SortableTaskRow({
       <TableCell className="font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
+            {branch}
             <span title={compact ? task.title : undefined} dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{compact ? compactTitle(task.title) : task.title}</span>
             {task.is_recurring && (
               <span className="text-[10px] text-muted-foreground" title={t("Attività ricorrente")}>↻</span>
@@ -235,10 +239,12 @@ export function SortableTaskRow({
       </TableCell>
         ),
         assegnatario: (
-      <TableCell className="max-w-[160px] truncate whitespace-nowrap text-muted-foreground">
-        {task.assigned_profile
-          ? `${task.assigned_profile.first_name} ${task.assigned_profile.last_name}`
-          : "—"}
+      <TableCell onClick={azioni?.onAssign ? ferma : undefined} className="max-w-[176px] truncate whitespace-nowrap text-muted-foreground">
+        {!readOnly && azioni?.onAssign ? <TaskRowAssignee key={task.updated_at ?? task.assigned_to}
+          company={task.company_id} current={task.assigned_to} title={task.title}
+          name={[task.assigned_profile?.first_name, task.assigned_profile?.last_name].filter(Boolean).join(" ") || (task.assigned_to ? t("Utente") : "")}
+          onAssign={azioni.onAssign} />
+          : [task.assigned_profile?.first_name, task.assigned_profile?.last_name].filter(Boolean).join(" ") || "—"}
       </TableCell>
         ),
         collegamento: (

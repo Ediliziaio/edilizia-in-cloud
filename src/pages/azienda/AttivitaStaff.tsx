@@ -24,7 +24,7 @@ import {
   Clock, ClipboardCheck, CheckCircle2, PlayCircle,
   CheckCircle, Loader2, ExternalLink,
   CloudSun, ChevronRight, CalendarDays, Droplets,
-  MapPin, Plus, Pencil, Trash2, X, Filter,
+  MapPin, Plus, Pencil, Trash2, X, Filter, Inbox,
   ArrowUpCircle, Circle, AlertCircle, MoreHorizontal, Tag, Users, Target, User as UserIcon,
   CalendarClock, Sparkles, ListChecks, ChevronDown,
 } from "lucide-react";
@@ -345,7 +345,7 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
 // Una sola posizione, solo in memoria. Nessuna selezione o bozza viene ripristinata.
 type PosizioneElenco = {
   key: string; id: string; areaView: string; ordering: string; searchQuery: string;
-  filter: TaskFilter; calendarDate?: string | null; page: number; compact: boolean; groupBy: GroupBy;
+  priorityFilter: string; filter: TaskFilter; calendarDate?: string | null; page: number; compact: boolean; groupBy: GroupBy;
 };
 const ultimoElenco = new WeakMap<object, PosizioneElenco>();
 function useRitornoElenco() {
@@ -392,6 +392,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
     flushSync(() => setAggiuntaAperta(true));
     quickAddRef.current?.focus();
   };
+  const [priorityFilter, setPriorityFilter] = useState(initial?.priorityFilter ?? "all");
   const [searchQuery, setSearchQuery] = useState(initial?.searchQuery ?? "");
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
@@ -427,6 +428,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   if (lastFocus !== focusRequest) {
     setLastFocus(focusRequest);
     setAreaView("all");
+    setPriorityFilter("all");
     setSearchQuery("");
     setCollapsedGroups(new Set());
   }
@@ -443,19 +445,29 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const { statuses: taskStatuses } = useTaskStatuses(companyId, observedStatuses);
   const today = startOfDay(new Date());
   const tasksDiChi = useMemo(() => dashboardTasksForAssignee(allTasks, "me", user?.id).filter(t => areaView === "all" || (areaView === "personal" ? !t.ufficio_id : areaView === "direct" ? t.assigned_to === user?.id : t.ufficio_id === areaView)), [allTasks, user?.id, areaView]);
+  const priorityTasks = useMemo(() => priorityFilter === "all" ? tasksDiChi :
+    tasksDiChi.filter(task => (task.priority ?? "normale") === priorityFilter), [tasksDiChi, priorityFilter]);
+  const resetList = () => {
+    onCalendarDateClear?.();
+    setAreaView("all");
+    setFilter("tutte");
+    setSearchQuery("");
+    setPriorityFilter("all");
+    setSelectedIds(new Set());
+  };
   const filteredTasks = useMemo(() => {
-    const result = filterDashboardTasks(tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses);
+    const result = filterDashboardTasks(priorityTasks, filter, today, searchQuery, calendarDate, taskStatuses);
     if (ordering === "due") result.sort((a,b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
     if (ordering === "order") result.sort((a,b) => (a.order?.order_code || "￿").localeCompare(b.order?.order_code || "￿", "it", {numeric:true}));
     return result;
-  }, [tasksDiChi, filter, today, searchQuery, calendarDate, taskStatuses, ordering]);
-  const filterTotal = searchQuery.trim() ? filterDashboardTasks(tasksDiChi,filter,today,"",calendarDate,taskStatuses).length : filteredTasks.length;
+  }, [priorityTasks, filter, today, searchQuery, calendarDate, taskStatuses, ordering]);
+  const filterTotal = searchQuery.trim() || priorityFilter !== "all" ? filterDashboardTasks(tasksDiChi,filter,today,"",calendarDate,taskStatuses).length : filteredTasks.length;
   const selectedOffice = availableOffices.find(o => o.id === areaView);
   const scopeName = selectedOffice?.nome ?? (areaView === "direct" ? tr("Assegnate a me") :
     areaView === "personal" ? tr("Senza area") : areaView === "all" ? tr("Mie e delle mie aree") : tr("Area non disponibile"));
-  const stats = useMemo(() => dashboardTaskStats(tasksDiChi, today, taskStatuses), [tasksDiChi, today, taskStatuses]);
+  const stats = useMemo(() => dashboardTaskStats(priorityTasks, today, taskStatuses), [priorityTasks, today, taskStatuses]);
   const filterKey = JSON.stringify([companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks,
-    loadingAccess, vista, areaView, ordering, filter, searchQuery, calendarDate]);
+    loadingAccess, vista, areaView, priorityFilter, ordering, filter, searchQuery, calendarDate]);
   const [pagination, setPagination] = useState({ key: filterKey, page: initial?.page ?? 1 });
   if (pagination.key !== filterKey) setPagination({ key: filterKey, page: 1 });
   const page = pagination.key === filterKey ? pagination.page : 1;
@@ -465,7 +477,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const visibleTasks = filteredTasks.slice((currentPage - 1) * 20, currentPage * 20);
 
   const ricorda = (id: string) => ultimoElenco.set(queryClient, {
-    key: scope, id, areaView, ordering, searchQuery, filter, calendarDate, page: currentPage, compact, groupBy,
+    key: scope, id, areaView, priorityFilter, ordering, searchQuery, filter, calendarDate, page: currentPage, compact, groupBy,
   });
   const ritornoRef = useRef<HTMLButtonElement>(null);
   const restored = useRef(false);
@@ -1037,7 +1049,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   return (
     <>
       {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
-        <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
+        <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={priorityFilter !== "all" || areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
           admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
           open={openEdit} create={(id,who)=>{openCreate();if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
           move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
@@ -1087,13 +1099,26 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
 
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{format(today, "d MMM yyyy", {locale:dateFnsCampo()})} · {scopeName}</span>
-            <select className="min-h-9 rounded-md border bg-background px-2 text-foreground" aria-label={tr("Ordine attività")} value={ordering} onChange={e => setOrdering(e.target.value)}>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <select aria-label={tr("Filtro priorità")} value={priorityFilter}
+                onChange={e => setPriorityFilter(e.target.value)}
+                className={cn("min-h-9 max-w-full rounded-md border bg-background px-2 text-foreground", priorityFilter !== "all" && "border-primary/40 bg-primary/5 text-primary")}>
+                <option value="all">{tr("Priorità")} · {tr("Tutte")}</option>
+                {Object.entries(PRIORITY_CONFIG).map(([key, cfg]) => <option key={key} value={key}>{tr(cfg.label)}</option>)}
+              </select>
+            <select className="min-h-9 max-w-full rounded-md border bg-background px-2 text-foreground" aria-label={tr("Ordine attività")} value={ordering} onChange={e => setOrdering(e.target.value)}>
               <option value="priority">{tr("Ritardo e priorità")}</option>
               <option value="due">{tr("Scadenza")}</option>
               <option value="order">{tr("Commessa")}</option>
             </select>
+            </div>
           </div>
-          {searchQuery.trim() && <p role="status" className="mt-2 text-sm">{tr("{n} risultati su {totale}", {n:filteredTasks.length, totale:filterTotal})}</p>}
+          {(searchQuery.trim() || priorityFilter !== "all" || areaView !== "all" || calendarDate || filter !== "tutte") && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span role="status" className="tabular-nums text-muted-foreground">{tr("{n} risultati su {totale}", {n:filteredTasks.length, totale:filterTotal})}</span>
+              <button type="button" className="min-h-8 font-medium text-primary hover:underline" onClick={resetList}>{tr("Azzera filtri")}</button>
+            </div>
+          )}
           {/* «Di chi» sta nella riga della ricerca, in una tendina: le pillole,
               una per persona, diventavano una riga da scorrere di lato che
               col mouse non si scorre (a 1024px si leggeva «M. B»). Su mobile
@@ -1105,14 +1130,14 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
               { key: "tutte", label: "Aperte", count: stats.total },
               { key: "oggi", label: "Oggi", count: stats.today },
               { key: "scadute", label: "Scadute", count: stats.overdue },
-              { key: "revisione", label: "In revisione", count: filterDashboardTasks(tasksDiChi,"revisione",today,"",null,taskStatuses).length },
-              { key: "attesa", label: "In attesa", count: tasksDiChi.filter(t => isTaskBlockedStatus(t.status,taskStatuses)).length },
+              { key: "revisione", label: "In revisione", count: filterDashboardTasks(priorityTasks,"revisione",today,"",null,taskStatuses).length },
+              { key: "attesa", label: "In attesa", count: priorityTasks.filter(t => isTaskBlockedStatus(t.status,taskStatuses)).length },
               { key: "settimana", label: "7 giorni", count: stats.week },
               { key: "senza-data", label: "Senza data", count: stats.undated },
               { key: "completate", label: "Completate", count: stats.completed },
             ] as const).map(f => (
               <button key={f.key} aria-pressed={!calendarDate && filter === f.key} onClick={() => { onCalendarDateClear?.(); setFilter(f.key); setSelectedIds(new Set()); }}
-                className={`tap-compact inline-flex shrink-0 items-center gap-1 h-8 md:h-7 px-3 sm:px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors active:scale-95 ${!calendarDate && filter === f.key ? "border border-orange-200 bg-orange-50 text-orange-700" : "border border-transparent bg-muted/60 text-muted-foreground hover:bg-muted"}`}>
+                className={`tap-compact inline-flex shrink-0 items-center gap-1 h-8 md:h-7 px-3 sm:px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors active:scale-95 ${!calendarDate && filter === f.key ? "border border-primary/25 bg-primary/10 text-primary" : "border border-transparent bg-muted/60 text-muted-foreground hover:bg-muted"}`}>
                 {tr(f.label)}
                 {/* Il totale da tablet è già accanto al titolo: su «Tutte» era un doppione. */}
                 {f.count != null && f.count > 0 && <span className={`text-[10px] ${filter === f.key ? "opacity-80" : ""} ${f.key === "tutte" ? "sm:hidden" : ""}`}>({f.count})</span>}
@@ -1292,7 +1317,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
                   {(filter !== "tutte" || !!searchQuery) && (
                     <button
                       type="button"
-                      onClick={() => { setFilter("tutte"); setSearchQuery(""); setSelectedIds(new Set()); }}
+                      onClick={resetList}
                       className="mt-2 text-xs font-semibold text-primary hover:underline"
                     >
                       {tr("Mostra tutte le mie attività")}
@@ -1617,9 +1642,9 @@ export function TabAttivita() {
           onClick={()=>{
           preparaVista(key);
           const next=new URLSearchParams(paramsVista);next.set("vista",key);cambiaVista(next);setCalendarDate(null);setMobileAgenda(true);
-        }} className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium",vista===key?"border-blue-600 text-blue-700":"border-transparent text-muted-foreground hover:bg-muted")}>
+        }} className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium",vista===key?"border-primary text-primary":"border-transparent text-muted-foreground hover:bg-muted")}>
           <Icon className="size-4"/>{tr(label)}
-          {key==="elenco"&&<span className="rounded-full bg-blue-50 px-2 text-xs text-blue-800">{focus.total}</span>}
+          {key==="elenco"&&<span className="rounded-full bg-primary/10 px-2 text-xs text-primary">{focus.total}</span>}
         </button>)}
       </nav>
       {/* La timbratura è nella barra in alto (TimbraHeaderButton), raggiungibile
@@ -1912,6 +1937,19 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const handleTabChange = (tab: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
+      // Elenco personale e Regia hanno viste diverse (anche due agende distinte).
+      if (activeTab === "attivita" || activeTab === "regia") {
+        const saved = activeTab === "attivita" ? "vistaPersonale" : "vistaRegia";
+        if (prev.has("vista")) next.set(saved, prev.get("vista")!);
+        else next.delete(saved);
+        next.delete("vista");
+      }
+      if (tab === "attivita" || tab === "regia") {
+        const saved = tab === "attivita" ? "vistaPersonale" : "vistaRegia";
+        if (next.has(saved)) next.set("vista", next.get(saved)!);
+        else next.delete("vista");
+        next.delete(saved);
+      }
       if(tab!=="posta")next.delete("scheda");
       if(tab!=="registro")next.delete("persona");
       if (tab === "attivita") next.delete("tab");
@@ -1930,9 +1968,9 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
             saluto non c'e' e restano le linguette da sole. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <AttivitaHeader />
-          <TabsList className="flex h-auto max-w-full flex-wrap gap-1">
+          <TabsList className="flex h-auto max-w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/60 p-1 [&>button]:min-h-9 [&>button]:shrink-0 [&>button]:rounded-lg [&>button[data-state=active]]:text-primary">
             <TabsTrigger value="attivita" className="gap-1.5 text-xs"><ClipboardCheck className="h-4 w-4" />{t("Le mie attività")}</TabsTrigger>
-            <TabsTrigger value="posta" className="gap-1.5 text-xs">{t("Posta attività")}</TabsTrigger>
+            <TabsTrigger value="posta" className="gap-1.5 text-xs"><Inbox className="h-4 w-4"/>{t("Posta attività")}</TabsTrigger>
             {seesRegia && <TabsTrigger value="regia" className="gap-1.5 text-xs"><Users className="h-4 w-4" />{t("Regia")}</TabsTrigger>}
             {vedeEccezioni && <TabsTrigger value="eccezioni" className="gap-1.5 text-xs"><AlertCircle className="h-4 w-4" />{t("Eccezioni")}</TabsTrigger>}
             {(isAdmin || delegato) && <TabsTrigger value="registro" className="gap-1.5 text-xs"><Clock className="h-4 w-4" />{t("Registro")}</TabsTrigger>}
