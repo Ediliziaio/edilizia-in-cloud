@@ -23,7 +23,7 @@ Ramo `codex/rendiconti-cinque-2112` a partire da `9e2d9070bd`. Nessun invio al r
 
 ## Limiti e rilascio futuro
 
-La migrazione `supabase/migrations/20291224220000_bozze_per_contratto.sql` è locale. Prima del rilascio occorre provarla con l’intero schema e le policy di staging, verificare gli utenti con accesso commerciale limitato e applicarla prima del frontend. Il percorso di salvataggio con account reali non è stato eseguito. Per tornare alla versione precedente del frontend si possono conservare le funzioni aggiuntive, che non riscrivono i documenti storici.
+La migrazione `supabase/migrations/20291225120000_bozze_per_contratto.sql` è locale. Prima del rilascio occorre provarla con l’intero schema e le policy di staging, verificare gli utenti con accesso commerciale limitato e applicarla prima del frontend. Il percorso di salvataggio con account reali non è stato eseguito. Per tornare alla versione precedente del frontend si possono conservare le funzioni aggiuntive, che non riscrivono i documenti storici.
 
 ## File con errori riprodotti sul commit iniziale
 

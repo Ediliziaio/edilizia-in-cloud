@@ -51,7 +51,7 @@ create table appalto_rendiconto_righe(id uuid,label text,order_id uuid,data date
       create function private.commercial_rpc_assert_legacy(uuid,uuid[]) returns void language plpgsql as 'begin return; end';
     `);
     const nuova = await readFile(
-      "supabase/migrations/20291224220000_bozze_per_contratto.sql",
+      "supabase/migrations/20291225120000_bozze_per_contratto.sql",
       "utf8",
     );
     await db.exec(nuova);
