@@ -1,11 +1,17 @@
-# Bozze di modifiche al database — la 1 e la 4 applicate, le altre no
+# Bozze di modifiche al database — 1-4 applicate, 5-7 pronte e provate, non applicate
 
 Qui ci sono **tutte** le bozze del lavoro sulle automazioni: quelle del motore, quelle dei moduli
 operativi e quelle dei moduli economici. Stanno apposta fuori da `supabase/migrations/`, perché un
 file in quella cartella va online al primo push (vedi `CLAUDE.md`).
 
-**Le bozze 2, 3, 5, 6 e 7 non sono applicate.** La 2 e la 3 sono state provate sul database vero in
-transazione annullata (19/12/2026); le altre solo su database di prova dentro i test. Si applicano una alla volta, con il via di Florin.
+**Le bozze 5, 6 e 7 non sono applicate**, ma sono nella versione definitiva in `pronte/` e sono state
+provate sul database vero in transazione annullata il 19-20/12/2026 (17 aziende, 75 segnali in 9 secondi,
+nessun doppione al secondo giro; ogni segnale operativo scatta sul dato vero della Demo 2). Le prove
+hanno corretto tre errori: la tabella dei controlli acquisti sta in `public`, lo scadenzario si legge
+solo come service_role (il giro va lanciato così), la rettifica della timbratura non è una richiesta di ferie.
+Per applicarle: copiare i tre file in `supabase/migrations/` con lo stesso nome, nell'ordine, dopo averle
+applicate con `apply_migration` e riallineate; poi il cron:
+`select cron.schedule('automazioni-economia-giro', '20 5 * * *', $$ set role service_role; select public.automazioni_economia_giro(50); $$);` Si applicano una alla volta, con il via di Florin.
 
 ## In che ordine
 
@@ -15,9 +21,9 @@ transazione annullata (19/12/2026); le altre solo su database di prova dentro i 
 | 2 | `20291222101000_automazioni_accesa_dal.sql` | **APPLICATA il 19/12/2026.** Segna la data in cui un'automazione viene accesa, comunque la si accenda (anche dai modelli pronti). Serve a non recuperare il passato. |
 | 3 | `20291222102000_automazioni_importazione_marcata.sql` | **APPLICATA il 19/12/2026.** Marca i contatti che arrivano da un'importazione nel momento in cui nascono. |
 | 4 | `20291222103000_automazioni_indici_tetto_persona.sql` | **APPLICATA il 19/12/2026.** Solo velocità: rende rapido il conto dei messaggi mandati a una persona. |
-| 5 | `automazioni_economia_p1_eventi.sql` | Nove segnali economici: margine sotto soglia, margine in calo, costi al 50/75/90/100%, costi più avanti dei lavori, SAL non fatturato, costi non attribuiti, incasso scaduto, controllo acquisti aperto e risolto. |
-| 6 | `automazioni_economia_p1b_fatture_banca_solleciti.sql` | Diciotto segnali: fatture native, banca, solleciti, rate, varianti, ordini ai fornitori. **Dopo la 5**, perché ne usa un pezzo. |
-| 7 | `20291219100000_automazioni_eventi_operativi.sql` | Tredici segnali operativi: ferie decise, assenze, rapportini, varianti, misure cambiate, collaudi, mezzo guasto, lavorazione in ritardo. |
+| 5 | `pronte/20291222104000_automazioni_economia_eventi.sql` | Nove segnali economici: margine sotto soglia, margine in calo, costi al 50/75/90/100%, costi più avanti dei lavori, SAL non fatturato, costi non attribuiti, incasso scaduto, controllo acquisti aperto e risolto. |
+| 6 | `pronte/20291222105000_automazioni_economia_fatture_banca.sql` | Diciotto segnali: fatture native, banca, solleciti, rate, varianti, ordini ai fornitori. **Dopo la 5**, perché ne usa un pezzo. |
+| 7 | `pronte/20291222110000_automazioni_eventi_operativi.sql` | Tredici segnali operativi: ferie decise, assenze, rapportini, varianti, misure cambiate, collaudi, mezzo guasto, lavorazione in ritardo. |
 | — | `04_catena_dagli_eventi_del_database.md` | Non è una modifica pronta: è una nota su un punto ancora aperto (vedi in fondo). |
 | — | `voci-catalogo-dopo-migrazione.ts` | Non è database: sono le tredici voci operative dell'editor, tenute spente finché la 7 non è applicata. |
 

@@ -1,4 +1,4 @@
-// Simulazione locale della bozza 20291219100000_automazioni_eventi_operativi.sql.
+// Simulazione locale della migrazione 20291222110000_automazioni_eventi_operativi.sql.
 //
 // Usa PGlite (un Postgres vero che gira dentro il processo, senza toccare nessun
 // database online) con uno SCHEMA RIDOTTO: solo le tabelle e le colonne che la
@@ -20,7 +20,7 @@ const qui = dirname(fileURLToPath(import.meta.url));
 const dirPglite = process.env.PGLITE_DIR;
 if (!dirPglite) { console.error("Manca PGLITE_DIR (cartella dove è installato @electric-sql/pglite)"); process.exit(2); }
 const { PGlite } = await import(pathToFileURL(join(dirPglite, "node_modules/@electric-sql/pglite/dist/index.js")).href);
-const BOZZA = readFileSync(join(qui, "../bozze-database/20291219100000_automazioni_eventi_operativi.sql"), "utf8");
+const BOZZA = readFileSync(join(qui, "../bozze-database/pronte/20291222110000_automazioni_eventi_operativi.sql"), "utf8");
 
 const db = new PGlite();
 let ok = 0; const falliti = [];

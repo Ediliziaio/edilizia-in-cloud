@@ -113,7 +113,7 @@ describe("ticket e opportunità (correzioni del 18/12)", () => {
 });
 
 const PACCO = "docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione.ts";
-const BOZZA = "docs/automazioni/bozze-database/20291219100000_automazioni_eventi_operativi.sql";
+const BOZZA = "docs/automazioni/bozze-database/pronte/20291222110000_automazioni_eventi_operativi.sql";
 
 describe.skipIf(!existsSync(join(ROOT, PACCO)))("voci in attesa della migrazione", async () => {
   const { VOCI_DOPO_MIGRAZIONE, MAPPA_DOPO_MIGRAZIONE } = existsSync(join(ROOT, PACCO))
@@ -149,7 +149,7 @@ describe.skipIf(!existsSync(join(ROOT, PACCO)))("voci in attesa della migrazione
   });
 
   it("la bozza resta fuori da supabase/migrations finché non è applicata", () => {
-    expect(existsSync(join(ROOT, "supabase/migrations/20291219100000_automazioni_eventi_operativi.sql"))).toBe(false);
+    expect(existsSync(join(ROOT, "supabase/migrations/20291222110000_automazioni_eventi_operativi.sql"))).toBe(false);
   });
 
   it("i filtri delle voci usano chiavi che il motore sa leggere", () => {

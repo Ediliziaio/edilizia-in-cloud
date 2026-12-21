@@ -1,7 +1,4 @@
--- BOZZA — NON APPLICATA. Sta fuori da supabase/migrations di proposito: un file in
--- quella cartella va in produzione al primo push (vedi CLAUDE.md). Per applicarla:
--- provarla, poi apply_migration, riallineare la versione e solo allora copiarla in
--- supabase/migrations con lo stesso numero.
+-- Automazioni: segnali dal lavoro di ogni giorno (19/12/2026).
 --
 -- Cosa fa: collega alle automazioni gli avvisi operativi che oggi finiscono solo in
 -- campanella. È tutta ADDITIVA: nuove funzioni e nuovi trigger AFTER, più la
@@ -12,12 +9,15 @@
 -- Ogni emissione passa da automazione_evento_operativo(), che non lancia mai:
 -- un errore nell'evento non blocca il salvataggio del rapportino, della variante, ecc.
 --
--- Provata in locale con un Postgres di prova (schema ridotto): vedi
--- docs/automazioni/simulazioni/README.md. NON provata sul database vero.
+-- Provata in locale (docs/automazioni/simulazioni/README.md) e, il 19/12/2026, sul database vero in
+-- transazione annullata.
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 0. Un solo punto di scrittura, che non lancia mai e non crea doppioni
 -- ─────────────────────────────────────────────────────────────────────────────
+set local lock_timeout = '3s';
+set local statement_timeout = '60s';
+
 create or replace function public.automazione_evento_operativo(
   p_company uuid, p_event text, p_entity_id text, p_entity_type text,
   p_payload jsonb, p_dedup text default null
@@ -69,8 +69,8 @@ declare
   _nome text; _cognome text; _evento text; _payload jsonb;
 begin
   -- Solo le richieste di assenza. Straordinari, rimborsi, trasferte, cambio turno,
-  -- smart working, rettifiche e segnalazioni non sono ferie.
-  if lower(coalesce(new.tipo, '')) in ('straordinario', 'cambio_turno', 'rimborso', 'smart_working', 'trasferta', 'rettifica', 'segnalazione') then
+  -- smart working, formazione, rettifiche della timbratura e segnalazioni non sono ferie.
+  if lower(coalesce(new.tipo, '')) in ('straordinario', 'cambio_turno', 'rimborso', 'smart_working', 'trasferta', 'formazione', 'rettifica_timbratura', 'segnalazione') then
     return new;
   end if;
   if tg_op = 'INSERT' then
@@ -146,48 +146,8 @@ exception when others then
   return new;
 end $$;
 
--- ─────────────────────────────────────────────────────────────────────────────
--- 2. Appuntamenti senza contatto: oggi non fanno partire niente
--- ─────────────────────────────────────────────────────────────────────────────
--- fire_marketing_automation esce subito se manca il contatto. Qui si copre solo
--- quel caso, con lo stesso dato dell'evento e l'appuntamento come record.
--- I passi che scrivono al cliente non troveranno un destinatario; attività e
--- avvisi interni funzionano.
-create or replace function public.fire_appointment_senza_contatto_automation() returns trigger
-language plpgsql security definer set search_path = public, pg_temp as $$
-declare _evento text;
-begin
-  if new.contact_id is not null or new.company_id is null then return new; end if;
-  if tg_op = 'INSERT' then
-    _evento := 'appointment_booked';
-  elsif old.status is distinct from new.status then
-    _evento := case
-      when new.status in ('cancelled', 'canceled', 'annullato') then 'appointment_canceled'
-      when new.status in ('confirmed', 'confermato') then 'appointment_confirmed'
-      when new.status in ('completed', 'completato') then 'appointment_completed'
-      when new.status in ('no_show', 'no-show', 'noshow') then 'appointment_no_show'
-      else 'appointment_status_changed' end;
-  else
-    return new;
-  end if;
-  perform public.automazione_evento_operativo(
-    new.company_id, _evento, new.id::text, 'appointment',
-    jsonb_build_object(
-      'appointment_id', new.id, 'title', new.title, 'status', new.status,
-      'old_status', case when tg_op = 'UPDATE' then old.status else null end,
-      'appointment_type', new.appointment_type,
-      'date', new.appointment_date, 'time', left(new.appointment_time::text, 5),
-      'calendar_id', new.calendar_id, 'senza_contatto', true));
-  return new;
-exception when others then
-  raise log 'fire_appointment_senza_contatto_automation error: %', sqlerrm;
-  return new;
-end $$;
-
-drop trigger if exists trg_appointment_senza_contatto_automation on public.appointments;
-create trigger trg_appointment_senza_contatto_automation
-  after insert or update of status on public.appointments
-  for each row execute function public.fire_appointment_senza_contatto_automation();
+-- 2. Gli appuntamenti senza contatto restano come oggi: non fanno partire niente. Userebbero lo stesso
+-- segnale («appuntamento creato») ascoltato da automazioni già accese, che cambierebbero comportamento.
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 3. Rapportini: inviato, approvato, rifiutato, corretto dopo l'approvazione
