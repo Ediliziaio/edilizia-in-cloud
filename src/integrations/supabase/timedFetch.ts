@@ -8,7 +8,7 @@ const calcoli = new Set([
   "cg_get_ce_safe", "cg_get_ce_mensile", "cg_get_ce_mensile_dettaglio",
   "cg_get_marginalita_commesse_safe", "cg_get_sp_safe", "cg_get_indici_avanzati_safe",
   "cg_get_rating_safe", "cg_get_bep_safe", "cg_get_imposte_dettaglio_safe",
-  "scadenzario_fonti", "scadenzario_totali", "scadenzario_ricerca_documenti",
+  "scadenzario_periodo", "scadenzario_fonti", "scadenzario_totali", "scadenzario_ricerca_documenti",
   "fatture_ricevute_saldi", "bank_movimenti_elenco", "bank_candidati_movimento",
   "bank_candidati_pagina",
 ]);
