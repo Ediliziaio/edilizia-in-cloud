@@ -76076,5 +76076,7 @@ const dizionario: Dizionario = {
   "Cliente da collegare": "Klient për t’u lidhur",
   "Committente non collegato": "Porositësi nuk është lidhur",
   "Questa commessa non è collegata a un cliente in anagrafica.": "Ky projekt nuk është lidhur me asnjë klient në regjistër.",
+  "Da saldare sui costi a oggi {importo}": "Për t’u paguar për kostot e deritanishme {importo}",
+  "Costi futuri stimati {importo}": "Kosto të ardhshme të parashikuara {importo}",
 };
 export default dizionario;

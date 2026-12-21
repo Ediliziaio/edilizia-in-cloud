@@ -75799,5 +75799,7 @@ const dizionario: Dizionario = {
   "Cliente da collegare": "Cliente por vincular",
   "Committente non collegato": "Promotor sin vincular",
   "Questa commessa non è collegata a un cliente in anagrafica.": "Esta obra no está vinculada a ningún cliente del directorio.",
+  "Da saldare sui costi a oggi {importo}": "Pendiente de pago por costes hasta hoy {importo}",
+  "Costi futuri stimati {importo}": "Costes futuros estimados {importo}",
 };
 export default dizionario;

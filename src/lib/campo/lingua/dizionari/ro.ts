@@ -76096,5 +76096,7 @@ const dizionario: Dizionario = {
   "Cliente da collegare": "Client de asociat",
   "Committente non collegato": "Beneficiar neasociat",
   "Questa commessa non è collegata a un cliente in anagrafica.": "Această lucrare nu este asociată niciunui client din registru.",
+  "Da saldare sui costi a oggi {importo}": "De plată pentru costurile de până azi {importo}",
+  "Costi futuri stimati {importo}": "Costuri viitoare estimate {importo}",
 };
 export default dizionario;

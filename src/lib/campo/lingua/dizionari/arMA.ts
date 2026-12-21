@@ -75799,5 +75799,7 @@ const dizionario: Dizionario = {
   "Cliente da collegare": "خاص ربط الزبون",
   "Committente non collegato": "صاحب المشروع ما مربوطش",
   "Questa commessa non è collegata a un cliente in anagrafica.": "هاد الورش ما مربوط حتى بشي زبون فالسجل.",
+  "Da saldare sui costi a oggi {importo}": "الباقي من المصاريف حتى لليوم {importo}",
+  "Costi futuri stimati {importo}": "المصاريف المقبلة المتوقعة {importo}",
 };
 export default dizionario;

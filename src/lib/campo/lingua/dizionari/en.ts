@@ -75799,5 +75799,7 @@ const dizionario: Dizionario = {
   "Cliente da collegare": "Link a customer",
   "Committente non collegato": "Project owner not linked",
   "Questa commessa non è collegata a un cliente in anagrafica.": "This job is not linked to a customer in the directory.",
+  "Da saldare sui costi a oggi {importo}": "Outstanding costs to date {importo}",
+  "Costi futuri stimati {importo}": "Estimated future costs {importo}",
 };
 export default dizionario;
