@@ -161,14 +161,14 @@ export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Prefer
         </>
       )}
       {pref.personale && (
-        <button type="button" className="underline" onClick={() => cambia(null)}>
+        <button type="button" className="hover:underline" onClick={() => cambia(null)}>
           Ripristina vista aziendale
         </button>
       )}
       {pref.admin && (
         <button
           type="button"
-          className="underline"
+          className={compatto ? "rounded-md border px-3 py-2 font-medium hover:bg-muted" : "underline"}
           disabled={salva}
           onClick={async () => {
             if (

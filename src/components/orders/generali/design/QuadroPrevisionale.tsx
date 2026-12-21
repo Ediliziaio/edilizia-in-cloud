@@ -30,14 +30,14 @@ function Cella({ valore, nota, tono, href, nome }: { valore: string; nota?: stri
   if (valore === "—" && nota) {
     return (
       <div className="quadro-prev-cella quadro-prev-cella-vuota">
-        <p className="quadro-prev-nota">{href ? <Link to={href} aria-label={nome} className="underline underline-offset-4">{nota}</Link> : nota}</p>
+        <p className="quadro-prev-nota">{href ? <Link to={href} aria-label={nome} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{nota}</Link> : nota}</p>
       </div>
     );
   }
   return (
     <div className="quadro-prev-cella">
       <p className={cn("quadro-prev-valore tabular-nums", tono === "verde" && "generale-positive", tono === "rosso" && "generale-negative")}>
-        {href ? <Link to={href} aria-label={nome} className="rounded underline decoration-current/30 underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}
+        {href ? <Link to={href} aria-label={nome} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}
       </p>
       {nota && <p className="quadro-prev-nota">{nota}</p>}
     </div>
