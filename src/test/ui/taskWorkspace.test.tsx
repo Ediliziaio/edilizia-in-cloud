@@ -36,6 +36,10 @@ vi.mock("@/lib/attivita/collaboration", async (importOriginal) => ({
   actions: state.actions,
   mail: state.mail,
 }));
+vi.mock("@/hooks/useTaskStatuses", async () => {
+  const { DEFAULT_TASK_STATUS_DEFINITIONS } = await import("@/lib/taskStatuses");
+  return { useTaskStatuses: () => ({ statuses: DEFAULT_TASK_STATUS_DEFINITIONS }) };
+});
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
   useCompanyStaffUsers: () => ({
     data: [{ id: "luca", first_name: "Luca", last_name: "Sala" }],
@@ -713,7 +717,10 @@ it("il riepilogo dello staff non offre la delega e nasconde i dati non accessibi
   await waitFor(() => expect(target.querySelectorAll("a")).toHaveLength(2));
   expect(target.textContent).not.toContain("Verifica umidità");
   expect(target.querySelector("progress")).toBeNull();
-  expect(target.querySelector("button")).toBeNull();
+  expect(target.textContent).not.toContain("Delega");
+  expect(target.querySelector('[aria-label^="Cambia assegnatario"]')).toBeNull();
+  expect(target.querySelector('[aria-label="Cambia priorità · Rilievo"]')).not.toBeNull();
+  expect(target.querySelector('[aria-label="Cambia priorità · Controlla pavimento"]')).toBeNull();
 });
 
 it("avvia una menzione nella conversazione vuota senza inviare il messaggio", async () => {

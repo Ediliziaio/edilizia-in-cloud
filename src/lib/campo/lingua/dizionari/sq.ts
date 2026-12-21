@@ -76073,5 +76073,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Vlerësimet mungojnë. Parashikimi është pezulluar.",
   "Totale documenti e costi collegati": "Totali i dokumenteve dhe kostove të lidhura",
   "di struttura": "për shpenzime të përgjithshme",
+  "Cliente da collegare": "Klient për t’u lidhur",
+  "Committente non collegato": "Porositësi nuk është lidhur",
+  "Questa commessa non è collegata a un cliente in anagrafica.": "Ky projekt nuk është lidhur me asnjë klient në regjistër.",
 };
 export default dizionario;

@@ -75796,5 +75796,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimaciones no disponibles. Previsión suspendida.",
   "Totale documenti e costi collegati": "Total de documentos y costes vinculados",
   "di struttura": "de gastos de estructura",
+  "Cliente da collegare": "Cliente por vincular",
+  "Committente non collegato": "Promotor sin vincular",
+  "Questa commessa non è collegata a un cliente in anagrafica.": "Esta obra no está vinculada a ningún cliente del directorio.",
 };
 export default dizionario;

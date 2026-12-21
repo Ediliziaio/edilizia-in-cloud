@@ -229,7 +229,7 @@ export default function OAuthConsent() {
                     role="radio"
                     aria-checked={attivo}
                     disabled={o.id === "azienda" && !companyId}
-                    onClick={() => setAmbito(o.id)}
+                    onClick={() => { setInvii(false); setAmbito(o.id); }}
                     className={cn(
                       "rounded-xl border p-3 text-left transition-colors disabled:opacity-50",
                       attivo ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "hover:bg-muted/50",
@@ -293,7 +293,7 @@ export default function OAuthConsent() {
                   <button
                     key={l.id}
                     type="button"
-                    onClick={() => setLivello(l.id)}
+                    onClick={() => { if (livello !== l.id) setInvii(false); setLivello(l.id); }}
                     className={cn(
                       "rounded-xl border p-3 text-left transition-colors",
                       attivo ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "hover:bg-muted/50",

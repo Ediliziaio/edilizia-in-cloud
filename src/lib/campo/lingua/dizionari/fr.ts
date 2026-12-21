@@ -75796,5 +75796,8 @@ const dizionario: Dizionario = {
   "Stime non disponibili. Previsione sospesa.": "Estimations indisponibles. Prévision suspendue.",
   "Totale documenti e costi collegati": "Total des documents et coûts associés",
   "di struttura": "de frais de structure",
+  "Cliente da collegare": "Client à associer",
+  "Committente non collegato": "Maître d’ouvrage non associé",
+  "Questa commessa non è collegata a un cliente in anagrafica.": "Ce chantier n’est associé à aucun client du répertoire.",
 };
 export default dizionario;

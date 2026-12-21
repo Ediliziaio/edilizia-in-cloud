@@ -270,7 +270,13 @@ export function calculateInstallmentCollections({
     ? (money(totalAmount) - variantiDopo) * moltiplicatore
     : totaleLordo - variantiDopo * moltiplicatore);
   const rawBalance = roundMoney(totalGross - otherInstallments - costoDaSottrarreAlSaldo(money(financingCost), financingCostMode));
-  const balanceAmount = Math.max(0, rawBalance);
+  // Se il piano chiuso differisce di un centesimo per arrotondamento IVA,
+  // conserva il saldo registrato. Non inventare un centesimo di incasso.
+  const pagato = money(saldo?.amount);
+  const pianoChiuso = saldo?.is_paid && pagato > 0 && !varianti?.length && !money(financingCost)
+    && installments.every(i => i.is_paid && i.type !== "financing" && i.fattura?.importo_pagato == null);
+  const balanceAmount = pianoChiuso && Math.abs(Math.round(rawBalance * 100) - Math.round(pagato * 100)) === 1
+    ? pagato : Math.max(0, rawBalance);
   // Trattenuto: costo sulla sola erogazione; separato: nessuna riduzione.
   // Solo nel legacy l'eventuale costo non assorbito dal saldo passa all'erogazione.
   const financingRows = installments.filter(i => i.type === "financing");

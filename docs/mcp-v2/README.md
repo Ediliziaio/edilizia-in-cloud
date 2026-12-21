@@ -32,6 +32,16 @@ Sviluppo sul ramo `codex/mcp-v2-20261220` con pubblicazione autorizzata su `main
 
 Il [collaudo del computo nativo](computo-nativo.md) descrive i sette nuovi strumenti e la simulazione del margine sulla bozza. Aggiunti test per 42 divieti di accesso sulla visibilità dei sette strumenti e sei divieti ulteriori sulla conversione. Le prove sono eseguite dal registro Deno su profili simulati. Il test iniziale ha rilevato che cerca_preventivi_computo non ereditava il controllo degli importi a causa della parola al plurale. Ora il permesso è esplicito.
 
+## Conferma in chat e cliente della commessa
+
+Per una commessa semplice chiedere il cliente e cercarlo in anagrafica. Mostrare azienda, cliente, descrizione, importo, IVA, indirizzo, date e dati da completare. Attendere la conferma esplicita prima di inviare `confirmed=true` e un `request_id`. Riutilizzare lo stesso identificativo per un tentativo identico.
+
+- `crea_commessa` richiede un cliente identificato per ID oppure per nome esatto univoco. In caso di omonimia o corrispondenza parziale chiedere quale anagrafica utilizzare e ripetere con il solo ID.
+- Per creare anche una nuova anagrafica chiedere il consenso esplicito e indicare `crea_cliente_se_manca=true`. La creazione autonoma con `crea_cliente` richiede a sua volta la conferma. La conferma è un parametro del client. Il server non vede il testo della conversazione.
+- Se servono righe, rate o fasi, usare il percorso completo di anteprima e salvataggio. Richiede anche la funzione SQL `mcp_commessa_completa`.
+- Nelle vecchie commesse senza collegamento, chi può modificare apre «Collega cliente», seleziona l’anagrafica e salva sulla stessa commessa. Se l’ID è presente e il profilo non è visibile, verificare gli accessi prima di cambiare i dati.
+- Scheda e PDF passano l’azienda selezionata al controllo delle fatture. I permessi restano verificati dal database. La prova locale con due aziende usa identità sintetiche e le condizioni SQL delle migrazioni.
+
 ## Squadre, materiali ed economia
 
 1. Con `addetti_programmazione` selezionare i profili attivi. Chiedere a `disponibilita_squadra` una fascia oraria e fino a sette date distinte. Controllare l’elenco comune, eventuali date incomplete e le qualifiche in azienda. Un permesso orario privo di fascia richiede una verifica. I motivi personali restano esclusi.

@@ -1,23 +1,17 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { SubtaskList } from "./SubtaskList";
 import {
-  ArrowUpRight,
   MessageSquare,
-  CalendarDays,
   CheckCircle2,
   ChevronRight,
-  CircleDashed,
   Ellipsis,
-  Flag,
-  LockKeyhole,
   UserPlus,
   UserRound,
   X,
 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { officeStatus } from "@/lib/orders/officeWorkspace";
 import { labels, type Kind } from "@/lib/attivita/collaboration";
-import { matchesTask, type Job, taskToday } from "@/lib/attivita/workspace";
+import { matchesTask, type Job } from "@/lib/attivita/workspace";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -64,6 +58,8 @@ function LoadState({
 }
 type Filter = "all" | "open" | "late" | "done" | "blocking";
 export function TaskJobs({
+  company,
+  readOnly,
   jobs,
   person,
   manage,
@@ -75,12 +71,12 @@ export function TaskJobs({
   total,
   owner,
   clearOwner,
-}: Shared & { total: number; owner: string; clearOwner: () => void }) {
+}: Shared & { company: string; readOnly: boolean; total: number; owner: string; clearOwner: () => void }) {
   const t = useT();
   const [search, change] = useState("");
+  const [limit, setLimit] = useState(20);
   const [filter, select] = useState<Filter>(owner ? "open" : "all");
   const done = jobs.filter((j) => j.done).length;
-  const today = taskToday();
   const list = jobs.filter(
     ({ task }) =>
       (!owner || task.assigned_to === owner) &&
@@ -96,10 +92,6 @@ export function TaskJobs({
     done: list.filter((j) => j.done),
     late: list.filter((j) => j.late),
     blocking: list.filter((j) => j.blocking),
-  };
-  const priorities: Record<string, string> = {
-    urgente: "Urgente",
-    alta: "Alta",
   };
   return (
     <div className="space-y-3">
@@ -177,14 +169,14 @@ export function TaskJobs({
               {(jobs.length > 2 || search) && (
                 <TaskSearch
                   value={search}
-                  change={change}
+                  change={value => { setLimit(20); change(value); }}
                   label={t("Cerca attività")}
                 />
               )}
               {!!jobs.length && (
                 <TaskFilters<Filter>
                   active={filter}
-                  select={select}
+                  select={value => { setLimit(20); select(value); }}
                   items={[
                     ["all", "Tutti", list.length],
                     ["open", "Aperti", groups.open.length],
@@ -205,74 +197,14 @@ export function TaskJobs({
               {!!jobs.length && !groups[filter].length && (
                 <p className={empty}>{t("Nessun risultato")}</p>
               )}
-              <div className="divide-y">
-                {groups[filter].map(({ task, done, late, due, blocking }) => (
-                  <Link
-                    key={task.id}
-                    className="group flex items-start gap-2.5 rounded-lg px-1 py-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary"
-                    to={"/azienda/attivita?tab=posta&scheda=" + task.id}
-                  >
-                    {done ? (
-                      <CheckCircle2
-                        size={18}
-                        className="mt-0.5 shrink-0 text-emerald-600"
-                      />
-                    ) : (
-                      <CircleDashed
-                        size={18}
-                        className="mt-0.5 shrink-0 text-primary"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <p className="font-semibold group-hover:text-primary [overflow-wrap:anywhere]">
-                        {task.title}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span className="flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]">
-                          <UserRound size={13} className="shrink-0" />
-                          {task.assigned_to
-                            ? person(task.assigned_to)
-                            : t("Da assegnare")}
-                        </span>
-                        <span
-                          className={
-                            "inline-flex items-center gap-1 " +
-                            (late ? "font-semibold text-destructive" : "")
-                          }
-                        >
-                          <CalendarDays size={13} />
-                          {late && t("In ritardo") + " · "}
-                          {due === today
-                            ? t("Oggi")
-                            : due?.split("-").reverse().join("/") ||
-                              t("Senza data")}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-                        <span className="rounded-md bg-muted px-2 py-1">
-                          {t(officeStatus(task.status))}
-                        </span>
-                        {blocking && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1 text-destructive">
-                            <LockKeyhole size={12} />
-                            {t("Bloccante")}
-                          </span>
-                        )}
-                        {!done && priorities[task.priority] && (
-                          <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
-                            <Flag size={12} />
-                            {t(priorities[task.priority])}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <ArrowUpRight
-                      className="mt-1 shrink-0 text-muted-foreground group-hover:text-primary"
-                      size={16}
-                    />
-                  </Link>
-                ))}
-              </div>
+              {!!groups[filter].length && (
+                <SubtaskList rows={groups[filter].slice(0, limit)} company={company} readOnly={readOnly} />
+              )}
+              {groups[filter].length > limit && (
+                <button type="button" className={action} onClick={() => setLimit(n => n + 20)}>
+                  {t("Mostra altri")} · {limit}/{groups[filter].length}
+                </button>
+              )}
             </>
           )}
         </>

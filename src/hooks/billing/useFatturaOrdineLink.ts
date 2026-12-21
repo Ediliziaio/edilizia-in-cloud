@@ -87,15 +87,17 @@ export function useFattureByOrdine(ordineId: string | undefined) {
   // v8.6.101 — tenant isolation per impersonation
   const companyId = useEffectiveCompanyId();
   const query = useQuery({
-    queryKey: ["ordine-fatture", ordineId, companyId, "ambito-v1"],
+    queryKey: ["ordine-fatture", ordineId, companyId, "ambito-scheda-v2"],
     // Anche modifiche effettuate da un'altra sessione devono riesaminare le
     // collisioni; gli eventi realtime non sono garantiti per tutte le fonti.
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
     queryFn: async () => {
+      if (!companyId || !ordineId) throw new Error("Azienda o commessa non disponibile");
+      // La RPC controlla l’azienda della scheda anche quando un Super Admin ha più schede aperte.
       const { data, error } = await supabase.rpc("fattura_documenti_commessa_protetti" as never, {
         p_company: companyId, p_order: ordineId,
-      } as never) as unknown as { data: {
+      } as never).setHeader("x-azienda-scheda", companyId) as unknown as { data: {
         ambito?: "native" | "completo";
         attribuzioni?: Array<{ fattura_id: string; stato: string; importo: number | string | null }>;
         native?: FatturaJoined[]; importate?: FatturaJoined[];

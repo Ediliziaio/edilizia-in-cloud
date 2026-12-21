@@ -300,7 +300,7 @@ export const AUTOMAZIONI_TOOLS: ToolDef[] = [
   {
     name: "attiva_automazione",
     description: "Pubblica una bozza di automazione, dopo aver controllato che il flusso non sia vuoto, senza azioni incomplete o cicli.",
-    scope: "contacts:write",
+    scope: "actions:sensitive",
     conferma: true,
     inputSchema: { type: "object", properties: { company: campoAziendaAutomazioni, flusso: campoFlusso }, required: ["flusso"], additionalProperties: false },
     handler: async (admin, ctx, args) => {
@@ -348,7 +348,7 @@ export const AUTOMAZIONI_TOOLS: ToolDef[] = [
   {
     name: "iscrivi_contatto",
     description: "Iscrive uno o più contatti a un'automazione pubblicata. Oltre 5 contatti richiede prima dry_run=true per vedere chi verrebbe iscritto.",
-    scope: "contacts:write",
+    scope: "actions:sensitive",
     inputSchema: {
       type: "object",
       properties: {

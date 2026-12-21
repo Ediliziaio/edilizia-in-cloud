@@ -98,6 +98,37 @@ const emptyForm = (): CedolinoForm => ({
   note: "",
 });
 
+function useCedoliniAnno(companyId: string | undefined, filterYear: string, isRestricted: boolean) {
+  return useQuery({
+    queryKey: ["cedolini", companyId, filterYear],
+    queryFn: async ({ signal }) => {
+      const data = await readAllPages((from, to) => supabase
+        .from("cedolini")
+        .select("*")
+        .eq("company_id", companyId!)
+        .eq("anno", parseInt(filterYear))
+        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
+      return data || [];
+    },
+    enabled: !!companyId && !isRestricted,
+  });
+}
+function useDocumentiAnno(companyId: string | undefined, filterYear: string, isRestricted: boolean) {
+  return useQuery({
+    queryKey: ["paghe-documenti", companyId, filterYear],
+    queryFn: async ({ signal }) => {
+      const data = await readAllPages((from, to) => supabase
+        .from("hr_paghe_documenti" as never)
+        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati")
+        .eq("company_id", companyId!)
+        .eq("anno", parseInt(filterYear))
+        .is("sostituito_da", null)
+        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
+      return (data ?? []) as unknown as DocumentoPaghe[];
+    },
+    enabled: !!companyId && !isRestricted,
+  });
+}
 type PeriodoIniziale = { annoIniziale?: string | null; meseIniziale?: string | null };
 
 export function TabCedolini(periodo: PeriodoIniziale = {}) {
@@ -107,16 +138,25 @@ export function TabCedolini(periodo: PeriodoIniziale = {}) {
   const { effectiveCompany } = useAuth();
   const [per, setPer] = useState<PeriodoPaghe>(() => ({
     anno: periodo.annoIniziale && /^\d{4}$/.test(periodo.annoIniziale) ? periodo.annoIniziale : annoCorrente(),
-    mese: periodo.meseIniziale && /^(?:[1-9]|1[0-2])$/.test(periodo.meseIniziale) ? periodo.meseIniziale : String(new Date().getMonth() + 1),
+    mese: periodo.meseIniziale && /^(?:0?[1-9]|1[0-2])$/.test(periodo.meseIniziale) ? String(Number(periodo.meseIniziale)) : String(new Date().getMonth() + 1),
   }));
+  const [ultimoMese, setUltimoMese] = useState(per.mese);
+  const riservato = permissions.isLoading || (!permissions.isAdmin && !permissions.canViewBilling);
+  const paghe = useCedoliniAnno(effectiveCompany?.id, per.anno, riservato);
+  const documenti = useDocumentiAnno(effectiveCompany?.id, per.anno, riservato);
   const conTutti = view === 'cedolini' || view === 'versamenti';
   const cambiaScheda = (key: typeof view) => {
     setView(key);
-    if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: String(new Date().getMonth() + 1) });
+    if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: ultimoMese });
   };
   return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
     {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['primaNota','Prima nota paghe'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
-  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='primaNota' ? (effectiveCompany?.id && permissions.isAdmin && !permissions.isLoading && <PrimaNotaMese key={[effectiveCompany.id,per.anno,per.mese].join("-")} company={effectiveCompany.id} anno={Number(per.anno)} mese={Number(per.mese)} />) : view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
+  </nav></div>
+  {!riservato && effectiveCompany?.id && <SelettorePeriodo periodo={per} onChange={p => {
+    if (p.mese !== "tutti") setUltimoMese(p.mese);
+    setPer(p);
+  }} conTutti={conTutti} paghe={paghe.data} documenti={documenti.data} errore={paghe.isError || documenti.isError} />}
+  {view==='primaNota' ? (effectiveCompany?.id && permissions.isAdmin && !permissions.isLoading && <PrimaNotaMese key={[effectiveCompany.id,per.anno,per.mese].join("-")} company={effectiveCompany.id} anno={Number(per.anno)} mese={Number(per.mese)} />) : view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
 }
 
 /** F24 del consulente e Cassa Edile: i versamenti che nascono dalle paghe, in una scheda a parte. */
@@ -145,7 +185,21 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const canEdit = !permissions.isLoading && !permissions.solaLettura && !isRestricted;
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState<CedolinoForm>(emptyForm());
+  const nuovoModulo = () => ({
+    ...emptyForm(), anno: filterYear,
+    mese: filterMese === "tutti" ? String(new Date().getMonth()+1) : filterMese,
+  });
+  const [form, setForm] = useState<CedolinoForm>(nuovoModulo);
+  function apriModulo() {
+    const nuovo = nuovoModulo();
+    if (form.anno !== filterYear || (filterMese !== "tutti" && form.mese !== filterMese)) {
+      const vuoto = { ...emptyForm(), anno: form.anno, mese: form.mese };
+      if (JSON.stringify(form) !== JSON.stringify(vuoto) &&
+          !window.confirm(t("Hai modifiche non salvate") + " (" + form.mese + "/" + form.anno + "). " + t("Scartare le scelte fatte?"))) return;
+      setForm(nuovo);
+    }
+    setDialogOpen(true);
+  }
   const [isExporting, setIsExporting] = useState(false);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
@@ -155,20 +209,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
   // I documenti caricati dal consulente nell'anno: il PDF vero di ogni busta,
   // la consegna (pubblicata / aperta) e i documenti che restano all'azienda.
-  const { data: documenti = [], isError: documentsError, refetch: retryDocuments } = useQuery({
-    queryKey: ["paghe-documenti", companyId, filterYear],
-    queryFn: async ({ signal }) => {
-      const data = await readAllPages((from, to) => supabase
-        .from("hr_paghe_documenti" as never)
-        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati")
-        .eq("company_id", companyId!)
-        .eq("anno", parseInt(filterYear))
-        .is("sostituito_da", null)
-        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
-      return (data ?? []) as unknown as DocumentoPaghe[];
-    },
-    enabled: !!companyId && !isRestricted,
-  });
+  const { data: documenti = [], isError: documentsError, refetch: retryDocuments } = useDocumentiAnno(companyId,filterYear,isRestricted);
   // I nomi: sulla riga del cedolino può mancare (la lettura del PDF non lo scrive), l'anagrafica no.
   const { data: profiliNomi = [] } = useQuery({
     queryKey: ["paghe-profili-nomi", companyId],
@@ -202,19 +243,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     try { await apriDocumentoPaghe(documentoId); } catch { toast.error(t("Non riesco ad aprire il documento. Riprova tra poco.")); }
   };
 
-  const { data: cedolini = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["cedolini", companyId, filterYear],
-    queryFn: async ({ signal }) => {
-      const data = await readAllPages((from, to) => supabase
-        .from("cedolini")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("anno", parseInt(filterYear))
-        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
-      return data || [];
-    },
-    enabled: !!companyId && !isRestricted,
-  });
+  const { data: cedolini = [], isLoading, isError, refetch } = useCedoliniAnno(companyId,filterYear,isRestricted);
 
   const peopleQuery = useQuery({
     queryKey: ["hr-payroll-people", companyId], enabled: !!companyId && canEdit && dialogOpen,
@@ -412,7 +441,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       toast.success(t("Prospetto interno salvato in bozza: non è una busta paga validata"));
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
       setDialogOpen(false);
-      setForm(emptyForm());
+      setForm(nuovoModulo());
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -529,7 +558,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca dipendente")} className="h-8 w-44 pl-7 text-sm" />
           </div>
-          <Button disabled={!canEdit} size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
+          <Button disabled={!canEdit} size="sm" variant="outline" onClick={apriModulo}>
             <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> {t("Nuovo prospetto")}
           </Button>
           {/* Caricare e pubblicare è del titolare (così le regole del database). */}
@@ -745,7 +774,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("Annulla")}</Button>
-            <Button variant="outline" disabled={isFetchingOre || createMutation.isPending} onClick={() => setForm(emptyForm())}>{t("Azzera")}</Button>
+            <Button variant="outline" disabled={isFetchingOre || createMutation.isPending} onClick={() => setForm(nuovoModulo())}>{t("Azzera")}</Button>
             <Button onClick={() => createMutation.mutate()} disabled={!canEdit || isFetchingOre || createMutation.isPending}>
               {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Salva prospetto in bozza")}
             </Button>

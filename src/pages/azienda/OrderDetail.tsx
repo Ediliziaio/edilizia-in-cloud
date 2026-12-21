@@ -317,7 +317,7 @@ function getOrderAlerts(
 
 // ── Types ────────────────────────────────────────────────────────
 
-interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
+interface OrderDetail extends Pick<Tables<"orders">, "status" | "percentuale_avanzamento" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
   deleted_at?: string | null;
   id: string;
   order_code: string | null;
@@ -504,7 +504,7 @@ function OrderDetailInner() {
 
   // Fetch order details
   const { data: order, isLoading: orderLoading } = useQuery({
-    queryKey: queryKeys.orders.detail(id),
+    queryKey: [...queryKeys.orders.detail(id), effectiveCompany?.id, user?.id],
     queryFn: async () => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
       const { data, error } = await supabase
@@ -512,6 +512,7 @@ function OrderDetailInner() {
         .select(`*, customer:profiles!orders_customer_id_fkey(id, first_name, last_name, business_name, email, phone, address)`)
         .eq("id", id!)
         .eq("company_id", effectiveCompany.id)
+        .setHeader("x-azienda-scheda", effectiveCompany.id)
         .single();
       if (error) throw error;
       return data as OrderDetail;
@@ -1501,8 +1502,8 @@ function OrderDetailInner() {
                 </div>);
 
   const cashTotalGross = Math.max(0,incassi.totaleLordo-nettoUnitaInLordo(incassiUnita.data?.permute??0,order.vat_rate??22));
-  // Avanzamento fisico (media % fasi) per esposizione e proiezione margine.
-  const avanzamentoPct = avanzamentoDellaCommessa(phaseProgress?.avgPct ?? null);
+  // Stessa base della lista. La media locale serve se il dato di commessa manca.
+  const avanzamentoPct = avanzamentoDellaCommessa(order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
 
   const vaiAllaFinanza = (section: OrderDetailSection = "section-pagamenti") => {
     navigateTo({ tab: "finanza", section });
@@ -1667,7 +1668,7 @@ function OrderDetailInner() {
         nomeCliente={
           order.customer
             ? nomeClienteProfilo(order.customer)
-            : order.client_name || t("Cliente non disponibile")
+            : order.client_name?.trim() || (order.customer_id ? t("Cliente non disponibile") : inAppalto ? t("Committente non collegato") : t("Cliente da collegare"))
         }
         referente={order.order_type === "appaltatore_lavoro" && order.customer?.business_name
           ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined}
@@ -1869,6 +1870,8 @@ function OrderDetailInner() {
               <div className="min-w-0 space-y-3">
               <OrdineCliente
                 customer={order.customer}
+                clienteCollegato={!!order.customer_id}
+                modificaClienteUrl={!inAppalto && !operationalIntervention && permissions.canEditOrders && !permissions.solaLettura ? `/azienda/ordini/${id}/modifica` : undefined}
                 ruolo={inAppalto ? "committente" : "cliente"}
                 snapshot={{ name: order.client_name, email: order.client_email, phone: order.client_phone }}
                 indirizzoLavori={order.indirizzo_lavori || order.work_address}

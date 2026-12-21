@@ -110,6 +110,7 @@ try {
     sql(readFileSync("supabase/migrations/20291224204000_ce_consuntivo_quote_attive.sql", "utf8"));
     sql(readFileSync("supabase/migrations/20291224205000_ce_conti_righe_miste.sql", "utf8"));
     sql(readFileSync("supabase/migrations/20291224210000_ce_allinea_riparto_vista.sql", "utf8"));
+    sql(readFileSync("supabase/migrations/20291224220000_ce_riconcilia_eventi.sql", "utf8"));
     let source = readFileSync("scripts/ce-subappalti/ciclo.sql", "utf8");
     if (demo)
       source = source
