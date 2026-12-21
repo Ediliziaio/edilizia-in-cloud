@@ -7,6 +7,7 @@ const originale = 'supabase/migrations/20290423106000_compensazioni_anticipi_for
 const ddl = process.argv[2] ? readFileSync(process.argv[2],'utf8') :
   readFileSync(originale,'utf8').match(/CREATE OR REPLACE FUNCTION public\.registra_pagamento_costo\([\s\S]*?end \$function\$;/i)?.[0]
 assert.ok(ddl, 'Definizione di pagamento mancante')
+const storica = readFileSync('supabase/migrations/20261221145057_costi_banca_lettura_minima.sql','utf8')
 const patch = readFileSync('supabase/migrations/20291225141000_costi_banca_lettura_minima.sql','utf8')
 const pay = (n,amt='null',tx=n,req=n)=>"select public.registra_pagamento_costo("+uuid(n)+","+uuid(req)+","+amt+",current_date,'bonifico',null,"+uuid(tx)+",null)"
 try{
@@ -32,13 +33,27 @@ grant select on scadenze,bank_reconciliations to operatore;
 grant select(id,company_id,transaction_type,currency,amount,linked_invoice_id,linked_installment_id,linked_scadenza_id,reconciliation_status,linked_cost_id),update(linked_cost_id,reconciliation_status,reconciled_at) on bank_transactions to operatore;
 ${[1647,1195.6,780.8,225.7].map((amt,i)=>"insert into company_costs values("+uuid(i+1)+","+uuid(99)+",false,'SIM26',null,null,"+amt+"); insert into bank_transactions(id,company_id,transaction_type,currency,amount) values("+uuid(i+1)+","+uuid(i===3?98:99)+",'debit','EUR',-"+(i===2?400:amt)+");").join('\n')}
 `)
+// Ricostruzione da zero, prima della definizione della funzione di pagamento.
+await db.exec(storica)
 await db.exec(ddl)
 await db.exec('set role operatore')
 await assert.rejects(db.query(pay(1)),/permission denied for table bank_transactions/)
 console.log("403 riprodotto")
 await db.exec('reset role')
+// Sui database esistenti entrambe le versioni devono produrre lo stesso risultato.
+const definizione = async () => (await db.query("select pg_get_functiondef('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)'::regprocedure) as ddl")).rows[0].ddl
+const prima = await definizione()
+await db.exec('begin')
+await db.exec(storica)
+const dopo = await definizione()
+assert.notEqual(prima,dopo)
+await db.exec(patch)
+assert.equal(await definizione(),dopo)
+await db.exec('rollback')
+assert.equal(await definizione(),prima)
 await db.exec(patch)
 await db.exec(patch)
+assert.equal(await definizione(),dopo)
 await db.exec('set role operatore')
 await assert.rejects(db.query('select metadata from bank_transactions'),/permission denied/)
 await assert.rejects(db.query(pay(4)),/Movimento non compatibile/)
