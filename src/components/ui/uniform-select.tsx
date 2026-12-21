@@ -7,8 +7,8 @@ type Option = { key: string; label: string; disabled: boolean; group: string };
 type Snapshot = { options: Option[]; selected: string; value: string; label?: string };
 
 /** The native control remains the form/event source; only the visible menu is replaced. */
-export const UniformSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
-  ({ children, className, style, autoFocus, onBlur, onInvalid, onFocus, ...props }, forwardedRef) => {
+export const UniformSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement> & { createAction?: React.ComponentProps<typeof SelectContent>["createAction"] }>(
+  ({ children, createAction, className, style, autoFocus, onBlur, onInvalid, onFocus, ...props }, forwardedRef) => {
   const t = useT();
     const native = React.useRef<HTMLSelectElement>(null);
     const trigger = React.useRef<HTMLButtonElement>(null);
@@ -93,7 +93,14 @@ export const UniformSelect = React.forwardRef<HTMLSelectElement, React.SelectHTM
         onInvalid?.(event); event.preventDefault(); setInvalid(true); trigger.current?.focus();
       }}>{children}</select>
 
-        <SelectContent onClick={event => event.stopPropagation()} onPointerDownOutside={() => {queueMicrotask(() => native.current?.dispatchEvent(new FocusEvent("focusout", {bubbles:true})));}}>
+        <SelectContent createAction={createAction && {
+          label: createAction.label,
+          onCreate: query => {
+            if (!native.current || native.current.matches(":disabled")) return;
+            setOpen(false);
+            createAction.onCreate(query);
+          },
+        }} onClick={event => event.stopPropagation()} onPointerDownOutside={() => {queueMicrotask(() => native.current?.dispatchEvent(new FocusEvent("focusout", {bubbles:true})));}}>
           {blocks.map((block, index) => {
             const items = block.options.map(option => <SelectItem key={option.key} data-uniform-select-option-key={option.key} value={option.key} disabled={option.disabled}>{option.label || t("Seleziona…")}</SelectItem>);
             return block.group ? <SelectGroup key={index}><SelectLabel>{block.group}</SelectLabel>{items}</SelectGroup> : <React.Fragment key={index}>{items}</React.Fragment>;

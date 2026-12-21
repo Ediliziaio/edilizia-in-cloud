@@ -5,16 +5,47 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
 const chiamate: string[] = [];
 let conBozza = false;
+let solaLettura = true;
+let gruppo = false;
+const creaGruppo = vi.fn();
+const creaConto = vi.fn();
+const mastri = [
+  {
+    id: "c",
+    codice: "30",
+    descrizione: "Costi personale",
+    sezione_cee: "CE",
+    natura: "costo",
+    attivo: true,
+    movimentabile: false,
+  },
+  {
+    id: "p",
+    codice: "13",
+    descrizione: "Debiti personale",
+    natura: "passivo",
+    attivo: true,
+    movimentabile: false,
+  },
+];
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: { p_azione: string }) => {
       chiamate.push(args.p_azione || nome);
+      if (nome === "paghe_crea_conti_standard") {
+        creaGruppo(args);
+        return { data: { "30.14": "conto-edile" } };
+      }
+      if (nome === "contabilita_crea_conto") {
+        creaConto(args);
+        return { data: "conto-test" };
+      }
       if (nome === "paghe_mese" && args.p_azione === "anteprima")
         return {
           data: {
             voci: [
               {
-                key: "salari",
+                key: gruppo ? "edile" : "salari",
                 nome: "Salari e stipendi",
                 cent: 6000000,
                 natura: "costo",
@@ -36,7 +67,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           data: {
             bozza: conBozza ? { hash: "abc", nota: { netto: 6000000 } } : null,
             fonte: "cedolini",
-            solaLettura: true,
+            solaLettura,
             versione: {},
             f24: [] as unknown[],
             storico: [] as unknown[],
@@ -76,9 +107,12 @@ vi.mock("@/integrations/supabase/client", () => ({
         stato: "emesso",
       }));
       const result = {
-        data: ["employees", "hr_cedolini", "scadenze"].includes(table)
-          ? data
-          : [],
+        data:
+          table === "contabilita_conti"
+            ? mastri
+            : ["employees", "hr_cedolini", "scadenze"].includes(table)
+              ? data
+              : [],
         error: null as Error | null,
       };
       const q: Record<string, unknown> = {
@@ -107,7 +141,10 @@ vi.mock("@/lib/campo/colonneRapportino", () => ({
 afterEach(() => {
   cleanup();
   chiamate.length = 0;
+  gruppo = false;
+  creaGruppo.mockClear();
   conBozza = false;
+  solaLettura = true;
 });
 function apri() {
   render(
@@ -183,6 +220,74 @@ it("apre una bozza direttamente sulle voci Dare e Avere, senza confermare", asyn
   expect(screen.getByText("Dare")).toBeTruthy();
   expect(screen.getByText("Avere")).toBeTruthy();
   expect(screen.queryByText("Vai alla conferma")).toBeNull();
+  expect(screen.queryByLabelText(/Crea conto per/)).toBeNull();
   expect(chiamate).toContain("anteprima");
   expect(chiamate).not.toContain("conferma");
+});
+
+it("consente di preparare i conti anche con fonte cedolini, senza registrare la bozza", async () => {
+  conBozza = true;
+  solaLettura = false;
+  apri();
+  fireEvent.click(
+    await screen.findByLabelText("Crea conto per Salari e stipendi"),
+  );
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  expect(screen.getByText("Salari e stipendi · costo")).toBeTruthy();
+  expect(chiamate).not.toContain("contabilita_crea_conto");
+  const mastro = await screen.findByText(
+    "Costi personale",
+    {},
+    { timeout: 10000 },
+  );
+  expect(screen.queryByText("Debiti personale")).toBeNull();
+  fireEvent.click(mastro);
+  const codice = screen.getByDisplayValue(/^30.+/);
+  fireEvent.change(codice, { target: { value: "13" } });
+  const crea = screen.getByText("Crea e usa");
+  expect(crea.closest("button")?.disabled).toBe(true);
+  fireEvent.change(codice, { target: { value: "30.13" } });
+  fireEvent.click(crea);
+  await vi.waitFor(() => expect(creaConto).toHaveBeenCalled());
+  expect(creaConto).toHaveBeenCalledWith(
+    expect.objectContaining({
+      p_company: "azienda",
+      p_codice: "30.13",
+      p_natura: "costo",
+      p_mastro: "c",
+    }),
+  );
+  expect(chiamate).not.toContain("conferma");
+});
+
+it("il gruppo richiede conferma esplicita e non registra il mese", async () => {
+  gruppo = true;
+  conBozza = true;
+  solaLettura = false;
+  apri();
+  fireEvent.click(await screen.findByText("Crea conti mancanti (1)"));
+  const scelta = await screen.findByRole("checkbox", { name: /30.14/ });
+  fireEvent.click(scelta);
+  expect(
+    screen.getByText("Crea e assegna (0)").closest("button")?.disabled,
+  ).toBe(true);
+  expect(creaGruppo).not.toHaveBeenCalled();
+  fireEvent.click(scelta);
+  fireEvent.click(screen.getByText("Crea e assegna (1)"));
+  await vi.waitFor(() =>
+    expect(creaGruppo).toHaveBeenCalledWith({
+      p_company: "azienda",
+      p_codici: ["30.14"],
+    }),
+  );
+  expect(chiamate).not.toContain("conferma");
+});
+it("in assistenza si possono vedere le proposte ma non creare il gruppo", async () => {
+  gruppo = true;
+  conBozza = true;
+  apri();
+  fireEvent.click(await screen.findByText("Anteprima conti (1)"));
+  expect(await screen.findByText(/Solo anteprima/)).toBeTruthy();
+  expect(screen.queryByText(/Crea e assegna/)).toBeNull();
+  expect(creaGruppo).not.toHaveBeenCalled();
 });

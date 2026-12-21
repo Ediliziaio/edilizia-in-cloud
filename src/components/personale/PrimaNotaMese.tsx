@@ -1,3 +1,14 @@
+import {
+  modelloPaghe,
+  contoPaghe,
+  propostePaghe,
+} from "@/lib/contabilita/standardPaghe";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { StoricoPaghe } from "./StoricoPaghe";
 import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -13,7 +24,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
 import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
 const Nuovo = lazy(() =>
-  import("@/components/contabilita/ContabilitaGenerale").then((m) => ({
+  import("@/components/contabilita/NuovoContoVeloce").then((m) => ({
     default: m.NuovoContoVeloce,
   })),
 );
@@ -114,7 +125,8 @@ export function PrimaNotaMese({
   const [riferimento, setRif] = useState("");
   const [ok, O] = useState(false);
   const [replace, X] = useState(false);
-  const [newRow, N] = useState<Riga>();
+  const [batch, setBatch] = useState<string[]>();
+  const [newRow, N] = useState<Riga & { ricerca?: string }>();
   const [revision, U] = useState(0);
   async function rpc<T>(action: string, input: object = {}): Promise<T> {
     const { data, error } = await supabase.rpc(
@@ -151,6 +163,7 @@ export function PrimaNotaMese({
     !!s && vista === "Riepilogo",
   );
   const attivo = s?.fonte === "consulente" && !s.solaLettura;
+  const mostraConto = !!s && s.fonte !== "archivio";
   const file = doc === undefined ? s?.bozza : doc;
   const conti = useQuery({
     ...opts,
@@ -255,17 +268,49 @@ export function PrimaNotaMese({
     );
   const mappa = Object.fromEntries(
     rows.map((r) => {
-      const list = eligible(r);
-      const saved = map[r.key] ?? s.mappa[r.key];
-      return [
-        r.key,
-        (saved != null
-          ? list.find((c) => c.id === saved)
-          : list.find((c) => c.codice === r.codice)
-        )?.id ?? "",
-      ];
+      return [r.key, contoPaghe(r, accounts, map[r.key] ?? s.mappa[r.key])];
     }),
   );
+  const proposte = propostePaghe(rows, accounts, mappa);
+  const selezionate = proposte.filter((g) => batch?.includes(g.modello.codice));
+  function creaGruppo() {
+    if (
+      !batch ||
+      !batch.length ||
+      !mostraConto ||
+      s?.solaLettura ||
+      busy ||
+      selezionate.length !== batch.length
+    )
+      return;
+    void run(async () => {
+      const { data, error } = await supabase.rpc(
+        "paghe_crea_conti_standard" as never,
+        { p_company: company, p_codici: batch } as never,
+      );
+      if (error) throw new Error(error.message);
+      const ids = data as unknown as Record<string, string>;
+      const nuovi: Record<string, string> = {};
+      for (const { modello, chiavi } of selezionate) {
+        if (!ids?.[modello.codice])
+          throw new Error("Aggiorna il piano e controlla i conti creati.");
+        for (const k of chiavi) nuovi[k] = ids[modello.codice];
+      }
+      setBatch(undefined);
+      S((prev) => ({ ...prev, ...nuovi }));
+      const [aggiornati] = await Promise.all([
+        conti.refetch(),
+        client.invalidateQueries({
+          queryKey: ["contabilita-generale", company, "conti"],
+        }),
+      ]);
+      if (aggiornati.isError)
+        throw new Error("Conti creati. Aggiorna il piano prima di proseguire.");
+      M(
+        "Conti assegnati. Verifica i mastrini e salva la bozza per ricordare le associazioni. Nessuna scrittura registrata.",
+      );
+    });
+  }
   const reason = motivo ?? s.bozza?.motivo ?? "";
   const dare = rows.reduce((v, r) => v + Math.max(0, r.cent), 0);
   const avere = rows.reduce((v, r) => v - Math.min(0, r.cent), 0);
@@ -1245,6 +1290,92 @@ export function PrimaNotaMese({
                   </details>
                   <div className="flex items-center justify-between gap-2">
                     <strong>Voci del PDF · {rows.length} voci</strong>
+                    {mostraConto && proposte.length > 0 && (
+                      <button
+                        className="text-sm font-medium text-primary"
+                        type="button"
+                        disabled={busy || conti.isFetching || conti.isError}
+                        onClick={() =>
+                          setBatch(proposte.map((g) => g.modello.codice))
+                        }
+                      >
+                        {s.solaLettura
+                          ? "Anteprima conti"
+                          : "Crea conti mancanti"}{" "}
+                        ({proposte.length})
+                      </button>
+                    )}
+                    {batch && mostraConto && (
+                      <Dialog
+                        open
+                        onOpenChange={(open) => {
+                          if (!open && !busy) setBatch(undefined);
+                        }}
+                      >
+                        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                          <DialogTitle>Conti proposti per il mese</DialogTitle>
+                          <DialogDescription>
+                            {s.solaLettura
+                              ? "Solo anteprima. Nessuna modifica consentita."
+                              : "Verifica i conti e le voci CEE con il consulente. La conferma aggiunge i conti selezionati al piano aziendale. Non registra paghe o scadenze."}
+                          </DialogDescription>
+                          {proposte.map(({ modello: m, chiavi }) => (
+                            <label
+                              key={m.codice}
+                              className="flex items-center gap-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={busy || s.solaLettura}
+                                checked={batch.includes(m.codice)}
+                                onChange={(e) =>
+                                  setBatch(
+                                    e.target.checked
+                                      ? [...batch, m.codice]
+                                      : batch.filter((x) => x !== m.codice),
+                                  )
+                                }
+                              />
+                              <span>
+                                <strong>
+                                  {m.codice} · {m.nome}
+                                </strong>
+                                <span className="block text-xs text-muted-foreground">
+                                  {m.natura} · {m.voce} ·{" "}
+                                  {rows
+                                    .filter((r) => chiavi.includes(r.key))
+                                    .map((r) => r.nome)
+                                    .join(", ")}
+                                </span>
+                              </span>
+                            </label>
+                          ))}
+                          {batch.includes("30.15") && (
+                            <p className="text-xs">
+                              Seleziona 30.15 solo se il compenso è
+                              dell’amministratore.
+                            </p>
+                          )}
+                          {msg && <p role="status">{msg}</p>}
+                          {!s.solaLettura && (
+                            <button
+                              type="button"
+                              className={primary}
+                              disabled={
+                                busy ||
+                                !batch.length ||
+                                selezionate.length !== batch.length ||
+                                conti.isFetching ||
+                                conti.isError
+                              }
+                              onClick={creaGruppo}
+                            >
+                              Crea e assegna ({selezionate.length})
+                            </button>
+                          )}
+                        </DialogContent>
+                      </Dialog>
+                    )}
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -1291,6 +1422,22 @@ export function PrimaNotaMese({
                                       : "")
                                   }
                                   disabled={busy}
+                                  createAction={
+                                    mostraConto &&
+                                    !busy &&
+                                    !conti.isFetching &&
+                                    !conti.isError
+                                      ? {
+                                          label: s.solaLettura
+                                            ? "Anteprima nuovo conto"
+                                            : "Crea conto",
+                                          onCreate: (ricerca) => {
+                                            reset();
+                                            N({ ...r, ricerca });
+                                          },
+                                        }
+                                      : undefined
+                                  }
                                   aria-label={r.nome}
                                   value={mappa[r.key]}
                                   onChange={(e) => {
@@ -1307,18 +1454,28 @@ export function PrimaNotaMese({
                                     </option>
                                   ))}
                                 </UniformSelect>
-                                {attivo && (
+                                {mostraConto && (
                                   <button
                                     type="button"
                                     className="p-2 text-primary"
-                                    disabled={!attivo}
-                                    aria-label={"Crea conto per " + r.nome}
+                                    disabled={
+                                      busy || conti.isFetching || conti.isError
+                                    }
+                                    aria-label={
+                                      (s.solaLettura
+                                        ? "Anteprima conto per "
+                                        : "Crea conto per ") + r.nome
+                                    }
                                     onClick={() => {
                                       reset();
                                       N(r);
                                     }}
                                   >
-                                    ＋
+                                    {mappa[r.key]
+                                      ? "＋"
+                                      : s.solaLettura
+                                        ? "+ Anteprima"
+                                        : "+ Crea conto"}
                                   </button>
                                 )}{" "}
                               </td>
@@ -1336,20 +1493,51 @@ export function PrimaNotaMese({
                       </tfoot>
                     </table>
                   </div>
-                  {newRow && (
-                    <Suspense fallback="Caricamento…">
-                      <Nuovo
-                        companyId={company}
-                        tutti={accounts}
-                        nome={newRow.nome}
-                        onAnnulla={() => N(undefined)}
-                        onCreato={(cid) => {
-                          S({ ...map, [newRow.key]: cid });
-                          N(undefined);
-                          void conti.refetch();
-                        }}
-                      />
-                    </Suspense>
+                  {newRow && mostraConto && (
+                    <Dialog
+                      open
+                      onOpenChange={(open) => {
+                        if (!open) N(undefined);
+                      }}
+                    >
+                      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                        <DialogTitle>
+                          {newRow.nome} · {newRow.natura}
+                        </DialogTitle>
+                        <DialogDescription>
+                          {s.solaLettura
+                            ? "Solo anteprima. La creazione è riservata agli amministratori dell’azienda."
+                            : "“Crea e usa” aggiunge il conto al piano aziendale e lo seleziona per questa voce. La prima nota resta in simulazione."}
+                          {newRow.key === "compensi" &&
+                            " Per il compenso amministratore verifica che la voce CEE sia B.7."}
+                        </DialogDescription>
+                        <Suspense fallback="Caricamento…">
+                          <Nuovo
+                            companyId={company}
+                            tutti={accounts}
+                            naturaPaghe={newRow.natura}
+                            solaLettura={s.solaLettura}
+                            modello={modelloPaghe(newRow.key, newRow.natura)}
+                            nome={
+                              newRow.ricerca ||
+                              (newRow.key === "compensi"
+                                ? newRow.nome
+                                : (modelloPaghe(newRow.key, newRow.natura)
+                                    ?.nome ?? newRow.nome))
+                            }
+                            onAnnulla={() => N(undefined)}
+                            onCreato={(cid) => {
+                              S((previous) => ({
+                                ...previous,
+                                [newRow.key]: cid,
+                              }));
+                              N(undefined);
+                              void conti.refetch();
+                            }}
+                          />
+                        </Suspense>
+                      </DialogContent>
+                    </Dialog>
                   )}
                 </>
               )}

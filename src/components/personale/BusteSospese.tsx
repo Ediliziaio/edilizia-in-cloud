@@ -1,3 +1,10 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { useState, lazy, Suspense } from "react";
 import { profiloBusta } from "@/lib/paghe/profiloBusta";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -95,10 +102,13 @@ export function BusteSospese({
   return (
     <section
       aria-label="Buste senza cedolino collegato"
-      className="rounded-lg border bg-white text-sm divide-y"
+      className="rounded-lg border bg-white text-sm divide-y max-h-40 overflow-y-auto"
     >
       {docs.map((d) => (
-        <div key={d.id} className="flex flex-wrap gap-3 items-center py-2 px-3">
+        <div
+          key={d.id}
+          className="flex whitespace-nowrap overflow-x-auto gap-3 items-center py-1.5 px-3 [&>*]:shrink-0"
+        >
           <span
             className="h-2 w-2 rounded-full bg-blue-500"
             aria-hidden="true"
@@ -136,23 +146,26 @@ export function BusteSospese({
   );
 }
 function Associa({ company, d }: { company: string; d: Doc }) {
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <div className="basis-full flex flex-wrap items-center gap-2 border-t pt-2">
-      <p className="basis-full text-xs text-muted-foreground">
-        Verifica il PDF. L’associazione resta in archivio e non pubblica la
-        busta né crea scritture o scadenze.
-      </p>
-      <Scelta company={company} d={d} />
-    </div>
-  ) : (
-    <button
-      type="button"
-      className="text-primary underline"
-      onClick={() => setOpen(true)}
-    >
-      Associa profilo
-    </button>
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" className="text-primary underline">
+          Associa profilo
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogTitle>
+          Associa profilo · {d.mese}/{d.anno} {d.nome_letto}
+        </DialogTitle>
+        <DialogDescription>
+          Verifica il PDF. L’associazione resta in archivio e non pubblica la
+          busta né crea scritture o scadenze.
+        </DialogDescription>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Scelta company={company} d={d} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 function Scelta({ company, d }: { company: string; d: Doc }) {

@@ -1,3 +1,5 @@
+import { contoPaghe, propostePaghe } from "@/lib/contabilita/standardPaghe";
+import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
 // @vitest-environment node
 import { mastrino } from "@/lib/contabilita/mastrini";
 import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
@@ -119,6 +121,11 @@ async function prova(
     );
     await db.exec(defaultConsulente);
     await db.exec(defaultConsulente);
+    const batchSql = txt(
+      "supabase/migrations/20291225191000_paghe_conti_in_blocco.sql",
+    );
+    await db.exec(batchSql);
+    await db.exec(batchSql);
     const rpc = async (azione = "leggi", input: object = {}, company = c) =>
       (
         await db.query<{
@@ -145,11 +152,17 @@ async function prova(
     });
     expect(await genera()).toEqual({ n: 0 });
     if (nota === sample) {
-      await rpc("fonte", { versione: (await rpc()).versione, fonte: "cedolini" });
+      await rpc("fonte", {
+        versione: (await rpc()).versione,
+        fonte: "cedolini",
+      });
       expect(await genera()).toEqual({ n: 1 });
       for (const fonte of ["archivio", "consulente"]) {
         await rpc("fonte", { versione: (await rpc()).versione, fonte });
-        expect(await rpc()).toMatchObject({ fonte, scadenzeAutomatiche: false });
+        expect(await rpc()).toMatchObject({
+          fonte,
+          scadenzeAutomatiche: false,
+        });
         expect(await genera()).toEqual({ n: 0 });
       }
     }
@@ -219,13 +232,14 @@ async function prova(
     }
     expect(voci.map((r) => Number(r.cent))).toEqual(attesi);
     const mappa: Record<string, string> = {};
-    for (const v of voci)
-      mappa[v.key] = (
-        await db.query<{ id: string }>(
-          "insert into contabilita_conti(natura) values($1) returning id",
-          [v.natura],
-        )
-      ).rows[0].id;
+    if (nota === sample)
+      for (const v of voci)
+        mappa[v.key] = (
+          await db.query<{ id: string }>(
+            "insert into contabilita_conti(natura) values($1) returning id",
+            [v.natura],
+          )
+        ).rows[0].id;
     await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow("F24");
     let saldo = 0;
     for (const [k, n] of Object.entries(nota.attesi)) {
@@ -237,8 +251,40 @@ async function prova(
     }
     await db.query("update f24_versamenti set saldo=$1", [saldo / 100]);
     if (nota !== sample) {
-      await db.exec(`insert into scadenze values(auth.uid(),auth.uid(),'pagata',5713.23,5713.23,auth.uid());
-    insert into contabilita_conti(codice) values('13.12');update f24_versamenti set scadenza_id=auth.uid();
+      await db.exec(
+        `alter table contabilita_conti add descrizione text,add mastro_id uuid,add sezione_cee text,add unique(company_id,codice);`,
+      );
+      const baseSql = txt(
+        "supabase/migrations/20290312220000_contabilita_lotto_b_fisco.sql",
+      );
+      await db.exec(
+        baseSql.slice(
+          baseSql.indexOf(
+            "CREATE OR REPLACE FUNCTION public.contabilita_piano_standard(",
+          ),
+          baseSql.indexOf(
+            "CREATE OR REPLACE FUNCTION public.contabilita_assegna_ruolo(",
+            baseSql.indexOf(
+              "CREATE OR REPLACE FUNCTION public.contabilita_piano_standard(",
+            ),
+          ),
+        ),
+      );
+      const creaSql = txt(
+        "supabase/migrations/20290210100000_contabilita_partita_doppia.sql",
+      );
+      await db.exec(
+        creaSql.slice(
+          creaSql.indexOf(
+            "CREATE OR REPLACE FUNCTION public.contabilita_crea_conto(",
+          ),
+          creaSql.indexOf(
+            "CREATE OR REPLACE FUNCTION public.contabilita_inserisci_scrittura(",
+          ),
+        ),
+      );
+      await db.exec(`select contabilita_piano_standard(auth.uid());insert into scadenze values(auth.uid(),auth.uid(),'pagata',5713.23,5713.23,auth.uid());
+    update f24_versamenti set scadenza_id=auth.uid();
     insert into contabilita_scritture(company_id,origine,origine_id) values(auth.uid(),'prima_nota',auth.uid());
     insert into contabilita_righe(company_id,scrittura_id,conto_id,dare,avere) select auth.uid(),s.id,c.id,0,459.32 from contabilita_scritture s cross join contabilita_conti c where c.codice='13.12' and s.origine='prima_nota'`);
       const prima = await registri();
@@ -247,14 +293,13 @@ async function prova(
       await rpc("anteprima", input);
       expect(await registri()).toEqual(prima);
       expect(await scadenze()).toEqual(primaScad);
-      // Proiezione separata dalla conferma: i cinque conti mancanti sono solo segnaposto.
       const codici = [
         "30.10",
         "30.11",
-        "TEST-compenso",
+        "30.15",
         "30.11",
         "30.10",
-        "TEST-contributi",
+        "30.14",
         "30.11",
         "30.11",
         "05.12",
@@ -262,21 +307,55 @@ async function prova(
         "13.12",
         "13.20",
         "13.20",
-        "TEST-cassa",
+        "13.21",
         "13.30",
-        "TEST-attivi",
-        "TEST-passivi",
+        "20.06",
+        "30.41",
       ];
-      expect(report.voci.map((v) => v.codice)).toEqual(
-        codici.map((x) => (x.startsWith("TEST") ? null : x)),
+      const elenco = async () =>
+        (
+          await db.query<ContoContabile>(
+            "select * from contabilita_conti where company_id=auth.uid() order by codice",
+          )
+        ).rows;
+      const primaConti = await elenco();
+      const iniziale = Object.fromEntries(
+        report.voci.map((v) => [v.key, contoPaghe(v, primaConti)]),
       );
-      const conti = [...new Set(codici)].map((codice) => ({
-        id: mappa[report.voci[codici.indexOf(codice)].key],
-        codice,
-        natura: report.voci[codici.indexOf(codice)].natura,
-        attivo: true,
-        movimentabile: true,
-      }));
+      expect(Object.values(iniziale).filter(Boolean)).toHaveLength(12);
+      const mancanti = propostePaghe(report.voci, primaConti, iniziale).map(
+        (g) => g.modello.codice,
+      );
+      expect(mancanti).toEqual(["30.15", "30.14", "13.21", "20.06", "30.41"]);
+      const crea = async (cod: string[], company = c) =>
+        (
+          await db.query<{ esito: Record<string, string> }>(
+            "select paghe_crea_conti_standard($1,$2) esito",
+            [company, cod],
+          )
+        ).rows[0].esito;
+      await expect(
+        crea(mancanti, "00000000-0000-0000-0000-000000000002"),
+      ).rejects.toThrow("Accesso negato");
+      await db.exec("set test.support='on'");
+      await expect(crea(mancanti)).rejects.toThrow("Accesso negato");
+      await db.exec("set test.support='off'");
+      await expect(crea(["30.15", "99.99"])).rejects.toThrow("fuori modello");
+      expect(await elenco()).toEqual(primaConti);
+      const creati = await crea(mancanti);
+      expect(await crea(mancanti)).toEqual(creati);
+      const dopo = await elenco();
+      expect(dopo).toHaveLength(primaConti.length + 5);
+      const conti = dopo.filter((c) => codici.includes(c.codice));
+      expect(conti).toHaveLength(11);
+      for (const [i, v] of report.voci.entries()) {
+        mappa[v.key] = contoPaghe(v, dopo);
+        expect(conti.find((c) => c.id === mappa[v.key])?.codice).toBe(
+          codici[i],
+        );
+      }
+      expect(await registri()).toEqual(prima);
+      expect(await scadenze()).toEqual(primaScad);
       const dati = await modelloConti(
         "test",
         report.voci,
@@ -288,6 +367,7 @@ async function prova(
         report.voci,
         conti,
       );
+      expect(piano).toEqual(mappa);
       // Scrittura di prova nel solo database effimero. Nessuna conferma sul mese reale.
       await db.exec("begin");
       const simulata = await db.query<{ id: string }>(
@@ -306,6 +386,12 @@ async function prova(
       ).rows;
       await db.exec("rollback");
       expect(linee).toHaveLength(17);
+      expect(
+        linee.map((r) => conti.find((c) => c.id === r.conto_id)?.codice),
+      ).toEqual(codici);
+      expect(linee.map((r) => r.descrizione)).toEqual(
+        report.voci.map((v) => v.nome),
+      );
       expect(linee.map((r) => Math.round((r.dare - r.avere) * 100))).toEqual(
         attesi,
       );
@@ -340,15 +426,40 @@ async function prova(
           ),
         );
       }
+      if (process.env.STPRIM_REPORT) {
+        const { writeFileSync } = await import("node:fs");
+        writeFileSync(
+          process.env.STPRIM_REPORT,
+          JSON.stringify(
+            linee.map((r, i) => {
+              const conto = conti.find((c) => c.id === r.conto_id)!;
+              return {
+                riga: i + 1,
+                voce: r.descrizione,
+                conto: conto.codice,
+                descrizione: conto.descrizione,
+                nuovo: mancanti.some((codice) => codice === conto.codice),
+                dare: r.dare,
+                avere: r.avere,
+              };
+            }),
+          ),
+          { mode: 0o600, flag: "wx" },
+        );
+      }
       expect(report).toMatchObject({
         scarto: 120000,
         residuoCxx: 219,
         creditiErario: 45932,
         coerente: true,
       });
-      await expect(rpc("conferma", { ...input, mappa })).rejects.toThrow(
-        "Netti",
-      );
+      await expect(
+        rpc("conferma", {
+          ...input,
+          decisioni: { ...input.decisioni, compenso: "amministratore" },
+          mappa,
+        }),
+      ).rejects.toThrow("Netti");
       expect(await registri()).toEqual(prima);
       expect(await scadenze()).toEqual(primaScad);
       expect((await rpc()).versione.id).toBe(versione.id);
@@ -363,6 +474,13 @@ async function prova(
       "cambiato",
     );
     expect(await rpc("originale", { hash: input.hash })).toBeTruthy();
+    expect(
+      (
+        await db.query<{ m: Record<string, string> }>(
+          `select paghe_mese(auth.uid(),2026,10)->'mappa' m`,
+        )
+      ).rows[0].m,
+    ).toEqual(mappa);
     const next = { ...input, mappa, versione: (await rpc()).versione };
     await db.exec(
       "alter table contabilita_scritture add constraint prova_errore check (numero=1 or origine='storno')",
