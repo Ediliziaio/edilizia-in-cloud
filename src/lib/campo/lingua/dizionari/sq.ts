@@ -76221,5 +76221,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "Kompania aktive ka ndryshuar. Zgjidhe sërish në shiritin sipër dhe kontrollo.",
   "Ricontrolla azienda": "Rikontrollo kompaninë",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "Historiku {n} · Vlerësime të përjashtuara {s} ({valore} pas kostove të përgjithshme)",
+  "Pronto da inviare": "Gati për dërgim",
+  "In trattativa": "Në negociata",
+  "Stato commerciale": "Statusi tregtar",
+  "Stato commerciale aggiornato": "Statusi tregtar u përditësua",
+  "Stato non disponibile. Riprova": "Statusi nuk është i disponueshëm. Provo sërish",
+  "Inviato al cliente (automatico)": "Dërguar klientit (automatikisht)",
+  "Bozza (automatico)": "Draft (automatikisht)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Statusi nuk u ruajt. Kontrollo që oferta të jetë ruajtur dhe provo sërish.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Regjistro edhe dorëzimet personalisht ose me WhatsApp. Ndryshimi i statusit nuk i dërgon asgjë klientit.",
 };
 export default dizionario;

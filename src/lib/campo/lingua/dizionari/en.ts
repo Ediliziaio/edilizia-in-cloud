@@ -75944,5 +75944,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "Active company changed. Select it again in the top bar and recheck.",
   "Ricontrolla azienda": "Recheck company",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "History {n} · Estimates excluded {s} ({valore} after overhead)",
+  "Pronto da inviare": "Ready to send",
+  "In trattativa": "In negotiation",
+  "Stato commerciale": "Sales status",
+  "Stato commerciale aggiornato": "Sales status updated",
+  "Stato non disponibile. Riprova": "Status unavailable. Retry",
+  "Inviato al cliente (automatico)": "Sent to customer (automatic)",
+  "Bozza (automatico)": "Draft (automatic)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Status not saved. Make sure the quote is saved and try again.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Record hand deliveries or WhatsApp messages here too. Changing the status sends nothing to the customer.",
 };
 export default dizionario;

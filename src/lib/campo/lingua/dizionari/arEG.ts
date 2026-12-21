@@ -75944,5 +75944,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "تغيرت الشركة النشطة. أعد تحديدها في الشريط العلوي وتحقق مجددًا.",
   "Ricontrolla azienda": "أعد التحقق من الشركة",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "السجل {n} · التقديرات المستبعدة {s} ({valore} بعد المصروفات العامة)",
+  "Pronto da inviare": "جاهز للإرسال",
+  "In trattativa": "قيد التفاوض",
+  "Stato commerciale": "حالة المبيعات",
+  "Stato commerciale aggiornato": "تم تحديث حالة المبيعات",
+  "Stato non disponibile. Riprova": "الحالة غير متاحة. أعد المحاولة",
+  "Inviato al cliente (automatico)": "أُرسل إلى العميل (تلقائي)",
+  "Bozza (automatico)": "مسودة (تلقائي)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "لم تُحفظ الحالة. تأكد من حفظ عرض السعر وأعد المحاولة.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "سجّل أيضًا التسليم باليد أو عبر واتساب. تغيير الحالة لا يرسل أي شيء إلى العميل.",
 };
 export default dizionario;

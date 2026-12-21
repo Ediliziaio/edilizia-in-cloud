@@ -75944,5 +75944,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "Aktives Unternehmen geändert. Oben neu auswählen und erneut prüfen.",
   "Ricontrolla azienda": "Unternehmen erneut prüfen",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "Verlauf {n} · Schätzungen ausgeschlossen {s} ({valore} nach Gemeinkosten)",
+  "Pronto da inviare": "Versandbereit",
+  "In trattativa": "In Verhandlung",
+  "Stato commerciale": "Vertriebsstatus",
+  "Stato commerciale aggiornato": "Vertriebsstatus aktualisiert",
+  "Stato non disponibile. Riprova": "Status nicht verfügbar. Erneut versuchen",
+  "Inviato al cliente (automatico)": "An Kunden gesendet (automatisch)",
+  "Bozza (automatico)": "Entwurf (automatisch)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Status nicht gespeichert. Prüfen Sie, ob das Angebot gespeichert ist, und versuchen Sie es erneut.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Erfassen Sie auch persönliche Übergaben oder den Versand per WhatsApp. Eine Statusänderung sendet nichts an den Kunden.",
 };
 export default dizionario;

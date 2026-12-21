@@ -1224,7 +1224,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   return (
     <div className="min-w-0 space-y-3">
       {erroreFasi && <div role="alert" className="rounded-md border p-3 text-sm">
-        {tr("Stati commerciali non disponibili. Elenco e conteggi mostrano solo lo stato dei documenti.")}{" "}
+        {tr("Stato non disponibile.")}{" "}
         <button type="button" className="underline" onClick={() => void rileggiFasi()}>{tr("Riprova")}</button>
       </div>}
       {erroreElenco&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}

@@ -76241,5 +76241,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "Compania activă s-a schimbat. Selecteaz-o din nou în bara de sus și verifică.",
   "Ricontrolla azienda": "Reverifică firma",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "Istoric {n} · Estimări excluse {s} ({valore} după cheltuieli generale)",
+  "Pronto da inviare": "Gata de trimis",
+  "In trattativa": "În negociere",
+  "Stato commerciale": "Stare comercială",
+  "Stato commerciale aggiornato": "Stare comercială actualizată",
+  "Stato non disponibile. Riprova": "Stare indisponibilă. Reîncearcă",
+  "Inviato al cliente (automatico)": "Trimis clientului (automat)",
+  "Bozza (automatico)": "Ciornă (automat)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Starea nu a fost salvată. Verifică dacă oferta este salvată și încearcă din nou.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Înregistrează și predările personale sau prin WhatsApp. Schimbarea stării nu trimite nimic clientului.",
 };
 export default dizionario;

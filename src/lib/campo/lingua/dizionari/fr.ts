@@ -75944,5 +75944,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "L’entreprise active a changé. Sélectionnez-la à nouveau dans la barre du haut et revérifiez.",
   "Ricontrolla azienda": "Revérifier l’entreprise",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "Historique {n} · Estimations exclues {s} ({valore} après frais généraux)",
+  "Pronto da inviare": "Prêt à envoyer",
+  "In trattativa": "En négociation",
+  "Stato commerciale": "Statut commercial",
+  "Stato commerciale aggiornato": "Statut commercial mis à jour",
+  "Stato non disponibile. Riprova": "Statut indisponible. Réessayer",
+  "Inviato al cliente (automatico)": "Envoyé au client (automatique)",
+  "Bozza (automatico)": "Brouillon (automatique)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Statut non enregistré. Vérifiez que le devis est enregistré et réessayez.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Enregistrez aussi les remises en main propre ou via WhatsApp. Le changement de statut ne déclenche aucun envoi au client.",
 };
 export default dizionario;

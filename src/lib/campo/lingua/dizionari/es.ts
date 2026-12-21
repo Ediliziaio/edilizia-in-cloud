@@ -75944,5 +75944,14 @@ const dizionario: Dizionario = {
   "L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.": "Ha cambiado la empresa activa. Vuelve a seleccionarla en la barra superior y compruébala.",
   "Ricontrolla azienda": "Volver a comprobar empresa",
   "Storico {n} · Stime escluse {s} ({valore} dopo struttura)": "Historial {n} · Estimaciones excluidas {s} ({valore} tras gastos generales)",
+  "Pronto da inviare": "Listo para enviar",
+  "In trattativa": "En negociación",
+  "Stato commerciale": "Estado comercial",
+  "Stato commerciale aggiornato": "Estado comercial actualizado",
+  "Stato non disponibile. Riprova": "Estado no disponible. Reintentar",
+  "Inviato al cliente (automatico)": "Enviado al cliente (automático)",
+  "Bozza (automatico)": "Borrador (automático)",
+  "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Estado no guardado. Comprueba que el presupuesto esté guardado y vuelve a intentarlo.",
+  "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Registra también las entregas en mano o por WhatsApp. Cambiar el estado no envía nada al cliente.",
 };
 export default dizionario;
