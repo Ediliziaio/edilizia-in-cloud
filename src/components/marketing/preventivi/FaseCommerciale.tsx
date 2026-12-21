@@ -10,7 +10,7 @@ import { fasi, situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCom
 type Riga = { company_id: string; documento_id: string; computo_id: string | null; quote_id: string | null; fase: Fase };
 type Db = { public: { Tables: { preventivi_fasi: {
   Row: Riga; Insert: Omit<Riga,"documento_id">; Update: { fase: Fase }; Relationships: [];
-} }; Views: {}; Functions: {} } };
+} }; Views: Record<never, never>; Functions: Record<never, never> } };
 const tabella = () => (supabase as unknown as SupabaseClient<Db>).from("preventivi_fasi");
 
 export function useFasiCommerciali(companyId?: string | null, id?: string) {
