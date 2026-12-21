@@ -471,13 +471,13 @@ function CustomersListInner() {
                 msg = body?.error ?? msg;
               }
             } catch { /* ignore */ }
-            errors.push(`${id}: ${msg}`);
+            errors.push(msg);
             continue;
           }
-          if (data?.error) { errors.push(`${id}: ${data.error}`); continue; }
+          if (data?.error) { errors.push(String(data.error)); continue; }
           success++;
         } catch (e) {
-          errors.push(`${id}: ${e instanceof Error ? e.message : "Errore"}`);
+          errors.push(e instanceof Error ? e.message : "Errore");
         }
       }
       return { success, errors };
@@ -486,10 +486,14 @@ function CustomersListInner() {
       queryClient.invalidateQueries({ queryKey: queryKeys.customersList.all });
       setBulkDeleteOpen(false);
       setSelectedIds(new Set());
+      // Il motivo vero arriva dal server (già in italiano): prima qui c'era una
+      // frase fissa sugli «ordini associati» che copriva qualunque errore, e il
+      // 21/12/2026 ha nascosto per tre settimane un guasto della cancellazione.
+      const motivi = [...new Set(errors)];
       toast({
         title: t("Eliminati {n} clienti", { n: success }),
         description: errors.length > 0
-          ? t("{n} errori. Alcuni clienti potrebbero avere ordini associati.", { n: errors.length })
+          ? motivi.join(" · ")
           : t("Tutti i clienti selezionati sono stati eliminati."),
         variant: errors.length > 0 ? "destructive" : "default",
       });
