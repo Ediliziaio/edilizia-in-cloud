@@ -69,3 +69,23 @@ describe("Operazioni prima del pagamento", () => {
   });
 });
 
+
+it("aggiorna la coda dai residui della fonte simulata, anche dopo riapertura",async()=>{
+  for(const count of [5,3,0,1]){
+    rpc.mockResolvedValue(count ? [{
+      id:"e",tipo:"ddt",origine_id:"f",titolo:"Verifica bolla",
+      responsabile:"operatore",scadenza:"2026-11-26",puo_prendere:false,
+      dati:{ddt:Array.from({length:count},(_,i)=>({numero:"00"+(i+1),candidati:0}))},
+    }]:[]);
+    const view=monta(<EccezioniOperative companyId="azienda"/>);
+    if(count){
+      expect(await screen.findByText(count+" DDT da reperire")).toBeVisible();
+      fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}));
+      expect(screen.queryByText("Verifica bolla")).toBeNull();
+      fireEvent.click(screen.getByRole("button",{name:"In carico a me"}));
+      expect(screen.getByText("Verifica bolla")).toBeVisible();
+    }else expect(await screen.findByText("Nessuna attività aperta.")).toBeVisible();
+    view.unmount();
+  }
+  expect(rpc.mock.calls.every(([name])=>name==="operazioni_eccezioni_elenco")).toBe(true);
+});

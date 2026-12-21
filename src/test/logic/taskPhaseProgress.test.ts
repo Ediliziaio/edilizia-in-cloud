@@ -8,3 +8,13 @@ it("separa fasi, arretrato bloccato, prossima azione e date assenti",()=>{
   expect(phases.get("B")?.next).toBeUndefined();
   expect(blockers).toEqual([{row:rows[0],count:1}]);
 });
+
+it("riconcilia 100.000 attività sintetiche con blocchi oltre la prima pagina",()=>{
+  const rows=Array.from({length:100000},(_,i)=>({
+    id:String(i),status:i<50000?"done":i<99990?"open":"wait",
+    due_date:"2026-01-02",bloccata_da_task_id:i<99990?null:"50000",
+  }));
+  const {phases,blockers}=phaseProgress(rows,"2026-01-03",()=>"A",s=>s==="done",s=>s==="wait");
+  expect(phases.get("A")).toMatchObject({total:100000,closed:50000,late:50000,blockedLate:10});
+  expect(blockers).toEqual([{row:rows[50000],count:10}]);
+});
