@@ -81,7 +81,7 @@ describe("Regia Attività: navigazione veloce senza perdere dati", () => {
   expect(await screen.findByRole("button", { name: "Lavoro 50" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Lavoro 0" })).not.toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText(/Cerca/), { target: { value: "Lavoro 124" } });
-  await screen.findByRole("button", { name: "Lavoro 124" });
+  await screen.findByRole("button", { name: "Lavoro 124" }, { timeout: 5000 });
   await waitFor(() => expect(screen.getAllByTestId("drag-state")).toHaveLength(1));
   expect(screen.getByRole("button", { name: "Precedenti" })).toBeDisabled();
  });

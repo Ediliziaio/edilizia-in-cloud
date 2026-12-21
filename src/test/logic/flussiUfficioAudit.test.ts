@@ -79,12 +79,14 @@ it("il solo avanzamento del rapportino attiva bozza e avviso di uscita", () => {
 it("la selezione di massa usa gli ID del filtro corrente anche a parità di conteggio", () => {
   const file = "src/pages/azienda/UnifiedTasks.tsx";
   const codice=estrai(file,"  const selezioneVisibile","  const toggleSort") + "\nselectPage(); [...selezioneVisibile]";
-  const tasks=[{id:"c"},{id:"d"}];
+  const editableRows=[{id:"c"},{id:"d"}];
   const selectedIds=new Set(["a","b"]);
   let next=new Set<string>();
-  const run=(ids:Set<string>)=>esegui(codice,{tasks,pageTasks:tasks,selectedIds:ids,setSelectedIds:(fn:(ids:Set<string>)=>Set<string>)=>{next=fn(ids)}});
+  const run=(ids:Set<string>)=>esegui(codice,{editableRows,selectedIds:ids,setSelectedIds:(fn:(ids:Set<string>)=>Set<string>)=>{next=fn(ids)}});
   expect(run(selectedIds)).toEqual([]);
+  expect([...next]).toEqual(["a","b","c","d"]);
   expect(run(next)).toEqual(["c","d"]);
+  expect([...next]).toEqual(["a","b"]);
   expect(run(next)).toEqual([]);
   expect(readFileSync(file, "utf8")).toContain("selectedIds={selezioneVisibile}");
 });
