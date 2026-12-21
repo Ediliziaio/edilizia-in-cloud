@@ -1,16 +1,17 @@
 begin;
 -- Only signal a refresh. Clients still read task data with their normal permissions.
-create table public.task_refresh_signal(company_id uuid primary key,changed_at timestamptz not null);
+create table if not exists public.task_refresh_signal(company_id uuid primary key,changed_at timestamptz not null);
 alter table public.task_refresh_signal enable row level security;
 revoke all on public.task_refresh_signal from public,anon,authenticated;
 grant select on public.task_refresh_signal to authenticated;
+drop policy if exists task_signal_company on public.task_refresh_signal;
 create policy task_signal_company on public.task_refresh_signal for select to authenticated
  using (company_id=(select public.get_effective_company_id()) and (select public.utente_bloccato()) is false
  and (select public.utente_e_cliente_esterno()) is false and (public.e_amministratore_di(company_id) or exists (
  select from public.profiles p join public.user_roles u on u.user_id=p.id
  where p.company_id=task_refresh_signal.company_id and p.id=(select auth.uid()) and p.deleted_at is null
  and not coalesce(p.is_blocked,false) and u.role::text='company_staff')));
-create function public.task_refresh_notify() returns trigger language plpgsql security definer set search_path='' as $$
+create or replace function public.task_refresh_notify() returns trigger language plpgsql security definer set search_path='' as $$
 declare cid uuid;
 begin
  cid:=case when tg_op='DELETE' then old.company_id else new.company_id end;
@@ -22,18 +23,19 @@ begin
  return null;
 end $$;
 revoke all on function public.task_refresh_notify() from public,anon,authenticated;
+drop trigger if exists task_refresh_notify on public.tasks;
 create trigger task_refresh_notify after insert or update or delete on public.tasks for each row execute function public.task_refresh_notify();
 do $$begin
- if exists(select from pg_publication where pubname='supabase_realtime' and not puballtables) then
+ if exists(select from pg_publication where pubname='supabase_realtime' and not puballtables) and not exists(select from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='task_refresh_signal') then
  alter publication supabase_realtime add table public.task_refresh_signal;
  end if;
 end$$;
 
-create table public.order_task_rules (
+create table if not exists public.order_task_rules (
  company_id uuid not null, event text not null check(event in ('late2','late5','deposit','material','closed')),
  owner_id uuid not null, enabled_at timestamptz not null default now(), primary key(company_id,event)
 );
-create table public.order_task_runs (
+create table if not exists public.order_task_runs (
  company_id uuid not null,event text not null,origin uuid not null,occurrence text not null,
  created_at timestamptz not null default now(),primary key(company_id,event,origin,occurrence)
 );
@@ -41,7 +43,7 @@ alter table public.order_task_rules enable row level security;
 alter table public.order_task_runs enable row level security;
 revoke all on public.order_task_rules,public.order_task_runs from public,anon,authenticated;
 
-create function public.order_task_config(p_company uuid,p_event text default null,p_enabled boolean default null)
+create or replace function public.order_task_config(p_company uuid,p_event text default null,p_enabled boolean default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 begin
  if auth.uid() is null or p_company is null or p_company is distinct from public.get_effective_company_id()
@@ -61,7 +63,7 @@ revoke all on function public.order_task_config(uuid,text,boolean) from public,a
 grant execute on function public.order_task_config(uuid,text,boolean) to authenticated;
 
 -- One follow-up per order and event, even when several deliveries arrive together.
-create function public.order_task_event() returns trigger language plpgsql security definer set search_path='' as $$
+create or replace function public.order_task_event() returns trigger language plpgsql security definer set search_path='' as $$
 declare oid uuid;cid uuid;ev text;owner uuid;subject text;memo text;
 begin
  if tg_table_name='order_items' then
@@ -101,10 +103,12 @@ exception when others then
  return new;
 end $$;
 revoke all on function public.order_task_event() from public,anon,authenticated;
+drop trigger if exists order_task_payment_close on public.orders;
 create trigger order_task_payment_close after insert or update of deposit_paid,current_status_id on public.orders for each row execute function public.order_task_event();
+drop trigger if exists order_task_material on public.order_items;
 create trigger order_task_material after insert or update of status,order_id on public.order_items for each row execute function public.order_task_event();
 
-create function public.order_task_reminders() returns void language plpgsql security definer set search_path='' as $$
+create or replace function public.order_task_reminders() returns void language plpgsql security definer set search_path='' as $$
 declare job record;today date:=(now() at time zone 'Europe/Rome')::date;
 begin
  for job in

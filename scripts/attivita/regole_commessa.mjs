@@ -21,6 +21,9 @@ insert into orders values(md5('order')::uuid,get_effective_company_id(),null,fal
 await db.exec(
   read("supabase/migrations/20291225170000_commessa_task_rules.sql"),
 );
+await db.exec(
+  read("supabase/migrations/20291225170000_commessa_task_rules.sql"),
+);
 const count = async (table) =>
   (await db.query("select count(*)::int as n from " + table)).rows[0].n;
 await db.exec("set role authenticated;set app.who='staff'");
