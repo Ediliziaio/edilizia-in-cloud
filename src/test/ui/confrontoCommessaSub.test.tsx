@@ -185,3 +185,15 @@ it("008 distingue la perdita già a budget dallo scostamento, anche nella vista 
   expect(vista.container.textContent).not.toContain("Perdita diretta prevista");
   expect(vista.container.textContent).not.toContain("Perdita a budget");
 });
+
+it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare", () => {
+  render(<PrevisioneFineLavori orderId="008" mostraMargini lavoriTerminati maturatoStimato={false}
+    impegniOda={0} subappaltiDaMaturare={0} ricavi={{budget:100,maturati:100,finali:100}}
+    struttura={{budget:0,maturata:0,futura:0}}
+    righe={[{key:"materiali",label:"Materiali",preventivo:80,consuntivo:60,gruppo:"diretti"}]} />);
+  fireEvent.click(screen.getByRole("button", {name:"Materiali"}));
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:/Aggiungi spesa a finire/}));
+  expect(screen.getByRole("spinbutton")).toHaveAttribute("placeholder","0");
+  expect(stato.mutate).not.toHaveBeenCalled();
+});

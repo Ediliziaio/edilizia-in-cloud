@@ -85,16 +85,18 @@ export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fo
     lotti.set(id, r);
     mov.set(m.order_item_id, lotti);
   }
+  if (fonti.materials.length === 0) return null;
   return (
-    <>
-      <p className="text-xs text-muted-foreground">
-        Articoli collegati · scarichi e posa da rapportini approvati sono due letture dello stesso flusso.
+    <details className="mt-1 text-xs">
+      <summary className="cursor-pointer py-1 font-medium text-primary">Quantità, lotti e resi</summary>
+      <p className="pb-1 text-muted-foreground">
+        Scarichi e posa nei rapportini approvati si riferiscono agli stessi materiali.
       </p>
       <Griglia
         titoli={["Articolo", "U.M.", "Previsti", "Scarichi", "Posati", "Resi"]}
         righe={fonti.materials.flatMap((r) => {
           const c = consumi.get(r.id);
-          const lotti = Array.from(mov.get(r.id)?.values() ?? []);
+          const lotti = Array.from(mov.get(r.id)?.values() ?? []).sort((a, b) => a.nome.localeCompare(b.nome, "it", { numeric: true }));
           const misto = new Set(lotti.map(l => l.articolo)).size > 1;
           const quantita = (campo: "scarichi" | "resi") => !lotti.length || misto ? "—"
             : numero(lotti.reduce((s, l) => s + l[campo], 0));
@@ -109,7 +111,7 @@ export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fo
           }))] : [totale];
         })}
       />
-    </>
+    </details>
   );
 }
 

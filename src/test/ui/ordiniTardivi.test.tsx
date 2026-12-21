@@ -1,9 +1,13 @@
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { BarraControlliCommessa } from "@/components/orders/BarraControlliCommessa";
 import { OrdiniTardivi } from "@/components/orders/OrdiniTardivi";
 import { RiepilogoAcquisti } from "@/components/orders/DettagliOperativi";
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
+vi.mock("@/hooks/useAffidabilitaConto", () => ({
+  useAffidabilitaConto: () => ({ visibile: true, esito: { completo: true, daSistemare: 0, nonControllati: [] as string[] } }),
+}));
 vi.mock("@/hooks/useCostiDirettiFasi", () => ({}));
 vi.mock("@/hooks/useCostiMaterialiFasi", () => ({
   useCostiMaterialiFasi: () => ({ data: {
@@ -18,7 +22,7 @@ it("apre solo gli ordini successivi e rispetta il permesso di navigazione", () =
   const elenco = (link: boolean) => <MemoryRouter><OrdiniTardivi fine="2026-03-03" link={link}
     ordini={[riga, { ...riga, id:"2", oda_number:"ODA-2", issue_date:"2026-03-03" }]} /></MemoryRouter>;
   const { rerender } = render(elenco(false));
-  fireEvent.click(screen.getByText(/Ordini di acquisto dopo/));
+  expect(screen.getByText(/Ordini di acquisto dopo/)).toBeVisible();
   expect(screen.getByText("ODA-1")).toBeVisible();
   expect(screen.queryByText("ODA-2")).toBeNull();
   expect(screen.queryByRole("link")).toBeNull();
@@ -32,4 +36,37 @@ it("espone lordo, rientro documentato e netto, segnala differenze non spiegate",
   expect(screen.queryByText(/Differenza da verificare/)).toBeNull();
   rerender(elenco(34251.48));
   expect(screen.getByText(/Differenza da verificare/)).toBeInTheDocument();
+});
+
+it("lascia solo la barra nel conto e apre la scheda richiesta in un dialog", async () => {
+  const {container} = render(<MemoryRouter>
+    <BarraControlliCommessa orderId="048" totale={7} superati={7} attesa={false} errore={false}
+      avvisi={["Riparto parziale"]} operativi={<span>Attività di prova</span>}
+      numeroOrdini={1} ordini={<OrdiniTardivi link fine="2025-12-03" ordini={[
+        {id:"1",oda_number:"ODA-56",issue_date:"2026-11-19",ordinato:5197,registrato:5459.90,impegno:0}
+      ]}/>} />
+  </MemoryRouter>);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Riparto parziale")).toBeNull();
+  const pulsante = screen.getByRole("button", { name: /1 ordine dopo fine lavori/ });
+  fireEvent.click(pulsante);
+  const dialogo = await screen.findByRole("dialog");
+  expect(dialogo).toHaveTextContent("ODA-56");
+  expect(dialogo).toHaveTextContent("262,90");
+  expect(container.querySelector("table")).toBeNull();
+  fireEvent.keyDown(screen.getByRole("tab", {name: "Verifiche economiche"}), {key: "Enter"});
+  expect(dialogo).toHaveTextContent("Riparto parziale");
+  expect(dialogo).not.toHaveTextContent("ODA-56");
+  fireEvent.keyDown(screen.getByRole("tab", {name:"Controlli operativi"}), {key:"Enter"});
+  expect(dialogo).toHaveTextContent("Attività di prova");
+  fireEvent.keyDown(dialogo, { key:"Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("esclude la scheda ordini quando non è disponibile", () => {
+  render(<BarraControlliCommessa orderId="A" totale={7} superati={6} attesa={false} errore={false}
+    avvisi={[]} operativi={<span>Attività di prova</span>} numeroOrdini={0} ordini={null} />);
+  fireEvent.click(screen.getByRole("button", {name:/Operativi/}));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Attività di prova");
+  expect(screen.queryByText(/Ordini dopo fine lavori/)).toBeNull();
 });

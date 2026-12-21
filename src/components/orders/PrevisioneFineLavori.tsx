@@ -206,7 +206,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal">{label}</th>
       {colonne === 3 ? (
         <td colSpan={2} className={cn(cella, "text-foreground")}>
-          <span className="mr-2 text-muted-foreground">{col === "oggi" ? t("Ad oggi") : t("A finire")}</span>{valore}
+          {valore != null && <span className="mr-2 text-muted-foreground">{col === "oggi" ? t("Ad oggi") : t("A finire")}</span>}{valore}
         </td>
       ) : <>
         <td />
@@ -226,6 +226,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const rigaVoce = ({ v }: { v: RigaPrevisione }) => {
     const aperta = !!aperte[v.key];
     const approssimata = approssimate.includes(v.key) && stime[v.key] == null;
+    const stimaChiusa = props.lavoriTerminati && v.libero === 0 && stime[v.key] == null;
+    const modifica = "stima-" + v.key;
     const provenienza = (props.dettagli?.[v.key] ?? []).map(d =>
       d.id === "acquisti" && v.coperto > 0
         ? { ...d, label: t("Acquisti al netto degli ordini aperti"), value: d.value - v.coperto }
@@ -248,7 +250,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           {v.key === "subappalti" && provenienza.length > 0 && (
             <tr><th colSpan={colonne} className="border-t pl-7 pt-2 text-left text-xs font-medium">{t("Origine del costo ad oggi")}</th></tr>
           )}
-          {v.key !== "subappalti" && !provenienza.length && v.consuntivo === 0 && (
+          {v.key !== "subappalti" && !provenienza.length && !props.approfondimenti?.[v.key] && v.consuntivo === 0 && (
             <tr><td colSpan={colonne} className="bg-muted/30 py-2 pl-7 text-xs text-muted-foreground">{t("Nessun costo ad oggi")}</td></tr>
           )}
           {provenienza.map((d) => {
@@ -259,7 +261,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                     title={t("Apri fatture e costi")}
                     onClick={() => setFinestra({ titolo: `${t(v.label)} · ${d.label}`, filtro, ...(filtro.per === "fase" ? { manodopera: d.value } : filtro.per === "ordini" ? { nelConto: d.value } : {}) })}>{d.label}</button>
                 : d.label,
-              "oggi", formatCurrency(d.value));
+              "oggi", d.id === "acquisti" && props.riepilogoAcquisti && v.coperto === 0 && provenienza.length === 1 && d.value === v.consuntivo
+                ? null : formatCurrency(d.value));
           })}
           {props.approfondimenti?.[v.key] && <tr><td className="bg-muted/20 py-2 pl-7 pr-3" colSpan={colonne}>
             {v.key === "materiali" && props.riepilogoAcquisti}
@@ -267,7 +270,20 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           </td></tr>}
           {v.coperto !== 0 && sotto(`${v.key}-coperto`, t("Coperto da ordini e contratti"), "finire", eur(v.coperto),
             t("Ordini ai fornitori ancora aperti e contratti di subappalto non ancora maturati."))}
-          {sotto(`${v.key}-libero`,
+          {stimaChiusa && !aperte[modifica] ? (
+            <tr className="bg-muted/20">
+              <td colSpan={colonne} className="py-1.5 pl-7 pr-2 text-xs">
+                <button type="button" className="text-primary hover:underline" onClick={() => {
+                  setAperte(s => ({ ...s, [modifica]: true }));
+                  requestAnimationFrame(() => document.getElementById(modifica)?.focus({ preventScroll: true }));
+                }}>
+                  + Aggiungi spesa a finire
+                </button>
+                {v.budget != null && v.budget > (v.finale ?? v.budget) &&
+                  <span className="ml-2 text-muted-foreground">Lavori conclusi · risparmio escluso</span>}
+              </td>
+            </tr>
+          ) : sotto(`${v.key}-libero`,
             <label htmlFor={`stima-${v.key}`} className="cursor-pointer">
               {t("Ancora da spendere")}
               {props.lavoriTerminati && v.budget != null && stime[v.key] == null && (v.budget > (v.finale ?? v.budget)) &&

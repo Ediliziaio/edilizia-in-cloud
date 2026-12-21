@@ -23,7 +23,7 @@ import { leggiSalIncluso, scartoDiretti, useCostiDirettiPerTipo, useCostiDiretti
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
-import { AffidabilitaConto } from "@/components/orders/AffidabilitaConto";
+import { BarraControlliCommessa } from "./BarraControlliCommessa";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
 import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
@@ -41,7 +41,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Circle, ArrowRight, ListChecks, Loader2, Download } from "lucide-react";
+import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Circle, ArrowRight, Loader2, Download } from "lucide-react";
 
 /**
  * OrderEconomicsSummary — conto economico "a colpo d'occhio" in cima alla commessa.
@@ -261,7 +261,6 @@ export function OrderEconomicsSummary({
       structure.data?.monthlyPerActiveOrder ?? null,
       lavoriTerminati),
   }), [conto.struttura, workStartDate, workEndDate, structure.data, lavoriTerminati]);
-  const [controlliAperti, setControlliAperti] = useState(false);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
 
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
@@ -446,12 +445,9 @@ export function OrderEconomicsSummary({
         )}
       </CardHeader>
       <CardContent className="max-sm:p-3 max-sm:pt-0">
-        {/* Controlli della commessa: una riga sola. Se sono tutti a posto basta
-            il segno di spunta; quelli da sistemare si leggono come pillole e il
-            dettaglio si apre a richiesta (prima erano sette riquadri grandi). */}
+        {/* Il dettaglio si apre sopra il conto senza spostarne le righe. */}
         {(() => {
           const totale = controlWorkflow.controls.length;
-          const daFare = controlWorkflow.controls.filter((c) => !c.resolved);
           // I controlli operativi non certificano la quadratura del conto economico.
           const esclusi = structure.data?.storico?.esclusi ?? 0;
           const operai = (previsto.fonti?.allAssignments ?? []).filter(a => a.source === "employee" && (a.hours ?? 0) > 0);
@@ -485,33 +481,17 @@ export function OrderEconomicsSummary({
             permessi.canViewOrderPayables && (cassaIncerta || quadroPagamenti.isError) && "Cassa da riconciliare",
             permessi.canViewMargins && !!workStartDate && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
               : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
-          ].filter(Boolean);
+          ].filter((v): v is string => typeof v === "string" && v.length > 0);
           const tardivi = permessi.canViewCosts ? esito.dopoFine : 0;
-          const avvisi = verificheAperte.length + Number(tardivi > 0);
-          const tuttoOk = daFare.length === 0 && !avvisi && !controlWorkflow.isLoading &&
-            (!permessi.canViewCosts || impegniOda.isSuccess);
           return (
-            <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/30">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                  {tuttoOk ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <ListChecks className="h-3.5 w-3.5 text-orange-500" />}
-                  {t("Controllo commessa")}
-                </span>
-                {!controlWorkflow.isError && !controlWorkflow.isLoading && totale > 0 &&
-                  <span className="text-muted-foreground">Controlli operativi superati · {completedControlChecks} su {totale}</span>}
-                {avvisi > 0 && <strong className="rounded bg-amber-100 px-2 py-0.5 text-amber-900">
-                  {avvisi === 1 ? "1 verifica aperta" : `${avvisi} verifiche aperte`}
-                </strong>}
-                {daFare.slice(0, 3).map((check) => (
-                  <Link key={check.key} to={check.state === "scheduled" ? "/azienda/attivita" : check.fixTo}
-                    className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] hover:bg-white",
-                      check.state === "scheduled" ? "border-blue-200 text-blue-700" : "border-orange-200 text-orange-700")}
-                    title={check.state === "scheduled" ? t("In agenda: apri l'attività") : t("Da sistemare: apri dove si corregge")}>
-                    <Circle className="h-2 w-2 fill-current" />{check.label}
-                  </Link>
-                ))}
-                {daFare.length > 3 && <span className="text-muted-foreground">+{daFare.length - 3}</span>}
-                <span className="ml-auto flex items-center gap-2">
+            <BarraControlliCommessa key={orderId} orderId={orderId}
+              superati={completedControlChecks} totale={totale}
+              attesa={controlWorkflow.isLoading} errore={controlWorkflow.isError}
+              avvisi={verificheAperte} numeroOrdini={tardivi}
+              ordini={tardivi > 0 && workEndDate && impegniOda.data && (
+                <OrdiniTardivi fine={workEndDate} ordini={impegniOda.data.dettaglio} link={!!permessi.canViewOrders} />
+              )}
+              operativi={<>
                   {controlWorkflow.controlsToCreate.length > 0 && !controlWorkflow.isError && (
                     <button type="button" onClick={controlWorkflow.createMissing}
                       disabled={controlWorkflow.isCreating || controlWorkflow.isLoading}
@@ -520,31 +500,15 @@ export function OrderEconomicsSummary({
                       {t("Metti in agenda ({n})", { n: controlWorkflow.controlsToCreate.length })}
                     </button>
                   )}
-                  <button type="button" onClick={() => setControlliAperti((v) => !v)} aria-expanded={controlliAperti}
-                    className="text-muted-foreground hover:text-foreground hover:underline">
-                    {controlliAperti ? t("Chiudi") : t("Dettaglio")}
-                  </button>
-                </span>
-              </div>
-              {verificheAperte.length > 0 && (
-                <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" role="status">
-                  {verificheAperte.join(" · ")}
-                </p>
-              )}
-              {tardivi > 0 && workEndDate && impegniOda.data && (
-                <OrdiniTardivi key={orderId} fine={workEndDate} ordini={impegniOda.data.dettaglio}
-                  link={!!permessi.canViewOrders} />
-              )}
-              {controlliAperti && (
-                <ul className="mt-1.5 grid gap-x-4 gap-y-0.5 border-t pt-1.5 sm:grid-cols-2">
+                <ul className="divide-y rounded-lg border px-3">
                   {controlWorkflow.controls.map((check) => {
                     const state = CONTROL_STATE[check.state];
                     const Icon = check.resolved ? CheckCircle2 : Circle;
                     return (
-                      <li key={check.key} className="flex min-w-0 items-center gap-1.5">
+                      <li key={check.key} className="flex min-w-0 flex-wrap items-center gap-2 py-2">
                         <Icon className={cn("h-3 w-3 shrink-0", state.icon)} />
-                        <span className="truncate text-foreground">{check.label}</span>
-                        <span className={cn("shrink-0 text-[10px]", state.text)}>· {t(state.label)}</span>
+                        <span className="text-foreground">{check.label}</span>
+                        <span className={cn("shrink-0 text-xs", state.text)}>· {t(state.label)}</span>
                         {!check.resolved && (
                           <Link to={check.state === "scheduled" ? "/azienda/attivita" : check.fixTo}
                             className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-orange-700 hover:underline">
@@ -555,11 +519,11 @@ export function OrderEconomicsSummary({
                     );
                   })}
                 </ul>
-              )}
               {controlWorkflow.isError && (
                 <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">{t("Le attività non sono disponibili; i controlli automatici restano attivi.")}</p>
               )}
-            </div>
+              </>}
+            />
           );
         })()}
 
@@ -575,7 +539,6 @@ export function OrderEconomicsSummary({
           {preventivo.isError && puoLeggereBudget && <button type="button" className="text-xs text-primary" onClick={()=>void preventivo.refetch()}>Budget del preventivo non disponibile · Riprova</button>}
           {controlloPersonale && <p role="alert" className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">{controlloPersonale}</p>}
           {maturato.isError && <p role="alert">{t("Ripartizione SAL non disponibile. La differenza resta tra i costi da classificare.")}</p>}
-          <AffidabilitaConto soloAvvisi orderId={orderId} className="mb-3" />
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
