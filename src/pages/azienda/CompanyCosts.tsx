@@ -10,6 +10,7 @@
 // La tab attiva è sincronizzata in URL (?tab=) per link condivisibili.
 // ============================================================================
 
+import { useAziendaDelServer } from "@/hooks/useAziendaDelServer";
 import { useState,lazy,Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { startOfMonth } from "date-fns";
@@ -26,17 +27,19 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {usePermissions} from "@/hooks/usePermissions";
 import {useAuth} from "@/contexts/AuthContext";
 const RipartoStruttura=lazy(()=>import("@/components/costi/RipartoStruttura"));
-const VALID_TABS = ["struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
+const VerificaCosti=lazy(()=>import("@/components/costi/VerificaCosti"));
+const VALID_TABS = ["verifica","struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
 type CostsTab = (typeof VALID_TABS)[number];
 // Su mobile sono disponibili anche le simulazioni della struttura.
 // 15/11/2026: le linguette nascoste sotto i 768 px (max-md), come useIsMobile: con max-sm
 // tra 640 e 767 px si vedevano, ma un clic riportava alla panoramica.
-const TABS_MOBILE: CostsTab[] = ["struttura","panoramica", "spese-fisse", "spese-variabili"];
+const TABS_MOBILE: CostsTab[] = ["verifica","struttura","panoramica", "spese-fisse", "spese-variabili"];
 
 export default function CompanyCosts() {
   const t = useT();
   const p=usePermissions();
   const company=useAuth().effectiveCompany?.id;
+  const {esito,ricontrolla}=useAziendaDelServer(company??null);
   const puoRipartire=company&&p.canViewCosts&&p.canViewMargins&&p.canViewEmployees&&p.canViewControlloGestione;
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -59,6 +62,14 @@ export default function CompanyCosts() {
   // Mese condiviso tra Panoramica e Personale: cambi mese in una tab e lo
   // ritrovi nell'altra.
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
+
+  if(esito.stato!=="allineata") return (
+    <div role="alert" className="space-y-3 rounded-xl border bg-card p-5">
+      <h1 className="text-lg font-semibold">{t("Costi temporaneamente sospesi")}</h1>
+      <p>{t("L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.")}</p>
+      <button type="button" className="rounded-lg border px-3 py-2" onClick={()=>void ricontrolla()}>{t("Ricontrolla azienda")}</button>
+    </div>
+  );
 
   const handleTabChange = (value: string) => {
     setSearchParams(
@@ -92,6 +103,7 @@ export default function CompanyCosts() {
           <TabsTrigger value="panoramica" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
             <PieChart className="h-4 w-4" /> {t("Panoramica")}
           </TabsTrigger>
+          <TabsTrigger value="verifica" className="rounded-lg max-sm:text-xs">{t("Verifica")}</TabsTrigger>
           {puoRipartire&&<TabsTrigger value="struttura" className="rounded-lg max-sm:text-xs">{t("Struttura")}</TabsTrigger>}
           {p.canViewEmployees&&<TabsTrigger value="personale" className="gap-1.5 rounded-lg max-md:hidden">
             <HardHat className="h-4 w-4" /> {t("Personale")}
@@ -110,6 +122,9 @@ export default function CompanyCosts() {
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="verifica" className="mt-4">
+          {company && p.canViewCosts && <Suspense fallback={<p role="status">Carico la verifica…</p>}><VerificaCosti key={company} company={company} month={month} onMonth={setMonth}/></Suspense>}
+        </TabsContent>
         <TabsContent value="panoramica" className="mt-4 max-sm:mt-3">
           <CostsOverviewTab month={month} onMonthChange={setMonth} />
         </TabsContent>

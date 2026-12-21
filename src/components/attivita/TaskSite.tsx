@@ -1,3 +1,4 @@
+import { procedures } from "@/lib/attivita/procedure";
 import { useT as useTaskLanguage } from "@/lib/campo/lingua/LinguaCampo";
 import { TaskPackage } from "./TaskPackage";
 import { TaskCheck } from "./TaskCheck";
@@ -15,6 +16,7 @@ const models = {
     "Fotografare lo stato iniziale",
     "Condividere il rilievo",
   ],
+  ...procedures,
   Posa: [
     "Controllare la consegna",
     "Verificare il supporto",

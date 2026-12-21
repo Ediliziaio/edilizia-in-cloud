@@ -1,3 +1,10 @@
+import {useTaskRefresh} from "@/hooks/useTaskRefresh";
+import "@/components/tasks/task-editor-dialog.css";
+import { useTableLayout } from "@/components/attivita/useTableLayout";
+import { usePendingDelete } from "@/components/attivita/usePendingDelete";
+import { TaskGestures } from "@/components/attivita/TaskGestures";
+import { TaskBranch } from "@/components/attivita/TaskBranch";
+import { useTaskSignals } from "@/hooks/useTaskSignals";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { platformTaskPage, type PlatformIndex } from "@/lib/attivita/platformTaskPage";
 import { Fragment, type ReactNode, useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from "react";
@@ -166,7 +173,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const [viewMode, setViewMode] = useState<ViewMode>(initialVista);
   const vista: ViewMode = isMobile && !VISTE_MOBILE.includes(viewMode) ? "list" : viewMode;
   const [periodo, setPeriodo] = useState(() => periodoAgenda(searchParams.get("dal"), searchParams.get("al")));
-  const conDate = vista === "agenda" && filterStatus !== "undated";
+  const conDate = (vista === "agenda" || (!platformIndex && (vista === "list" || vista === "kanban"))) && filterStatus !== "undated";
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodStart = useRef<HTMLInputElement>(null);
   const dal = conDate ? periodo.dal : "";
   const al = conDate ? periodo.al : "";
   const [searchText, setSearchText] = useState(initialRicerca);
@@ -200,6 +209,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     filterFonte !== FILTRI_DEFAULT.fonte || filterAssignee !== FILTRI_DEFAULT.assegnatario || !!searchText;
   /** Quanti filtri sono cambiati (la ricerca no: si vede gia' nel campo). */
   const nFiltri = [
+    !!dal || !!al,
     filterStatus !== FILTRI_DEFAULT.stato, filterPriority !== FILTRI_DEFAULT.priorita,
     filterCategory !== FILTRI_DEFAULT.categoria, filterFonte !== FILTRI_DEFAULT.fonte,
     filterAssignee !== FILTRI_DEFAULT.assegnatario,
@@ -207,6 +217,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const [crmFilters,setCrmFilters] = useState(false);
   const [filtriAperti, setFiltriAperti] = useState(false);
   const azzeraFiltri = () => {
+    setPeriodOpen(false);
     setPeriodo(periodoAgenda());
     setFilterStatus(FILTRI_DEFAULT.stato); setFilterPriority(FILTRI_DEFAULT.priorita); setFilterCategory(FILTRI_DEFAULT.categoria);
     setFilterFonte(FILTRI_DEFAULT.fonte); setFilterAssignee(FILTRI_DEFAULT.assegnatario); setSearchText("");
@@ -267,7 +278,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const todayKey = format(new Date(), "yyyy-MM-dd");
   const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const crmIndex = companyId===PLATFORM_ADMIN_COMPANY_ID && role==="super_admin" && seesTeamTasks ? platformIndex : undefined;
-  const { data: page, isPending: pagePending, isFetching: pageFetching, isError, refetch } = useQuery({
+  const { data: page, isPending: pagePending, isFetching: pageFetching, isFetchedAfterMount, isError, refetch } = useQuery({
     queryKey: [...queryKeys.tasks.all, "unified-page", pageScope, pageIndex, todayKey, browserTimezone, crmIndex?.version, crmIndex?.statuses],
     queryFn: () => { const filters = {
       status: filterStatus, priority: filterPriority, category: filterCategory,
@@ -284,7 +295,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
-  const isLoading = pagePending || pageFetching;
+  const isLoading = pagePending || (pageFetching && !isFetchedAfterMount);
   const pageAuthorized = !permissionsLoading && !isLoading && !isError;
   const tasks = pageAuthorized ? page?.tasks ?? [] : [];
   const totalTasks = pageAuthorized ? page?.total ?? 0 : 0;
@@ -359,6 +370,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const filteredTasks = tasks;
   const sortedTasks = tasks;
   const pageTasks = tasks;
+  const branchScope = JSON.stringify([user?.id, role, seesTeamTasks, solaLettura]);
+  const branches = useTaskSignals(companyId, user?.id, branchScope, pageTasks.map(t => t.id),
+    embedded && !crmIndex && !isMobile && vista === "list" && activeTab === "all" && pageAuthorized);
   const selectionScope = JSON.stringify([pageScope, searchText, vista, activeTab, permissionsLoading]);
   const [lastScope, setLastScope] = useState(selectionScope);
   if (selectionScope !== lastScope) {
@@ -393,7 +407,11 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "stato", etichetta: tr("Stato") },
   ]);
+  useTaskRefresh(companyId,user?.id);
+  const layout=useTableLayout(companyId+"-"+user?.id);
+  const pendingDelete=usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
   const chiaviAttivita = colonneAttivita.colonne.map((c) => c.chiave);
+  if(layout.pinned && chiaviAttivita.includes("titolo")) chiaviAttivita.unshift(...chiaviAttivita.splice(chiaviAttivita.indexOf("titolo"),1));
   const intestazione = (col: ColonnaOrdinabile, label: string) => {
     const attiva = sort?.col === col;
     const Icona = !attiva ? ArrowUpDown : sort!.dir === "asc" ? ArrowUp : ArrowDown;
@@ -558,15 +576,31 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     const write = supabase.from("tasks").update(updates).eq("company_id", companyId!).eq("id", task.id);
     if (!isAdmin) write.eq("assigned_to", user.id);
     if (task.updated_at) write.eq("updated_at", task.updated_at);
-    const { error } = await write.select("id").single();
-    if (error) { toast.error(tr("Modifica non salvata"), { description: error.message }); return; }
+    if ("assigned_to" in updates) {
+      write.is("ufficio_id", null);
+      if (task.assigned_to) write.eq("assigned_to", task.assigned_to);
+      else write.is("assigned_to", null);
+    }
+    const { data: saved, error } = await write.select("id,updated_at").single();
+    if (error) { invalidaTask(); toast.error(tr("Modifica non salvata"), { description: error.message }); return; }
     await logTaskActivity({
       companyId, userId: user?.id, taskId: task.id, taskTitle: task.title,
       eventType: "task_updated", description: `ha modificato ${campo}`,
       changes: updates, beforeSnapshot: task, afterSnapshot: { ...task, ...updates },
     });
     invalidaTask();
-    toast.success(messaggio);
+    if ("assigned_to" in updates) {
+      void queryClient.invalidateQueries({queryKey: ["task-mail", companyId]});
+      void queryClient.invalidateQueries({queryKey: ["task-children"]});
+    }
+    const field = "due_date" in updates ? "due_date" : "priority" in updates ? "priority" : "assigned_to";
+    toast.success(messaggio,saved?.updated_at ? {duration:10000,action:{label:tr("Annulla"),onClick:async()=>{
+      const {error}=await supabase.from("tasks").update({[field]:task[field]??null} as TablesUpdate<"tasks">).eq("company_id",companyId!).eq("id",task.id).eq("updated_at",saved.updated_at).select("id").single();
+      if(error)toast.error(tr("Modifica non salvata"));
+      invalidaTask();
+      void queryClient.invalidateQueries({queryKey:["task-mail",companyId]});
+      void queryClient.invalidateQueries({queryKey:["task-children"]});
+    }}}:undefined);
   };
 
   const duplicaTask = async (task: any) => {
@@ -606,17 +640,24 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     const task = taskToDelete;
     if (!task) return;
     setTaskToDelete(null);
-    const { error } = await supabase.from("tasks").delete().eq("id", task.id);
+    if(!canEditRow(task)||!task.updated_at){toast.error(tr("Eliminazione non riuscita"));return;}
+    pendingDelete(task.id,async()=>{
+    const { error } = await supabase.from("tasks").delete().eq("company_id",companyId!).eq("id", task.id).eq("updated_at",task.updated_at).select("id").single();
     if (error) { toast.error(tr("Eliminazione non riuscita"), { description: error.message }); return; }
     if (selectedTask?.id === task.id) setSelectedTask(null);
     invalidaTask();
     toast.success(tr("Attività eliminata"), { description: task.title });
+    });
   };
 
   const costruisciAzioni = (task: any): AzioniRiga => ({
     onChangeStatus: (status) => { void applicaStato(task, status); },
     onChangePriority: (priority) => { void aggiornaCampo(task, { priority }, tr("Priorità: {priorita}", { priorita: priority }), "la priorità"); },
     onChangeDueDate: (date) => { void aggiornaCampo(task, { due_date: date }, date ? tr("Scadenza: {data}", { data: format(parseISO(date), "d MMM yyyy", { locale: dateFnsCampo() }) }) : tr("Scadenza rimossa"), "la scadenza"); },
+    onAssign: isAdmin && !task.ufficio_id && !crmIndex ? async id => {
+      if (!id || id === task.assigned_to) return;
+      await aggiornaCampo(task, { assigned_to: id }, tr("Attività aggiornata"), "l'assegnatario");
+    } : undefined,
     onAssignToMe: user?.id && task.assigned_to !== user.id && (!task.ufficio_id || !task.assigned_to)
       ? () => { void (async () => {
           if (!task.ufficio_id) return aggiornaCampo(task, { assigned_to: user.id }, tr("Assegnata a te"), "l'assegnatario");
@@ -627,7 +668,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
       : undefined,
     onDuplicate: () => { void duplicaTask(task); },
     onPostpone: (giorni) => {
-      const base = task.due_date ? parseISO(String(task.due_date).slice(0, 10)) : startOfDay(new Date());
+      const base = giorni !== 1 && task.due_date ? parseISO(String(task.due_date).slice(0, 10)) : startOfDay(new Date());
       const nuova = format(addDays(base, giorni), "yyyy-MM-dd");
       void aggiornaCampo(task, { due_date: nuova }, tr("Rimandata al {data}", { data: format(parseISO(nuova), "d MMM yyyy", { locale: dateFnsCampo() }) }), "la scadenza");
     },
@@ -708,7 +749,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                         <m.icon className="h-4 w-4" />
                         {/* Il nome della vista solo sugli schermi molto larghi:
                           con cinque nomi la riga dei filtri andava a capo. */}
-                        <span className="hidden 2xl:inline">{tr(m.label)}</span>
+                        <span className="hidden xl:inline">{tr(m.label)}</span>
                       </button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className="max-w-[220px] text-xs">
@@ -771,12 +812,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
         </TabsContent>
 
         <TabsContent value="all">
-          <Suspense fallback={<div role="status" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">{tr("Carico la vista delle attività…")}</div>}>
           <div className="space-y-3">
-            {/* Su mobile restano ricerca e un bottone Filtri: l'aggiunta rapida
-                doppia «Nuova», i cinque contatori e il conteggio sono da scrivania.
-                Da tablet: filtri in una riga e contatori sotto, senza il riquadro
-                a tre piani di prima; l'aggiunta rapida sta in cima alla lista. */}
+
             <div className="sm:space-y-2">
               <div className="flex items-center gap-2 sm:flex-wrap">
               {(!crmIndex || isMobile) && <div className="relative min-w-0 flex-1 sm:min-w-[170px] sm:max-w-[240px]">
@@ -789,6 +826,12 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                   className="pl-9 h-9"
                 />
               </div>}
+              {conDate && vista !== "agenda" && <Button variant={dal || al ? "secondary" : "outline"} size="sm"
+                className="h-9 shrink-0 gap-1.5 px-2" aria-label={tr("Filtri") + " · " + tr("Scadenza")} aria-expanded={periodOpen || !!dal || !!al}
+                onClick={() => { if (dal || al) periodStart.current?.focus(); else setPeriodOpen(v => !v); }}>
+                <CalendarDays className="size-4"/><span className="hidden sm:inline">{tr("Scadenza")}</span>
+                {(dal || al) && <span className="size-2 rounded-full bg-primary"/>}
+              </Button>}
               <Button
                 variant="outline"
                 size="sm"
@@ -873,8 +916,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
               </div>
               </div>
               </div>
-              <div className="hidden sm:block">
-                {!isLoading && !isError && <TaskStatCards compact={!!crmIndex}
+              <div className="mt-2 min-w-0">
+                {!isLoading && !isError && <TaskStatCards compact={!!crmIndex || isMobile}
                   {...stats}
                   activeFilter={filterStatus}
                   onFilterClick={handleStatFilterClick}
@@ -882,10 +925,11 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
               </div>
             </div>
 
-            {conDate && (
-              <div className="grid max-w-md grid-cols-2 gap-2">
+            {conDate && (vista === "agenda" || periodOpen || dal || al) && (
+              <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/20 p-2">
+                <div className="grid min-w-0 max-w-md flex-auto grid-cols-2 gap-2">
                 <label className="min-w-0 text-sm">{tr("Dal")}
-                  <Input type="date" className="min-w-0" value={dal}
+                  <Input ref={periodStart} type="date" className="min-w-0" value={dal}
                     onChange={e => setPeriodo(periodoAgenda(e.target.value, al))} />
                 </label>
                 <label className="min-w-0 text-sm">{tr("Al")}
@@ -895,8 +939,19 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                       setPeriodo(periodoAgenda(end && end < dal ? end : dal, end));
                     }} />
                 </label>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {([[0,0,tr("Oggi")],[1,1,tr("Domani")],[0,6,tr("Prossimi 7 giorni")]] as const).map(([start,end,label]) => {
+                    const day = (offset: number) => format(addDays(parseISO(todayKey),offset),"yyyy-MM-dd");
+                    const range = { dal: day(start), al: day(end) };
+                    return <Button key={label} size="sm" variant="ghost" aria-pressed={dal === range.dal && al === range.al}
+                      className="px-2 text-xs aria-pressed:bg-primary/10 aria-pressed:text-primary" onClick={() => setPeriodo(range)}>{label}</Button>;
+                  })}
+                  {(dal || al) && <Button size="sm" variant="ghost" className="px-2 text-xs" onClick={() => {setPeriodo(periodoAgenda());setPeriodOpen(false);}}>{tr("Rimuovi filtro data")}</Button>}
+                </div>
               </div>
             )}
+            <Suspense fallback={<div role="status" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">{tr("Carico la vista delle attività…")}</div>}>
             {vista !== "list" && !page?.report && filteredTotal > pageSize && <p role="status" className="text-sm text-muted-foreground">{tr("Questa vista mostra la pagina corrente. Usa i controlli in fondo per le altre attività.")}</p>}
             {requestedTaskId && !linkedTaskPending && !isLoading && !isError && !requestedTask && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"><p>{tr("L’attività richiesta non è disponibile per questa azienda o per i tuoi permessi.")}</p><Button size="sm" variant="outline" onClick={clearRequestedTask}>{tr("Chiudi collegamento")}</Button></div>}
             {isError ? <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 p-4 text-sm"><p>{tr("Non riesco a caricare le attività. Non significa che siano assenti.")}</p><Button size="sm" variant="outline" onClick={() => refetch()}>{tr("Riprova attività")}</Button></div> : isLoading ? (
@@ -965,13 +1020,14 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
             ) : isMobile ? (
               <Card className="divide-y overflow-hidden">
                 {pageTasks.map((task) => (
+                  <TaskGestures key={task.id} task={task} nextLabel={tr(getNextTaskStatusForQuickAction(task.status,statusOptions).label)} complete={()=>handleToggleComplete(task)} actions={canEditRow(task)?costruisciAzioni(task):undefined}>
                   <RigaAttivitaMobile readOnly={!canEditRow(task)}
                     key={task.id}
                     task={task}
                     statusOptions={statusOptions}
                     onSelect={() => openTask(task)}
                     onToggleComplete={() => handleToggleComplete(task)}
-                  />
+                  /></TaskGestures>
                 ))}
               </Card>
             ) : (
@@ -989,9 +1045,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                         maniglia di trascinamento e celle più strette: a 1024 la tabella
                         da 800px scorreva di lato dentro una pagina di 736 e lo Stato
                         restava fuori. */}
-                    <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneAttivita} compatto /></div>
+                    <div className="flex items-center justify-end gap-2 px-3 pt-2"><button type="button" className="rounded-md border px-2 py-1 text-xs aria-pressed:bg-primary/10" aria-pressed={layout.pinned} onClick={layout.toggle}>Blocca titolo</button><SceltaColonne colonne={colonneAttivita} compatto /></div>
                     <div className="overflow-x-auto">
-                      <Table className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
+                      <Table wrapperClassName={layout.pinned?"task-grid-pinned max-h-[68vh]":"max-h-[68vh]"} className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="hidden w-6 px-1 xl:table-cell" />
@@ -999,13 +1055,13 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                               <Checkbox aria-label={tr("Seleziona attività della pagina")} disabled={!editableRows.length} checked={pageSelected > 0 && pageSelected < editableRows.length ? "indeterminate" : editableRows.length > 0 && pageSelected === editableRows.length} onCheckedChange={selectPage} />
                             </TableHead>
                             {chiaviAttivita.map((k) => <Fragment key={k}>{({
-                              titolo: <TableHead>{intestazione("title", tr("Titolo"))}</TableHead>,
-                              assegnatario: <TableHead>{intestazione("assignee", tr("Assegnatario"))}</TableHead>,
-                              collegamento: <TableHead className={crmIndex?undefined:"hidden xl:table-cell"}>{crmIndex?"Contatto e storico":tr("Collegamento")}</TableHead>,
-                              categoria: <TableHead className="hidden xl:table-cell">{tr("Categoria")}</TableHead>,
-                              priorita: <TableHead>{intestazione("priority", tr("Priorità"))}</TableHead>,
-                              scadenza: <TableHead>{intestazione("due_date", tr("Scadenza"))}</TableHead>,
-                              stato: <TableHead>{intestazione("status", tr("Stato"))}</TableHead>,
+                              titolo: <TableHead className="task-grid-title" style={{...layout.style(k),position:"relative"}}>{intestazione("title", tr("Titolo"))}{layout.handle(k)}</TableHead>,
+                              assegnatario: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("assignee", tr("Assegnatario"))}{layout.handle(k)}</TableHead>,
+                              collegamento: <TableHead style={{...layout.style(k),position:"relative"}} className={crmIndex?undefined:"hidden xl:table-cell"}>{crmIndex?"Contatto e storico":tr("Collegamento")}{layout.handle(k)}</TableHead>,
+                              categoria: <TableHead style={{...layout.style(k),position:"relative"}} className="hidden xl:table-cell">{tr("Categoria")}{layout.handle(k)}</TableHead>,
+                              priorita: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("priority", tr("Priorità"))}{layout.handle(k)}</TableHead>,
+                              scadenza: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("due_date", tr("Scadenza"))}{layout.handle(k)}</TableHead>,
+                              stato: <TableHead style={{...layout.style(k),position:"relative"}}>{intestazione("status", tr("Stato"))}{layout.handle(k)}</TableHead>,
                             } as Record<string, ReactNode>)[k]}</Fragment>)}
                             <TableHead className="w-10" />
                           </TableRow>
@@ -1013,8 +1069,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                         <TableBody>
                           <SortableContext items={pageTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                             {pageTasks.map((task) => (
-                              <SortableTaskRow compact={!!crmIndex}
-                                key={task.id}
+                              <TaskBranch key={task.id} row={branches.get(task.id)} company={companyId!}
+                                scope={branchScope} columns={chiaviAttivita.length + 3}>
+                              {branch => <SortableTaskRow compact={!!crmIndex} branch={branch}
                                 task={task}
                                 readOnly={!canEditRow(task)}
                                 isSelected={selezioneVisibile.has(task.id)}
@@ -1025,7 +1082,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                                 statusOptions={statusOptions}
                                 azioni={canEditRow(task) ? costruisciAzioni(task) : undefined}
                                 colonne={chiaviAttivita}
-                              />
+                              />}
+                              </TaskBranch>
                             ))}
                           </SortableContext>
                         </TableBody>
@@ -1045,12 +1103,11 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                 </div>
               </nav>
             )}
+            </Suspense>
           </div>
-          </Suspense>
         </TabsContent>
 
-      {/* Mobile: i filtri in un pannello dal basso, a scelte toccabili. Fonte e
-          categoria restano sul desktop: su telefono bastano stato, priorità e chi. */}
+      {/* Stessi filtri anche su telefono, con il riepilogo sempre raggiungibile. */}
       <Sheet open={filtriAperti} onOpenChange={setFiltriAperti}>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl px-4 pb-6">
           <SheetHeader className="text-left">
@@ -1065,6 +1122,11 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                 { value: "active", label: tr("Attive") },
                 { value: "overdue", label: stats.overdue > 0 ? tr("Scadute ({n})", { n: stats.overdue }) : tr("Scadute"), tono: "rosso" },
                 { value: "expiring", label: tr("In scadenza") },
+                { value: "undated", label: tr("Senza data") },
+                { value: "blocked-overdue", label: tr("In attesa oltre termine") },
+                { value: TASK_REVIEW_FILTER, label: tr("In revisione") },
+                { value: TASK_COMPLETED_WEEK_FILTER, label: tr("Completate questa settimana") },
+                ...statusOptions.map(s => ({value:s.value,label:tr(s.label)})),
                 { value: "all", label: tr("Tutte") },
               ]}
             />
@@ -1080,6 +1142,10 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                 { value: "bassa", label: tr("Bassa") },
               ]}
             />
+            <GruppoScelte titolo={tr("Fonte:")} valore={filterFonte} onScegli={setFilterFonte}
+              scelte={FONTE_OPTIONS.map(o => ({value:o.value,label:tr(o.label)}))}/>
+            <GruppoScelte titolo={tr("Categoria")} valore={filterCategory} onScegli={setFilterCategory}
+              scelte={[{value:"all",label:tr("Tutte")}, ...Object.entries(ALL_CATEGORY_LABELS).map(([value,label]) => ({value,label:tr(label)}))]}/>
             {seesTeamTasks && (
               <GruppoScelte
                 titolo={tr("Di chi")}
@@ -1093,7 +1159,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
               />
             )}
           </div>
-          <div className="mt-6 flex gap-2">
+          <div className="sticky -bottom-6 mt-6 flex gap-2 border-t bg-background py-3">
             {filtriAttivi && (
               <Button variant="outline" className="h-11" onClick={azzeraFiltri}>{tr("Azzera")}</Button>
             )}

@@ -1,10 +1,11 @@
 // La vista «Con IVA» del piano economico: l'interruttore ricordato per utente, la lettura
 // dell'IVA del fatturato (solo a interruttore acceso) e il piano rifatto in lordo.
 // Il conto sta in lib/orders/generali/pianoIva.ts; qui si legge e si ricorda.
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { usePreferenzeQuadro } from "./usePreferenzeQuadro";
+import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { leggiIva } from "@/lib/orders/generali/pianoLettura";
 import { confrontoConIva, type ConfrontoIva, type IvaRiga } from "@/lib/orders/generali/pianoIva";
 import type { PianoCalcolato } from "@/lib/orders/generali/pianoConti";
@@ -32,37 +33,9 @@ export function useIvaPiano(generaleId: string | undefined, enabled = true) {
   });
 }
 
-/**
- * «Senza IVA / Con IVA», ricordato per utente in questo browser. Spento di partenza: per chi non
- * lo tocca la scheda resta com'era. Se il browser non lascia scrivere vale per questa visita.
- */
-function leggiRicordato(nome: string): boolean {
-  try {
-    return localStorage.getItem(nome) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function useConIvaRicordato(): [boolean, (v: boolean) => void] {
-  const { user } = useAuth();
-  const nome = `piano-economico-con-iva:${user?.id ?? "anonimo"}`;
-  // La scelta fatta in questa visita vale per l'utente che l'ha fatta; per gli altri (o prima
-  // che l'utente sia noto) si legge quella ricordata, senza effetti che riscrivono lo stato.
-  const [scelta, setScelta] = useState<{ nome: string; valore: boolean } | null>(null);
-  const conIva = scelta?.nome === nome ? scelta.valore : leggiRicordato(nome);
-  const cambia = useCallback(
-    (v: boolean) => {
-      setScelta({ nome, valore: v });
-      try {
-        localStorage.setItem(nome, v ? "1" : "0");
-      } catch {
-        /* la scelta resta per questa visita */
-      }
-    },
-    [nome],
-  );
-  return [conIva, cambia];
+export function useConIvaRicordato(modello: ModelloGenerale, commessa?: string) {
+  const preferenze = usePreferenzeQuadro(modello, commessa);
+  return [preferenze.scelte.iva, (iva: boolean) => preferenze.cambia({ iva }), preferenze] as const;
 }
 
 export interface PianoInVista {

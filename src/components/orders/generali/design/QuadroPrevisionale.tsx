@@ -30,14 +30,14 @@ function Cella({ valore, nota, tono, href, nome }: { valore: string; nota?: stri
   if (valore === "—" && nota) {
     return (
       <div className="quadro-prev-cella quadro-prev-cella-vuota">
-        <p className="quadro-prev-nota">{href ? <Link to={href} aria-label={nome} className="underline underline-offset-4">{nota}</Link> : nota}</p>
+        <p className="quadro-prev-nota">{href ? <Link to={href} aria-label={nome} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{nota}</Link> : nota}</p>
       </div>
     );
   }
   return (
     <div className="quadro-prev-cella">
       <p className={cn("quadro-prev-valore tabular-nums", tono === "verde" && "generale-positive", tono === "rosso" && "generale-negative")}>
-        {href ? <Link to={href} aria-label={nome} className="rounded underline decoration-current/30 underline-offset-4 hover:decoration-current focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}
+        {href ? <Link to={href} aria-label={nome} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}
       </p>
       {nota && <p className="quadro-prev-nota">{nota}</p>}
     </div>
@@ -46,6 +46,10 @@ function Cella({ valore, nota, tono, href, nome }: { valore: string; nota?: stri
 
 interface Props {
   n: NumeriOperazione;
+  sintetica?: boolean;
+  stima?: boolean;
+  suiCosti?: boolean;
+  ivaVendite?: { netto: number; lordo?: number; simulazione?: number | null; errore: boolean; parziale?: boolean };
   /** «Venduto» per un'operazione immobiliare, «Fatturato» per un appalto. */
   etichettaVendita: string;
   origineVendita?: string;
@@ -68,9 +72,17 @@ interface Props {
   linkPiano?: string;
 }
 
-export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
+export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
+  const vendita = ivaVendite && ivaVendite.netto === p.vendita ? ivaVendite : null;
+  const notaIva = vendita?.lordo != null
+    ? euro(vendita.netto) + " + IVA " + (vendita.simulazione != null ? vendita.simulazione + "% simulata · " : "") +
+      euro(vendita.lordo - vendita.netto) + (vendita.parziale ? " · IVA incompleta" : "")
+    : ivaVendite ? (vendita && !vendita.errore ? "Imponibile · IVA in caricamento" : "Imponibile · IVA non disponibile") : null;
+  const rendimento = (riga: typeof p) => suiCosti
+    ? riga.margine != null && riga.costi != null && riga.costi > 0 ? pct(100 * riga.margine / riga.costi) + " sui costi" : null
+    : pct(riga.marginePct);
   const mq = n.superficie;
   const tonoMargine = (m: number | null) => (m === null ? undefined : m < 0 ? "rosso" : "verde");
   // Spendere meno del previsto è un bene, spendere di più no: il colore segue il senso, non il segno.
@@ -78,7 +90,7 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
 
   return (
     <div className="quadro-prev">
-      <div className="quadro-prev-testata">
+      {!sintetica && <div className="quadro-prev-testata">
         <span className="quadro-prev-titolo">{t("Previsionale e reale")}</span>
         {mq ? (
           <span className="quadro-prev-mq">
@@ -97,27 +109,27 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
               : t("scrivila nella scheda Dati, o metti i metri quadri delle unità")}
           </span>
         )}
-      </div>
+      </div>}
 
       <div role="table" aria-label={t("Previsionale e reale")} className="quadro-prev-griglia">
         <div role="row" className="contents">
           <span role="columnheader" className="quadro-prev-angolo" />
           <span role="columnheader" className="quadro-prev-intestazione">{appalto ? etichettaVendita : t("Vendite")}</span>
           <span role="columnheader" className="quadro-prev-intestazione">{t("Costi")}</span>
-          <span role="columnheader" className="quadro-prev-intestazione">{t("Margine")}</span>
+          <span role="columnheader" className="quadro-prev-intestazione">{ivaVendite ? "Margine senza IVA" : t("Margine")}</span>
         </div>
 
         <div role="row" className="contents">
           <span role="rowheader" className="quadro-prev-riga-nome">
-            {!appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
+            {stima ? t("Stima finale") : !appalto && p.costi !== null ? t("Budget") : t("Previsionale")}<span className="quadro-prev-riga-sotto">{p.costi === null && origineVendita ? origineVendita : budgetInBozza ? t("piano in bozza") : t("dal piano")}</span>
           </span>
-          <Cella valore={euro(p.vendita)} nota={euroMq(p.venditaMq) ?? (!appalto ? t("Imponibile") : null)} href={linkVendite} nome={t("Unità e vendite")} />
+          <Cella valore={euro(vendita?.lordo ?? p.vendita)} nota={[notaIva, euroMq(p.venditaMq)].filter(Boolean).join(" · ") || (!appalto ? t("Imponibile") : null)} href={linkVendite} nome={t("Unità e vendite")} />
           <Cella
             valore={euro(p.costi)}
             href={linkPiano} nome={t("Piano economico")}
-            nota={euroMq(p.costiMq) ?? (p.costi === null ? notaCostiPrevisti : null) ?? (budgetParziale ? t("stime da completare") : null)}
+            nota={[(ivaVendite || suiCosti) && p.costi !== null && (stima ? "Costi finali stimati" : "Costi totali previsti"), euroMq(p.costiMq) ?? (p.costi === null ? notaCostiPrevisti : null) ?? (budgetParziale ? t("stime da completare") : null)].filter(Boolean).join(" · ")}
           />
-          <Cella valore={euro(p.margine)} nota={pct(p.marginePct)} tono={tonoMargine(p.margine)} />
+          <Cella valore={euro(p.margine)} nota={rendimento(p)} tono={tonoMargine(p.margine)} />
         </div>
 
         <div role="row" className="contents">
@@ -134,17 +146,17 @@ export function QuadroPrevisionale({ n, origineVendita, etichettaVendita, incass
           <Cella
             valore={euro(r.costi)}
             href={linkCosti} nome={t("Fatture e costi")}
-            nota={[!appalto && t("Costi sostenuti"), pagatiCosti !== null && pagatiCosti > 0 ? t("di cui pagati {importo}", { importo: euro(pagatiCosti) }) : null, euroMq(r.costiMq), n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
+            nota={[!appalto && t("Costi sostenuti"), pagatiCosti !== null && pagatiCosti > 0 ? t("di cui pagati {importo}", { importo: euro(pagatiCosti) }) : null, euroMq(r.costiMq), !stima && n.spesoPct !== null && !spesoInBarra ? (budgetInBozza ? t("{perc} dei costi in bozza", { perc: pct(n.spesoPct) }) : t("{perc} del budget", { perc: pct(n.spesoPct) })) : null].filter(Boolean).join(" · ") || null}
           />
           <Cella
             valore={r.margine === null ? "—" : euro(r.margine)}
-            nota={r.margine === null && r.vendita !== null ? t("costi da verificare") : r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : pct(r.marginePct)}
+            nota={r.margine === null && r.vendita !== null ? t("costi da verificare") : r.margine === null ? (appalto ? t("si calcola con ricavi e costi registrati") : t("si calcola quando si vende")) : rendimento(r)}
             tono={tonoMargine(r.margine)}
           />
         </div>
       </div>
 
-      {!budgetInBozza && r.costi !== 0 && (n.scartoCosti !== null || n.scartoCostoMq !== null) && (
+      {!sintetica && !stima && !budgetInBozza && r.costi !== 0 && (n.scartoCosti !== null || n.scartoCostoMq !== null) && (
         <p className="quadro-prev-scarto">
           {n.scartoCosti !== null && (
             <span className={cn(tonoScarto === "rosso" && "generale-negative", tonoScarto === "verde" && "generale-positive")}>

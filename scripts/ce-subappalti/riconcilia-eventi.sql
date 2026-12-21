@@ -38,6 +38,17 @@ begin
   end if;
   select sum((u->>'pagato')::numeric) into pagato from jsonb_array_elements(private.office_quadro_pagamenti_raw(o)->'uscite') u;
   if pagato is distinct from 50000 then raise exception 'Uscite duplicate %',pagato; end if;
+  if exists (select from private.commessa_importi_lettori_scoperti) then
+    raise exception 'Lettori non conformi alla protezione degli importi';
+  end if;
+  -- Anche il ramo di sola lettura dei costi deve avere una sola uscita
+  -- per prestazione e non restituire rate o SAL del committente.
+  if not coalesce((
+    select (select jsonb_agg(u order by u) from jsonb_array_elements(q->'uscite') u)
+         = (select jsonb_agg(u order by u) from jsonb_array_elements(private.office_quadro_pagamenti_raw(o)->'uscite') u)
+       and q->'rate'='[]'::jsonb and q->'sal_cliente'='[]'::jsonb
+    from (select private.office_quadro_uscite_raw(o) q) lettura
+  ),false) then raise exception 'Il quadro dei soli costi non coincide'; end if;
   update order_external_teams set total_cost=total_cost/2 where order_id=o;
   if private.sal_sub_da_fatturare(o)<>25000 then raise exception 'Quota scoperta'; end if;
   if (select max(importo_totale) from private.ce_sal_cliente(m)) is distinct from 80000 then raise exception 'Cumulativi'; end if;

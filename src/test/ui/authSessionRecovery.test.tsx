@@ -334,4 +334,100 @@ describe("Ripristino dell'accesso con rete lenta", () => {
     expect(testAuth.signOut).not.toHaveBeenCalled();
     expect(localStorage.getItem(STORAGE_KEY)).toBe(JSON.stringify(session));
   });
+
+  it("riprende una sessione salvata anche senza un secondo evento SDK", async () => {
+    testAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+    openApp();
+    await emit("INITIAL_SESSION", null);
+    await advance(6_000);
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+    await advance(20_000);
+    expect(testAuth.getSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("non riapre il gestionale dopo un logout accodato nello stesso istante", async () => {
+    openApp();
+    act(() => {
+      testAuth.listener?.("INITIAL_SESSION", session);
+      testAuth.listener?.("SIGNED_OUT", null);
+    });
+    await advance(10);
+    expect(screen.getByTestId("auth-state")).toHaveTextContent("disconnesso");
+  });
+
+  it("una scadenza definitiva restituita come codice dal rinnovo apre il login", async () => {
+    const error = Object.assign(new Error("Session expired"), { code: "session_expired" });
+    testAuth.getSession.mockResolvedValue({ data: { session: null }, error });
+    openApp();
+    await act(async () => { await refreshAuth(); });
+    expect(screen.getByText("Inserisci email e password")).toBeInTheDocument();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("un logout annulla la verifica iniziale differita anche al ritorno online", async () => {
+    openApp();
+    await emit("INITIAL_SESSION", null);
+    await emit("SIGNED_OUT", null);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await advance(10_000);
+    expect(testAuth.getSession).not.toHaveBeenCalled();
+    expect(screen.getByTestId("auth-state")).toHaveTextContent("disconnesso");
+  });
+
+  it("non riutilizza il ruolo precedente quando cambia l'utente durante il rinnovo", async () => {
+    openApp();
+    await emit("INITIAL_SESSION", session);
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+    testAuth.role = null;
+    await emit("TOKEN_REFRESHED", { ...session, access_token: "altro-token",
+      user: { ...session.user, id: "altro" } });
+    expect(screen.getByTestId("auth-state")).toHaveTextContent("disconnesso");
+  });
+
+  it("annulla il tentativo programmato quando il rinnovo arriva da solo", async () => {
+    openApp();
+    await emit("INITIAL_SESSION", null);
+    await emit("TOKEN_REFRESHED", session);
+    await advance(6_000);
+    expect(testAuth.getSession).not.toHaveBeenCalled();
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+  });
+
+  it("recupera anche senza INITIAL_SESSION e non ripete il controllo", async () => {
+    testAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+    openApp();
+    await advance(15_000);
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+    expect(testAuth.getSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("attende il ritorno online se la verifica iniziale parte senza rete", async () => {
+    const rete = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      testAuth.getSession.mockResolvedValue({ data: { session }, error: null });
+      openApp();
+      await emit("INITIAL_SESSION", null);
+      await advance(15_000);
+      expectPending();
+      expect(testAuth.getSession).not.toHaveBeenCalled();
+      rete.mockReturnValue(true);
+      await act(async () => { window.dispatchEvent(new Event("online")); });
+      await advance(10);
+      expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+      expect(testAuth.getSession).toHaveBeenCalledTimes(1);
+    } finally {
+      rete.mockRestore();
+    }
+  });
+
+  it("non elimina la sessione per un JWT breve scaduto", async () => {
+    testAuth.getSession.mockResolvedValue({ data: { session: null }, error: { code: "bad_jwt" } });
+    openApp();
+    await emit("INITIAL_SESSION", null);
+    await advance(16_000);
+    expectPending();
+    expect(testAuth.getSession).toHaveBeenCalledTimes(1);
+    await emit("TOKEN_REFRESHED", session);
+    expect(screen.getByText("Gestionale aperto")).toBeInTheDocument();
+  });
 });

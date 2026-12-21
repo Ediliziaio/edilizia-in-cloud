@@ -141,6 +141,11 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
             { titolo: t("Costo registrato"), valore: personaAperta.unpriced ? t("Da completare") : money(personaAperta.cost) },
             { titolo: t("Budget"), valore: personaAperta.budget == null ? "—" : money(personaAperta.budget), tono: personaAperta.overBudget ? "rosso" : undefined },
           ]} />
+          {personaAperta.missingSavedRate && (
+            <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+              {t("Tariffa storica mancante. Il costo registrato resta valido. La media è calcolata dalle ore.")}
+            </p>
+          )}
           {aperto?.mesi.length ? (
             <TabellaCommessa etichetta={t("Costo mese per mese")} righe={aperto.mesi} chiave={(m) => m.mese} colonne={[
               { titolo: t("Mese"), principale: true, cella: (m) => <span className="font-medium">{m.mese.split("-").reverse().join("/")}</span> },

@@ -10,7 +10,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/contexts/BillingModeContext", () => ({useBillingMode: () => ({isExternal: m.external})}));
 vi.mock("@/hooks/use-toast", () => ({useToast: () => ({toast: vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {}}));
-vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewBilling: m.billing})}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewOrders:true,canViewCustomers:true,canEditOrders:true,canViewOrderAmounts:true,canViewBilling: m.billing})}));
 vi.mock("@/hooks/useRendicontoAppaltoPDF", () => ({
   useRendicontoAppaltoPDF: () => ({stampa: m.stampa, isGenerating: false}),
 }));
@@ -93,7 +93,7 @@ it("mostra il netto e, se c'è, la ritenuta trattenuta", () => {
 it("il documento cumulativo si riconosce da quello di una commessa sola", () => {
   m.sal = [doc({order_id: null})];
   draw();
-  expect(screen.getByText("tutte le commesse")).toBeVisible();
+  expect(screen.getByText(/Cumulativo · c1/)).toBeVisible();
 });
 
 it("senza il permesso sugli importi il blocco non compare affatto", () => {
@@ -202,7 +202,7 @@ it("distingue bozze e confermate e impedisce periodi invertiti",()=>{
   expect(screen.getByText(/Anteprima · Confermate 1/)).toBeVisible();
   expect(screen.getByText("In bozza · 2")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Dal"),{target:{value:"2100-12-31"}});
-  expect(screen.getByRole("button",{name:"Componi"})).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Crea e salva bozza"})).toBeDisabled();
 });
 
 it("attende gli estremi prima di proporre il periodo", () => {
@@ -216,5 +216,5 @@ it("blocca le confermate senza prezzo e indica il rimedio", () => {
   draw();
   fireEvent.click(screen.getByRole("button", {name:"Prepara rendiconto"}));
   expect(screen.getByText(/2 senza prezzo/)).toBeVisible();
-  expect(screen.getByRole("button", {name:"Componi"})).toBeDisabled();
+  expect(screen.getByRole("button", {name:"Crea e salva bozza"})).toBeDisabled();
 });

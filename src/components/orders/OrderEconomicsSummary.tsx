@@ -490,15 +490,21 @@ export function OrderEconomicsSummary({
             controlWorkflow.isError && "Controlli non disponibili",
             quality.status !== "ready" && quality.label,
             budgetIncompleto && "Budget incompleto",
-            permessi.canViewCosts && operai.some(a => a.cost_consuntivo === 0) && "Ore lavorate senza costo",
-            permessi.canViewCosts && operai.some(a => a.planned_hours == null) && "Ore pianificate mancanti",
+            permessi.canViewCosts && (employees.some(e => e.unpriced) || operai.some(a => a.cost_consuntivo === 0)) &&
+              t("Ore lavorate senza costo"),
+            permessi.canViewOrderAmounts && permessi.canViewCosts && actual.costs > 0 && actual.revenue <= 0 &&
+              t("Costi registrati senza valore contrattuale"),
+            permessi.canViewCosts && (avanzamentoPct ?? 0) >= 100 && actual.costs === 0 &&
+              t("Lavori al 100% senza costi registrati"),
+            permessi.canViewMargins && !workStartDate && t("Data di inizio mancante per il riparto della struttura"),
+            permessi.canViewCosts && operai.some(a => a.planned_hours == null) && t("Ore pianificate mancanti"),
             controlloPersonale && "Costi del personale da verificare",
             salIncluso > 0 && actual.labor - conto.risorseDedicate.consuntivo > 0.005 &&
               "Confronta squadre e SAL residui prima di confermare i costi",
             quadro?.sal_cliente.some(s => (s.stato === "approvato" || s.stato === "firmato") && s.importo_totale == null)
               && "Progressivi SAL da verificare",
             permessi.canViewOrderPayables && (cassaIncerta || quadroPagamenti.isError) && "Cassa da riconciliare",
-            permessi.canViewMargins && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
+            permessi.canViewMargins && !!workStartDate && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
               : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
           ].filter(Boolean);
           const tuttoOk = daFare.length === 0 && !verificheAperte.length && !controlWorkflow.isLoading;

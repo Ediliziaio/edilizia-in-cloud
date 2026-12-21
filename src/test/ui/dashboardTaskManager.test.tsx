@@ -375,3 +375,35 @@ it("Indietro dalla commessa ripristina la ricerca e la riga di partenza", () => 
   expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("linked");
   expect(screen.getByRole("button",{name:"Attività linked"})).toHaveFocus();
 });
+
+it("incrocia priorità e ricerca prima della paginazione e ripristina l'elenco", () => {
+  state.tasks = [...Array.from({ length: 25 }, (_, i) => task(String(i))), task("posa", { priority: "urgente" }),
+    task("fuori", { assigned_to: "other", priority: "urgente" })];
+  page();
+  fireEvent.change(screen.getByRole("combobox", { name: "Filtro priorità" }), { target: { value: "urgente" } });
+  expect(screen.getByRole("button", { name: "Attività posa" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Attività fuori" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Attività 1" })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Cerca attività" }), { target: { value: "inesistente" } });
+  expect(screen.queryByRole("button", { name: "Attività posa" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Azzera filtri" }));
+  expect(screen.getByRole("combobox", { name: "Filtro priorità" })).toHaveValue("all");
+  expect(screen.getByRole("textbox", { name: "Cerca attività" })).toHaveValue("");
+  expect(screen.getByRole("button", { name: "Attività 1" })).toBeVisible();
+});
+
+it("naviga dalla prima attività alla successiva e protegge le modifiche locali",()=>{
+ state.tasks=[task("A"),task("B")];page();
+ const first=screen.getAllByRole("button",{name:/^Attività [AB]$/})[0];
+ const title=first.textContent;
+ fireEvent.click(first);
+ fireEvent.click(screen.getByRole("button",{name:"Attività successiva"}));
+ const field=screen.getByLabelText("Titolo *") as HTMLInputElement;
+ expect(field.value).not.toBe(title);
+ const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+ try{
+ fireEvent.change(field,{target:{value:"Bozza locale"}});
+ fireEvent.click(screen.getByRole("button",{name:"Attività precedente"}));
+ expect(confirm).toHaveBeenCalled();expect(field.value).toBe("Bozza locale");
+ }finally{confirm.mockRestore()}
+});

@@ -733,3 +733,42 @@ it("avvia una menzione nella conversazione vuota senza inviare il messaggio", as
   expect(screen.getByText("@Luca Sala")).toBeVisible();
   expect(state.action).not.toHaveBeenCalled();
 });
+
+it("Regia espande una riga di tabella senza aprire o selezionare la madre", async () => {
+  state.actions.mockResolvedValue([{kind:"delegate",id:"child"}]);
+  state.mail.mockResolvedValue([{id:"child",title:"Verifica posa",status:"da_fare",children:0}]);
+  const open = vi.fn();
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <table><tbody><TaskBranch row={{id:"p",title:"Madre",children:1} as MailRow} scope="me" company="A" columns={4}>
+      {toggle=><tr onClick={open}><td>{toggle}Madre</td></tr>}
+    </TaskBranch></tbody></table>
+  </QueryClientProvider></MemoryRouter>);
+  const toggle = screen.getByRole("button",{name:"Incarichi · Madre"});
+  fireEvent.click(toggle);
+  const link = await screen.findByRole("link",{name:/Verifica posa/});
+  expect(link.closest("td")).toHaveAttribute("colspan","4");
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  expect(screen.queryAllByRole("row")).toHaveLength(1);
+});
+
+it("Posta mostra i totali server e segna la singola conversazione come letta",async()=>{
+  state.mail.mockResolvedValue([{id:"c",title:"Cantiere",total:87,unread:2,status:"da_fare"}]);
+  state.action.mockResolvedValue(null);
+  mount(true);
+  fireEvent.click(await screen.findByRole("button",{name:"Segna come letto · Cantiere"}));
+  await waitFor(()=>expect(state.action).toHaveBeenCalledWith("A","c","me",expect.any(String),{kind:"read",recipient:"me"}));
+  expect(await screen.findByRole("button",{name:/Menzioni.*87/})).toBeVisible();
+});
+
+it("esclude il primo approvatore dal secondo livello",async()=>{
+ state.actions.mockResolvedValue([
+ {kind:"approve",actor:"luca",recipient:"me",reference_id:"rev",id:"ok"},
+ {kind:"review",id:"rev",actor:"me",recipient:"luca",subject:"Verbale"}
+ ]);
+ mount();await tab("Persone");
+ fireEvent.click(await screen.findByRole("button",{name:/Richiedi un secondo livello/}));
+ expect(screen.getByDisplayValue("Secondo livello · Verbale")).toBeVisible();
+ expect(screen.getByText("Conferma")).toBeDisabled();
+ expect(state.action).not.toHaveBeenCalled();
+});

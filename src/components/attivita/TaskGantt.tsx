@@ -1,3 +1,4 @@
+import {critical} from "@/lib/attivita/taskPlus";
 import { usePlan } from "./usePlan";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useState } from "react";
@@ -77,6 +78,8 @@ export default function TaskGantt({
   const locked = (r: DashboardTask) =>
     !!r.completed_at || ["done", "blocked"].includes(status(r).stage);
   const plan = usePlan(company, all, editable, locked, rows);
+  const active=rows.filter(r=>!locked(r));
+  const path=plan.edges?.length?critical(active,plan.edges):undefined;
   const undated = rows.filter(r => !r.planned_start && !r.due_date).length;
   const inside = rows.filter(r => {
     const start = (r.planned_start || r.due_date)?.slice(0, 10);
@@ -98,6 +101,10 @@ export default function TaskGantt({
   return (
     <section className="overflow-hidden rounded-2xl border bg-card text-sm shadow-sm">
       {plan.dialog}
+{path===null?<p role="alert">Dipendenze circolari. Controlla il piano.</p>:path&&active.length>0&&<details className="rounded-lg border p-3 text-sm">
+<summary className="cursor-pointer font-medium">Percorso critico · {path.days} giorni · {active.filter(r=>path.slack.get(r.id)===0).length} attività senza margine</summary>
+<p className="my-2 text-xs text-muted-foreground">Simulazione sulle righe modificabili visibili. Partenza comune, giorni di calendario, un giorno se mancano date. Legami fuori selezione esclusi ({path.missing}).</p>
+{active.sort((a,b)=>path.slack.get(a.id)!-path.slack.get(b.id)!).map(r=><button type="button" className="flex w-full justify-between gap-3 border-t py-2 text-left hover:bg-muted" key={r.id} onClick={()=>open(r)}><span>{r.title}</span><span className="shrink-0">{path.slack.get(r.id)?path.slack.get(r.id)+" gg di margine":"Critica"}</span></button>)}</details>}
       <p className="px-4 pt-3 text-muted-foreground" role="status">
         {t("{dentro} nel periodo · {fuori} fuori periodo · {senza} senza data", {dentro: inside, fuori: rows.length-inside-undated, senza: undated})}
       </p>

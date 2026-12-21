@@ -598,7 +598,7 @@ export function PersonnelCostsTab({
             <NavyStatCard
               label={t("Costo personale stimato")}
               value={formatCurrency(totali.costoTotale)}
-              sub={t("{lordi} lordi + {oneri} oneri", { lordi: formatCurrency(totali.lordoTotale), oneri: formatCurrency(totali.oneriTotali) })}
+              sub={t("{lordi} lordi + {oneri} oneri", { lordi: formatCurrency(totali.lordoTotale), oneri: formatCurrency(totali.oneriTotali) }) + (totali.costoStraordinari > 0 ? " + " + formatCurrency(totali.costoStraordinari) + " " + t("straordinari") : "")}
               icon={Users}
               tone="text-orange-100"
             />
@@ -614,7 +614,9 @@ export function PersonnelCostsTab({
               sub={
                 totali.costoStraordinari > 0
                   ? t("≈ {costo} stimati", { costo: formatCurrency(totali.costoStraordinari) })
-                  : t("nessuno straordinario registrato")
+                   : totali.oreStraordinario > 0
+                    ? t("costo straordinari da verificare")
+                    : t("nessuno straordinario registrato")
               }
               icon={Zap}
               tone={totali.oreStraordinario > 0 ? "text-amber-200" : "text-blue-100"}

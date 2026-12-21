@@ -24,7 +24,7 @@ import { STATI_SAL } from "@/lib/appalto/rendiconto";
 import { cn } from "@/lib/utils";
 
 interface RigaSal {
-  id: string; numero: number; stato: string; committente_id: string | null; order_id: string | null;
+  id: string; contratto_id?: string | null; numero: number; stato: string; committente_id: string | null; order_id: string | null;
   periodo_dal: string | null; periodo_al: string | null; totale: number | null; netto: number | null;
   inviato_at: string | null; documento_fiscale_id: string | null; created_at: string;
 }
@@ -42,7 +42,7 @@ type Db = { from: (t: string) => any };
 async function leggiStorico(companyId: string): Promise<VoceStorico[]> {
   const db = supabase as unknown as Db;
   const { data, error } = await db.from("appalto_sal")
-    .select("id, numero, stato, committente_id, order_id, periodo_dal, periodo_al, totale, netto, inviato_at, documento_fiscale_id, created_at")
+    .select("id, numero, stato, contratto_id, committente_id, order_id, periodo_dal, periodo_al, totale, netto, inviato_at, documento_fiscale_id, created_at")
     .eq("company_id", companyId)
     .order("created_at", { ascending: false })
     .limit(5000);
@@ -219,7 +219,7 @@ export default function StoricoRendicontiPeriodo() {
                     pannello?.salId === r.id && "bg-slate-100")}>
                   <td className="px-3 py-1.5 font-semibold tabular-nums">{r.numero}</td>
                   <td className="max-w-[14rem] truncate px-3 py-1.5 font-medium text-slate-900" title={r.committente}>{r.committente}</td>
-                  <td className="max-w-[18rem] truncate px-3 py-1.5 text-slate-700" title={r.commessa ?? undefined}>{r.commessa ?? <span className="text-slate-500">{tr("Tutte le commesse")}</span>}</td>
+                  <td className="max-w-[18rem] truncate px-3 py-1.5 text-slate-700" title={r.commessa ?? undefined}>{r.commessa ?? <span className="text-slate-500">{tr("Cumulativo")} · {r.contratto_id?.slice(0,8) ?? tr("Senza contratto")}</span>}</td>
                   <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-slate-600">{giornoIT(r.periodo_dal)} – {giornoIT(r.periodo_al)}</td>
                   <td className="whitespace-nowrap px-3 py-1.5 text-right font-semibold tabular-nums">{r.totale == null ? "—" : formatCurrency(r.totale)}</td>
                   <td className="px-3 py-1.5">

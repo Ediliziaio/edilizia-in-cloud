@@ -18,7 +18,10 @@ import {
 
 export interface CompanyStructureResult extends CompanyStructureSnapshot {
   today: string;
+  ruoliInterni?: Record<string, 'ufficio'|'operativo'>;
+  fissiInPartenza?: number;
   activeOrderIds: string[];
+  nomiAttivi?: Record<string, string>;
   storico: ReturnType<typeof strutturaStorica>;
   /** Le fasi che chiudono il cantiere: serve anche alla singola commessa. */
   statiChiusi: ReadonlySet<string>;
@@ -35,7 +38,7 @@ export function useCompanyStructure(enabled = true) {
 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   return useQuery({
-    queryKey: ["economics", "company-structure", companyId, today, user?.id],
+    queryKey: ["economics", "company-structure", companyId, today, user?.id,"ruoli-v1"],
     enabled: enabled && !!companyId,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<CompanyStructureResult> => {
@@ -57,7 +60,7 @@ export function useCompanyStructure(enabled = true) {
           .order("id").range(da, a)),
         leggiTutteLeRighe((da, a) => supabase
           .from("orders")
-          .select("id, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id", { count: "exact" })
+          .select("id, order_code, description, status, percentuale_avanzamento, work_start_date, work_end_date, fulfillment_status, current_status_id", { count: "exact" })
           .eq("company_id", companyId!)
           .is("deleted_at", null)
           .order("id").range(da, a)),
@@ -119,7 +122,18 @@ export function useCompanyStructure(enabled = true) {
       });
 
       const activeOrderIds=ordersRes.filter(o=>isOrderActiveForStructure(o,today,statiChiusi)).map(o=>o.id);
-      return { ...snapshot, storico, today, statiChiusi, activeOrderIds };
+      const fissiInPartenza = costsRes.reduce((sum, cost) => {
+        const dal = cost.documento_data ?? cost.due_date;
+        if (!dal || dal <= today || dal.slice(0, 7) !== today.slice(0, 7)
+          || (cost.recurrence_end_date && cost.recurrence_end_date < dal)) return sum;
+        return sum + spesaFissaMensile(cost);
+      }, 0);
+      const attivi = new Set(activeOrderIds);
+      const nomiAttivi = Object.fromEntries(ordersRes.filter(o => attivi.has(o.id))
+        .map(o => [o.id, [o.order_code, o.description].filter(Boolean).join(" · ") || o.id]));
+      const ruoliInterni: Record<string,'ufficio'|'operativo'> = {};
+      for(const e of employeesRes) if(personaleInterno(e)) ruoliInterni[e.id]=isOperationalEmployee(e,operativi.has(e.id))?'operativo':'ufficio';
+      return { ...snapshot, ruoliInterni, storico, today, statiChiusi, activeOrderIds, nomiAttivi, fissiInPartenza };
     },
   });
 }

@@ -194,3 +194,21 @@ export function importoPiano(valore: number, base: string) {
   const aliquotaIva = Number(base);
   return { importo: nettoDaLordo(valore, aliquotaIva), aliquotaIva };
 }
+
+/** Simulazione per i soli riepiloghi. I documenti e le voci editabili mantengono le aliquote originali. */
+export function riepilogoIvaVendite(c: Confronto, aliquota?: number | null): Confronto {
+  if (aliquota == null || !ALIQUOTE_IVA.includes(aliquota)) return c;
+  const ricavi = c.ricavi.map(r => {
+    if (!r.ivaMancante || r.voce?.categoria !== "vendite" || r.voce.aliquotaIva != null) return r;
+    const previsto = lordoDi(r.previsto, aliquota);
+    const aFinire = lordoDi(r.aFinire, aliquota);
+    const stima = arrotonda(r.reale + aFinire);
+    return { ...r, aliquota, previsto, aFinire, stima, scostamento: arrotonda(stima - previsto) };
+  });
+  if (ricavi.every((r,i) => r === c.ricavi[i])) return c;
+  const previsto = somma(ricavi.map(r=>r.previsto));
+  const stima = somma(ricavi.map(r=>r.stima));
+  const aFinire = somma(ricavi.map(r=>r.aFinire));
+  const t = { ...c.totali.ricavi, previsto, stima, aFinire, scostamento: arrotonda(stima-previsto) };
+  return { ...c, ricavi, totali: { ...c.totali, ricavi:t } };
+}

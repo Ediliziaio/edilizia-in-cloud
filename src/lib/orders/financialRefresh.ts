@@ -2,6 +2,7 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 
 // Un commit finanziario aggiorna tutti i lettori dello stesso fatto economico.
 const prefixes = new Set([
+  'cg', 'economics',
   'costi-ricorrenti', 'costi-ricorrenti-sintesi', 'uscite-stato', 'costs-andamento-base', 'riparto-fatturato',
   'dashboard-billing-kpi', 'top-clienti-fatturato', 'documenti-report-all',
   'storico-paghe', 'stipendi-mese', 'paghe-scadenze', 'paghe-scarto', 'paghe-mese', 'order-labor-cedolini', 'stipendi-pagati-dipendente', 'prima-nota-dipendenti', 'cedolini', 'paghe-documenti', 'f24-versamenti', 'contabilita-generale', 'documenti-fiscali', 'invoices', 'invoice', 'invoice-reconciliations',
@@ -9,7 +10,7 @@ const prefixes = new Set([
   'incassi-fattura', 'incassi-importate', 'movimenti-cassa', 'ritenute-bonifici',
   'fatture-emesse-importate', 'emessa-importata-dettaglio', 'fatture-ricevute-pagamento', 'fatture-costi-commesse',
   'billing-doc-counts', 'billing-monthly-timeline', 'riba-fornitori', 'sal-matura', 'sal-presenza', 'uscite-senza-fattura', 'distinte-pagamenti',
-  'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario', 'scadenza-dettaglio', 'fattura-conto-generale',
+  'costi-bank-saldi', 'costi-bank-debits', 'costi-verifica-banca', 'costi-verifica-iva', 'costs', 'company-costs', 'costo-annullo-anteprima', 'cashflow', 'prima-nota', 'primaNota', 'scadenzario', 'scadenza-dettaglio', 'fattura-conto-generale',
   'orders', 'ordini-variazione', 'order-supplier-payments', 'order-economics-canonical', 'order-subcontract-statistics',
   'orders-registered-payables', 'orders-margin-scope', 'orders-margin-fuori-pagina', 'elenco-commesse-dettagli',
   'oda-contabilita', 'purchase-orders', 'fatture-ricevute', 'fattura-ricevuta-riepilogo', 'sal-sub', 'sal-sub-tutti',
@@ -39,7 +40,8 @@ const purchasingPrefixes = new Set([
   'oda-pagamenti-riepilogo', 'commessa-impegni-acquisti', 'order-economics-canonical', 'orders',
 ]);
 export function isPurchasingQuery(key: readonly unknown[]) {
-  if (key[0] === "economics" && key[1] === "company-structure") return true;
+  if (key[0] === "economics" && (key[1] === "company-structure" || key[1] === "riparto-attivi")) return true;
+  if (key[0] === "cg" && key[1] === "analisi-mese") return true;
   if (key[0] === "generale-movimenti-operazione") return ["da-seguire", "acquisti", "ddt", "fatture"].includes(String(key[6]));
   return typeof key[0] === 'string' && purchasingPrefixes.has(key[0]);
 }

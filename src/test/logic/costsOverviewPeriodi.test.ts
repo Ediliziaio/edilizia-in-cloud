@@ -108,3 +108,17 @@ describe("Panoramica Costi — periodi", () => {
     expect(r.senzaScadenza.totale).toBe(99999 + 88888);
   });
 });
+
+it("ricompone il totale senza considerare pagati o dovuti i lordi e gli oneri presunti", () => {
+  const input = [
+    cost({id:"employee-salary-1",amount:2000,due_date:"2026-07-31",is_paid:true,isFromOrder:true}),
+    cost({id:"employee-salary-1_inps",amount:500,due_date:"2026-07-31",isFromOrder:true}),
+    cost({amount:100,due_date:"2026-07-01",is_paid:true}),
+    cost({amount:70,due_date:"2026-07-02",isFromOrder:true}),
+  ];
+  for (const mode of ["mese","trimestre","anno"] as const) {
+    expect(buildCostsOverview(input,LUGLIO,mode)).toMatchObject({
+      totalePeriodo:2670,registrati:100,altriModuli:70,personaleStimato:2500,pagatoPeriodo:100,daPagarePeriodo:70
+    });
+  }
+});

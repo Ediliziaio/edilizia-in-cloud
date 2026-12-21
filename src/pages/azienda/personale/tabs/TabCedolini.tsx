@@ -526,6 +526,8 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     .sort((a, b) => (b.mese ?? 0) - (a.mese ?? 0) || a.nome.localeCompare(b.nome));
   const inizio = Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20;
   const pagina = righePaghe.slice(inizio, inizio + 20);
+  const altri = (d: DocumentoPaghe) => d.tipo !== "cedolino" && d.tipo !== "presenze";
+  const mostraAltri = righePaghe.some(r => r.docs.some(altri));
   const selezione = pagina.flatMap(r => r.docs)
     .filter(d => d.per_dipendente && d.hr_profilo_id && !d.pubblicato_at && d.caricamento_id);
   const daPubblicare = selezione.length;
@@ -544,16 +546,16 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
   return (
     <div className="space-y-4 mt-4">
-      {companyId&&!documentsError&&sospese.length>0&&<BusteSospese docs={sospese} company={companyId} edit={canEdit&&permissions.isAdmin&&!userRoles?.includes("super_admin")}/>}
+
       {documentsError && <HrQueryError label={t("Documenti e stato di consegna non disponibili")} onRetry={retryDocuments} />}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex items-center justify-between gap-3 whitespace-nowrap overflow-x-auto [&>*]:shrink-0">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-primary" aria-hidden="true" />
           <h3 className="font-semibold">{t("Cedolini Paga")}</h3>
           <Badge variant="secondary">{righePaghe.length}</Badge>
-          <span className="text-xs text-muted-foreground" title={t("Carica il PDF del consulente per archivio e consegna. Gli inserimenti a mano e i calcoli automatici sono bozze indicative: non ricostruiscono tutte le voci, i fondi o i conguagli. Ore mancanti non autorizzano trattenute.")}>{t("Busta paga originale e prospetto interno sono documenti diversi")}</span>
+          <span className="sr-only" title={t("Carica il PDF del consulente per archivio e consegna. Gli inserimenti a mano e i calcoli automatici sono bozze indicative: non ricostruiscono tutte le voci, i fondi o i conguagli. Ore mancanti non autorizzano trattenute.")}>{t("Busta paga originale e prospetto interno sono documenti diversi")}</span>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca dipendente")} className="h-8 w-44 pl-7 text-sm" />
@@ -561,6 +563,18 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           <Button disabled={!canEdit} size="sm" variant="outline" onClick={apriModulo}>
             <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> {t("Nuovo prospetto")}
           </Button>
+      {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
+        <div className="flex items-center">
+          <Button variant="outline" title={t("Documenti da pubblicare in questa pagina · {n}", { n: String(daPubblicare) })} size="sm" onClick={() => {
+            if (window.confirm(t("Pubblicare i documenti di questa pagina? Totale {n}", { n: String(daPubblicare) }))) {
+              pubblicaMutation.mutate(selezione.map(d => d.id));
+            }
+          }} disabled={pubblicaMutation.isPending}>
+            {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}<span>{t("Pubblica ora")}</span><span className="ml-1 rounded bg-blue-50 text-blue-800 px-1.5">{daPubblicare}</span>
+          </Button>
+        </div>
+      )}
+
           {/* Caricare e pubblicare è del titolare (così le regole del database). */}
           {canEdit && permissions.isAdmin && (
             <Button size="sm" onClick={() => setCaricaOpen(true)}>
@@ -570,19 +584,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         </div>
       </div>
 
-      {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span>{t("Documenti da pubblicare in questa pagina · {n}", { n: String(daPubblicare) })}</span>
-          <Button size="sm" onClick={() => {
-            if (window.confirm(t("Pubblicare i documenti di questa pagina? Totale {n}", { n: String(daPubblicare) }))) {
-              pubblicaMutation.mutate(selezione.map(d => d.id));
-            }
-          }} disabled={pubblicaMutation.isPending}>
-            {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}{t("Pubblica ora")}
-          </Button>
-        </div>
-      )}
-
+      {companyId&&!documentsError&&sospese.length>0&&<BusteSospese docs={sospese} company={companyId} edit={canEdit&&permissions.isAdmin&&!userRoles?.includes("super_admin")}/>}
       {isLoading ? (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
@@ -598,16 +600,19 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         </Card>
       ) : (
         <div className="border rounded-lg overflow-hidden bg-white">
-          <Table>
+          <Table className="whitespace-nowrap tabular-nums [&_td]:py-1.5 [&_td]:px-2 [&_th]:px-2 [&_th]:h-9 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
             <TableHeader>
               <TableRow>
-                <TableHead>{t("Dipendente")}</TableHead>
+                <TableHead className="md:sticky md:left-0 bg-white">{t("Dipendente")}</TableHead>
+                {filterMese === "tutti" && <TableHead>{t("Periodo")}</TableHead>}
                 <TableHead className="text-right">{t("Lordo")}</TableHead>
-                <TableHead className="text-right hidden lg:table-cell">{t("Contributi")}</TableHead>
-                <TableHead className="text-right hidden lg:table-cell">IRPEF</TableHead>
+                <TableHead className="text-right">{t("Contributi")}</TableHead>
+                <TableHead className="text-right">IRPEF</TableHead>
                 <TableHead className="text-right">{t("Netto")}</TableHead>
-                <TableHead>{t("Documenti")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("Consegna")}</TableHead>
+                <TableHead>{t("Busta paga")}</TableHead>
+                <TableHead>{t("Presenze")}</TableHead>
+                {mostraAltri && <TableHead>{t("Altri documenti")}</TableHead>}
+                <TableHead>{t("Consegna")}</TableHead>
                 <TableHead>{t("Stato")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -616,33 +621,41 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                 const c = r.cedolino;
                 const doc = (c ? docPerCedolino.get(c.id) : undefined) ?? r.docs.find((d) => d.tipo === "cedolino");
                 const importo = (v: number | null | undefined) => (v == null ? <span className="text-muted-foreground">—</span> : formatCurrency(v));
+                const documentiRiga = (files: DocumentoPaghe[], prospetto = false) => (
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      {!files.length && !prospetto && <span className="text-muted-foreground">—</span>}
+                      {files.map((d, index) => {
+                        const label = t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo);
+                        const titolo = [t("Scarica"), label, r.nome, files.length > 1 ? index + 1 : null].filter(Boolean).join(" · ");
+                        return (
+                          <Button key={d.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => apri(d.id)} disabled={documentsError} title={titolo} aria-label={titolo}>
+                            <Download className="h-3 w-3" aria-hidden="true" />{altri(d) ? label : "PDF"}{files.length > 1 && " " + (index + 1)}
+                          </Button>
+                        );
+                      })}
+                      {prospetto && c && (
+                        <Button variant="ghost" title={t("Prospetto interno · non validato")} size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => handleExportPdf(c)} disabled={isExporting && exportingId === c.id}>
+                          {isExporting && exportingId === c.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" aria-hidden="true" />}{t("Prospetto interno · non validato")}
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                );
                 return (
                   <TableRow key={r.key}>
-                    <TableCell className="font-medium">
-                      {r.nome}
-                      <p className="mt-0.5 text-xs font-normal text-muted-foreground">{t(MESI[(r.mese ?? 1) - 1])} {r.anno}{c && !doc ? ` · ${t("Prospetto interno · non validato")}` : ""}</p>
-                    </TableCell>
+                    <TableCell className="font-medium bg-white md:sticky md:left-0">{r.nome}</TableCell>
+                    {filterMese === "tutti" && <TableCell className="text-xs text-muted-foreground">{r.mese ? t(MESI[r.mese - 1]) : "—"} {r.anno}</TableCell>}
                     <TableCell className="text-right text-sm">{importo(c?.lordo)}</TableCell>
-                    <TableCell className="text-right text-sm hidden lg:table-cell">{importo(c?.contributi_dipendente)}</TableCell>
-                    <TableCell className="text-right text-sm hidden lg:table-cell">{importo(c?.ritenute_irpef)}</TableCell>
+                    <TableCell className="text-right text-sm">{importo(c?.contributi_dipendente)}</TableCell>
+                    <TableCell className="text-right text-sm">{importo(c?.ritenute_irpef)}</TableCell>
                     <TableCell className="text-right font-semibold text-primary">{importo(c?.netto)}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {r.docs.map((d) => (
-                          <Button key={d.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => apri(d.id)} disabled={documentsError} title={t("Scarica") + " · " + t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}>
-                            <Download className="h-3 w-3" aria-hidden="true" />{t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}
-                          </Button>
-                        ))}
-                        {c && !doc && (
-                          <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => handleExportPdf(c)} disabled={isExporting && exportingId === c.id}>
-                            {isExporting && exportingId === c.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" aria-hidden="true" />}{t("Prospetto")}
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell text-xs">
+                    {documentiRiga(r.docs.filter(d => d.tipo === "cedolino"), !!c && !doc)}
+                    {documentiRiga(r.docs.filter(d => d.tipo === "presenze"))}
+                    {mostraAltri && documentiRiga(r.docs.filter(altri))}
+                    <TableCell className="text-xs">
                       {!doc ? <span className="text-muted-foreground">—</span>
-                        : !doc.pubblicato_at ? <span className="text-amber-700">{t("Non pubblicata")}</span>
+                        : !doc.pubblicato_at ? <span className="text-slate-600">{t("Non pubblicata")}</span>
                         : doc.visto_at ? <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-3.5 w-3.5" />{t("Aperta il")} {dataBreve(doc.visto_at)}</span>
                         : <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" />{t("Non ancora aperta")}</span>}
                     </TableCell>
@@ -672,7 +685,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
       {/* I documenti dell'azienda (riepilogo, F24, Cassa Edile…): una riga sola, non arrivano mai ai dipendenti. */}
       {documentiAziendaVisibili.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white px-3 py-2">
+        <div className="flex overflow-x-auto whitespace-nowrap items-center gap-2 rounded-lg border bg-white px-3 py-2">
           <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="text-sm font-medium">{t("Documenti dell'azienda")}</span>
           {documentiAziendaVisibili.map((d) => (

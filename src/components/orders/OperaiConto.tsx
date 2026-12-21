@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -82,6 +83,7 @@ type Props = {
   mostraCedolini: boolean;
 };
 export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolini }: Props) {
+  const t = useT();
   const [id, setId] = useState<string | null>(null);
   const dati = operaiConto(fonti.allAssignments, fonti.phases, totale, personale);
   const attivo = dati.righe.find((r) => r.id === id);
@@ -210,6 +212,14 @@ export function OperaiConto({ fonti, totale, personale, verifiche, mostraCedolin
                 </div>
               ))}
             </dl>
+            {attivo.piano == null && (
+              <p className="text-sm text-muted-foreground">{t("Ore pianificate assenti. Lo scarto resta indeterminato.")}</p>
+            )}
+            {attivo.daVerificare && (
+              <p role="alert" className="text-sm text-amber-800 dark:text-amber-300">
+                {t("Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.")}
+              </p>
+            )}
             {mostraCedolini && <Cedolini r={attivo} />}
           </DialogContent>
         </Dialog>

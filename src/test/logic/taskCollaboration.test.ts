@@ -1,10 +1,21 @@
 import { it, expect, vi } from "vitest";
 import {
+  commitAction,
   summarize,
   type Action,
   type Kind,
 } from "@/lib/attivita/collaboration";
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+const insert=vi.hoisted(()=>vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {from:()=>({insert})} }));
+it("rinnova la verifica con un solo inserimento senza esporre campi locali",async()=>{
+  insert.mockResolvedValueOnce({error:null});
+  await commitAction("C","T","A","new",{kind:"review",recipient:"B",subject:"Foto",replaceRejected:"old"});
+  expect(insert).toHaveBeenCalledTimes(1);
+  expect(insert).toHaveBeenCalledWith([
+    {company_id:"C",task_id:"T",id:"new",kind:"review",subject:"Foto",reference_id:null,recipient:"B"},
+    {company_id:"C",task_id:"T",id:expect.any(String),kind:"cancel",subject:null,reference_id:"old",recipient:"A"}
+  ]);
+});
 function row(kind: Kind, id: string, reference_id?: string): Action {
   return {
     id,

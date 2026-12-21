@@ -1,3 +1,4 @@
+import { COST_ID_PREFIX } from "@/lib/forecastTypes";
 // ============================================================================
 // CostsOverviewTab — "dove vanno i soldi", per mese / trimestre / anno
 // ============================================================================
@@ -10,13 +11,14 @@
 // da test in src/test/logic/costsOverviewPeriodi.test.ts.
 // ============================================================================
 
+import { ResiduoTesoreria } from "./ResiduoTesoreria";
 import { useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   addMonths, endOfMonth, endOfQuarter, endOfYear, format, getQuarter, isWithinInterval,
   parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths,
 } from "date-fns";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronLeft, Minus, PiggyBank, ReceiptText, Wallet } from "lucide-react";
+import { AlertTriangle, ChevronLeft, HardHat, ReceiptText, Wallet } from "lucide-react";
 import {
   Bar,
   CartesianGrid,
@@ -159,10 +161,17 @@ export function buildCostsOverview(allCosts: UnifiedCost[], month: Date, mode: P
   const byVoce = new Map<string, VocePeriodo>();
   let totalePeriodo = 0;
   let pagatoPeriodo = 0;
+  let personaleStimato = 0;
+  let altriModuli = 0;
+  let registrati = 0;
   for (const c of inPeriod) {
     const amount = Number(c.amount) || 0;
     totalePeriodo += amount;
-    if (c.is_paid) pagatoPeriodo += amount;
+    const stima = c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY);
+    if (stima) personaleStimato += amount;
+    else if (c.isFromOrder) altriModuli += amount;
+    else registrati += amount;
+    if (!stima && c.is_paid) pagatoPeriodo += amount;
     // Una fattura divisa per categoria entra in ogni voce con la sua parte.
     for (const p of partiPerCategoria(c, amount)) {
       const nome = macroVoce({ ...c, category: p.categoria ?? "" });
@@ -172,7 +181,7 @@ export function buildCostsOverview(allCosts: UnifiedCost[], month: Date, mode: P
         byVoce.set(nome, v);
       }
       v.totale += p.importo;
-      if (c.is_paid) v.pagato += p.importo;
+      if (!stima && c.is_paid) v.pagato += p.importo;
       if (!v.costs.includes(c)) { v.count += 1; v.costs.push(c); }
     }
   }
@@ -197,7 +206,10 @@ export function buildCostsOverview(allCosts: UnifiedCost[], month: Date, mode: P
     voci,
     totalePeriodo,
     pagatoPeriodo,
-    daPagarePeriodo: totalePeriodo - pagatoPeriodo,
+    personaleStimato,
+    altriModuli,
+    registrati,
+    daPagarePeriodo: registrati + altriModuli - pagatoPeriodo,
     totalePrec,
     trend,
     // Fuori da ogni periodo per definizione: dichiarati, non nascosti.
@@ -228,7 +240,7 @@ export function CostsOverviewTab({
   const allCosts = data.allCostsUnfiltered as UnifiedCost[];
 
   const [, setSearchParams] = useSearchParams();
-  const { voci, totalePeriodo, pagatoPeriodo, daPagarePeriodo, totalePrec, trend, senzaScadenza } = useMemo(
+  const { voci, totalePeriodo, personaleStimato, registrati, altriModuli, totalePrec, trend, senzaScadenza } = useMemo(
     () => buildCostsOverview(allCosts, month, mode),
     [allCosts, month, mode],
   );
@@ -256,12 +268,9 @@ export function CostsOverviewTab({
     });
   };
 
-  const deltaPct = totalePrec > 0 ? ((totalePeriodo - totalePrec) / totalePrec) * 100 : null;
   const maxVoce = voci.length > 0 ? voci[0].totale : 0;
   const drill = drillVoce ? voci.find((v) => v.nome === drillVoce) ?? null : null;
-  const vocePagataPct = totalePeriodo > 0 ? Math.round((pagatoPeriodo / totalePeriodo) * 100) : 0;
   const labelPeriodo = periodLabel(month, mode);
-  const labelPeriodoPrec = periodLabel(subMonths(periodRange(month, mode).start, mode === "anno" ? 12 : mode === "trimestre" ? 3 : 1), mode);
 
   if(data.isError)return <div role="alert" className="rounded-xl border p-4">{tr("Costi incompleti. Verifica le fonti prima di usare i totali.")} <button type="button" className="underline" onClick={()=>data.refetchAll()}>{tr("Riprova")}</button></div>;
 
@@ -314,27 +323,7 @@ export function CostsOverviewTab({
             ))}
           </div>
         </div>
-        {deltaPct !== null && (
-          <Badge
-            variant="outline"
-            className={cn(
-              "gap-1 text-xs max-sm:hidden",
-              deltaPct > 3 && "border-red-300 text-red-700 dark:text-red-400",
-              deltaPct < -3 && "border-emerald-300 text-emerald-700 dark:text-emerald-400",
-            )}
-          >
-            {deltaPct > 3 ? (
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            ) : deltaPct < -3 ? (
-              <ArrowDownRight className="h-3.5 w-3.5" />
-            ) : (
-              <Minus className="h-3.5 w-3.5" />
-            )}
-            {tr("{pct}% vs {periodo}", { pct: Math.abs(deltaPct).toFixed(0), periodo: labelPeriodoPrec })}
-          </Badge>
-        )}
       </div>
-
       {/* Testata navy di famiglia: il periodo scelto in tre card in vetro.
           Mobile: due numeri, nome e cifra (vedi sotto). */}
       <div className="overflow-hidden rounded-2xl border border-border shadow-sm max-sm:hidden">
@@ -346,34 +335,38 @@ export function CostsOverviewTab({
             <NavyStatCard
               label={tr("Totale {labelPeriodo}", { labelPeriodo })}
               value={formatCurrency(totalePeriodo)}
-              sub={tr("{n} voci · prima {importo}", { n: voci.length, importo: formatCurrency(totalePrec) })}
+              sub={tr("{n} categorie · prima {importo}", { n: voci.length, importo: formatCurrency(totalePrec) })}
               icon={Wallet}
               tone="text-orange-100"
               // Costi che salgono: pillola rossa.
               variazione={totalePrec > 0 ? { pct: ((totalePeriodo - totalePrec) / totalePrec) * 100, piuEMeglio: false, nota: tr("Rispetto al periodo prima") } : undefined}
             />
             <NavyStatCard
-              label={tr("Già pagato")}
-              value={formatCurrency(pagatoPeriodo)}
-              sub={tr("{pct}% del periodo", { pct: vocePagataPct })}
-              icon={PiggyBank}
+              label={tr("Spese registrate")}
+              value={formatCurrency(registrati)}
+              sub={tr("Per scadenza · IVA esclusa")}
+              icon={ReceiptText}
               tone="text-emerald-200"
             />
             <NavyStatCard
-              label={tr("Da pagare")}
-              value={formatCurrency(daPagarePeriodo)}
-              sub={tr("nel periodo, scaduti compresi")}
-              icon={ReceiptText}
+              label={tr("Personale stimato")}
+              value={data.personaleIncluso ? formatCurrency(personaleStimato) : "—"}
+              sub={data.personaleIncluso ? tr("Lordo e oneri · esclusi straordinari") : tr("Escluso dai totali per il tuo profilo")}
+              icon={HardHat}
             />
+            {altriModuli !== 0 && <div className="col-span-full px-2 py-1 text-xs text-blue-100">{tr("Nel totale anche costi da altri moduli")} · {formatCurrency(altriModuli)}</div>}
           </div>
         </div>
       </div>
 
+      <ResiduoTesoreria dal={format(periodRange(month,mode).start,"yyyy-MM-dd")} al={format(periodRange(month,mode).end,"yyyy-MM-dd")} />
       <KpiMobili
         className="sm:hidden"
         voci={[
           { label: tr("Totale {labelPeriodo}", { labelPeriodo }), valore: formatCurrency(totalePeriodo) },
-          { label: tr("Da pagare"), valore: formatCurrency(daPagarePeriodo), tono: daPagarePeriodo > 0 ? "text-rose-600" : undefined },
+          { label: tr("Spese registrate"), valore: formatCurrency(registrati) },
+          { label: tr("Personale stimato"), valore: data.personaleIncluso ? formatCurrency(personaleStimato) : tr("Escluso") },
+          ...(altriModuli !== 0 ? [{ label: tr("Altri moduli"), valore: formatCurrency(altriModuli) }] : []),
         ]}
       />
 
@@ -448,7 +441,7 @@ export function CostsOverviewTab({
                       variant={c.is_paid ? "secondary" : "outline"}
                       className={cn("shrink-0 text-[11px] max-sm:hidden", !c.is_paid && "border-sky-300 text-sky-700")}
                     >
-                      {c.is_paid ? tr("Pagato") : tr("Da pagare")}
+                      {c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY) ? tr("Stima") : c.is_paid ? tr("Pagato") : tr("Da pagare")}
                     </Badge>
                     <span className={cn("w-24 shrink-0 text-right text-sm font-semibold tabular-nums max-sm:w-auto max-sm:text-[13px]", c.is_paid && "max-sm:text-emerald-700 dark:text-emerald-400")}>
                       {formatCurrency(Number(c.amount))}
