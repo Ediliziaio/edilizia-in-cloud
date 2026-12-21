@@ -1582,28 +1582,28 @@ src/pages/azienda/MezzoDetail.tsx,485,onClick,018a65b045237f15,da classificare
 src/pages/azienda/NumeriAppalto.tsx,155,onClick,6787f045ec542a21,da classificare
 src/pages/azienda/NumeriAppalto.tsx,201,onClick,326d750511def82f,da classificare
 src/pages/azienda/NumeriAppalto.tsx,209,onClick,d5ce6506377472cd,da classificare
-src/pages/azienda/OrderDetail.tsx,1366,onClick,ddca2e1f94e99313,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1373,onClick,5b10fb10ba4e5a22,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1383,onClick,98555351ef7ec2ca,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1400,onClick,542ecc4172b40ff8,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1431,onClick,5d515dfd4a3d53ea,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1433,onClick,5fa2f3f2c9be1843,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1443,onClick,d7069c15e6ae4b25,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1455,onClick,022be3b47b0bea03,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1467,onClick,7262b5dea84596e8,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1479,onClick,69b60c6c24e26a49,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1494,onSelect,4723f3fe37b1ffcc,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1495,onSelect,6884436920541b6a,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1496,onSelect,59181856f9ed46cd,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1812,onClick,3f48ee59f7c07b7f,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1818,onClick,3f48ee59f7c07b7f,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1821,onClick,e1edd284584d75d7,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1901,onClick,607c9945b24d4ddb,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,1912,onSave,8100a8b37fb13cda,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,2021,onClick,bec5fcb5fe521051,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,2505,onConfirm,240b9ef16649df18,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,2533,onClick,5b662d972fc83b24,A50 A12 A16 A22 A23 A52
-src/pages/azienda/OrderDetail.tsx,2539,onClick,c6fd8717e864fafc,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1367,onClick,ddca2e1f94e99313,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1374,onClick,5b10fb10ba4e5a22,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1384,onClick,98555351ef7ec2ca,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1401,onClick,542ecc4172b40ff8,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1432,onClick,5d515dfd4a3d53ea,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1434,onClick,5fa2f3f2c9be1843,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1444,onClick,d7069c15e6ae4b25,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1456,onClick,022be3b47b0bea03,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1468,onClick,7262b5dea84596e8,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1480,onClick,69b60c6c24e26a49,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1495,onSelect,4723f3fe37b1ffcc,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1496,onSelect,6884436920541b6a,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1497,onSelect,59181856f9ed46cd,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1813,onClick,3f48ee59f7c07b7f,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1819,onClick,3f48ee59f7c07b7f,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1822,onClick,e1edd284584d75d7,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1904,onClick,607c9945b24d4ddb,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,1915,onSave,8100a8b37fb13cda,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,2024,onClick,bec5fcb5fe521051,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,2508,onConfirm,240b9ef16649df18,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,2536,onClick,5b662d972fc83b24,A50 A12 A16 A22 A23 A52
+src/pages/azienda/OrderDetail.tsx,2542,onClick,c6fd8717e864fafc,A50 A12 A16 A22 A23 A52
 src/pages/azienda/OrderDiaryPage.tsx,99,onClick,9a173ecd80e13510,A19
 src/pages/azienda/OrdersList.tsx,1625,onClick,7b87852aa09193a6,da classificare
 src/pages/azienda/OrdersList.tsx,1648,onClick,9390ec0996e4766c,da classificare
@@ -12709,10 +12709,10 @@ src/components/orders/OrderDocumentiFornitore.tsx,866,onClick,6cb86b2b81fa78cf,d
 src/components/orders/OrderDocumentiFornitore.tsx,904,onClick,b00078ac12dec42a,da classificare
 src/components/orders/OrderDocumentiFornitore.tsx,915,onClick,c37d28b0cb89e096,da classificare
 src/components/orders/OrderEconomicsSummary.tsx,465,onClick,86ef83c032dd60fe,da classificare
-src/components/orders/OrderEconomicsSummary.tsx,506,onClick,56c2764c78a0855e,da classificare
-src/components/orders/OrderEconomicsSummary.tsx,513,onClick,9fbd259075b610ff,da classificare
-src/components/orders/OrderEconomicsSummary.tsx,556,onClick,f5d43a234cbc12c9,da classificare
-src/components/orders/OrderEconomicsSummary.tsx,768,onClick,c71a64795d5e07e9,da classificare
+src/components/orders/OrderEconomicsSummary.tsx,524,onClick,56c2764c78a0855e,da classificare
+src/components/orders/OrderEconomicsSummary.tsx,531,onClick,9fbd259075b610ff,da classificare
+src/components/orders/OrderEconomicsSummary.tsx,579,onClick,f5d43a234cbc12c9,da classificare
+src/components/orders/OrderEconomicsSummary.tsx,791,onClick,c71a64795d5e07e9,da classificare
 src/components/orders/OrderErrors.tsx,666,onClick,36c7fb23e7ad396f,da classificare
 src/components/orders/OrderErrors.tsx,732,onClick,02bcd1774937241c,da classificare
 src/components/orders/OrderErrors.tsx,805,onClick,e3973c273f769531,da classificare
@@ -13584,12 +13584,12 @@ src/components/orders/VisteCosti.tsx,117,onClick,3fdc7d7c6c4e82b7,da classificar
 src/components/orders/VociRapportinoUfficio.tsx,35,onClick,dda6b8582b801ce1,da classificare
 src/components/orders/VociRapportinoUfficio.tsx,72,onClick,7ced8baf7bab9a9a,da classificare
 src/components/orders/VociRapportinoUfficio.tsx,73,onClick,f1038309bb362b5e,da classificare
-src/components/orders/WorkAssignmentRow.tsx,166,onClick,7f3686676783909e,da classificare
-src/components/orders/WorkAssignmentRow.tsx,181,onClick,834e3e7637a62d12,da classificare
-src/components/orders/WorkAssignmentRow.tsx,196,onClick,7b2cc8d519169650,da classificare
-src/components/orders/WorkAssignmentRow.tsx,232,onClick,ea8b1abe84146116,da classificare
-src/components/orders/WorkAssignmentRow.tsx,236,onClick,047b7383daff1062,da classificare
-src/components/orders/WorkAssignmentRow.tsx,236,onClick,aad0e7a26863540c,da classificare
+src/components/orders/WorkAssignmentRow.tsx,172,onClick,7f3686676783909e,da classificare
+src/components/orders/WorkAssignmentRow.tsx,187,onClick,834e3e7637a62d12,da classificare
+src/components/orders/WorkAssignmentRow.tsx,202,onClick,7b2cc8d519169650,da classificare
+src/components/orders/WorkAssignmentRow.tsx,242,onClick,ea8b1abe84146116,da classificare
+src/components/orders/WorkAssignmentRow.tsx,246,onClick,047b7383daff1062,da classificare
+src/components/orders/WorkAssignmentRow.tsx,246,onClick,aad0e7a26863540c,da classificare
 src/components/orders/articoli/AggiungiArticoloDialog.tsx,454,onClick,9dfe9c88a16577bc,da classificare
 src/components/orders/articoli/AggiungiArticoloDialog.tsx,455,onClick,7e0bc877c7069708,da classificare
 src/components/orders/articoli/AggiungiArticoloDialog.tsx,472,onSelect,2e28583ed0a5fc1c,da classificare

@@ -1618,7 +1618,7 @@ describe("Clienti e render dall'assistente (18/12/2026)", () => {
     expect(testo(r)).not.toContain(B);
   });
   it.each(["Claude","ChatGPT"])("%s OAuth simulato, verifica impresa prima di proporre o scrivere, rilettura e retry",async(client)=>{
-    const args={descrizione:"Prova MCP 240",cliente_id:A,importo:1000,iva:22,request_id:REQUEST};
+    const args={confirmed:true,descrizione:"Prova MCP 240",cliente_id:A,importo:1000,iva:22,request_id:REQUEST};
     for(const livello of ["operativo","proponi","consulente"]){
       const s=server({client,staff:{},livello});
       s.rows.adminAzienda=[{}];
@@ -1644,7 +1644,9 @@ describe("Clienti e render dall'assistente (18/12/2026)", () => {
     const staff={can_view_orders:true,can_edit_orders:true,can_view_order_amounts:true};
     const s=server({client,staff});
     s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
-    const args={descrizione:"Test saldo",importo:211764.71,iva:10,request_id:REQUEST};
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles.push({user_id:A,role:"customer"});
+    const args={confirmed:true,cliente_id:A,descrizione:"Test saldo",importo:211764.71,iva:10,request_id:REQUEST};
     const esito=await s.call("crea_commessa",args);
     expect(esito.body.result.isError,testo(esito)).not.toBe(true);
     expect(JSON.parse(testo(esito)).commessa.balance_amount).toBe(232941.18);
@@ -1653,7 +1655,9 @@ describe("Clienti e render dall'assistente (18/12/2026)", () => {
     expect(s.rows.orders).toHaveLength(1);
     const senza=server({client,staff:{...staff,can_view_order_amounts:false}});
     senza.rows.order_statuses=s.rows.order_statuses;
-    const r=await senza.call("crea_commessa",{descrizione:"Senza importi",request_id:REQUEST});
+    senza.rows.profiles=[mario(A)];
+    senza.rows.user_roles.push({user_id:A,role:"customer"});
+    const r=await senza.call("crea_commessa",{confirmed:true,cliente_id:A,descrizione:"Senza importi",request_id:REQUEST});
     expect(r.body.result.isError,testo(r)).not.toBe(true);
     for(const campo of ["balance_amount","vat_rate","total_amount"]) expect(JSON.parse(testo(r)).commessa).not.toHaveProperty(campo);
   });
@@ -1699,7 +1703,9 @@ describe("Clienti e render dall'assistente (18/12/2026)", () => {
   it("se la RPC restituisce un ID ma la rilettura manca, non dichiara successo e il retry non ricrea",async()=>{
     const s=server({letturaOrdineFallita:true});
     s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
-    const args={descrizione:"Prova di recupero",request_id:REQUEST};
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles.push({user_id:A,role:"customer"});
+    const args={confirmed:true,cliente_id:A,descrizione:"Prova di recupero",request_id:REQUEST};
     for (let tentativo=0;tentativo<2;tentativo++){
       const r=await s.call("crea_commessa",args);
       expect(r.body.result.isError).toBe(true);
@@ -1713,12 +1719,41 @@ describe("Clienti e render dall'assistente (18/12/2026)", () => {
     expect((await s.call("crea_commessa",{descrizione:"Prova",request_id:REQUEST})).status).toBe(401);
     expect(s.rows.orders).toHaveLength(0);
   });
+  it.each(["Claude","ChatGPT"])("%s non crea né propone commesse senza cliente o conferma",async client=>{
+    for(const livello of ["operativo","proponi"]){
+      const s=server({client,livello});
+      const base={descrizione:"Commessa da verificare",request_id:REQUEST};
+      for(const dati of [{cliente_id:A},{cliente_id:A,confirmed:false},{confirmed:true},{cliente:"  ",confirmed:true},{cliente_id:A,cliente_nuovo:true,confirmed:true}]){
+        const r=await s.call("crea_commessa",{...base,...dati});
+        expect(r.body.result.isError).toBe(true);
+      }
+      expect(s.calls.some(c=>["mcp_reserve_tool_call","agente_azione_coda","create_order_atomic","prossimo_numero_commessa"].includes(c.name))).toBe(false);
+      expect(s.rows.orders).toHaveLength(0);
+    }
+  });
+  it.each(["Claude","ChatGPT"])("%s verifica cliente e dati di cantiere prima di dichiarare la creazione",async client=>{
+    const s=server({client});
+    s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
+    const args={descrizione:"Cantiere",confirmed:true,cliente:"Mario",request_id:REQUEST};
+    expect((await s.call("crea_commessa",args)).body.result.isError).toBe(true);
+    expect(s.rows.orders).toHaveLength(0);
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles.push({user_id:A,role:"customer"});
+    const parziale=await s.call("crea_commessa",{...args,request_id:webcrypto.randomUUID()});
+    expect(testo(parziale)).toContain("cliente_id");
+    const discordante=await s.call("crea_commessa",{...args,cliente_id:A,cliente:"Altra Persona",request_id:webcrypto.randomUUID()});
+    expect(testo(discordante)).toContain("non coincidono");
+    expect(s.rows.orders).toHaveLength(0);
+    const ok=await s.call("crea_commessa",{...args,cliente:"Mario Rossi",request_id:webcrypto.randomUUID(),indirizzo_cantiere:"Via Demo 1",data_inizio:"2098-01-03",data_fine:"2098-01-04"});
+    expect(JSON.parse(testo(ok))).toMatchObject({commessa:{customer_id:A,work_address:"Via Demo 1"},da_completare:["fasi","squadra"]});
+    expect(s.rows.orders).toHaveLength(1);
+  });
   it("con due clienti omonimi la commessa non parte: chiede quale",async()=>{
     const s=server();
     s.rows.profiles=[mario(A),mario(B)];
     s.rows.user_roles=[{user_id:A,role:"customer"},{user_id:B,role:"customer"}];
     s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
-    const r=await s.call("crea_commessa",{descrizione:"Rifacimento bagno",cliente:"Mario Rossi",request_id:REQUEST});
+    const r=await s.call("crea_commessa",{confirmed:true,descrizione:"Rifacimento bagno",cliente:"Mario Rossi",request_id:REQUEST});
     expect(r.body.result.isError).toBe(true);
     expect(testo(r)).toContain(A);
     expect(testo(r)).toContain(B);
