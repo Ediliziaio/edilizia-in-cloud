@@ -46,6 +46,7 @@ function Cella({ valore, nota, tono, href, nome }: { valore: string; nota?: stri
 
 interface Props {
   n: NumeriOperazione;
+  sintetica?: boolean;
   stima?: boolean;
   suiCosti?: boolean;
   ivaVendite?: { netto: number; lordo?: number; simulazione?: number | null; errore: boolean; parziale?: boolean };
@@ -71,7 +72,7 @@ interface Props {
   linkPiano?: string;
 }
 
-export function QuadroPrevisionale({ n, stima, suiCosti, ivaVendite, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
+export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, origineVendita, etichettaVendita, incassato, budgetParziale, budgetInBozza, notaCostiPrevisti, superficieAMano, appalto = false, spesoInBarra = false, pagatiCosti = null, linkVendite, linkCosti, linkPiano }: Props) {
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const vendita = ivaVendite && ivaVendite.netto === p.vendita ? ivaVendite : null;
@@ -89,7 +90,7 @@ export function QuadroPrevisionale({ n, stima, suiCosti, ivaVendite, origineVend
 
   return (
     <div className="quadro-prev">
-      <div className="quadro-prev-testata">
+      {!sintetica && <div className="quadro-prev-testata">
         <span className="quadro-prev-titolo">{t("Previsionale e reale")}</span>
         {mq ? (
           <span className="quadro-prev-mq">
@@ -108,7 +109,7 @@ export function QuadroPrevisionale({ n, stima, suiCosti, ivaVendite, origineVend
               : t("scrivila nella scheda Dati, o metti i metri quadri delle unità")}
           </span>
         )}
-      </div>
+      </div>}
 
       <div role="table" aria-label={t("Previsionale e reale")} className="quadro-prev-griglia">
         <div role="row" className="contents">
@@ -155,7 +156,7 @@ export function QuadroPrevisionale({ n, stima, suiCosti, ivaVendite, origineVend
         </div>
       </div>
 
-      {!stima && !budgetInBozza && r.costi !== 0 && (n.scartoCosti !== null || n.scartoCostoMq !== null) && (
+      {!sintetica && !stima && !budgetInBozza && r.costi !== 0 && (n.scartoCosti !== null || n.scartoCostoMq !== null) && (
         <p className="quadro-prev-scarto">
           {n.scartoCosti !== null && (
             <span className={cn(tonoScarto === "rosso" && "generale-negative", tonoScarto === "verde" && "generale-positive")}>

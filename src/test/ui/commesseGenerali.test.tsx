@@ -399,6 +399,29 @@ describe("le schede dei moduli", () => {
     }
   });
 
+  it("la sintesi conserva quadro, confronto e pulsante per tornare alla vista completa", () => {
+    const base = riepilogo();
+    m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo" } };
+    m.piano = calcolaPianoEconomico({
+      oggi: "2026-01-01", generaleId: "g", voci: vociPiano(ipotesiDiPartenza("sviluppo", "2026-01")),
+      righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
+    });
+    disegna();
+    const quadro = within(screen.getByRole("region", { name: "La commessa in numeri" }));
+    const tabella = quadro.getByRole("table", { name: "Previsionale e reale" });
+    const cambio = quadro.getByRole("button", { name: "Vista sintetica" });
+    cambio.focus();
+    fireEvent.click(cambio);
+    expect(quadro.getByRole("button", { name: "Vista completa" })).toBe(cambio);
+    expect(cambio).toHaveFocus();
+    expect(tabella).toBeVisible();
+    expect(quadro.queryByText(/Costi registrati/)).toBeNull();
+    fireEvent.click(cambio);
+    expect(cambio).toHaveAccessibleName("Vista sintetica");
+    expect(tabella).toBeVisible();
+    expect(quadro.getByText(/Costi registrati/)).toBeVisible();
+  });
+
   it("mostra come provvisoria la stima a finire separandola dal budget originario",()=>{
     const base=riepilogo();
     m.riepilogo={...base,generale:{...base.generale,modello:"sviluppo"}};
