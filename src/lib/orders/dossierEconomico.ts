@@ -73,7 +73,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     righe<Record<string, unknown>>(db.rpc("commessa_costo_personale_per_fase", {p_order_id: orderId})),
     righe<Record<string, unknown>>(db.from("order_external_teams").select("phase_id, total_cost, cost_preventivo, vat_rate").eq("order_id", orderId)),
     righe<Record<string, unknown>>(db.from("order_work_phases").select("id, name, position, status, percentuale, start_date, end_date, importo_venduto").eq("order_id", orderId).order("position")),
-    righe<Record<string, unknown>>(db.from("order_items").select("id, phase_id, quantity, unit_price, discount_percent, purchase_price, standard_cost").filter("natura_riga", "eq", "materiale").eq("order_id", orderId)),
+    righe<Record<string, unknown>>(db.from("order_items").select("id, phase_id, quantity, unit_price, discount_percent, purchase_price, standard_cost, ddt_riga_origine_id").filter("natura_riga", "eq", "materiale").eq("order_id", orderId)),
     righe<Record<string, unknown>>(db.from("order_work_phase_voci").select("phase_id, quantita, costo_manodopera, costo_materiali").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     allPaymentRows<Record<string, unknown>>((da, a) => db.from("purchase_order_items").select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
       .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null).order("id").range(da, a)),
@@ -109,6 +109,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     righe: materiali.map((r) => ({
       id: r.id as string, phase_id: (r.phase_id as string) ?? null, quantity: n(r.quantity),
       unit_price: r.unit_price == null ? null : n(r.unit_price), discount_percent: r.discount_percent == null ? null : n(r.discount_percent),
+      ddt_riga_origine_id: (r.ddt_riga_origine_id as string) ?? null,
       purchase_price: r.purchase_price == null ? null : n(r.purchase_price), standard_cost: r.standard_cost == null ? null : n(r.standard_cost),
     })) as RigaContrattoFase[],
     assegnazioni,

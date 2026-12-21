@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { useCostiMaterialiFasi } from "@/hooks/useCostiMaterialiFasi";
 import { useCostiDirettiFasi } from "@/hooks/useCostiDirettiFasi";
-import { economiaFasi, valorizzaRighe } from "@/lib/orders/economiaFasi";
+import { economiaFasi, extraDaConsegna, valorizzaRighe } from "@/lib/orders/economiaFasi";
 import { ripartisciCostiDiretti } from "@/lib/orders/costiDirettiFasi";
 import { consumiPerArticolo, posaPerFaseDi } from "@/lib/distinta/consumiMateriali";
 import { formatCurrency as euro } from "@/lib/formatters";
@@ -102,7 +102,7 @@ export function ConsumiCantiere({ orderId, fonti }: { orderId: string; fonti: Fo
             : numero(lotti.reduce((s, l) => s + l[campo], 0));
           const totale = {
             id: r.id,
-            valori: [r.name, r.unita_misura || "—", numero(r.quantity), quantita("scarichi"),
+            valori: [r.name, r.unita_misura || "—", extraDaConsegna(r) ? "Extra da DDT" : numero(r.quantity), quantita("scarichi"),
               c?.altreUnita.size ? "Verifica U.M." : c ? numero(c.posati) : "—", quantita("resi")],
           };
           return misto ? [totale, ...lotti.map((l, i) => ({

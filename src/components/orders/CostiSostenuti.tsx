@@ -385,7 +385,12 @@ export function ElencoCosti({
                                   " " +
                                   (r.unita || "")}
                             </td>
-                            <td className="text-right">{r.prezzo == null ? "—" : euro(r.prezzo)}</td>
+                            <td className="text-right">
+                              {r.prezzo != null && r.riferimento && r.ordine && documenti && (
+                                <span className="mr-1 text-[11px] text-muted-foreground">ODA</span>
+                              )}
+                              {r.prezzo == null ? "—" : euro(r.prezzo)}
+                            </td>
                           </>
                         )}
                         <td className="sticky right-0 bg-background text-right font-medium">

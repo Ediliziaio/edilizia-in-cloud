@@ -31,6 +31,7 @@ import type { TotalePrevistoSalvato } from "./previsionaleSalvato";
  */
 
 export interface RigaContrattoFase {
+  ddt_riga_origine_id?: string | null;
   id: string;
   phase_id: string | null;
   quantity: number;
@@ -203,6 +204,12 @@ const VOCI = ["manodopera", "ditte", "materiali"] as const;
 export function vendutoRiga(r: Pick<RigaContrattoFase, "quantity" | "unit_price" | "discount_percent">): number {
   const sconto = Math.min(100, Math.max(0, numero(r.discount_percent)));
   return numero(r.quantity) * numero(r.unit_price) * (1 - sconto / 100);
+}
+
+// Gli articoli creati alla consegna senza vendita sono consuntivi. Una riga di
+// preventivo ricevuta tramite DDT conserva invece il proprio costo previsto.
+export function extraDaConsegna(r: Pick<RigaContrattoFase, 'ddt_riga_origine_id' | 'unit_price'>) {
+  return !!r.ddt_riga_origine_id && numero(r.unit_price) === 0;
 }
 
 /** Costo previsto della riga: costo d'acquisto, altrimenti costo standard. */
@@ -398,10 +405,11 @@ export function economiaFasi(input: {
     const prezzo = vendutoRiga(r);
     s.vendutoRighe += prezzo;
     if (prezzo > 0) s.righePrezzate += 1;
-    const costoArticolo = costoPrevistoRiga(r);
+    const extra = extraDaConsegna(r);
+    const costoArticolo = extra ? 0 : costoPrevistoRiga(r);
     // Una voce venduta può rappresentare solo lavoro. Le righe di solo
     // consumo, invece, richiedono un costo oppure la copertura del computo.
-    if (prezzo === 0 && numero(r.quantity) > 0 && costoArticolo <= 0) s.materialiDaVerificare = true;
+    if (!extra && prezzo === 0 && numero(r.quantity) > 0 && costoArticolo <= 0) s.materialiDaVerificare = true;
     s.previsto.materiali += costoArticolo;
     s.righe += 1;
     const costo = consuntivoRighe.get(r.id) ?? 0;
