@@ -21,17 +21,18 @@ const insert = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: "demo", name: "Demo 2" }, role: stato.role, user: { id: "admin" } }),
 }));
-vi.mock("@/components/integrations/AssistenteAiDipendenti", () => ({ InterruttoreDipendenti: () => null }));
+vi.mock("@/components/integrations/AssistenteAiDipendenti", () => ({ InterruttoreDipendenti: (): null => null }));
 vi.mock("@/hooks/useOAuthGrants", () => ({ useOAuthGrants: () => stato, useRevokeOAuthGrant: () => ({ mutateAsync: stato.revoke }) }));
 vi.mock("@/lib/apiKeyUtils", () => ({
-  generateApiKey: () => "fake", hashApiKey: async () => "hash", getKeyPrefix: () => "fake", computeExpiresAt: () => null,
+  generateApiKey: () => "fake", hashApiKey: async () => "hash", getKeyPrefix: () => "fake", computeExpiresAt: (): null => null,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: async () => ({ data: { user: { id: "admin" } } }) },
     from() {
       const q = { select: () => q, eq: () => q, ilike: () => q, limit: () => q,
-        order: async () => ({ data: [] }), maybeSingle: async () => ({ data: null }), insert };
+        order: async (): Promise<{ data: never[] }> => ({ data: [] }),
+        maybeSingle: async (): Promise<{ data: null }> => ({ data: null }), insert };
       return q;
     },
   },
