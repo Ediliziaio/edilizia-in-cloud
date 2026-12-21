@@ -1,3 +1,4 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {RiepilogoCommerciale} from "./RiepilogoCommerciale";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
 import { ControlloPreventivo } from "./ControlloPreventivo";
@@ -104,7 +105,7 @@ export function InviaFirmaCard(props: PropsInvio) {
 
   // Quote-ombra collegata al progetto (null = mai preparata). React Query:
   // niente fetch-in-effect e refetch pulito dopo l'invio.
-  const { data: quote = null, isLoading: loading, refetch } = useQuery<ModuleQuoteRow | null>({
+  const { data: quote = null, isLoading: loading, isError: erroreFirma, refetch } = useQuery<ModuleQuoteRow | null>({
     queryKey: ["module-quote", props.companyId, props.moduleKey, props.progettoId],
     enabled: !!props.companyId && !!props.progettoId,
     refetchInterval: ({ state }) => state.data?.sent_at && !esitoOffertaModulo(state.data) ? 15_000 : false,
@@ -365,10 +366,14 @@ export function InviaFirmaCard(props: PropsInvio) {
       <span>{props.disabled ? props.disabledReason : senzaPermesso ? t(SERVE_IL_PERMESSO) : esito ? FRASI_OFFERTA_MODULO[esito] : t("Solo prova locale")}</span>
     </div>;
   }
+  const faseCommerciale = props.moduleKey === "computo" && !demo && !loading && !erroreFirma && !esito && permessi.canEditPreventivi && !permessi.solaLettura && (
+    <FaseCommerciale companyId={props.companyId} id={props.progettoId} computo status={quote?.status ?? "bozza"} disabilitato={props.disabled} />
+  );
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
       <>
+        {faseCommerciale}
         {stato && (
           <div className={cn("flex items-center gap-2 rounded-xl px-3 py-2", stato.cls)}>
             <stato.icon className="h-4 w-4 shrink-0" />
@@ -422,6 +427,8 @@ export function InviaFirmaCard(props: PropsInvio) {
   }
 
   return (
+    <>
+    {faseCommerciale}
     <Card className="border-emerald-200 bg-emerald-50/40">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">
@@ -507,5 +514,6 @@ export function InviaFirmaCard(props: PropsInvio) {
         {dialogInvio}
       </CardContent>
     </Card>
+    </>
   );
 }

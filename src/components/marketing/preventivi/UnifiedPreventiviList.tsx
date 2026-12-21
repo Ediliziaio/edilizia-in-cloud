@@ -1,3 +1,5 @@
+import { useFasiCommerciali } from "./FaseCommerciale";
+import { fasi, situazioneCommerciale } from "@/lib/preventivi/faseCommerciale";
 import { leggiPagine } from "@/lib/preventivi/hubAnalisi";
 import { AnteprimaHub } from "./AnteprimaHub";
 import { SilvioPreventivi } from "./SilvioPreventivi";
@@ -123,6 +125,7 @@ export interface UnifiedRow {
   apertoIl?: string | null;
   commerciale_id: string | null;
   commerciale_nome: string | null;
+  fase?: keyof typeof fasi;
   stato_unif: UnifiedStato;
   stato_raw: string;
   /** «Perso» perché è passata la validità: si legge «Scaduto», come nella pagina del preventivo. */
@@ -133,7 +136,7 @@ export interface UnifiedRow {
 }
 
 const SCADUTO = { label: "Scaduto", className: "bg-amber-100 text-amber-800 border-amber-200" };
-const targaStato = (r: UnifiedRow) => (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
+const targaStato = (r: UnifiedRow) => r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
 function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
@@ -277,6 +280,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     });
   };
   const { role, user } = useAuth();
+  const { data: fasiSalvate, isError: erroreFasi, refetch: rileggiFasi } = useFasiCommerciali(companyId);
   // Elimina chi modifica i preventivi (12/11/2026), non solo l'amministratore.
   const puoEliminare = role === "super_admin" || role === "company_admin" || canEditPreventivi;
   const [daCestinare, setDaCestinare] = useState<UnifiedRow | null>(null);
@@ -742,7 +746,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         })(),
         commerciale_id: q.salesperson_id,
         commerciale_nome: q.salesperson_id ? commercialeNameById.get(q.salesperson_id) ?? null : null,
-        stato_unif: mapClassicoStato(q.status),
+        ...situazioneCommerciale(q.status, fasiSalvate?.get(q.id)),
         scaduto: normalizzaStatoPreventivo(q.status) === "scaduta",
         stato_raw: q.status,
         totale: q.total != null ? Number(q.total) : null,
@@ -915,7 +919,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         titolo: [c.titolo.trim() || "Computo metrico", c.voci ? `${c.voci} ${c.voci === 1 ? "voce" : "voci"}` : null, c.locale ? "solo su questo PC" : null].filter(Boolean).join(" · "),
         cliente: c.cliente.trim() || "—",
         commerciale_id: null, commerciale_nome: null,
-        stato_unif: c.firma ? mapClassicoStato(c.firma.status) : "bozza",
+        ...situazioneCommerciale(c.firma?.status ?? "bozza", fasiSalvate?.get(c.id)),
         scaduto: normalizzaStatoPreventivo(c.firma?.status) === "scaduta",
         stato_raw: c.firma?.status ?? "bozza",
         totale: c.firma?.total != null ? Number(c.firma.total) : c.importo,
@@ -924,7 +928,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       });
     }
     return rows;
-  }, [canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
+  }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   const perNominativo = useMemo(() => {
     const gruppi = new Map<string, UnifiedRow[]>();
     for (const r of allRows) {
@@ -1219,6 +1223,10 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
 
   return (
     <div className="min-w-0 space-y-3">
+      {erroreFasi && <div role="alert" className="rounded-md border p-3 text-sm">
+        {tr("Stati commerciali non disponibili. Elenco e conteggi mostrano solo lo stato dei documenti.")}{" "}
+        <button type="button" className="underline" onClick={() => void rileggiFasi()}>{tr("Riprova")}</button>
+      </div>}
       {erroreElenco&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}
       {/* ─── KPI Hero 4 cards — solo desktop: su mobile i conteggi sono già nei tab
           di stato qui sotto, e quattro card di numeri piccoli occupano mezzo schermo. ─── */}
@@ -1454,7 +1462,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                     const tipo = TIPO_LABEL[r.tipo];
                     const stato = targaStato(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
-                    const situazione = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
+                    const situazione = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
                     return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
