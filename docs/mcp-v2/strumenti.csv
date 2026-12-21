@@ -13,7 +13,7 @@ aggiorna_opportunita,opportunities:write,"{""permessi"": [""can_edit_marketing_o
 lista_attivita,tasks:read,"{""permessi"": [""can_view_team_tasks""], ""ampio"": true}",,False,False,47ed2f32c1d34d2120b4706ad7eb69a57becbed0ebef7f5390b85d46aaf067ea
 crea_attivita,tasks:write,"{""permessi"": [""can_view_marketing_activities""]}",,False,False,bb92ccaddaa5ae1bceeddaf1ccbdd0771ba18528bcda4d973a7cbcc08ed236f2
 cerca_commesse,orders:read,"{""permessi"": [""can_view_orders""], ""ampio"": true}",,False,False,07d5da08bf19a8982249b3cc0dd7beb7dbe9633f49a54e640f204cb625abb91b
-crea_commessa,orders:write,"{""permessi"": [""can_edit_orders""]}",,False,False,7191340f0dc0c74b1561531f3a84e42255fc79f5812d85311a247fcab071e767
+crea_commessa,orders:write,"{""permessi"": [""can_edit_orders""]}",,False,True,7e5119dac4be5ad72d847ca2d7c07b802f2c27bd5f4e413cfff9d81b901fc2f9
 lista_listino,products:read,"{""permessi"": [""can_view_settings_pricing"", ""importi""]}",,False,False,b79d298671e11e1686a456d8cadd82834ea78912a243699c126a9f9c81ffbfce
 carica_voce_listino,products:write,"{""permessi"": [""costi"", ""can_edit_settings_pricing""]}",,False,False,bae5a62796da0cda4e373507d4926c92aa89a44beea018f1bb205af1f20e576d
 invia_email,email:send,"{""permessi"": [""can_view_marketing_email""]}",,False,True,f51238b860d22a863cbfcc060162086b490b521ac0fa6d73923409ba25115d8e
@@ -242,7 +242,7 @@ candidati_duplicati,contacts:read,"{""permessi"": [""can_view_marketing_contacts
 gestisci_tag_contatto,contacts:write,"{""permessi"": [""can_edit_marketing_contacts""]}",crm_modulo,False,False,6308cf5049b5b53e7f6f58e45fdcbba8543e18ec2676155bf09d069c41413e38
 gestisci_lista_contatti,contacts:write,"{""permessi"": [""can_edit_marketing_contacts""], ""ampio"": true}",crm_modulo,False,False,d4cc4936534c8273d37eecd0f0716ea150e11b1b047fa1f2bab3285a6e575520
 cerca_clienti,orders:read,"{""permessi"": [[""can_view_customers"", ""can_view_orders""]], ""ampio"": true}",,False,False,d85b84bc16407816358479a2675d6d2836fbfd9c105804589bcaf17be0b98b37
-crea_cliente,orders:write,"{""permessi"": [[""can_edit_customers"", ""can_edit_orders""]]}",,False,False,17fe0c4b9a8571a865bbd21ddb8e30aef41292dcb84c2d5f4374cc1ca8113807
+crea_cliente,orders:write,"{""permessi"": [[""can_edit_customers"", ""can_edit_orders""]]}",,False,True,7502f754b90ff8be2dc92df3c26d642082564e136f41653e8a48fceecc08ddb1
 genera_render,quotes:write,"{""permessi"": [""can_view_render_ai""]}",render_ai,True,True,e07beaa27e422d1be12493e546025e960a1ac6fad40c77cfdad8bed02347acfa
 stato_render,quotes:read,"{""permessi"": [""can_view_render_ai""]}",render_ai,False,False,882d908984c050c03b0461552659bcd925fcc55f6ec585ca52dc0fed0df9f9a4
 modifica_preventivo,quotes:write,"{""permessi"": [""can_edit_preventivi""]}",preventivi_crm,True,True,9b3b02f97d49410eaec2e1af44e4ca898a09dd06621be3686440b2b00a6f14fa

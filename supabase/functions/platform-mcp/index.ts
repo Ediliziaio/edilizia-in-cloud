@@ -94,7 +94,7 @@ Per una nuova commessa diretta con righe, rate e fasi usa anteprima_commessa_dir
 Per trasformare un intervento firmato in commessa usa anteprima_commessa_intervento. Mostra tutte le pagine e le esclusioni, poi dopo conferma usa converti_commessa_intervento con identiche opzioni e revisione. Non usare crea_commessa per aggirare un blocco.
 Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
 Conserva famiglia_id per ogni voce del listino. Modelli classici solo per consultazione dello storico.
-Clienti: quando l'utente nomina un cliente per una commessa passa il nome a crea_commessa nel parametro cliente: se è in anagrafica lo collega, se manca lo crea. Non fermarti a chiedere di crearlo dall'app. Se i nomi sono ambigui lo strumento elenca i candidati: chiedi quale e ripeti con cliente_id. Per i preventivi basta cliente_nome (meglio con email o telefono): il collegamento a cliente o contatto è automatico.
+Prima di creare una commessa cerca se esiste già. Se manca il cliente chiedilo, usa cerca_clienti, disambigua eventuali omonimi e usa cliente_id. Se il cliente è nuovo, chiedi anche il permesso di creare l’anagrafica. Mostra azienda, cliente, descrizione, importo, IVA, indirizzo, date e dati mancanti. Chiedi «Confermi la creazione della commessa?» e attendi una risposta esplicita prima di inviare confirmed=true. Se cambia un dato ripeti il riepilogo. Non usare il comando rapido per saltare righe, rate o fasi. Per i preventivi basta cliente_nome (meglio con email o telefono): il collegamento a cliente o contatto è automatico.
 Voci libere: in crea_preventivo e crea_preventivo_intervento una voce senza famiglia_id è una voce libera con descrizione e prezzo scelti dall'utente. Se il listino non ha la voce, non bloccarti: proponi la voce libera e chiedi il prezzo.
 File della chat: una planimetria caricata va trasformata in pianta con disegna_planimetria (file=percorso), un computo con importa_computo; caricato e basta, il file non compare nell'app. Render: foto caricata con tipo foto_render, poi genera_render dopo conferma del credito, poi stato_render.
 Per il computo accettato usa anteprima_commessa_preventivo_computo, mostra le condizioni e chiedi conferma per converti_preventivo_computo. Se richiede_app apri il modulo precompilato.
@@ -617,7 +617,8 @@ const TOOLS_MANUALI: ToolDef[] = [
   },
   {
     name: "crea_commessa",
-    description: "Crea una commessa/cantiere come dall'app: numero progressivo dell'azienda, stato iniziale configurato, importo come imponibile. Basta la descrizione. Passa anche il cliente: se è in anagrafica lo collega, se non c'è lo crea (niente da chiedere all'utente oltre al nome). Opzionali indirizzo del cantiere, date, numero, importo e aliquota IVA. Per righe, piano rate e fasi usa anteprima_commessa_diretta e salva_commessa_completa con OAuth aziendale.",
+    conferma: true,
+    description: "Crea una commessa semplice senza righe, rate o fasi. Richiede descrizione e cliente_id o cliente. Chiedi i dati mancanti, mostra il riepilogo con importo netto (default 0), IVA (default 22%), indirizzo e date. Attendi conferma esplicita prima di creare. Per righe, rate e fasi usa anteprima_commessa_diretta e salva_commessa_completa.",
     scope: "orders:write",
     inputSchema: {
       type: "object",
@@ -674,14 +675,17 @@ const TOOLS_MANUALI: ToolDef[] = [
 
       // Il cliente si risolve PRIMA di creare la commessa: se è ambiguo ci si
       // ferma qui, senza lasciare una commessa a metà.
-      const vuoleCliente = !!(str(args.cliente) || str(args.cliente_id));
-      const esitoCliente = vuoleCliente ? await risolviCliente(admin, company.id, {
+      const esitoCliente = await risolviCliente(admin, company.id, {
         id: str(args.cliente_id), nome: str(args.cliente) ?? "",
         azienda: typeof args.cliente_azienda === "boolean" ? args.cliente_azienda : null,
         email: str(args.cliente_email), telefono: str(args.cliente_telefono), indirizzo: str(args.cliente_indirizzo),
         partita_iva: str(args.cliente_partita_iva), codice_fiscale: str(args.cliente_codice_fiscale),
-      }, args.crea_cliente_se_manca !== false, args.cliente_nuovo === true) : null;
+      }, args.crea_cliente_se_manca === true, args.cliente_nuovo === true);
 
+      if (str(args.cliente_id) && str(args.cliente) &&
+          str(args.cliente)!.toLocaleLowerCase("it") !== esitoCliente.cliente.nome.trim().toLocaleLowerCase("it")) {
+        throw new ToolError("Nome e cliente_id non coincidono. Verifica il cliente e chiedi conferma prima di riprovare con il solo cliente_id.");
+      }
       const { data: esito, error } = await admin.rpc("create_order_atomic", {
         p_order_data: {
           company_id: company.id,
@@ -694,7 +698,7 @@ const TOOLS_MANUALI: ToolDef[] = [
           current_status_id: stato.id,
           vat_rate: iva,
           internal_notes: "Creata dall'assistente AI (connettore)",
-          ...(esitoCliente ? { customer_id: esitoCliente.cliente.id } : {}),
+          customer_id: esitoCliente.cliente.id,
           ...(cantiere ? { work_address: cantiere } : {}),
           ...(dal ? { work_start_date: dal } : {}),
           ...(al ? { work_end_date: al } : {}),
@@ -721,15 +725,18 @@ const TOOLS_MANUALI: ToolDef[] = [
           commessa.balance_amount == null || Number(commessa.balance_amount) !== saldo ||
           commessa.order_code !== codice || commessa.description !== descrizione ||
           (ctx.created_by && commessa.created_by !== ctx.created_by) ||
-          (esitoCliente && commessa.customer_id !== esitoCliente.cliente.id)) throw incerto();
+          commessa.customer_id !== esitoCliente.cliente.id ||
+          (cantiere && commessa.work_address !== cantiere) || (dal && commessa.work_start_date !== dal) ||
+          (al && commessa.work_end_date !== al)) throw incerto();
       return {
         creata: true, azienda: company.name,
         commessa: !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false
           ? { ...commessa, total_amount: undefined, vat_rate: undefined, balance_amount: undefined }
           : commessa,
-        ...(esitoCliente
-          ? { cliente: esitoCliente.cliente, cliente_creato: esitoCliente.creato }
-          : { nota: "Commessa senza cliente: se l'utente ha nominato un cliente, la prossima volta passa il parametro cliente." }),
+        cliente: esitoCliente.cliente, cliente_creato: esitoCliente.creato,
+        da_completare: [...(!commessa.work_address ? ["indirizzo"] : []),
+          ...(!commessa.work_start_date || !commessa.work_end_date ? ["date"] : []),
+          "fasi", "squadra"],
         apri: `${URL_APP}/azienda/ordini/${id}`,
       };
     },
@@ -1385,6 +1392,16 @@ Deno.serve(async (req) => {
         if (error || data !== true) throw new ToolError("Operazione eseguita ma esito non registrato: verifica i dati, non ripetere con un nuovo request_id.");
       };
       try {
+        // Anche le proposte devono avere un destinatario prima di entrare in coda.
+        if (tool.name === "crea_commessa") {
+          if (!str(args.cliente_id) && !str(args.cliente)) throw new ToolError("A quale cliente va collegata la commessa? Chiedi il nome o seleziona cliente_id con cerca_clienti.");
+          if (args.cliente_nuovo === true && (str(args.cliente_id) || args.crea_cliente_se_manca === false)) {
+            throw new ToolError("Scegli un cliente esistente oppure conferma la creazione di una nuova anagrafica.");
+          }
+        }
+        if (tool.name === "crea_commessa" && args.confirmed !== true) {
+          throw new ToolError("Mostra il riepilogo della commessa con azienda, cliente, importi e dati mancanti. Chiedi conferma esplicita e attendi la risposta prima di creare.");
+        }
         const invalid = argumentError(rawArgs, toolToMcp(tool,ctx.kind==="oauth").inputSchema);
         if (invalid) throw new ToolError(invalid);
         if (ctx.company_id && args.company !== undefined) await resolveCompany(admin, ctx, args);

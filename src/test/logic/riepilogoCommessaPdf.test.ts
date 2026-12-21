@@ -24,7 +24,7 @@ function dbFinto(tabelle: Record<string, unknown[]>, rotte: string[] = []) {
   const lette: string[] = [];
   return {
     lette,
-    rpc: async (nome: string): Promise<Risposta> => { lette.push(nome); return rotte.includes(nome) ? { data: null, error: new Error("rotta") } : { data: { native: [], importate: [], attribuzioni: [], incassi: [] }, error: null }; },
+    rpc: (nome: string, args:{p_company:string}) => ({async setHeader(header:string,azienda:string): Promise<Risposta> { expect(header).toBe("x-azienda-scheda"); expect(azienda).toBe(args.p_company); lette.push(nome); return rotte.includes(nome) ? { data: null, error: new Error("rotta") } : { data: { native: [], importate: [], attribuzioni: [], incassi: [] }, error: null }; }}),
     from: (t: string) => {
       lette.push(t);
       const q: Record<string, unknown> = {};
