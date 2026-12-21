@@ -32,6 +32,7 @@ export interface AziendaPerAnteprima {
   id?: string | null;
   nome: string;
   colore?: string | null;
+  coloreSecondario?: string | null;
   partitaIva?: string | null;
   email?: string | null;
   telefono?: string | null;
@@ -40,12 +41,12 @@ export interface AziendaPerAnteprima {
 
 /** L'azienda che si sta guardando, nei campi che servono all'anteprima. Un posto solo per tutte le pagine. */
 export function aziendaPerAnteprima(c: {
-  id?: string | null; business_name?: string | null; name?: string | null; brand_primary_color?: string | null; vat_number?: string | null;
+  id?: string | null; business_name?: string | null; name?: string | null; brand_primary_color?: string | null; brand_secondary_color?: string | null; vat_number?: string | null;
   email?: string | null; phone?: string | null; legal_address?: string | null;
 } | null | undefined): AziendaPerAnteprima {
   return {
     id: c?.id ?? null, nome: c?.business_name || c?.name || "La tua azienda",
-    colore: c?.brand_primary_color ?? null, partitaIva: c?.vat_number ?? null,
+    colore: c?.brand_primary_color ?? null, coloreSecondario: c?.brand_secondary_color ?? null, partitaIva: c?.vat_number ?? null,
     email: c?.email ?? null, telefono: c?.phone ?? null, indirizzo: c?.legal_address ?? null,
   };
 }
@@ -70,7 +71,7 @@ export function datiAnteprimaCondizioni(modello: ModelloArchivio, azienda: Azien
     azienda: {
       name: azienda.nome, ragione_sociale: azienda.nome, partita_iva: azienda.partitaIva ?? null,
       email: azienda.email ?? null, telefono: azienda.telefono ?? null, indirizzo: azienda.indirizzo ?? null,
-      colore_marca: azienda.colore ?? null,
+      colore_marca: azienda.colore ?? null, colore_secondario: azienda.coloreSecondario ?? null,
     },
     capitoli: [],
     totali: {

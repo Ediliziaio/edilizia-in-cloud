@@ -698,10 +698,10 @@ const STILE_STATO: Record<StatoCalendario, { pallino: string; voce: string; badg
   bozza:            { pallino: "bg-slate-400",   voce: "border-slate-200 bg-slate-50 text-slate-700",        badge: "border-slate-200 bg-slate-50 text-slate-600" },
   da_approvare:     { pallino: "bg-amber-400",   voce: "border-amber-200 bg-amber-50 text-amber-900",        badge: "border-amber-200 bg-amber-50 text-amber-700" },
   programmato:      { pallino: "bg-blue-500",    voce: "border-blue-100 bg-blue-50 text-blue-900",           badge: "border-blue-200 bg-blue-50 text-blue-700" },
-  in_ritardo:       { pallino: "bg-amber-500",  voce: "border-amber-200 bg-amber-50 text-amber-900",     badge: "border-amber-200 bg-amber-50 text-amber-700" },
+  in_ritardo:       { pallino: "bg-allerta-500",  voce: "border-allerta-200 bg-allerta-50 text-allerta-900",     badge: "border-allerta-200 bg-allerta-50 text-allerta-700" },
   in_pubblicazione: { pallino: "bg-violet-500",  voce: "border-violet-100 bg-violet-50 text-violet-900",     badge: "border-violet-200 bg-violet-50 text-violet-700" },
   pubblicato:       { pallino: "bg-emerald-500", voce: "border-emerald-100 bg-emerald-50 text-emerald-900",  badge: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-  uscito_in_parte:  { pallino: "bg-amber-500",  voce: "border-amber-200 bg-amber-50 text-amber-900",     badge: "border-amber-200 bg-amber-50 text-amber-700" },
+  uscito_in_parte:  { pallino: "bg-allerta-500",  voce: "border-allerta-200 bg-allerta-50 text-allerta-900",     badge: "border-allerta-200 bg-allerta-50 text-allerta-700" },
   fallito:          { pallino: "bg-red-500",     voce: "border-red-200 bg-red-50 text-red-900",              badge: "border-red-200 bg-red-50 text-red-700" },
 };
 /** Post letti da Facebook, fatti fuori dall'app: bordo tratteggiato, non sono «nostri». */

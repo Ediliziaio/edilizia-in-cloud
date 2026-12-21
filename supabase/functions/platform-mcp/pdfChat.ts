@@ -86,7 +86,7 @@ export async function preparaPdfIntervento(
             id,
           ).order("ordine").order("id").limit(101),
       db.from("companies").select(
-        "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,phone,email,vat_number,website,logo_url,brand_primary_color,brand_logo_dark_url",
+        "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,phone,email,vat_number,website,logo_url,brand_primary_color,brand_secondary_color,brand_logo_dark_url",
       ).eq("id", cid).maybeSingle(),
       caricaArchivioDelDocumento(db, cid, {
         associatoId: s.template.condizioni_modello_id,
@@ -130,7 +130,9 @@ export async function preparaPdfIntervento(
         website: a.website,
         logo_url: a.logo_url,
         colore_marca: a.brand_primary_color,
+        colore_secondario: a.brand_secondary_color,
         brand_primary_color: a.brand_primary_color,
+        brand_secondary_color: a.brand_secondary_color,
         brand_logo_dark_url: a.brand_logo_dark_url,
         logo_chiaro_url: a.brand_logo_dark_url,
       },

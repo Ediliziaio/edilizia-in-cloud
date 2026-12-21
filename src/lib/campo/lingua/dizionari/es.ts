@@ -75976,5 +75976,6 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Color secundario {c}",
   "· copertina, fasce e titoli": "· portada, franjas y títulos",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· filetes, números de capítulo, totales y antetítulo",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "El color de los botones es demasiado claro para el texto blanco: para que se lea bien se usa un tono más oscuro del mismo color ({primary}).",
 };
 export default dizionario;

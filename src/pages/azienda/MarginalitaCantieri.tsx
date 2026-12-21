@@ -285,7 +285,7 @@ function MarginHealthBadge({ perc, target }: { perc: number; target: number }) {
     return <Badge className="border border-red-200 bg-red-100 text-red-800">{t("In perdita")}</Badge>;
   }
   if (fascia === "sotto_target") {
-    return <Badge className="border border-orange-200 bg-orange-100 text-orange-800">{t("Sotto target")}</Badge>;
+    return <Badge className="border border-allerta-200 bg-allerta-100 text-allerta-800">{t("Sotto target")}</Badge>;
   }
   if (fascia === "da_monitorare") {
     return <Badge className="border border-amber-200 bg-amber-100 text-amber-800">{t("Da monitorare")}</Badge>;
@@ -1067,7 +1067,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         </p>
                         <p className="mt-1 text-xs text-slate-600">{decision.detail}</p>
                       </div>
-                      <Badge className="shrink-0 border border-orange-200 bg-orange-50 text-orange-700">
+                      <Badge className="shrink-0 border border-allerta-200 bg-allerta-50 text-allerta-700">
                         {!hasReliableMargin(row) ? t("Da completare") : decision.recoveryAmount > 0 ? formatCurrency(decision.recoveryAmount) : decision.label}
                       </Badge>
                     </div>
@@ -1378,7 +1378,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="space-y-1 [&_.inline-flex]:text-[10px]">
                           {reliable
                             ? <MarginHealthBadge perc={margineNetto} target={targetMarginPct} />
-                            : <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("Dati incompleti")}</Badge>}
+                            : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
                           {anomaly?.openCount ? <p className="text-[10px] text-amber-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}</p> : null}
                           {reliable && notaAvanzamento(avanzamentoPerCommessa.get(row.id)) && <p className="max-w-[150px] truncate text-[10px] text-muted-foreground" title={notaAvanzamento(avanzamentoPerCommessa.get(row.id)) ?? undefined}>{notaAvanzamento(avanzamentoPerCommessa.get(row.id))}</p>}
                         </div>
@@ -1501,7 +1501,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                   </div>
                   {reliable
                     ? <MargineBadge perc={marginePerc} />
-                    : <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("Dati incompleti")}</Badge>}
+                    : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>

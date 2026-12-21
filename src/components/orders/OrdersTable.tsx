@@ -655,7 +655,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {(libera && due <= 0.01) || nienteVenduto ? (
                         <span className="text-muted-foreground">—<span className="block text-xs">{libera ? t("Non venduta") : t("Niente di venduto")}</span></span>
                       ) : (
-                      <span className={due > 0 ? "text-orange-600 dark:text-orange-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
+                      <span className={due > 0 ? "text-allerta-600 dark:text-allerta-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
                         {formatCurrency(due)}
                       </span>
                       )}

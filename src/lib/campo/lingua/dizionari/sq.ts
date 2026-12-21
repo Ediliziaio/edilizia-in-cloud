@@ -76253,5 +76253,6 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Ngjyra dytësore {c}",
   "· copertina, fasce e titoli": "· kopertinë, shirita dhe tituj",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· vija, numrat e kapitujve, totale dhe mbititulli",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "Ngjyra e butonave është shumë e çelët për tekstin e bardhë: që të lexohet, përdoret një ton më i errët i së njëjtës ngjyrë ({primary}).",
 };
 export default dizionario;

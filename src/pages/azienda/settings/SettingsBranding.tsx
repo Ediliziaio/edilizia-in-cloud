@@ -293,7 +293,9 @@ function AnteprimaPiattaforma({
       )}
 
       {scurito && (
-        <p className="text-[11px] text-muted-foreground">{tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
+        <p className="text-[11px] text-muted-foreground">{conSecondario
+          ? tr("Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })
+          : tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
       )}
       {conSecondario && isValidHexColor(primary) && coloriSiConfondono(primary, secondary) && (
         <p role="status" className="text-[11px] text-amber-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>

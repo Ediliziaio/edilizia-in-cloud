@@ -76273,5 +76273,6 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Culoare secundară {c}",
   "· copertina, fasce e titoli": "· copertă, benzi și titluri",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· linii, numerele capitolelor, totaluri și supratitlu",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "Culoarea butoanelor este prea deschisă pentru textul alb: ca să rămână lizibilă, se folosește un ton mai închis al aceleiași nuanțe ({primary}).",
 };
 export default dizionario;

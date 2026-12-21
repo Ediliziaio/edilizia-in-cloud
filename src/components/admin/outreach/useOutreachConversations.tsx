@@ -48,7 +48,7 @@ const TERMINAL_ENROLLMENT = new Set(["completed", "stopped", "replied", "bounced
 /** Etichette + colore degli stati sequenza per i badge del pannello contesto. */
 export const ENROLLMENT_STATUS_META: Record<string, { label: string; cls: string }> = {
   active: { label: "Attiva", cls: "border-emerald-200 bg-emerald-100 text-emerald-700" },
-  paused: { label: "In pausa", cls: "border-orange-200 bg-orange-100 text-orange-700" },
+  paused: { label: "In pausa", cls: "border-allerta-200 bg-allerta-100 text-allerta-700" },
   completed: { label: "Completata", cls: "border-blue-200 bg-blue-100 text-blue-700" },
   replied: { label: "Ha risposto", cls: "border-green-200 bg-green-100 text-green-700" },
   stopped: { label: "Fermata", cls: "bg-muted text-muted-foreground" },
@@ -397,7 +397,7 @@ export function senderStatusColor(status: string): string {
   switch (status) {
     case "active": return "bg-emerald-500";
     case "warming": return "bg-amber-500";
-    case "paused": return "bg-orange-500";
+    case "paused": return "bg-allerta-500";
     default: return "bg-muted-foreground/40";
   }
 }

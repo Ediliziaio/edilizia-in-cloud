@@ -51,6 +51,7 @@ export interface TetPdfCompany {
   logo_url?: string | null;
   /** Kit del marchio (Brand & Azienda): colore e logo chiaro per i fondi scuri. */
   colore_marca?: string | null;
+  colore_secondario?: string | null;
   logo_chiaro_url?: string | null;
 }
 
@@ -155,7 +156,7 @@ export async function enrichTettiPdf(opts: TetPdfPayload): Promise<TetPdfEnriche
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data } = await (supabase as any)
       .from("companies")
-      .select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, website, logo_url, brand_primary_color, brand_logo_dark_url")
+      .select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, website, logo_url, brand_primary_color, brand_secondary_color, brand_logo_dark_url")
       .eq("id", companyId)
       .maybeSingle();
     if (data) {
@@ -174,6 +175,7 @@ export async function enrichTettiPdf(opts: TetPdfPayload): Promise<TetPdfEnriche
         website: data.website,
         logo_url: data.logo_url,
         colore_marca: data.brand_primary_color ?? null,
+        colore_secondario: data.brand_secondary_color ?? null,
         logo_chiaro_url: data.brand_logo_dark_url ?? null,
       };
     }

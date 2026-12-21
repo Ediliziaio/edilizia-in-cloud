@@ -75976,5 +75976,6 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "اللون الثانوي {c}",
   "· copertina, fasce e titoli": "· الغلاف، الأشرطة والعناوين",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· الخطوط، أرقام الفصول، المجاميع والعنوان الفوقاني",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "اللون ديال البوطونات فاتح بزاف على الكتابة البيضة: باش يبقى مقروء كيتخدم لون أغمق من نفس الدرجة ({primary}).",
 };
 export default dizionario;

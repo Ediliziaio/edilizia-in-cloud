@@ -75976,5 +75976,6 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Sekundärfarbe {c}",
   "· copertina, fasce e titoli": "· Deckblatt, Bänder und Titel",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· Linien, Kapitelnummern, Summen und Dachzeile",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "Die Schaltflächenfarbe ist zu hell für weißen Text: Damit sie lesbar bleibt, wird ein dunklerer Ton derselben Farbe verwendet ({primary}).",
 };
 export default dizionario;

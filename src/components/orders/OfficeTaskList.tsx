@@ -489,7 +489,7 @@ export function OfficeTaskList({
                                 (r.priority === "urgente"
                                   ? " font-semibold text-red-600"
                                   : r.priority === "alta"
-                                    ? " text-orange-700"
+                                    ? " text-allerta-700"
                                     : "")
                               }
                               disabled={!can}

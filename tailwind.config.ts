@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import tailwindcssAnimate from "tailwindcss-animate";
+import colors from "tailwindcss/colors";
 
 /**
  * Colore che in white-label diventa quello del marchio. Senza la variabile vale il
@@ -67,6 +68,9 @@ export default {
           900: marchio("brand-orange-900", "124 45 18"),
           950: marchio("brand-orange-950", "67 20 7"),
         },
+        // L'arancione degli STATI (urgente, in ritardo, margine basso): fisso, non segue il marchio.
+        // Sta fra amber e red nelle scale a più livelli; per i bottoni e le evidenze c'è `orange`.
+        allerta: colors.orange,
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
