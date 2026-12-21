@@ -16,7 +16,7 @@ import { CostIntegrationPanel } from "@/components/forecast/CompanyCostsManager"
 
 const riepilogo = {
   total: 10, manual: 6, linked: 4, scheduled: 8, paid: 5,
-  totalAmount: 10000, manualAmount: 6000, linkedAmount: 4000, scheduledAmount: 8000, paidAmount: 5000,
+  totalAmount: 10000, amountWithoutEstimates: 10000, manualAmount: 6000, linkedAmount: 4000, scheduledAmount: 8000, paidAmount: 5000,
 };
 
 function monta() {

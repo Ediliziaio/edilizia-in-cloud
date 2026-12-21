@@ -107,7 +107,7 @@ it("conta una sola volta lo stesso ID ma conserva bonifici distinti di pari impo
 });
 
 it("distingue ore non assegnate, personale senza ore e lavoro su due cantieri", () => {
-  const addetto = {
+  const addetto: Parameters<typeof verificaOre>[0][number] = {
     lordoMensile: 0,
     costoOrario: 20,
     employeeId: "a",
