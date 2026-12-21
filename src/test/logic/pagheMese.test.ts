@@ -114,6 +114,11 @@ async function prova(
         "supabase/migrations/20291218100500_paghe_superadmin_consultazione.sql",
       ),
     );
+    const defaultConsulente = txt(
+      "supabase/migrations/20291225180500_paghe_consulente_predefinito.sql",
+    );
+    await db.exec(defaultConsulente);
+    await db.exec(defaultConsulente);
     const rpc = async (azione = "leggi", input: object = {}, company = c) =>
       (
         await db.query<{
@@ -133,10 +138,20 @@ async function prova(
     const iniziali = await scadenze();
     const genera = async () =>
       (await db.query("select generatore_test(auth.uid(),2026) n")).rows[0];
-    expect(await genera()).toEqual({ n: 1 });
-    for (const fonte of ["archivio", "consulente"]) {
-      await rpc("fonte", { versione: (await rpc()).versione, fonte });
-      expect(await genera()).toEqual({ n: 0 });
+    expect(await rpc()).toMatchObject({
+      fonte: "consulente",
+      scadenzeAutomatiche: true,
+      registrata: false,
+    });
+    expect(await genera()).toEqual({ n: 0 });
+    if (nota === sample) {
+      await rpc("fonte", { versione: (await rpc()).versione, fonte: "cedolini" });
+      expect(await genera()).toEqual({ n: 1 });
+      for (const fonte of ["archivio", "consulente"]) {
+        await rpc("fonte", { versione: (await rpc()).versione, fonte });
+        expect(await rpc()).toMatchObject({ fonte, scadenzeAutomatiche: false });
+        expect(await genera()).toEqual({ n: 0 });
+      }
     }
     await db.exec(
       "create or replace function contabilita_data_utile(uuid,date) returns date language sql as $$select $2+1$$",

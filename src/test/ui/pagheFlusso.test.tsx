@@ -4,13 +4,37 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
 const chiamate: string[] = [];
+let conBozza = false;
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: { p_azione: string }) => {
       chiamate.push(args.p_azione || nome);
+      if (nome === "paghe_mese" && args.p_azione === "anteprima")
+        return {
+          data: {
+            voci: [
+              {
+                key: "salari",
+                nome: "Salari e stipendi",
+                cent: 6000000,
+                natura: "costo",
+              },
+              {
+                key: "debiti",
+                nome: "Debiti verso dipendenti",
+                cent: -6000000,
+                natura: "passivo",
+              },
+            ],
+            scarto: 0,
+            blocchi: [] as string[],
+            coerente: true,
+          },
+        };
       if (nome === "paghe_mese")
         return {
           data: {
+            bozza: conBozza ? { hash: "abc", nota: { netto: 6000000 } } : null,
             fonte: "cedolini",
             solaLettura: true,
             versione: {},
@@ -83,6 +107,7 @@ vi.mock("@/lib/campo/colonneRapportino", () => ({
 afterEach(() => {
   cleanup();
   chiamate.length = 0;
+  conBozza = false;
 });
 function apri() {
   render(
@@ -93,9 +118,14 @@ function apri() {
     </MemoryRouter>,
   );
 }
-it("dal riepilogo alle scadenze, senza leggere i cantieri", async () => {
+async function apriFunzione(value: string) {
+  fireEvent.change(await screen.findByLabelText("Altre funzioni"), {
+    target: { value },
+  });
+}
+it("dal PDF alle scadenze, senza leggere i cantieri", async () => {
   apri();
-  fireEvent.click(await screen.findByText("Controlla stipendi"));
+  await apriFunzione("Scadenze e banca");
   fireEvent.click(await screen.findByText(/Parziali · 1/));
   expect(screen.getByText("Persona Nome1")).toBeTruthy();
   expect(screen.queryByText("Persona Nome2")).toBeNull();
@@ -104,9 +134,9 @@ it("dal riepilogo alle scadenze, senza leggere i cantieri", async () => {
   expect(chiamate).not.toContain("campo_rapportini");
   expect(chiamate).not.toContain("conferma");
 });
-it("dal riepilogo alle ore senza interrogare la banca", async () => {
+it("dal PDF alle ore senza interrogare la banca", async () => {
   apri();
-  fireEvent.click(await screen.findByText("Verifica ore e costi"));
+  await apriFunzione("Commesse");
   expect(await screen.findByText(/50 persone/)).toBeTruthy();
   expect(chiamate).not.toContain("bank_transactions");
   expect(chiamate).not.toContain("paghe_riscontri");
@@ -117,12 +147,42 @@ vi.mock("@/lib/paghe/apriDocumentoPaghe", () => ({
 
 it("guida alle distinte e allo storico senza salvare in assistenza", async () => {
   apri();
+  await apriFunzione("Riepilogo");
   fireEvent.click(
     await screen.findByText(/Verifica i pagamenti e le distinte/),
   );
   fireEvent.click(await screen.findByText("Verifica bonifico cumulativo"));
   expect(screen.getByText("Modello CSV di esempio")).toBeTruthy();
-  fireEvent.click(screen.getByText("Storico"));
+  await apriFunzione("Storico");
   expect(await screen.findByText("4/2026")).toBeTruthy();
   expect(chiamate).not.toContain("paghe_collega_distinta");
+});
+
+it("il PDF del consulente è raggiungibile senza applicare una fonte o registrare", async () => {
+  apri();
+  expect(await screen.findByText("Carica PDF del consulente")).toBeTruthy();
+  expect(
+    screen.queryByRole("navigation", { name: "Dettagli paghe" }),
+  ).toBeNull();
+  expect(screen.queryByLabelText("Versamento F24")).toBeNull();
+  expect(chiamate).not.toContain("contabilita_conti");
+  await apriFunzione("Scrittura");
+  fireEvent.click(await screen.findByText("Torna al PDF"));
+  expect(await screen.findByLabelText("Prima nota PDF (STPRIM)")).toBeTruthy();
+  expect(screen.getByText(/Assistenza in sola lettura/)).toBeTruthy();
+  expect(screen.queryByText("Salva bozza")).toBeNull();
+  expect(chiamate).not.toContain("conferma");
+  expect(chiamate).not.toContain("fonte");
+});
+
+it("apre una bozza direttamente sulle voci Dare e Avere, senza confermare", async () => {
+  conBozza = true;
+  apri();
+  expect(await screen.findByText("Salari e stipendi")).toBeTruthy();
+  expect(screen.getByText("Debiti verso dipendenti")).toBeTruthy();
+  expect(screen.getByText("Dare")).toBeTruthy();
+  expect(screen.getByText("Avere")).toBeTruthy();
+  expect(screen.queryByText("Vai alla conferma")).toBeNull();
+  expect(chiamate).toContain("anteprima");
+  expect(chiamate).not.toContain("conferma");
 });

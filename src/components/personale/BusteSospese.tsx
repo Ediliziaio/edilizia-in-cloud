@@ -44,7 +44,7 @@ export function ScartoPaghe({
   const ok = extra.every((d) => netto(d) !== null);
   const diff = pdf === undefined ? undefined : pdf - netti - sum;
   return (
-    <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+    <section className="space-y-1 rounded-lg border bg-white p-3 text-slate-800">
       <strong>
         {q.data.length} buste in archivio · {extra.length} senza cedolino
         collegato
@@ -93,25 +93,26 @@ export function BusteSospese({
   edit: boolean;
 }) {
   return (
-    <section className="space-y-2 border rounded-lg p-3 bg-amber-50 text-amber-950 text-sm">
-      <strong>Buste senza cedolino collegato · {docs.length}</strong>
-      <p>
-        Verifica il PDF prima di associare il profilo. L’associazione resta
-        interna e non pubblica il documento, non registra paghe e non genera
-        scadenze.
-      </p>
+    <section
+      aria-label="Buste senza cedolino collegato"
+      className="rounded-lg border bg-white text-sm divide-y"
+    >
       {docs.map((d) => (
-        <div
-          key={d.id}
-          className="border-t py-2 flex flex-wrap gap-3 items-center"
-        >
-          <span>
-            {d.mese}/{d.anno} · {d.nome_letto || "Busta paga"} ·{" "}
-            {netto(d) == null ? "Netto da leggere" : eur(netto(d)!)}
+        <div key={d.id} className="flex flex-wrap gap-3 items-center py-2 px-3">
+          <span
+            className="h-2 w-2 rounded-full bg-blue-500"
+            aria-hidden="true"
+          />
+          <span className="font-medium">Busta senza cedolino</span>
+          <span className="text-muted-foreground">
+            {String(d.mese).padStart(2, "0")}/{d.anno} {d.nome_letto}
           </span>
+          <strong className="tabular-nums">
+            {netto(d) == null ? "Netto da leggere" : eur(netto(d)!)}
+          </strong>
           <button
             type="button"
-            className="underline"
+            className="ml-auto font-medium text-primary hover:underline"
             onClick={() =>
               void apriDocumentoPaghe(d.id).catch(() =>
                 toast.error("PDF non disponibile"),
@@ -125,7 +126,9 @@ export function BusteSospese({
           ) : edit ? (
             <Associa company={company} d={d} />
           ) : (
-            "Da associare"
+            <span className="rounded bg-slate-100 px-2 py-1 text-xs">
+              Da associare
+            </span>
           )}
         </div>
       ))}
@@ -135,7 +138,13 @@ export function BusteSospese({
 function Associa({ company, d }: { company: string; d: Doc }) {
   const [open, setOpen] = useState(false);
   return open ? (
-    <Scelta company={company} d={d} />
+    <div className="basis-full flex flex-wrap items-center gap-2 border-t pt-2">
+      <p className="basis-full text-xs text-muted-foreground">
+        Verifica il PDF. L’associazione resta in archivio e non pubblica la
+        busta né crea scritture o scadenze.
+      </p>
+      <Scelta company={company} d={d} />
+    </div>
   ) : (
     <button
       type="button"

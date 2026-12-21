@@ -126,7 +126,7 @@ export function SelettorePeriodo({
                   onChange({ ...periodo, mese: i ? String(i) : "tutti" })
                 }
                 className={
-                  "flex flex-1 flex-wrap items-center justify-center gap-x-1 border-l px-2 py-2 min-w-[4rem] focus-visible:ring-inset focus-visible:ring-2 " +
+                  "flex grow shrink-0 basis-auto whitespace-nowrap items-center justify-center gap-1 border-l px-2 h-10 focus-visible:ring-inset focus-visible:ring-2 " +
                   (active
                     ? "bg-blue-50 text-blue-800 shadow-[inset_0_-2px_0_#2563eb]"
                     : "enabled:hover:bg-muted")
@@ -145,20 +145,47 @@ export function SelettorePeriodo({
                         : "—"}
                 </strong>
                 {!errore && c.sospese + c.bozze > 0 && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                 )}
               </button>
             );
           })}
         </div>
       </div>
-      <p aria-live="polite" className="mt-1 text-xs text-muted-foreground">
-        Netti cedolini · {corrente ? NOMI_MESI[corrente - 1] : "Tutto l’anno"}{" "}
-        {anno} · {descrizione(corrente)}
-        {!errore && celle[0].sospese + celle[0].bozze > 0 && (
-          <span className="ml-3 text-amber-800">
-            ● Bozze o buste da verificare
-          </span>
+      <p
+        aria-live="polite"
+        className="mt-1.5 flex gap-2 items-center text-xs text-muted-foreground overflow-x-auto whitespace-nowrap"
+      >
+        <span className="sr-only">
+          {corrente ? NOMI_MESI[corrente - 1] : "Tutto l’anno"} {anno}
+        </span>
+        {errore || !paghe || !documenti ? (
+          descrizione(corrente)
+        ) : (
+          <>
+            <span>
+              Netti{" "}
+              <b className="tabular-nums text-foreground">
+                {celle[corrente].incompleto
+                  ? "da verificare"
+                  : formatCurrency(celle[corrente].netto / 100)}
+              </b>
+            </span>
+            <span>
+              · {celle[corrente].n}{" "}
+              {celle[corrente].n === 1
+                ? "cedolino emesso o pagato"
+                : "cedolini emessi o pagati"}
+            </span>
+            {celle[corrente].bozze > 0 && (
+              <span>· In bozza {celle[corrente].bozze}</span>
+            )}
+            {celle[corrente].sospese > 0 && (
+              <span className="font-medium text-blue-700">
+                · Senza cedolino {celle[corrente].sospese}
+              </span>
+            )}
+          </>
         )}
       </p>
     </div>
