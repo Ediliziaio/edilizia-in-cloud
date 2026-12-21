@@ -26,9 +26,12 @@ import { useAuth } from "@/contexts/AuthContext";
 export const NON_LETTE_GIRO_MS = 90_000;
 const NON_LETTE_GIRO_MASSIMO_MS = 300_000;
 
-/** Attesa prima del giro successivo, data la durata dell'ultimo. */
+// Il conteggio nel menu può richiedere 2–3 secondi. Il vecchio moltiplicatore
+// interveniva solo oltre i 18 secondi. Rallenta solo il giro successivo
+// del badge e torna a 90 secondi appena la risposta è di nuovo veloce.
 export function attesaNonLette(durataUltimaMs: number): number {
-  return Math.min(NON_LETTE_GIRO_MASSIMO_MS, Math.max(NON_LETTE_GIRO_MS, durataUltimaMs * 5));
+  if (durataUltimaMs < 2_000) return NON_LETTE_GIRO_MS;
+  return Math.min(NON_LETTE_GIRO_MASSIMO_MS, Math.max(2 * NON_LETTE_GIRO_MS, durataUltimaMs * 5));
 }
 
 /** Il conteggio, e quanto ci ha messo il database a darlo. */

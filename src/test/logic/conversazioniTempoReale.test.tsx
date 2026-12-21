@@ -192,11 +192,12 @@ describe("Badge «Chat»: il conteggio dei non letti rallenta col database", () 
   const montaBadge = () => renderHook(() => useConversazioniNonLette(), { wrapper: wrapperDi(client) });
 
   // 31/10/2026: base da 30 a 90 secondi, massimo da 2 a 5 minuti (175.000 chiamate in 14 giorni).
-  it("l'attesa è 90 secondi, o cinque volte l'ultima risposta, fino a 5 minuti", () => {
+  it("rallenta dai due secondi e limita l’attesa a cinque minuti", () => {
     expect(attesaNonLette(0)).toBe(90_000);
     expect(attesaNonLette(141)).toBe(90_000);
-    expect(attesaNonLette(8_000)).toBe(90_000);
-    expect(attesaNonLette(19_694)).toBe(98_470);
+    expect(attesaNonLette(1_999)).toBe(90_000);
+    expect(attesaNonLette(2_000)).toBe(180_000);
+    expect(attesaNonLette(19_694)).toBe(180_000);
     expect(attesaNonLette(60_000)).toBe(300_000);
   });
 
@@ -211,15 +212,19 @@ describe("Badge «Chat»: il conteggio dei non letti rallenta col database", () 
     expect(chiamate("conversazioni_non_lette")).toBe(2);
   });
 
-  it("se una risposta impiega 20 secondi, la successiva parte dopo altri 100", async () => {
-    db.durata = 20_000;
+  it("dopo un conteggio lento attende tre minuti e dopo uno veloce torna a 90 secondi", async () => {
+    db.durata = 2_639;
     montaBadge();
-    await vi.advanceTimersByTimeAsync(20_000);           // la prima finisce a t = 20 s
+    await vi.advanceTimersByTimeAsync(2_639);
+    db.durata = 100;
+    await vi.advanceTimersByTimeAsync(179_999);
     expect(chiamate("conversazioni_non_lette")).toBe(1);
-    await vi.advanceTimersByTimeAsync(99_999);           // t = 119,999 s
-    expect(chiamate("conversazioni_non_lette")).toBe(1);
-    await vi.advanceTimersByTimeAsync(1);                // t = 120 s
+    await vi.advanceTimersByTimeAsync(101);
     expect(chiamate("conversazioni_non_lette")).toBe(2);
+    await vi.advanceTimersByTimeAsync(89_999);
+    expect(chiamate("conversazioni_non_lette")).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(chiamate("conversazioni_non_lette")).toBe(3);
     expect(db.massimoInCorso.conversazioni_non_lette).toBe(1);
   });
 
