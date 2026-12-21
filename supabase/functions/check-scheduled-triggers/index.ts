@@ -1,3 +1,4 @@
+import { resolveTriggerEvent } from "../_shared/automationTriggerEvent.ts";
 import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, secureHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
@@ -408,8 +409,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
       for (const node of triggerNodes) {
         const cfg = node.config_json || {};
-        const itemId = (cfg.item_id ?? cfg.trigger_event ?? "") as string;
-        const triggerEvent = SCHEDULED_EVENT_MAP[itemId] ?? cfg.trigger_event ?? itemId;
+        const triggerEvent = resolveTriggerEvent(cfg, SCHEDULED_EVENT_MAP);
         if (body.mode === "appointment_triggers_only" && triggerEvent !== "appointment_reminder") continue;
         const emitForTrigger = (db: any, company: string, event: string, entity: string, type: string, payload: Record<string, unknown>) =>
           emitEventOnce(db, company, event, entity, type, { ...payload, _automation_flow_id: flow.id, _automation_trigger_id: node.id, _automation_config: cfg });

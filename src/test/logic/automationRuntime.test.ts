@@ -1,3 +1,4 @@
+import { resolveTriggerEvent } from "../../../supabase/functions/_shared/automationTriggerEvent";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../../../supabase/functions/_shared/operationsApprovals";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../../../supabase/functions/_shared/operationsAutomationPolicy";
 import {createCommercialScopedDatabase,commercialDatabaseMode} from "../../../supabase/functions/_shared/commercialScopedDatabase";
@@ -46,6 +47,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
   if (!fn) throw new Error(`Missing worker function ${name}`);
   const code = ts.transpileModule(fn.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   const loaded = vm.runInNewContext(`${solariaCompat}\n${code}; ${name}`, {
+    resolveTriggerEvent,
     // Authorized legacy fixtures exercise action behavior; SQL integration tests
     // separately execute real resource decisions and revocation without stubs.
     createCommercialScopedDatabase:async(db:any)=>db,
@@ -126,7 +128,7 @@ function loadSchedulerHandler(mock: ReturnType<typeof db>, globals: Record<strin
   const code = ts.transpileModule(`const handler = ${handlerText};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   return vm.runInNewContext(`${code};handler`, {
     Date, crypto: webcrypto, TextEncoder, console: { error() {}, log() {}, warn() {} }, createClient: () => mock,
-    Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, SCHEDULED_EVENT_MAP: {},
+    Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, resolveTriggerEvent, SCHEDULED_EVENT_MAP: {},
     integerSetting: load("integerSetting", {}, scheduler), scheduledRomeDate: load("scheduledRomeDate", {}, scheduler),
     romaVersoUtc: () => new Date(Date.now() + 30 * 60000), emitEventOnce: async () => true,
     jsonResponse: (body: any) => body, errorResponse: (message: string) => { throw new Error(message); },
@@ -710,7 +712,7 @@ describe("automation audit regressions", () => {
     const code = ts.transpileModule(`const handler = ${handlerText};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
     let emitted = 0;
     const handler = vm.runInNewContext(`${code};handler`, { Date, console: { error() {} }, createClient: () => mock,
-      Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, SCHEDULED_EVENT_MAP: {},
+      Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, resolveTriggerEvent, SCHEDULED_EVENT_MAP: {},
       romaVersoUtc: () => new Date(Date.now() + 30 * 60000), emitEventOnce: async () => { emitted++; return true; },
       jsonResponse: (body: any) => body, errorResponse: (message: string) => { throw new Error(message); },
     });

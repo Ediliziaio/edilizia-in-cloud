@@ -1,3 +1,4 @@
+import { resolveTriggerEvent } from "../_shared/automationTriggerEvent.ts";
 import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../_shared/operationsApprovals.ts";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../_shared/operationsAutomationPolicy.ts";
@@ -491,12 +492,7 @@ async function handleTrigger(supabase: any, body: any) {
     const matchingTriggers = nodes.filter((n: AutomationNode) => {
       // Risolve l'evento del nodo da: trigger_event (canonico), oppure item_id
       // (builder), oppure trigger_type (template) — mappati all'evento canonico.
-      const nodeEvent =
-        n.config_json?.trigger_event ??
-        TRIGGER_EVENT_MAP[n.config_json?.item_id as string] ??
-        TRIGGER_EVENT_MAP[n.config_json?.trigger_type as string] ??
-        n.config_json?.item_id ??
-        n.config_json?.trigger_type;
+      const nodeEvent = resolveTriggerEvent(n.config_json, TRIGGER_EVENT_MAP);
       if (!nodeEvent) return false;
       if (nodeEvent === trigger_event || nodeEvent === canonicalEvent) return true;
       return legacyEvents.includes(nodeEvent);
