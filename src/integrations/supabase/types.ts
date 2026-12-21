@@ -31148,6 +31148,7 @@ export type Database = {
         Row: {
           commessa_cliente_attiva: boolean
           company_id: string
+          quadro_piano: Json
           modelli_attivi: string[]
           updated_at: string
           updated_by: string | null
@@ -31155,6 +31156,7 @@ export type Database = {
         Insert: {
           commessa_cliente_attiva?: boolean
           company_id: string
+          quadro_piano?: Json
           modelli_attivi?: string[]
           updated_at?: string
           updated_by?: string | null
@@ -31162,6 +31164,7 @@ export type Database = {
         Update: {
           commessa_cliente_attiva?: boolean
           company_id?: string
+          quadro_piano?: Json
           modelli_attivi?: string[]
           updated_at?: string
           updated_by?: string | null
@@ -157679,6 +157682,10 @@ export type Database = {
       }
     }
     Functions: {
+      salva_quadro_piano: {
+        Args: { p_company_id: string; p_modello: string; p_vista: string; p_base: string; p_iva: boolean; p_picco: boolean }
+        Returns: undefined
+      }
       recupera_richiami_crm: { Args: { p_company: string }; Returns: number }
       pianifica_visita: {
         Args: { p_azienda:string; p_piano:string; p_data:string; p_tecnico:string|null; p_scadenza:string|null }

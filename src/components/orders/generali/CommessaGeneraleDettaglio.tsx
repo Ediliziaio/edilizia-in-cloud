@@ -1,3 +1,5 @@
+import { FiltriQuadro, QuadroScenari } from "./piano/QuadroScenari";
+import { useConIvaRicordato } from "@/hooks/useIvaPiano";
 import { EsitoVendite } from "./unita/EsitoVendite";
 import { useAggiornamentiGenerale } from "@/hooks/useAggiornamentiGenerale";
 import { euroPreciso } from "./unita/aspetto";
@@ -592,6 +594,9 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const sintesiVuota = quadroCompleto && barraLavori && fabbisognoNelMargine
     && !numeri.some((x) => x.id === "residuo" || x.id === "assegnare");
 
+  const [, , pref] = useConIvaRicordato(r.generale.modello, r.generale.id);
+  const filtri = inPanoramica && dettagliAperti && r.permessi.margini && r.permessi.costi && r.permessi.importi
+    && n.reale?.permessi.costi !== false && n.reale?.permessi.importi !== false && !n.isError && !n.isLoading && n.piano && pref;
   const [analisi, setAnalisi] = useState(true);
   const direzione = confrontoMargine && r.permessi.margini && r.generale.modello === "sviluppo";
   if (direzione && n.piano && !analisi) {
@@ -636,6 +641,11 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
           <span>{aperto ? tr("Riduci") : compatto ? tr("Mostra") : tr("Dettaglio")}<span className="generale-kpi-toggle-suffisso"> {aperto || compatto ? tr("i numeri") : tr("dei numeri")}</span></span><ChevronDown className={cn("size-3.5", aperto && "rotate-180")} aria-hidden="true" />
         </button>}
       </header>
+      {filtri && <FiltriQuadro pref={pref} modello={r.generale.modello}/>}
+      {filtri && pref.scelte.vista !== "classica"
+        ? <QuadroScenari piano={n.piano!} id={r.generale.id} scelte={pref.scelte} riferimento={r.generale.valore}
+            link={linkPiano + "&versione-piano=" + n.inVista!.id} />
+        : <>
       <div id="generale-numeri-sintesi" className={cn("generale-kpi-grid", compatto && !aperto && "!hidden", sintesiVuota && "!hidden")}>
         {r.permessi.importi
           ? mostraValore && <Numero etichetta={nomeValore} valore={euro(r.generale.valore ?? t.assegnato)} nota={notaValore} href={linkUnita} />
@@ -797,6 +807,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
           )}
         </>}
       </div>
+      </>}
     </section>
   );
 }

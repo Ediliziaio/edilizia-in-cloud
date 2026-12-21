@@ -22,6 +22,11 @@ export function SaldiPiano({ dati, noto, lordo, attesa, costi, ricavi }: {
         <span className="text-xs text-muted-foreground">{lordo ? t("Con IVA") : t("Senza IVA")}</span>
       </>}
     </div>
+    {noto && !attesa && costi && <div className="mt-2 border-t pt-2 text-xs">
+      <strong>Residuo stimato da pagare {euro(dati.totali.costi.daPagare + dati.totali.costi.aFinire)}</strong>
+      {" · "}Registrati da saldare {euro(dati.totali.costi.daPagare)} + costi futuri {euro(dati.totali.costi.aFinire)}
+      <span className="block text-muted-foreground">{lordo ? "Stima con IVA disponibile e saldi proporzionali" : "Equivalente netto"} · verifica i movimenti in Cassa</span>
+    </div>}
     {noto && !attesa && <details className="mt-2" onToggle={e => apri(e.currentTarget.open)}>
       <summary className="cursor-pointer text-primary">{t("Dettaglio saldi")}</summary>
       <p className="my-2 text-xs text-muted-foreground">{t("Saldo registrato, anche a rate. Verifica le uscite e gli incassi in Cassa.")}</p>
