@@ -75953,5 +75953,7 @@ const dizionario: Dizionario = {
   "Bozza (automatico)": "Borrador (automático)",
   "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Estado no guardado. Comprueba que el presupuesto esté guardado y vuelve a intentarlo.",
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Registra también las entregas en mano o por WhatsApp. Cambiar el estado no envía nada al cliente.",
+  "Solo il titolare dell'azienda può modificare i venditori.": "Solo el titular de la empresa puede modificar los vendedores.",
+  "Non hai il permesso di modificare le regole provvigioni.": "No tienes permiso para modificar las reglas de comisiones.",
 };
 export default dizionario;

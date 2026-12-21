@@ -75953,5 +75953,7 @@ const dizionario: Dizionario = {
   "Bozza (automatico)": "Entwurf (automatisch)",
   "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Status nicht gespeichert. Prüfen Sie, ob das Angebot gespeichert ist, und versuchen Sie es erneut.",
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Erfassen Sie auch persönliche Übergaben oder den Versand per WhatsApp. Eine Statusänderung sendet nichts an den Kunden.",
+  "Solo il titolare dell'azienda può modificare i venditori.": "Nur der Inhaber des Unternehmens kann die Verkäufer ändern.",
+  "Non hai il permesso di modificare le regole provvigioni.": "Du hast keine Berechtigung, die Provisionsregeln zu ändern.",
 };
 export default dizionario;

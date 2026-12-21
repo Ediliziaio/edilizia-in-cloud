@@ -75953,5 +75953,7 @@ const dizionario: Dizionario = {
   "Bozza (automatico)": "مسودة (تلقائي)",
   "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "لم تُحفظ الحالة. تأكد من حفظ عرض السعر وأعد المحاولة.",
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "سجّل أيضًا التسليم باليد أو عبر واتساب. تغيير الحالة لا يرسل أي شيء إلى العميل.",
+  "Solo il titolare dell'azienda può modificare i venditori.": "صاحب الشركة بس اللي يقدر يعدّل مندوبين المبيعات.",
+  "Non hai il permesso di modificare le regole provvigioni.": "معندكش صلاحية تعدّل قواعد العمولات.",
 };
 export default dizionario;

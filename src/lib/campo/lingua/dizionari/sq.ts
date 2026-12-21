@@ -76230,5 +76230,7 @@ const dizionario: Dizionario = {
   "Bozza (automatico)": "Draft (automatikisht)",
   "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Statusi nuk u ruajt. Kontrollo që oferta të jetë ruajtur dhe provo sërish.",
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Regjistro edhe dorëzimet personalisht ose me WhatsApp. Ndryshimi i statusit nuk i dërgon asgjë klientit.",
+  "Solo il titolare dell'azienda può modificare i venditori.": "Vetëm pronari i kompanisë mund të ndryshojë shitësit.",
+  "Non hai il permesso di modificare le regole provvigioni.": "Nuk ke leje të ndryshosh rregullat e provizioneve.",
 };
 export default dizionario;

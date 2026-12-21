@@ -76250,5 +76250,7 @@ const dizionario: Dizionario = {
   "Bozza (automatico)": "Ciornă (automat)",
   "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Starea nu a fost salvată. Verifică dacă oferta este salvată și încearcă din nou.",
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Înregistrează și predările personale sau prin WhatsApp. Schimbarea stării nu trimite nimic clientului.",
+  "Solo il titolare dell'azienda può modificare i venditori.": "Doar titularul firmei poate modifica vânzătorii.",
+  "Non hai il permesso di modificare le regole provvigioni.": "Nu ai permisiunea să modifici regulile de comision.",
 };
 export default dizionario;

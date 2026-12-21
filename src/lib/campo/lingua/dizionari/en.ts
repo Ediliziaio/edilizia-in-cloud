@@ -75953,5 +75953,7 @@ const dizionario: Dizionario = {
   "Bozza (automatico)": "Draft (automatic)",
   "Stato non salvato. Controlla che il preventivo sia salvato e riprova.": "Status not saved. Make sure the quote is saved and try again.",
   "Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.": "Record hand deliveries or WhatsApp messages here too. Changing the status sends nothing to the customer.",
+  "Solo il titolare dell'azienda può modificare i venditori.": "Only the company owner can edit salespeople.",
+  "Non hai il permesso di modificare le regole provvigioni.": "You don't have permission to edit commission rules.",
 };
 export default dizionario;
