@@ -86,10 +86,10 @@ export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: stri
   },
   {
     id: "proponi",
-    titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "L'assistente prepara le azioni e le mette in coda: partono solo quando le approvi tu.",
+    titolo: "Propone (serve un altro amministratore)",
+    descrizione: "Le azioni delegabili attendono un altro amministratore in «Da approvare». Per le operazioni personali serve il livello Operativo.",
     esempi: [
-      "Propone un contatto per Mario Rossi: resta in attesa finché non approvi",
+      "Propone un contatto per Mario Rossi: resta in attesa fino all’approvazione",
       "Prepara un'opportunità da 12.000 € da aprire con un clic",
       "Mette in coda l'aggiunta a listino di «Piastrella gres» a 28 €/mq",
     ],
@@ -119,8 +119,8 @@ export const LIVELLI_SUPERADMIN: { id: LivelloConnettore; titolo: string; descri
   },
   {
     id: "proponi",
-    titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "Come Operativo, ma nessuna azione parte da sola: finisce in «Da approvare» ed esegue una sola volta quando la approvi. Per un agente che lavora senza supervisione diretta.",
+    titolo: "Propone (serve un altro amministratore)",
+    descrizione: "Le azioni delegabili attendono un altro Superadmin in «Da approvare». Non puoi approvare le proposte del tuo collegamento.",
     esempi: ["Propone di prorogare di 14 giorni la prova di Demo Azienda: resta in attesa", "Mette in coda la creazione dell'azienda Rossi Serramenti"],
   },
   {

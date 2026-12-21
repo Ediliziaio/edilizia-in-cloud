@@ -22,6 +22,7 @@ export function argumentError(value: unknown, schema: Record<string, unknown>, p
     || (typeof schema.maximum === "number" && value > schema.maximum))) return `${path}: valore fuori intervallo`;
   if (typeof value === "string") {
     if (typeof schema.minLength === "number" && value.trim().length < schema.minLength) return `${path}: testo vuoto`;
+    if (typeof schema.maxLength === "number" && value.length > schema.maxLength && (value.length > 2 * schema.maxLength || [...value].length > schema.maxLength)) return `${path}: testo troppo lungo`;
     if (schema.format === "uuid" && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) return `${path}: UUID non valido`;
     if (schema.format === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value)
       || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0, 10) !== value)) return `${path}: data non valida`;

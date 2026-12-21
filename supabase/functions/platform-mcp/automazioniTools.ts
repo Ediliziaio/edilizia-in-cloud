@@ -66,7 +66,7 @@ function clienteUtenteAutomazioni(ctx: KeyCtx): SupabaseClient {
   });
 }
 
-const campoAziendaAutomazioni = { type: "string", description: 'Nome o UUID azienda, oppure "piattaforma". Usa lista_aziende per scoprirle.' };
+const campoAziendaAutomazioni = { type: "string", description: 'Nome o UUID azienda, oppure "piattaforma". Per le aziende disponibili consulta guida_piattaforma.' };
 const campoFlusso = { type: "string", description: "Nome o UUID dell'automazione." };
 
 async function risolviFlusso(admin: SupabaseClient, companyId: string, raw: unknown) {

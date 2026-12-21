@@ -104,6 +104,28 @@ describe("«Crea commessa (rivedi)» e «Converti in Cantiere»: stesse righe", 
     });
     afterEach(() => { vi.unstubAllGlobals(); });
 
+    it.each([1808.04,7000])("T07 rispetta il saldo sul totale scontato e ivato con acconto %s", async acconto=>{
+      Object.assign(condiviso.db.tabelle.quotes[0],{subtotal:5200,discount_amount:260,vat_amount:1086.80,total:6026.80,
+        payment_phases:[{label:"Acconto",amount:acconto,type:"deposit"},{label:"Saldo",type:"balance"}]});
+      vi.resetModules();
+      const deno=denoFinto({SUPABASE_URL:"http://127.0.0.1:54321",SUPABASE_SERVICE_ROLE_KEY:"service"});
+      vi.stubGlobal("Deno",deno.finto);
+      const percorso="../../../supabase/functions/converti-preventivo-cantiere/index.ts";
+      await import(/* @vite-ignore */ percorso);
+      const r=await deno.gestore()!(new Request("http://x/functions/v1/converti-preventivo-cantiere",{
+        method:"POST",headers:{"content-type":"application/json",authorization:"Bearer prova"},body:JSON.stringify({quote_id:"q-1"})
+      }));
+      const chiamata=condiviso.db.rpcChiamate.find(c=>c.nome==="crea_commessa_preventivo_atomic");
+      if(acconto>6026.80){
+        expect(r.status).toBe(409);
+        expect(chiamata).toBeUndefined();
+        return;
+      }
+      expect(r.ok).toBe(true);
+      expect(chiamata?.args.p_order_data).toMatchObject({total_amount:4940,deposit_amount:1808.04,balance_amount:4218.76});
+      expect(chiamata?.args.p_installments).toMatchObject([{amount:1808.04},{amount:4218.76}]);
+    });
+
     it("scrive in order_items le stesse righe della strada «rivedi»", async () => {
       vi.resetModules();
       const deno = denoFinto({ SUPABASE_URL: "http://127.0.0.1:54321", SUPABASE_SERVICE_ROLE_KEY: "service" });
@@ -125,7 +147,7 @@ describe("«Crea commessa (rivedi)» e «Converti in Cantiere»: stesse righe", 
         unit_price: i.unit_price ?? null, purchase_price: i.purchase_price, origine_preventivo_id: i.origine_preventivo_id, vat_rate: i.vat_rate ?? null, discount_percent: i.discount_percent ?? null,
         family_id: i.family_id ?? null, axis_selections: i.axis_selections ?? null, misure_preventivo: i.misure_preventivo ?? null, measure_status: i.measure_status ?? null,
       })));
-      expect(chiamata.args.p_order_data).toMatchObject({total_amount:6000,quote_id:"q-1"});
+      expect(chiamata.args.p_order_data).toMatchObject({total_amount:6000,balance_amount:6760,quote_id:"q-1"});
       expect(condiviso.db.scritture).toEqual([]); // Tutte le scritture sono nella transazione della RPC.
 
     });

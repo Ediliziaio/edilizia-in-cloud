@@ -1,3 +1,4 @@
+import { pagina, cursoreSchema } from "./lib.ts";
 import { clienteUtente } from "./aziendaTools.ts";
 // Strumenti dell'area superadmin (25/11/2026).
 //
@@ -59,7 +60,7 @@ async function aziendaCliente(admin: SupabaseClient, raw: unknown): Promise<{ id
     const { data } = await admin.from("companies").select("id, name").ilike("name", `%${testo}%`).is("deleted_at", null).limit(6);
     righe = data ?? [];
     const esatta = righe.filter((r) => r.name.toLowerCase() === testo.toLowerCase());
-    if (esatta.length === 1) righe = esatta;
+    if (righe.length < 6 && esatta.length === 1) righe = esatta;
   }
   righe = righe.filter((r) => r.id !== PLATFORM_COMPANY_ID);
   if (righe.length === 0) throw new ToolError(`Nessuna azienda trovata per «${testo}»`);
@@ -157,6 +158,7 @@ const STRUMENTI: ToolDef[] = [
         stato: { type: "string", enum: ["trial", "active", "suspended", "expired", "free"] },
         piano: { type: "string", description: "Parte del nome del piano" },
         cerca: { type: "string", description: "Parte del nome dell'azienda" },
+        cursore: cursoreSchema,
         limite: { type: "integer", minimum: 1, maximum: 200 },
       },
       additionalProperties: false,
@@ -169,7 +171,10 @@ const STRUMENTI: ToolDef[] = [
         && (!piano || String(a.piano ?? "").toLowerCase().includes(piano))
         && (!cerca || String(a.nome ?? "").toLowerCase().includes(cerca)));
       const limite = intLimit(args.limite, 50, 200);
-      return { totale: filtrate.length, aziende: filtrate.slice(0, limite) };
+      filtrate.sort((a,b) => String(a.nome).localeCompare(String(b.nome), "it") || String(a.id).localeCompare(String(b.id)));
+      const pag = pagina(args, limite);
+      return { totale: filtrate.length, aziende: filtrate.slice(pag.inizio, pag.fine),
+        prossimo_cursore: pag.fine < filtrate.length ? pag.fine : null };
     },
   },
   {
@@ -271,18 +276,21 @@ const STRUMENTI: ToolDef[] = [
       const giorniInattivi = intLimit(args.giorni_inattivita, 14, 120);
       const ora = Date.now();
       const entro = new Date(ora + giorniProva * 86400000).toISOString();
-      const [tutte, { data: prove }, { data: insoluti }] = await Promise.all([
+      const [tutte, { data: prove, error: erroreProve }, { data: insoluti, error: erroreInsoluti }] = await Promise.all([
         chiama(admin, ctx, "home_aziende"),
         admin.from("companies").select("id, name, trial_ends_at, subscription_plans(name)").eq("status", "trial")
-          .is("deleted_at", null).lte("trial_ends_at", entro).order("trial_ends_at"),
+          .is("deleted_at", null).gte("trial_ends_at", new Date(ora).toISOString()).lte("trial_ends_at", entro).order("trial_ends_at").order("id"),
         admin.from("v_insoluti").select("azienda, piano, giorni_scaduto, importo_dovuto, prossima_azione").order("giorni_scaduto", { ascending: false }),
       ]);
+      if (erroreProve || erroreInsoluti) throw new ToolError("Elenco rischi incompleto. Riprova prima di programmare ricontatti.");
       const inattive = ((tutte ?? []) as Record<string, unknown>[])
         .filter((a) => ["active", "trial"].includes(String(a.stato)))
         .filter((a) => !a.ultimo_accesso || ora - Date.parse(String(a.ultimo_accesso)) > giorniInattivi * 86400000)
         .map((a) => ({ azienda: a.nome, stato: a.stato, piano: a.piano, ultimo_accesso: a.ultimo_accesso ?? "mai", utenti: a.utenti_totali }));
       return {
-        prove_in_scadenza: (prove ?? []).map((p) => ({ azienda: p.name, scade: p.trial_ends_at, piano: (p.subscription_plans as { name?: string } | null)?.name ?? null })),
+        periodo_prove: { da: new Date(ora).toISOString(), fino_a_incluso: entro, unita: "periodi di 24 ore" },
+        prove_in_scadenza: (prove ?? []).map((p) => ({ id:p.id, azienda: p.name, scade: p.trial_ends_at,
+          giorni_residui: Math.ceil((Date.parse(p.trial_ends_at) - ora) / 86400000), piano: (p.subscription_plans as { name?: string } | null)?.name ?? null })),
         inattive,
         pagamenti_falliti: (insoluti ?? []).map((r) => ({ ...r, importo_dovuto: Number(r.importo_dovuto ?? 0) / 100 })),
       };

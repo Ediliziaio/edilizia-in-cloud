@@ -171,7 +171,7 @@ describe("le novità nascono con un permesso", () => {
         // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
         const tabellaInterna = "public." + m[1].toLowerCase();
         if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
-             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti"].includes(m[1])) {
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit"].includes(m[1])) {
           const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
             .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
           const revoca = istruzioni.some(sql=>{
@@ -185,6 +185,22 @@ describe("le novità nascono con un permesso", () => {
             if (!sql.startsWith("grant ") || !sql.includes(tabellaInterna)) continue;
             expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
           }
+          continue;
+        }
+        // Revisioni e riferimenti Drive ereditano la visibilità del record di origine.
+        const memoria = nome === "20291215160000_ai_memory_revisions.sql" && m[1] === "ai_memory_revisions";
+        if (memoria || (nome === "20291215191000_drive_commesse_codici_pagina.sql" && m[1] === "drive_order_vectors")) {
+          const tabella = "public." + m[1];
+          const sql = senzaCommenti(testo).toLowerCase().split(";").map(s => s.trim().replace(/\s+/g," ").replace(/, /g,","));
+          expect(sql).toContain("alter table " + tabella + " enable row level security");
+          expect(sql).toContain("revoke all on " + tabella + " from public,anon,authenticated");
+          expect(sql.filter(s => s.startsWith("grant ") && s.includes(tabella))).toEqual([
+            "grant select on " + tabella + " to authenticated",
+            ...(memoria ? [] : ["grant select,insert,update,delete on public.drive_order_vectors to service_role"]),
+          ]);
+          expect(sql.filter(s => s.startsWith("create policy ") && s.includes(" on " + tabella + " "))).toEqual([memoria
+            ? "create policy read_visible_revisions on public.ai_memory_revisions for select to authenticated using ( (user_id is null or user_id = (select auth.uid())) and exists (select 1 from public.ai_persona_memory m where m.id = ai_memory_revisions.memory_id and m.company_id = ai_memory_revisions.company_id and m.user_id is not distinct from ai_memory_revisions.user_id) )"
+            : "create policy drive_vectors_visible on public.drive_order_vectors for select to authenticated using ( exists (select 1 from public.orders_visibili v where v.id=drive_order_vectors.order_id and v.company_id=drive_order_vectors.company_id and v.deleted_at is null) )"]);
           continue;
         }
         // Solo lettura SuperAdmin. L'audit è riservato alle funzioni del database.

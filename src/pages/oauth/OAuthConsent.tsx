@@ -332,7 +332,7 @@ export default function OAuthConsent() {
                 <span className="block text-sm font-medium">Permetti invii reali e strumenti a pagamento</span>
                 <span className="block text-xs text-muted-foreground">
                   {livello === "proponi"
-                    ? "Anche gli invii finiscono in coda da approvare: non parte nulla senza un tuo clic."
+                    ? "Anche gli invii delegabili richiedono l’approvazione di un altro amministratore autorizzato."
                     : "Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI."} Spento di serie.
                 </span>
               </span>
@@ -340,6 +340,7 @@ export default function OAuthConsent() {
           )}
 
           <p className="text-[11px] text-muted-foreground">
+            Autorizzando sostituisci il collegamento precedente dello stesso account per questo client. Gli altri client mantengono il proprio accesso.{" "}
             Potrai revocare questo collegamento in qualsiasi momento da Impostazioni → Integrazioni, nella scheda dell'assistente.
             {livelloScelto ? ` Esempio: « ${livelloScelto.esempi[0]} »` : ""}
           </p>
