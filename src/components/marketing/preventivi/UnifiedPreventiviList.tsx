@@ -927,6 +927,14 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         href: `/azienda/marketing/preventivi/computo?bozza=${c.id}`,
       });
     }
+    for (const r of rows) {
+      if (r.tipo === "classico" || r.tipo === "computo" || !["bozza","in_corso"].includes(r.stato_unif)) continue;
+      const fase = fasiSalvate?.get(r.id);
+      if (fase && fase !== "automatico") {
+        r.fase = fase;
+        r.stato_unif = "in_corso";
+      }
+    }
     return rows;
   }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   const perNominativo = useMemo(() => {

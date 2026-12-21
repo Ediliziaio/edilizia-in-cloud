@@ -1,3 +1,4 @@
+import type { ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -9,7 +10,7 @@ import { fasi, situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCom
 
 type Riga = { company_id: string; documento_id: string; computo_id: string | null; quote_id: string | null; fase: Fase };
 type Db = { public: { Tables: { preventivi_fasi: {
-  Row: Riga; Insert: Omit<Riga,"documento_id">; Update: { fase: Fase }; Relationships: [];
+  Row: Riga; Insert: Omit<Riga,"documento_id"> & Partial<Record<`${ModuloCommessa}_id`, string>>; Update: { fase: Fase }; Relationships: [];
 } }; Views: Record<never, never>; Functions: Record<never, never> } };
 const tabella = () => (supabase as unknown as SupabaseClient<Db>).from("preventivi_fasi");
 
@@ -30,8 +31,8 @@ export function useFasiCommerciali(companyId?: string | null, id?: string) {
   });
 }
 
-export function FaseCommerciale({ companyId, id, computo, status, disabilitato }: {
-  companyId: string; id: string; computo: boolean; status: string; disabilitato?: boolean;
+export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato }: {
+  companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa; status: string; disabilitato?: boolean;
 }) {
   const t = useT();
   const client = useQueryClient();
@@ -41,7 +42,7 @@ export function FaseCommerciale({ companyId, id, computo, status, disabilitato }
     mutationFn: async (fase: Fase) => {
       const richiesta = corrente
         ? tabella().update({ fase }).eq("company_id",companyId).eq("documento_id",id).eq("fase",corrente)
-        : tabella().insert({ company_id: companyId, computo_id: computo ? id : null, quote_id: computo ? null : id, fase });
+        : tabella().insert({ company_id: companyId, computo_id: computo ? id : null, quote_id: computo || modulo ? null : id, ...(modulo ? { [modulo + "_id"]: id } : {}), fase });
       const { error } = await richiesta.select("fase").single();
       if (error) throw error;
     },

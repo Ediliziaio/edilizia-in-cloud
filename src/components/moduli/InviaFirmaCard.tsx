@@ -50,6 +50,7 @@ export interface PropsInvio {
   nomeModello?: string | null;
   companyId: string;
   moduleKey: ModuloCommessa | "computo";
+  statoProgetto?: string;
   /** Il numero già scritto sul documento: il preventivo prende quello, se è libero. */
   numeroDocumento?: string | null;
   progettoId: string;
@@ -366,8 +367,11 @@ export function InviaFirmaCard(props: PropsInvio) {
       <span>{props.disabled ? props.disabledReason : senzaPermesso ? t(SERVE_IL_PERMESSO) : esito ? FRASI_OFFERTA_MODULO[esito] : t("Solo prova locale")}</span>
     </div>;
   }
-  const faseCommerciale = props.moduleKey === "computo" && !demo && !loading && !erroreFirma && !esito && permessi.canEditPreventivi && !permessi.solaLettura && (
-    <FaseCommerciale companyId={props.companyId} id={props.progettoId} computo status={quote?.status ?? "bozza"} disabilitato={props.disabled} />
+  const progettoAperto = props.moduleKey === "computo" || ["bozza", "da_consegnare", "consegnato", "in_valutazione"].includes(props.statoProgetto ?? "");
+  const faseCommerciale = progettoAperto && !demo && !loading && !erroreFirma && !esito && permessi.canEditPreventivi && !permessi.solaLettura && (
+    <FaseCommerciale companyId={props.companyId} id={props.progettoId}
+      computo={props.moduleKey === "computo"} modulo={props.moduleKey === "computo" ? undefined : props.moduleKey}
+      status={quote?.status ?? "bozza"} disabilitato={props.moduleKey === "computo" && props.disabled} />
   );
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;

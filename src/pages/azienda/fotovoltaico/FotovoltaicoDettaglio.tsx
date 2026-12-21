@@ -1,3 +1,4 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {estrattoFotovoltaico,type FormatoFv} from "@/lib/preventivi/estrattiSettore";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
 import { useAuth } from "@/contexts/AuthContext";
@@ -428,6 +429,8 @@ export default function FotovoltaicoDettaglio() {
         </>}/>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-8 py-6 space-y-5 max-sm:space-y-3 max-sm:py-3">
+        {progettoApribile && canManagePreventivo && !permissions.solaLettura &&
+          <FaseCommerciale companyId={progetto.company_id} id={progetto.id} modulo="fv" status={firmaInAttesa ? "inviata" : "bozza"} />}
         {/* KPI cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:gap-2">
           <FvKpi

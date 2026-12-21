@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
@@ -36,3 +37,18 @@ it.each([true,false])("registra la consegna e passa in trattativa (computo=%s)",
   expect(db.update).toHaveBeenCalledWith({fase:"trattativa"});
   expect(db.eq).toHaveBeenCalledWith("fase","inviato");
 });
+
+it.each(["sr","fv","rst","bagni","tetti","clm","ele","idr","pav","pis"] as const)(
+  "registra la fase direttamente sul progetto %s senza generare una copia di firma", async modulo => {
+    vi.clearAllMocks();
+    db.range.mockResolvedValueOnce({data:[]}).mockResolvedValue({data:[{documento_id:"p",fase:"attesa"}]});
+    render(<QueryClientProvider client={new QueryClient()}>
+      <FaseCommerciale companyId="a" modulo={modulo} id="p" status="bozza" />
+    </QueryClientProvider>);
+    const select = screen.getByRole("combobox",{name:"Stato commerciale"});
+    await waitFor(() => expect(select).toBeEnabled());
+    fireEvent.change(select,{target:{value:"attesa"}});
+    await waitFor(() => expect(select).toHaveValue("attesa"));
+    expect(db.insert).toHaveBeenCalledWith({company_id:"a",computo_id:null,quote_id:null,[modulo+"_id"]:"p",fase:"attesa"});
+  },
+);
