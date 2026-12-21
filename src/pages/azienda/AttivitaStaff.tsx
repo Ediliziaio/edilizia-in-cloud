@@ -1,3 +1,5 @@
+import {TaskCommands} from "@/components/attivita/TaskCommands";
+import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import {TaskExtras} from "@/components/attivita/TaskExtras";
 import { quickIntent } from "@/lib/attivita/quickIntent";
 import { usePendingDelete } from "@/components/attivita/usePendingDelete";
@@ -446,6 +448,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
 
   const { data: teamMembers = [] } = useCompanyStaffUsers(isAdmin ? companyId : null);
 
+  useTaskRefresh(companyId,user?.id);
   const { data: allTasks = [], isLoading, isError, error, refetch } = useDashboardTasks();
   const observedStatuses = useMemo(() => [...new Set(allTasks.map(t => t.status))], [allTasks]);
   const { statuses: taskStatuses } = useTaskStatuses(companyId, observedStatuses);
@@ -1078,6 +1081,13 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
       {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
         <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={priorityFilter !== "all" || areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
           admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
+          planDrop={solaLettura||mutationBusy?undefined:(row,target,value)=>{
+            openEdit(row);
+            if(target==="day")setFormDueDate(value);
+            if(isAdmin&&target==="person"&&!row.ufficio_id)setFormAssignedTo(value);
+            if(isAdmin&&target==="order"&&canLinkOrder){setFormOrder(value);setInternal("");setFormCategory("ordini")}
+          }}
+          substitute={isAdmin&&!solaLettura&&!mutationBusy?(row,owner)=>{openEdit(row);setFormAssignedTo(owner)}:undefined}
           open={openEdit} create={(id,who,title,date,notes)=>{openCreate(date);if(title)setFormTitle(title);if(notes)setFormNotes(notes);if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}
           move={(row,value,defs)=>updateTask.mutate({id:row.id,version:row.updated_at,...buildTaskStatusUpdate(value,defs)})}/>
       </Suspense> : <Card data-testid="dashboard-task-manager" role="region" aria-label={tr("Gestione delle attività")}>
@@ -1103,6 +1113,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
               )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              {window.location.pathname.includes("/attivita")&&<TaskCommands rows={allTasks} open={openEdit} describe={r=>[getAssigneeName(r),r.order?.order_code].filter(Boolean).join(" · ")} create={solaLettura||mutationBusy?undefined:text=>{const parsed=quickIntent(text,format(today,"yyyy-MM-dd"));openCreate(parsed.due||undefined);setFormTitle(parsed.title);setFormPriority(parsed.priority)}}/>}
               <button
                 onClick={() => window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft: `Cosa conta ora? Ho ${stats.overdue > 0 ? `${stats.overdue} attività scadute` : "alcune attività aperte"} — dimmi cosa prioritizzare oggi.` } }))}
                 className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 transition-colors dark:bg-orange-950/20 dark:text-orange-300 dark:border-orange-900/40"

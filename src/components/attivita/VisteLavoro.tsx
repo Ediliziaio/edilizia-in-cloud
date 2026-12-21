@@ -1,3 +1,4 @@
+import {campoWorkDay,shiftWorkDay} from "@/lib/campo/workDay";
 import { useSearchParams } from "react-router-dom";
 import {
   DndContext,
@@ -60,6 +61,8 @@ type Props = {
   busy: boolean;
   canOpenOffice: boolean;
   canLink: boolean;
+  planDrop?:(row:DashboardTask,target:string,value:string)=>void;
+  substitute?:(row:DashboardTask,owner:string)=>void;
   open: (row: DashboardTask) => void;
   create: (project: string, who?: string,title?:string,date?:string,notes?:string) => void;
   move: (
@@ -85,6 +88,10 @@ const colors = [
   "bg-teal-100 text-teal-800",
   "bg-amber-100 text-amber-800",
 ];
+function PlanTarget({id,label}:{id:string;label:string}){
+ const {setNodeRef,isOver}=useDroppable({id});
+ return <div ref={setNodeRef} className={"shrink-0 rounded-lg border border-dashed px-3 py-2 text-xs "+(isOver?"border-primary bg-primary/10 text-primary":"bg-card")}>{label}</div>
+}
 function Column({
   id,
   disabled,
@@ -167,7 +174,7 @@ export function VisteLavoro({
   busy,
   canLink,
   canOpenOffice,
-  open,
+  open,substitute,planDrop,
   create,
   move,
 }: Props) {
@@ -180,6 +187,7 @@ export function VisteLavoro({
   const [who, setWho] = useState("");
   const [office, setOffice] = useState("");
   const [thread, setThread] = useState(params.get("commenti") || "");
+  const [target,setTarget]=useState("day");
   const [drag, setDrag] = useState("");
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -222,6 +230,7 @@ export function VisteLavoro({
   const people = new Map(
     rows.filter((r) => r.assigned_to).map((r) => [r.assigned_to!, person(r)]),
   );
+  const targets=target==="day"?Array.from({length:7},(_,i)=>{const date=shiftWorkDay(campoWorkDay(),i);return [date,format(parseISO(date),"EEE d MMM",{locale:dateFnsCampo()})]}):target==="person"?[...people]:[...projects].filter(([key])=>key!=="none"&&!key.startsWith("internal:"));
   const needle = search.trim().toLowerCase();
   const visible = rows.filter(
     (r) =>
@@ -329,7 +338,7 @@ export function VisteLavoro({
       )}
       {mode === "squadra" ? (
         <Squadra
-          create={!busy&&!readOnly?create:undefined} canLink={canLink}
+          substitute={substitute} create={!busy&&!readOnly?create:undefined} canLink={canLink}
           {...{
             companyId,
             userId,
@@ -568,9 +577,20 @@ export function VisteLavoro({
               onDragEnd={({ active, over }) => {
                 setDrag("");
                 const row = visible.find((r) => r.id === active.id);
-                if (row && over) destination(row, String(over.id));
+                if(!row||!over||!canMove(row))return;
+                const id=String(over.id);
+                if(id.startsWith("plan:")){
+                  const value=id.slice(5);
+                  if(targets.some(([key])=>key===value)&&(target==="day"||admin&&(target==="order"?canLink:!row.ufficio_id)))planDrop?.(row,target,value);
+                }else destination(row,id);
               }}
             >
+              {planDrop&&!readOnly&&<div className="mb-3 rounded-xl border bg-muted/30 p-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs"><select aria-label="Pianifica trascinando" className="rounded border bg-background p-2" value={target} onChange={e=>setTarget(e.target.value)}>
+                <option value="day">Scadenza</option>{admin&&<option value="person">Responsabile</option>}{admin&&canLink&&<option value="order">Commessa</option>}</select>
+                <span className="text-muted-foreground">Trascina su una destinazione e conferma nella scheda.</span></div>
+                <div className="mt-2 flex gap-2 overflow-auto">{targets.map(([id,label])=><PlanTarget key={id} id={"plan:"+id} label={label}/>)}</div>
+              </div>}
               <div className="flex items-stretch gap-3 overflow-x-auto pb-5">
                 {statuses.map((s) => {
                   const items = filtered?.get(s.value) ?? [];

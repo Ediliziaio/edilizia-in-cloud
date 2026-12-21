@@ -1,3 +1,4 @@
+import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import "@/components/tasks/task-editor-dialog.css";
 import { useTableLayout } from "@/components/attivita/useTableLayout";
 import { usePendingDelete } from "@/components/attivita/usePendingDelete";
@@ -406,6 +407,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "stato", etichetta: tr("Stato") },
   ]);
+  useTaskRefresh(companyId,user?.id);
   const layout=useTableLayout(companyId+"-"+user?.id);
   const pendingDelete=usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
   const chiaviAttivita = colonneAttivita.colonne.map((c) => c.chiave);

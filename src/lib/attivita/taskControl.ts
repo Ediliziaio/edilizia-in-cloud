@@ -34,8 +34,9 @@ export function capacity(
   from: string,
   leaves: Leave[],
   days: Attendance[],
+  horizon: 14 | 30 = 14,
 ) {
-  const until = shiftWorkDay(from, 13),
+  const until = shiftWorkDay(from, horizon - 1),
     startYear = +from.slice(0, 4);
   const holidays = [
     ...italianHolidays(startYear),
@@ -54,8 +55,8 @@ export function capacity(
     return { absent, weeks: null };
   }
   if (!p.ore_giornaliere) return { absent, weeks: null };
-  const weeks = [0, 0];
-  for (let i = 0; i < 14; i++) {
+  const weeks = horizon === 30 ? [0, 0, 0] : [0, 0];
+  for (let i = 0; i < horizon; i++) {
     const date = shiftWorkDay(from, i),
       record = days.find((d) => d.profilo_id === p.id && d.data === date);
     const planned =
@@ -68,7 +69,7 @@ export function capacity(
         return { absent, weeks: null };
       left -= l.ore_richieste || planned;
     }
-    weeks[Math.floor(i / 7)] += Math.max(0, left);
+    weeks[Math.min(2, Math.floor(i / 7))] += Math.max(0, left);
   }
   return { absent, weeks };
 }
@@ -79,6 +80,7 @@ export function indicators(
   today: string,
   period: number,
   group: (r: DashboardTask) => string,
+  horizon: 14 | 30 = 14,
 ) {
   const since = shiftWorkDay(today, 1 - period);
   const groups = new Map<
@@ -95,7 +97,8 @@ export function indicators(
     }
   >();
   const next = shiftWorkDay(today, 7),
-    end = shiftWorkDay(today, 14);
+    fortnight = shiftWorkDay(today, 14),
+    end = shiftWorkDay(today, horizon);
   for (const r of rows) {
     const key = group(r);
     const g = groups.get(key) ?? {
@@ -106,7 +109,7 @@ export function indicators(
       estimate: 0,
       actual: 0,
       unknown: 0,
-      load: [0, 0],
+      load: horizon === 30 ? [0, 0, 0] : [0, 0],
     };
     groups.set(key, g);
     const due = r.due_date?.slice(0, 10),
@@ -127,7 +130,7 @@ export function indicators(
     if (!done && due) {
       if (due < today) g.late.push(r);
       if (due < end)
-        g.load[due < next ? 0 : 1] += Math.max(
+        g.load[due < next ? 0 : due < fortnight ? 1 : 2] += Math.max(
           0,
           (r.estimated_hours ?? 0) - (r.actual_hours ?? 0),
         );

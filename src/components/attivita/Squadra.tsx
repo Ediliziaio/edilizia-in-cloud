@@ -26,6 +26,7 @@ type Props = {
   statuses: TaskStatusDefinition[];
   person: (r: DashboardTask) => string;
   project: (r: DashboardTask) => string;
+  substitute?:(row:DashboardTask,owner:string)=>void;
   open: (r: DashboardTask) => void;
   comment: (r: DashboardTask) => ReactNode;
 };
@@ -47,7 +48,7 @@ export function Squadra({
   person,
   project,
   open,
-  comment,create,canLink,
+  comment,create,canLink,substitute,
 }: Props) {
   const t = useT(),
     today = giornoRoma(new Date());
@@ -137,7 +138,7 @@ export function Squadra({
       </div>
       {admin&&create&&<details className="space-y-3 rounded-xl border bg-card p-4" onToggle={e=>showControl(e.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">Pianificazione, regole e report</summary>
-      {control&&<TaskControl {...{companyId,userId,rows,statuses,person,project,open,today,create,canLink:!!canLink}}/>}
+      {control&&<TaskControl {...{companyId,userId,rows,statuses,person,project,open,today,create,substitute,canLink:!!canLink}}/>}
       </details>}
       <Direzione
         {...{

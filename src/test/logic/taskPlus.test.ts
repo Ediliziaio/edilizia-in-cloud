@@ -144,3 +144,8 @@ describe("Pianificazione attività", () => {
     ).toHaveLength(0);
   });
 });
+
+it("prevede il carico per trenta giorni senza contare due volte le scadenze di confine",()=>{
+ const rows=["2026-12-27","2026-12-28","2027-01-04","2027-01-19","2027-01-20"].map((due_date,i)=>({id:String(i),due_date,status:"da_fare",estimated_hours:2,actual_hours:1})) as DashboardTask[];
+ expect(indicators(rows,DEFAULT_TASK_STATUS_DEFINITIONS,"2026-12-21",7,()=>"u",30)[0][1].load).toEqual([1,1,2]);
+});

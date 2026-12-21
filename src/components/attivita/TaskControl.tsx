@@ -1,3 +1,5 @@
+import { OrderTaskRules } from "./OrderTaskRules";
+import { giornoRoma } from "@/lib/attivita/squadra";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +37,7 @@ type Props = {
   statuses: TaskStatusDefinition[];
   person: (r: DashboardTask) => string;
   project: (r: DashboardTask) => string;
+  substitute?: (row: DashboardTask, owner: string) => void;
   open: (r: DashboardTask) => void;
   create: (
     project: string,
@@ -49,7 +52,7 @@ const number = (n: number) =>
   n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
 const control = "min-h-9 max-w-full rounded-md border bg-background px-2";
 async function availability(company: string, today: string) {
-  const until = shiftWorkDay(today, 13);
+  const until = shiftWorkDay(today, 29);
   const [staff, leave, records] = await Promise.all([
     loadDashboardRows((a, b) =>
       supabase
@@ -84,7 +87,7 @@ async function availability(company: string, today: string) {
   return new Map(
     staff
       .filter((p) => p.user_id)
-      .map((p) => [p.user_id!, capacity(p, today, leave, records)]),
+      .map((p) => [p.user_id!, capacity(p, today, leave, records, 30)]),
   );
 }
 async function orders(company: string, payments: boolean, warehouse: boolean) {
@@ -369,6 +372,65 @@ export function TaskControl(props: Props) {
       return {};
     }
   });
+  const [includeCosts, showCosts] = useState(false);
+  const allowCosts = !!(
+    p.isAdmin &&
+    p.canViewEmployees &&
+    p.canViewCosts &&
+    p.canViewFinancialReports &&
+    !p.isLoading
+  );
+  const rates = useQuery({
+    queryKey: [
+      "task-costs",
+      scope,
+      today,
+      allowCosts,
+      includeCosts,
+      rows.map((r) => [r.id, r.assigned_to, r.completed_at, r.actual_hours]),
+    ],
+    enabled: allowCosts && includeCosts,
+    gcTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const [profiles, history] = await Promise.all([
+        loadDashboardRows((a, b) =>
+          supabase
+            .from("hr_profili")
+            .select("id,user_id,employee_id")
+            .eq("company_id", companyId)
+            .order("id")
+            .range(a, b),
+        ),
+        loadDashboardRows((a, b) =>
+          supabase
+            .from("costi_orari_storico")
+            .select("id,risorsa_id,valido_dal,costo_orario")
+            .eq("company_id", companyId)
+            .eq("tipo", "dipendente")
+            .lte("valido_dal", today)
+            .order("valido_dal", { ascending: false })
+            .order("id")
+            .range(a, b),
+        ),
+      ]);
+      const result = new Map<string, number>();
+      for (const r of rows) {
+        if (!r.assigned_to || !r.completed_at || r.actual_hours == null)
+          continue;
+        const date = giornoRoma(new Date(r.completed_at));
+        const profile = profiles.filter((x) => x.user_id === r.assigned_to);
+        if (profile.length !== 1 || !profile[0].employee_id) continue;
+        const rate = history.find(
+          (x) =>
+            x.risorsa_id === profile[0].employee_id &&
+            (x.valido_dal === "-infinity" || x.valido_dal <= date),
+        );
+        if (rate?.costo_orario != null) result.set(r.id, rate.costo_orario);
+      }
+      return result;
+    },
+  });
   const hr = useQuery({
     queryKey: ["task-availability", scope, today, p.canViewEmployees],
     enabled: !!p.canViewEmployees,
@@ -420,19 +482,37 @@ export function TaskControl(props: Props) {
     }
   }
   const names = new Map<string, string>();
-  const stats = indicators(rows, statuses, today, period, (r) => {
-    const [key, name] =
-      by === "person"
-        ? [r.assigned_to, person(r)]
-        : by === "office"
-          ? [
-              r.ufficio_id,
-              offices.data.find((o) => o.id === r.ufficio_id)?.nome,
-            ]
-          : [r.order_id, project(r)];
-    names.set(key || "-", key ? name || key.slice(0, 8) : "Non assegnato");
-    return key || "-";
-  });
+  const costs = new Map<string, { sum: number; missing: number }>();
+  const stats = indicators(
+    rows,
+    statuses,
+    today,
+    period,
+    (r) => {
+      const [key, name] =
+        by === "person"
+          ? [r.assigned_to, person(r)]
+          : by === "office"
+            ? [
+                r.ufficio_id,
+                offices.data.find((o) => o.id === r.ufficio_id)?.nome,
+              ]
+            : [r.order_id, project(r)];
+      if (allowCosts && includeCosts && r.completed_at) {
+        const date = giornoRoma(new Date(r.completed_at));
+        if (date >= shiftWorkDay(today, 1 - period) && date <= today) {
+          const g = costs.get(key || "-") ?? { sum: 0, missing: 0 };
+          const amount = rates.data?.get(r.id);
+          if (amount === undefined || r.actual_hours == null) g.missing++;
+          else g.sum += amount * r.actual_hours;
+          costs.set(key || "-", g);
+        }
+      }
+      names.set(key || "-", key ? name || key.slice(0, 8) : "Non assegnato");
+      return key || "-";
+    },
+    30,
+  );
   const header = [
     "Gruppo",
     "Previste",
@@ -448,7 +528,10 @@ export function TaskControl(props: Props) {
     "Residuo disponibile",
     "Carico 8–14 gg",
     "Disponibile 8–14 gg",
+    "Carico 15–30 gg",
+    "Disponibile 15–30 gg",
   ];
+  if (allowCosts && includeCosts) header.push("Costo da storico €");
   const table = stats.map(([id, g]) => {
     const key = [by, period, id].join(":");
     const weeks = by === "person" ? hr.data?.get(id)?.weeks : null;
@@ -467,7 +550,13 @@ export function TaskControl(props: Props) {
       weeks ? number(weeks[0]) : "—",
       number(g.load[1]),
       weeks ? number(weeks[1]) : "—",
+      number(g.load[2]),
+      weeks ? number(weeks[2]) : "—",
     ];
+    if (allowCosts && includeCosts) {
+      const total = costs.get(id);
+      values.push(total && !total.missing ? number(total.sum) : "—");
+    }
     return { id, key, values, weeks, g };
   });
   const exportReport = () => {
@@ -494,6 +583,34 @@ export function TaskControl(props: Props) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const replacements =
+    by === "person" && p.canViewEmployees && props.substitute
+      ? active.flatMap((row) => {
+          if (
+            row.ufficio_id ||
+            !row.assigned_to ||
+            !hr.data?.get(row.assigned_to)?.absent
+          )
+            return [];
+          const need = Math.max(
+            0,
+            (row.estimated_hours ?? 0) - (row.actual_hours ?? 0),
+          );
+          const candidate = table
+            .flatMap(({ id, weeks, g }) => {
+              if (
+                !weeks ||
+                hr.data?.get(id)?.absent ||
+                weeks[0] <= g.load[0] ||
+                weeks[0] - g.load[0] < need
+              )
+                return [];
+              return [{ id, free: weeks[0] - g.load[0] }];
+            })
+            .sort((a, b) => b.free - a.free)[0];
+          return candidate ? [{ row, candidate }] : [];
+        })
+      : [];
   const ids = new Set(active.map((r) => r.id));
   const late = stats
     .flatMap(([, g]) => g.late)
@@ -507,9 +624,157 @@ export function TaskControl(props: Props) {
         (b.count ?? 0) - (a.count ?? 0) ||
         a.row.due_date!.localeCompare(b.row.due_date!),
     );
+  const atRisk = active.filter((r) => {
+    const due = r.due_date?.slice(0, 10);
+    if (!due || due < today || due > shiftWorkDay(today, 6)) return false;
+    return (
+      !r.assigned_to ||
+      isTaskBlockedStatus(r.status, statuses) ||
+      hr.data?.get(r.assigned_to)?.absent
+    );
+  });
+  const forecast = table.filter(
+    ({ weeks, g }) => weeks && g.load.some((h, i) => h > weeks[i]),
+  );
+  const morning = () => {
+    const draft = [
+      "Prepara il briefing di oggi e il piano della settimana. Distingui scadenze, impedimenti e decisioni da confermare.",
+      "Aperte " +
+        active.length +
+        ", scadute " +
+        late.length +
+        ", a rischio nei prossimi sette giorni " +
+        atRisk.length +
+        ".",
+      ...[
+        ...late.map((x) => x.row),
+        ...atRisk,
+        ...active.filter((r) => r.due_date === today),
+      ]
+        .filter((r, i, all) => all.indexOf(r) === i)
+        .slice(0, 15)
+        .map((r) =>
+          [r.title, project(r), person(r), r.due_date, r.priority]
+            .filter(Boolean)
+            .join(" · "),
+        ),
+    ].join("\n");
+    window.dispatchEvent(
+      new CustomEvent("silvio:open-chat", { detail: { draft } }),
+    );
+  };
   return (
     <div className="space-y-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Centrale operativa · {today}</h3>
+        <button
+          type="button"
+          className={control + " text-primary"}
+          onClick={morning}
+        >
+          Prepara briefing con Silvio
+        </button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {(
+          [
+            [
+              "Arretrate",
+              active.filter((r) => r.due_date && r.due_date < today),
+            ],
+            ["A rischio entro 7 giorni", atRisk],
+            [
+              "Priorità urgente",
+              active.filter((r) => r.priority === "urgente"),
+            ],
+            [
+              "Senza responsabile",
+              active.filter((r) => !r.assigned_to && !r.ufficio_id),
+            ],
+          ] as const
+        ).map(([label, list]) => (
+          <details key={label} className="rounded-lg border p-3">
+            <summary className="cursor-pointer font-medium">
+              {label} · {list.length}
+            </summary>
+            {list.map((r) => (
+              <button
+                type="button"
+                key={r.id}
+                className="block w-full border-t py-2 text-start text-xs"
+                onClick={() => open(r)}
+              >
+                {r.title} · {project(r)}
+              </button>
+            ))}
+          </details>
+        ))}
+      </div>
+      {p.isAdmin && !p.solaLettura && !p.isLoading && (
+        <OrderTaskRules company={companyId} user={userId} />
+      )}
+      {replacements.length > 0 && (
+        <details className="rounded-lg border p-3">
+          <summary className="cursor-pointer">
+            Sostituzioni per assenze di oggi · {replacements.length}
+          </summary>
+          <p className="my-2 text-xs text-muted-foreground">
+            Proposte basate sulle ore libere stimate nei prossimi 7 giorni.
+            Verifica competenze e disponibilità prima di salvare.
+          </p>
+          {replacements.map(({ row, candidate }) => (
+            <button
+              type="button"
+              className="block w-full border-t py-2 text-start"
+              key={row.id}
+              onClick={() => props.substitute?.(row, candidate.id)}
+            >
+              {row.title} · {person(row)} → {names.get(candidate.id)} ·{" "}
+              {number(candidate.free)} h libere
+            </button>
+          ))}
+        </details>
+      )}
+      {forecast.length > 0 && (
+        <details className="rounded-lg border border-orange-300 p-3">
+          <summary className="cursor-pointer">
+            Sovraccarichi previsti · 30 giorni · {forecast.length} persone
+          </summary>
+          {forecast.map(({ id, weeks, g }) => (
+            <p key={id} className="mt-2 text-sm">
+              {names.get(id)} ·{" "}
+              {g.load
+                .map((h, i) =>
+                  h > weeks![i]
+                    ? ["prima settimana", "seconda settimana", "giorni 15–30"][
+                        i
+                      ] +
+                      " +" +
+                      number(h - weeks![i]) +
+                      " h"
+                    : "",
+                )
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+          ))}
+        </details>
+      )}
       <Builder {...props} signals={signals} />
+      {allowCosts && (
+        <label className="flex items-center gap-2 text-xs">
+          <input
+            type="checkbox"
+            checked={includeCosts}
+            onChange={(e) => showCosts(e.target.checked)}
+          />
+          Mostra costo da storico · ore registrate × tariffa dell’assegnatario
+          alla chiusura. Esclude gruppi incompleti.
+        </label>
+      )}
+      {includeCosts && rates.isError && (
+        <p role="alert">Storico costi non disponibile</p>
+      )}
       {(hr.isFetching || q.isFetching) && (
         <p role="status">Aggiornamento delle proposte…</p>
       )}
@@ -584,7 +849,8 @@ export function TaskControl(props: Props) {
                       "p-2 first:text-left " +
                       (weeks &&
                       ((i === 10 && g.load[0] > weeks[0]) ||
-                        (i === 12 && g.load[1] > weeks[1]))
+                        (i === 12 && g.load[1] > weeks[1]) ||
+                        (i === 14 && g.load[2] > weeks[2]))
                         ? "bg-orange-100 text-orange-900"
                         : "")
                     }
@@ -624,7 +890,8 @@ export function TaskControl(props: Props) {
                     )}
                     {weeks &&
                     ((i === 10 && g.load[0] > weeks[0]) ||
-                      (i === 12 && g.load[1] > weeks[1]))
+                      (i === 12 && g.load[1] > weeks[1]) ||
+                      (i === 14 && g.load[2] > weeks[2]))
                       ? " ↑"
                       : ""}
                   </td>

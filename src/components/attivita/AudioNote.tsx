@@ -90,7 +90,7 @@ export function AudioNote({
   busy,
 }: {
   delegate?: (text: string) => void;
-  upload: (files: File[]) => Promise<boolean | undefined>;
+  upload?: (files: File[]) => Promise<boolean | undefined>;
   busy: boolean;
 }) {
   const tr = useTaskLanguage();
@@ -178,14 +178,14 @@ export function AudioNote({
         <>
           <Media blob={clip} />
           <TaskTranscript clip={clip} auto={auto} delegate={delegate} />
-          <button
+          {upload&&<button
             type="button"
             onClick={async () => {
               if (await upload([clip])) set(undefined);
             }}
           >
             {tr("Allega nota")}
-          </button>
+          </button>}
           <button type="button" onClick={() => set(undefined)}>
             {tr("Scarta")}
           </button>

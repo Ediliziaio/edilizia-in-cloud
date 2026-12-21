@@ -76,8 +76,8 @@ function SubtaskRow({ task, blocking, access, statuses, name, options, base, new
   const update = useMutation({
     mutationKey: key,
     retry: false,
-    mutationFn: ({ field, value }: { field: Field; value: string }) =>
-      editSubtask({ task: snapshot, field, value }, access, statuses, new Set(options.assigned_to.map(p => p.value))),
+    mutationFn: ({ field, value, source }: { field: Field; value: string; source?:MailRow }) =>
+      editSubtask({ task: source??snapshot, field, value }, access, statuses, new Set(options.assigned_to.map(p => p.value))),
     onSuccess: () => { toast.success(t("Attività aggiornata")); },
     onError: (error) => { toast.error(t(error.message || failed)); },
     onSettled: async () => {
@@ -120,6 +120,8 @@ function SubtaskRow({ task, blocking, access, statuses, name, options, base, new
       </PopoverContent>
     </Popover>;
   };
+  const action=task.stage==="review"&&access.admin?["done","Verifica e completa"]:task.assigned_to===access.user&&task.stage==="todo"?["active","Prendi in carico"]:task.assigned_to===access.user&&task.stage==="active"?["review","Invia in verifica"]:null;
+  const destination=action&&statuses.find(s=>s.stage===action[0]);
   return <div className="subtask-row" aria-busy={busy}>
     <div className="subtask-line">
       <Link to={base + "?tab=posta&scheda=" + encodeURIComponent(task.id)}

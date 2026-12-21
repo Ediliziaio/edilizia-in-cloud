@@ -12,7 +12,14 @@ export function useTaskSignals(
   const q = useQuery({
     queryKey: ["task-mail", company, user, scope, "rows", ids],
     enabled: !!company && !!user && enabled && ids.length > 0,
-    queryFn: () => mail(company!, "rows", 0, ids),
+    queryFn: async () => {
+      const result: Awaited<ReturnType<typeof mail>> = [];
+      for (let offset = 0; offset < ids.length; offset += 50)
+        result.push(
+          ...(await mail(company!, "rows", 0, ids.slice(offset, offset + 50))),
+        );
+      return result;
+    },
     retry: false,
     refetchInterval: 60000,
     gcTime: 0,
