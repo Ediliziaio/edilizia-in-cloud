@@ -17,8 +17,9 @@ export function PianoEstereDemo({azienda}:{azienda:string}){
  const [errore,segnala]=useState(false);
  async function piano(dati?:typeof bozza){
   const res=await supabase.rpc("estere_conti" as never,{p_company:azienda,p_conti:dati?.conti??null,p_versione:dati?.versione??null} as never);
-  if(res.error||!res.data)throw Error();
-  return res.data as unknown as Piano;
+  const risultato = res.data as unknown as Piano | null;
+  if(res.error||!risultato)throw Error();
+  return risultato;
  }
  const q=useQuery({queryKey:["piano-estere",azienda],queryFn:()=>piano(),refetchInterval:5000,retry:false});
  const dati=q.data;

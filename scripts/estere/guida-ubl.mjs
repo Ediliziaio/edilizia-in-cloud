@@ -21,6 +21,7 @@ async function open(engine,j){
  await modal.waitFor({timeout:300000})
  await modal.getByText('Controlla duplicati e coppie').click()
  await p.setInputFiles('input[accept*=zip]',[{name:'demo.pdf',mimeType:'application/pdf',buffer},{name:'demo.xml',mimeType:'application/xml',buffer:Buffer.from(xml)}])
+ await modal.locator('article').first().waitFor({timeout:300000})
  await modal.getByText('Verifica e prepara bozza',{exact:true}).click({timeout:30000})
  const form=modal.locator('article fieldset')
  await form.getByLabel(/Ho confrontato il PDF/).check({timeout:5000})

@@ -110,7 +110,7 @@ describe("fattura ricevuta da PDF", () => {
 
 describe("Pilota estero",()=>{
  const f={...base,cedente_paese:"PL",numero_fattura:"0001",data_fattura:"2026-03-01",tipo_documento:"TD01",
-   updated_at:"2026-03-05",imponibile_totale:1000,totale_documento:1000,iva_totale:0,riepilogo_iva:[]};
+   updated_at:"2026-03-05",imponibile_totale:1000,totale_documento:1000,iva_totale:0,riepilogo_iva:[] as unknown[]};
  const s={ordinaria:true,aliquota:"22",ricezione:"2026-03-05",data:"2026-03-05",operazione:"servizi" as const};
  it.each([
    ["servizi","TD17","integrazione_servizi_estero"],
@@ -131,7 +131,8 @@ describe("Pilota estero",()=>{
  it("non deduce territorialità, aliquota o data dal caricamento",()=>{
    for (const patch of [{ordinaria:false},{operazione:"dogana" as const},{operazione:"dubbio" as const},{aliquota:""},{ricezione:""},{data:"2026-02-31"}])
      expect(proposta(f,{...s,...patch}).td).toBe("");
-   for(const patch of [{cedente_paese:null},{tipo_documento:"TD04"},{iva_totale:1},{totale_documento:950},{riepilogo_iva:[{},{}]},{detraibilita_percentuale:50}])
+   const anomalie = [{cedente_paese:null as string | null},{tipo_documento:"TD04"},{iva_totale:1},{totale_documento:950},{riepilogo_iva:[{},{}]},{detraibilita_percentuale:50}];
+   for(const patch of anomalie)
      expect(proposta({...f,...patch},s).td).toBe("");
    expect(proposta({...f,cedente_paese:"US"},s).td).toBe("");
    expect(proposta({...f,cedente_paese:"US"},{...s,effettuazione:"2026-03-01"}).td).toBe("TD17");

@@ -41,8 +41,9 @@ export function FascicoloDemo({azienda,id,doc}:{azienda:string;id:string;doc:str
  }
  async function leggi(tx:string|null=null,documento:string|null=null){
  const r=await supabase.rpc("estere_fascicolo_demo" as never,{p_id:id,p_tx:tx,p_doc:documento} as never);
- if(r.error||!r.data)throw Error();
- return r.data as unknown as Stato;
+ const risultato = r.data as unknown as Stato | null;
+  if(r.error||!risultato)throw Error();
+ return risultato;
  }
  const q=useQuery({queryKey:["demo-fascicolo",azienda,id,doc],enabled:open,queryFn:()=>leggi(),refetchInterval:5000,retry:false});
  async function esegui(tx:string|null){
