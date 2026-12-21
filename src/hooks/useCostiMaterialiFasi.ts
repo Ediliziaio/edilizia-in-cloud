@@ -43,7 +43,7 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
           .not("order_item_id", "is", null).order("id").range(from, to)),
         readAllOrderRows<MovimentoMagazzino>((from, to) => db
           .from("warehouse_movements")
-          .select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
+          .select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes, stock_item_id, lot_number, costo_provvisorio")
           .eq("company_id", companyId).eq("order_id", orderId)
           .in("movement_type", ["carico", "scarico"])
           // gli arrivi da ordine d'acquisto non sono rientri della commessa
@@ -57,6 +57,9 @@ export function useCostiMaterialiFasi(orderId: string | null | undefined, abilit
         acquisti: acquistiPerFase(acquisti, valori),
         movimenti: movimenti.map((m) => ({
           order_item_id: m.order_item_id,
+          stock_item_id: m.stock_item_id,
+          lot_number: m.lot_number,
+          costo_provvisorio: m.costo_provvisorio,
           phase_id: m.phase_id ?? null,
           movement_type: m.movement_type,
           quantity: Number(m.quantity) || 0,

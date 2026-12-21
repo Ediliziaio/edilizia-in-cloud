@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "Valoarea vândută pe faze depășește contractul cu {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "Comenzi de achiziție după încheierea lucrărilor · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Risc la finalizare · angajamente de achiziție de {importo} incluse în costuri",
   "Crea e salva bozza": "Creează și salvează ciorna",
   "Crea e salva le bozze": "Creează și salvează ciornele",
   "Bozze separate per contratto": "Ciorne separate pe contract",

@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "Las ventas por fase superan el contrato en {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "Pedidos de compra después del fin de obra · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Riesgo al cierre · {importo} de compromisos de compra incluidos en los costes",
   "Crea e salva bozza": "Crear y guardar borrador",
   "Crea e salva le bozze": "Crear y guardar borradores",
   "Bozze separate per contratto": "Borradores separados por contrato",

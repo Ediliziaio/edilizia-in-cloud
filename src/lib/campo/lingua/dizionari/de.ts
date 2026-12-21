@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "Verkaufswert der Phasen übersteigt den Vertrag um {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "Bestellungen nach Bauende · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Prognoserisiko · {importo} an Bestellverpflichtungen in den Kosten enthalten",
   "Crea e salva bozza": "Entwurf erstellen und speichern",
   "Crea e salva le bozze": "Entwürfe erstellen und speichern",
   "Bozze separate per contratto": "Getrennte Entwürfe je Vertrag",

@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "Vlera e shitjeve sipas fazave tejkalon kontratën me {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "Porosi blerjeje pas përfundimit të punimeve · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Rrezik në përfundim · {importo} angazhime blerjeje të përfshira në kosto",
   "Crea e salva bozza": "Krijo dhe ruaj draftin",
   "Crea e salva le bozze": "Krijo dhe ruaj draftet",
   "Bozze separate per contratto": "Drafte të ndara sipas kontratës",

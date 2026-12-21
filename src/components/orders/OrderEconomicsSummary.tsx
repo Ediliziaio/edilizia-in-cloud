@@ -32,7 +32,7 @@ import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
-import { materialCostVariance } from "@/lib/orders/materialCostVariance";
+import { verificheMargine } from "@/lib/orders/verificheMargine";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -293,41 +293,9 @@ export function OrderEconomicsSummary({
     }
   };
 
-  // CONSUNTIVO materiali = somma degli ordini fornitore (ODA) realmente emessi.
-  const { data: oda = [], isPending: odaPending, isError: odaError } = useQuery({
-    queryKey: ["oes-oda", orderId], // chiave DEDICATA
-    enabled: !!orderId,
-    staleTime: 2 * 60 * 1000,
-    queryFn: async () => {
-      // Solo ODA realmente emessi: escludi bozza (e annullato) dal consuntivo
-      // materiali, altrimenti una bozza mai inviata gonfia costo/margine.
-      const { data, error } = await supabase
-        .from("purchase_orders")
-        .select("subtotal")
-        .eq("order_id", orderId)
-        .in("status", ["inviato", "confermato", "parziale", "ricevuto"]);
-      if (error) throw error;
-      return (data ?? []) as { subtotal: number | null }[];
-    },
-  });
-
-  // ── PIANIFICATO vs IMPEGNATO (costi materiali) ──────────────────────────────
-  // L'ODA emesso e' un impegno verso il fornitore, non consumo di cantiere.
-  const consuntivo = useMemo(() => {
-    const materialiPianificati = (items ?? []).reduce(
-      (s, i) => s + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0),
-      0,
-    );
-    const materialiOrdinati = oda.reduce((s, o) => s + (Number(o.subtotal) || 0), 0);
-    const odaCount = oda.length;
-    const variance = materialCostVariance(materialiPianificati, materialiOrdinati, actual.warehouseMaterials);
-    const scostamento = variance.amount;
-    const scostamentoPct = variance.percent;
-
-    return {
-      materialiPianificati, materialiOrdinati, odaCount, scostamento, scostamentoPct,
-    };
-  }, [items, oda, actual.warehouseMaterials]);
+  const materialiPianificati = useMemo(() => (items ?? []).reduce(
+    (s, i) => s + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0), 0,
+  ), [items]);
 
   const controlChecks = useMemo<OrderControlCheck[]>(() => [
     {
@@ -350,7 +318,7 @@ export function OrderEconomicsSummary({
       key: "materials",
       label: t("Materiali previsti con acquisti o consumi registrati"),
       taskLabel: "Verifica gli acquisti dei materiali previsti",
-      done: consuntivo.materialiPianificati <= 0 || actual.purchases + actual.warehouseMaterials > 0,
+      done: materialiPianificati <= 0 || actual.purchases + actual.warehouseMaterials > 0,
       priority: "alta",
       fixTo: `/azienda/ordini/${orderId}?tab=articoli&vista_materiali=acquisti`,
     },
@@ -388,7 +356,7 @@ export function OrderEconomicsSummary({
       priority: "alta",
       fixTo: "/azienda/personale?tab=richieste",
     },
-  ], [actual.costs, actual.purchases, actual.warehouseMaterials, actual.pendingMileageReimbursementsCount, actual.revenue, consuntivo.materialiPianificati, quality.issues, orderId, vehicleCosts, workStartDate, t]);
+  ], [actual.costs, actual.purchases, actual.warehouseMaterials, actual.pendingMileageReimbursementsCount, actual.revenue, materialiPianificati, quality.issues, orderId, vehicleCosts, workStartDate, t]);
   const controlWorkflow = useOrderControlTasks(orderId, controlChecks);
   const completedControlChecks = controlWorkflow.controls.filter((check) => check.resolved).length;
 
@@ -413,8 +381,8 @@ export function OrderEconomicsSummary({
   // o dipendenti/squadre/provvigioni/errori), i costi sarebbero parziali → il
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
-  const costsLoading = maturato.isLoading || itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
-  if (baseError || odaError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
+  const costsLoading = maturato.isLoading || itemsLoading || basePending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
+  if (baseError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
       <Card id="section-conto-economico" className="scroll-mt-24">
@@ -486,7 +454,18 @@ export function OrderEconomicsSummary({
           // I controlli operativi non certificano la quadratura del conto economico.
           const esclusi = structure.data?.storico?.esclusi ?? 0;
           const operai = (previsto.fonti?.allAssignments ?? []).filter(a => a.source === "employee" && (a.hours ?? 0) > 0);
+          const esito = verificheMargine({
+            contratto: actual.revenue, costi: actual.costs, impegno,
+            fasi: previsto.fonti?.phases ?? [], fine: workEndDate,
+            dateOrdini: impegniOda.data?.dateOrdini ?? [],
+          });
           const verificheAperte = [
+            permessi.canViewOrderAmounts && esito.eccessoFasi > 0 &&
+              t("Venduto delle fasi superiore al contratto di {importo}", { importo: formatCurrency(esito.eccessoFasi) }),
+            permessi.canViewCosts && esito.dopoFine > 0 &&
+              t("Ordini di acquisto dopo la fine lavori · {n}", { n: esito.dopoFine }),
+            permessi.canViewMargins && permessi.canViewCosts && permessi.canViewOrderAmounts && esito.rischioDaImpegni > 0 &&
+              t("Rischio a finire · {importo} di impegni di acquisto inclusi nei costi", { importo: formatCurrency(esito.rischioDaImpegni) }),
             controlWorkflow.isError && "Controlli non disponibili",
             quality.status !== "ready" && quality.label,
             budgetIncompleto && "Budget incompleto",
@@ -507,7 +486,8 @@ export function OrderEconomicsSummary({
             permessi.canViewMargins && !!workStartDate && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
               : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
           ].filter(Boolean);
-          const tuttoOk = daFare.length === 0 && !verificheAperte.length && !controlWorkflow.isLoading;
+          const tuttoOk = daFare.length === 0 && !verificheAperte.length && !controlWorkflow.isLoading &&
+            (!permessi.canViewCosts || impegniOda.isSuccess);
           return (
             <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/30">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

@@ -12,8 +12,8 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
     enabled: enabled && !!companyId && !!orderId,
     staleTime: 60_000,
     queryFn: async () => {
-      const ordini = await readAllOrderRows<OrdineImpegno>((from, to) => db.from('purchase_orders')
-        .select('id,subtotal').eq('company_id', companyId).eq('order_id', orderId)
+      const ordini = await readAllOrderRows<OrdineImpegno & { issue_date: string | null }>((from, to) => db.from('purchase_orders')
+        .select('id,subtotal,issue_date').eq('company_id', companyId).eq('order_id', orderId)
         .in('status', ['inviato', 'confermato', 'parziale', 'ricevuto']).order('id').range(from, to));
       const costi: CostoImpegno[] = [], quote: QuotaImpegno[] = [], note: NotaImpegno[] = [];
       for (let i = 0; i < ordini.length; i += 100) {
@@ -33,7 +33,10 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
           .in('company_cost_id', costi.slice(i, i + 100).map(c => c.id)).in('tipo_documento', ['TD04', 'passive_credit_note'])
           .order('id').range(from, to)));
       }
-      return impegniAcquisti(ordini, costi, quote, note);
+      return {
+        ...impegniAcquisti(ordini, costi, quote, note),
+        dateOrdini: ordini.flatMap(o => o.issue_date ? [o.issue_date] : []),
+      };
     },
   });
 }

@@ -49,6 +49,30 @@ const quadro: QuadroPagamenti = {
 };
 
 describe("dossier economico della commessa", () => {
+  it("non stampa percentuali di fase su un venduto superiore al contratto", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    d.fasi[0].economia.venduto = d.conto.ricavi;
+    const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true });
+    expect(html).toContain("Venduto delle fasi superiore al contratto di 20.000,00");
+    expect(html).not.toContain("Margine sul venduto della fase.");
+  });
+  it("ricostruisce il costo di fase con il prezzo del lotto restituito anche oltre la prima pagina", async () => {
+    const x = { order_item_id: "i1", stock_item_id: "x", movement_type: "scarico", lot_number: "A", quantity: 10, unit_cost: 10 };
+    const y = { ...x, stock_item_id: "y", lot_number: "B", quantity: 100, unit_cost: 1 };
+    const reso = { ...x, movement_type: "carico", quantity: 2, rientro_commessa: true };
+    const db = dbFinto({ ...tabelle, purchase_order_items: [{ order_item_id: "i1", quantity: 1, line_total: 200 }] }, quadro);
+    const from = db.from;
+    db.from = t => {
+      const q = from(t);
+      if (t === "warehouse_movements") q.range = (start: number) => ({
+        data: start === 0 ? [x, y, ...Array(498).fill({ ...reso, rientro_commessa: false })] : [reso],
+        error: null as null,
+      });
+      return q;
+    };
+    const d = await caricaDossierEconomico(db, "o");
+    expect(d.fasi[1].economia.consuntivo.materiali).toBe(180);
+  });
   it("il conto per voce torna col consuntivo della vista; fasi, incassi e pagamenti ci sono", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o", { strutturaMensile: 1000 });
     expect(d.conto.costiConsuntivo).toBe(41121.31);

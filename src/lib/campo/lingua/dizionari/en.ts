@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "Phase sales exceed the contract by {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "Purchase orders after work end · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Forecast risk · {importo} in purchase commitments included in costs",
   "Crea e salva bozza": "Create and save draft",
   "Crea e salva le bozze": "Create and save drafts",
   "Bozze separate per contratto": "Separate drafts by contract",

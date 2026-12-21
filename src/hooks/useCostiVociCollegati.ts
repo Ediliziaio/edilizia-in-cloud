@@ -29,7 +29,7 @@ export function useCostiVociCollegati(orderId: string | undefined, open: boolean
           .eq("purchase_orders.order_id", orderId!).in("purchase_orders.status", ["inviato", "confermato", "parziale", "ricevuto"])
           .not("order_item_id", "is", null).order("id").range(from, to)),
         pagine<MovimentoMagazzino>((from, to) => supabase.from("warehouse_movements")
-          .select("order_item_id,movement_type,quantity,unit_cost,rientro_commessa,notes")
+          .select("order_item_id,movement_type,quantity,unit_cost,rientro_commessa,notes,stock_item_id,lot_number,costo_provvisorio")
           .eq("company_id", companyId!)
           .eq("order_id", orderId!).in("movement_type", ["carico", "scarico"])
           .order("id").range(from, to)),

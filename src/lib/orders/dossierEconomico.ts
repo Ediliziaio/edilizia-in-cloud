@@ -75,10 +75,10 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     righe<Record<string, unknown>>(db.from("order_work_phases").select("id, name, position, status, percentuale, start_date, end_date, importo_venduto").eq("order_id", orderId).order("position")),
     righe<Record<string, unknown>>(db.from("order_items").select("id, phase_id, quantity, unit_price, discount_percent, purchase_price, standard_cost").filter("natura_riga", "eq", "materiale").eq("order_id", orderId)),
     righe<Record<string, unknown>>(db.from("order_work_phase_voci").select("phase_id, quantita, costo_manodopera, costo_materiali").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("purchase_order_items").select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
-      .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
-      .eq("order_id", orderId).in("movement_type", ["carico", "scarico"])).catch((): Record<string, unknown>[] => []),
+    allPaymentRows<Record<string, unknown>>((da, a) => db.from("purchase_order_items").select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
+      .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null).order("id").range(da, a)),
+    allPaymentRows<Record<string, unknown>>((da, a) => db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes, stock_item_id, lot_number, costo_provvisorio")
+      .eq("order_id", orderId).in("movement_type", ["carico", "scarico"]).order("id").range(da, a)),
     allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).eq("order_id", orderId).filter("annullato_il","is","null").order("id").range(da,a)),
     allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
     conUscite ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
@@ -114,6 +114,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     assegnazioni,
     acquisti: acquisti.map((a) => ({ order_item_id: (a.order_item_id as string) ?? null, quantity: n(a.quantity), line_total: a.line_total == null ? null : n(a.line_total) })),
     movimenti: movimenti.map((m) => ({ order_item_id: (m.order_item_id as string) ?? null, phase_id: (m.phase_id as string) ?? null, movement_type: String(m.movement_type), quantity: n(m.quantity),
+      stock_item_id: m.stock_item_id as string | null, lot_number: m.lot_number as string | null, costo_provvisorio: m.costo_provvisorio as boolean | null,
       unit_cost: m.unit_cost == null ? null : n(m.unit_cost), rientro_commessa: (m.rientro_commessa as boolean) ?? null, notes: (m.notes as string) ?? null })),
     vociPreviste: voci.map((v) => ({ phase_id: v.phase_id as string, quantita: n(v.quantita), costo_manodopera: n(v.costo_manodopera), costo_materiali: n(v.costo_materiali) })),
   });

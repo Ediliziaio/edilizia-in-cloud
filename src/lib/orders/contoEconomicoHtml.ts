@@ -1,4 +1,5 @@
 import { graficoRisultato } from "./graficoRisultato";
+import { eccedenzaVenduto } from "./verificheMargine";
 import type { DossierEconomico } from "@/lib/orders/dossierEconomico";
 import { CATEGORIE, STATO_USCITA, documentoUscita, statoRata } from "@/lib/orders/quadroPagamenti";
 import { cashFlowMensileQuadro } from "@/lib/orders/cashFlowQuadro";
@@ -162,6 +163,8 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
               completato ? c.margineNettoPreventivo : null, true)
           : "")
       : "");
+  const eccessoFasi = eccedenzaVenduto(c.ricavi, d.fasi.map(f => f.economia.venduto));
+  const marginiFasi = margini && !eccessoFasi && c.ricavi > 0;
   const fasi = d.fasi.map(
     ({
       nome,
@@ -169,7 +172,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
       economia: e,
     }) => `<tr><td>${esc(nome)}</td><td>${pct(percentuale)}</td><td>${eur(e.venduto)}</td>
  <td>${eur(e.costoIncompleto ? null : e.costoPrevisto)}</td><td><b>${eur(e.costoConsuntivo)}</b></td>
- <td>${scarto(e.costoIncompleto ? null : e.scostamento)}</td>${margini ? `<td>${pct(e.margineConsuntivoPct)}</td>` : ""}</tr>`,
+ <td>${scarto(e.costoIncompleto ? null : e.scostamento)}</td>${marginiFasi ? `<td>${pct(e.margineConsuntivoPct)}</td>` : ""}</tr>`,
   );
   const fuori =
     Math.round(100 * (c.costiConsuntivo - d.fasi.reduce((s, f) => s + f.economia.costoConsuntivo, 0))) / 100;
@@ -267,8 +270,9 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
  ${
    fasi.length
      ? `<h2>Fasi di lavorazione</h2>
- ${tabella(["Fase", "Avanz.", "Venduto", "Budget", "Sostenuto", "Scarto", ...(margini ? ["Margine"] : [])], fasi)}
- <p>Scarto rispetto al budget complessivo della fase.${margini ? " Margine sul venduto della fase." : ""}
+ ${eccessoFasi ? `<p><b>Venduto delle fasi superiore al contratto di ${eur(eccessoFasi)}.</b> Verificare la ripartizione. Il totale di commessa resta quello contrattuale.</p>` : ""}
+ ${tabella(["Fase", "Avanz.", "Venduto", "Budget", "Sostenuto", "Scarto", ...(marginiFasi ? ["Margine"] : [])], fasi)}
+ <p>Scarto rispetto al budget complessivo della fase.${marginiFasi ? " Margine sul venduto della fase." : ""}
  ${fuori ? `Differenza da riconciliare con il conto per voce, incluse voci senza fase · ${eur(fuori)}` : ""}</p>`
      : ""
  }
