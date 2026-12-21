@@ -360,7 +360,7 @@ export function CronoprogrammaCommessa({
 
   const oggi = giornoLocale(new Date().toISOString());
   const economia = useMemo(
-    () => economiaFasi({ fasi: phases, righe: materials, assegnazioni: allAssignments, acquisti: costiMateriali?.acquisti, movimenti: costiMateriali?.movimenti, posaPerFase, vociPreviste, costiDiretti: quoteCosti }),
+    () => economiaFasi({ fasi: phases, righe: materials, assegnazioni: allAssignments, acquisti: costiMateriali?.acquisti, registrazioniOda: costiMateriali?.registrazioniOda, movimenti: costiMateriali?.movimenti, posaPerFase, vociPreviste, costiDiretti: quoteCosti }),
     [phases, materials, allAssignments, costiMateriali, posaPerFase, vociPreviste, quoteCosti],
   );
   const fasi = useMemo(

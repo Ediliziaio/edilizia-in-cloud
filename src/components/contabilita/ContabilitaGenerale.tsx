@@ -27,6 +27,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Download, FileInput, FileSpreadsheet, Lock, Plus, Printer, ReceiptText, Search, Trash2, Undo2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { CatalogoCosti } from "./CatalogoCosti";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
@@ -331,6 +332,7 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
         <div className="ml-auto flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{t("{n} conti", { n: visibili.length })}</span>
           <Button size="sm" variant="outline" onClick={() => scaricaCsv("piano-dei-conti", csvPianoDeiConti(conti))}><Download className="mr-1 h-4 w-4" />{t("Esporta")}</Button>
+          <CatalogoCosti key={companyId} companyId={companyId} conti={conti} />
           <Button size="sm" onClick={() => setApri(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo conto")}</Button>
         </div>
       </div>

@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "قيمة المبيعات في المراحل تتجاوز العقد بمقدار {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "أوامر الشراء بعد انتهاء الأعمال · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "مخاطر عند الإنجاز · التكاليف تشمل التزامات شراء بقيمة {importo}",
   "Manca movimento": "حركة مفقودة",
   "Scrittura mancante": "قيد مفقود",
   "Controlli non disponibili": "الفحوصات غير متاحة",

@@ -84,6 +84,7 @@ export interface ExecutorOption {
 export type MaterialReadiness = "magazzino" | "ordinato" | "da_ordinare";
 
 export interface PhaseMaterial {
+  ddt_riga_origine_id?: string | null;
   id: string;
   name: string;
   quantity: number;
@@ -404,7 +405,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
     queryFn: async () => {
       const { data: items, error } = await db
         .from("order_items")
-        .select("id, name, quantity, phase_id, stock_item_id, supplier_id, purchase_price, vat_rate, unit_price, discount_percent, standard_cost, unita_misura")
+        .select("id, name, quantity, phase_id, stock_item_id, supplier_id, purchase_price, vat_rate, unit_price, discount_percent, standard_cost, unita_misura, ddt_riga_origine_id")
         .filter("natura_riga", "eq", "materiale")
         .eq("order_id", orderId!);
       if (error) throw error;
@@ -446,6 +447,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=
           vat_rate: r.vat_rate != null ? Number(r.vat_rate) : null,
           unit_price: r.unit_price != null ? Number(r.unit_price) : null,
           discount_percent: r.discount_percent != null ? Number(r.discount_percent) : null,
+          ddt_riga_origine_id: (r.ddt_riga_origine_id as string) ?? null,
           standard_cost: r.standard_cost != null ? Number(r.standard_cost) : null,
           readiness,
           odaNumber: covered ? (odaByItem.get(id) ?? null) : null,

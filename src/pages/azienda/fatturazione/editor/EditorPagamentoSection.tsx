@@ -38,6 +38,7 @@ const PRESET_DAYS: { label: string; days: number[] }[] = [
   { label: "30gg", days: [30] },
   { label: "60gg", days: [60] },
   { label: "30/60", days: [30, 60] },
+  { label: "60/90", days: [60, 90] },
   { label: "30/60/90", days: [30, 60, 90] },
 ];
 

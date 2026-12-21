@@ -383,6 +383,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       righe: materials,
       assegnazioni: allAssignments,
       acquisti: costiMateriali?.acquisti,
+      registrazioniOda: costiMateriali?.registrazioniOda,
       movimenti: costiMateriali?.movimenti,
       posaPerFase,
       vociPreviste,
@@ -612,7 +613,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                   const fasi = fasiDaRighe(righeDaVociComputo(voci), phases.map((p) => p.name));
                   const daMandare = fasiPerIlDatabase(fasi, new Set(fasi.map((f) => f.nome)));
                   return importaFasiNelDatabase(orderId, daMandare, fonte?.tipo === "preventivo" ? "preventivo" : "computo",
-                    fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null)
+                    fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null,
+                    canViewOrderAmounts ? economia.totaleFasi.venduto : null)
                     .then((r) => { avvisaEsitoImport(r); void refetch(); })
                     .catch((e: unknown) => { throw new Error(userErrorMessage(e, e instanceof Error ? e.message : tr("Riprova."))); });
                 }}

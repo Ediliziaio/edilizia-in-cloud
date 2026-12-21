@@ -5,6 +5,11 @@ const item: ProcurementItem = { id: "a", name: "Materiale", supplier_id: "s", qu
 const row = (status: string, quantity = 4, received = 0): ProcurementCoverage => ({ id: status, order_item_id: "a", quantity, quantity_received: received, purchase_orders: { id: status, oda_number: status, status } });
 
 describe("Materiali: quantità preventivate, bozze, ordini e ricezioni", () => {
+  it("non riordina una riga da ordinare già interamente ricevuta", () => {
+    const copertura = [row("ricevuto", 10, 10)];
+    expect(planMaterial(item, copertura)).toMatchObject({ ricevuto: true, remaining: 0, canOrder: false });
+    expect(pendingMaterials([item], copertura)).toEqual([]);
+  });
   it("propone il fabbisogno non ancora coperto", () => expect(pendingMaterials([item], [])[0].quantity).toBe(10));
   it("riserva le bozze senza contarle come emesse o ricevute", () => {
     expect(planMaterial(item, [row("bozza", 4, 4)])).toMatchObject({ drafted: 4, issued: 0, received: 0, remaining: 6 });

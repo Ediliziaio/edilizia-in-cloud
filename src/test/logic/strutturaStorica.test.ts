@@ -48,6 +48,13 @@ it("quadra per categoria anche con mesi parziali, costi scaduti e cantieri sovra
   expect(x.perOrdine.get("c")!.voci!.has("Utenze")).toBe(false);
 });
 
+it("usa il periodo effettivo anche per un cantiere chiuso per data", () => {
+  const x = strutturaStorica([ordine("a","2025-10-02","2025-12-03")],
+    [{ importo: 900, dal:"2026-01-01" }], "2026-12-21", stati);
+  expect(x.perOrdine.get("a")?.periodo).toEqual({dal:"2025-10-02",al:"2025-12-03"});
+  expect(x.perOrdine.get("a")?.totale).toBeNull();
+});
+
 it("quadra aprile per conto e lascia in azienda i dieci giorni senza commesse",()=>{
  const spese=[{categoria:"Sede",importo:3000,dal:"2026-04-01"},{categoria:"Ufficio",importo:6000,dal:"2026-04-01"}];
  const lavori=[ordine("A","2026-04-01"),ordine("B","2026-04-11"),ordine("C","2026-04-21")];

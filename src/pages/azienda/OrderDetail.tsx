@@ -430,6 +430,12 @@ function OrderDetailInner() {
   const t = useT();
   const { user, effectiveCompany, role } = useAuth();
   const permissions = usePermissions();
+  // Solo la selezione della scheda corrente, anche quando il conto viene rimontato
+  // durante la verifica delle fonti. Nessun importo o bozza oltre la vita della pagina.
+  const aperturaConto = useMemo(() => ({
+    chiave: JSON.stringify([effectiveCompany?.id, user?.id, id]),
+    voci: new Set<string>(),
+  }), [effectiveCompany?.id, user?.id, id]);
   const puoScrivereRate = (!!permissions.canEditOrders || !!permissions.canManagePayments) && !permissions.solaLettura;
   // Dalla scheda committente: un preventivo accettato da trasformare in lavoro extra su questa commessa.
   const [parametriUrl, setParametriUrl] = useSearchParams();
@@ -1625,6 +1631,7 @@ function OrderDetailInner() {
   const puoImportareNellaCommessa = permissions.canEditOrders && permissions.canViewOrderAmounts && !permissions.solaLettura && !operationalIntervention;
   const contestoVarianti = { currentNet: agreedAmount, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
   const contoProps = {
+    aperturaConto,
     quoteId: order.quote_id,
     salConfermato: salConfermato,
     orderId: id!,

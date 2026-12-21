@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, SlidersHorizontal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
-import { righeExport, scenarioFinale } from "@/lib/orders/analisiPrevisione";
+import { scenarioFinale } from "@/lib/orders/analisiPrevisione";
 import type { PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
 import type { TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 
@@ -129,17 +129,8 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
 }
 
 async function esporta(p: PrevisioneAFinire, note: string[]) {
-  const { Workbook } = await import("exceljs");
-  const libro = new Workbook();
-  const foglio = libro.addWorksheet("Fine lavori");
-  for (const r of righeExport(p, true)) foglio.addRow(r);
-  foglio.getRow(1).font = { bold: true };
-  foglio.columns.forEach((c, i) => {
-    c.width = i ? 20 : 40;
-    if (i) c.numFmt = "#,##0.00";
-  });
-  foglio.addRow([]);
-  for (const nota of note) foglio.addRow([nota]);
+  const { libroPrevisione } = await import("@/lib/orders/libroPrevisione");
+  const libro = libroPrevisione(p,note);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([await libro.xlsx.writeBuffer()]));
   link.download = "previsione-fine-lavori.xlsx";

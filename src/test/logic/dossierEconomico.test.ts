@@ -49,6 +49,41 @@ const quadro: QuadroPagamenti = {
 };
 
 describe("dossier economico della commessa", () => {
+  it("tiene gli ordini aperti fuori dal sostenuto e li riconcilia col totale in stampa", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    d.conto.costiConsuntivo = 4631.33;
+    const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, {
+      mostraMargini: false, mostraIncassi: false, impegnoAcquisti: 11748,
+    });
+    expect(html).toContain("Costi e impegni</th>");
+    expect(html).toContain("4.631,33");
+    expect(html).toContain("Ordini aperti · 11.748,00");
+    expect(html).toContain("Costi e impegni · 16.379,33");
+  });
+  it("non stampa percentuali di fase su un venduto superiore al contratto", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    d.fasi[0].economia.venduto = d.conto.ricavi;
+    const html = htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true });
+    expect(html).toContain("Venduto delle fasi superiore al contratto di 20.000,00");
+    expect(html).not.toContain("Margine sul venduto della fase.");
+  });
+  it("ricostruisce il costo di fase con il prezzo del lotto restituito anche oltre la prima pagina", async () => {
+    const x = { order_item_id: "i1", stock_item_id: "x", movement_type: "scarico", lot_number: "A", quantity: 10, unit_cost: 10 };
+    const y = { ...x, stock_item_id: "y", lot_number: "B", quantity: 100, unit_cost: 1 };
+    const reso = { ...x, movement_type: "carico", quantity: 2, rientro_commessa: true };
+    const db = dbFinto({ ...tabelle, purchase_order_items: [{ order_item_id: "i1", quantity: 1, line_total: 200 }] }, quadro);
+    const from = db.from;
+    db.from = t => {
+      const q = from(t);
+      if (t === "warehouse_movements") q.range = (start: number) => ({
+        data: start === 0 ? [x, y, ...Array(498).fill({ ...reso, rientro_commessa: false })] : [reso],
+        error: null as null,
+      });
+      return q;
+    };
+    const d = await caricaDossierEconomico(db, "o");
+    expect(d.fasi[1].economia.consuntivo.materiali).toBe(180);
+  });
   it("il conto per voce torna col consuntivo della vista; fasi, incassi e pagamenti ci sono", async () => {
     const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o", { strutturaMensile: 1000 });
     expect(d.conto.costiConsuntivo).toBe(41121.31);
@@ -103,4 +138,26 @@ describe("dossier economico della commessa", () => {
     const senza = testo(createOrdinePDFDocument({ order: { id: "o", order_code: "X", total_amount: 1000, vat_rate: 22 }, items: [], showCosts: false, showMargins: false, dossier: d }));
     expect(senza).not.toContain("Conto economico per voce");
   });
+});
+
+it("stampa usando il consuntivo e il quadro già caricati, rispettando la visibilità delle uscite", async () => {
+  const { canonicalOrderEconomics } = await import("@/lib/orders/economics");
+  const consuntivoAttuale = canonicalOrderEconomics(tabelle.v_ordine_marginalita as Parameters<typeof canonicalOrderEconomics>[0]);
+  const db = dbFinto(tabelle, quadro);
+  const controllato = {
+    from: (nome: string) => {
+      if (nome === "v_ordine_marginalita") throw Error("Secondo caricamento del consuntivo");
+      return db.from(nome);
+    },
+    rpc: (nome: string) => {
+      if (nome === "commessa_quadro_pagamenti") throw Error("Secondo caricamento del quadro");
+      return db.rpc(nome);
+    },
+  };
+  const opzioni = { consuntivoAttuale, quadroAttuale: quadro };
+  const visibile = await caricaDossierEconomico(controllato, "o", opzioni);
+  expect(visibile.quadro).toBe(quadro);
+  expect(visibile.conto.costiConsuntivo).toBe(41121.31);
+  const ridotto = await caricaDossierEconomico(controllato, "o", {...opzioni, conUscite:false});
+  expect(ridotto.quadro).toBeNull();
 });

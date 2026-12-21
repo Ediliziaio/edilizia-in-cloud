@@ -220,6 +220,7 @@ export function simulaRitardo(input: InputPrevisione, mesi: number, quotaMensile
 export function vociDaConto(
   righe: Array<{ key: string; label: string; gruppo: "diretti" | "commerciali"; preventivo: number | null; consuntivo: number }>,
   opzioni: {
+    lavoriTerminati?: boolean;
     impegniInclusi?: Record<string, number>;
     impegniAggiuntivi?: Record<string, { label: string; importo: number }>;
     stime?: Record<string, number | undefined>;
@@ -240,7 +241,9 @@ export function vociDaConto(
     const stima = stime[r.key];
     let l: number | null;
     if (stima != null && Number.isFinite(stima)) l = Math.max(0, cent(stima));
-    else if (r.gruppo === "commerciali") l = 0;
+    // A chiusura il risparmio non è spesa futura. Restano impegni, stime esplicite
+    // e voci senza budget per le quali manca ancora una valutazione.
+    else if (r.gruppo === "commerciali" || (opzioni.lavoriTerminati && b != null)) l = 0;
     else if (b != null) { l = Math.max(0, b - c - i); approssimate.push(r.key); }
     else l = null;
     return { key: r.key, label: r.label, budget: b == null ? null : euro(b), maturato: euro(c), coperto: euro(i), libero: l == null ? null : euro(l) };

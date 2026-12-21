@@ -1,6 +1,7 @@
 import { raggruppaCosti, type VistaCosti } from "@/lib/orders/analisiPrevisione";
 import { costiDellaVoce, type CostoDellaVoce, type FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
-import { costiPerDestinazione } from "@/lib/orders/quoteCostoCommessa";
+import { useDocumentiCostoCommessa } from "@/hooks/useDocumentiCostoCommessa";
+import { usePermissions } from "@/hooks/usePermissions";
 /**
  * Conto economico della commessa → «cosa c'è dentro questo numero» (18/12/2026).
  *
@@ -37,7 +38,7 @@ const db = supabase as any;
 
 const dataIt = (iso?: string | null) => (iso && !iso.startsWith("9999") ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
-export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, onClose }: {
+export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, riepilogoAcquisti, onClose }: {
   orderId: string;
   titolo: string;
   filtro: FiltroCostiVoce;
@@ -45,6 +46,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
   manodopera?: number;
   /** Il numero che il conto mostra per questa riga: se le fatture non lo coprono, si dice quanto manca. */
   nelConto?: number;
+  riepilogoAcquisti?: React.ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -63,30 +65,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
     },
   });
   const vociAzienda = useVociCantiereAzienda();
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["company-costs", "commessa-dettaglio-voce", orderId, azienda],
-    enabled: !!orderId && !!azienda,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const campi = "id, name, amount, category, order_id, allocations, purchase_order_id, order_external_team_id, order_work_phase_id, documento_riferimento, documento_data, ripartizione_categorie, conto_generale_id, supplier_id, suppliers(name, tipo)";
-      const [diretti, ripartiti] = await Promise.all([
-        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("company_id", azienda).eq("order_id", orderId).is("annullato_il", null).order("id").range(da, a)),
-        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("company_id", azienda)
-          .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il", null).order("id").range(da, a)),
-      ]);
-      const costi = await costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);
-      const fatture = new Map<string, { id: string; numero: string | null; data: string | null }>();
-      for (let i = 0; i < costi.length; i += 100) {
-        const blocco = costi.slice(i, i + 100).map((c) => c.id);
-        const { data: righe, error } = await db.from("fatture_ricevute").select("id, company_cost_id, numero_fattura, data_fattura").eq("company_id", azienda).in("company_cost_id", blocco);
-        if (error) throw error;
-        for (const f of (righe ?? []) as Array<{ id: string; company_cost_id: string; numero_fattura: string | null; data_fattura: string | null }>) {
-          fatture.set(f.company_cost_id, { id: f.id, numero: f.numero_fattura, data: f.data_fattura });
-        }
-      }
-      return { costi, fatture };
-    },
-  });
+  const { data, isLoading, isError, refetch } = useDocumentiCostoCommessa(orderId, !!usePermissions().canViewOrderPayables);
   const righe = useMemo(() => costiDellaVoce(data?.costi ?? [], filtro, orderId, vociAzienda.mappa), [data, filtro, orderId, vociAzienda.mappa]);
   const sub = filtro.per === "voce" && filtro.voce === "subappalti";
   const totaleCosti = righe.reduce((s, r) => s + Math.round(r.quota * 100), 0) / 100;
@@ -129,8 +108,9 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                   <div><dt className="text-xs text-muted-foreground">{t("Consuntivo meno documenti e costi collegati")}</dt>
                     <dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>
                 )}
-                {!sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
+                {!riepilogoAcquisti && !sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
               </dl>
+              {riepilogoAcquisti}
               {righe.length > 0 && <div role="group" aria-label="Raggruppa documenti" className="flex flex-wrap gap-1">
                 {(["documenti","fornitore","fase","mese"] as const).map((v,i) =>
                   <button type="button" key={v} aria-pressed={vista === v} onClick={() => scegli(v)}

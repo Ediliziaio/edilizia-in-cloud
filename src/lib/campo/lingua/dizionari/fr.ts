@@ -2,6 +2,9 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Venduto delle fasi superiore al contratto di {importo}": "Le montant vendu par phase dépasse le contrat de {importo}",
+  "Ordini di acquisto dopo la fine lavori · {n}": "Commandes après la fin des travaux · {n}",
+  "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Risque à terminaison · {importo} d’engagements d’achat inclus dans les coûts",
   "Manca movimento": "Mouvement absent",
   "Scrittura mancante": "Écriture manquante",
   "Controlli non disponibili": "Contrôles indisponibles",

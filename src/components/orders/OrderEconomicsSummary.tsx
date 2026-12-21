@@ -1,6 +1,6 @@
 import { verificaPersonale } from "@/lib/orders/operaiConto";
 import { OperaiConto } from "./OperaiConto";
-import { ConsumiCantiere, FasiConto } from "./DettagliOperativi";
+import { RiepilogoAcquisti, FasiConto } from "./DettagliOperativi";
 import { totaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { Flussi, type IndicatoriCommessa } from "./StrumentiPrevisione";
 import { QuadroCantiere } from "./QuadroCantiere";
@@ -21,9 +21,10 @@ import { fmtMesi } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { leggiSalIncluso, scartoDiretti, useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
+import { maturatoDaTotaleConImpegni } from "@/lib/orders/previsioneAFinire";
 import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
-import { AffidabilitaConto } from "@/components/orders/AffidabilitaConto";
+import { BarraControlliCommessa } from "./BarraControlliCommessa";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
 import { useQuadroPagamenti } from "@/components/orders/QuadroPagamentiCommessa";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
@@ -32,7 +33,9 @@ import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
-import { materialCostVariance } from "@/lib/orders/materialCostVariance";
+import { CostiSostenuti } from "./CostiSostenuti";
+import { OrdiniTardivi } from "./OrdiniTardivi";
+import { verificheMargine } from "@/lib/orders/verificheMargine";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -40,7 +43,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Circle, ArrowRight, ListChecks, Loader2, Download } from "lucide-react";
+import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Circle, ArrowRight, Loader2, Download } from "lucide-react";
 
 /**
  * OrderEconomicsSummary — conto economico "a colpo d'occhio" in cima alla commessa.
@@ -59,6 +62,7 @@ interface EconItem {
 }
 
 interface OrderEconomicsSummaryProps {
+  aperturaConto?: import("./PrevisioneFineLavori").PrevisioneFineLavoriProps["aperturaConto"];
   quoteId?: string | null;
   salConfermato?: number | null;
   orderId: string;
@@ -91,6 +95,7 @@ interface OrderEconomicsSummaryProps {
 const pct1 = percentualeSincera;
 
 export function OrderEconomicsSummary({
+  aperturaConto,
   quoteId,
   salConfermato = null,
   orderId,
@@ -153,8 +158,9 @@ export function OrderEconomicsSummary({
   const budgetPreventivo = offerta?.totale_overhead ?? null;
   const structure = useCompanyStructure(permessi.canViewMargins && permessi.canViewCosts);
   const storico = structure.data?.storico?.perOrdine.get(orderId) ?? null;
-  const mensileSimulazione = storico?.totale != null && storico.mesi > 0 &&
-    ((avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" || !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId)))
+  const lavoriTerminati = (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
+    !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId));
+  const mensileSimulazione = storico?.totale != null && storico.mesi > 0 && lavoriTerminati
     ? storico.totale / storico.mesi : structure.data?.monthlyPerActiveOrder;
   const structureImpact = useMemo(
     () => calculateOrderStructureImpact({
@@ -173,13 +179,13 @@ export function OrderEconomicsSummary({
     [storico, actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
   );
   const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
-  const conto = useMemo(() => contoEconomicoCommessa({
+  const calcolaConto = useMemo(() => (acquisti: number) => contoEconomicoCommessa({
     ricavi: actual.revenue,
     ricaviBudget: actual.baseRevenue,
     salConfermato,
     avanzamentoPct,
     consuntivo: {
-      acquisti: actual.purchases,
+      acquisti,
       magazzino: actual.warehouseMaterials,
       manodopera: actual.labor,
       persone: employees.reduce((s, e) => s + (Number(e.total_cost) || 0), 0),
@@ -201,6 +207,7 @@ export function OrderEconomicsSummary({
       mesiMaturati: structureImpact.months,
     },
   }), [actual, budgetPreventivo, quoteId, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
+  const conto = useMemo(() => calcolaConto(actual.purchases), [calcolaConto, actual.purchases]);
   const verifiche = useMemo(() => verificaPersonale(previsto.fonti?.allAssignments ?? [],
     previsto.fonti?.phases ?? [], direttiPerVoce.personale ?? []),
     [previsto.fonti?.allAssignments, previsto.fonti?.phases, direttiPerVoce.personale]);
@@ -214,6 +221,7 @@ export function OrderEconomicsSummary({
     : "Budget di struttura non disponibile";
   // Da dove arriva ogni macro-voce del consuntivo: la riga si apre e lo mostra.
   // Nessun numero nuovo — sono le stesse fonti che compongono il totale.
+  const costoSquadre = actual.labor - conto.risorseDedicate.consuntivo;
   const dettagliVoci = useMemo(() => {
     // Le fatture e i costi diretti si contano per voce, come il conto: dal conto di costo.
     const perVoce = direttiPerVoce.data ?? {};
@@ -227,7 +235,7 @@ export function OrderEconomicsSummary({
     ]);
     // Ripartiamo solo quanto è già nel conto. Una squadra coperta da una
     // fattura può comparire nell'anagrafica senza contribuire al costo.
-    const squadre = actual.labor - conto.risorseDedicate.consuntivo;
+    const squadre = costoSquadre;
     const sub = n(conto.righe.find(r => r.key === "subappalti")?.consuntivo);
     const salNellaVoce = sub - squadre - n(perVoce.subappalti);
     const ditte = vivi([
@@ -239,7 +247,7 @@ export function OrderEconomicsSummary({
       ...(materiali.length > 0 ? { materiali } : {}),
       ...(ditte.length > 1 || salNellaVoce >= 0.005 ? { subappalti: ditte } : {}),
     };
-  }, [actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, actual.labor, conto.risorseDedicate.consuntivo, t]);
+  }, [costoSquadre, actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, t]);
   // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
   // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
   const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts);
@@ -257,10 +265,8 @@ export function OrderEconomicsSummary({
     maturata: conto.struttura.consuntivo,
     futura: strutturaResidua(workStartDate, workEndDate, structure.data?.today ?? "",
       structure.data?.monthlyPerActiveOrder ?? null,
-      (avanzamentoPct ?? 0) >= 100 || fulfillmentStatus === "completed" ||
-        !!(currentStatusId && structure.data?.statiChiusi?.has(currentStatusId))),
-  }), [conto.struttura, workStartDate, workEndDate, structure.data, avanzamentoPct, fulfillmentStatus, currentStatusId]);
-  const [controlliAperti, setControlliAperti] = useState(false);
+      lavoriTerminati),
+  }), [conto.struttura, workStartDate, workEndDate, structure.data, lavoriTerminati]);
   // «Scarica conto economico»: macro-voci, fasi, incassi e pagamenti in un documento da stampare o salvare in PDF.
 
   const quality = { ...baseQuality, canShowMargin: baseQuality.canShowMargin && permessi.canViewMargins };
@@ -275,15 +281,23 @@ export function OrderEconomicsSummary({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const db = supabase as any;
       const [dossier, azienda] = await Promise.all([
-        caricaDossierEconomico(db, orderId, { strutturaMensile: structure.data?.monthlyPerActiveOrder ?? null, conUscite: permessi.canViewCosts }),
+        caricaDossierEconomico(db, orderId, {
+          strutturaMensile: structure.data?.monthlyPerActiveOrder ?? null,
+          conUscite: permessi.canViewCosts,
+          consuntivoAttuale: !basePending && !baseError && permessi.canViewCosts && permessi.canViewOrderAmounts ? actual : undefined,
+          quadroAttuale: permessi.canViewOrderPayables && quadroPagamenti.isSuccess ? quadroPagamenti.data : undefined,
+        }),
         db.from("orders").select("company_id").eq("id", orderId).maybeSingle()
           .then(async (r: { data: { company_id: string } | null }) => r.data?.company_id
             ? (await db.from("companies").select("name, logo_url").eq("id", r.data.company_id).maybeSingle()).data
             : null),
       ]);
-      const html = htmlContoEconomico({ ...dossier, conto }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
+      const contoStampa = impegno != null && impegno > 0
+        ? calcolaConto(maturatoDaTotaleConImpegni(actual.purchases, impegno))
+        : conto;
+      const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
+          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -293,41 +307,9 @@ export function OrderEconomicsSummary({
     }
   };
 
-  // CONSUNTIVO materiali = somma degli ordini fornitore (ODA) realmente emessi.
-  const { data: oda = [], isPending: odaPending, isError: odaError } = useQuery({
-    queryKey: ["oes-oda", orderId], // chiave DEDICATA
-    enabled: !!orderId,
-    staleTime: 2 * 60 * 1000,
-    queryFn: async () => {
-      // Solo ODA realmente emessi: escludi bozza (e annullato) dal consuntivo
-      // materiali, altrimenti una bozza mai inviata gonfia costo/margine.
-      const { data, error } = await supabase
-        .from("purchase_orders")
-        .select("subtotal")
-        .eq("order_id", orderId)
-        .in("status", ["inviato", "confermato", "parziale", "ricevuto"]);
-      if (error) throw error;
-      return (data ?? []) as { subtotal: number | null }[];
-    },
-  });
-
-  // ── PIANIFICATO vs IMPEGNATO (costi materiali) ──────────────────────────────
-  // L'ODA emesso e' un impegno verso il fornitore, non consumo di cantiere.
-  const consuntivo = useMemo(() => {
-    const materialiPianificati = (items ?? []).reduce(
-      (s, i) => s + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0),
-      0,
-    );
-    const materialiOrdinati = oda.reduce((s, o) => s + (Number(o.subtotal) || 0), 0);
-    const odaCount = oda.length;
-    const variance = materialCostVariance(materialiPianificati, materialiOrdinati, actual.warehouseMaterials);
-    const scostamento = variance.amount;
-    const scostamentoPct = variance.percent;
-
-    return {
-      materialiPianificati, materialiOrdinati, odaCount, scostamento, scostamentoPct,
-    };
-  }, [items, oda, actual.warehouseMaterials]);
+  const materialiPianificati = useMemo(() => (items ?? []).reduce(
+    (s, i) => s + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0), 0,
+  ), [items]);
 
   const controlChecks = useMemo<OrderControlCheck[]>(() => [
     {
@@ -350,7 +332,7 @@ export function OrderEconomicsSummary({
       key: "materials",
       label: t("Materiali previsti con acquisti o consumi registrati"),
       taskLabel: "Verifica gli acquisti dei materiali previsti",
-      done: consuntivo.materialiPianificati <= 0 || actual.purchases + actual.warehouseMaterials > 0,
+      done: materialiPianificati <= 0 || actual.purchases + actual.warehouseMaterials > 0,
       priority: "alta",
       fixTo: `/azienda/ordini/${orderId}?tab=articoli&vista_materiali=acquisti`,
     },
@@ -388,7 +370,7 @@ export function OrderEconomicsSummary({
       priority: "alta",
       fixTo: "/azienda/personale?tab=richieste",
     },
-  ], [actual.costs, actual.purchases, actual.warehouseMaterials, actual.pendingMileageReimbursementsCount, actual.revenue, consuntivo.materialiPianificati, quality.issues, orderId, vehicleCosts, workStartDate, t]);
+  ], [actual.costs, actual.purchases, actual.warehouseMaterials, actual.pendingMileageReimbursementsCount, actual.revenue, materialiPianificati, quality.issues, orderId, vehicleCosts, workStartDate, t]);
   const controlWorkflow = useOrderControlTasks(orderId, controlChecks);
   const completedControlChecks = controlWorkflow.controls.filter((check) => check.resolved).length;
 
@@ -413,8 +395,8 @@ export function OrderEconomicsSummary({
   // o dipendenti/squadre/provvigioni/errori), i costi sarebbero parziali → il
   // margine apparirebbe gonfiato (es. "100%"). Mostriamo uno skeleton: la card
   // di testata non deve MAI lampeggiare numeri sbagliati.
-  const costsLoading = maturato.isLoading || itemsLoading || basePending || odaPending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
-  if (baseError || odaError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
+  const costsLoading = maturato.isLoading || itemsLoading || basePending || previsto.isLoading || direttiPerTipo.isLoading || direttiPerVoce.isLoading;
+  if (baseError || maturato.isError || direttiPerVoce.isError || direttiPerTipo.isError) return <Card id="section-conto-economico" className="scroll-mt-24"><CardContent className="p-4 text-sm text-muted-foreground">{t("Conto economico non disponibile: impossibile caricare tutti i costi.")}</CardContent></Card>;
   if (costsLoading) {
     return (
       <Card id="section-conto-economico" className="scroll-mt-24">
@@ -477,16 +459,23 @@ export function OrderEconomicsSummary({
         )}
       </CardHeader>
       <CardContent className="max-sm:p-3 max-sm:pt-0">
-        {/* Controlli della commessa: una riga sola. Se sono tutti a posto basta
-            il segno di spunta; quelli da sistemare si leggono come pillole e il
-            dettaglio si apre a richiesta (prima erano sette riquadri grandi). */}
+        {/* Il dettaglio si apre sopra il conto senza spostarne le righe. */}
         {(() => {
           const totale = controlWorkflow.controls.length;
-          const daFare = controlWorkflow.controls.filter((c) => !c.resolved);
           // I controlli operativi non certificano la quadratura del conto economico.
           const esclusi = structure.data?.storico?.esclusi ?? 0;
           const operai = (previsto.fonti?.allAssignments ?? []).filter(a => a.source === "employee" && (a.hours ?? 0) > 0);
+          const esito = verificheMargine({
+            contratto: actual.revenue, costi: actual.costs, impegno,
+            fasi: previsto.fonti?.phases ?? [], fine: workEndDate,
+            dateOrdini: impegniOda.data?.dateOrdini ?? [],
+          });
           const verificheAperte = [
+            permessi.canViewOrderAmounts && esito.eccessoFasi > 0 &&
+              t("Venduto delle fasi superiore al contratto di {importo}", { importo: formatCurrency(esito.eccessoFasi) }),
+            permessi.canViewCosts && impegniOda.isError && "Impegni di acquisto non disponibili",
+            permessi.canViewMargins && permessi.canViewCosts && permessi.canViewOrderAmounts && esito.rischioDaImpegni > 0 &&
+              t("Rischio a finire · {importo} di impegni di acquisto inclusi nei costi", { importo: formatCurrency(esito.rischioDaImpegni) }),
             controlWorkflow.isError && "Controlli non disponibili",
             quality.status !== "ready" && quality.label,
             budgetIncompleto && "Budget incompleto",
@@ -506,26 +495,17 @@ export function OrderEconomicsSummary({
             permessi.canViewOrderPayables && (cassaIncerta || quadroPagamenti.isError) && "Cassa da riconciliare",
             permessi.canViewMargins && !!workStartDate && (esclusi > 0 ? `Riparto parziale · ${esclusi} commesse escluse`
               : structure.isError || strutturaPrevisione.maturata == null ? "Quota struttura non disponibile" : null),
-          ].filter(Boolean);
-          const tuttoOk = daFare.length === 0 && !verificheAperte.length && !controlWorkflow.isLoading;
+          ].filter((v): v is string => typeof v === "string" && v.length > 0);
+          const tardivi = permessi.canViewCosts ? esito.dopoFine : 0;
           return (
-            <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-950/30">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                  {tuttoOk ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <ListChecks className="h-3.5 w-3.5 text-orange-500" />}
-                  {t("Controllo commessa")}
-                </span>
-                <span className={tuttoOk ? "text-emerald-700" : "text-orange-700"}>{completedControlChecks}/{totale}</span>
-                {daFare.slice(0, 3).map((check) => (
-                  <Link key={check.key} to={check.state === "scheduled" ? "/azienda/attivita" : check.fixTo}
-                    className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] hover:bg-white",
-                      check.state === "scheduled" ? "border-blue-200 text-blue-700" : "border-orange-200 text-orange-700")}
-                    title={check.state === "scheduled" ? t("In agenda: apri l'attività") : t("Da sistemare: apri dove si corregge")}>
-                    <Circle className="h-2 w-2 fill-current" />{check.label}
-                  </Link>
-                ))}
-                {daFare.length > 3 && <span className="text-muted-foreground">+{daFare.length - 3}</span>}
-                <span className="ml-auto flex items-center gap-2">
+            <BarraControlliCommessa key={orderId} orderId={orderId}
+              superati={completedControlChecks} totale={totale}
+              attesa={controlWorkflow.isLoading} errore={controlWorkflow.isError}
+              avvisi={verificheAperte} numeroOrdini={tardivi}
+              ordini={tardivi > 0 && workEndDate && impegniOda.data && (
+                <OrdiniTardivi fine={workEndDate} ordini={impegniOda.data.dettaglio} link={!!permessi.canViewOrders} />
+              )}
+              operativi={<>
                   {controlWorkflow.controlsToCreate.length > 0 && !controlWorkflow.isError && (
                     <button type="button" onClick={controlWorkflow.createMissing}
                       disabled={controlWorkflow.isCreating || controlWorkflow.isLoading}
@@ -534,27 +514,15 @@ export function OrderEconomicsSummary({
                       {t("Metti in agenda ({n})", { n: controlWorkflow.controlsToCreate.length })}
                     </button>
                   )}
-                  <button type="button" onClick={() => setControlliAperti((v) => !v)} aria-expanded={controlliAperti}
-                    className="text-muted-foreground hover:text-foreground hover:underline">
-                    {controlliAperti ? t("Chiudi") : t("Dettaglio")}
-                  </button>
-                </span>
-              </div>
-              {verificheAperte.length > 0 && (
-                <p className="mt-1 text-xs text-amber-800 dark:text-amber-300" role="status">
-                  {verificheAperte.join(" · ")}
-                </p>
-              )}
-              {controlliAperti && (
-                <ul className="mt-1.5 grid gap-x-4 gap-y-0.5 border-t pt-1.5 sm:grid-cols-2">
+                <ul className="divide-y rounded-lg border px-3">
                   {controlWorkflow.controls.map((check) => {
                     const state = CONTROL_STATE[check.state];
                     const Icon = check.resolved ? CheckCircle2 : Circle;
                     return (
-                      <li key={check.key} className="flex min-w-0 items-center gap-1.5">
+                      <li key={check.key} className="flex min-w-0 flex-wrap items-center gap-2 py-2">
                         <Icon className={cn("h-3 w-3 shrink-0", state.icon)} />
-                        <span className="truncate text-foreground">{check.label}</span>
-                        <span className={cn("shrink-0 text-[10px]", state.text)}>· {t(state.label)}</span>
+                        <span className="text-foreground">{check.label}</span>
+                        <span className={cn("shrink-0 text-xs", state.text)}>· {t(state.label)}</span>
                         {!check.resolved && (
                           <Link to={check.state === "scheduled" ? "/azienda/attivita" : check.fixTo}
                             className="ml-auto inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-orange-700 hover:underline">
@@ -565,11 +533,11 @@ export function OrderEconomicsSummary({
                     );
                   })}
                 </ul>
-              )}
               {controlWorkflow.isError && (
                 <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">{t("Le attività non sono disponibili; i controlli automatici restano attivi.")}</p>
               )}
-            </div>
+              </>}
+            />
           );
         })()}
 
@@ -585,11 +553,24 @@ export function OrderEconomicsSummary({
           {preventivo.isError && puoLeggereBudget && <button type="button" className="text-xs text-primary" onClick={()=>void preventivo.refetch()}>Budget del preventivo non disponibile · Riprova</button>}
           {controlloPersonale && <p role="alert" className="mb-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">{controlloPersonale}</p>}
           {maturato.isError && <p role="alert">{t("Ripartizione SAL non disponibile. La differenza resta tra i costi da classificare.")}</p>}
-          <AffidabilitaConto soloAvvisi orderId={orderId} className="mb-3" />
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          <PrevisioneFineLavori aperturaConto={aperturaConto} lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={aperturaConto?.chiave ?? orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+            riepilogoAcquisti={permessi.canViewCosts && permessi.canViewWarehouse && impegniOda.data && (
+              <RiepilogoAcquisti orderId={orderId} netto={actual.purchases}
+                registrato={impegniOda.data.registrato} impegno={impegniOda.data.impegno} />
+            )}
+            elencoCosti={!permessi.isLoading && permessi.canViewCosts && permessi.canViewOrderAmounts &&
+              permessi.canViewOrderPayables && quality.canShowMargin ? (v,raggruppa) => {
+                if (v.key === "materiali" && !permessi.canViewWarehouse) return null;
+                if (v.key === "subappalti" && (!permessi.canViewSubappaltatori || !permessi.canViewSubappaltatoriAmministrazione)) return null;
+                const riga = conto.righe.find(r => r.key === v.key);
+                if (!riga || v.consuntivo == null) return null;
+                return <CostiSostenuti raggruppa={raggruppa} orderId={orderId} voce={riga.key} totale={v.consuntivo}
+                  fonti={previsto.fonti} ordini={impegniOda.data?.dettaglio ?? []} link={!!permessi.canViewOrders} fatturazione={!!permessi.canViewBilling}
+                  squadre={costoSquadre} sal={dettagliVoci.subappalti?.find(r => r.id === "sal-incluso")?.value ?? 0} />;
+              } : undefined}
             approfondimenti={previsto.fonti && permessi.canViewCosts ? {
               manodopera: !permessi.isLoading && (permessi.canViewEmployees || permessi.canViewPersone) && (
                 previsto.isError ? <p role="alert">Dettaglio operai non disponibile.</p> :
@@ -598,16 +579,22 @@ export function OrderEconomicsSummary({
                   totale={conto.righe.find(r => r.key === "manodopera")?.consuntivo ?? 0}
                   personale={direttiPerVoce.data?.manodopera ?? 0} />
               ),
-              materiali: permessi.canViewWarehouse && <ConsumiCantiere orderId={orderId} fonti={previsto.fonti}/>,
             } : undefined}
             perFase={previsto.fonti && permessi.canViewCosts && permessi.canViewOrderAmounts && permessi.canViewEmployees &&
               permessi.canViewWarehouse && permessi.canViewSubappaltatoriAmministrazione && quality.canShowMargin
-              ? totale => <FasiConto orderId={orderId} fonti={previsto.fonti} totale={totale}/> : undefined}
+              ? totale => <FasiConto contratto={actual.revenue} orderId={orderId} fonti={previsto.fonti} totale={totale}/> : undefined}
             righeSubappalti={permessi.canViewCosts && permessi.canViewOrderAmounts && quality.canShowMargin &&
               permessi.canViewSubappaltatori && permessi.canViewSubappaltatoriAmministrazione && permessi.canViewOrderPayables
               ? (voce, colonne, celle) => <LottiCommessa orderId={orderId} voce={voce} colonne={colonne} celle={celle}
                   modifica={!!permessi.canEditOrders && !permessi.solaLettura} />
               : undefined}
+            periodoStruttura={quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts &&
+              storico?.periodo && structure.data ? {
+                ...storico.periodo,
+                elenco: structure.data.speseFisse ?? [],
+              } : undefined}
+            spese={quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts
+              ? storico?.spese : undefined}
             riparto={quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts
               ? storico?.voci : undefined}
             dettagliTotali={{
@@ -776,8 +763,18 @@ function ScenarioStruttura({ margine, mesi, mensile, sal }: { sal: number; margi
   const [quota, setQuota] = useState("");
   const [extra, setExtra] = useState("0");
   const importo = (v: string) => /^\d+(?:[,.]\d{1,2})?$/.test(v.trim()) ? Number(v.trim().replace(",", ".")) : NaN;
+  const [criterio, scegli] = useState("Storico o quota mensile");
+  const [azienda, cambiaAzienda] = useState("");
+  const [parte, cambiaParte] = useState("");
+  const [totale, cambiaTotale] = useState("");
+  const storico = criterio === "Storico o quota mensile";
+  const percentuale = criterio === "Percentuale personalizzata";
+  const denominatore = percentuale ? 100 : importo(totale);
+  const numeratore = importo(parte);
+  const riparto = denominatore > 0 && numeratore <= denominatore && mesi > 0
+    ? Math.round(importo(azienda) * 100 * numeratore / denominatore) / 100 / mesi : NaN;
   const base = simulaStruttura(margine, mensile ?? NaN, mesi, 0);
-  const scenario = simulaStruttura(margine, quota === "" ? mensile ?? NaN : importo(quota), mesi, importo(extra));
+  const scenario = simulaStruttura(margine, !storico ? riparto : quota === "" ? mensile ?? NaN : importo(quota), mesi, importo(extra));
   const delta = scenario && base ? Math.round((scenario.residuo - base.residuo) * 100) / 100 : null;
   const campo = "mt-1 block w-full rounded-md border bg-background px-3 py-2 text-right tabular-nums";
   return (
@@ -786,15 +783,31 @@ function ScenarioStruttura({ margine, mesi, mensile, sal }: { sal: number; margi
       <p className="my-2 text-muted-foreground">Importi senza IVA. Le prove restano in questa finestra e non modificano la commessa.</p>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-3">
-          <label className="block">Quota mensile della commessa (€)
+          <label className="block">Criterio di simulazione
+            <select className={campo} value={criterio} onChange={e=>{scegli(e.target.value);cambiaParte("");cambiaTotale("")}}>
+              {["Storico o quota mensile","Ricavi maturati (€)","Ore lavorate","Costi diretti (€)","Giorni di attività","Percentuale personalizzata"].map(x=><option key={x}>{x}</option>)}
+            </select>
+          </label>
+          {!storico ? <>
+            <label className="block">Spese generali aziendali del periodo (€)
+              <input className={campo} inputMode="decimal" value={azienda} onChange={e=>cambiaAzienda(e.target.value)}/>
+            </label>
+            <label className="block">{percentuale?"Quota commessa (%)":criterio+" · commessa"}
+              <input className={campo} inputMode="decimal" value={parte} onChange={e=>cambiaParte(e.target.value)}/>
+            </label>
+            {!percentuale && <label className="block">{criterio} · tutte le commesse
+              <input className={campo} inputMode="decimal" value={totale} onChange={e=>cambiaTotale(e.target.value)}/>
+            </label>}
+            <p className="text-xs text-muted-foreground">Usa lo stesso periodo e solo spese generali ancora da ripartire. La quota simulata sostituisce quella storica.</p>
+          </> : <label className="block">Quota mensile della commessa (€)
             <input className={campo} inputMode="decimal" placeholder={mensile == null ? "Da definire" : formatCurrency(mensile)} value={quota} onChange={e => setQuota(e.target.value)} />
             <span className="text-xs text-muted-foreground">Lascia vuoto per usare il riparto storico di {fmtMesi(mesi)} mesi.</span>
-          </label>
+          </label>}
           <label className="block">Costi diretti aggiuntivi totali (€)
             <input className={campo} inputMode="decimal" value={extra} onChange={e => setExtra(e.target.value)} />
             <span className="text-xs text-muted-foreground">Solo spese ancora assenti dai costi registrati.</span>
           </label>
-          <button type="button" className="underline" onClick={() => { setQuota(""); setExtra("0"); }}>Ripristina stima</button>
+          <button type="button" className="underline" onClick={() => { setQuota(""); setExtra("0"); scegli("Storico o quota mensile"); cambiaAzienda(""); cambiaParte(""); cambiaTotale(""); }}>Ripristina stima</button>
         </div>
         <output className="block rounded-lg bg-muted/50 p-4 tabular-nums" aria-live="polite">
           {scenario ? <>

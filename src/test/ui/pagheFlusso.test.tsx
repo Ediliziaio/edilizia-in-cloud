@@ -291,3 +291,22 @@ it("in assistenza si possono vedere le proposte ma non creare il gruppo", async 
   expect(screen.queryByText(/Crea e assegna/)).toBeNull();
   expect(creaGruppo).not.toHaveBeenCalled();
 });
+
+it("simula il mastrino mancante e la variazione senza salvare né creare conti", async () => {
+  gruppo = true;
+  conBozza = true;
+  apri();
+  await screen.findByText("Anteprima conti (1)");
+  fireEvent.change(screen.getByLabelText("Dettagli della verifica"), {
+    target: { value: "Mastrini" },
+  });
+  const toggle = screen.getByLabelText(/Simula i conti mancanti/);
+  fireEvent.click(toggle);
+  expect(
+    screen.getAllByText(/30.14 · Contributi Cassa Edile \(simulato\)/),
+  ).toHaveLength(2);
+  fireEvent.click(toggle);
+  expect(screen.queryByText(/\(simulato\)/)).toBeNull();
+  expect(creaGruppo).not.toHaveBeenCalled();
+  expect(chiamate).not.toContain("conferma");
+});

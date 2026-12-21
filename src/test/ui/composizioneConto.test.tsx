@@ -89,3 +89,32 @@ it("distingue otto ore senza valorizzazione da uno scarto sul piano", () => {
   expect(screen.getByRole("dialog")).toHaveTextContent("Ore pianificate assenti");
   expect(screen.getByRole("alert")).toHaveTextContent("Il totale non comprende il costo di queste ore");
 });
+
+it("mostra l'unica spesa una volta e apre le singole componenti quando sono più di una", () => {
+  const quadro = (righe: [string, { nome: string; quota: number }][]) =>
+    <ComposizioneConto tipo="struttura" periodo="consuntivo" p={p} apri={vi.fn()}
+      riparto={new Map([["Sede", 10]])} spese={new Map([["Sede", new Map(righe)]])}/>;
+  const vista = render(quadro([["1", { nome:"Sede · Affitto", quota:10 }]]));
+  expect(screen.getAllByText(/10,00/)).toHaveLength(2); // spesa e totale
+  expect(screen.getByText("Sede · Affitto")).toBeTruthy();
+  vista.rerender(quadro([["1", { nome:"Affitto", quota:9.55 }], ["2", { nome:"Utenze", quota:.45 }]]));
+  expect(screen.getByText("Utenze")).toBeTruthy();
+  expect(screen.getByText(/0,45/)).toBeTruthy();
+  vista.rerender(quadro([["1", { nome:"Affitto", quota:9.55 }]]));
+  expect(screen.getByText("Dettaglio spese da verificare.")).toBeTruthy();
+  expect(screen.queryByText("Affitto")).toBeNull();
+});
+
+it("separa le spese fuori periodo dalla quota senza aggiungere costi", () => {
+  render(<ComposizioneConto tipo="struttura" periodo="consuntivo" p={p} apri={vi.fn()}
+    riparto={new Map([["Ufficio",10]])}
+    intervallo={{dal:"2025-10-02",al:"2025-12-03",elenco:[
+      {nome:"Affitto",dal:"2026-01-01",importo:500},
+      {nome:"Telefono",al:"2025-10-01",importo:15},
+      {nome:"Ufficio",dal:"2025-12-03",importo:310},
+    ]}}/>);
+  expect(screen.getByText(/Affitto · attiva dal 01\/01\/2026/)).toBeTruthy();
+  expect(screen.getByText(/Telefono · terminata il 01\/10\/2025/)).toBeTruthy();
+  expect(screen.queryByText(/Ufficio · attiva/)).toBeNull();
+  expect(screen.getAllByText(/10,00/)).toHaveLength(2);
+});

@@ -108,6 +108,7 @@ export function PrimaNotaMese({
   const client = useQueryClient();
   const [vista, V] = useState("Confronto PDF");
 
+  const [simulaConti, setSimulaConti] = useState(false);
   const [panel, showPanel] = useState("Conti");
   const [filename, setFilename] = useState("");
   const [soloMancanti, filtra] = useState(false);
@@ -272,6 +273,19 @@ export function PrimaNotaMese({
     }),
   );
   const proposte = propostePaghe(rows, accounts, mappa);
+  // Le destinazioni virtuali restano fuori dalla mappa usata per salvare e registrare.
+  const virtuali =
+    simulaConti && panel === "Mastrini" && mostraConto
+      ? proposte.map(({ modello, chiavi }) => ({
+          id: "simulazione:" + modello.codice,
+          codice: modello.codice,
+          descrizione: modello.nome + " (simulato)",
+          chiavi,
+        }))
+      : [];
+  const contoSimulato = (key: string) =>
+    mappa[key] || virtuali.find((v) => v.chiavi.includes(key))?.id || "";
+  const contiSimulati = [...accounts, ...virtuali];
   const selezionate = proposte.filter((g) => batch?.includes(g.modello.codice));
   function creaGruppo() {
     if (
@@ -913,7 +927,10 @@ export function PrimaNotaMese({
                   aria-label="Dettagli della verifica"
                   className="rounded-md border px-2 py-1.5 bg-white"
                   value={["Conti", "Conferma"].includes(panel) ? "" : panel}
-                  onChange={(e) => showPanel(e.target.value || "Conti")}
+                  onChange={(e) => {
+                    setSimulaConti(false);
+                    showPanel(e.target.value || "Conti");
+                  }}
                 >
                   <option value="">Dettagli</option>
                   <option value="Esito">Controlli e differenze</option>
@@ -1029,7 +1046,23 @@ export function PrimaNotaMese({
                     negativi in Avere. I pagamenti e gli altri movimenti restano
                     esclusi.
                   </p>
-                  {missing > 0 && (
+                  {mostraConto && proposte.length > 0 && (
+                    <label className="my-2 flex items-center gap-2 rounded-md bg-muted p-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={simulaConti}
+                        onChange={(e) => setSimulaConti(e.target.checked)}
+                      />
+                      Simula i conti mancanti ({proposte.length}) senza crearli
+                    </label>
+                  )}
+                  {virtuali.some((v) => v.codice === "30.15") && (
+                    <p className="mb-2 text-sm">
+                      Il conto 30.15 presuppone che il compenso sia
+                      dell’amministratore.
+                    </p>
+                  )}
+                  {rows.some((r) => !contoSimulato(r.key)) && (
                     <p className="mb-2 text-orange-800">
                       Simulazione parziale. Assegna i conti nella proposta per
                       completare il confronto.
@@ -1053,7 +1086,9 @@ export function PrimaNotaMese({
                           .map((r, i) => ({
                             r,
                             i,
-                            c: accounts.find((a) => a.id === mappa[r.key]),
+                            c: contiSimulati.find(
+                              (a) => a.id === contoSimulato(r.key),
+                            ),
                           }))
                           .sort((a, b) =>
                             (a.c?.codice ?? "").localeCompare(
@@ -1089,7 +1124,7 @@ export function PrimaNotaMese({
                     </table>
                   </div>
                   <h4 className="mt-4 font-semibold">
-                    Variazione netta per conto assegnato
+                    Variazione netta per conto
                   </h4>
                   {s.versione.id && !s.invertite?.length ? (
                     <p>Scrittura di partenza non disponibile.</p>
@@ -1108,10 +1143,12 @@ export function PrimaNotaMese({
                           {Array.from(
                             new Set([
                               ...(s.invertite ?? []).map((v) => v.conto_id),
-                              ...rows.map((r) => mappa[r.key]).filter(Boolean),
+                              ...rows
+                                .map((r) => contoSimulato(r.key))
+                                .filter(Boolean),
                             ]),
                           ).map((cid) => {
-                            const c = accounts.find((a) => a.id === cid);
+                            const c = contiSimulati.find((a) => a.id === cid);
                             const prima = (s.invertite ?? [])
                               .filter((v) => v.conto_id === cid)
                               .reduce(
@@ -1122,7 +1159,7 @@ export function PrimaNotaMese({
                                 0,
                               );
                             const dopo = rows
-                              .filter((r) => mappa[r.key] === cid)
+                              .filter((r) => contoSimulato(r.key) === cid)
                               .reduce((a, r) => a + r.cent, 0);
                             return (
                               <tr key={cid} className="border-t">
