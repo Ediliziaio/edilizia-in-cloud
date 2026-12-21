@@ -32906,7 +32906,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "El Proveedor es el cedente de la factura recibida sin IVA. El destinatario eres tú: aquí se añade el IVA que esa factura no tiene.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "Autofactura TD17 — Compra de servicios del extranjero",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "Integración TD18 — Compra de bienes intracomunitarios (UE)",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "Integración TD19 — Compra de bienes extra-UE (art.17 ap.2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — Bienes ya en Italia (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "El campo Proveedor extranjero representa al cedente en la factura original recibida. Introduce los datos del proveedor extranjero. El destinatario (Cesionario) será automáticamente tu empresa.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "Adjuntos: se pueden añadir en cuanto el borrador esté guardado.",
   "Salvare come bozza?": "¿Guardar como borrador?",

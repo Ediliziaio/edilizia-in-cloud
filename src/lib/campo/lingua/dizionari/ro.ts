@@ -32998,7 +32998,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "Furnizorul este cedentul facturii primite fără TVA. Destinatarul ești tu: aici se adaugă TVA-ul pe care acea factură nu îl are.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "Autofactură TD17 — Achiziție de servicii din străinătate",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "Integrare TD18 — Achiziție de bunuri intracomunitare (UE)",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "Integrare TD19 — Achiziție de bunuri din afara UE (art.17 c.2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — Bunuri deja în Italia (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "Câmpul Furnizor străin reprezintă cedentul din factura originală primită. Introdu datele furnizorului străin. Destinatarul (Cesionarul) va fi automat firma ta.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "Atașamente: se pot adăuga imediat ce ciorna e salvată.",
   "Salvare come bozza?": "Salvezi ca ciornă?",

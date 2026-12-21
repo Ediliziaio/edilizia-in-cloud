@@ -59,6 +59,7 @@ import { AVVISO_PDF_DA_VERIFICARE, valutaPdfPerImportazione } from "@/lib/fattur
 type Fase = "scelta" | "lettura" | "elenco" | "importa" | "fine";
 
 interface Props {
+  soloXml?: boolean;
   aperto: boolean;
   companyId: string | null | undefined;
   partitaIvaAzienda: string | null | undefined;
@@ -121,7 +122,7 @@ export function ImportaFattureDialog(props: Props) {
 /** Quello che il corpo fa sapere al guscio: se sta lavorando e come ripulire. */
 interface Controllo { occupato: boolean; pulisci: () => void }
 
-function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPdfAMano, annota }: Props & { annota: (c: Controllo) => void }) {
+function CorpoImport({ soloXml, companyId, partitaIvaAzienda, onChiudi, onImportate, onPdfAMano, annota }: Props & { annota: (c: Controllo) => void }) {
   const t = useT();
   const [file, setFile] = useState<File[]>([]);
   const [sopra, setSopra] = useState(false);
@@ -227,6 +228,10 @@ function CorpoImport({ companyId, partitaIvaAzienda, onChiudi, onImportate, onPd
   };
 
   const leggi = async () => {
+    if (soloXml && file.some(f=>!f.name.toLowerCase().endsWith(".xml"))) {
+      toast.error("Scegli solo XML. Per i PDF usa l’inserimento manuale senza AI.");
+      return;
+    }
     setFase("lettura");
     setLette(null);
     const pdf = file.filter((f) => riconosciTipoFile(f.name) === "pdf");

@@ -1,0 +1,23 @@
+begin;
+do $$
+declare c uuid:='d3000000-0000-4000-a000-000000000001'; a uuid; k uuid; s uuid; n int; t uuid; r jsonb; piano jsonb;
+begin
+ if not exists(select from companies where id=c and name='Demo Azienda 2 · Locale') then raise exception 'Demo non abilitata';end if;
+ perform set_config('request.jwt.claim.sub','d3000000-0000-4000-a000-000000000010',true);
+ insert into bank_accounts(company_id,external_account_id,account_name) values(c,'qa-causali','Prova causali') returning id into a;
+ insert into suppliers(company_id,name) values(c,'Demo cumulativo') returning id into s;
+ foreach n in array array[300,700,800,801] loop
+ insert into company_costs(company_id,name,supplier_id,amount,due_date,is_paid) values(c,'Prova '||n,s,n,current_date,false) returning id into k;
+ insert into fatture_ricevute(company_id,company_cost_id,cedente_ragione_sociale,cedente_piva,cedente_paese,numero_fattura,data_fattura,imponibile_totale,iva_totale,totale_documento,tipo_documento)
+ values(c,k,'Demo cumulativo','1234567890','PL',case when n=801 then 'F800' else 'F-'||n end,current_date,n,0,n,'TD01');
+ end loop;
+ foreach n in array array[100,900,20,30,40,50] loop
+ insert into bank_transactions(company_id,account_id,external_transaction_id,amount,booking_date,transaction_type,status,currency,description,creditor_name)
+ values(c,a,'cumulativo-'||n,-n,current_date,'debit','booked','EUR',case n when 100 then 'Acconto fattura n. F300 del 10/04/2026'
+ when 900 then 'Saldo fatture F-700 e F/300'
+ when 20 then 'Storno F-300'
+ when 30 then 'F-300 + F-999'
+ when 40 then 'Pagamento F-3000'
+ else 'Fattura F-800' end,'Demo cumulativo') returning id into t;
+ end loop; end$$;
+commit;

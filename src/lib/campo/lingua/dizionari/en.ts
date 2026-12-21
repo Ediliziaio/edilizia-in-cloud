@@ -32906,7 +32906,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "The Supplier is the seller on the invoice received without VAT. The recipient is you: here you add the VAT that invoice does not have.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "Self-invoice TD17 — Purchase of services from abroad",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "TD18 integration — Purchase of intra-EU goods",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "TD19 integration — Purchase of non-EU goods (art.17 para.2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — Goods already in Italy (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "The Foreign Supplier field represents the seller on the original invoice received. Enter the foreign supplier's details. The recipient (Transferee) will automatically be your company.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "Attachments: they can be added as soon as the draft is saved.",
   "Salvare come bozza?": "Save as draft?",

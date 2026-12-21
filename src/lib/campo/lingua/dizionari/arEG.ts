@@ -32906,7 +32906,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "المورّد هو البايع في الفاتورة اللي وصلت من غير IVA. المستلم هو إنت: هنا بتتضاف الـ IVA اللي مش موجودة في الفاتورة دي.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "فاتورة ذاتية TD17 — شراء خدمات من الخارج",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "استكمال TD18 — شراء سلع من داخل الاتحاد الأوروبي (UE)",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "استكمال TD19 — شراء سلع من خارج الاتحاد الأوروبي (مادة 17 فقرة 2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — سلع موجودة بالفعل في إيطاليا (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "خانة المورّد الأجنبي هي البايع في الفاتورة الأصلية اللي وصلتك. دخّل بيانات المورّد الأجنبي. المستلم (المشتري) هيكون تلقائي شركتك.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "المرفقات: تقدر تضيفها أول ما المسودة تتحفظ.",
   "Salvare come bozza?": "تحفظها كمسودة؟",

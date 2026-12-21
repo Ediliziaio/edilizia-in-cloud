@@ -32998,7 +32998,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "Furnitori është shitësi i faturës së marrë pa TVSH. Marrësi je ti: këtu shtohet TVSH-ja që ajo faturë nuk e ka.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "Vetëfaturë TD17 — Blerje shërbimesh nga jashtë",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "Integrim TD18 — Blerje mallrash brenda BE-së",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "Integrim TD19 — Blerje mallrash jashtë BE-së (art.17 c.2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — Mallra tashmë në Itali (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "Fusha Furnitor i huaj përfaqëson shitësin në faturën origjinale të marrë. Fut të dhënat e furnitorit të huaj. Marrësi (Blerësi) do të jetë automatikisht kompania jote.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "Bashkëngjitjet: mund të shtohen sapo drafti të ruhet.",
   "Salvare come bozza?": "Ta ruash si draft?",

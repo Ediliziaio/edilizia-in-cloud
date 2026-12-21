@@ -32906,7 +32906,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "Der Lieferant ist der Aussteller der ohne IVA erhaltenen Rechnung. Der Empfänger bist du: hier wird die IVA hinzugefügt, die diese Rechnung nicht hat.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "Eigenrechnung TD17 — Einkauf von Leistungen aus dem Ausland",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "Ergänzung TD18 — Innergemeinschaftlicher Erwerb von Waren (EU)",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "Ergänzung TD19 — Erwerb von Waren außerhalb der EU (Art. 17 Abs. 2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — Waren bereits in Italien (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "Das Feld Ausländischer Lieferant steht für den Aussteller in der erhaltenen Originalrechnung. Gib die Daten des ausländischen Lieferanten ein. Der Empfänger (Erwerber) ist automatisch deine Firma.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "Anhänge: kannst du hinzufügen, sobald der Entwurf gespeichert ist.",
   "Salvare come bozza?": "Als Entwurf speichern?",

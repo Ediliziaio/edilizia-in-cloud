@@ -32906,7 +32906,7 @@ const dizionario: Dizionario = {
   "Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.": "Le fournisseur est le cédant de la facture reçue sans IVA. Le destinataire, c'est toi : ici on ajoute l'IVA que cette facture n'a pas.",
   "Autofattura TD17 — Acquisto servizi dall'estero": "Autofacture TD17 — Achat de services à l'étranger",
   "Integrazione TD18 — Acquisto beni intracomunitari (UE)": "Intégration TD18 — Achat de biens intracommunautaires (UE)",
-  "Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)": "Intégration TD19 — Achat de biens hors UE (art. 17 al. 2)",
+  "Integrazione TD19 — Beni già in Italia (art. 17 c. 2)": "TD19 — Biens déjà en Italie (art. 17 c. 2)",
   "Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.": "Le champ Fournisseur étranger représente le cédant de la facture originale reçue. Saisis les données du fournisseur étranger. Le destinataire (cessionnaire) sera automatiquement ton entreprise.",
   "Allegati: si possono aggiungere appena la bozza è salvata.": "Pièces jointes : tu peux les ajouter dès que le brouillon est enregistré.",
   "Salvare come bozza?": "Enregistrer comme brouillon ?",
