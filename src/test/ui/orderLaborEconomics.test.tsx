@@ -96,6 +96,18 @@ describe("Manodopera in Fatture e costi", () => {
     expect(within(finestra).getByText("Mario Rossi")).toBeInTheDocument();
     expect(within(finestra).getByText("Le ore giorno per giorno sono in Cantiere → Squadra.")).toBeInTheDocument();
   });
+  it("spiega la media senza sostituire una tariffa storica mancante con quella corrente", () => {
+    const s = state();
+    s.employees.data = [{ ...ledger, hours_worked: 140, total_cost: 3400, hourly_rate: 0 }];
+    mocks.read.mockReturnValue(s);
+    view();
+    const riga = within(screen.getByRole("table", { name: "Costi dei dipendenti" })).getByText("Mario Rossi").closest("tr")!;
+    fireEvent.click(riga);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Tariffa storica mancante");
+    expect(dialog).toHaveTextContent("24,29");
+    expect(dialog).toHaveTextContent("3.400,00");
+  });
   it("senza ditte non mostra un riquadro a zero", () => {
     const { container } = render(<MemoryRouter><OrderDitteEconomics orderId="order" /></MemoryRouter>);
     expect(container).toBeEmptyDOMElement();

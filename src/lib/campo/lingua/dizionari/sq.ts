@@ -76116,5 +76116,13 @@ const dizionario: Dizionario = {
   "Chiave API per Claude Code o Desktop": "Çelës API për Claude Code ose Desktop",
   "La chiave scade dopo 90 giorni. Per il sito e l’app usa il collegamento web.": "Çelësi skadon pas 90 ditësh. Për faqen dhe aplikacionin përdor lidhjen në ueb.",
   "Consente email, solleciti, automazioni e strumenti a pagamento.": "Lejon email, kujtesa, automatizime dhe mjete me pagesë.",
+  "Tariffa storica mancante. Il costo registrato resta valido. La media è calcolata dalle ore.": "Mungon tarifa historike. Kostoja e regjistruar ruhet. Mesatarja llogaritet sipas orëve të punës.",
+  "Costi registrati senza valore contrattuale": "Kosto të regjistruara pa vlerë kontrate",
+  "Lavori al 100% senza costi registrati": "Punime 100% të përfunduara pa kosto të regjistruara",
+  "Data di inizio mancante per il riparto della struttura": "Mungon data e fillimit për ndarjen e kostove të përgjithshme",
+  "Ore pianificate assenti. Lo scarto resta indeterminato.": "Mungojnë orët e planifikuara. Diferenca nuk dihet.",
+  "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "Kontrollo orët dhe koston e periudhës. Totali nuk përfshin koston e këtyre orëve.",
+  "Ore lavorate senza costo": "Orë pune pa kosto",
+  "Ore pianificate mancanti": "Mungojnë orët e planifikuara",
 };
 export default dizionario;

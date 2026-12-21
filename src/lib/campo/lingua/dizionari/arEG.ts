@@ -75839,5 +75839,13 @@ const dizionario: Dizionario = {
   "Chiave API per Claude Code o Desktop": "مفتاح API لاستخدام Claude Code أو Desktop",
   "La chiave scade dopo 90 giorni. Per il sito e l’app usa il collegamento web.": "تنتهي صلاحية المفتاح بعد 90 يومًا. استخدم اتصال الويب للموقع والتطبيق.",
   "Consente email, solleciti, automazioni e strumenti a pagamento.": "يسمح بالبريد الإلكتروني والتذكيرات والأتمتة والأدوات المدفوعة.",
+  "Tariffa storica mancante. Il costo registrato resta valido. La media è calcolata dalle ore.": "سعر الساعة السابق غير متوفر. التكلفة المسجلة محفوظة والمتوسط محسوب حسب ساعات العمل.",
+  "Costi registrati senza valore contrattuale": "تكاليف مسجلة من غير قيمة للعقد",
+  "Lavori al 100% senza costi registrati": "الشغل اكتمل 100% من غير تكاليف مسجلة",
+  "Data di inizio mancante per il riparto della struttura": "تاريخ البداية مطلوب لتوزيع المصاريف العامة",
+  "Ore pianificate assenti. Lo scarto resta indeterminato.": "ساعات العمل المخططة غير متوفرة. لا يمكن حساب الفرق.",
+  "Verifica le ore e il costo del periodo. Il totale non comprende il costo di queste ore.": "راجع الساعات وتكلفة الفترة. الإجمالي لا يشمل تكلفة الساعات دي.",
+  "Ore lavorate senza costo": "ساعات عمل من غير تكلفة",
+  "Ore pianificate mancanti": "ساعات العمل المخططة غير متوفرة",
 };
 export default dizionario;
