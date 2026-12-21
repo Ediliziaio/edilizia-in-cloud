@@ -1,3 +1,5 @@
+import { QuadroPrevisionale } from "@/components/orders/generali/design/QuadroPrevisionale";
+import { numeriOperazione } from "@/lib/orders/generali/numeriOperazione";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -132,4 +134,60 @@ it("seleziona solo vendite prive di aliquota, preserva lo zero esplicito", async
   fireEvent.change(await screen.findByLabelText("Aliquota sulle vendite selezionate"), { target: { value: "4" } });
   expect(screen.getAllByRole("checkbox")).toHaveLength(1);
   expect(screen.getByText(/Unità C/)).toHaveTextContent("208.000");
+});
+
+it("cambia gli importi nelle due righe originali mantenendo reale e margini al netto", () => {
+  const quadro = (stima: boolean, iva: boolean) => (
+    <MemoryRouter>
+      <QuadroPrevisionale
+        n={numeriOperazione({
+          venditaPrevista: 2496000, costiPrevisti: stima ? 1922660.82 : 1919354.63,
+          venduto: null, speso: 744173.17, superficie: null,
+        })}
+        stima={stima}
+        suiCosti
+        etichettaVendita="Vendite"
+        incassato={null}
+        ivaVendite={iva ? { netto: 2496000, lordo: 2595840, simulazione: 4, errore: false } : undefined}
+      />
+    </MemoryRouter>
+  );
+  const { rerender } = render(quadro(false, true));
+  const tabella = screen.getByRole("table");
+  expect(screen.getAllByRole("rowheader")).toHaveLength(2);
+  expect(tabella).toHaveTextContent("2.595.840");
+  expect(tabella).toHaveTextContent("4% simulata");
+  expect(tabella).toHaveTextContent("576.645");
+  expect(tabella).toHaveTextContent("30% sui costi");
+  expect(tabella).toHaveTextContent("744.173");
+  rerender(quadro(true, false));
+  expect(screen.getByRole("table")).toBe(tabella);
+  expect(tabella).toHaveTextContent("Stima finale");
+  expect(tabella).toHaveTextContent("2.496.000");
+  expect(tabella).toHaveTextContent("573.339");
+  expect(tabella).toHaveTextContent("29,8% sui costi");
+  expect(tabella).toHaveTextContent("744.173");
+  expect(tabella).not.toHaveTextContent("simulata");
+});
+
+it("nel menu Importi cambia il confronto mantenendo indipendenti IVA e base del margine", async () => {
+  function Menu() {
+    const pref = usePreferenzeQuadro("sviluppo", "g");
+    return <FiltriQuadro pref={pref} modello="sviluppo" compatto />;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><Menu /></QueryClientProvider>);
+  const confronto = screen.getByLabelText("Confronta con il reale");
+  const iva = screen.getByLabelText("Importi della commessa");
+  const base = screen.getByLabelText("Base del margine");
+  await waitFor(() => expect(base).toHaveValue("costi"));
+  expect(confronto).toHaveValue("classica");
+  fireEvent.change(confronto, { target: { value: "stima" } });
+  expect(iva).toHaveValue("1");
+  fireEvent.change(iva, { target: { value: "0" } });
+  expect(confronto).toHaveValue("stima");
+  expect(base).toHaveValue("costi");
+  expect(screen.queryByLabelText(/Simulazione IVA sulle vendite/)).toBeNull();
+  fireEvent.click(screen.getByText("Ripristina vista aziendale"));
+  expect(confronto).toHaveValue("classica");
+  expect(iva).toHaveValue("1");
 });

@@ -79,12 +79,19 @@ export function Rendimenti({
   );
 }
 
-export function FiltriQuadro({ pref, modello }: { pref: Preferenze; modello: string }) {
+export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Preferenze; modello: string; compatto?: boolean }) {
   const { scelte: s, cambia } = pref;
   const [salva, setSalva] = useState(false);
-  const stile = "min-h-10 max-w-full py-2 rounded-md border border-white/40 bg-slate-900 px-2 text-sm text-white";
+  const stile = compatto ? "w-full rounded-md border bg-background p-2 text-sm" : "min-h-10 max-w-full py-2 rounded-md border border-white/40 bg-slate-900 px-2 text-sm text-white";
   return (
-    <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+    <div className={compatto ? "grid gap-3 text-sm" : "flex flex-wrap items-center gap-2 px-4 py-2 text-sm"}>
+      {compatto ? <label>Confronta con il reale
+        <select className={stile} value={s.vista === "stima" ? "stima" : "classica"}
+          onChange={e => cambia({ vista: e.target.value === "stima" ? "stima" : "classica" })}>
+          <option value="classica">Preventivo · Budget</option>
+          <option value="stima">Stima finale</option>
+        </select>
+      </label> :
       <select
         className={stile}
         aria-label="Vista della commessa"
@@ -96,8 +103,8 @@ export function FiltriQuadro({ pref, modello }: { pref: Preferenze; modello: str
             {n}
           </option>
         ))}
-      </select>
-      {s.vista === "classica" && (
+      </select>}
+      {!compatto && s.vista === "classica" && (
         <button
           type="button"
           className="min-h-10 underline"
@@ -112,7 +119,7 @@ export function FiltriQuadro({ pref, modello }: { pref: Preferenze; modello: str
           {modello === "appalto" ? "Usa vista impresa" : "Usa vista immobiliare"}
         </button>
       )}
-      {s.vista !== "classica" && (
+      {(compatto || s.vista !== "classica") && (
         <>
           <select
             className={stile}
@@ -120,7 +127,7 @@ export function FiltriQuadro({ pref, modello }: { pref: Preferenze; modello: str
             value={Number(s.iva)}
             onChange={(e) => cambia({ iva: e.target.value === "1" })}
           >
-            <option value="1">Con IVA</option>
+            <option value="1">{compatto ? "Vendite previste con IVA" : "Con IVA"}</option>
             <option value="0">Senza IVA</option>
           </select>
           <select
