@@ -799,7 +799,7 @@ export default function CompanyCostsManager({
               value={scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0"}
               sub={scadutiTipo.length > 0 ? `${scadutiTipo.length} da gestire` : "nessuno in ritardo"}
               icon={AlertTriangle}
-              tone={scadutiTipo.length > 0 ? "text-orange-300" : "text-emerald-200"}
+              tone={scadutiTipo.length > 0 ? "text-amber-300" : "text-emerald-200"}
               onClick={showOverdueCosts}
               active={statusTabFilter === "in_ritardo"}
             />
@@ -1201,7 +1201,7 @@ export default function CompanyCostsManager({
                 className={cn(
                   "text-xs gap-1",
                   tab.value === "in_ritardo" && tab.count > 0 && statusTabFilter !== tab.value && "border-red-300 text-red-700 dark:text-red-400 dark:border-red-700 dark:text-red-400",
-                  tab.value === "in_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-orange-300 text-orange-700 dark:border-orange-700 dark:text-orange-400",
+                  tab.value === "in_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-400",
                   tab.value === "senza_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-slate-300 text-muted-foreground",
                 )}
                 onClick={() => setStatusTabFilter(tab.value)}

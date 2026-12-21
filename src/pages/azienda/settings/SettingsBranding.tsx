@@ -31,8 +31,8 @@ import {
   useVerifyCustomDomain,
   useRemoveCustomDomain,
 } from "@/hooks/useBrandingByDomain";
-import { isValidHexColor, coloriApplicati, usesPlatformColors } from "@/lib/brandTheme";
-import { coloreDelLogo, paletteDaColore, rampaBrand, hexValido } from "@/lib/brandPalette";
+import { isValidHexColor, coloriApplicati, usesPlatformColors, SECONDARIO_DI_SERIE_STORICO } from "@/lib/brandTheme";
+import { coloriDelLogo, coloriSiConfondono, paletteDaColore, rampaBrand, hexValido } from "@/lib/brandPalette";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useQueryClient } from "@tanstack/react-query";
@@ -80,7 +80,8 @@ const buildLoginBackgroundValue = (url: string): string =>
 
 const STANDARD_COLORS = {
   brand_primary_color: "#1E40AF",
-  brand_secondary_color: "#3B82F6",
+  // Vuoto = «come il marchio»: il tema lo ricava dal colore principale.
+  brand_secondary_color: "",
   brand_accent_color: "#DBEAFE",
   brand_text_on_primary: "#FFFFFF",
 };
@@ -132,7 +133,7 @@ function FileUploadButton({
 }
 
 function HexColorInput({
-  id, label, value, onChange, disabled, hint,
+  id, label, value, onChange, disabled, hint, vuoto,
 }: {
   id: string;
   label: string;
@@ -140,16 +141,18 @@ function HexColorInput({
   onChange: (v: string) => void;
   disabled?: boolean;
   hint?: string;
+  /** Il campo può restare vuoto: `colore` è quello che vale intanto, `testo` lo dice nel campo. */
+  vuoto?: { colore: string; testo: string };
 }) {
   const t = useT();
-  const valid = isValidHexColor(value);
+  const valid = isValidHexColor(value) || (!!vuoto && value === "");
   return (
     <div className="space-y-1.5">
       <Label className="text-xs" htmlFor={id}>{label}</Label>
       <div className="flex items-center gap-2">
         <input
           type="color"
-          value={valid ? value : "#1E40AF"}
+          value={isValidHexColor(value) ? value : vuoto && isValidHexColor(vuoto.colore) ? vuoto.colore : "#1E40AF"}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
           disabled={disabled}
           className="h-9 w-12 rounded border cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 bg-transparent p-0.5"
@@ -159,11 +162,11 @@ function HexColorInput({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value.trim())}
-          placeholder="#1E40AF"
+          placeholder={vuoto ? vuoto.testo : "#1E40AF"}
           maxLength={7}
           disabled={disabled}
           aria-invalid={!valid}
-          className={`max-w-28 font-mono text-xs uppercase ${!valid ? "border-destructive" : ""}`}
+          className={`font-mono text-xs uppercase ${vuoto ? "max-w-36 placeholder:normal-case placeholder:font-sans" : "max-w-28"} ${!valid ? "border-destructive" : ""}`}
         />
       </div>
       {!valid && <p className="text-[10px] text-destructive">{t("Scrivi il colore così: #1E40AF")}</p>}
@@ -175,6 +178,15 @@ function HexColorInput({
 /** Colori proposti: un clic e la palette si ricava da sola. */
 const COLORI_SUGGERITI = ["#1E40AF", "#0F766E", "#15803D", "#B45309", "#B91C1C", "#7E22CE", "#BE185D", "#334155"];
 
+/** Coppie pronte: colore del marchio + colore dei bottoni e delle evidenze. */
+const COPPIE_SUGGERITE: ReadonlyArray<{ nome: string; marchio: string; bottoni: string }> = [
+  { nome: "Blu e arancione", marchio: "#1E3A8A", bottoni: "#EA580C" },
+  { nome: "Verde e giallo ocra", marchio: "#166534", bottoni: "#CA8A04" },
+  { nome: "Antracite e rosso", marchio: "#334155", bottoni: "#DC2626" },
+  { nome: "Bordeaux e oro", marchio: "#7F1D1D", bottoni: "#B8860B" },
+  { nome: "Blu notte e azzurro", marchio: "#1E293B", bottoni: "#0284C7" },
+];
+
 /**
  * Anteprima di come verrà la piattaforma, a due viste: «Piattaforma» (barra
  * laterale, bottone, link, riquadro scuro di riepilogo) e «Accesso» (pagina di
@@ -183,25 +195,30 @@ const COLORI_SUGGERITI = ["#1E40AF", "#0F766E", "#15803D", "#B45309", "#B91C1C",
  * Non tocca il tema globale finché non salvi.
  */
 function AnteprimaPiattaforma({
-  primary, accent, textOnPrimary, logoUrl, nome, sfondoLogin,
+  primary, secondary, accent, textOnPrimary, logoUrl, nome, sfondoLogin,
 }: {
-  primary: string; accent: string; textOnPrimary: string;
+  primary: string; secondary: string; accent: string; textOnPrimary: string;
   logoUrl?: string | null; nome: string; sfondoLogin?: string | null;
 }) {
   const tr = useT();
   const [vista, setVista] = useState<"piattaforma" | "accesso">("piattaforma");
-  const c = coloriApplicati({ primaryColor: primary, accentColor: accent, textOnPrimary });
-  const standard = usesPlatformColors({ primaryColor: primary, accentColor: accent, textOnPrimary });
-  const p = standard ? "hsl(214 80% 50%)" : c.primary ?? "#1E40AF";
+  const colori = { primaryColor: primary, secondaryColor: secondary, accentColor: accent, textOnPrimary };
+  const c = coloriApplicati(colori);
+  // Colori di serie: marchio e barra restano quelli del tema; un secondario scelto cambia solo i bottoni.
+  const standard = usesPlatformColors(colori);
+  const conSecondario = isValidHexColor(secondary);
+  const p = standard && !conSecondario ? "hsl(214 80% 50%)" : c.primary ?? "#1E40AF";
+  const marchio = standard ? "hsl(214 80% 50%)" : c.marchio ?? p;
   const att = standard ? "hsl(214 50% 96%)" : c.sidebarAccent ?? "#DBEAFE";
-  const attTesto = standard ? "hsl(214 25% 15%)" : c.accentText ?? p;
-  const scurito = isValidHexColor(primary) && c.primary && c.primary.toLowerCase() !== primary.toLowerCase();
-  const rampa = hexValido(p) ? rampaBrand(p) : null;
+  const attTesto = standard ? "hsl(214 25% 15%)" : c.accentText ?? marchio;
+  const sceltoBottoni = conSecondario ? secondary : primary;
+  const scurito = isValidHexColor(sceltoBottoni) && c.primary && c.primary.toLowerCase() !== sceltoBottoni.toLowerCase();
+  const rampa = !standard && c.marchio && hexValido(c.marchio) ? rampaBrand(c.marchio) : null;
   const scuro = rampa ? `rgb(${rampa.navy.split(" ").join(",")})` : "#1E3A5F";
   const logo = logoUrl ? (
     <img src={logoUrl} alt="" className="max-h-7 max-w-full object-contain" />
   ) : (
-    <span className="truncate text-xs font-semibold" style={{ color: p }}>{nome || tr("La tua azienda")}</span>
+    <span className="truncate text-xs font-semibold" style={{ color: marchio }}>{nome || tr("La tua azienda")}</span>
   );
   const voci = ["Commesse", "Clienti", "Calendario"];
   return (
@@ -277,6 +294,9 @@ function AnteprimaPiattaforma({
 
       {scurito && (
         <p className="text-[11px] text-muted-foreground">{tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
+      )}
+      {conSecondario && isValidHexColor(primary) && coloriSiConfondono(primary, secondary) && (
+        <p role="status" className="text-[11px] text-amber-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>
       )}
     </div>
   );
@@ -390,7 +410,10 @@ export default function SettingsBranding() {
 
   const buildFormFromBrand = (b: typeof brand) => ({
     brand_primary_color: b?.brand_primary_color || "#1E40AF",
-    brand_secondary_color: b?.brand_secondary_color || "#3B82F6",
+    // Il vecchio secondario di serie accanto al marchio di serie non è una scelta: si mostra vuoto.
+    brand_secondary_color: !b?.brand_secondary_color
+      || (b.brand_secondary_color.toUpperCase() === SECONDARIO_DI_SERIE_STORICO && (b.brand_primary_color || "#1E40AF").toUpperCase() === "#1E40AF")
+      ? "" : b.brand_secondary_color,
     brand_accent_color: b?.brand_accent_color || "#DBEAFE",
     brand_text_on_primary: b?.brand_text_on_primary || "#FFFFFF",
     brand_platform_name: b?.brand_platform_name || "",
@@ -434,10 +457,10 @@ export default function SettingsBranding() {
       toast.error(t(NIENTE_PERMESSI));
       return;
     }
-    // I nomi sono quelli che si leggono sulla pagina (il colore «secondario» non ha un campo: lo ricava il colore del marchio).
+    // I nomi sono quelli che si leggono sulla pagina. Il secondario vuoto è valido: vuol dire «come il marchio».
     const hexFields: Array<[string, string]> = [
       ["Colore del marchio", form.brand_primary_color],
-      ["Colore del marchio", form.brand_secondary_color],
+      ...(form.brand_secondary_color ? [["Colore dei bottoni e delle evidenze", form.brand_secondary_color] as [string, string]] : []),
       ["Sfondo delle voci attive", form.brand_accent_color],
       ["Testo sui bottoni", form.brand_text_on_primary],
     ];
@@ -450,8 +473,12 @@ export default function SettingsBranding() {
     try {
       // white_label_enabled è il flag runtime letto dai layout: va acceso
       // quando l'azienda ha un tier white-label attivo.
+      const modificati = campiMarginiModificati(form, baseline ?? {});
+      if ("brand_secondary_color" in modificati) {
+        (modificati as Record<string, unknown>).brand_secondary_color = form.brand_secondary_color || null;
+      }
       const savedBrand = await saveBrand.mutateAsync({
-        ...campiMarginiModificati(form, baseline ?? {}),
+        ...modificati,
         ...(wlGate.isWhiteLabel ? { white_label_enabled: true } : {}),
       } as Partial<typeof brand>);
       const savedForm = buildFormFromBrand(savedBrand);
@@ -465,7 +492,7 @@ export default function SettingsBranding() {
             {
               company_id: companyId,
               primary_color: savedForm.brand_primary_color,
-              secondary_color: savedForm.brand_secondary_color,
+              secondary_color: savedForm.brand_secondary_color || null,
               accent_color: savedForm.brand_accent_color,
               platform_name: savedForm.brand_platform_name || null,
               hide_platform_branding: savedForm.brand_hide_powered_by,
@@ -533,6 +560,7 @@ export default function SettingsBranding() {
     setResetting(true);
     const DEFAULTS = {
       ...STANDARD_COLORS,
+      brand_secondary_color: null as string | null,
       brand_platform_name: null as string | null,
       brand_hide_powered_by: false,
     };
@@ -547,7 +575,7 @@ export default function SettingsBranding() {
             {
               company_id: companyId,
               primary_color: DEFAULTS.brand_primary_color,
-              secondary_color: DEFAULTS.brand_secondary_color,
+              secondary_color: null,
               accent_color: DEFAULTS.brand_accent_color,
               platform_name: null,
               hide_platform_branding: false,
@@ -580,9 +608,9 @@ export default function SettingsBranding() {
 
   // Si salva il colore COME LO HA SCELTO (o come è nel logo): il tono scurito per
   // la leggibilità lo applica il tema in esecuzione (coloriApplicati), non i dati.
+  // Il secondario NON si tocca: lo sceglie solo chi lo sceglie (vuoto = come il marchio).
   const coloriDaPalette = (p: ReturnType<typeof paletteDaColore>) => ({
     brand_primary_color: p.secondary,
-    brand_secondary_color: p.secondary,
     brand_accent_color: p.accent,
     brand_text_on_primary: p.textOnPrimary,
   });
@@ -606,13 +634,17 @@ export default function SettingsBranding() {
     if (!url) return;
     setLeggendoLogo(true);
     try {
-      const colore = await coloreDelLogo(url);
+      const letti = await coloriDelLogo(url);
+      const colore = letti?.principale;
       if (!colore) {
         toast.error(t("Dal logo non riesco a ricavare un colore (è tutto bianco, nero o grigio, oppure non si legge). Scegli il colore a mano."));
         return;
       }
-      setForm((f) => ({ ...f, ...coloriDaPalette(paletteDaColore(colore)) }));
-      toast.success(t("Colore del logo: {colore}. Controlla l'anteprima e salva.", { colore: String(colore ?? "") }));
+      const secondo = letti?.secondario ?? "";
+      setForm((f) => ({ ...f, ...coloriDaPalette(paletteDaColore(colore)), brand_secondary_color: secondo }));
+      toast.success(secondo
+        ? t("Colori del logo: {colore} per il marchio e {secondo} per i bottoni. Controlla l'anteprima e salva.", { colore: String(colore), secondo: String(secondo) })
+        : t("Colore del logo: {colore}. Controlla l'anteprima e salva.", { colore: String(colore ?? "") }));
     } finally {
       setLeggendoLogo(false);
     }
@@ -772,7 +804,7 @@ export default function SettingsBranding() {
   const canLoginPage = !wlGate.isWhiteLabel || wlGate.canChangeLoginPage !== false;
   const canCustomDomain = !wlGate.isWhiteLabel || wlGate.canCustomDomain !== false;
   const canHidePoweredBy = !wlGate.isWhiteLabel || wlGate.canHidePoweredBy !== false;
-  const standardColors = usesPlatformColors({ primaryColor: form.brand_primary_color, accentColor: form.brand_accent_color, textOnPrimary: form.brand_text_on_primary });
+  const standardColors = !form.brand_secondary_color && usesPlatformColors({ primaryColor: form.brand_primary_color, accentColor: form.brand_accent_color, textOnPrimary: form.brand_text_on_primary });
   // La barra «Salva marchio» da telefono compare solo quando c'è qualcosa da salvare: occupa uno schermo piccolo.
   const barraInUso = isDirty || syncNeeded || saving;
 
@@ -913,7 +945,7 @@ export default function SettingsBranding() {
                       <Palette className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {t("Colori")}
                     </TitoloRiquadro>
                     <CardDescription>
-                      {t("I colori standard restano invariati finché non scegli e salvi quelli della tua azienda. Scegli il colore del tuo marchio: bottoni, link e voci attive si adattano da soli, restando sempre leggibili.")}
+                      {t("I colori standard restano invariati finché non scegli e salvi quelli della tua azienda. Scegli i due colori del tuo marchio: le tinte si adattano da sole e restano sempre leggibili.")}
                     </CardDescription>
                     {!canChangeColors && (
                       <CardDescription className="text-amber-600">{t("Il tuo piano ({name}) non include i colori personalizzati.", { name: String(wlGate.name ?? "") })}</CardDescription>
@@ -938,7 +970,7 @@ export default function SettingsBranding() {
                     </RadioGroup>
                     {standardColors && <p className="text-sm text-muted-foreground">{t("Sono selezionati i colori standard. Scegli «Colori personalizzati» per modificarli, poi salva il marchio.")}</p>}
                     <fieldset disabled={standardColors || !canEdit || !canChangeColors} className="space-y-5 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
-                    <div className="flex flex-wrap items-end gap-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <HexColorInput
                         id="bnd-colore-marchio"
                         label={t("Colore del marchio")}
@@ -949,7 +981,34 @@ export default function SettingsBranding() {
                             : { ...f, brand_primary_color: v }
                         ))}
                         disabled={!canEdit || !canChangeColors}
+                        hint={t("Intestazioni, blocchi scuri e barra laterale; nei PDF copertina e fasce.")}
                       />
+                      <div className="space-y-1">
+                        <HexColorInput
+                          id="bnd-colore-bottoni"
+                          label={t("Colore dei bottoni e delle evidenze")}
+                          value={form.brand_secondary_color}
+                          onChange={(v) => setForm((f) => ({ ...f, brand_secondary_color: v.toUpperCase() }))}
+                          disabled={!canEdit || !canChangeColors}
+                          vuoto={{ colore: form.brand_primary_color, testo: t("Come il marchio") }}
+                          hint={form.brand_secondary_color
+                            ? t("Bottoni, link ed evidenze; nei PDF filetti, numeri e totali.")
+                            : t("Vuoto: si usa il colore del marchio, come finora.")}
+                        />
+                        {form.brand_secondary_color && (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="h-auto p-0 text-xs"
+                            disabled={!canEdit || !canChangeColors}
+                            onClick={() => setForm((f) => ({ ...f, brand_secondary_color: "" }))}
+                          >
+                            {t("Come il marchio")}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-end gap-4">
                       <Button
                         variant="outline"
                         size="sm"
@@ -969,8 +1028,39 @@ export default function SettingsBranding() {
                       </Button>
                     </div>
 
+                    <div role="group" aria-labelledby="bnd-coppie-pronte" className="space-y-1.5">
+                      <p id="bnd-coppie-pronte" className="text-xs font-medium leading-none">{t("Coppie pronte")}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {COPPIE_SUGGERITE.map((c) => {
+                          const scelta = !standardColors
+                            && form.brand_primary_color.toUpperCase() === c.marchio
+                            && form.brand_secondary_color.toUpperCase() === c.bottoni;
+                          return (
+                            <button
+                              key={c.nome}
+                              type="button"
+                              aria-label={t("Usa la coppia {nome}", { nome: t(c.nome) })}
+                              aria-pressed={scelta}
+                              title={t(c.nome)}
+                              disabled={!canEdit || !canChangeColors}
+                              onClick={() => setForm((f) => ({ ...f, ...coloriDaPalette(paletteDaColore(c.marchio)), brand_secondary_color: c.bottoni }))}
+                              className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${
+                                scelta ? "border-foreground ring-2 ring-offset-1 ring-offset-background" : ""
+                              }`}
+                            >
+                              <span className="flex h-5 w-5 overflow-hidden rounded-full border border-white shadow" aria-hidden="true">
+                                <span className="h-full w-1/2" style={{ backgroundColor: c.marchio }} />
+                                <span className="h-full w-1/2" style={{ backgroundColor: c.bottoni }} />
+                              </span>
+                              {t(c.nome)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     <div role="group" aria-labelledby="bnd-colori-pronti" className="space-y-1.5">
-                      <p id="bnd-colori-pronti" className="text-xs font-medium leading-none">{t("Oppure parti da uno di questi")}</p>
+                      <p id="bnd-colori-pronti" className="text-xs font-medium leading-none">{t("Oppure scegli solo il colore del marchio")}</p>
                       <div className="flex flex-wrap gap-2">
                         {COLORI_SUGGERITI.map((hex) => {
                           const scelto = !standardColors && form.brand_primary_color.toUpperCase() === hex;
@@ -1150,6 +1240,7 @@ export default function SettingsBranding() {
                   <CardContent>
                     <AnteprimaPiattaforma
                       primary={form.brand_primary_color}
+                      secondary={form.brand_secondary_color}
                       accent={form.brand_accent_color}
                       textOnPrimary={form.brand_text_on_primary}
                       logoUrl={effectiveCompany?.logo_url}

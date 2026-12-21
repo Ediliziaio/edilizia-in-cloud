@@ -30,7 +30,7 @@ const STATUS_COLORS: Record<string, string> = {
   assente: "bg-red-400",
   ferie: "bg-blue-400",
   permesso: "bg-amber-400",
-  malattia: "bg-orange-400",
+  malattia: "bg-amber-400",
   smart_working: "bg-sky-400",
   trasferta: "bg-teal-500",
   festivita: "bg-sky-300",

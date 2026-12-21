@@ -14,7 +14,7 @@ import { BrainCircuit, Compass, Heart, Lightbulb, ShieldAlert } from "lucide-rea
 
 const SEVERITY_TONE: Record<string, { bg: string; border: string; text: string; label: string }> = {
   RED: { bg: "bg-red-50", border: "border-red-200", text: "text-red-800", label: "Critica" },
-  ORANGE: { bg: "bg-orange-50", border: "border-orange-200", text: "text-orange-800", label: "Attenzione" },
+  ORANGE: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-800", label: "Attenzione" },
   YELLOW: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-800", label: "Vigilare" },
 };
 

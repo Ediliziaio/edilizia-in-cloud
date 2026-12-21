@@ -77,7 +77,7 @@ const RISK_BADGE: Record<string, string> = {
   low: "border-slate-200 bg-slate-50 text-slate-700",
   medium: "border-blue-200 bg-blue-50 text-blue-700",
   yellow: "border-amber-200 bg-amber-50 text-amber-700",
-  high: "border-orange-200 bg-orange-50 text-orange-700",
+  high: "border-amber-200 bg-amber-50 text-amber-700",
   red: "border-rose-200 bg-rose-50 text-rose-700",
   critical: "border-rose-300 bg-rose-100 text-rose-900",
 };

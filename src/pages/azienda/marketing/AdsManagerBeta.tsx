@@ -6534,7 +6534,7 @@ function CampaignDetailEditor({
       {dirty && (
         <div className="sticky top-4 z-20 flex flex-col gap-3 rounded-2xl border-2 border-orange-300 bg-orange-50 p-3 shadow-md sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-orange-600" />
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
             <span className="font-semibold text-orange-900">{t("Modifiche non salvate")}</span>
             <span className="text-orange-700">{t("— ricordati di salvare prima di uscire.")}</span>
           </div>

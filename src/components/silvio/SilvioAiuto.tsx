@@ -69,7 +69,7 @@ export function SilvioAiuto({ titolo, descrizione, punti, onAzione, domande, int
             <ul className="space-y-2" aria-label={t("Cosa sistemare")}>
               {punti.map((p) => (
                 <li key={p.chiave} className={cn("flex flex-wrap items-start gap-3 rounded-lg border p-3", p.gravita === "alta" ? "border-orange-200 bg-orange-50/50" : "bg-background")}>
-                  <AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", p.gravita === "alta" ? "text-orange-600" : "text-slate-400")} aria-hidden="true" />
+                  <AlertTriangle className={cn("mt-0.5 h-4 w-4 shrink-0", p.gravita === "alta" ? "text-amber-600" : "text-slate-400")} aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium">{p.titolo}</p>
                     <p className="text-xs text-muted-foreground">{p.dettaglio}</p>

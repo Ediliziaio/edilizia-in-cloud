@@ -1867,7 +1867,7 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
           scorrimento il pulsante finisce fuori e non si riesce a premerlo. */}
       <PopoverContent ref={contenutoPopover} align="end" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto p-3">
         {preparazione && <>
-          {preparazione.tipo === "commessa" && preparazione.creata && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">Cantiere creato. Ora prepara l’intervento. Tornare indietro o chiudere non elimina la commessa creata.</p>}
+          {preparazione.tipo === "commessa" && preparazione.creata && <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Cantiere creato. Ora prepara l’intervento. Tornare indietro o chiudere non elimina la commessa creata.</p>}
           <PreparaIntervento key={preparazione.intervento.id} intervento={preparazione.intervento} giorno={giorno} persone={persone} mezzi={mezzi} presenti={presenti} onConferma={confermaPreparazione} onIndietro={() => { ripristinaScelta.current = true; setPreparazione(null); }} />
         </>}
         <div ref={sceltaPrecedente} hidden={!!preparazione}>

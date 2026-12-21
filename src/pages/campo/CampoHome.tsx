@@ -55,7 +55,7 @@ import { useDaFareOggi } from "@/hooks/campo/useDaFareOggi";
 // ── Priority config ──
 const PRIORITY_CONFIG: Record<string, { label: string; dotClass: string; badgeClass: string }> = {
   urgente: { label: "Urgente", dotClass: "bg-red-500", badgeClass: "bg-red-100 text-red-700" },
-  alta:    { label: "Alta",    dotClass: "bg-orange-500", badgeClass: "bg-orange-100 text-orange-700" },
+  alta:    { label: "Alta",    dotClass: "bg-amber-500", badgeClass: "bg-amber-100 text-amber-700" },
   normale: { label: "Normale", dotClass: "bg-blue-500", badgeClass: "bg-blue-100 text-blue-700" },
   bassa:   { label: "Bassa",   dotClass: "bg-slate-400", badgeClass: "bg-muted text-muted-foreground" },
 };

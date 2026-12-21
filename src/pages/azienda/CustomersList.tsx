@@ -1027,7 +1027,7 @@ function CustomersListInner() {
           </div>
         ) : statsError ? (
           <div className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-orange-300" />
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
             <p className="font-semibold text-white">{t("Dashboard non disponibile")}</p>
             <p className="truncate text-xs text-blue-100">
               {statsError instanceof Error ? statsError.message : t("Errore statistiche")}

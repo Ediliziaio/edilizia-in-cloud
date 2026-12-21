@@ -267,7 +267,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
             {conversione.segnalazioni && <p className="text-amber-900">{t("Il convertitore ha segnalato oggetti CAD non completamente supportati. Confronta il risultato con la tavola originale prima di usare i conteggi.")}</p>}
             <p>{t("Gli elementi grafici non sono ancora articoli da comprare. Per le lunghezze, conferma unità e scala su una quota nota.")}</p>
           </div>}
-          {qualita?.statiSovrapposti && <p role="alert" className="rounded border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900">{t("Il file contiene sia «Stato di fatto» sia «Stato di progetto»: non sommo tavole, piani o alternative. Per salvare conteggi carica un DXF separato con il solo stato e intervento da computare. Puoi comunque ispezionare questo disegno.")}</p>}
+          {qualita?.statiSovrapposti && <p role="alert" className="rounded border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{t("Il file contiene sia «Stato di fatto» sia «Stato di progetto»: non sommo tavole, piani o alternative. Per salvare conteggi carica un DXF separato con il solo stato e intervento da computare. Puoi comunque ispezionare questo disegno.")}</p>}
           {qualita?.pdfImportato && <p className="rounded bg-blue-50 p-2 text-xs text-blue-900">{t("Layer riconducibili a PDF importati: curve e cerchi non sono automaticamente serramenti, luci o materiali. L’unità dichiarata dal file può non coincidere con la scala delle tavole.")}</p>}
           {puoArchiviare && (
             <div aria-label={t("Disegno tra i documenti")} className="flex flex-wrap items-center gap-2 rounded bg-slate-50 p-2 text-xs">
@@ -311,7 +311,7 @@ export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrive
                 <Input className="h-8 w-20" value={scala} onChange={(e) => { setScala(e.target.value); setScalaConfermata(false); }} aria-label={t("Scala del disegno")} />
               </div>
               <span className="text-slate-500">{t("Disegno nativo in scala reale: 1. Per tavole reimportate verifica unità e fattore su una quota nota: «1:200» da solo non basta.")}</span>
-              {scalaValida === null && <span role="alert" className="block text-orange-800">{t("Indica un fattore di scala positivo e finito.")}</span>}
+              {scalaValida === null && <span role="alert" className="block text-amber-800">{t("Indica un fattore di scala positivo e finito.")}</span>}
               {(conversione || qualita?.richiedeCalibrazione) && <span className="flex items-start gap-1"><Checkbox aria-label={t("Conferma calibrazione CAD")} checked={scalaConfermata} disabled={scalaValida === null || qualita?.statiSovrapposti} onCheckedChange={v => setScalaConfermata(v === true)} />{t("Ho verificato unità e scala su una quota nota dello stato da computare.")}</span>}
             </label>
             <label className="space-y-1 text-xs">

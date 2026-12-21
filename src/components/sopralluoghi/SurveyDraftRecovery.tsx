@@ -71,7 +71,7 @@ export function SurveyDraftRecovery({
         </p>
       )}
       {differentSchema ? (
-        <p role="alert" className="text-sm text-orange-900">
+        <p role="alert" className="text-sm text-amber-900">
           {t("Il modello dei campi è cambiato: per evitare errori di unità o significato non applico la vecchia bozza. Puoi scaricarne una copia e ricontrollare i dati.")}
         </p>
       ) : (

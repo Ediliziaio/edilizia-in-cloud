@@ -58,5 +58,5 @@ function ActiveMap({ points = [], route = [], height = "320px", onMapClick }: Pr
     instance.on("click",handler); return ()=>{instance.off("click",handler);};
   },[onMapClick]);
   return <><div ref={container} role="region" aria-label={t("Mappa GPS")} className="relative isolate overflow-hidden rounded-lg border" style={{height}} />
-    {tileError && <p role="status" className="text-xs text-orange-700">{t("Cartografia non disponibile. I dati GPS restano consultabili nell’elenco.")}</p>}</>;
+    {tileError && <p role="status" className="text-xs text-amber-700">{t("Cartografia non disponibile. I dati GPS restano consultabili nell’elenco.")}</p>}</>;
 }

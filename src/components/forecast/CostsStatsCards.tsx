@@ -177,7 +177,7 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
               value={formatCurrency(yearlyStats.totalOverdue)}
               sub={`${yearlyStats.overdueCount} da saldare`}
               icon={AlertTriangle}
-              tone={yearlyStats.overdueCount > 0 ? "text-orange-300" : "text-emerald-200"}
+              tone={yearlyStats.overdueCount > 0 ? "text-amber-300" : "text-emerald-200"}
               onClick={() => handleCardClick("in_ritardo")}
               active={activeStatusTab === "in_ritardo"}
             />
@@ -204,14 +204,14 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
 
         <button
           type="button"
-          className={`p-4 rounded-lg border text-left transition-all hover:shadow-md ${activeStatusTab === "in_scadenza" ? "ring-2 ring-orange-500 bg-orange-100 dark:bg-orange-900/20 border-orange-400" : "bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-800"}`}
+          className={`p-4 rounded-lg border text-left transition-all hover:shadow-md ${activeStatusTab === "in_scadenza" ? "ring-2 ring-amber-500 bg-amber-100 dark:bg-amber-900/20 border-amber-400" : "bg-amber-50 dark:bg-amber-900/10 border-amber-200 dark:border-amber-800"}`}
           onClick={() => handleCardClick("in_scadenza")}
         >
           <div className="flex items-center gap-2 mb-1">
-            <Clock className="h-4 w-4 text-orange-600" />
+            <Clock className="h-4 w-4 text-amber-600" />
             <span className="text-xs font-medium">{t("In scadenza (7gg)")}</span>
           </div>
-          <p className="text-xl font-bold text-orange-600 tabular-nums">{formatCurrency(yearlyStats.totalExpiringSoon)}</p>
+          <p className="text-xl font-bold text-amber-600 tabular-nums">{formatCurrency(yearlyStats.totalExpiringSoon)}</p>
           <p className="text-[10px] text-muted-foreground">{t("{expiringSoonCount} in scadenza", { expiringSoonCount: String(yearlyStats.expiringSoonCount ?? "") })}</p>
         </button>
 

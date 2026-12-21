@@ -90,7 +90,7 @@ function Preview({
       </header>
       {mappe.errore && <p role="alert" className="bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
       {error || rules.isError ? (
-        <p role="alert" className="p-3 text-orange-800">
+        <p role="alert" className="p-3 text-amber-800">
           {error ||
             t("Regole economiche non disponibili: anteprima non aggiornata.")}
         </p>

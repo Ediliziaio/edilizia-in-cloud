@@ -977,10 +977,10 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     ...(vedePreventivi && propostaAperta && contattoStabile ? [{tab:"quotes" as const, data:propostaAperta.expires_at?.slice(0,10),
       titolo:[tr(propostaAperta.viewed_at?"Ricontatta il cliente sul preventivo":propostaAperta.sent_at?"Verifica preventivo":"Prepara preventivo"),propostaAperta.quote_number].filter(Boolean).join(" ")}] : []),
   ].sort((a,b)=>(a.data || "9999").localeCompare(b.data || "9999"));
-  const banner = <div className={cn("flex items-center flex-wrap gap-2 rounded-xl border p-3 mb-4",scaduta?"bg-destructive/5 border-destructive/30":"bg-orange-50 border-orange-200 dark:bg-orange-950/30")}>
-    <Clock3 className={cn("w-5 h-5", scaduta ? "text-destructive" : "text-orange-700")}/>
+  const banner = <div className={cn("flex items-center flex-wrap gap-2 rounded-xl border p-3 mb-4",scaduta?"bg-destructive/5 border-destructive/30":"bg-amber-50 border-amber-200 dark:bg-amber-950/30")}>
+    <Clock3 className={cn("w-5 h-5", scaduta ? "text-destructive" : "text-amber-700")}/>
     <div className="flex-1 min-w-[145px] max-sm:basis-[80%] text-sm">
-      <div className={cn("text-xs font-semibold mb-1",scaduta?"text-destructive":"text-orange-800 dark:text-orange-200")}>
+      <div className={cn("text-xs font-semibold mb-1",scaduta?"text-destructive":"text-amber-800 dark:text-amber-200")}>
         {scaduta ? tr("In ritardo") : richiamo(azione) ? tr("Da richiamare") : tr("Prossima azione")}
         {dataAzione && " · "+(dataAzione===oggi?tr("Oggi"):dataAzione.split("-").reverse().join("/"))}
         {orario && " "+tr("alle")+" "+orario}
@@ -1136,7 +1136,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               <Button size="sm" onClick={recuperaBozza}>{tr("Ripristina")}</Button>
               <Button size="sm" variant="outline" onClick={eliminaBozza}>{tr("Elimina bozza")}</Button>
             </div>}
-            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-orange-50 text-orange-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
+            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-amber-50 text-amber-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
             {(tab==="details"||tab==="activities"||tab==="notes")&&<div className="px-4 sm:px-5 pt-4 -mb-5">{banner}</div>}
             <div className="p-4 sm:p-5" ref={element => { if (element) element.inert = isSaving; }}>
               {tab === "details" && (

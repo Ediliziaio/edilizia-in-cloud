@@ -480,7 +480,7 @@ export function AdminSupportChatList() {
                         {age}{waiting && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">{preview.title}</span>
-                      {!compact && <span className={cn("justify-self-end rounded px-1.5 py-0.5 text-[10px] font-medium", waiting && ["urgent","high"].includes(priority) ? "bg-orange-500/10 text-orange-700 dark:text-orange-300" : !isSupportActive(status) ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>{label}</span>}
+                      {!compact && <span className={cn("justify-self-end rounded px-1.5 py-0.5 text-[10px] font-medium", waiting && ["urgent","high"].includes(priority) ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : !isSupportActive(status) ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>{label}</span>}
                     </span>
                   </button>
                     {!historicalMatch && <DropdownMenu>

@@ -45,7 +45,7 @@ export function TeamCapacity({
       rows: done.filter((t) => t.due_date && t.due_date.slice(0, 10) >= today),
       tone: "text-emerald-700",
     },
-    { label: "Urgenti aperte", rows: urgent, tone: "text-orange-700" },
+    { label: "Urgenti aperte", rows: urgent, tone: "text-amber-700" },
     { label: "Da assegnare", rows: unassigned, tone: "text-destructive" },
     { label: "Senza stima · 7 giorni", rows: missing, tone: "text-amber-700" },
   ];

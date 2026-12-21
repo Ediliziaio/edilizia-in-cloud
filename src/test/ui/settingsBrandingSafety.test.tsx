@@ -134,7 +134,37 @@ describe("Branding: salvataggio e sincronizzazione", () => {
     fireEvent.click(screen.getByRole("button", { name: "Colori di EdiliziaInCloud" }));
     fireEvent.click(screen.getByRole("button", { name: "Salva marchio" }));
     await waitFor(() => expect(state.success).toHaveBeenCalledOnce());
-    expect(state.brand).toMatchObject({ white_label_enabled: true, brand_primary_color: "#1E40AF", brand_secondary_color: "#3B82F6", brand_accent_color: "#DBEAFE", brand_text_on_primary: "#FFFFFF" });
+    expect(state.brand).toMatchObject({ white_label_enabled: true, brand_primary_color: "#1E40AF", brand_secondary_color: null, brand_accent_color: "#DBEAFE", brand_text_on_primary: "#FFFFFF" });
+  });
+  it("scegliere il colore del marchio non scrive il secondario: resta vuoto, cioè ricavato dal marchio", async () => {
+    state.brand = { ...state.brand, brand_secondary_color: null };
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: /Colori personalizzati/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Usa il colore #0F766E" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva marchio" }));
+    await waitFor(() => expect(state.success).toHaveBeenCalledOnce());
+    expect(state.saves[0]).toMatchObject({ brand_primary_color: "#0F766E" });
+    expect(state.saves[0]).not.toHaveProperty("brand_secondary_color");
+    expect(state.brand.brand_secondary_color).toBeNull();
+    expect(state.syncs[0]).toMatchObject({ primary_color: "#0F766E", secondary_color: null });
+  });
+  it("una coppia pronta sceglie i due colori; «Come il marchio» svuota il secondario e lo salva vuoto", async () => {
+    state.brand = { ...state.brand, brand_secondary_color: null };
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: /Colori personalizzati/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Usa la coppia Blu e arancione" }));
+    expect(screen.getByLabelText("Colore del marchio")).toHaveValue("#1E3A8A");
+    expect(screen.getByLabelText("Colore dei bottoni e delle evidenze")).toHaveValue("#EA580C");
+    fireEvent.click(screen.getByRole("button", { name: "Salva marchio" }));
+    await waitFor(() => expect(state.success).toHaveBeenCalledOnce());
+    expect(state.brand).toMatchObject({ brand_primary_color: "#1E3A8A", brand_secondary_color: "#EA580C" });
+    expect(state.syncs[0]).toMatchObject({ primary_color: "#1E3A8A", secondary_color: "#EA580C" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Come il marchio" }));
+    expect(screen.getByLabelText("Colore dei bottoni e delle evidenze")).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Salva marchio" }));
+    await waitFor(() => expect(state.success).toHaveBeenCalledTimes(2));
+    expect(state.brand.brand_secondary_color).toBeNull();
   });
   it("ripristinare l'aspetto conserva il white-label e azzera la bozza precedente", async () => {
     open();

@@ -689,7 +689,7 @@ export function PrimaNotaMese({
             separata.
           </p>
           {!!s.diagnosi.difformi && (
-            <p role="alert" className="text-orange-800">
+            <p role="alert" className="text-amber-800">
               Scadenze mancanti o con importo diverso dal netto ·{" "}
               {s.diagnosi.difformi}
             </p>

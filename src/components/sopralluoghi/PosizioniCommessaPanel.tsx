@@ -136,7 +136,7 @@ export function PosizioniCommessaPanel({ surveyId, schema, canEdit }: Props) {
       </p>
     );
   }
-  if (isError) return <p role="alert" className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm">{t("Posizioni della commessa non disponibili.")}</p>;
+  if (isError) return <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{t("Posizioni della commessa non disponibili.")}</p>;
   if (righe.length === 0) return null;
 
   const rilevate = righe.filter(({ riga }) => riga.measure_status !== "da_rilevare").length;
