@@ -208,6 +208,7 @@ export function QuadroScenari({
   const c = iva.conIva ? riepilogoIvaVendite(iva.conIva, s.simulazione) : netto;
   const incompleto = piano.budgetCompleto === false;
   const picco = piano.capitale.meseMassimoStima;
+  const finoAlPicco = picco ? piano.cassa.stima.filter(m => m.mese <= picco) : [];
   const scenari: Scenario[] = ["previsto", "stima", "reale"];
   const dati = netto.totali;
   const residuo = c.totali.costi.daPagare + c.totali.costi.aFinire;
@@ -337,9 +338,10 @@ export function QuadroScenari({
             Fabbisogno massimo {eur(piano.capitale.massimoStima)} · {nomeMese(picco)} · Come si calcola?
           </summary>
           <p>Massima differenza cumulata tra uscite ed entrate prima dei finanziamenti, IVA esclusa.</p>
-          <div className="max-h-60 overflow-auto">
-            <table className="w-full text-right text-xs">
-              <thead>
+          <p className="my-2">Al picco · uscite {eur(finoAlPicco.reduce((a,m)=>a+m.uscite,0))} − entrate {eur(finoAlPicco.reduce((a,m)=>a+m.entrate,0))}</p>
+          <div className="max-h-80 overflow-auto rounded-lg bg-white p-2">
+            <table className="w-full whitespace-nowrap text-right text-xs text-slate-900 [&_th]:px-2 [&_td]:px-2 [&_td]:py-1">
+              <thead className="sticky top-0 bg-slate-100">
                 <tr>
                   <th>Mese</th>
                   <th>Entrate</th>
@@ -349,7 +351,7 @@ export function QuadroScenari({
               </thead>
               <tbody>
                 {piano.cassa.stima.map((m) => (
-                  <tr key={m.mese} className={m.mese === picco ? "bg-white/20 font-bold" : ""}>
+                  <tr key={m.mese} className={m.mese === picco ? "bg-amber-100 font-bold text-amber-950" : "border-b"}>
                     <th>{nomeMese(m.mese)}</th>
                     <td>{eur(m.entrate)}</td>
                     <td>{eur(m.uscite)}</td>
