@@ -13,6 +13,7 @@ vi.mock("@/lib/orders/archivedOrderScope", () => ({ loadArchivedOrderIds: async 
 vi.mock("@/lib/taskActivityLog", () => ({ logTaskActivity: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  rpc: async (_name: string, args: any) => {
+  if (_name === "attivita_posta") return {data: [] as unknown[], error:null as null};
   data.filters = args.p_filters; data.reads.push("rpc-page");
   const all = Array.from({length: data.count}, (_, i) => `task-${i}`);
   const filtered = args.p_filters.search ? all.filter(id => `Lavoro ${id.slice(5)}`.toLowerCase().includes(args.p_filters.search.toLowerCase())) : all;

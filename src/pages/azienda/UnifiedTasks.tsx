@@ -1,3 +1,5 @@
+import { TaskBranch } from "@/components/attivita/TaskBranch";
+import { useTaskSignals } from "@/hooks/useTaskSignals";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { platformTaskPage, type PlatformIndex } from "@/lib/attivita/platformTaskPage";
 import { Fragment, type ReactNode, useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from "react";
@@ -271,7 +273,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const todayKey = format(new Date(), "yyyy-MM-dd");
   const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const crmIndex = companyId===PLATFORM_ADMIN_COMPANY_ID && role==="super_admin" && seesTeamTasks ? platformIndex : undefined;
-  const { data: page, isPending: pagePending, isFetching: pageFetching, isError, refetch } = useQuery({
+  const { data: page, isPending: pagePending, isFetching: pageFetching, isFetchedAfterMount, isError, refetch } = useQuery({
     queryKey: [...queryKeys.tasks.all, "unified-page", pageScope, pageIndex, todayKey, browserTimezone, crmIndex?.version, crmIndex?.statuses],
     queryFn: () => { const filters = {
       status: filterStatus, priority: filterPriority, category: filterCategory,
@@ -288,7 +290,7 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
-  const isLoading = pagePending || pageFetching;
+  const isLoading = pagePending || (pageFetching && !isFetchedAfterMount);
   const pageAuthorized = !permissionsLoading && !isLoading && !isError;
   const tasks = pageAuthorized ? page?.tasks ?? [] : [];
   const totalTasks = pageAuthorized ? page?.total ?? 0 : 0;
@@ -363,6 +365,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
   const filteredTasks = tasks;
   const sortedTasks = tasks;
   const pageTasks = tasks;
+  const branchScope = JSON.stringify([user?.id, role, seesTeamTasks, solaLettura]);
+  const branches = useTaskSignals(companyId, user?.id, branchScope, pageTasks.map(t => t.id),
+    embedded && !crmIndex && !isMobile && vista === "list" && activeTab === "all" && pageAuthorized);
   const selectionScope = JSON.stringify([pageScope, searchText, vista, activeTab, permissionsLoading]);
   const [lastScope, setLastScope] = useState(selectionScope);
   if (selectionScope !== lastScope) {
@@ -1044,8 +1049,9 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                         <TableBody>
                           <SortableContext items={pageTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                             {pageTasks.map((task) => (
-                              <SortableTaskRow compact={!!crmIndex}
-                                key={task.id}
+                              <TaskBranch key={task.id} row={branches.get(task.id)} company={companyId!}
+                                scope={branchScope} columns={chiaviAttivita.length + 3}>
+                              {branch => <SortableTaskRow compact={!!crmIndex} branch={branch}
                                 task={task}
                                 readOnly={!canEditRow(task)}
                                 isSelected={selezioneVisibile.has(task.id)}
@@ -1056,7 +1062,8 @@ export default function UnifiedTasks({ platformIndex, embedded = false, initialT
                                 statusOptions={statusOptions}
                                 azioni={canEditRow(task) ? costruisciAzioni(task) : undefined}
                                 colonne={chiaviAttivita}
-                              />
+                              />}
+                              </TaskBranch>
                             ))}
                           </SortableContext>
                         </TableBody>

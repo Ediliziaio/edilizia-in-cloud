@@ -52,6 +52,7 @@ export interface AzioniRiga {
 }
 
 interface SortableTaskRowProps {
+  branch?: React.ReactNode;
   compact?: boolean;
   task: any;
   isSelected: boolean;
@@ -98,7 +99,7 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  branch, readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
   const prefix = useMarketingRoutePrefix();
@@ -224,6 +225,7 @@ export function SortableTaskRow({
       <TableCell className="font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
+            {branch}
             <span title={compact ? task.title : undefined} dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{compact ? compactTitle(task.title) : task.title}</span>
             {task.is_recurring && (
               <span className="text-[10px] text-muted-foreground" title={t("Attività ricorrente")}>↻</span>
