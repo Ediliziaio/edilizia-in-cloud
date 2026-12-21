@@ -19,3 +19,12 @@ La ricerca esamina riferimento e descrizione e confronta i codici con quelli del
 Il collaudo usa un acconto da 100 euro e un saldo da 900 euro diviso tra due documenti. Gli altri quattro bonifici rimangono aperti per storno, riferimento mancante, numero troppo lungo o collisione tra F800 e F-800. Gli stati HTTP 400 previsti su queste anteprime sono rifiuti applicativi.
 
 I testi con numeri estranei possono richiedere verifica manuale anche quando contengono una fattura valida. Le causali ambigue non autorizzano la scelta automatica in base al solo importo. Rimangono necessari il nome del fornitore corrispondente e un addebito in euro. La vista comprende gli ultimi 100 bonifici aperti.
+
+## Ripetere la chiusura di TEST-150
+
+Solo sulla replica temporanea isolata di Demo Azienda 2 con i due operatori di prova. Dopo il ripristino completo e il caricamento del pilota, eseguire verifica-permessi.sql. Caricare fascicolo-demo.sql e provider-demo.sql prima della chiusura. Senza la RPC estere_provider_demo il ritorno simulato restituisce PGRST202.
+
+1. Eseguire guida-ubl.mjs su un lotto vuoto e controllare che le due sessioni aprano la stessa bozza.
+2. Inserire una sola volta bonifici-demo.sql e cambi-demo.sql.
+3. Eseguire chiusura-demo.mjs e poi verifica-chiusura-demo.sql. Il secondo esegue le prove negative in transazione con rollback.
+4. Verificare una ricevuta da 1.000 EUR, due allegati, una bozza senza debito aggiuntivo, un solo ritorno simulato e due abbinamenti da 400 e 600 EUR. I due esempi di cambio generano scritture separate.
