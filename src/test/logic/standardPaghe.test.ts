@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { bilancioCee } from "@/lib/contabilita/bilancioCee";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -105,3 +106,81 @@ it("rispetta ruoli personalizzati, disattivazioni, omonimie e arrotondamenti sul
     ),
   ).toHaveLength(1);
 });
+
+it("catalogo di 101 costi, integrazione atomica e piani aziendali isolati", async () => {
+  const db = new PGlite();
+  const a = "'10000000-0000-4000-8000-000000000001'";
+  const b = "'10000000-0000-4000-8000-000000000002'";
+  const leggi = async (sql: string) => (await db.query("select " + sql)).rows;
+  try {
+    await db.exec(`create schema auth;
+      create role authenticated; create role anon; create role service_role;
+      create function auth.uid() returns uuid language sql as $$select ${a}::uuid$$;
+      create function auth.role() returns text language sql as $$select 'authenticated'$$;
+      create function utente_bloccato() returns boolean language sql as $$select false$$;
+      create function e_amministratore_di(uuid) returns boolean language sql as $$select $1=auth.uid()$$;
+      create function contabilita_puo_scrivere(uuid) returns boolean language sql as $$select true$$;
+      create table contabilita_conti(id uuid default gen_random_uuid(), company_id uuid, codice text, codice_standard text, descrizione text, natura text, sezione_cee text, voce_cee text, movimentabile boolean default true, attivo boolean default true, mastro_id uuid, unique(company_id,codice));`);
+    const base = readFileSync(
+      "supabase/migrations/20290210100000_contabilita_partita_doppia.sql",
+      "utf8",
+    );
+    await db.exec(
+      base.slice(
+        base.indexOf(
+          "CREATE OR REPLACE FUNCTION public.contabilita_crea_conto(",
+        ),
+        base.indexOf(
+          "CREATE OR REPLACE FUNCTION public.contabilita_inserisci_scrittura(",
+        ),
+      ),
+    );
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/20291225190000_piano_standard_edilizia_paghe.sql",
+        "utf8",
+      ),
+    );
+    await leggi(`contabilita_piano_standard(${a})`);
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/20291226120000_catalogo_costi.sql",
+        "utf8",
+      ),
+    );
+    const count = (id: string) =>
+      leggi(
+        `count(*)::int n from contabilita_conti where company_id=${id} and natura='costo' and movimentabile and mastro_id is not null`,
+      );
+    expect(await count(a)).toEqual([{ n: 26 }]);
+    await leggi(`contabilita_piano_standard(${b})`);
+    expect(await count(b)).toEqual([{ n: 101 }]);
+    const costi = await db.query<ContoContabile>(
+      `select * from contabilita_conti where company_id=${b} and movimentabile and natura='costo'`,
+    );
+    const bilancio = bilancioCee(costi.rows.map(conto => ({ conto, dare: 1, avere: 0, saldo: 1 })));
+    expect(bilancio.vociNonIndicate).toEqual([]);
+    expect(bilancio.contoEconomico.find(r => r.codice === "B")?.valore).toBe(99);
+    expect(bilancio.utile).toBe(-101);
+    await expect(
+      leggi(`contabilita_integra_costi(${b},array['30.70'])`),
+    ).rejects.toThrow(/negato/);
+    await expect(
+      leggi(`contabilita_integra_costi(${a},array['30.70','06.01'])`),
+    ).rejects.toThrow(/fuori modello/);
+    expect(await count(a)).toEqual([{ n: 26 }]);
+    const integra = () =>
+      leggi(
+        `contabilita_integra_costi(${a},array(select codice from contabilita_catalogo_standard() where natura='costo' and mastro is not null))`,
+      );
+    await integra();
+    await integra();
+    expect(await count(a)).toEqual([{ n: 101 }]);
+    await db.exec(
+      `update contabilita_conti set descrizione='Personalizzato' where company_id=${a} and codice='30.70'`,
+    );
+    await expect(integra()).rejects.toThrow(/occupato/);
+  } finally {
+    await db.close();
+  }
+}, 30000);
