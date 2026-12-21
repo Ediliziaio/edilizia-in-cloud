@@ -25,6 +25,13 @@ describe("Statistiche personale: il capo non acquisisce le ore degli operai", ()
     const { result } = renderHook(() => useCostiPersonale("c", new Date(2026, 9, 1)));
     expect(result.current.dipendenti[0].oreLavorate).toBe(0); expect(result.current.altriOperatori[0].oreLavorate).toBe(3);
   });
+  it("le ore inserite dall’ufficio vanno al dipendente indicato",()=>{
+   state.employees=[{...employee,user_id:null}];
+   state.reports=[{...report,user_id:"ufficio",ufficio_employee_id:"e",ore_lavorate:7,presenze:[]}];
+   const {result}=renderHook(()=>useCostiPersonale("c",new Date(2026,9,1)));
+   expect(result.current.dipendenti[0].oreLavorate).toBe(7);
+   expect(result.current.altriOperatori).toHaveLength(0);
+  });
   it("il personale singolo mantiene ore ordinarie e extra senza sommare il capo", () => {
     state.reports = [{ ...report, user_id: "u", ore_lavorate: 6, ore_straordinario: 2, presenze: [] }];
     const { result } = renderHook(() => useCostiPersonale("c", new Date(2026, 9, 1)));

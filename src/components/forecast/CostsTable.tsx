@@ -166,6 +166,7 @@ export function CostsTable({
     dueDate: (c: UnifiedCost) => parseCostDate(c.due_date),
     status: (c: UnifiedCost) => {
       if (costoAnnullato(c as unknown as CostoForseAnnullato)) return "Annullato";
+      if (c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return "Stima";
       if (c.is_paid) return "Pagato";
       const d = parseCostDate(c.due_date);
       if (!d) return "Da pianificare";
@@ -218,6 +219,7 @@ export function CostsTable({
       totalNet += c.amount;
       totalVat += vatAmount;
       totalGross += grossAmount;
+      if (c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return;
       if (c.is_paid) { paidNet += c.amount; paidGross += grossAmount; }
       else { unpaidNet += c.amount; unpaidGross += grossAmount; }
     });
@@ -253,6 +255,7 @@ export function CostsTable({
       return <Badge variant="outline" className="border-slate-400 text-slate-600">{t("Annullato")}</Badge>;
     }
 
+    if (cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return <Badge variant="outline">{t("Stima personale")}</Badge>;
     if (cost.is_paid) {
       const paidLabel = cost.paid_date ? t("Pagato il {data}", { data: format(parseISO(cost.paid_date), "dd/MM/yyyy", { locale: dateFnsCampo() }) }) : t("Pagato");
       return (
@@ -475,7 +478,7 @@ export function CostsTable({
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-[13px] font-semibold leading-tight tabular-nums">{formatCurrency(grossM)}</p>
-                  {cost.is_paid ? (
+                  {cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY) ? <p className="text-xs">{t("Stima")}</p> : cost.is_paid ? (
                     <p className="mt-0.5 text-[11px] leading-tight text-emerald-700">{t("Pagato")}</p>
                   ) : payable ? (
                     <button

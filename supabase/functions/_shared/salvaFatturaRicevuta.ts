@@ -96,6 +96,38 @@ async function cercaDoppione(supabase: Client, f: FatturaDaSalvare, idSdi: strin
 
 export async function salvaFatturaRicevuta(supabase: Client, f: FatturaDaSalvare): Promise<EsitoSalvataggio> {
   const l = f.letta;
+  // Replica isolata: intercetta prima della ricerca doppioni e delle scritture su storage.
+  const runtime = (globalThis as {Deno?:{env:{get:(key:string)=>string|undefined}}}).Deno;
+  if (/^TD1[7-9]$/.test(l.tipo_documento ?? "") && runtime?.env.get("ESTERE_PILOTA_LOCALE") === f.companyId &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(runtime.env.get("SUPABASE_URL") ?? "")) {
+    // L'identificativo assegnato dallo SdI è distinto dal progressivo del file.
+    const sdi = f.identificativoSdi?.trim();
+    const tipi: Record<string, string> = {
+      TD17: "integrazione_servizi_estero",
+      TD18: "integrazione_beni_ue",
+      TD19: "integrazione_beni_extra_ue",
+    };
+    if (sdi && l.numero_fattura && l.data_fattura && l.cedente_piva?.trim() &&
+        Number(l.fatture_nel_file ?? 1) === 1) {
+      const { data: doc, error } = await supabase.from("documenti_fiscali")
+        .select("fattura_ricevuta_id,imponibile_totale,iva_totale,totale_documento")
+        .eq("company_id", f.companyId).eq("sdi_identificativo", sdi)
+        .eq("tipo", tipi[l.tipo_documento]).eq("numero", l.numero_fattura)
+        .eq("data_emissione", l.data_fattura).is("deleted_at", null).maybeSingle();
+      const coincide = (a: number, b: number) => a != null && Number.isFinite(b) &&
+        Math.round(Number(a) * 100) === Math.round(b * 100);
+      if (!error && doc?.fattura_ricevuta_id &&
+          coincide(doc.imponibile_totale, l.imponibile_totale) &&
+          coincide(doc.iva_totale, l.iva_totale) && coincide(doc.totale_documento, l.totale_documento)) {
+        const { data: origine, error: errore } = await supabase.from("fatture_ricevute")
+          .select("id,cedente_piva").eq("company_id", f.companyId)
+          .eq("id", doc.fattura_ricevuta_id).maybeSingle();
+        if (!errore && origine?.cedente_piva?.trim().toUpperCase() === l.cedente_piva.trim().toUpperCase())
+          return { id: origine.id, doppione: true };
+      }
+    }
+    return {id:null,doppione:false,errore:"Integrazione di ritorno da verificare nei documenti emessi. Nessun costo registrato."};
+  }
   const idSdi = (f.identificativoSdi || l.sdi_id_trasmissione || "").trim() || null;
 
   const firmata = (!!f.originale && f.originale[0] === 0x30) || /\.p7m$/i.test(f.nomeFileSdi ?? "");

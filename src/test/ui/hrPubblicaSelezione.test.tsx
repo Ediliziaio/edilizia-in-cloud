@@ -17,6 +17,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       per_dipendente: index !== 22, pubblicato_at: index === 21 ? "2026-04-04" : null,
       caricamento_id: "stesso", hr_profilo_id: "p" + index, nome_letto: "Nome" + String(index).padStart(2, "0"),
     })) : [];
+    if (data.length) data.push({...data[0], id: "pres0", tipo: "presenze", per_dipendente: false});
     return {
       select() { return this; }, eq() { return this; }, is() { return this; }, order() { return this; },
       range() { return this; }, abortSignal() { return Promise.resolve({ data, error: null }); },
@@ -30,6 +31,10 @@ it("pubblica solo le bozze della pagina confermata rispettando mese, ricerca e a
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   try {
     render(<QueryClientProvider client={client}><TabCedolini annoIniziale="2026" meseIniziale="4" /></QueryClientProvider>);
+    const busta = await screen.findByLabelText("Scarica · Busta paga · Nome00");
+    const presenze = screen.getByLabelText("Scarica · Foglio presenze · Nome00");
+    expect(busta.closest("tr")).toBe(presenze.closest("tr"));
+    expect(busta.closest("td")).not.toBe(presenze.closest("td"));
     fireEvent.click(await screen.findByText("Successivi"));
     fireEvent.click(screen.getByText("Pubblica ora"));
     expect(rpc).not.toHaveBeenCalled();

@@ -1,14 +1,18 @@
+import {
+  modelloPaghe,
+  contoPaghe,
+  propostePaghe,
+} from "@/lib/contabilita/standardPaghe";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { StoricoPaghe } from "./StoricoPaghe";
 import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import {
-  FileUp,
-  FileCheck2,
-  ClipboardList,
-  Landmark,
-  BookOpen,
-  ListChecks,
-} from "lucide-react";
+import { FileUp, ListChecks } from "lucide-react";
 import { useBusteMese } from "@/lib/paghe/useBusteMese";
 import { ScartoPaghe } from "./BusteSospese";
 import { ControlloStipendi } from "./ControlloStipendi";
@@ -20,7 +24,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
 import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
 const Nuovo = lazy(() =>
-  import("@/components/contabilita/ContabilitaGenerale").then((m) => ({
+  import("@/components/contabilita/NuovoContoVeloce").then((m) => ({
     default: m.NuovoContoVeloce,
   })),
 );
@@ -78,6 +82,7 @@ type Stato = {
   }[];
   versione: { id: string | null };
   fonte: string;
+  scadenzeAutomatiche?: boolean;
   successiva: string | null;
   netti: number;
   esistente: number;
@@ -101,9 +106,10 @@ export function PrimaNotaMese({
   mese: number;
 }) {
   const client = useQueryClient();
-  const [vista, V] = useState("Riepilogo");
+  const [vista, V] = useState("Confronto PDF");
 
-  const [panel, showPanel] = useState("Esito");
+  const [simulaConti, setSimulaConti] = useState(false);
+  const [panel, showPanel] = useState("Conti");
   const [filename, setFilename] = useState("");
   const [soloMancanti, filtra] = useState(false);
   const [fonte, F] = useState("");
@@ -120,7 +126,8 @@ export function PrimaNotaMese({
   const [riferimento, setRif] = useState("");
   const [ok, O] = useState(false);
   const [replace, X] = useState(false);
-  const [newRow, N] = useState<Riga>();
+  const [batch, setBatch] = useState<string[]>();
+  const [newRow, N] = useState<Riga & { ricerca?: string }>();
   const [revision, U] = useState(0);
   async function rpc<T>(action: string, input: object = {}): Promise<T> {
     const { data, error } = await supabase.rpc(
@@ -157,10 +164,12 @@ export function PrimaNotaMese({
     !!s && vista === "Riepilogo",
   );
   const attivo = s?.fonte === "consulente" && !s.solaLettura;
+  const mostraConto = !!s && s.fonte !== "archivio";
+  const file = doc === undefined ? s?.bozza : doc;
   const conti = useQuery({
     ...opts,
     queryKey: ["paghe-conti", company],
-    enabled: !!s,
+    enabled: !!s && (!!file || vista === "Scrittura"),
     queryFn: async () => {
       const rows: ContoContabile[] = [];
       for (let i = 0; ; i += 500) {
@@ -176,7 +185,6 @@ export function PrimaNotaMese({
       }
     },
   });
-  const file = doc === undefined ? s?.bozza : doc;
   const valid = s?.f24.filter((x) => x.ok) ?? [];
   const id = f24 ?? s?.bozza?.f24 ?? (valid.length === 1 ? valid[0].id : "");
   const input = {
@@ -261,23 +269,77 @@ export function PrimaNotaMese({
     );
   const mappa = Object.fromEntries(
     rows.map((r) => {
-      const list = eligible(r);
-      const saved = map[r.key] ?? s.mappa[r.key];
-      return [
-        r.key,
-        (saved != null
-          ? list.find((c) => c.id === saved)
-          : list.find((c) => c.codice === r.codice)
-        )?.id ?? "",
-      ];
+      return [r.key, contoPaghe(r, accounts, map[r.key] ?? s.mappa[r.key])];
     }),
   );
+  const proposte = propostePaghe(rows, accounts, mappa);
+  // Le destinazioni virtuali restano fuori dalla mappa usata per salvare e registrare.
+  const virtuali =
+    simulaConti && panel === "Mastrini" && mostraConto
+      ? proposte.map(({ modello, chiavi }) => ({
+          id: "simulazione:" + modello.codice,
+          codice: modello.codice,
+          descrizione: modello.nome + " (simulato)",
+          chiavi,
+        }))
+      : [];
+  const contoSimulato = (key: string) =>
+    mappa[key] || virtuali.find((v) => v.chiavi.includes(key))?.id || "";
+  const contiSimulati = [...accounts, ...virtuali];
+  const selezionate = proposte.filter((g) => batch?.includes(g.modello.codice));
+  function creaGruppo() {
+    if (
+      !batch ||
+      !batch.length ||
+      !mostraConto ||
+      s?.solaLettura ||
+      busy ||
+      selezionate.length !== batch.length
+    )
+      return;
+    void run(async () => {
+      const { data, error } = await supabase.rpc(
+        "paghe_crea_conti_standard" as never,
+        { p_company: company, p_codici: batch } as never,
+      );
+      if (error) throw new Error(error.message);
+      const ids = data as unknown as Record<string, string>;
+      const nuovi: Record<string, string> = {};
+      for (const { modello, chiavi } of selezionate) {
+        if (!ids?.[modello.codice])
+          throw new Error("Aggiorna il piano e controlla i conti creati.");
+        for (const k of chiavi) nuovi[k] = ids[modello.codice];
+      }
+      setBatch(undefined);
+      S((prev) => ({ ...prev, ...nuovi }));
+      const [aggiornati] = await Promise.all([
+        conti.refetch(),
+        client.invalidateQueries({
+          queryKey: ["contabilita-generale", company, "conti"],
+        }),
+      ]);
+      if (aggiornati.isError)
+        throw new Error("Conti creati. Aggiorna il piano prima di proseguire.");
+      M(
+        "Conti assegnati. Verifica i mastrini e salva la bozza per ricordare le associazioni. Nessuna scrittura registrata.",
+      );
+    });
+  }
   const reason = motivo ?? s.bozza?.motivo ?? "";
   const dare = rows.reduce((v, r) => v + Math.max(0, r.cent), 0);
   const avere = rows.reduce((v, r) => v - Math.min(0, r.cent), 0);
   const missing = rows.filter((r) => !mappa[r.key]).length;
   const changed = !s.solaLettura && !!fonte && fonte !== s.fonte;
   const diagnosi = s.diagnosi;
+  const nuoveScadenze = s.scadenzeAutomatiche ?? s.fonte === "cedolini";
+  const origineScrittura = s.registrata
+    ? "PDF del consulente"
+    : "Scrittura precedente";
+  const apriProspetto = () => {
+    F("");
+    V("Confronto PDF");
+    showPanel("Conti");
+  };
   const squilibrio = (s.invertite ?? []).reduce(
     (n, r) => n + Math.round(r.dare * 100) - Math.round(r.avere * 100),
     0,
@@ -303,7 +365,8 @@ export function PrimaNotaMese({
       "Scadenze e banca",
     ],
     [
-      !s.versione.id || !s.invertite?.length || squilibrio !== 0
+      (s.versione.id && (!s.invertite?.length || squilibrio !== 0)) ||
+      (!s.versione.id && s.fonte === "cedolini")
         ? "Verifica la scrittura e la quadratura Dare/Avere"
         : "",
       "Scrittura",
@@ -321,8 +384,10 @@ export function PrimaNotaMese({
           : !s.registrata
             ? "Verifica la proposta prima di registrare"
             : ""
-        : file || (s.fonte === "consulente" && !s.registrata)
-          ? "Completa il confronto con il consulente"
+        : file || (s.fonte !== "archivio" && !s.registrata)
+          ? file
+            ? "Completa il confronto con il consulente"
+            : "Importa la prima nota del consulente"
           : "",
       "Confronto PDF",
     ],
@@ -333,9 +398,6 @@ export function PrimaNotaMese({
       "Scadenze e banca",
     ],
   ].filter(([titolo]) => titolo);
-  const riusati = rows.filter(
-    (r) => mappa[r.key] && mappa[r.key] === s.mappa[r.key],
-  ).length;
   function download(blob: Blob, name: string) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -402,6 +464,10 @@ export function PrimaNotaMese({
             ? "Bozza salvata"
             : "Prima nota registrata",
       );
+      showPanel("Conti");
+      filtra(false);
+      O(false);
+      X(false);
       decidi({});
       setControlli({});
       setRif("");
@@ -418,83 +484,51 @@ export function PrimaNotaMese({
   return (
     <fieldset
       disabled={busy}
-      className="min-w-0 space-y-3 rounded-xl border p-3 text-sm"
+      className="min-w-0 space-y-3 rounded-xl bg-white border p-4 text-sm"
     >
-      <header className="flex flex-wrap justify-between items-center gap-2">
-        <h2 className="text-lg font-semibold">
-          Prima nota paghe ·{" "}
-          {new Date(anno, mese - 1, 1).toLocaleDateString("it-IT", {
-            month: "long",
-            year: "numeric",
-          })}
-        </h2>
-        <span className="text-xs rounded-full bg-slate-100 px-3 py-1 text-slate-700">
-          {s.fonte === "cedolini"
-            ? "Automatica dai cedolini"
-            : s.fonte === "archivio"
-              ? "Solo archivio"
-              : "Consulente"}
-          {s.solaLettura ? " · Sola lettura" : ""}
+      <header className="flex items-center gap-3 overflow-x-auto whitespace-nowrap">
+        <h2 className="font-semibold text-base">Prima nota paghe</h2>
+        <span className="text-xs text-muted-foreground">
+          {String(mese).padStart(2, "0")}/{anno}
         </span>
-      </header>
-      {vista !== "Confronto PDF" && (
-        <div className="grid gap-2 sm:grid-cols-3">
-          {[
-            ["Netto cedolini", euro(s.netti)],
-            [
-              s.versione.id ? "Scrittura n. " + s.numero : "Prima nota",
-              s.versione.id ? formatCurrency(s.esistente) : "Da registrare",
-            ],
-            [
-              "Pagato in scadenzario",
-              s.diagnosi ? formatCurrency(s.diagnosi.pagato) : "Da verificare",
-            ],
-          ].map(([label, val]) => (
-            <div
-              key={label}
-              className="rounded-lg bg-slate-50 p-3 text-slate-900"
-            >
-              <div className="text-xs text-slate-600">{label}</div>
-              <b className="text-lg tabular-nums">{val}</b>
-            </div>
-          ))}
-        </div>
-      )}{" "}
-      <nav aria-label="Dettagli paghe" className="flex flex-wrap border-b">
-        {[
-          "Riepilogo",
-          "Scrittura",
-          "Scadenze e banca",
-          "Confronto PDF",
-          "Commesse",
-          "Storico",
-          "Impostazioni",
-        ].map((t) => (
-          <button
-            type="button"
-            key={t}
-            aria-pressed={vista === t}
-            onClick={() => {
-              if (vista !== t) {
+        {s.solaLettura && (
+          <span className="rounded border px-2 py-1 text-xs text-muted-foreground">
+            Sola lettura
+          </span>
+        )}
+        <div className="ml-auto flex items-center gap-3">
+          {vista !== "Confronto PDF" && (
+            <button
+              type="button"
+              className="text-primary"
+              onClick={() => {
                 F("");
-                V(t);
-              }
+                V("Confronto PDF");
+              }}
+            >
+              Torna al PDF
+            </button>
+          )}
+          <select
+            aria-label="Altre funzioni"
+            className="rounded-md border bg-white px-2 py-1.5 text-sm"
+            value={vista}
+            onChange={(e) => {
+              F("");
+              V(e.target.value);
             }}
-            className={
-              "whitespace-nowrap border-b-2 px-3 py-2 font-medium " +
-              (vista === t
-                ? "border-blue-600 text-blue-700 bg-blue-50"
-                : "border-transparent text-muted-foreground hover:bg-muted")
-            }
           >
-            {t}
-            {t === "Confronto PDF" && p?.blocchi?.length
-              ? " (" + p.blocchi.length + ")"
-              : ""}
-          </button>
-        ))}
-      </nav>
-      <div role="status" className="font-medium">
+            <option value="Confronto PDF">Altre funzioni</option>
+            <option value="Scrittura">Scrittura registrata</option>
+            <option value="Riepilogo">Chiusura guidata</option>
+            <option>Scadenze e banca</option>
+            <option>Commesse</option>
+            <option>Storico</option>
+            <option>Impostazioni</option>
+          </select>
+        </div>
+      </header>
+      <div role="status" className="font-medium empty:hidden">
         {busy
           ? "Operazione in corso…"
           : msg || pre.error?.message || conti.error?.message}
@@ -504,117 +538,37 @@ export function PrimaNotaMese({
       )}
       {vista === "Riepilogo" && (
         <section aria-label="Controlli del mese">
-          <div className="mb-3 rounded-lg bg-blue-50 text-blue-950 p-3">
-            <h3 className="font-semibold">
-              Chiusura guidata ·{" "}
+          <div className="mt-4 flex items-center gap-2">
+            <ListChecks size={16} aria-hidden="true" />
+            <h3 className="font-semibold">Chiusura guidata</h3>
+            <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">
               {passaggi.length
-                ? passaggi.length === 1
-                  ? "1 passaggio da verificare"
-                  : passaggi.length + " passaggi da verificare"
+                ? "Da verificare · " + passaggi.length
                 : "Controlli preliminari completati"}
-            </h3>
+            </span>
+          </div>
+          <div className="mt-1 divide-y overflow-x-auto">
             {passaggi.map(([titolo, tab], i) => (
               <button
                 type="button"
                 key={titolo}
-                onClick={() => {
-                  V(tab);
-                  if (tab === "Confronto PDF") showPanel("Esito");
-                }}
-                className="block text-left py-1 underline"
+                onClick={() =>
+                  tab === "Confronto PDF" ? apriProspetto() : V(tab)
+                }
+                className="flex w-full min-w-max items-center gap-3 whitespace-nowrap px-2 py-2 text-left hover:bg-muted"
               >
-                {i + 1}. {titolo}
-              </button>
-            ))}
-            <p className="text-xs">
-              Prima di chiudere verifica anche presenze, F24 e riscontri
-              bancari. Questa guida non blocca il periodo e non registra
-              movimenti.
-            </p>
-          </div>
-          <p className="text-muted-foreground text-xs mb-2">
-            La scrittura registrata e il confronto con il consulente sono
-            separati. Aprire una verifica non cambia la contabilità.
-          </p>
-          <div className="divide-y rounded-lg border">
-            {[
-              {
-                title: "Prima nota registrata",
-                text: s.versione.id
-                  ? "N. " +
-                    s.numero +
-                    " · " +
-                    (s.invertite?.length ?? 0) +
-                    " righe"
-                  : "Nessuna scrittura attiva",
-                link: "Scrittura",
-                action: "Vedi Dare e Avere",
-              },
-              {
-                title: "Prospetto del consulente",
-                text: p
-                  ? rows.length +
-                    " voci · " +
-                    missing +
-                    " da assegnare · " +
-                    p.blocchi.length +
-                    " verifiche aperte · " +
-                    riusati +
-                    " conti riutilizzati"
-                  : file
-                    ? "Confronto in elaborazione o non disponibile"
-                    : "Confronta i netti e verifica le destinazioni contabili",
-                link: "Confronto PDF",
-                action: p ? "Rivedi esito" : "Confronta PDF",
-                warn: !!p && (missing > 0 || p.blocchi.length > 0),
-              },
-              {
-                title: "Stipendi e pagamenti",
-                text: s.diagnosi
-                  ? s.diagnosi.totale +
-                    " cedolini · " +
-                    (s.diagnosi.aperte - s.diagnosi.mancanti) +
-                    " scadenze aperte · " +
-                    s.diagnosi.mancanti +
-                    " mancanti · " +
-                    s.diagnosi.difformi +
-                    " da verificare (incluse mancanti)"
-                  : "Dati da verificare",
-                link: "Scadenze e banca",
-                action: "Controlla stipendi",
-                warn: !!s.diagnosi?.difformi,
-              },
-              {
-                title: "Manodopera",
-                text: "Confronta ore lavorate, presenze approvate e costi per cantiere",
-                link: "Commesse",
-                action: "Verifica ore e costi",
-              },
-            ].map((x) => (
-              <button
-                type="button"
-                className="flex w-full flex-wrap gap-2 items-center justify-between p-3 text-left hover:bg-muted"
-                key={x.title}
-                onClick={() => {
-                  V(x.link);
-                  if (x.link === "Confronto PDF") showPanel("Esito");
-                }}
-              >
-                <span>
-                  <strong>{x.title}</strong>
-                  <span
-                    className={
-                      "block text-xs " +
-                      (x.warn ? "text-amber-800" : "text-muted-foreground")
-                    }
-                  >
-                    {x.text}
-                  </span>
+                <span className="text-xs tabular-nums text-slate-500">
+                  {String(i + 1).padStart(2, "0")}
                 </span>
-                <span className="text-primary font-medium">{x.action}</span>
+                {titolo}
+                <span className="ml-auto text-xs text-primary">Apri</span>
               </button>
             ))}
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Controlla anche presenze, F24 e banca. La guida non blocca il mese e
+            non registra movimenti.
+          </p>
         </section>
       )}
       {vista === "Impostazioni" && (
@@ -627,7 +581,9 @@ export function PrimaNotaMese({
                 gli originali sono riservati all’amministratore aziendale.
               </p>
             )}
+            <label htmlFor="fonte-paghe">Fonte della prima nota</label>
             <UniformSelect
+              id="fonte-paghe"
               disabled={s.solaLettura}
               className={field}
               aria-label="Fonte contabile"
@@ -637,8 +593,8 @@ export function PrimaNotaMese({
                 F(e.target.value);
               }}
             >
-              <option value="cedolini">Automatica dai cedolini</option>
-              <option value="consulente">Prima nota del consulente</option>
+              <option value="consulente">PDF del consulente</option>
+              <option value="cedolini">Genera dai cedolini</option>
               <option value="archivio">Solo archivio</option>
             </UniformSelect>
             {changed && (
@@ -656,8 +612,11 @@ export function PrimaNotaMese({
             {s.successiva
               ? "fino alla modifica del " + s.successiva
               : "in avanti"}
-            . Le registrazioni esistenti restano invariate. Solo la modalità
-            automatica genera scritture e nuove scadenze dai cedolini.
+            . Le scritture e le scadenze esistenti restano invariate.{" "}
+            {(changed ? fonte === "cedolini" : nuoveScadenze)
+              ? "I cedolini emessi generano le scadenze degli stipendi."
+              : "Non verranno generate nuove scadenze dai cedolini."}{" "}
+            Il PDF genera la scrittura solo dopo la conferma.
           </p>
           {!!s.storico?.length && (
             <details>
@@ -722,7 +681,9 @@ export function PrimaNotaMese({
             </a>
           </div>
           <p className="text-muted-foreground">
-            In automatico il cedolino emesso genera una scadenza per il netto.
+            {nuoveScadenze
+              ? "Il cedolino emesso genera una scadenza per il netto."
+              : "Le nuove scadenze dei netti non sono automatiche."}
             Cambiare fonte mantiene le scadenze esistenti. Il confronto PDF non
             crea pagamenti né aggiorna le scadenze. L’F24 segue una scadenza
             separata.
@@ -800,9 +761,7 @@ export function PrimaNotaMese({
               : "Nessuna scrittura registrata per il mese."}
           </p>
         ))}
-      {(vista === "Scadenze e banca" ||
-        vista === "Scrittura" ||
-        vista === "Riepilogo") && (
+      {(vista === "Scadenze e banca" || vista === "Scrittura") && (
         <ScartoPaghe
           company={company}
           anno={anno}
@@ -814,10 +773,30 @@ export function PrimaNotaMese({
       )}
       {vista === "Confronto PDF" && !changed && (
         <>
-          <div className="flex flex-wrap gap-2 items-center">
-            <label className="inline-flex cursor-pointer items-center rounded-md bg-blue-600 px-3 h-9 text-white gap-2 focus-within:ring-2 focus-within:ring-offset-2">
+          <div
+            className={
+              file
+                ? "flex flex-wrap gap-3 items-center"
+                : "flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5"
+            }
+          >
+            {!file && (
+              <div className="min-w-0 flex-1 basis-64">
+                <h3 className="font-semibold text-slate-900">
+                  Prima nota del consulente
+                </h3>
+                <p className="mt-1 text-slate-600">
+                  Carica il PDF per vedere le voci e i conti in Dare e Avere.
+                  Solo la conferma registra la prima nota.
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  PDF STPRIM generale del mese · fino a 10 MB
+                </p>
+              </div>
+            )}
+            <label className="inline-flex cursor-pointer items-center rounded-md bg-blue-600 px-4 h-10 text-white gap-2 focus-within:ring-2 focus-within:ring-offset-2 hover:bg-blue-700">
               <FileUp size={16} />
-              {file ? "Cambia PDF" : "Importa PDF"}
+              {file ? "Cambia PDF" : "Carica PDF del consulente"}
               <input
                 type="file"
                 className="sr-only"
@@ -828,7 +807,7 @@ export function PrimaNotaMese({
                   e.target.value = "";
                   if (f) {
                     setFilename(f.name);
-                    showPanel("Esito");
+                    showPanel("Conti");
                     filtra(false);
                     D(null);
                     S({});
@@ -839,42 +818,74 @@ export function PrimaNotaMese({
               />
             </label>
 
-            <span
-              className="min-w-0 flex-1 truncate text-sm"
-              title={file ? filename : undefined}
-            >
-              {file
-                ? filename || "Prospetto salvato"
-                : "STPRIM generale · max 10 MB"}
-            </span>
-            <div className="w-full sm:w-56">
-              <UniformSelect
-                aria-label="Versamento F24"
-                className="h-9 w-full"
-                disabled={busy || !valid.length}
-                value={id}
-                onChange={(e) => {
-                  reset();
-                  showPanel("Esito");
-                  A(e.target.value);
-                }}
-              >
-                <option value="">
-                  {valid.length ? "Senza F24" : "F24 non disponibile"}
-                </option>
-                {valid.map((v, i) => (
-                  <option key={v.id} value={v.id}>
-                    F24 {valid.length > 1 ? "n. " + (i + 1) : ""} ·{" "}
-                    {formatCurrency(v.saldo)}
-                  </option>
-                ))}
-              </UniformSelect>
-            </div>
+            {file && (
+              <>
+                <span
+                  className="min-w-0 flex-1 truncate text-sm"
+                  title={filename}
+                >
+                  {filename || "Bozza del mese"}
+                </span>
+                <div className="w-full sm:w-56">
+                  <UniformSelect
+                    aria-label="Versamento F24"
+                    className="h-9 w-full"
+                    disabled={busy || !valid.length}
+                    value={id}
+                    onChange={(e) => {
+                      reset();
+                      showPanel("Conti");
+                      A(e.target.value);
+                    }}
+                  >
+                    <option value="">
+                      {valid.length ? "Senza F24" : "F24 non disponibile"}
+                    </option>
+                    {valid.map((v, i) => (
+                      <option key={v.id} value={v.id}>
+                        F24 {valid.length > 1 ? "n. " + (i + 1) : ""} ·{" "}
+                        {formatCurrency(v.saldo)}
+                      </option>
+                    ))}
+                  </UniformSelect>
+                </div>
+              </>
+            )}
           </div>
-          {!file && (
+          {s.versione.id && (
+            <div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
+              <button
+                type="button"
+                className="font-medium text-primary"
+                onClick={() => V("Scrittura")}
+              >
+                {origineScrittura} · n. {s.numero} · {s.invertite?.length ?? 0}{" "}
+                righe
+              </button>
+              <span className="text-muted-foreground">
+                {file
+                  ? "Per sostituirla devi confermare lo storno."
+                  : "Resta attiva anche se carichi un altro PDF."}
+              </span>
+            </div>
+          )}
+          {!attivo && (
             <p className="text-sm text-muted-foreground">
-              Seleziona il PDF mensile completo del consulente per simulare il
-              confronto senza registrare movimenti.
+              {s.solaLettura ? (
+                "Assistenza in sola lettura. Puoi simulare il confronto."
+              ) : (
+                <>
+                  Per registrare il PDF seleziona la fonte del consulente in{" "}
+                  <button
+                    type="button"
+                    className="text-primary underline"
+                    onClick={() => V("Impostazioni")}
+                  >
+                    Impostazioni
+                  </button>
+                  .
+                </>
+              )}
             </p>
           )}
           {pre.isFetching && <p>Controllo del prospetto…</p>}
@@ -891,7 +902,7 @@ export function PrimaNotaMese({
                     className={
                       "px-2 py-2 sm:px-4 " +
                       (label === "Differenza da verificare" && p.scarto
-                        ? "bg-orange-50 text-orange-900"
+                        ? "text-red-700"
                         : "")
                     }
                   >
@@ -902,41 +913,48 @@ export function PrimaNotaMese({
                   </div>
                 ))}
               </div>
-              <div
-                className="flex flex-wrap items-center gap-1 rounded-lg bg-muted p-1"
-                role="group"
-                aria-label="Analisi del prospetto"
-              >
-                {[
-                  { title: "Esito", icon: ClipboardList, n: p.blocchi?.length },
-                  { title: "Conti", icon: BookOpen, n: missing },
-                  { title: "Mastrini", icon: Landmark },
-                  { title: "F24", icon: FileCheck2 },
-                  ...(attivo
-                    ? [{ title: "Conferma", icon: ListChecks, n: 0 }]
-                    : []),
-                ].map(({ title, icon: Icon, n }) => (
+              <div className="flex flex-wrap items-center gap-3">
+                {panel !== "Conti" && (
                   <button
                     type="button"
-                    key={title}
-                    aria-pressed={panel === title}
-                    onClick={() => showPanel(title)}
-                    className={
-                      "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium " +
-                      (panel === title
-                        ? "bg-background shadow-sm text-primary"
-                        : "text-muted-foreground hover:bg-background/70")
-                    }
+                    className="font-medium text-primary"
+                    onClick={() => showPanel("Conti")}
                   >
-                    <Icon size={15} />
-                    {title}
-                    {!!n && (
-                      <span className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900">
-                        {n}
-                      </span>
-                    )}
+                    Torna alle voci
                   </button>
-                ))}
+                )}
+                <select
+                  aria-label="Dettagli della verifica"
+                  className="rounded-md border px-2 py-1.5 bg-white"
+                  value={["Conti", "Conferma"].includes(panel) ? "" : panel}
+                  onChange={(e) => {
+                    setSimulaConti(false);
+                    showPanel(e.target.value || "Conti");
+                  }}
+                >
+                  <option value="">Dettagli</option>
+                  <option value="Esito">Controlli e differenze</option>
+                  <option>Mastrini</option>
+                  <option>F24</option>
+                </select>
+                {!!p.blocchi?.length && panel !== "Esito" && (
+                  <button
+                    type="button"
+                    className="text-red-700 underline"
+                    onClick={() => showPanel("Esito")}
+                  >
+                    Verifiche richieste ({p.blocchi.length})
+                  </button>
+                )}
+                {attivo && panel !== "Conferma" && (
+                  <button
+                    type="button"
+                    className={primary + " ml-auto"}
+                    onClick={() => showPanel("Conferma")}
+                  >
+                    Vai alla conferma
+                  </button>
+                )}
               </div>
               {panel === "Esito" && (
                 <>
@@ -1028,7 +1046,23 @@ export function PrimaNotaMese({
                     negativi in Avere. I pagamenti e gli altri movimenti restano
                     esclusi.
                   </p>
-                  {missing > 0 && (
+                  {mostraConto && proposte.length > 0 && (
+                    <label className="my-2 flex items-center gap-2 rounded-md bg-muted p-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={simulaConti}
+                        onChange={(e) => setSimulaConti(e.target.checked)}
+                      />
+                      Simula i conti mancanti ({proposte.length}) senza crearli
+                    </label>
+                  )}
+                  {virtuali.some((v) => v.codice === "30.15") && (
+                    <p className="mb-2 text-sm">
+                      Il conto 30.15 presuppone che il compenso sia
+                      dell’amministratore.
+                    </p>
+                  )}
+                  {rows.some((r) => !contoSimulato(r.key)) && (
                     <p className="mb-2 text-orange-800">
                       Simulazione parziale. Assegna i conti nella proposta per
                       completare il confronto.
@@ -1052,7 +1086,9 @@ export function PrimaNotaMese({
                           .map((r, i) => ({
                             r,
                             i,
-                            c: accounts.find((a) => a.id === mappa[r.key]),
+                            c: contiSimulati.find(
+                              (a) => a.id === contoSimulato(r.key),
+                            ),
                           }))
                           .sort((a, b) =>
                             (a.c?.codice ?? "").localeCompare(
@@ -1088,7 +1124,7 @@ export function PrimaNotaMese({
                     </table>
                   </div>
                   <h4 className="mt-4 font-semibold">
-                    Variazione netta per conto assegnato
+                    Variazione netta per conto
                   </h4>
                   {s.versione.id && !s.invertite?.length ? (
                     <p>Scrittura di partenza non disponibile.</p>
@@ -1107,10 +1143,12 @@ export function PrimaNotaMese({
                           {Array.from(
                             new Set([
                               ...(s.invertite ?? []).map((v) => v.conto_id),
-                              ...rows.map((r) => mappa[r.key]).filter(Boolean),
+                              ...rows
+                                .map((r) => contoSimulato(r.key))
+                                .filter(Boolean),
                             ]),
                           ).map((cid) => {
-                            const c = accounts.find((a) => a.id === cid);
+                            const c = contiSimulati.find((a) => a.id === cid);
                             const prima = (s.invertite ?? [])
                               .filter((v) => v.conto_id === cid)
                               .reduce(
@@ -1121,7 +1159,7 @@ export function PrimaNotaMese({
                                 0,
                               );
                             const dopo = rows
-                              .filter((r) => mappa[r.key] === cid)
+                              .filter((r) => contoSimulato(r.key) === cid)
                               .reduce((a, r) => a + r.cent, 0);
                             return (
                               <tr key={cid} className="border-t">
@@ -1218,72 +1256,163 @@ export function PrimaNotaMese({
               )}
               {panel === "Conti" && (
                 <>
-                  <div className="flex flex-wrap gap-3 items-center">
-                    <button
-                      type="button"
-                      className="text-primary"
-                      disabled={busy || !conti.isSuccess}
-                      onClick={() =>
-                        void run(async () => {
-                          const codici = Object.fromEntries(
-                            rows.map((r) => [
-                              r.key,
-                              accounts.find((c) => c.id === mappa[r.key])
-                                ?.codice ?? "",
-                            ]),
-                          );
-                          download(
-                            new Blob([
-                              await modelloConti(periodoExcel, rows, codici),
-                            ]),
-                            "paghe-" + anno + "-" + mese + ".xlsx",
-                          );
-                        })
-                      }
-                    >
-                      Scarica modello Excel
-                    </button>
-                    <label className="cursor-pointer rounded border px-3 py-1 focus-within:ring-2">
-                      Importa conti da Excel
-                      <input
-                        className="sr-only"
-                        type="file"
-                        accept=".xlsx"
+                  <details>
+                    <summary className="cursor-pointer text-primary text-xs">
+                      Conti da Excel
+                    </summary>
+                    <div className="mt-2 flex flex-wrap gap-3 items-center">
+                      <button
+                        type="button"
+                        className="text-primary"
                         disabled={busy || !conti.isSuccess}
-                        onChange={(e) => {
-                          const x = e.target.files?.[0];
-                          e.target.value = "";
-                          if (x)
-                            void run(async () => {
-                              if (x.size > 1048576)
-                                throw new Error(
-                                  "Modello Excel troppo grande (massimo 1 MB)",
+                        onClick={() =>
+                          void run(async () => {
+                            const codici = Object.fromEntries(
+                              rows.map((r) => [
+                                r.key,
+                                accounts.find((c) => c.id === mappa[r.key])
+                                  ?.codice ?? "",
+                              ]),
+                            );
+                            download(
+                              new Blob([
+                                await modelloConti(periodoExcel, rows, codici),
+                              ]),
+                              "paghe-" + anno + "-" + mese + ".xlsx",
+                            );
+                          })
+                        }
+                      >
+                        Scarica modello Excel
+                      </button>
+                      <label className="cursor-pointer rounded border px-3 py-1 focus-within:ring-2">
+                        Importa conti da Excel
+                        <input
+                          className="sr-only"
+                          type="file"
+                          accept=".xlsx"
+                          disabled={busy || !conti.isSuccess}
+                          onChange={(e) => {
+                            const x = e.target.files?.[0];
+                            e.target.value = "";
+                            if (x)
+                              void run(async () => {
+                                if (x.size > 1048576)
+                                  throw new Error(
+                                    "Modello Excel troppo grande (massimo 1 MB)",
+                                  );
+                                const risultato = await leggiConti(
+                                  await x.arrayBuffer(),
+                                  periodoExcel,
+                                  rows,
+                                  accounts,
                                 );
-                              const risultato = await leggiConti(
-                                await x.arrayBuffer(),
-                                periodoExcel,
-                                rows,
-                                accounts,
-                              );
-                              S(risultato.mappa);
-                              setNoteExcel(risultato.note);
-                              filtra(false);
-                              M(
-                                "Conti importati in simulazione. Verifica le assegnazioni prima di salvare.",
-                              );
-                            });
-                        }}
-                      />
-                    </label>
-                    <p className="text-xs text-muted-foreground">
-                      Usa il modello di questo mese. Compila Codice conto e
-                      Note. Scrivi “DA CREARE” per lasciare la voce da
-                      assegnare. Le note restano in anteprima. Il salvataggio
-                      della bozza memorizza i conti.
-                    </p>
-                  </div>
+                                S(risultato.mappa);
+                                setNoteExcel(risultato.note);
+                                filtra(false);
+                                M(
+                                  "Conti importati in simulazione. Verifica le assegnazioni prima di salvare.",
+                                );
+                              });
+                          }}
+                        />
+                      </label>
+                      <p className="text-xs text-muted-foreground">
+                        Usa il modello di questo mese. Compila Codice conto e
+                        Note. Scrivi “DA CREARE” per lasciare la voce da
+                        assegnare. Le note restano in anteprima. Il salvataggio
+                        della bozza memorizza i conti.
+                      </p>
+                    </div>
+                  </details>
                   <div className="flex items-center justify-between gap-2">
-                    <strong>Proposta · {rows.length} voci</strong>
+                    <strong>Voci del PDF · {rows.length} voci</strong>
+                    {mostraConto && proposte.length > 0 && (
+                      <button
+                        className="text-sm font-medium text-primary"
+                        type="button"
+                        disabled={busy || conti.isFetching || conti.isError}
+                        onClick={() =>
+                          setBatch(proposte.map((g) => g.modello.codice))
+                        }
+                      >
+                        {s.solaLettura
+                          ? "Anteprima conti"
+                          : "Crea conti mancanti"}{" "}
+                        ({proposte.length})
+                      </button>
+                    )}
+                    {batch && mostraConto && (
+                      <Dialog
+                        open
+                        onOpenChange={(open) => {
+                          if (!open && !busy) setBatch(undefined);
+                        }}
+                      >
+                        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                          <DialogTitle>Conti proposti per il mese</DialogTitle>
+                          <DialogDescription>
+                            {s.solaLettura
+                              ? "Solo anteprima. Nessuna modifica consentita."
+                              : "Verifica i conti e le voci CEE con il consulente. La conferma aggiunge i conti selezionati al piano aziendale. Non registra paghe o scadenze."}
+                          </DialogDescription>
+                          {proposte.map(({ modello: m, chiavi }) => (
+                            <label
+                              key={m.codice}
+                              className="flex items-center gap-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={busy || s.solaLettura}
+                                checked={batch.includes(m.codice)}
+                                onChange={(e) =>
+                                  setBatch(
+                                    e.target.checked
+                                      ? [...batch, m.codice]
+                                      : batch.filter((x) => x !== m.codice),
+                                  )
+                                }
+                              />
+                              <span>
+                                <strong>
+                                  {m.codice} · {m.nome}
+                                </strong>
+                                <span className="block text-xs text-muted-foreground">
+                                  {m.natura} · {m.voce} ·{" "}
+                                  {rows
+                                    .filter((r) => chiavi.includes(r.key))
+                                    .map((r) => r.nome)
+                                    .join(", ")}
+                                </span>
+                              </span>
+                            </label>
+                          ))}
+                          {batch.includes("30.15") && (
+                            <p className="text-xs">
+                              Seleziona 30.15 solo se il compenso è
+                              dell’amministratore.
+                            </p>
+                          )}
+                          {msg && <p role="status">{msg}</p>}
+                          {!s.solaLettura && (
+                            <button
+                              type="button"
+                              className={primary}
+                              disabled={
+                                busy ||
+                                !batch.length ||
+                                selezionate.length !== batch.length ||
+                                conti.isFetching ||
+                                conti.isError
+                              }
+                              onClick={creaGruppo}
+                            >
+                              Crea e assegna ({selezionate.length})
+                            </button>
+                          )}
+                        </DialogContent>
+                      </Dialog>
+                    )}
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -1294,7 +1423,7 @@ export function PrimaNotaMese({
                     </label>
                   </div>
                   <div className="overflow-auto max-h-[45vh] rounded-lg border">
-                    <table className="w-full text-left tabular-nums [&_td]:py-2 [&_th]:py-2 [&_tr>*:nth-last-child(-n+2)]:text-right">
+                    <table className="w-full whitespace-nowrap text-left tabular-nums [&_td]:px-2 [&_td]:py-2 [&_th]:py-2 [&_tr>*:nth-last-child(-n+2)]:text-right">
                       <thead className="sticky top-0 z-10 bg-muted text-xs [&_th]:p-2">
                         <tr>
                           <th>Voce</th>
@@ -1316,7 +1445,7 @@ export function PrimaNotaMese({
                               <td>
                                 {r.nome}
                                 {noteExcel[r.key] && (
-                                  <small className="block max-w-xs break-words text-muted-foreground">
+                                  <small className="block max-w-xs whitespace-normal break-words text-muted-foreground">
                                     {noteExcel[r.key]}
                                   </small>
                                 )}
@@ -1326,10 +1455,26 @@ export function PrimaNotaMese({
                                   className={
                                     "h-8 w-56 text-xs " +
                                     (!mappa[r.key]
-                                      ? "border-orange-300 bg-orange-50 text-orange-950"
+                                      ? "border-blue-300 text-blue-900"
                                       : "")
                                   }
                                   disabled={busy}
+                                  createAction={
+                                    mostraConto &&
+                                    !busy &&
+                                    !conti.isFetching &&
+                                    !conti.isError
+                                      ? {
+                                          label: s.solaLettura
+                                            ? "Anteprima nuovo conto"
+                                            : "Crea conto",
+                                          onCreate: (ricerca) => {
+                                            reset();
+                                            N({ ...r, ricerca });
+                                          },
+                                        }
+                                      : undefined
+                                  }
                                   aria-label={r.nome}
                                   value={mappa[r.key]}
                                   onChange={(e) => {
@@ -1346,18 +1491,28 @@ export function PrimaNotaMese({
                                     </option>
                                   ))}
                                 </UniformSelect>
-                                {attivo && (
+                                {mostraConto && (
                                   <button
                                     type="button"
                                     className="p-2 text-primary"
-                                    disabled={!attivo}
-                                    aria-label={"Crea conto per " + r.nome}
+                                    disabled={
+                                      busy || conti.isFetching || conti.isError
+                                    }
+                                    aria-label={
+                                      (s.solaLettura
+                                        ? "Anteprima conto per "
+                                        : "Crea conto per ") + r.nome
+                                    }
                                     onClick={() => {
                                       reset();
                                       N(r);
                                     }}
                                   >
-                                    ＋
+                                    {mappa[r.key]
+                                      ? "＋"
+                                      : s.solaLettura
+                                        ? "+ Anteprima"
+                                        : "+ Crea conto"}
                                   </button>
                                 )}{" "}
                               </td>
@@ -1375,20 +1530,51 @@ export function PrimaNotaMese({
                       </tfoot>
                     </table>
                   </div>
-                  {newRow && (
-                    <Suspense fallback="Caricamento…">
-                      <Nuovo
-                        companyId={company}
-                        tutti={accounts}
-                        nome={newRow.nome}
-                        onAnnulla={() => N(undefined)}
-                        onCreato={(cid) => {
-                          S({ ...map, [newRow.key]: cid });
-                          N(undefined);
-                          void conti.refetch();
-                        }}
-                      />
-                    </Suspense>
+                  {newRow && mostraConto && (
+                    <Dialog
+                      open
+                      onOpenChange={(open) => {
+                        if (!open) N(undefined);
+                      }}
+                    >
+                      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                        <DialogTitle>
+                          {newRow.nome} · {newRow.natura}
+                        </DialogTitle>
+                        <DialogDescription>
+                          {s.solaLettura
+                            ? "Solo anteprima. La creazione è riservata agli amministratori dell’azienda."
+                            : "“Crea e usa” aggiunge il conto al piano aziendale e lo seleziona per questa voce. La prima nota resta in simulazione."}
+                          {newRow.key === "compensi" &&
+                            " Per il compenso amministratore verifica che la voce CEE sia B.7."}
+                        </DialogDescription>
+                        <Suspense fallback="Caricamento…">
+                          <Nuovo
+                            companyId={company}
+                            tutti={accounts}
+                            naturaPaghe={newRow.natura}
+                            solaLettura={s.solaLettura}
+                            modello={modelloPaghe(newRow.key, newRow.natura)}
+                            nome={
+                              newRow.ricerca ||
+                              (newRow.key === "compensi"
+                                ? newRow.nome
+                                : (modelloPaghe(newRow.key, newRow.natura)
+                                    ?.nome ?? newRow.nome))
+                            }
+                            onAnnulla={() => N(undefined)}
+                            onCreato={(cid) => {
+                              S((previous) => ({
+                                ...previous,
+                                [newRow.key]: cid,
+                              }));
+                              N(undefined);
+                              void conti.refetch();
+                            }}
+                          />
+                        </Suspense>
+                      </DialogContent>
+                    </Dialog>
                   )}
                 </>
               )}

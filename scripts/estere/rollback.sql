@@ -1,0 +1,13 @@
+begin;
+drop table if exists public.estere_revisioni;
+drop index if exists public.estere_demo_una_integrazione;
+drop function if exists public.estere_conferma_pdf(uuid,text,text,jsonb,jsonb);
+drop function if exists public.estere_pdf_servizio(uuid,text,text,jsonb);
+drop function if exists public.estere_scarica(uuid,uuid,text);
+drop function if exists public.estere_con_allegati(uuid,jsonb,jsonb,text,boolean);
+drop table if exists public.estere_allegati;
+drop function if exists public.estere_riscontri(uuid,text[]);
+drop function if exists public.estere_coppia(uuid,jsonb,jsonb,text,boolean);
+drop function if exists public.estere_prepara(uuid,uuid,timestamptz,jsonb);
+drop table if exists public.estere_pilota;
+commit;

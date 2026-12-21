@@ -1,3 +1,4 @@
+import { italianHolidays, isoDay } from "@/lib/personale/calendarioLavorativo";
 import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,6 +20,13 @@ import {
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
 import { useAuth } from "@/contexts/AuthContext";
+function calendarNotice(value?:string|null) {
+  if(!value) return "";
+  const year=Number(value.slice(0,4));
+  if(year<1900 || year>2199) return "";
+  const holiday=italianHolidays(year).find(h=>h.data===value);
+  return holiday?.descrizione || (isoDay(value).getUTCDay()%6===0?"fine settimana":"");
+}
 type Draft = { id: string; delta: number; mode: DragMode };
 export function usePlan(
   company: string,
@@ -197,8 +205,10 @@ export function usePlan(
                 </label>
               )}
             {warning && <p role="alert">{warning}</p>}
+            {changes.length>0 && <p className="text-sm font-medium">Attività da aggiornare · {changes.length} · Fuori filtro · {changes.filter(x=>!visibleIds.has(x.id)).length}</p>}
             {changes.map((x) => {
               const row = lookup.get(x.id)!;
+              const notices=[...new Set([x.start,x.end].filter(Boolean))].map(d=>({d,label:calendarNotice(d)})).filter(n=>n.label);
               const owner = [row.assignee?.first_name, row.assignee?.last_name]
                 .filter(Boolean)
                 .join(" ");
@@ -212,6 +222,7 @@ export function usePlan(
                     {row.due_date?.slice(0, 10) || "—"}
                     <br />
                     Dopo {x.start || "—"} / {x.end || "—"}
+                    {notices.map(n=><p key={n.d} className="text-amber-800 dark:text-amber-200">Verifica disponibilità · {n.d} · {n.label}</p>)}
                   </div>
                 </div>
               );
@@ -247,6 +258,7 @@ export function usePlan(
     </Dialog>
   );
   return {
+    edges:q.data,
     start,
     drop,
     parents,

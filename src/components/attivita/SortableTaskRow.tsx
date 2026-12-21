@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "react-router-dom";
@@ -102,6 +102,7 @@ export function SortableTaskRow({
   branch, readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
+  const [menu,setMenu]=useState(false);
   const prefix = useMarketingRoutePrefix();
   const t = useT();
   const {
@@ -196,6 +197,7 @@ export function SortableTaskRow({
         isCompleted && "opacity-60",
         isSelected && "bg-primary/5",
       )}
+      onContextMenu={e=>{if(azioni){e.preventDefault();setMenu(true);}}}
       onClick={onSelect}
     >
       {/* Drag handle: da 1280px (sotto la tabella deve stare nella pagina) */}
@@ -222,7 +224,7 @@ export function SortableTaskRow({
 
       {colonne.map((k) => <Fragment key={k}>{({
         titolo: (
-      <TableCell className="font-medium">
+      <TableCell className="task-grid-title font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
             {branch}
@@ -334,7 +336,7 @@ export function SortableTaskRow({
       {/* Menu azioni riga */}
       <TableCell className="w-10 pr-2" onClick={ferma}>
         {azioni && (
-          <DropdownMenu>
+          <DropdownMenu open={menu} onOpenChange={setMenu}>
             <DropdownMenuTrigger asChild>
               <button type="button" className="rounded-md p-1.5 text-muted-foreground opacity-60 transition-opacity hover:bg-muted hover:opacity-100 group-hover:opacity-100" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
                 <MoreHorizontal className="h-4 w-4" />
@@ -342,6 +344,10 @@ export function SortableTaskRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onSelect={onSelect} className="text-sm"><Eye className="mr-2 h-4 w-4" /> {t("Apri dettaglio")}</DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{t("Sposta in")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>{stati.map(s=><DropdownMenuItem key={s.value} disabled={s.value===task.status||s.stage==="blocked"} onSelect={()=>azioni.onChangeStatus(s.value)}>{t(s.label)}</DropdownMenuItem>)}</DropdownMenuSubContent>
+              </DropdownMenuSub>
               {azioni.onAssignToMe && (
                 <DropdownMenuItem onSelect={azioni.onAssignToMe} className="text-sm"><UserPlus className="mr-2 h-4 w-4" /> {t("Assegna a me")}</DropdownMenuItem>
               )}

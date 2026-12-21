@@ -333,8 +333,9 @@ Deno.serve(async (req) => {
 
     // Integrazione o autofattura: la fattura ricevuta che regolarizza.
     if (doc.fattura_ricevuta_id) {
-      const { data: ricevuta } = await supabase.from("fatture_ricevute")
-        .select("numero_fattura, data_fattura").eq("id", doc.fattura_ricevuta_id).maybeSingle();
+      const { data: ricevuta, error: erroreRicevuta } = await supabase.from("fatture_ricevute")
+        .select("numero_fattura, data_fattura").eq("id", doc.fattura_ricevuta_id).eq("company_id", doc.company_id).maybeSingle();
+      if (erroreRicevuta || !ricevuta?.numero_fattura?.trim() || !ricevuta.data_fattura) throw new Error("Verifica la fattura ricevuta collegata prima dell’invio");
       if (ricevuta?.numero_fattura) docXml = { ...docXml, fattura_collegata: { numero: ricevuta.numero_fattura, data: ricevuta.data_fattura } };
     }
 

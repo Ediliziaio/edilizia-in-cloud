@@ -35,6 +35,29 @@ export interface CostFormData {
   giorni_preavviso?: number;
 }
 
+/** Conserva esplicitamente le condizioni salvate anche se si modifica solo il nome. */
+export function condizioniCosto(costo: {
+  allocations?: unknown;
+  trigger_evento?: string | null;
+  giorni_dilazione?: number | null;
+  giorni_preavviso?: number | null;
+}) {
+  const raw: unknown = typeof costo.allocations === "string" ? JSON.parse(costo.allocations) : costo.allocations ?? [];
+  if (!Array.isArray(raw)) throw new Error("Riparto non leggibile");
+  const allocations = raw.map(v => {
+    if (!v || typeof v.order_id !== "string" || !v.order_id.trim() || v.pct == null || !Number.isFinite(Number(v.pct))) {
+      throw new Error("Riparto non leggibile");
+    }
+    return { order_id: String(v.order_id), pct: Number(v.pct) };
+  });
+  return {
+    allocations,
+    trigger_evento: costo.trigger_evento ?? "data_fissa",
+    giorni_dilazione: costo.giorni_dilazione ?? 0,
+    giorni_preavviso: costo.giorni_preavviso ?? 7,
+  };
+}
+
 export const defaultFormData: CostFormData = {
   trigger_evento: "data_fissa",
   giorni_dilazione: 0,

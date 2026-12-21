@@ -35,6 +35,12 @@ describe('scadenze nell’editor fatture',()=>{
   expect(leggi().scadenze_pagamento?.map(r=>[r.data_scadenza,r.importo])).toEqual([['2027-01-03',50.01],['2027-02-02',50]]);
   expect(leggi().data_scadenza).toBe('2027-01-03');
  });
+ it('60/90 fa due rate a 60 e 90 giorni dalla fattura, ripartite ai centesimi',()=>{
+  const leggi=monta({totale_da_pagare:100.01});
+  fireEvent.click(screen.getByRole('button',{name:/^60\/90$/}));
+  expect(leggi().scadenze_pagamento?.map(r=>[r.data_scadenza,r.importo])).toEqual([['2027-02-02',50.01],['2027-03-04',50]]);
+  expect(leggi().data_scadenza).toBe('2027-02-02');
+ });
  it('aggiungere una scadenza usa il residuo, non di nuovo l’intero documento',()=>{
   const leggi=monta({ scadenze_pagamento:[{numero_rata:1,data_scadenza:'2027-01-03',importo:50,metodo_pagamento:'MP05',pagato:false}] });
   fireEvent.click(screen.getByRole('button',{name:/^Scadenza$/}));

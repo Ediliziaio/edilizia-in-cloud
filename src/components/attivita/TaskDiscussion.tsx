@@ -1,3 +1,5 @@
+import {quickIntent} from "@/lib/attivita/quickIntent";
+import {giornoRoma} from "@/lib/attivita/squadra";
 import { createPortal } from "react-dom";
 import { TaskJobSummary } from "./TaskJobSummary";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
@@ -152,7 +154,7 @@ export default function TaskDiscussion({
     onSuccess: (_, cmd) => {
       attempt.current = { payload: "", key: "" };
       if (
-        ["delegate", "review", "request", "watch", "invite", "answer"].includes(
+        ["delegate", "review", "request", "watch", "invite", "answer", "reject"].includes(
           cmd.kind,
         )
       )
@@ -191,6 +193,9 @@ export default function TaskDiscussion({
       write.mutate(cmd);
     }
   };
+  const lastReview=rows.find(a=>a.kind==="review"&&a.actor===me);
+  const approved=lastReview&&rows.some(a=>a.kind==="approve"&&a.reference_id===lastReview.id&&a.actor===lastReview.recipient);
+  const [previous,chain]=useState("");
   const open = (
     kind: Kind,
     subject = "",
@@ -199,13 +204,16 @@ export default function TaskDiscussion({
     deadline = "",
   ) => {
     setAi("");
+    chain("");
+    const parsed=quickIntent(subject,giornoRoma(new Date()),kind!=="delegate"||!!deadline);
+    const matches=kind==="delegate"&&!recipient?staff.filter(u=>canReceiveTask(u)&&[u.first_name,[u.first_name,u.last_name].filter(Boolean).join(" ")].some(n=>n&&parsed.title.toLowerCase().startsWith("a "+n.toLowerCase()+" "))):[];
     setForm({
       kind,
-      subject: subject.slice(0, 200),
+      subject: parsed.title.slice(0, 200),
       reference_id,
-      recipient,
-      deadline,
-      priority: "normale",
+      recipient:matches.length===1?matches[0].id:recipient,
+      deadline:deadline||parsed.due,
+      priority: parsed.priority,
       blocking: false,
     });
   };
@@ -215,15 +223,15 @@ export default function TaskDiscussion({
   const recipients = form
     ? staff
         .filter(
-          (s) => (form.kind === "delegate" || s.id !== me) && canReceiveTask(s),
+          (s) => (form.kind === "delegate" || s.id !== me) && (!previous||s.id!==lastReview?.recipient) && canReceiveTask(s),
         )
         .map((s) => ({ value: s.id, label: person(s.id) }))
     : [];
-  const validRecipient =
-    form?.kind === "answer" ||
+  const validRecipient = (!previous||(approved&&previous===lastReview?.id)) && (
+    form?.kind === "answer" || form?.kind === "reject" ||
     (!!form &&
       recipients.some((o) => o.value === form.recipient) &&
-      (!membership || members.get(form.recipient) !== form.kind));
+      (!membership || members.get(form.recipient) !== form.kind)));
   const editable = admin && ready;
   const canDelegate = editable && !completed;
   const teamProps = {
@@ -347,6 +355,8 @@ export default function TaskDiscussion({
             {tr("Foto richiesta prima della chiusura · Aggiungila nei file")}
           </p>
         )}
+        {active==="people"&&canDelegate&&approved&&lastReview&&!lastReview.subject?.startsWith("Secondo livello · ")&&!form&&<div className="rounded-lg border p-3 text-sm">Approvato da {person(lastReview.recipient)} · {lastReview.subject}
+        <button type="button" className="block text-primary" onClick={()=>{open("review","Secondo livello · "+lastReview.subject);chain(lastReview.id)}}>Richiedi un secondo livello a un’altra persona</button></div>}
         {pending.map((a) => (
           <div
             key={a.id}
@@ -361,6 +371,7 @@ export default function TaskDiscussion({
               · {person(a.recipient)}
             </b>
             <p className="break-words">{a.subject}</p>
+            {answers.get(a.id)==="reject" && <p className="break-words text-sm text-amber-800 dark:text-amber-200">{rows.find(r=>r.kind==="reject" && r.reference_id===a.id)?.subject}</p>}
             {ready &&
               a.recipient === me &&
               !answers.has(a.id) &&
@@ -383,13 +394,7 @@ export default function TaskDiscussion({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() =>
-                      send({
-                        kind: "reject",
-                        recipient: a.actor,
-                        reference_id: a.id,
-                      })
-                    }
+                    onClick={() => open("reject", "", a.id, a.actor)}
                   >
                     {tr("Chiedi modifiche")}
                   </Button>
@@ -403,6 +408,11 @@ export default function TaskDiscussion({
                   {tr("Rispondi alla richiesta")}
                 </button>
               ))}
+            {ready && admin && a.actor===me && a.kind==="review" && answers.get(a.id)==="reject" && !completed && (
+              <Button type="button" variant="outline" size="sm" onClick={()=>send({
+                kind:"review",subject:a.subject,recipient:a.recipient,replaceRejected:a.id,
+              })}>{tr("Invia di nuovo in verifica")}</Button>
+            )}
             {ready && admin && (
               <button
                 type="button"
@@ -504,7 +514,7 @@ export default function TaskDiscussion({
               </p>
             </div>
           )}
-          {form.kind !== "answer" && (
+          {form.kind !== "answer" && form.kind !== "reject" && (
             <div className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
                 {tr("Destinatario")}
@@ -518,9 +528,9 @@ export default function TaskDiscussion({
               />
             </div>
           )}
-          {["delegate", "review", "request", "answer"].includes(form.kind) && (
+          {["delegate", "review", "request", "answer", "reject"].includes(form.kind) && (
             <label className="block space-y-1">
-              {form.kind === "answer"
+              {form.kind === "reject" ? tr("Quali modifiche servono?") : form.kind === "answer"
                 ? tr("Risposta")
                 : tr("Risultato richiesto")}
               <textarea

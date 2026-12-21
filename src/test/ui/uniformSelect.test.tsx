@@ -97,3 +97,18 @@ it("si può cambiare scelta digitando con il menu chiuso", async () => {
   fireEvent.keyDown(screen.getByRole("combobox"), {key:"b"});
   await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("b"));
 });
+
+it("lascia il più disponibile anche senza risultati e conserva la selezione", async () => {
+  const onCreate = vi.fn(), change = vi.fn();
+  render(<UniformSelect aria-label="Conto" defaultValue="3" onChange={change} createAction={{label:"Crea conto",onCreate}}>
+    {Array.from({ length: 16 }, (_, i) => <option key={i} value={i}>Conto {i}</option>)}
+  </UniformSelect>);
+  fireEvent.click(screen.getByRole("combobox"));
+  expect(screen.getByRole("button", {name:"Crea conto"})).toBeTruthy();
+  fireEvent.change(await screen.findByRole("searchbox"), {target:{value:"  JJ "}});
+  await screen.findByText("Nessuna corrispondenza.");
+  fireEvent.click(screen.getByRole("button", {name:"Crea conto"}));
+  expect(onCreate).toHaveBeenCalledWith("JJ");
+  expect(change).not.toHaveBeenCalled();
+  expect(screen.getByRole("combobox")).toHaveTextContent("Conto 3");
+});

@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import CostsOverviewTab from '@/components/costi/CostsOverviewTab';
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({effectiveCompany:{id:'azienda'}})}));
+vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canViewForecast:false})}));
 vi.mock('@/hooks/use-mobile',()=>({useIsMobile:()=>false}));
 vi.mock('@/hooks/useCompanyCostsData',()=>({useCompanyCostsData:()=>({isLoading:false,allCostsUnfiltered:[{id:'senza-data',name:'Costo demo',amount:100,cost_type:'variable',category:'Fornitori',due_date:null as null,is_paid:false,isFromOrder:false}]})}));
 afterEach(cleanup);

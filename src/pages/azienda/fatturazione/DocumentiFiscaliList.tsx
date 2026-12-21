@@ -1,3 +1,4 @@
+import { pilotaEstere } from "@/lib/fatturazione/estere";
 import { useContiDocumenti } from "@/hooks/useContiDocumenti";
 import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCella";
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
@@ -824,6 +825,7 @@ function DocumentiFiscaliListInner({ sezioni }: { sezioni?: React.ReactNode } = 
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=proforma")}>{tr("Pro-Forma")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=ddt")}>DDT</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=reverse_charge_interno")}>{tr("Integrazione reverse charge (TD16)")}</DropdownMenuItem>
+                    {!esterna && pilotaEstere(effectiveCompany?.id) && <DropdownMenuItem onClick={() => navigate("/azienda/documenti/fatture-ricevute?estere=1")}>Fatture estere · Carica e prepara bozze</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_servizi_estero")}>{tr("Autofattura servizi esteri (TD17)")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_ue")}>{tr("Integrazione beni UE (TD18)")}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => navigate("/azienda/documenti/nuovo?tipo=integrazione_beni_extra_ue")}>{tr("Integrazione art. 17 c.2 (TD19)")}</DropdownMenuItem>

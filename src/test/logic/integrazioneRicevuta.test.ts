@@ -1,3 +1,7 @@
+import { editorReducer } from "@/pages/azienda/fatturazione/editor/useEditorState";
+import type { DocumentoFiscale } from "@/types/fatturazione";
+import { writeFileSync } from "node:fs";
+import { proposta } from "@/lib/fatturazione/estere";
 // Reverse charge e acquisti esteri: dalla ricevuta all'integrazione (09/11/2026).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -18,10 +22,10 @@ describe("quali ricevute si integrano", () => {
     expect(serveIntegrazione(base)).toBe(true);
     expect(tipoProposto(base)).toBe("reverse_charge_interno");
   });
-  it("fornitore estero: sì, proposta TD17", () => {
+  it("fornitore estero: nessuna proposta automatica", () => {
     const f = { ...base, cedente_paese: "DE", riepilogo_iva: [] as unknown[] };
     expect(serveIntegrazione(f)).toBe(true);
-    expect(tipoProposto(f)).toBe("integrazione_servizi_estero");
+    expect(tipoProposto(f)).toBe("");
   });
   it("fattura italiana con IVA e note di credito: no", () => {
     expect(serveIntegrazione({ ...base, riepilogo_iva: [{ aliquota: "22.00", imponibile: 1000, imposta: 220 }] })).toBe(false);
@@ -102,4 +106,37 @@ describe("fattura ricevuta da PDF", () => {
     expect(problemiRicevutaPdf({ ...form, fornitore: "", totale: "0", comune: "" })).toEqual(["il fornitore", "il comune", "l'importo"]);
     expect(problemiRicevutaPdf(form)).toEqual([]);
   });
+});
+
+describe("Pilota estero",()=>{
+ const f={...base,cedente_paese:"PL",numero_fattura:"0001",data_fattura:"2026-03-01",tipo_documento:"TD01",
+   updated_at:"2026-03-05",imponibile_totale:1000,totale_documento:1000,iva_totale:0,riepilogo_iva:[] as unknown[]};
+ const s={ordinaria:true,aliquota:"22",ricezione:"2026-03-05",data:"2026-03-05",operazione:"servizi" as const};
+ it.each([
+   ["servizi","TD17","integrazione_servizi_estero"],
+   ["spediti","TD18","integrazione_beni_ue"],
+   ["italia","TD19","integrazione_beni_extra_ue"]
+ ] as const)("stesso fornitore, %s", (operazione,td,tipo)=>{
+   expect(proposta(f,{...s,operazione})).toMatchObject({td,termine:"2026-04-15"});
+   const xml=generateXML({...datiIntegrazione(f,22),tipo,numero:"PROVA-1",data_emissione:s.data,totale_da_pagare:0,
+     fattura_collegata:{numero:f.numero_fattura,data:f.data_fattura}},azienda,"00001");
+   expect(xml).toContain("<TipoDocumento>"+td+"</TipoDocumento>");
+   expect(xml).toContain("<IdDocumento>0001</IdDocumento>");
+   expect(xml).toContain("<IdPaese>PL</IdPaese>");
+   expect(xml).not.toContain("<DatiPagamento>");
+   const bozza={...datiIntegrazione(f,22),tipo,stato:"bozza",totale_da_pagare:0} as DocumentoFiscale;
+   expect(editorReducer({},{type:"INIT",payload:bozza})).toMatchObject({totale_da_pagare:0,totale_documento:1220});
+   if(process.env.ESTERE_XML==="1")writeFileSync("scripts/estere/"+td+".xml",xml);
+ });
+ it("non deduce territorialità, aliquota o data dal caricamento",()=>{
+   for (const patch of [{ordinaria:false},{operazione:"dogana" as const},{operazione:"dubbio" as const},{aliquota:""},{ricezione:""},{data:"2026-02-31"}])
+     expect(proposta(f,{...s,...patch}).td).toBe("");
+   const anomalie = [{cedente_paese:null as string | null},{tipo_documento:"TD04"},{iva_totale:1},{totale_documento:950},{riepilogo_iva:[{},{}]},{detraibilita_percentuale:50}];
+   for(const patch of anomalie)
+     expect(proposta({...f,...patch},s).td).toBe("");
+   expect(proposta({...f,cedente_paese:"US"},s).td).toBe("");
+   expect(proposta({...f,cedente_paese:"US"},{...s,effettuazione:"2026-03-01"}).td).toBe("TD17");
+   expect(proposta({...f,cedente_paese:"IE",totale_documento:80,imponibile_totale:80},s).td).toBe("TD17");
+   expect(proposta(f,{...s,ricezione:"2026-12-31",data:"2026-12-31"}).termine).toBe("2027-01-15");
+ });
 });

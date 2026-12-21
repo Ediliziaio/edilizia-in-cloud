@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { toast } from "sonner";
-import { addDays, format, parseISO } from "date-fns";
+import {deadlineFor} from "@/lib/attivita/taskPlus";
+import { format, parseISO } from "date-fns";
 export function TaskPackage({
   company,
   id,
@@ -23,6 +24,8 @@ export function TaskPackage({
     qc = useQueryClient();
   const { user } = useAuth();
   const { data: staff = [] } = useCompanyStaffUsers(company);
+  const [business,avoid]=useState(false);
+  const [repeat,count]=useState(1);
   const [person, setPerson] = useState(""),
     [date, setDate] = useState("");
   const recipients = staff.filter(canReceiveTask).map((u) => ({
@@ -32,10 +35,10 @@ export function TaskPackage({
   const [overrides, customize] = useState<
     Record<number, { owner?: string; days?: number }>
   >({});
-  const plan = steps.map((subject, i) => ({
+  const plan = Array.from({length:repeat},()=>steps).flat().map((subject, i) => ({
     subject,
     owner: overrides[i]?.owner || person,
-    days: overrides[i]?.days ?? i,
+    days: overrides[i]?.days ?? (i%steps.length + Math.floor(i/steps.length)*7),
   }));
   const validPlan =
     plan.length > 0 &&
@@ -51,9 +54,9 @@ export function TaskPackage({
   const create = useMutation({
     mutationFn: async () => {
       if (!user || !date || !validPerson || !validPlan) throw Error();
-      const key = JSON.stringify([company, user.id, id, person, date, plan]);
+      const key = JSON.stringify([company, user.id, id, person, date,business, plan]);
       if (request.current.key !== key)
-        request.current = { key, ids: steps.map(() => crypto.randomUUID()) };
+        request.current = { key, ids: plan.map(() => crypto.randomUUID()) };
       const rows = plan.map(({ subject, owner, days }, i) => ({
         company_id: company,
         task_id: id,
@@ -61,7 +64,7 @@ export function TaskPackage({
         recipient: owner,
         kind: "delegate",
         subject,
-        deadline: format(addDays(parseISO(date), days), "yyyy-MM-dd"),
+        deadline: deadlineFor(date,days,business),
       }));
       const { error } = await supabase
         .from("task_actions" as never)
@@ -114,6 +117,8 @@ export function TaskPackage({
             onChange={(e) => setDate(e.target.value)}
           />
         </label>
+<div className="flex flex-wrap gap-3 text-xs"><label>Ripeti ogni settimana <select value={repeat} onChange={e=>count(+e.target.value)}>{[1,2,3,4].map(n=><option key={n} value={n}>{n} ×</option>)}</select></label>
+<label><input type="checkbox" checked={business} onChange={e=>avoid(e.target.checked)}/> Sposta sabato, domenica e festività italiane al primo giorno lavorativo</label></div>
         {date &&
           plan.map(({ subject, days }, i) => (
             <div key={i} className="space-y-1 rounded-lg border p-2">
@@ -164,7 +169,7 @@ export function TaskPackage({
                   {Number.isInteger(days) &&
                     days >= 0 &&
                     days <= 365 &&
-                    format(addDays(parseISO(date), days), "dd/MM/yyyy")}
+                    format(parseISO(deadlineFor(date,days,business)), "dd/MM/yyyy")}
                 </span>
               </div>
             </div>
@@ -175,7 +180,7 @@ export function TaskPackage({
           onClick={() => create.mutate()}
         >
           {create.isSuccess ? t("Incarichi creati") : t("Conferma")} ·{" "}
-          {steps.length}
+          {plan.length}
         </Button>
       </fieldset>
     </details>
