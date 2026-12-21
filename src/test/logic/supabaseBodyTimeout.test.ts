@@ -52,3 +52,24 @@ it("due letture contabili per volta, sessione e scritture passano subito, la cod
   expect(chiamate).toHaveLength(5);
   expect(chiamate.at(-1)).toBe(base+"cg_get_bep_safe");
 });
+
+it("accoda anche il periodo con fonti e totali e lascia libero il rinnovo", async () => {
+  const chiamate: string[] = [];
+  let sblocca!: () => void;
+  const attesa = new Promise<void>(resolve => { sblocca = resolve; });
+  vi.stubGlobal("fetch", async (url: string) => {
+    chiamate.push(url);
+    if (url.includes("scadenzario_")) await attesa;
+    return Response.json({});
+  });
+  const base = "https://example.supabase.co/rest/v1/rpc/scadenzario_";
+  const rinnovo = "https://example.supabase.co/auth/v1/token";
+  const letture = ["fonti", "totali", "periodo?select=id"].map(nome =>
+    fetchWithTimeout(base + nome, { method: "POST" }));
+  await fetchWithTimeout(rinnovo, { method: "POST" });
+  const prima = [...chiamate];
+  sblocca();
+  await Promise.all(letture);
+  expect(prima.sort()).toEqual([base + "fonti", base + "totali", rinnovo].sort());
+  expect(chiamate.at(-1)).toBe(base + "periodo?select=id");
+});
