@@ -5,6 +5,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import {
+  rigaCatalogo,
+  type VoceCatalogo as Modello,
+} from "@/lib/contabilita/catalogoStato";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,37 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-type Modello = Pick<ContoContabile, "codice" | "descrizione" | "natura"> & {
-  sezione: string;
-  voce: string;
-  mastro: string | null;
-};
-
-function statoModello(m: Modello, conti: ContoContabile[]) {
-  if (
-    conti.some((c) => c.codice === m.codice || c.codice_standard === m.codice)
-  )
-    return "Codice in uso";
-  if (
-    conti.some(
-      (c) => c.descrizione.trim().toLowerCase() === m.descrizione.toLowerCase(),
-    )
-  )
-    return "Nome in uso";
-  if (
-    !conti.some(
-      (c) =>
-        c.codice === m.mastro &&
-        c.attivo &&
-        !c.movimentabile &&
-        c.natura === m.natura &&
-        c.sezione_cee === m.sezione,
-    )
-  )
-    return "Verifica mastro";
-  return "";
-}
 
 export function CatalogoCosti({
   companyId,
@@ -62,29 +35,26 @@ export function CatalogoCosti({
   const [scelti, setScelti] = useState<string[]>([]);
   const [tutti, setTutti] = useState(false);
   const catalogo = useQuery({
-    queryKey: ["contabilita-catalogo-standard"],
+    // Il piano cambia (conti creati, riattivati): lo stato va riletto insieme a lui.
+    queryKey: ["contabilita-catalogo-stato", companyId, conti.length, conti.filter((c) => c.attivo).length],
     enabled: open,
     queryFn: async () => {
       const { data, error } = await supabase.rpc(
-        "contabilita_catalogo_standard" as never,
+        "contabilita_catalogo_stato" as never,
+        { p_company: companyId } as never,
       );
       if (error) throw error;
-      return (data as unknown as Modello[])
-        .filter(
-          (m) =>
-            m.mastro &&
-            (m.natura === "costo" || ["13.21", "20.06"].includes(m.codice)),
-        )
-        .sort((a, b) => a.codice.localeCompare(b.codice));
+      if (!Array.isArray(data)) throw new Error("Catalogo non disponibile");
+      return data as unknown as Modello[];
     },
   });
   const righe = (catalogo.data ?? []).map((m) => ({
     ...m,
-    stato: statoModello(m, conti),
+    riga: rigaCatalogo(m),
   }));
   const visibili = righe.filter(
     (m) =>
-      (tutti || !m.stato) &&
+      (tutti || m.riga.selezionabile) &&
       search
         .toLowerCase()
         .trim()
@@ -96,11 +66,18 @@ export function CatalogoCosti({
             .includes(q),
         ),
   );
-  const disponibili = visibili.filter((m) => !m.stato).map((m) => m.codice);
+  const disponibili = visibili
+    .filter((m) => m.riga.selezionabile)
+    .map((m) => m.codice);
   const inclusi = disponibili.every((c) => scelti.includes(c));
   const selezione = righe
-    .filter((m) => !m.stato && scelti.includes(m.codice))
+    .filter((m) => m.riga.selezionabile && scelti.includes(m.codice))
     .map((m) => m.codice);
+  const scelte = Object.fromEntries(
+    righe
+      .filter((m) => selezione.includes(m.codice) && m.riga.scelta)
+      .map((m) => [m.codice, m.riga.scelta]),
+  );
   function chiudi() {
     setOpen(false);
     setScelti([]);
@@ -112,8 +89,8 @@ export function CatalogoCosti({
       if (lettura || !selezione.length)
         throw new Error("Selezione non consentita");
       const { error } = await supabase.rpc(
-        "contabilita_integra_costi" as never,
-        { p_company: companyId, p_codici: selezione } as never,
+        "contabilita_conti_da_catalogo" as never,
+        { p_company: companyId, p_codici: selezione, p_scelte: scelte } as never,
       );
       if (error) throw error;
     },
@@ -121,6 +98,9 @@ export function CatalogoCosti({
       chiudi();
       toast.success("Piano dei conti aggiornato");
       void qc.invalidateQueries({ queryKey: ["paghe-conti", companyId] });
+      void qc.invalidateQueries({
+        queryKey: ["contabilita-catalogo-stato", companyId],
+      });
       void qc.invalidateQueries({
         queryKey: ["contabilita-generale", companyId, "conti"],
       });
@@ -182,7 +162,7 @@ export function CatalogoCosti({
                 {!lettura && (
                   <input
                     type="checkbox"
-                    disabled={!!m.stato || aggiungi.isPending}
+                    disabled={!m.riga.selezionabile || aggiungi.isPending}
                     checked={selezione.includes(m.codice)}
                     onChange={(e) =>
                       setScelti(
@@ -196,7 +176,7 @@ export function CatalogoCosti({
                 <span className="font-mono">{m.codice}</span>
                 <span className="flex-1">{m.descrizione}</span>
                 <span className="text-xs text-muted-foreground">
-                  {m.stato || m.natura} · {m.voce}
+                  {m.riga.testo || m.natura} · {m.voce}
                 </span>
               </label>
             ))}
