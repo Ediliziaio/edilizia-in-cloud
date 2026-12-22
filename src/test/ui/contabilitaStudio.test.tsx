@@ -17,11 +17,12 @@ const state = vi.hoisted(() => ({
   erroreCron: false,
   massivo: 0,
   paginaErrore: -1,
+  scrittureAnnoPrima: undefined as number | undefined,
   pagine: [] as Array<[number, number]>,
   toastErrore: vi.fn(),
   toastSuccesso: vi.fn(),
 }));
-beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.erroreCron = false; state.massivo = 0; state.paginaErrore = -1; state.pagine = []; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
+beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.erroreCron = false; state.massivo = 0; state.paginaErrore = -1; state.scrittureAnnoPrima = undefined; state.pagine = []; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
 
 const conti = [
   { id: "clienti", codice: "05.01", descrizione: "Crediti verso clienti", natura: "attivo", sezione_cee: "SPA", voce_cee: "C.II.1", mastro_id: null as string | null, movimentabile: true, attivo: true, codice_standard: "05.01" },
@@ -57,7 +58,7 @@ function builder(table: string) {
   for (const m of ["select", "eq", "order", "range", "limit", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
   let da = 0; let a = Infinity;
   b.range = (inizio: number, fine: number) => { da = inizio; a = fine; if (table === "contabilita_scritture") state.pagine.push([inizio, fine]); return b; };
-  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: table === "contabilita_scritture" && Array.isArray(dati) ? dati.slice(da, a + 1) : dati, error: table === "contabilita_scritture" && da === state.paginaErrore ? { message: "Timeout pagina" } : null }).then(ok);
+  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ count: state.scrittureAnnoPrima, data: table === "contabilita_scritture" && Array.isArray(dati) ? dati.slice(da, a + 1) : dati, error: table === "contabilita_scritture" && da === state.paginaErrore ? { message: "Timeout pagina" } : null }).then(ok);
   return b;
 }
 
@@ -262,4 +263,17 @@ it("un errore nella seconda pagina non pubblica un totale parziale e il retry ri
   fireEvent.click(screen.getByRole("button", { name: "Riprova caricamento" }));
   expect((await screen.findAllByText(/60.200,00/)).length).toBeGreaterThan(0);
   expect(state.pagine).toEqual([[0, 999], [1000, 1999], [0, 999], [1000, 1999]]);
+});
+
+it("se l'anno prima ha scritture ma non è chiuso, dice che i saldi iniziali mancano", async () => {
+  state.scrittureAnnoPrima = 12;
+  apri("scritture");
+  expect(await screen.findByText(/Mancano i saldi iniziali del 2026: l'esercizio 2025 non è ancora chiuso/)).toBeInTheDocument();
+  expect(screen.queryByText(/non ci sono scritture dell'anno prima/)).toBeNull();
+});
+
+it("se l'anno prima è vuoto, chiede di registrare i saldi a mano", async () => {
+  state.scrittureAnnoPrima = 0;
+  apri("scritture");
+  expect(await screen.findByText(/non ci sono scritture dell'anno prima/)).toBeInTheDocument();
 });
