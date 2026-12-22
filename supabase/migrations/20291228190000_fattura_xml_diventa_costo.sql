@@ -19,6 +19,12 @@ begin
   end loop;
 end $nome$;
 
+-- La copia privata usa l'OID locale della funzione pubblica.
+do $install$
+declare
+  v_oid constant text := 'public.contabilizza_fattura_ricevuta(uuid)'::regprocedure::oid::text;
+begin
+  execute replace($ddl$
 create or replace function public.fattura_xml_diventa_costo(p_fattura uuid)
 returns jsonb
 language plpgsql
@@ -79,7 +85,7 @@ begin
 
   -- La copia interna: l'involucro pubblico rifiuta chi non è una persona nelle aziende con regole
   -- commerciali proprie, e qui chiama il servizio.
-  v_esito := private.commercial_raw_rpc_578032(f.id);
+  v_esito := private.commercial_raw_rpc_LOCALOID(f.id);
   v_costo := (v_esito ->> 'company_cost_id')::uuid;
   if v_costo is null then return jsonb_build_object('esito', 'saltata', 'motivo', 'nessun costo restituito'); end if;
 
@@ -99,6 +105,8 @@ begin
 
   return jsonb_build_object('esito', 'registrata', 'company_cost_id', v_costo, 'contabilizza', v_esito ->> 'esito');
 end $function$;
+$ddl$, 'LOCALOID', v_oid);
+end $install$;
 
 revoke all on function public.fattura_xml_diventa_costo(uuid) from public, anon, authenticated;
 grant execute on function public.fattura_xml_diventa_costo(uuid) to service_role;
