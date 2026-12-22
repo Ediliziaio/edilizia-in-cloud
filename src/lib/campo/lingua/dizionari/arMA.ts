@@ -76436,5 +76436,13 @@ const dizionario: Dizionario = {
   "Un sito, una landing o un altro servizio manda qui i suoi dati e fa partire una tua automazione.": "سيت، landing ولا خدمة أخرى كيصيفطو هنا المعلومات وكيبداو أتمتة ديالك.",
   "Usa una scheda che esiste già": "استعمل بطاقة كاينة ديجا",
   "Va nell'altro programma, nell'intestazione «Authorization: Bearer». Mai nell'indirizzo.": "كيتحط فالبرنامج الآخر، فالترويسة «Authorization: Bearer». عمرو مايكون فالعنوان.",
+  "Teniamo il registro per 90 giorni.": "كنحتافظو بالسجل 90 يوم.",
+  "Mostra solo i falliti ({n})": "بيّن غير اللي فشلو ({n})",
+  "Ripeti tutti i falliti": "عاود كاع اللي فشلو",
+  "Per ripetere gli invii riattiva prima il webhook.": "باش تعاود الإرسال، فعّل الويبهوك هو الأول.",
+  "Rimessi in coda {n} invii": "رجعو {n} إرسالات للطابور",
+  "Rimessi in coda {n} invii su {tot}. Riprova gli altri tra poco.": "رجعو {n} من {tot} إرسالات للطابور. عاود الباقي من بعد شوية.",
+  "Se l'indirizzo continua a non rispondere il webhook si ferma, e chi gestisce le integrazioni riceve una notifica.": "إلا بقا العنوان ما كيجاوبش، الويبهوك كيوقف، واللي مكلف بالربط كيوصلو إشعار.",
+  "Esempio per l'evento": "مثال للحدث",
 };
 export default dizionario;

@@ -76713,5 +76713,13 @@ const dizionario: Dizionario = {
   "Un sito, una landing o un altro servizio manda qui i suoi dati e fa partire una tua automazione.": "Një faqe, një landing ose një shërbim tjetër dërgon këtu të dhënat dhe nis një automatizim tëndin.",
   "Usa una scheda che esiste già": "Përdor një skedë ekzistuese",
   "Va nell'altro programma, nell'intestazione «Authorization: Bearer». Mai nell'indirizzo.": "Vendoset në programin tjetër, te koka «Authorization: Bearer». Kurrë në adresë.",
+  "Teniamo il registro per 90 giorni.": "Regjistrin e mbajmë 90 ditë.",
+  "Mostra solo i falliti ({n})": "Shfaq vetëm të dështuarat ({n})",
+  "Ripeti tutti i falliti": "Përsërit të gjitha të dështuarat",
+  "Per ripetere gli invii riattiva prima il webhook.": "Për të përsëritur dërgimet, riaktivizo më parë webhook-un.",
+  "Rimessi in coda {n} invii": "{n} dërgime u rivendosën në radhë",
+  "Rimessi in coda {n} invii su {tot}. Riprova gli altri tra poco.": "{n} nga {tot} dërgime u rivendosën në radhë. Provo të tjerat pas pak.",
+  "Se l'indirizzo continua a non rispondere il webhook si ferma, e chi gestisce le integrazioni riceve una notifica.": "Nëse adresa vazhdon të mos përgjigjet, webhook-u ndalet dhe kush menaxhon integrimet merr një njoftim.",
+  "Esempio per l'evento": "Shembull për ngjarjen",
 };
 export default dizionario;

@@ -4,7 +4,7 @@ import SettingsWebhooks from "@/pages/azienda/settings/SettingsWebhooks";
 import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS, type WebhookDelivery } from "@/types/webhooks";
 import { controllaIndirizzoWebhook } from "@/lib/webhookIndirizzo";
 
-const state = vi.hoisted(() => ({ error: false, loading: false, logsError: false, refetch: vi.fn(), mutate: vi.fn(), toast: vi.fn(), manage: true, invoke: vi.fn(), webhook: {} as Record<string, unknown> }));
+const state = vi.hoisted(() => ({ error: false, loading: false, logsError: false, refetch: vi.fn(), mutate: vi.fn(), toast: vi.fn(), manage: true, invoke: vi.fn(), webhook: {} as Record<string, unknown>, invii: [] as unknown[], ripeti: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: state.invoke } } }));
 // The incoming-webhook card has its own integration suite and query provider.
 vi.mock("@/components/settings/InboundAutomationWebhooks", () => ({InboundAutomationWebhooks: (): null => null}));
@@ -13,11 +13,12 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditSettingsIntegrations: state.manage }) }));
 vi.mock("@/hooks/useWebhooks", () => ({
   useWebhooks: () => ({ data: [{ id: "w1", name: "CRM locale", url: "https://example.com/webhook", is_active: true, events: ["contact.created"], created_at: "2026-10-08", consecutive_failures: 0, ...state.webhook }], isLoading: state.loading, isError: state.error, refetch: state.refetch }),
-  useWebhookDeliveries: () => ({ data: [] as WebhookDelivery[], isLoading: false, isError: state.logsError, refetch: state.refetch }),
+  useWebhookDeliveries: () => ({ data: state.invii as WebhookDelivery[], isLoading: false, isError: state.logsError, refetch: state.refetch }),
   useCreateWebhook: () => ({ isPending: false, mutateAsync: state.mutate }), useUpdateWebhook: () => ({ isPending: false, mutateAsync: state.mutate }),
   useDeleteWebhook: () => ({ isPending: false, mutateAsync: state.mutate }), useRetryDelivery: () => ({ isPending: false, mutateAsync: state.mutate }),
+  useRetryFailedDeliveries: () => ({ isPending: false, mutateAsync: state.ripeti }),
 }));
-beforeEach(() => { state.error = false; state.loading = false; state.logsError = false; state.manage = true; state.webhook = {}; state.invoke.mockReset(); state.refetch.mockClear(); state.mutate.mockClear(); state.toast.mockClear(); });
+beforeEach(() => { state.error = false; state.loading = false; state.logsError = false; state.manage = true; state.webhook = {}; state.invii = []; state.ripeti.mockReset(); state.invoke.mockReset(); state.refetch.mockClear(); state.mutate.mockClear(); state.toast.mockClear(); });
 afterEach(cleanup);
 describe("Webhook: informazioni affidabili", () => {
   it("un errore non viene mostrato come elenco vuoto", () => {
@@ -141,5 +142,29 @@ describe("Webhook: informazioni affidabili", () => {
       expect.objectContaining({ title: "Indirizzo non valido", description: expect.stringMatching(/deve cominciare con https:\/\//) }),
     );
     expect(state.mutate).not.toHaveBeenCalled();
+  });
+  const invio = (id: string, status: string) => ({ id, webhook_id: "w1", event_type: "contact.created", payload: { id }, status, http_status: 500, response_body: null as string | null, duration_ms: 1, attempt_count: 4, created_at: "2026-12-22T10:00:00Z" });
+  it("ripete tutti i falliti dal più vecchio e dice quanti sono tornati in coda", async () => {
+    state.invii = [invio("d3", "failed"), invio("d2", "success"), invio("d1", "failed")];
+    state.ripeti.mockResolvedValue({ inCoda: 1, totale: 2 });
+    render(<SettingsWebhooks />);
+    fireEvent.click(screen.getByRole("button", { name: "Invii di CRM locale" }));
+    fireEvent.click(await screen.findByLabelText("Mostra solo i falliti (2)"));
+    expect(screen.queryByText("Consegnato")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ripeti tutti i falliti" }));
+    await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Rimessi in coda 1 invii su 2. Riprova gli altri tra poco." })));
+    expect(state.ripeti).toHaveBeenCalledWith(["d1", "d3"]);
+  });
+  it("da fermo non si ripete niente, e lo spiega", async () => {
+    state.webhook = { is_active: false }; state.invii = [invio("d1", "failed")];
+    render(<SettingsWebhooks />);
+    fireEvent.click(screen.getByRole("button", { name: "Invii di CRM locale" }));
+    expect(await screen.findByRole("button", { name: "Ripeti tutti i falliti" })).toBeDisabled();
+    expect(screen.getByText("Per ripetere gli invii riattiva prima il webhook.")).toBeInTheDocument();
+  });
+  it("l'esempio cambia con l'evento scelto", () => {
+    render(<SettingsWebhooks />);
+    fireEvent.change(screen.getByLabelText("Esempio per l'evento"), { target: { value: "order.completed" } });
+    expect(screen.getByText(/"order_code": "2026-014"/)).toBeInTheDocument();
   });
 });

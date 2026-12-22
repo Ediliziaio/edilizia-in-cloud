@@ -11,9 +11,11 @@ import {
   useDeleteWebhook,
   useWebhookDeliveries,
   useRetryDelivery,
+  useRetryFailedDeliveries,
 } from "@/hooks/useWebhooks";
 import type { Webhook } from "@/types/webhooks";
 import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { esempioAvviso } from "@/lib/webhookEsempi";
 import { controllaIndirizzoWebhook } from "@/lib/webhookIndirizzo";
 import { motivoEdge } from "@/lib/edgeFunctionError";
 import { supabase } from "@/integrations/supabase/client";
@@ -391,6 +393,8 @@ function DeliveriesSheet({
   const t = useT();
   const { data: deliveries = [], isLoading, isError, refetch } = useWebhookDeliveries(open ? webhook?.id ?? null : null, open);
   const retryMutation = useRetryDelivery(webhook?.id ?? null);
+  const retryAll = useRetryFailedDeliveries(webhook?.id ?? null);
+  const [soloFalliti, setSoloFalliti] = useState(false);
   const { toast } = useToast();
   const [visibleCount, setVisibleCount] = useState(20);
   const copia = useCopia();
@@ -412,8 +416,19 @@ function DeliveriesSheet({
     return { success, failed, total, successRate };
   })();
 
-  const visibleDeliveries = deliveries.slice(0, visibleCount);
-  const hasMore = visibleCount < deliveries.length;
+  const falliti = deliveries.filter((d) => d.status === "failed");
+  // Finiti i falliti il filtro si spegne da solo, altrimenti resterebbe un elenco vuoto.
+  const elenco = soloFalliti && falliti.length > 0 ? falliti : deliveries;
+  const visibleDeliveries = elenco.slice(0, visibleCount);
+  const hasMore = visibleCount < elenco.length;
+
+  const ripetiFalliti = async () => {
+    // Dal più vecchio: l'altro programma riceve i fatti nell'ordine in cui sono successi.
+    const { inCoda, totale } = await retryAll.mutateAsync(falliti.map((d) => d.id).reverse());
+    if (inCoda === totale) toast({ title: t("Rimessi in coda {n} invii", { n: inCoda }) });
+    else if (inCoda > 0) toast({ title: t("Rimessi in coda {n} invii su {tot}. Riprova gli altri tra poco.", { n: inCoda, tot: totale }), variant: "destructive" });
+    else toast({ title: t("Non sono riuscito a ripetere l'invio"), description: t("Riprova tra poco."), variant: "destructive" });
+  };
 
   const statusConfig: Record<string, { label: string; className: string; icon: typeof CheckCircle2 }> = {
     success:  { label: t("Consegnato"),  className: "text-green-600 bg-green-100 dark:bg-green-950/30 dark:text-green-400",  icon: CheckCircle2 },
@@ -430,7 +445,7 @@ function DeliveriesSheet({
             <Activity className="h-5 w-5" />
             {t("Invii —")} {webhook?.name}
           </SheetTitle>
-          <SheetDescription>{t("Gli ultimi 100 invii di questo webhook.")}</SheetDescription>
+          <SheetDescription>{t("Gli ultimi 100 invii di questo webhook.")} {t("Teniamo il registro per 90 giorni.")}</SheetDescription>
         </SheetHeader>
 
         {/* KPI statistiche */}
@@ -455,6 +470,22 @@ function DeliveriesSheet({
                 {stats.successRate != null ? `${stats.successRate}%` : "—"}
               </p>
             </div>
+          </div>
+        )}
+
+        {!isLoading && !isError && falliti.length > 0 && (
+          <div className="mt-3 space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                <Checkbox checked={soloFalliti} onCheckedChange={(v) => setSoloFalliti(!!v)} />
+                {t("Mostra solo i falliti ({n})", { n: falliti.length })}
+              </label>
+              <Button variant="outline" size="sm" onClick={() => void ripetiFalliti()} disabled={!canManage || !webhook?.is_active || retryAll.isPending || retryMutation.isPending}>
+                {retryAll.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RotateCcw className="mr-1 h-3 w-3" />}
+                {t("Ripeti tutti i falliti")}
+              </Button>
+            </div>
+            {!webhook?.is_active && <p className="text-xs text-muted-foreground">{t("Per ripetere gli invii riattiva prima il webhook.")}</p>}
           </div>
         )}
 
@@ -500,7 +531,7 @@ function DeliveriesSheet({
                               });
                             }
                           }}
-                          disabled={!canManage || retryMutation.isPending}
+                          disabled={!canManage || !webhook?.is_active || retryMutation.isPending || retryAll.isPending}
                         >
                           {retryMutation.isPending ? (
                             <Loader2 className="h-3 w-3 mr-1 animate-spin" />
@@ -543,7 +574,7 @@ function DeliveriesSheet({
                 variant="outline"
                 size="sm"
                 onClick={() => setVisibleCount((n) => n + 20)}
-              >{t("Carica altri {valore}", { valore: Math.min(20, deliveries.length - visibleCount) })}</Button>
+              >{t("Carica altri {valore}", { valore: Math.min(20, elenco.length - visibleCount) })}</Button>
             </div>
           )}
         </div>
@@ -553,12 +584,6 @@ function DeliveriesSheet({
 }
 
 // ===== Per chi programma l'altro servizio =====
-const ESEMPIO_AVVISO = `{
-  "id": "5f0c1d3e-…",
-  "event": "contact.created",
-  "timestamp": "2026-12-22T10:15:00Z",
-  "data": { "id": "…", "first_name": "Mario", "email": "mario@example.com" }
-}`;
 const ESEMPIO_FIRMA = `const attesa = "sha256=" + crypto
   .createHmac("sha256", CHIAVE)
   .update(req.headers["x-webhook-timestamp"] + "." + corpoRicevuto)
@@ -568,6 +593,7 @@ const valida = attesa === req.headers["x-webhook-signature-v2"];`;
 function GuidaRicezione() {
   const t = useT();
   const copia = useCopia();
+  const [evento, setEvento] = useState("contact.created");
   return (
     <details className="rounded-xl border bg-card px-4 py-3 text-sm">
       <summary className="cursor-pointer font-medium">{t("Per chi programma l'altro servizio")}</summary>
@@ -575,9 +601,20 @@ function GuidaRicezione() {
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
           <li>{t("L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.")}</li>
           <li>{t("Se non rispondi, riproviamo dopo 5, 15 e 60 minuti.")}</li>
+          <li>{t("Se l'indirizzo continua a non rispondere il webhook si ferma, e chi gestisce le integrazioni riceve una notifica.")}</li>
           <li>{t("Lo stesso avviso può arrivare due volte: usa il campo «id» per scartare i doppioni.")}</li>
         </ul>
-        {([[t("Cosa ricevi"), ESEMPIO_AVVISO], [t("Controllo della firma (Node.js)"), ESEMPIO_FIRMA]] as const).map(([titolo, codice]) => (
+        <div className="space-y-1">
+          <Label htmlFor="webhook-esempio">{t("Esempio per l'evento")}</Label>
+          <select id="webhook-esempio" value={evento} onChange={(e) => setEvento(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:max-w-sm">
+            {Object.entries(WEBHOOK_EVENTS).map(([gruppo, eventi]) => (
+              <optgroup key={gruppo} label={t(gruppo)}>
+                {eventi.map((e) => <option key={e} value={e}>{t(ETICHETTE_EVENTI_WEBHOOK[e])}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+        {([[t("Cosa ricevi"), esempioAvviso(evento)], [t("Controllo della firma (Node.js)"), ESEMPIO_FIRMA]] as const).map(([titolo, codice]) => (
           <div key={titolo}>
             <div className="flex items-center justify-between gap-2">
               <p className="font-medium">{titolo}</p>
@@ -795,7 +832,7 @@ export default function SettingsWebhooks() {
       <InboundAutomationWebhooks companyId={companyId} canManage={canManageWebhooks} />
 
       {formOpen && <WebhookFormDialog key={editingWebhook?.id ?? "new"} open onOpenChange={setFormOpen} webhook={editingWebhook} companyId={companyId} canManage={canManageWebhooks} />}
-      {logsOpen && <DeliveriesSheet key={logsWebhook?.id} open onOpenChange={setLogsOpen} webhook={logsWebhook} canManage={canManageWebhooks} />}
+      {logsOpen && <DeliveriesSheet key={logsWebhook?.id} open onOpenChange={setLogsOpen} webhook={webhooks.find((w) => w.id === logsWebhook?.id) ?? logsWebhook} canManage={canManageWebhooks} />}
     </div>
   );
 }

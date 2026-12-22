@@ -155,3 +155,24 @@ export function useRetryDelivery(webhookId: string | null) {
     onSettled: () => qc.invalidateQueries({ queryKey: ["webhook-deliveries", webhookId] }),
   });
 }
+
+/** Rimette in coda gli invii falliti uno alla volta: il server controlla permesso e stato di ciascuno. */
+export function useRetryFailedDeliveries(webhookId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (deliveryIds: string[]) => {
+      if (!webhookId) throw new Error("Webhook richiesto");
+      let inCoda = 0;
+      for (const deliveryId of deliveryIds) {
+        const { data, error } = await supabase.functions.invoke("send-webhook", {
+          body: { webhook_id: webhookId, delivery_id: deliveryId },
+        });
+        if (!error && data?.status === "queued") inCoda++;
+        // Se il primo è rifiutato (permesso, webhook fermo) lo sarebbero anche gli altri.
+        else if (inCoda === 0) break;
+      }
+      return { inCoda, totale: deliveryIds.length };
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["webhook-deliveries", webhookId] }),
+  });
+}

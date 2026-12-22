@@ -76733,5 +76733,13 @@ const dizionario: Dizionario = {
   "Un sito, una landing o un altro servizio manda qui i suoi dati e fa partire una tua automazione.": "Un site, o pagină de destinație sau alt serviciu trimite aici datele și pornește o automatizare de-a ta.",
   "Usa una scheda che esiste già": "Folosește o fișă existentă",
   "Va nell'altro programma, nell'intestazione «Authorization: Bearer». Mai nell'indirizzo.": "Se pune în celălalt program, în antetul «Authorization: Bearer». Niciodată în adresă.",
+  "Teniamo il registro per 90 giorni.": "Păstrăm registrul 90 de zile.",
+  "Mostra solo i falliti ({n})": "Arată doar cele eșuate ({n})",
+  "Ripeti tutti i falliti": "Repetă toate cele eșuate",
+  "Per ripetere gli invii riattiva prima il webhook.": "Pentru a repeta trimiterile, reactivează întâi webhookul.",
+  "Rimessi in coda {n} invii": "{n} trimiteri repuse în coadă",
+  "Rimessi in coda {n} invii su {tot}. Riprova gli altri tra poco.": "{n} din {tot} trimiteri repuse în coadă. Încearcă din nou restul peste puțin.",
+  "Se l'indirizzo continua a non rispondere il webhook si ferma, e chi gestisce le integrazioni riceve una notifica.": "Dacă adresa tot nu răspunde, webhookul se oprește, iar cine gestionează integrările primește o notificare.",
+  "Esempio per l'evento": "Exemplu pentru evenimentul",
 };
 export default dizionario;

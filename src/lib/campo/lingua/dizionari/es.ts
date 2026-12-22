@@ -76436,5 +76436,13 @@ const dizionario: Dizionario = {
   "Un sito, una landing o un altro servizio manda qui i suoi dati e fa partire una tua automazione.": "Una web, una landing u otro servicio envía aquí sus datos e inicia una de tus automatizaciones.",
   "Usa una scheda che esiste già": "Usar una ficha que ya existe",
   "Va nell'altro programma, nell'intestazione «Authorization: Bearer». Mai nell'indirizzo.": "Va en el otro programa, en la cabecera «Authorization: Bearer». Nunca en la dirección.",
+  "Teniamo il registro per 90 giorni.": "Guardamos el registro 90 días.",
+  "Mostra solo i falliti ({n})": "Mostrar solo los fallidos ({n})",
+  "Ripeti tutti i falliti": "Repetir todos los fallidos",
+  "Per ripetere gli invii riattiva prima il webhook.": "Para repetir los envíos, reactiva antes el webhook.",
+  "Rimessi in coda {n} invii": "{n} envíos de nuevo en cola",
+  "Rimessi in coda {n} invii su {tot}. Riprova gli altri tra poco.": "{n} de {tot} envíos de nuevo en cola. Prueba los demás en un momento.",
+  "Se l'indirizzo continua a non rispondere il webhook si ferma, e chi gestisce le integrazioni riceve una notifica.": "Si la dirección sigue sin responder, el webhook se detiene y quien gestiona las integraciones recibe una notificación.",
+  "Esempio per l'evento": "Ejemplo para el evento",
 };
 export default dizionario;
