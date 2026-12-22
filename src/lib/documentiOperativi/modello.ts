@@ -31,6 +31,8 @@ export interface RigaDocumentoOperativo {
   sconto?: number;
   iva?: number | null;
   importo?: number;
+  /** Percentuale già dentro l'importo di un viaggio: si scrive accanto alla tariffa, altrimenti il conto non torna. */
+  maggiorazione?: number;
   gruppo?: string;
   lavorazione?: string;
   categoriaRendiconto?: string;
@@ -502,7 +504,7 @@ export function celleRiga(
 }
 export const kmRigaTrasporto = (r: RigaDocumentoOperativo) => unitaChilometro(r.unita) ? r.quantita : r.km;
 export const quantitaETariffaTrasporto = (r: RigaDocumentoOperativo, separatore = " ") =>
-  `${numeroIt(r.quantita)} ${r.unita === "viaggio" && r.quantita !== 1 ? "viaggi" : r.unita}${r.prezzo == null ? "" : `${separatore}× ${euro(r.prezzo)}`}`;
+  `${numeroIt(r.quantita)} ${r.unita === "viaggio" && r.quantita !== 1 ? "viaggi" : r.unita}${r.prezzo == null ? "" : `${separatore}× ${euro(r.prezzo)}${r.maggiorazione ? `${separatore}+${numeroIt(r.maggiorazione)}%` : ""}`}`;
 export function documentoIncompleto(d: DocumentoOperativo): boolean {
   return (
     d.tipo !== "richiesta" &&

@@ -7,8 +7,8 @@
  * c'è una bozza il documento esce con «BOZZA», come il rendiconto del singolo giorno.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { CATEGORIE, importoRiga, leggiRendiconto, viaggioInParole, type DettaglioRendiconto, type RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
-import { descrizioneRiga, ivaDellaCommessa, rigaTrasporto, soloTrasporti } from "./preparaRendicontoGiornaliero";
+import { CATEGORIE, leggiRendiconto, viaggioInParole, type DettaglioRendiconto, type RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
+import { descrizioneRiga, importoStampato, ivaDellaCommessa, rigaTrasporto, soloTrasporti } from "./preparaRendicontoGiornaliero";
 import { leggiDestinatarioRapporto } from "./destinatarioRapporto";
 import type { DocumentoOperativo, RigaDocumentoOperativo } from "./modello";
 import type { RaggruppamentoPeriodo } from "@/lib/modelliPdf/catalogo";
@@ -50,7 +50,7 @@ export function righeDelPeriodo(
         unita: r.unita,
         quantita: r.quantita,
         prezzo: r.prezzo_unitario,
-        importo: importoRiga(r),
+        importo: importoStampato(r),
         gruppo: perGiorno
           ? blocco
           : raggruppamento === "voce" || r.categoria === "manodopera"

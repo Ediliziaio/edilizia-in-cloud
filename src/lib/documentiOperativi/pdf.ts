@@ -445,11 +445,11 @@ export function creaPdfOperativo(
           r.oreMezzo ? `${numeroIt(r.oreMezzo)} h mezzo` : null,
         ].filter(Boolean).join("\n"),
       },
-      { title: "KM", width: 10, align: "right", value: (r) => {
+      { title: "KM", width: 14, align: "right", value: (r) => {
         const km = kmRigaTrasporto(r);
         return km == null ? "-" : numeroIt(km);
       } },
-      { title: "DDT", width: 29, value: (r) => r.ddt || "-" },
+      { title: "DDT", width: 25, value: (r) => r.ddt || "-" },
       { title: "QUANTITÀ E TARIFFA", width: 24, align: "right", value: (r) => quantitaETariffaTrasporto(r, "\n") },
       { title: "IMPORTO", width: 22, align: "right", value: totaleTrasporto },
     ];
