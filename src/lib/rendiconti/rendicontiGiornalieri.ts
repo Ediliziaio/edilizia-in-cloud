@@ -292,7 +292,7 @@ export function payloadSalva(b: BozzaRendiconto) {
       unita: r.unita,
       quantita: r.quantita,
       // Il prezzo si manda solo se scritto a mano o se non c'è nessuna voce (generale o del committente).
-      ...(r.prezzo_a_mano || (!r.listino_voce_id && !r.appalto_tariffa_id && !r.subappaltatore_id) ? { prezzo_unitario: r.prezzo_unitario } : {}),
+      ...(r.prezzo_a_mano || (!r.listino_voce_id && !r.appalto_tariffa_id && !r.subappaltatore_id && r.prezzo_fonte !== "committente") ? { prezzo_unitario: r.prezzo_unitario } : {}),
       prezzo_a_mano: r.prezzo_a_mano,
       ...(r.listino_voce_id ? { listino_voce_id: r.listino_voce_id } : {}),
       // Con il prezzo a mano la voce del committente non si manda: il prezzo lo ha scritto l'utente.
