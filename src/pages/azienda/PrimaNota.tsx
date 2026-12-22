@@ -29,7 +29,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { NotaRiga } from "@/components/shared/NotaRiga";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { costruisciRegistro, htmlRegistroPrimaNota, periodoInLettere, righeExcelPrimaNota } from "@/lib/contabilita/registroPrimaNota";
 import { useNavigate } from "react-router-dom";
@@ -316,18 +316,7 @@ function PrimaNotaInner() {
   // registro si legge dal primo giorno, col saldo che cammina.
   const [stampa, setStampa] = useState<string | null>(null);
   const [preparo, setPreparo] = useState(false);
-  const anagrafica = useAnagraficaAzienda();
-  const intestazione = {
-    ragione_sociale: anagrafica.data?.ragione_sociale ?? "",
-    partita_iva: anagrafica.data?.partita_iva ?? null,
-    codice_fiscale: anagrafica.data?.codice_fiscale ?? null,
-    indirizzo_via: anagrafica.data?.indirizzo_via ?? null,
-    indirizzo_numero_civico: anagrafica.data?.indirizzo_numero_civico ?? null,
-    indirizzo_cap: anagrafica.data?.indirizzo_cap ?? null,
-    indirizzo_comune: anagrafica.data?.indirizzo_comune ?? null,
-    indirizzo_provincia: anagrafica.data?.indirizzo_provincia ?? null,
-    logo_url: anagrafica.data?.logo_url ?? null,
-  };
+  const intestazione = useIntestazioneAzienda();
 
   const preparaRegistro = async () => {
     const tutte = await fetchAllForExport();

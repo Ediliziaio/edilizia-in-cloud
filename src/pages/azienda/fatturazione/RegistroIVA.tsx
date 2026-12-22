@@ -25,7 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Printer, FileSpreadsheet } from "lucide-react";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { htmlRegistroIva, righeExcelIva } from "@/lib/contabilita/registroIva";
 import { periodoInLettere } from "@/lib/contabilita/registroPrimaNota";
@@ -149,7 +149,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
   const iva = useLiquidazioneIVA();
   // Prima dei return qui sotto: un hook dopo un return anticipato manda in errore la pagina.
   const [stampa, setStampa] = useState<string | null>(null);
-  const anagrafica = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   // La norma del titolo di inapplicabilità sta sui codici IVA dell'azienda (L17):
   // finché non sono caricati, la stampa usa l'insieme standard.
   const ivaCodici = useIvaCodici();
@@ -174,17 +174,6 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
   // Stampa ed Excel del registro (09/11/2026): prima si poteva solo esportare
   // un CSV senza intestazione, e chi porta il trimestre al commercialista si
   // trovava numeri senza di chi sono né di che periodo.
-  const intestazione = {
-    ragione_sociale: anagrafica.data?.ragione_sociale ?? "",
-    partita_iva: anagrafica.data?.partita_iva ?? null,
-    codice_fiscale: anagrafica.data?.codice_fiscale ?? null,
-    indirizzo_via: anagrafica.data?.indirizzo_via ?? null,
-    indirizzo_numero_civico: anagrafica.data?.indirizzo_numero_civico ?? null,
-    indirizzo_cap: anagrafica.data?.indirizzo_cap ?? null,
-    indirizzo_comune: anagrafica.data?.indirizzo_comune ?? null,
-    indirizzo_provincia: anagrafica.data?.indirizzo_provincia ?? null,
-    logo_url: anagrafica.data?.logo_url ?? null,
-  };
   const apriStampa = () =>
     setStampa(htmlRegistroIva({ azienda: intestazione, righe: filtered, lato: side, dal: p.dal, al: p.al, sezionale: registri.perSezionale.get(sezionale)?.nome, codici: ivaCodici.codici.length ? ivaCodici.codici : null }));
   const scaricaExcel = async () => {

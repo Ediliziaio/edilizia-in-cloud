@@ -82,7 +82,7 @@ const VOCI_SPP: Array<[string, string]> = [
   ["A.VIII", "VIII - Utili (perdite) portati a nuovo"], ["A.IX", "IX - Utile (perdita) dell'esercizio"],
   ["B", "B) Fondi per rischi e oneri"], ["B.1", "1) per trattamento di quiescenza e obblighi simili"], ["B.4", "4) altri"],
   ["C", "C) Trattamento di fine rapporto di lavoro subordinato"],
-  ["D", "D) Debiti"], ["D.4", "4) debiti verso banche"], ["D.5", "5) debiti verso altri finanziatori"], ["D.6", "6) acconti"], ["D.7", "7) debiti verso fornitori"], ["D.10", "10) debiti verso imprese collegate"],
+  ["D", "D) Debiti"], ["D.3", "3) debiti verso soci per finanziamenti"], ["D.4", "4) debiti verso banche"], ["D.5", "5) debiti verso altri finanziatori"], ["D.6", "6) acconti"], ["D.7", "7) debiti verso fornitori"], ["D.10", "10) debiti verso imprese collegate"],
   ["D.12", "12) debiti tributari"], ["D.13", "13) debiti verso istituti di previdenza e di sicurezza sociale"], ["D.14", "14) altri debiti"],
   ["E", "E) Ratei e risconti"],
 ];
@@ -122,7 +122,7 @@ const sezioneDi = (c: ContoContabile): "SPA" | "SPP" | "CE" =>
  */
 const VOCE_SE_CONTRARIO: Record<"SPA" | "SPP", Record<string, string>> = {
   SPA: { "C.IV": "D.4", "C.IV.1": "D.4", "C.II": "D.14", "C.II.1": "D.6", "C.II.5-bis": "D.12", "C.II.5-ter": "D.12", "C.II.5-quater": "D.14" },
-  SPP: { D: "C.II.5-quater", "D.4": "C.IV.1", "D.5": "C.II.5-quater", "D.6": "C.II.1", "D.7": "C.II.5-quater", "D.10": "C.II.5-quater",
+  SPP: { D: "C.II.5-quater", "D.3": "C.II.5-quater", "D.4": "C.IV.1", "D.5": "C.II.5-quater", "D.6": "C.II.1", "D.7": "C.II.5-quater", "D.10": "C.II.5-quater",
     "D.12": "C.II.5-bis", "D.13": "C.II.5-quater", "D.14": "C.II.5-quater" },
 };
 
@@ -174,6 +174,35 @@ export function vociDiDettaglio(sezione: "SPA" | "SPP" | "CE", voce: string | nu
   const schema = sezione === "SPA" ? VOCI_SPA : sezione === "SPP" ? VOCI_SPP : VOCI_CE;
   return schema.filter(([c]) => c.startsWith(`${v}.`)).map(([codice, etichetta]) => ({ codice, etichetta }));
 }
+
+/**
+ * La voce di bilancio che di solito spetta a un conto con questo nome: vale la prima riga della tabella che sta
+ * fra le voci possibili e somiglia al nome. In fondo, per ogni gruppo, la voce neutra («altri debiti»).
+ */
+const VOCE_DAL_NOME: Array<[string, RegExp]> = [
+  // Debiti
+  ["D.3", /soci\b.*finanziament|finanziament.*soci\b/], ["D.4", /mutu|finanziament|banc|\bfid[oi]\b|scopert|carta di credito/], ["D.13", /inps|inail|cassa edile|contribut|previdenz|pension/],
+  ["D.12", /\biva\b|erario|irpef|\bires\b|\birap\b|addizional|tribut|impost|\bimu\b|rottamaz|cartell|ritenut(?!.*garanzia)/],
+  ["D.7", /fornitor|subappalt|fattur|garanzia/], ["D.6", /client|accont|caparr/], ["D.14", /./],
+  // Crediti
+  ["C.II.1", /client|fattur|garanzia/], ["C.II.5-bis", /\biva\b|erario|irpef|\bires\b|\birap\b|impost|tribut|bonus|transizione|ritenut/], ["C.II.5-quater", /./],
+  // Costi
+  ["B.9.c", /\btfr\b|fine rapporto/], ["B.9.a", /salar|stipend|straordinari|mensilit|\bferie\b|premi di produzione/], ["B.9.b", /contribut(?!.*compensi)|\binps\b|\binail\b|oneri social/],
+  ["B.9.d", /quiescenza|pension/], ["B.9.e", /costi del personale/], ["B.10.d", /svalutazion.*credit/], ["B.10.c", /svalutazion/],
+  ["B.10.a", /ammortament.*immaterial/], ["B.10.b", /ammortament/], ["B.12", /accantonament.*risch/], ["B.13", /accantonament/], ["B.11", /variazion.*rimanenz/],
+  ["B.14", /oneri diversi|tass[ae]|\bimpost|\bimu\b|\btari\b|\bbollo\b|mult[ae]|sanzion|diritti cameral|quote associat|arrotondament|perdite/],
+  ["B.7", /serviz|consulenz|manutenzion.*(ordinari|ripar)|con operatore|montaggio|trasport/],
+  ["B.8", /affitt|nolegg|\bnol[oi]\b|leasing|locazion|godimento/],
+  ["B.6", /material|carburant|ferro|acciai|cement|calcestruzz|malt[ae]|legn|laterizi|piastrell|inerti|isolant|pittur|vernic|imball|ricamb|cancelleri|abbigliament|consumo/], ["B.7", /./],
+  // Proventi e oneri finanziari, ricavi
+  ["C.16", /attiv|provent|dividend/], ["C.17", /./], ["A.3", /variazion/], ["A.1", /ricav.*(vendit|lavor|prestaz)|vendit|prestaz/], ["A.5", /./],
+  // Immobilizzazioni, rimanenze, disponibilità, netto, fondi
+  ["B.II.1", /terren|fabbricat|capannon|immobil/], ["B.II.2", /impiant|macchinari|escavator|\bgru\b/], ["B.II.3", /attrezzat|pontegg/], ["B.II.4", /./],
+  ["B.I.3", /software|licenz|brevett/], ["B.I.7", /./], ["B.III.1", /./], ["C.I.3", /lavori in corso/], ["C.I.1", /./], ["C.IV.3", /cassa|contant/], ["C.IV.1", /./],
+  ["A.I", /capital/], ["A.IV", /legale/], ["A.VIII", /portat/], ["A.IX", /esercizio/], ["A.VI", /./], ["B.1", /quiescenza|pension/], ["B.4", /./],
+];
+export const voceDalNome = (nome: string, possibili: readonly string[]): string | undefined =>
+  VOCE_DAL_NOME.find(([voce, parole]) => possibili.includes(voce) && parole.test(nome.toLowerCase()))?.[0];
 
 /** Le righe della sezione: ogni macrovoce col suo totale, poi le voci che hanno un importo. */
 function righeSezione(perVoce: Map<string, number>, schema: Array<[string, string]>, radici: string[]): RigaCee[] {

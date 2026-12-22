@@ -36,7 +36,7 @@ import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +49,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { eseguiPerRiga, messaggioErroreOperazione } from "@/lib/operazioniPerRiga";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
-import { dataPropostaStorno, dopoLAnnullo, doveSiAnnulla, percheScritturaNonCorreggibile, percheScritturaNonRettificabile, scritturaProvvisoria } from "@/lib/contabilita/rettificaScrittura";
+import { dalGiroAutomatico, dataPropostaStorno, dopoLAnnullo, doveSiAnnulla, percheScritturaNonCorreggibile, percheScritturaNonRettificabile, scritturaProvvisoria } from "@/lib/contabilita/rettificaScrittura";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { scaricaCsv } from "@/lib/csv";
 import { FiscalSectionHeader } from "@/components/fatturazione/FiscalSectionLayout";
@@ -87,7 +87,6 @@ import { bilancioASezioni, bilancioCee, bilancioDiVerifica, htmlBilancioCee, htm
 import { RiquadroNumero } from "@/components/dashboard/RiquadroNumero";
 import { GraficoRicaviCosti } from "@/components/charts/grafici/GraficoRicaviCosti";
 import { useIsMobile } from "@/hooks/use-mobile";
-import type { AziendaIntestazione } from "@/lib/contabilita/documentoContabile";
 import { conSoggetti, contoAPartite, htmlMastrino, mastrino, partitario, type EsitoPartite } from "@/lib/contabilita/mastrini";
 import { leggiPianoDeiConti } from "@/lib/contabilita/leggiConti";
 import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
@@ -453,7 +452,7 @@ function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyI
   const qc = useQueryClient();
   const scritture = useScritture(companyId, anno);
   const esercizio = useEsercizio(companyId, anno).data;
-  const anagrafica = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   const [nuova, setNuova] = useState(() => periodo.params.get("nuova") === "scrittura");
   const [stampa, setStampa] = useState<string | null>(null);
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -629,13 +628,8 @@ function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyI
   const fino = ultima ? Number(ultima.slice(5, 7)) : 0;
   const perMese = Array.from({ length: fino }, (_, i) => elenco.filter((s) => Number(s.data_registrazione.slice(5, 7)) === i + 1 && s.data_registrazione.startsWith(String(anno))).length);
   const apriStampa = (filtrata = false) => {
-    const a = anagrafica.data;
     setStampa(htmlLibroGiornale({
-      azienda: {
-        ragione_sociale: a?.ragione_sociale ?? "", partita_iva: a?.partita_iva ?? null, codice_fiscale: a?.codice_fiscale ?? null,
-        indirizzo_via: a?.indirizzo_via ?? null, indirizzo_numero_civico: a?.indirizzo_numero_civico ?? null, indirizzo_cap: a?.indirizzo_cap ?? null,
-        indirizzo_comune: a?.indirizzo_comune ?? null, indirizzo_provincia: a?.indirizzo_provincia ?? null, logo_url: a?.logo_url ?? null,
-      },
+      azienda: intestazione,
       selezione: filtrata ? filtroGiornale : undefined,
       scritture: elenco, conti, dal: `${anno}-01-01`, al: `${anno}-12-31`,
     }));
@@ -861,7 +855,7 @@ function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyI
             toast.error(tTesto("Il giornale è bloccato, ma la stampa non si è aperta"), { description: tTesto("Aprila con «Stampa libro giornale».") });
             return;
           }
-          setStampa(htmlLibroGiornale({ azienda: intestazioneDa(anagrafica.data), scritture: lette.data, conti, dal, al, definitiva: true }));
+          setStampa(htmlLibroGiornale({ azienda: intestazione, scritture: lette.data, conti, dal, al, definitiva: true }));
         }} />
       <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
@@ -918,7 +912,7 @@ function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, 
             <DocumentoScrittura companyId={companyId} scrittura={dettaglio} />
             {dettaglio.documento_data && <span>{tTesto("del {data}", { data: String(dataIt(dettaglio.documento_data) ?? "") })}</span>}
           </div>
-          {dettaglio.a_mano && (
+          {dettaglio.a_mano && dalGiroAutomatico(dettaglio) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
               <span>{tTesto("Corretta a mano: l’aggiornamento automatico non la riscrive più, anche se il documento cambia.")}</span>
               {onRiallinea && <Button size="sm" variant="outline" onClick={() => { onClose(); onRiallinea(); }}>{tTesto("Riallinea al documento")}</Button>}
@@ -1222,21 +1216,13 @@ function StornaScrittura({ scrittura, esercizio, etichetta, onClose, onFatto }: 
   );
 }
 
-function intestazioneDa(a: ReturnType<typeof useAnagraficaAzienda>["data"]): AziendaIntestazione {
-  return {
-    ragione_sociale: a?.ragione_sociale ?? "", partita_iva: a?.partita_iva ?? null, codice_fiscale: a?.codice_fiscale ?? null,
-    indirizzo_via: a?.indirizzo_via ?? null, indirizzo_numero_civico: a?.indirizzo_numero_civico ?? null, indirizzo_cap: a?.indirizzo_cap ?? null,
-    indirizzo_comune: a?.indirizzo_comune ?? null, indirizzo_provincia: a?.indirizzo_provincia ?? null, logo_url: a?.logo_url ?? null,
-  };
-}
-
 /** Bilancio di verifica e bilancio CEE dell'esercizio, dalle scritture. */
 function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; anno: number; conti: ContoContabile[]; puoScrivere: boolean }) {
   const t = useT();
   const scritture = useScritture(companyId, anno);
   const mancano = useSaldiMancanti(companyId, anno, scritture.data ?? []);
   const isMobile = useIsMobile();
-  const anagrafica = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   const [stampa, setStampa] = useState<{ html: string; nome: string } | null>(null);
   // Per default la lettura dello studio: stato patrimoniale e conto economico divisi (11/11/2026).
   const [vista, setVista] = useState<"sezioni" | "verifica">("sezioni");
@@ -1250,7 +1236,6 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
   const verifica = bilancioDiVerifica(saldi);
   const cee = bilancioCee(saldi);
   const sezioni = bilancioASezioni(saldi, conti, { dettaglioPartitari });
-  const azienda = intestazioneDa(anagrafica.data);
   const periodo = `Dal 01/01/${anno} al ${dataIt(dataBilancio)}`;
   // Il foglio stampato esce dalla pagina senza gli avvisi: che mancano i saldi iniziali lo deve dire lui.
   const avviso = mancano ? testoSaldiMancanti(mancano, anno, italiano) : undefined;
@@ -1272,13 +1257,13 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
               className={`rounded px-2.5 py-1 text-xs ${vista === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{t(l)}</button>
           ))}
         </div>
-        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioSezioni({ azienda, bilancio: sezioni, periodo, avviso }), nome: "Bilancio a sezioni" })}>
+        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioSezioni({ azienda: intestazione, bilancio: sezioni, periodo, avviso }), nome: "Bilancio a sezioni" })}>
           <Printer className="mr-1 h-4 w-4" />{t("Stampa stato patrimoniale e conto economico")}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioVerifica({ azienda, verifica, periodo, avviso }), nome: "Bilancio di verifica" })}>
+        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioVerifica({ azienda: intestazione, verifica, periodo, avviso }), nome: "Bilancio di verifica" })}>
           <Printer className="mr-1 h-4 w-4" />{t("Stampa bilancio di verifica")}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioCee({ azienda, bilancio: cee, periodo, avviso }), nome: "Bilancio CEE" })}>
+        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioCee({ azienda: intestazione, bilancio: cee, periodo, avviso }), nome: "Bilancio CEE" })}>
           <Printer className="mr-1 h-4 w-4" />{t("Stampa bilancio CEE")}
         </Button>
       </div>
@@ -1560,7 +1545,7 @@ function Mastrini({ companyId, anno, conti, puoScrivere }: { companyId: string; 
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
   const nomi = useMemo(() => new Map(conti.map(c => [c.id, `${c.codice} ${c.descrizione}`])), [conti]);
   const scritture = useScritture(companyId, anno);
-  const anagrafica = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   const periodo = useFiscalPeriod();
   const contoId = periodo.params.get("conto");
   // Di chi è ogni riga di clienti e fornitori, e che cosa l'anno porta con sé da quelli prima: una lettura
@@ -1656,7 +1641,7 @@ function Mastrini({ companyId, anno, conti, puoScrivere }: { companyId: string; 
         ) : null}
         {!aPartite ? (
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStampa(htmlMastrino({
-            azienda: intestazioneDa(anagrafica.data), scritture: soggetto ? elencoSoggetti : elenco, numeri: nGiornaleM, conto, soggetto: nomeSoggetto ?? undefined, chiaveSoggetto: soggetto ?? undefined,
+            azienda: intestazione, scritture: soggetto ? elencoSoggetti : elenco, numeri: nGiornaleM, conto, soggetto: nomeSoggetto ?? undefined, chiaveSoggetto: soggetto ?? undefined,
             dal: `${anno}-01-01`, al: `${anno}-12-31`,
           }))}><Printer className="mr-1 h-4 w-4" />{soggetto ? tTesto("Stampa scheda") : tTesto("Stampa mastrino")}</Button>
         ) : null}
@@ -1832,7 +1817,7 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
   const conPeriodo = sotto === "registri" || (sotto === "liquidazione" && (vistaLiquidazione === "f24" || vistaLiquidazione === "ritenute_bancarie"));
   const registriAperti = permessi.canViewBilling && (documenti.isEnabled || documenti.isPreview);
   const controllo = useControlloIva(companyId, anno);
-  const anagraficaIva = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   // Il percorso segue quello che si fa nelle sottoschede (LIPE confermata, giroconto, F24): si rilegge cambiando scheda.
   const { refetch: rileggiPercorso } = controllo;
   const sottoPrima = useRef(sotto);
@@ -1852,7 +1837,7 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
   return (
     <div className="space-y-3">
       <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} />
-      <FattureSenzaImporti anno={anno} documenti={controllo.data?.senzaImporti ?? []} azienda={intestazioneDa(anagraficaIva.data)} />
+      <FattureSenzaImporti anno={anno} documenti={controllo.data?.senzaImporti ?? []} azienda={intestazione} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div role="group" aria-label={t("Strumenti IVA")} className="flex flex-wrap gap-1">
           {SOTTOVISTE_IVA.map(([k, l]) => (
@@ -1895,7 +1880,7 @@ function LiquidazioneIva({ companyId, anno, puoScrivere, senzaImporti = [], peri
   const t = useT();
   const qc = useQueryClient();
   const isMobile = useIsMobile();
-  const anagrafica = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   const [stampa, setStampa] = useState<string | null>(null);
   const [sceltaTrimestrale, setTrimestrale] = useState(false);
   const trimestrale = periodicita ? periodicita === "trimestrale" : sceltaTrimestrale;
@@ -1951,12 +1936,12 @@ function LiquidazioneIva({ companyId, anno, puoScrivere, senzaImporti = [], peri
         </p></details>
         {mostrati && (
           <div className="ml-auto flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setStampa(htmlLiquidazioneContabile({ azienda: intestazioneDa(anagrafica.data), anno, trimestrale, credito, righe: righeLiquidazione(periodi, esiti.data!, incompleti) }))}>
+            <Button size="sm" variant="outline" onClick={() => setStampa(htmlLiquidazioneContabile({ azienda: intestazione, anno, trimestrale, credito, righe: righeLiquidazione(periodi, esiti.data!, incompleti) }))}>
               <Printer className="mr-1 h-4 w-4" />{t("Stampa liquidazioni")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => void exportXlsx({
               filename: `liquidazioni-iva-${anno}-${trimestrale ? "trimestrali" : "mensili"}.xlsx`,
-              brand: { company_name: anagrafica.data?.ragione_sociale || undefined,
+              brand: { company_name: intestazione.ragione_sociale || undefined,
                 title: `Liquidazioni IVA ${trimestrale ? "trimestrali" : "mensili"}`, subtitle: `Esercizio ${anno}` },
               sheets: [{ name: "Liquidazioni IVA", columns: COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE,
                 rows: righeExcelLiquidazioneContabile(righeLiquidazione(periodi, esiti.data!, incompleti)) as unknown[] }] as never,

@@ -11,7 +11,7 @@ import {
   codiceNuovoConto,
   type ContoContabile,
 } from "@/lib/contabilita/libroGiornale";
-import { vociDiDettaglio } from "@/lib/contabilita/bilancioCee";
+import { voceDalNome, vociDiDettaglio } from "@/lib/contabilita/bilancioCee";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,19 +24,11 @@ const sezioneDelMastro = (m: ContoContabile) =>
 
 /**
  * La voce di bilancio da proporre: quella precisa del mastro o, se il mastro ne ha una generica («D» debiti),
- * la più usata dai suoi conti. Con la sola voce generica l'importo entrava nel totale della sezione senza una
- * riga che lo spiegasse.
+ * quella che dice il nome del conto. Con la sola voce generica l'importo entrava nel totale della sezione senza
+ * una riga che lo spiegasse.
  */
-function voceProposta(m: ContoContabile, tutti: ContoContabile[]): string {
-  const voci = vociDiDettaglio(sezioneDelMastro(m), m.voce_cee).map((v) => v.codice);
-  if (!voci.length) return m.voce_cee ?? "";
-  const usate = tutti
-    .filter((c) => c.mastro_id === m.id && c.movimentabile && voci.includes(c.voce_cee ?? ""))
-    .map((c) => c.voce_cee!);
-  return [...voci].sort(
-    (a, b) => usate.filter((v) => v === b).length - usate.filter((v) => v === a).length,
-  )[0];
-}
+const voceProposta = (m: ContoContabile, nome: string): string =>
+  voceDalNome(nome, vociDiDettaglio(sezioneDelMastro(m), m.voce_cee).map((v) => v.codice)) ?? m.voce_cee ?? "";
 
 /** Nel conto economico la natura segue la voce: sotto «Proventi e oneri finanziari» ci sono gli uni e gli altri. */
 function naturaDelConto(m: ContoContabile, voce: string): ContoContabile["natura"] {
@@ -226,7 +218,7 @@ export function NuovoContoVeloce({
                       setVoce(
                         modello && descrizione === modello.nome.toUpperCase()
                           ? modello.voce
-                          : voceProposta(m, tutti),
+                          : voceProposta(m, descrizione),
                       );
                       setCodice(codiceNuovoConto(m, tutti));
                     }}

@@ -9,6 +9,7 @@ import type { Scrittura } from "@/lib/contabilita/libroGiornale";
 import { readFileSync } from "node:fs";
 import {
   dataPropostaStorno,
+  dalGiroAutomatico,
   dopoLAnnullo,
   doveSiAnnulla,
   ORIGINI_AUTOMATICHE,
@@ -82,6 +83,12 @@ describe("dopo uno storno o un'eliminazione", () => {
     expect(dopoLAnnullo({ origine: "ammortamenti" }, "eliminazione")).toContain("Fine anno");
     expect(dopoLAnnullo({ origine: "accredito_pos" }, "storno")).toContain("chiusure di cassa");
     expect(dopoLAnnullo({ origine: "accredito_pos" }, "eliminazione")).toContain("Documenti tenuti fuori");
+  });
+
+  it("«corretta a mano» riguarda solo le scritture che il giro automatico riscriverebbe", () => {
+    expect(dalGiroAutomatico({ origine: "fattura_ricevuta" })).toBe(true);
+    for (const origine of ["apertura", "ammortamenti", "liquidazione_iva", "accredito_pos", "manuale"] as const)
+      expect(dalGiroAutomatico({ origine })).toBe(false);
   });
 
   it("cessione e riapertura dei ratei si annullano da un'altra parte", () => {

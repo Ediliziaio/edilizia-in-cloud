@@ -21,9 +21,9 @@ const piano = [
   conto("finanza", "40", "costo", "C", null, "Proventi e oneri finanziari"),
   conto("tfr", "12", "passivo", "C", null, "Trattamento di fine rapporto"),
 ];
-const apri = () => render(
+const apri = (nome = "Addizionale regionale") => render(
   <QueryClientProvider client={new QueryClient()}>
-    <NuovoContoVeloce companyId="az" tutti={piano} nome="Addizionale regionale" onCreato={vi.fn()} onAnnulla={vi.fn()} />
+    <NuovoContoVeloce companyId="az" tutti={piano} nome={nome} onCreato={vi.fn()} onAnnulla={vi.fn()} />
   </QueryClientProvider>,
 );
 const crea = async () => {
@@ -34,13 +34,22 @@ const crea = async () => {
 beforeEach(() => m.rpc.mockReset().mockResolvedValue({ data: "nuovo", error: null }));
 afterEach(cleanup);
 
-it("sotto un mastro generico propone la voce più usata dai suoi conti, e si può cambiare", async () => {
+it("sotto un mastro generico propone la voce che dice il nome, e si può cambiare", async () => {
   apri();
   fireEvent.click(screen.getByText("Debiti"));
   const voce = screen.getByLabelText("Voce CEE");
   expect(voce).toHaveValue("D.12");
   fireEvent.change(voce, { target: { value: "D.14" } });
   expect(await crea()).toMatchObject({ p_voce_cee: "D.14", p_natura: "passivo", p_sezione_cee: "SPP", p_mastro: "debiti" });
+});
+
+it.each([
+  ["Mutuo BCC", "D.4"], ["Soci c/finanziamenti", "D.3"], ["Inail c/contributi", "D.13"], ["Subappaltatori c/garanzia", "D.7"],
+  ["Cauzioni passive", "D.14"], ["Mario Rossi", "D.14"],
+])("«%s» fra i debiti va in %s, non nella voce più usata", (nome, voce) => {
+  apri(nome);
+  fireEvent.click(screen.getByText("Debiti"));
+  expect(screen.getByLabelText("Voce CEE")).toHaveValue(voce);
 });
 
 it("fra proventi e oneri finanziari la natura segue la voce scelta", async () => {

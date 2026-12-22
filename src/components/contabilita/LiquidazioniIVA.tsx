@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useImpostazioniIVA } from "@/hooks/useImpostazioniIVA";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { formatCurrency, formatDate } from "@/lib/formatters";
@@ -441,7 +441,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   // Titolare, super admin e studio con accesso operativo: la stessa regola del database.
   const puoScrivere = useContabilitaPuoScrivere(company) && !solaLettura;
   const { impostazioni, isLoading, isError, refetch } = useImpostazioniIVA(anno);
-  const { data: azienda } = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   // undefined = segue il primo periodo da confermare; null = chiuso a mano.
   const [aperto, setAperto] = useState<number | null | undefined>(undefined);
   const [stampa, setStampa] = useState<string | null>(null);
@@ -550,18 +550,11 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
       saldoAnnuale: c?.dati.trimestre === 5,
     };
   });
-  const intestazioneStampa = () => ({
-    ragione_sociale: azienda?.ragione_sociale ?? "", partita_iva: azienda?.partita_iva ?? null,
-    codice_fiscale: azienda?.codice_fiscale ?? null, indirizzo_via: azienda?.indirizzo_via ?? null,
-    indirizzo_numero_civico: azienda?.indirizzo_numero_civico ?? null, indirizzo_cap: azienda?.indirizzo_cap ?? null,
-    indirizzo_comune: azienda?.indirizzo_comune ?? null, indirizzo_provincia: azienda?.indirizzo_provincia ?? null,
-    logo_url: azienda?.logo_url ?? null,
-  });
   /** Excel col dettaglio di tutti i righi VP, come numeri: lo studio li somma e li ricontrolla. */
   const scaricaExcel = (): void => void exportXlsx({
     filename: `liquidazione-iva-${anno}.xlsx`,
     brand: {
-      company_name: azienda?.ragione_sociale || undefined,
+      company_name: intestazione.ragione_sociale || undefined,
       title: `Liquidazione IVA periodica ${mensile ? "mensile" : "trimestrale"}`,
       subtitle: `Anno ${anno}`,
     },
@@ -572,7 +565,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
     }] as never,
   });
   const apriStampa = () => setStampa(htmlLiquidazioniIva({
-    azienda: intestazioneStampa(), anno, trimestrale: !mensile, righe: righeProspetto(),
+    azienda: intestazione, anno, trimestrale: !mensile, righe: righeProspetto(),
   }));
 
   return (
@@ -654,7 +647,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
         </p>
       ) : lista.isSuccess && (
         <ComunicazioniLipe key={`${company}:${anno}`} company={company} anno={anno} oggi={oggi} impostazioni={impostazioni}
-          partitaIva={String(azienda?.partita_iva ?? "").replace(/^IT/i, "").replace(/\s/g, "")}
+          partitaIva={String(intestazione.partita_iva ?? "").replace(/^IT/i, "").replace(/\s/g, "")}
           confermate={confermate} puoScrivere={puoScrivere} onApriImpostazioni={onApriImpostazioni} onCambiato={aggiorna} />
       ))}
     </div>

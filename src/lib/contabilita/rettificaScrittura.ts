@@ -18,6 +18,9 @@ export const ORIGINI_AUTOMATICHE = [
 
 const fra = (elenco: readonly string[], origine: string) => elenco.includes(origine);
 
+/** Solo queste il giro automatico le riscriverebbe: per le altre «corretta a mano» non cambia niente. */
+export const dalGiroAutomatico = (s: Pick<Scrittura, "origine">) => fra(ORIGINI_AUTOMATICHE, s.origine);
+
 /** Che cosa resta da fare dopo aver annullato una scrittura, da dire prima della conferma. Vuoto per quelle a mano. */
 export function dopoLAnnullo(s: Pick<Scrittura, "origine">, azione: "storno" | "eliminazione", t: Traduttore = italiano): string {
   if (s.origine === "manuale") return "";

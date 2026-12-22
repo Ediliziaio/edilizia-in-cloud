@@ -51,7 +51,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (t: string) => builder(t),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       state.rpc.push({ fn, args });
-      if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null };
+      if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null as null };
       if (fn === "contabilita_partite_soggetti") return { data: {
         scritture: { s1: "id:alfa", s2: "id:alfa", s3: "id:beta" },
         soggetti: { "id:alfa": "Cliente Alfa Srl", "id:beta": "Cliente Beta Spa" }, riporto: [],
