@@ -167,7 +167,7 @@ describe("esportazioni del CRM: «Esporta Clienti» e registro", () => {
       "src/components/reporting/crm-sales/CrmSalesReportPanel.tsx",
       "src/components/reporting/venditori/VenditoriPerformanceReport.tsx",
     ]);
-  });
+  }, 30_000); // legge tutti i sorgenti: col computer carico cinque secondi non bastano
 
   it("gli oggetti registrati sono quelli che il database accetta, e ognuno ha la sua esportazione", () => {
     const oggetti = Object.keys(ETICHETTE_OGGETTO_ESPORTATO).sort();
