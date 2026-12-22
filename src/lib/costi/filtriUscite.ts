@@ -3,8 +3,10 @@
  * Puri: lavorano sulle righe già caricate (poche centinaia per azienda).
  */
 import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { chiaveSimile, tipoUscita, TIPI_USCITA } from "@/lib/costi/tipiUscita";
 import { costruisciCsv } from "@/lib/csv";
 
+export const SOGLIA_PICCOLE = 5;
 export const SENZA_COMMESSA = "__senza_commessa__";
 
 export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome" | "protocollo";
@@ -22,6 +24,10 @@ export interface FiltriUscite {
   origine: "" | "banca" | "mano";
   pagamento: "" | "pagate" | "da_pagare";
   soloDaClassificare: boolean;
+  /** Solo le uscite fino a `SOGLIA_PICCOLE`: le commissioni da pochi centesimi. */
+  piccole?: boolean;
+  /** Il tipo di spesa riconosciuto dal nome: commissioni su bonifici, bolli… (chiave di `tipiUscita`). */
+  tipo?: string;
   ordine: OrdineUscite;
 }
 
@@ -39,7 +45,7 @@ const giorno = (r: RigaUscitaFiltrabile) => r.documento_data ?? r.due_date;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtriAttivi(f: FiltriUscite): number {
-  return [f.verifica, f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
+  return [f.tipo, f.piccole, f.verifica, f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
 }
 
 export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
@@ -66,6 +72,8 @@ export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[]
     if (f.pagamento === "pagate" && !r.is_paid) return false;
     if (f.pagamento === "da_pagare" && r.is_paid) return false;
     if (f.verifica && !r.riscontro?.verifica) return false;
+    if (f.tipo && tipoUscita(r)?.chiave !== f.tipo) return false;
+    if (f.piccole && Number(r.amount) > SOGLIA_PICCOLE) return false;
     if (f.soloDaClassificare && !daClassificare(r.category)) return false;
     if (parole.length) {
       const testo = norm([r.riscontro?.protocollo, r.riscontro?.cantiere, r.payment_method, r.riscontro?.scritture, r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));
@@ -93,6 +101,8 @@ export function opzioniUscite(righe: readonly RigaUscitaFiltrabile[]) {
     conti: [...new Set(righe.map((r) => r.category ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "it")),
     commesse: [...new Set(righe.flatMap(commesseDellaRiga))],
     daClassificare: righe.filter((r) => daClassificare(r.category)).length,
+    tipi: TIPI_USCITA.map((x) => ({ ...x, n: righe.filter((r) => tipoUscita(r)?.chiave === x.chiave).length })).filter((x) => x.n > 0),
+    piccole: righe.filter((r) => Number(r.amount) <= SOGLIA_PICCOLE).length,
     senzaCommessa: righe.filter((r) => commesseDellaRiga(r).length === 0).length,
   };
 }
@@ -132,47 +142,11 @@ export function csvUscite(righe: readonly RigaUscitaFiltrabile[], nomeCommessa: 
   ]);
 }
 
-/**
- * Le commissioni di banca nascono a decine con lo stesso nome e un codice diverso in coda
- * («Comm. richiesta incasso SEPA B2C · e4369482»): la chiave toglie il codice e le cifre.
- */
-export function chiaveSimile(nome: string): string {
-  return nome.split(" · ")[0].toLowerCase().replace(/\b[0-9a-f]{6,}\b/g, "").replace(/[0-9]+/g, "").replace(/\s+/g, " ").trim();
-}
-
 /** Le altre uscite con lo stesso nome-tipo e ancora da classificare: candidate a prendere lo stesso conto. */
 export function usciteSimili<T extends RigaUscitaFiltrabile & { id: string }>(righe: readonly T[], base: T): T[] {
   const chiave = chiaveSimile(base.name);
   if (!chiave) return [];
   return righe.filter((r) => r.id !== base.id && daClassificare(r.category) && chiaveSimile(r.name) === chiave);
-}
-
-/**
- * Il conto che di solito prendono le uscite come questa: il più usato tra quelle già classificate
- * con lo stesso nome-tipo. Niente tabella di regole da mantenere: la regola è la storia dell'azienda.
- */
-export function suggerisciConto<T extends RigaUscitaFiltrabile & { id: string }>(righe: readonly T[], base: T): { conto: string; volte: number } | null {
-  const chiave = chiaveSimile(base.name);
-  if (!chiave || !daClassificare(base.category)) return null;
-  const conteggio = new Map<string, number>();
-  for (const r of righe) {
-    if (r.id === base.id || daClassificare(r.category) || chiaveSimile(r.name) !== chiave) continue;
-    const c = String(r.category).trim();
-    conteggio.set(c, (conteggio.get(c) ?? 0) + 1);
-  }
-  let migliore: { conto: string; volte: number } | null = null;
-  for (const [conto, volte] of conteggio) if (!migliore || volte > migliore.volte) migliore = { conto, volte };
-  return migliore;
-}
-
-/** I suggerimenti per tutte le uscite da classificare, raggruppati per conto (un solo aggiornamento a conto). */
-export function suggerimentiPerConto<T extends RigaUscitaFiltrabile & { id: string }>(tutte: readonly T[], daSistemare: readonly T[]): Map<string, string[]> {
-  const perConto = new Map<string, string[]>();
-  for (const r of daSistemare) {
-    const s = suggerisciConto(tutte, r);
-    if (s) perConto.set(s.conto, [...(perConto.get(s.conto) ?? []), r.id]);
-  }
-  return perConto;
 }
 
 export type PerConfronto = { fornitore_id?: string | null; numero_fattura: string; data_fattura: string; totale_documento: number | null; tipo_documento: string; stato: string };
