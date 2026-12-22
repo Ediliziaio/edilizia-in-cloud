@@ -140,4 +140,15 @@ describe("la migrazione e la pagina", () => {
     expect(pagina).toMatch(/const incassiAffidabili = [^;]*&& pianoRateAffidabile;/);
     expect(pagina).toContain("void pianoRateVerifica.refetch(); if (rateNonLette) void rileggiRate();");
   });
+
+  // 23/12/2026: senza «Venduto e importi» né fatturazione il database rifiuta sempre quelle letture. La pagina le
+  // ripeteva ogni 15 secondi e mostrava, in testata e nella scheda, un avviso con «Riprova» che non si chiudeva mai.
+  it("chi non vede importi né fatture: niente letture rifiutate, una riga che dice chi li vede", () => {
+    const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
+    expect(pagina).toContain("const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;");
+    expect(pagina).toContain("useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined)");
+    expect(pagina).toContain("usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati)");
+    expect(pagina).toMatch(/const avvisoQuoteFatture = incassiRiservati \? <p role="status"/);
+    expect(pagina).toContain(": incassiRiservati ? null : !incassiAffidabili ? avvisoQuoteFatture : inAppalto ?");
+  });
 });

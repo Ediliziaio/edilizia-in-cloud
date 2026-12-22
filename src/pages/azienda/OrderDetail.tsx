@@ -832,7 +832,10 @@ function OrderDetailInner() {
   });
 
   // Fetch linked fatture
-  const fattureCommessaQuery = useFattureByOrdine(schedaPronta ? id : undefined);
+  // Stessa regola di `rate_piano_da_verificare`: senza «Venduto e importi» né fatturazione il database rifiuta sempre.
+  // Prima quelle persone vedevano in ogni scheda «Il piano rate è da verificare», con un «Riprova» inutile.
+  const incassiRiservati = !permissions.isLoading && !permissions.loadError && !permissions.canViewOrderAmounts && !permissions.canViewBilling;
+  const fattureCommessaQuery = useFattureByOrdine(schedaPronta && !incassiRiservati ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
   const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling);
   const fattureSoloNative = fattureCommessaQuery.isSuccess && fattureCommessaQuery.ambito === "native";
@@ -843,7 +846,7 @@ function OrderDetailInner() {
   const pagamentiQuadro = quadro ? totaliQuadro(quadro) : null;
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
   const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
-  const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta);
+  const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta && !incassiRiservati);
   // Durante una rilettura vale l'ultima risposta: prima l'intera vista Margini spariva e tornava a ogni controllo.
   // Con le rate non lette niente totali né «Come si paga questa commessa?»: scegliere un piano cancellerebbe quelle vere.
   const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isPlaceholderData;
@@ -1488,7 +1491,8 @@ function OrderDetailInner() {
     incassiAffidabili && pianoQuadrato(totaliFatture, incassiRate.incassatoLordo);
   const collectedGross = usaPiano ? incassiRate.incassatoLordo : incassi.incassatoLordo;
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
-  const avvisoQuoteFatture = fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
+  const avvisoQuoteFatture = incassiRiservati ? <p role="status" className="px-1 text-sm text-muted-foreground">{t("Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».")}</p>
+    : fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
     : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching || statoRate === "in_caricamento" ? vistaInCaricamento : <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm">
     <p className="min-w-0 flex-1 basis-80">{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}{!pianoRateAffidabile && !incassoSenzaAttribuzione && permissions.canViewBilling && <> {t("Finché non è a posto non si creano fatture nuove.")}</>}</p>
     {!pianoRateAffidabile && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="h-8" onClick={() => { void pianoRateVerifica.refetch(); if (rateNonLette) void rileggiRate(); }}>{t("Riprova")}</Button>}
@@ -1721,7 +1725,7 @@ function OrderDetailInner() {
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}
         {(!isMobile || activeTab === "panoramica" || activeTab === "finanza") && (interna ? (permissions.canViewCosts && <SpesoSuPrevisto orderId={id!}
           onApriCosti={() => navigateTo({ tab: "costi", costiView: "tutte" })}
-          onModificaBudget={permissions.canEditOrders && !permissions.solaLettura ? modificaCommessa : undefined} />) : !incassiAffidabili ? avvisoQuoteFatture : inAppalto ? (
+          onModificaBudget={permissions.canEditOrders && !permissions.solaLettura ? modificaCommessa : undefined} />) : incassiRiservati ? null : !incassiAffidabili ? avvisoQuoteFatture : inAppalto ? (
           <RiepilogoAppaltoCommessa
             totali={totaliAppalto}
             valorizzazione={order.valorizzazione ?? null}

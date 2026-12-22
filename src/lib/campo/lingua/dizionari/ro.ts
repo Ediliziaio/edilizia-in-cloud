@@ -17871,6 +17871,7 @@ const dizionario: Dizionario = {
   "Ricarica": "Reîncarcă",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "A apărut o eroare la actualizarea lucrării.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Unele date ale lucrării nu s-au încărcat: dacă salvezi acum, s-ar șterge.",
+  "Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».": "Ratele, facturile și încasările le vede cine are permisiunea «Vândut și sume».",
   "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "Nu pot citi SAL-urile lucrării: închide și redeschide fereastra înainte de a crea factura.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "Nu pot citi variațiile: încearcă din nou înainte de a salva",
   "Seleziona un cliente.": "Selectează un client.",

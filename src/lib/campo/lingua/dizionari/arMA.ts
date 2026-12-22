@@ -17669,6 +17669,7 @@ const dizionario: Dizionario = {
   "Ricarica": "عاود شارجي",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "وقعات غلطة فالتحديث ديال الكوميسا.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "شي معلومات ديال الكوميسا ما تشارجاوش: إلا سجلتي دابا غادي يتمسحو.",
+  "Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».": "الأقساط والفواتير والمداخيل كيشوفهم اللي عندو الصلاحية «المبيوع والمبالغ».",
   "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "ما قدرتش نقرا SAL ديال الكوميسا: سد النافذة وعاود حلها قبل ما تصاوب الفاتورة.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "ما قدرتش نقرا التعديلات: عاود جرّب قبل ما تسجل",
   "Seleziona un cliente.": "ختار كليان.",

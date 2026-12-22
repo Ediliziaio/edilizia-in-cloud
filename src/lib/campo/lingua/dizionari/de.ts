@@ -17669,6 +17669,7 @@ const dizionario: Dizionario = {
   "Ricarica": "Neu laden",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "Beim Aktualisieren des Auftrags ist ein Fehler aufgetreten.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Einige Daten des Auftrags wurden nicht geladen: Jetzt speichern würde sie löschen.",
+  "Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».": "Raten, Rechnungen und Einnahmen sieht, wer die Berechtigung „Verkauft und Beträge“ hat.",
   "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "Die SAL des Auftrags konnten nicht gelesen werden: Schließ das Fenster und öffne es erneut, bevor du die Rechnung erstellst.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "Ich kann die Nachträge nicht lesen: versuch es nochmal, bevor du speicherst",
   "Seleziona un cliente.": "Wähl einen Kunden.",

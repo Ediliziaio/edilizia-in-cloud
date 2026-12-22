@@ -17669,6 +17669,7 @@ const dizionario: Dizionario = {
   "Ricarica": "Recargar",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "Se ha producido un error al actualizar el encargo.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Algunos datos del encargo no se han cargado: guardar ahora los borraría.",
+  "Rate, fatture e incassi li vede chi ha il permesso «Venduto e importi».": "Las cuotas, las facturas y los cobros los ve quien tiene el permiso «Vendido e importes».",
   "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "No consigo leer los SAL del encargo: cierra y vuelve a abrir la ventana antes de crear la factura.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "No consigo leer las variantes: vuelve a intentarlo antes de guardar",
   "Seleziona un cliente.": "Selecciona un cliente.",
