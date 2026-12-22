@@ -1,6 +1,6 @@
 /**
  * Impostazioni → Automazioni: tutti gli automatismi dell'azienda in un posto solo.
- * Un riquadro per ogni interruttore vero; gli automatismi che seguono lo stesso interruttore
+ * Prima il lavoro che aspetta una persona («Da fare»), poi un riquadro per ogni interruttore vero; gli automatismi che seguono lo stesso interruttore
  * (`segue` nel registro) sono righe sotto il suo, senza un interruttore loro.
  * L'elenco sta in components/settings/automazioni/registroAutomatismi.ts.
  * Gli interruttori li cambia l'amministratore dell'azienda; gli altri li vedono.
@@ -14,6 +14,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Switch } from "@/components/ui/switch";
 import { AUTOMATISMI, type Automatismo } from "@/components/settings/automazioni/registroAutomatismi";
 import { MisuraAutomazioni } from "@/components/settings/automazioni/MisuraAutomazioni";
+import { CosaHaFatto } from "@/components/settings/automazioni/CosaHaFatto";
 import { DaFareAcquisti } from "@/components/settings/automazioni/DaFareAcquisti";
 import { SoglieCollegamentiCard } from "@/components/settings/automazioni/SoglieCollegamenti";
 import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
@@ -55,12 +56,16 @@ function Esito({ a, companyId, puoConfermare }: { a: Automatismo; companyId: str
   const t = useT();
   const permessi = usePermissions();
   const esito = (a.useUltimoEsito ?? nessunEsito)(companyId);
-  const aspetta = esito?.tono === "attenzione" || esito?.tono === "errore";
+  // Quello che aspetta è già in cima alla pagina, col suo pulsante: qui basta dire dov'è.
+  const inDaFare = puoConfermare && !!esito?.attesa && esito.tono === "attenzione";
+  const aspetta = !inDaFare && (esito?.tono === "attenzione" || esito?.tono === "errore");
   return (
     <div className="space-y-1.5 text-sm">
-      {esito ? (
+      {inDaFare ? (
+        <p className="text-muted-foreground">{t("Aspetta te: è in «Da fare»")}</p>
+      ) : esito ? (
         <p className={TONO[esito.tono]}>
-          {esito.testo}
+          {esito.frase ? t(esito.frase, esito.valori) : esito.testo}
           {esito.quando && (
             <span className="text-xs text-muted-foreground"> · {formatDistanceToNow(new Date(esito.quando), { addSuffix: true, locale: dateFnsCampo() })}</span>
           )}
@@ -162,6 +167,16 @@ export default function SettingsAutomazioni() {
     && (role === "company_admin" || permessi.canViewOrders || permessi.canManageSuppliers || permessi.canManagePayments);
   return (
     <div className="space-y-4">
+      {puoConfermare && (
+        <DaFareAcquisti companyId={companyId} puoModificare={puoConfermare}>
+          {vedeAttivita && (
+            <Link to="/azienda/attivita?tab=eccezioni" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              {t("Fatture e materiali da verificare")}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            </Link>
+          )}
+        </DaFareAcquisti>
+      )}
       {AUTOMATISMI.filter((a) => !a.segue).map((a) => (
         <RiquadroAutomatismo
           key={a.id}
@@ -173,21 +188,15 @@ export default function SettingsAutomazioni() {
         />
       ))}
       {!puoModificare && <p className="text-xs text-muted-foreground">{t("Gli interruttori li cambia l'amministratore dell'azienda.")}</p>}
-      {puoConfermare && (
-        <div className="space-y-2">
-          <DaFareAcquisti companyId={companyId} />
-          {vedeAttivita && (
-            <Link to="/azienda/attivita?tab=eccezioni" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-              {t("Fatture e materiali da verificare")}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </Link>
-          )}
-        </div>
-      )}
       <div className="space-y-2">
         {puoConfermare && !vedeAttivita && (
           <Richiudibile titolo={t("Fatture e materiali da verificare")}>
             <EccezioniOperative key={companyId} companyId={companyId} />
+          </Richiudibile>
+        )}
+        {puoConfermare && (
+          <Richiudibile titolo={t("Cosa ha fatto da sola · ultime operazioni")}>
+            <CosaHaFatto key={companyId} companyId={companyId} puoModificare={puoConfermare} />
           </Richiudibile>
         )}
         <Richiudibile titolo={t("Soglie dei collegamenti")}>

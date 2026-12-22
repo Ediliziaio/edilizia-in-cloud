@@ -5,15 +5,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
+import { esito } from "@/components/settings/automazioni/esito";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
 export function testoUltimoEsitoBollette(doppioni: number, daCollegare: number, ultima: string | null): UltimoEsito | null {
-  if (doppioni > 0) return { quando: ultima, testo: doppioni === 1 ? "1 bolletta da decidere: possibile doppione" : `${doppioni} bollette da decidere: possibili doppioni`, tono: "attenzione" };
-  if (daCollegare > 0) return { quando: ultima, testo: daCollegare === 1 ? "1 bolletta con l'utenza da collegare a sede, immobile o commessa" : `${daCollegare} bollette con l'utenza da collegare a sede, immobile o commessa`, tono: "attenzione" };
+  if (doppioni > 0) return esito("attenzione", ultima, doppioni === 1 ? "1 bolletta da decidere: possibile doppione" : "{n} bollette da decidere: possibili doppioni", { n: doppioni }, doppioni + daCollegare);
+  if (daCollegare > 0) return esito("attenzione", ultima, daCollegare === 1 ? "1 bolletta con l'utenza da collegare a sede, immobile o commessa" : "{n} bollette con l'utenza da collegare a sede, immobile o commessa", { n: daCollegare }, daCollegare);
   if (!ultima) return null;
-  return { quando: ultima, testo: "Ultima bolletta letta", tono: "ok" };
+  return esito("ok", ultima, "Ultima bolletta letta");
 }
 
 export function useUltimoEsitoBollette(companyId: string): UltimoEsito | null | undefined {

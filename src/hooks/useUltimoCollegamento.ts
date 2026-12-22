@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
+import { esito } from "@/components/settings/automazioni/esito";
 
 type Riga = { id: string; company_id: string; stato: string; esito: string; regola: string; created_at: string; updated_at: string };
 type Db = { public: { Tables: { acquisti_collegamenti: { Row: Riga; Insert: never; Update: never; Relationships: [] } }; Views: {}; Functions: {} } };
@@ -14,11 +15,8 @@ const db = supabase as unknown as SupabaseClient<Db>;
 
 export function testoUltimoCollegamento(inAttesa: number, ultimo: Pick<Riga, "stato" | "esito" | "updated_at"> | null): UltimoEsito | null {
   if (inAttesa > 0)
-    return {
-      quando: ultimo?.updated_at ?? null,
-      testo: inAttesa === 1 ? "1 collegamento proposto aspetta la tua conferma" : `${inAttesa} collegamenti proposti aspettano la tua conferma`,
-      tono: "attenzione",
-    };
+    return esito("attenzione", ultimo?.updated_at ?? null,
+      inAttesa === 1 ? "1 collegamento proposto aspetta la tua conferma" : "{n} collegamenti proposti aspettano la tua conferma", { n: inAttesa }, inAttesa);
   if (!ultimo) return null;
   const cosa =
     ultimo.stato === "collegato" && ultimo.esito === "automatico"
@@ -27,7 +25,7 @@ export function testoUltimoCollegamento(inAttesa: number, ultimo: Pick<Riga, "st
         ? "Ultimo collegamento annullato da una persona"
         : "Ultimo collegamento confermato";
   // Un collegamento annullato non è un errore, ma nemmeno una buona notizia: tono neutro.
-  return { quando: ultimo.updated_at, testo: cosa, tono: ultimo.stato === "annullato" || ultimo.stato === "rifiutato" ? "neutro" : "ok" };
+  return esito(ultimo.stato === "annullato" || ultimo.stato === "rifiutato" ? "neutro" : "ok", ultimo.updated_at, cosa);
 }
 
 export function useUltimoCollegamento(companyId: string): UltimoEsito | null | undefined {

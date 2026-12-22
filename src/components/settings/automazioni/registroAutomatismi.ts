@@ -13,7 +13,7 @@ import {
   useSalvaRegistrazioneAutomatica,
   useUltimaRegistrazioneAutomatica,
 } from "@/hooks/useRegistrazioneAutomatica";
-import { AnteprimaRegistrazione } from "@/components/acquisti/AnteprimaRegistrazioneDialog";
+import { MotiviRegistrazione } from "@/components/settings/automazioni/MotiviRegistrazione";
 import { VerificaCollegamentiDialog } from "@/components/acquisti/VerificaCollegamentiDialog";
 import { useUltimoCollegamento } from "@/hooks/useUltimoCollegamento";
 import { useUltimoCollegamentoSubappalti } from "@/hooks/useUltimoCollegamentoSubappalti";
@@ -39,6 +39,11 @@ export interface UltimoEsito {
   quando: string | null;
   testo: string;
   tono: "neutro" | "ok" | "attenzione" | "errore";
+  /** La frase da tradurre, coi segnaposto e i loro valori (vedi `esito.ts`). Senza, si mostra `testo`. */
+  frase?: string;
+  valori?: Record<string, number>;
+  /** Quante cose aspettano una persona: stanno in «Da fare», in cima alla pagina, e non si ripetono qui. */
+  attesa?: number;
 }
 
 export interface Automatismo {
@@ -103,7 +108,7 @@ export const AUTOMATISMI: Automatismo[] = [
       "Da spento registri tu, come sempre. Prima di accenderlo guarda l'anteprima: dice quali passerebbero. Una registrazione automatica si annulla come una fatta a mano.",
     useStato: useStatoRegistrazione,
     useUltimoEsito: useUltimaRegistrazioneAutomatica,
-    Azione: AnteprimaRegistrazione,
+    Azione: MotiviRegistrazione,
   },
   {
     id: "collegamento-documenti",

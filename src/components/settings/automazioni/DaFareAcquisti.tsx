@@ -1,12 +1,21 @@
 /**
- * Impostazioni → Automazioni, riquadro «Da fare»: il lavoro che le regole lasciano a una persona.
- * Un numero per cosa, con dove si fa. I numeri a zero non si mostrano; se la lettura fallisce lo dice.
- * Conteggi da `acquisti_da_fare` (migrazione 20290404307000).
+ * Impostazioni → Automazioni, «Da fare», in cima alla pagina: tutto quello che gli automatismi lasciano
+ * a una persona, in un elenco solo. Un numero per cosa e il pulsante che ci porta. I numeri a zero non
+ * si mostrano; se la lettura fallisce lo dice. Conteggi da `acquisti_da_fare` (migrazione
+ * 20290404307000) e dagli esiti di banca, bollette e fornitori (`attesa`).
  */
+import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useUltimoEsitoTesoreria } from "@/hooks/useUltimoEsitoTesoreria";
+import { useUltimoEsitoBollette } from "@/hooks/useUltimoEsitoBollette";
+import { useUltimoEsitoFornitoriDalleFatture } from "@/hooks/useUltimoEsitoFornitoriDalleFatture";
+import { VerificaCollegamentiDialog } from "@/components/acquisti/VerificaCollegamentiDialog";
+import { AbbinaPerFornitoreDialog } from "@/components/acquisti/AbbinaPerFornitoreDialog";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -32,38 +41,37 @@ export function useDaFareAcquisti(companyId: string) {
   });
 }
 
+/** Quello che aspetta fuori dagli acquisti: movimenti di banca, bollette, fornitori da aggiungere. */
+export interface AltreAttese { movimenti?: number; bollette?: number; cedenti?: number }
+
 interface Voce {
-  chiave: string;
+  chiave: "proposte" | "da_ricontrollare" | "movimenti" | "bollette" | "fornitori_senza_tipo" | "fatture_con_identificativo" | "fatture_senza_identificativo";
   numero: number;
   testo: string;
-  dove: string;
-  link?: string;
+  /** Una riga in più, col suo numero al posto di {n}. */
+  nota?: { testo: string; n: number };
 }
 
 /** Le voci da mostrare, nell'ordine in cui conviene farle. Esportata per i test. */
-export function vociDaFare(d: DaFare): Voce[] {
-  const conId = d.fatture_senza_fornitore - d.fatture_senza_identificativo;
+export function vociDaFare(d: DaFare, altre: AltreAttese = {}): Voce[] {
+  const cedenti = altre.cedenti ?? 0;
+  // Un cedente fuori rubrica ha almeno una fattura senza fornitore: è la stessa voce, non un'altra.
+  const conId = Math.max(d.fatture_senza_fornitore - d.fatture_senza_identificativo, 0);
   const voci: Voce[] = [
-    // Le proposte da confermare (d.proposte) no: le dice già la voce «Collegamento automatico», col suo pulsante.
+    { chiave: "proposte", numero: d.proposte, testo: d.proposte === 1 ? "collegamento proposto da confermare" : "collegamenti proposti da confermare" },
+    { chiave: "movimenti", numero: altre.movimenti ?? 0, testo: altre.movimenti === 1 ? "movimento di banca certo, da confermare" : "movimenti di banca certi, da confermare" },
+    { chiave: "bollette", numero: altre.bollette ?? 0, testo: altre.bollette === 1 ? "bolletta da sistemare" : "bollette da sistemare" },
     {
       chiave: "da_ricontrollare",
       numero: d.da_ricontrollare,
       testo: d.da_ricontrollare === 1 ? "fattura agganciata a un ordine per solo importo, da ricontrollare" : "fatture agganciate a un ordine per solo importo, da ricontrollare",
-      dove: "«Verifica collegamenti» → Da ricontrollare",
     },
-    {
-      chiave: "fornitori_senza_tipo",
-      numero: d.fornitori_senza_tipo,
-      testo: d.fornitori_senza_tipo === 1 ? "fornitore senza tipo" : "fornitori senza tipo",
-      dove: "Tipi dei fornitori",
-      link: "/azienda/documenti/tipi-fornitori",
-    },
+    { chiave: "fornitori_senza_tipo", numero: d.fornitori_senza_tipo, testo: d.fornitori_senza_tipo === 1 ? "fornitore senza tipo" : "fornitori senza tipo" },
     {
       chiave: "fatture_con_identificativo",
       numero: conId,
       testo: conId === 1 ? "fattura senza fornitore (estero, P.IVA non valida o doppione in rubrica)" : "fatture senza fornitore (estero, P.IVA non valida o doppione in rubrica)",
-      dove: "Fornitori → fornitori dalle fatture",
-      link: "/azienda/impostazioni/fornitori",
+      ...(cedenti > 0 ? { nota: { testo: cedenti === 1 ? "1 fornitore non è in rubrica" : "{n} fornitori non sono in rubrica", n: cedenti } } : {}),
     },
     {
       chiave: "fatture_senza_identificativo",
@@ -72,41 +80,79 @@ export function vociDaFare(d: DaFare): Voce[] {
         d.fatture_senza_identificativo === 1
           ? "fattura senza P.IVA né codice fiscale del fornitore: va scelto a mano"
           : "fatture senza P.IVA né codice fiscale del fornitore: va scelto a mano",
-      dove: "Fatture ricevute",
-      link: "/azienda/documenti/fatture-ricevute",
     },
   ];
   return voci.filter((v) => v.numero > 0);
 }
 
+const NIENTE: DaFare = { proposte: 0, da_ricontrollare: 0, fornitori_senza_tipo: 0, fatture_senza_fornitore: 0, fatture_senza_identificativo: 0 };
+const AZIONE = "inline-flex items-center gap-1 text-left font-medium text-primary hover:underline";
 
-export function DaFareAcquisti({ companyId }: { companyId: string }) {
+export function DaFareAcquisti({ companyId, puoModificare = true, children }: { companyId: string; puoModificare?: boolean; children?: ReactNode }) {
   const t = useT();
-  const { data, isLoading, isError } = useDaFareAcquisti(companyId);
-  const voci = data ? vociDaFare(data) : [];
-  // Restano solo le proposte, già dette sopra: né un elenco vuoto né un «niente da fare» falso.
-  if (data && !voci.length && data.proposte > 0) return null;
+  const permessi = usePermissions();
+  const { data, isLoading, isError, refetch } = useDaFareAcquisti(companyId);
+  const banca = useUltimoEsitoTesoreria(companyId);
+  const bollette = useUltimoEsitoBollette(companyId);
+  const cedenti = useUltimoEsitoFornitoriDalleFatture(companyId);
+  // Se gli acquisti non si leggono, banca e bollette si mostrano lo stesso.
+  const voci = data || isError ? vociDaFare(data ?? NIENTE, { movimenti: banca?.attesa, bollette: bollette?.attesa, cedenti: cedenti?.attesa }) : [];
+
+  // Finché banca, bollette e fornitori stanno leggendo non si può dire «niente da fare».
+  const inLettura = [banca, bollette, cedenti].includes(undefined);
+
+  const vai = (to: string, etichetta: string) => (
+    <Link to={to} className={AZIONE}>{t(etichetta)}<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden /></Link>
+  );
+  const apre = (etichetta: string) => (
+    <button type="button" className={AZIONE}>{t(etichetta)}<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden /></button>
+  );
+  /** Chi non può aprire la pagina non trova un link che lo respinge. */
+  const azione = (chiave: Voce["chiave"]): ReactNode => {
+    switch (chiave) {
+      case "proposte":
+        return <VerificaCollegamentiDialog companyId={companyId} puoModificare={puoModificare} filtro="proposte" trigger={apre("Conferma i collegamenti")} />;
+      case "da_ricontrollare":
+        return <VerificaCollegamentiDialog companyId={companyId} puoModificare={puoModificare} filtro="da_ricontrollare" trigger={apre("Ricontrolla")} />;
+      case "movimenti":
+        return permessi.canViewTesoreria && vai("/azienda/tesoreria", "Tesoreria");
+      case "bollette":
+        return vai("/azienda/costi?tab=utenze", "Utenze");
+      case "fornitori_senza_tipo":
+        return permessi.canViewBilling && vai("/azienda/documenti/tipi-fornitori", "Tipi dei fornitori");
+      case "fatture_con_identificativo":
+        return permessi.canViewSettingsSuppliers && vai("/azienda/impostazioni/fornitori", "Fornitori");
+      case "fatture_senza_identificativo":
+        return permessi.canViewBilling && <AbbinaPerFornitoreDialog companyId={companyId} trigger={apre("Abbina per fornitore")} />;
+    }
+  };
+
   return (
     <section className="space-y-2" aria-labelledby="da-fare-acquisti">
-      <h3 id="da-fare-acquisti" className="font-medium">{t("Da fare")}</h3>
+      <h2 id="da-fare-acquisti" className="font-medium">{t("Da fare")}</h2>
       {isLoading && <p className="text-sm text-muted-foreground">{t("Carico…")}</p>}
-      {isError && <p className="text-sm text-muted-foreground">{t("Non riesco a leggere il lavoro da fare (permesso o rete).")}</p>}
-      {data && !voci.length && <p className="text-sm text-muted-foreground">{t("Niente da fare: le regole hanno chiuso tutto.")}</p>}
+      {isError && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {t("Non riesco a leggere il lavoro da fare (permesso o rete).")}{" "}
+          <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
+        </p>
+      )}
+      {data && !voci.length && !inLettura && <p className="text-sm text-muted-foreground">{t("Niente da fare: le regole hanno chiuso tutto.")}</p>}
       {voci.length > 0 && (
         <ul className="divide-y rounded-lg border bg-card">
           {voci.map((v) => (
-            <li key={v.chiave} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-1 px-4 py-2 text-sm md:grid-cols-[4rem_minmax(0,1fr)_18rem] md:items-center">
+            <li key={v.chiave} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-1 px-4 py-2 text-sm md:grid-cols-[3rem_minmax(0,1fr)_14rem] md:items-center">
               <span className="font-semibold tabular-nums">{new Intl.NumberFormat(intlCampo()).format(v.numero)}</span>
-              <span>{t(v.testo)}</span>
-              {v.link ? (
-                <Link to={v.link} className="col-start-2 text-primary hover:underline md:col-start-auto">{t(v.dove)}</Link>
-              ) : (
-                <span className="col-start-2 text-muted-foreground md:col-start-auto">{t(v.dove)}</span>
-              )}
+              <span>
+                {t(v.testo)}
+                {v.nota && <span className="block text-xs text-muted-foreground">{t(v.nota.testo, { n: v.nota.n })}</span>}
+              </span>
+              <span className="col-start-2 md:col-start-auto">{azione(v.chiave)}</span>
             </li>
           ))}
         </ul>
       )}
+      {children}
     </section>
   );
 }

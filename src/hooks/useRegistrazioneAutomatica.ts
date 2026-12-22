@@ -15,6 +15,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { esito } from "@/components/settings/automazioni/esito";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -114,6 +116,7 @@ export function useAnteprimaRegistrazione(companyId: string | undefined, attiva 
 /** Il giro a lotti: registra le certe adesso (serve a recuperare le dimenticate). */
 export function useRegistraLeCerte(companyId: string | undefined) {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: async (limite: number) => {
       if (!companyId) throw new Error("Azienda non disponibile");
@@ -124,21 +127,22 @@ export function useRegistraLeCerte(companyId: string | undefined) {
     },
     onSuccess: ({ registrate, guardate }) => {
       toast.success(
-        registrate === 0
-          ? "Nessuna fattura era pronta da registrare da sola"
-          : `${registrate} ${registrate === 1 ? "fattura registrata" : "fatture registrate"} su ${guardate} guardate`,
+        registrate === 0 ? t("Nessuna fattura era pronta da registrare da sola") : t("Fatture registrate: {n} su {guardate} guardate", { n: registrate, guardate }),
       );
       void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
+      for (const k of ["cosa-ha-fatto", "ultima-registrazione-automatica", "ultimo-collegamento", "acquisti-da-fare"])
+        void qc.invalidateQueries({ queryKey: [k, companyId] });
       void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       void qc.invalidateQueries({ queryKey: ["misura-acquisti", companyId] });
     },
-    onError: (e) => toast.error("Giro non eseguito", { description: messaggioErrore(e) }),
+    onError: (e) => toast.error(t("Giro non eseguito"), { description: messaggioErrore(e) }),
   });
 }
 
 /** Disfa la registrazione di una fattura: cancella il costo e annulla la traccia, col motivo. */
 export function useDisfaRegistrazione(companyId: string | undefined) {
   const qc = useQueryClient();
+  const t = useT();
   return useMutation({
     mutationFn: async ({ fatturaId, motivo }: { fatturaId: string; motivo: string }) => {
       const { data, error } = await db.rpc("fattura_registrazione_disfa", { p_fattura: fatturaId, p_motivo: motivo });
@@ -147,12 +151,14 @@ export function useDisfaRegistrazione(companyId: string | undefined) {
     },
     onSuccess: (r) => {
       toast.success(
-        r?.esito === "disfatta" ? "Registrazione disfatta: la fattura è tornata da registrare" : "Questa fattura non aveva un costo registrato",
+        r?.esito === "disfatta" ? t("Registrazione disfatta: la fattura è tornata da registrare") : t("Questa fattura non aveva un costo registrato"),
       );
       void qc.invalidateQueries({ queryKey: ["fatture-ricevute"] });
       void qc.invalidateQueries({ queryKey: chiaveAnteprima(companyId) });
+      for (const k of ["cosa-ha-fatto", "ultima-registrazione-automatica", "ultimo-collegamento", "acquisti-da-fare"])
+        void qc.invalidateQueries({ queryKey: [k, companyId] });
     },
-    onError: (e) => toast.error("Registrazione non disfatta", { description: messaggioErrore(e) }),
+    onError: (e) => toast.error(t("Registrazione non disfatta"), { description: messaggioErrore(e) }),
   });
 }
 
@@ -167,25 +173,15 @@ export function testoUltimaRegistrazione(
 ): UltimoEsito | null {
   if (!acceso) {
     if (!anteprima) return null;
-    if (anteprima.passerebbero === 0)
-      return {
-        quando: null,
-        testo:
-          anteprima.guardate === 0
-            ? "Non ci sono fatture da registrare"
-            : `Nessuna delle ${anteprima.guardate} fatture da registrare passerebbe il controllo: guarda i motivi`,
-        tono: "neutro",
-      };
-    return {
-      quando: null,
-      testo: `${anteprima.passerebbero} delle ${anteprima.guardate} fatture da registrare passerebbero il controllo`,
-      tono: "attenzione",
-    };
+    const { guardate, passerebbero: n } = anteprima;
+    if (guardate === 0) return esito("neutro", null, "Non ci sono fatture da registrare");
+    if (n === 0) return esito("neutro", null, "Nessuna delle {guardate} fatture da registrare passerebbe il controllo: guarda i motivi", { guardate });
+    return esito("attenzione", null, "{n} delle {guardate} fatture da registrare passerebbero il controllo", { n, guardate });
   }
-  if (!ultima) return { quando: null, testo: "Accesa, nessuna fattura registrata da sola per ora", tono: "neutro" };
+  if (!ultima) return esito("neutro", null, "Accesa, nessuna fattura registrata da sola per ora");
   if (ultima.stato === "annullato" || ultima.stato === "rifiutato")
-    return { quando: ultima.updated_at, testo: "Ultima registrazione automatica disfatta da una persona", tono: "neutro" };
-  return { quando: ultima.updated_at, testo: "Ultima fattura registrata da sola", tono: "ok" };
+    return esito("neutro", ultima.updated_at, "Ultima registrazione automatica disfatta da una persona");
+  return esito("ok", ultima.updated_at, "Ultima fattura registrata da sola");
 }
 
 export function useUltimaRegistrazioneAutomatica(companyId: string): UltimoEsito | null | undefined {

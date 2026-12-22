@@ -15,17 +15,19 @@ const state = vi.hoisted(() => ({
   riprovato: 0,
   permessi: { canViewCosts: true } as Record<string, boolean>,
   salvati: [] as boolean[],
-  esito: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoTesoreria: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoSubappalti: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoBollette: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
-  esitoFornitori: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore" },
+  esito: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoTesoreria: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoSubappalti: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoBollette: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
+  esitoFornitori: null as null | { quando: string | null; testo: string; tono: "neutro" | "ok" | "attenzione" | "errore"; frase?: string; valori?: Record<string, number>; attesa?: number },
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-1" }, role: state.role, isImpersonating: false }) }));
 // La misura ha il suo test (misuraAutomazioni.test.tsx).
 vi.mock("@/components/settings/automazioni/MisuraAutomazioni", () => ({ MisuraAutomazioni: (): null => null }));
+// «Cosa ha fatto da sola» ha il suo test (cosaHaFatto.test.tsx).
+vi.mock("@/components/settings/automazioni/CosaHaFatto", () => ({ CosaHaFatto: () => <p>Ultime operazioni</p> }));
 // Il riquadro «Da fare» ha il suo test (daFareAcquisti.test.tsx).
-vi.mock("@/components/settings/automazioni/DaFareAcquisti", () => ({ DaFareAcquisti: (): null => null }));
+vi.mock("@/components/settings/automazioni/DaFareAcquisti", () => ({ DaFareAcquisti: ({ children }: { children?: React.ReactNode }) => <section aria-label="Da fare">{children}</section> }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => state.permessi }));
 vi.mock("@/components/operazioni/EccezioniOperative", () => ({ EccezioniOperative: () => <p>Elenco delle verifiche</p> }));
 vi.mock("@/hooks/useVerificaCollegamenti", () => ({
@@ -57,6 +59,8 @@ vi.mock("@/hooks/useUltimoEsitoBollette", async (importOriginal) => ({
 
 import SettingsAutomazioni from "@/pages/azienda/settings/SettingsAutomazioni";
 import { testoUltimoEsitoTesoreria, type StatoTesoreria } from "@/hooks/useUltimoEsitoTesoreria";
+import { FRASI_ESITO } from "@/components/settings/automazioni/esito";
+import { MOTIVI_BREVI } from "@/lib/acquisti/motiviRegistrazione";
 import { AUTOMATISMI } from "@/components/settings/automazioni/registroAutomatismi";
 import { testoUltimoCollegamento } from "@/hooks/useUltimoCollegamento";
 
@@ -99,6 +103,24 @@ describe("Impostazioni → Automazioni", () => {
     expect(screen.getByText("2 collegamenti proposti aspettano la tua conferma")).toBeInTheDocument();
   });
 
+  it("«Da fare» sta sopra gli interruttori e le voci non ripetono quello che c'è già lì", () => {
+    state.esito = { quando: null, testo: "2 collegamenti proposti aspettano la tua conferma", tono: "attenzione", attesa: 2 };
+    open();
+    const daFare = screen.getByRole("region", { name: "Da fare" });
+    expect(daFare.compareDocumentPosition(screen.getAllByRole("switch")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const riga = document.getElementById("collegamento-documenti")!;
+    expect(within(riga).getByText("Aspetta te: è in «Da fare»")).toBeInTheDocument();
+    expect(within(riga).queryByText(/2 collegamenti proposti/)).toBeNull();
+    cleanup();
+    // Chi non ha «Da fare» in pagina continua a leggere l'esito qui.
+    state.role = "company_staff";
+    state.permessi = {};
+    open();
+    expect(screen.queryByRole("region", { name: "Da fare" })).toBeNull();
+    expect(screen.getByText("2 collegamenti proposti aspettano la tua conferma")).toBeInTheDocument();
+    expect(screen.queryByText(/Cosa ha fatto da sola/)).toBeNull();
+  });
+
   it("dalla riga si aprono le proposte da confermare di tutta l'azienda", () => {
     open();
     const riga = document.getElementById("collegamento-documenti")!;
@@ -137,6 +159,7 @@ describe("Impostazioni → Automazioni", () => {
   it("testo dell'ultimo esito delle bollette: prima i doppioni, poi le utenze da collegare", async () => {
     const { testoUltimoEsitoBollette } = await import("@/hooks/useUltimoEsitoBollette");
     expect(testoUltimoEsitoBollette(1, 5, null)?.testo).toMatch(/doppione/);
+    expect(testoUltimoEsitoBollette(2, 5, null)?.attesa).toBe(7); // «Da fare» le conta tutte
     expect(testoUltimoEsitoBollette(0, 5, null)?.testo).toMatch(/5 bollette con l'utenza da collegare/);
     expect(testoUltimoEsitoBollette(0, 0, "2026-11-15T10:00:00Z")).toMatchObject({ tono: "ok" });
     expect(testoUltimoEsitoBollette(0, 0, null)).toBeNull();
@@ -230,6 +253,14 @@ describe("Impostazioni → Automazioni", () => {
       for (const a of AUTOMATISMI)
         for (const testo of [a.titolo, a.inBreve, a.cosaFa, a.daSpento, a.dove?.etichetta])
           if (testo) expect(dizionario.includes(`${JSON.stringify(testo)}:`), `${lingua}: ${testo}`).toBe(true);
+    }
+  });
+
+  it("ogni esito e ogni motivo breve è tradotto in tutte le lingue, coi segnaposto al loro posto", () => {
+    const testi = [...FRASI_ESITO, ...MOTIVI_BREVI.map(([, b]) => b.testo)];
+    for (const lingua of ["ro", "sq", "arMA", "arEG", "de", "fr", "en", "es"]) {
+      const dizionario = readFileSync(`src/lib/campo/lingua/dizionari/${lingua}.ts`, "utf8");
+      for (const testo of testi) expect(dizionario.includes(`${JSON.stringify(testo)}:`), `${lingua}: ${testo}`).toBe(true);
     }
   });
 
