@@ -1,0 +1,332 @@
+[
+  {
+    "id": "STR-mese",
+    "cosa": "mesi che non quadrano (commesse + azienda = spesa)",
+    "atteso": 0,
+    "osservato": 0,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "STR-commessa",
+    "cosa": "commesse con quota diversa dal ricalcolo",
+    "atteso": 0,
+    "osservato": 0,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "STR-categoria",
+    "cosa": "categorie diverse dalla somma delle loro spese",
+    "atteso": 0,
+    "osservato": 0,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "STR-singola-spesa",
+    "cosa": "spese distribuite con più di un centesimo di scarto",
+    "atteso": 0,
+    "osservato": 18,
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "A09",
+    "lotto": 5
+  },
+  {
+    "id": "STR-variabile",
+    "cosa": "costo variabile generale senza commessa: si vede fra quelli da attribuire",
+    "atteso": {
+      "righe": 1,
+      "totale": 500
+    },
+    "osservato": {
+      "righe": 0,
+      "totale": 0
+    },
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "A07",
+    "lotto": 5
+  },
+  {
+    "id": "STR-una-tantum",
+    "cosa": "spesa fissa una tantum: compare da qualche parte",
+    "atteso": true,
+    "osservato": false,
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "A07",
+    "lotto": 5
+  },
+  {
+    "id": "STR-storno",
+    "cosa": "nota di credito su un affitto: abbassa la struttura",
+    "atteso": -100,
+    "osservato": 0,
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "A08",
+    "lotto": 5
+  },
+  {
+    "id": "PREV-budget-esaurito",
+    "cosa": "10.000 spesi su 10.000 al 20%: la stima non è completa",
+    "atteso": false,
+    "osservato": true,
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "A05",
+    "lotto": 1
+  },
+  {
+    "id": "PREV-senza-stima",
+    "cosa": "voce senza budget né stima: finale ignoto, non zero",
+    "atteso": null,
+    "osservato": null,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "PREV-stima-zero",
+    "cosa": "stima scritta a zero: il finale è lo speso",
+    "atteso": 500,
+    "osservato": 500,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "PREV-impegni",
+    "cosa": "impegni contati una volta: speso, a finire, finale, scarto",
+    "atteso": [
+      5000,
+      4300,
+      9300,
+      -700
+    ],
+    "osservato": [
+      5000,
+      4300,
+      9300,
+      -700
+    ],
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "PREV-costo-negativo",
+    "cosa": "voce negativa per resi: resta negativa",
+    "atteso": [
+      -700,
+      500,
+      -200
+    ],
+    "osservato": [
+      -700,
+      500,
+      -200
+    ],
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "PREV-struttura-ignota",
+    "cosa": "struttura futura ignota: nessun margine finale",
+    "atteso": [
+      null,
+      false
+    ],
+    "osservato": [
+      null,
+      false
+    ],
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "PREV-ricavi-zero",
+    "cosa": "ricavi zero: nessuna percentuale",
+    "atteso": null,
+    "osservato": null,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "ODA-senza-fattura",
+    "cosa": "ordine 100, niente fatture",
+    "atteso": {
+      "registrato": 0,
+      "impegno": 100
+    },
+    "osservato": {
+      "registrato": 0,
+      "impegno": 100
+    },
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "ODA-parziale",
+    "cosa": "ordine 100, fatturati 40",
+    "atteso": {
+      "registrato": 40,
+      "impegno": 60
+    },
+    "osservato": {
+      "registrato": 40,
+      "impegno": 60
+    },
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "ODA-due-strade",
+    "cosa": "stessa fattura sul costo e come quota: una volta",
+    "atteso": {
+      "registrato": 100,
+      "impegno": 0
+    },
+    "osservato": {
+      "registrato": 100,
+      "impegno": 0
+    },
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "ODA-due-strade-divisa",
+    "cosa": "fattura da 100 divisa 60/40, costo rimasto sul primo ordine",
+    "atteso": {
+      "registrato": 60,
+      "impegno": 40
+    },
+    "osservato": {
+      "registrato": 60,
+      "impegno": 40
+    },
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "ODA-due-fatture",
+    "cosa": "fatture diverse sullo stesso ordine: contano entrambe",
+    "atteso": {
+      "registrato": 100,
+      "impegno": 0
+    },
+    "osservato": {
+      "registrato": 100,
+      "impegno": 0
+    },
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "ODA-nota-credito",
+    "cosa": "fattura 100 e nota 20: costo 80, ordine non riaperto",
+    "atteso": {
+      "registrato": 80,
+      "impegno": 0
+    },
+    "osservato": {
+      "registrato": 80,
+      "impegno": 0
+    },
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "QUOTE-terzi",
+    "cosa": "un terzo e due terzi di 100 euro fanno 100",
+    "atteso": 10000,
+    "osservato": 10000,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "QUOTE-oltre-100",
+    "cosa": "60% + 60%: mai più del documento",
+    "atteso": 10000,
+    "osservato": 12000,
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "impedito dal database",
+    "lotto": null
+  },
+  {
+    "id": "FASI-eccesso",
+    "cosa": "fasi per 160.000,50 su un contratto da 20.000",
+    "atteso": 140000.5,
+    "osservato": 140000.5,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "FASI-contratto-zero",
+    "cosa": "fasi vendute con contratto a zero: si vede",
+    "atteso": true,
+    "osservato": false,
+    "ok": false,
+    "stato": "DICHIARATA",
+    "anomalia": "A11",
+    "lotto": 2
+  },
+  {
+    "id": "SUB-iva",
+    "cosa": "contratto 1.220 IVA compresa, maturati 610: netto 500",
+    "atteso": 500,
+    "osservato": 500,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "SUB-reverse-charge",
+    "cosa": "senza IVA in fattura: resta 610",
+    "atteso": 610,
+    "osservato": 610,
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "CE-solo-squadre",
+    "cosa": "85.000 meno 50.000 di manodopera",
+    "atteso": [
+      50000,
+      35000
+    ],
+    "osservato": [
+      50000,
+      35000
+    ],
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "CE-misto",
+    "cosa": "80.000 meno personale, materiali e subappalti",
+    "atteso": [
+      49320,
+      30680
+    ],
+    "osservato": [
+      49320,
+      30680
+    ],
+    "ok": true,
+    "stato": "OK"
+  },
+  {
+    "id": "CE-perdita",
+    "cosa": "10.000,10 meno 11.500,35: perdita al centesimo",
+    "atteso": [
+      11500.35,
+      -1500.25
+    ],
+    "osservato": [
+      11500.35,
+      -1500.25
+    ],
+    "ok": true,
+    "stato": "OK"
+  }
+]
