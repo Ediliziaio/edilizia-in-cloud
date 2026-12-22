@@ -30,7 +30,7 @@ vi.mock("@/hooks/useGeneraleUnita", () => {
   return {
     useUnitaGenerale: () => ({ data: m.elenco, isLoading: false, isError: false, refetch: vi.fn() }),
     useCreaUnitaInSerie: () => ({ mutate: m.serie, isPending: false }),
-    useCambiaStatoUnita: ferma, useDividiUnita: ferma, useSalvaUnita: ferma, useAggiungiMovimento: ferma, useEliminaMovimento: ferma,
+    useCambiaStatoUnita: ferma, useDividiUnita: ferma, useSalvaUnita: ferma, useSalvaAffitto: ferma, useAggiungiMovimento: ferma, useEliminaMovimento: ferma,
   };
 });
 vi.mock("@/components/orders/generali/vendita/BottoneListino", () => ({ BottoneListino: () => <button type="button">Listino</button> }));

@@ -150,6 +150,7 @@ export const VOCI_DI_PARTENZA: Record<ModelloGenerale, VoceDiPartenza[]> = {
     { tipo: "costo", categoria: "imprevisti", descrizione: "Imprevisti", dopoMesi: 4, durataMesi: 3 },
   ],
   manutenzione: [],
+  condominio: [],
 };
 
 /** Le date scritte alla creazione di una generale, tutte facoltative («aaaa-mm-gg»). */

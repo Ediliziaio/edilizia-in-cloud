@@ -33,6 +33,8 @@ import {
   type SezioneId,
 } from "@/lib/orders/generali/datiOperazione";
 import { unitaVive } from "@/lib/orders/generali/unita";
+import { impreseDaSalvare } from "@/lib/orders/generali/imprese";
+import { CampoImprese } from "@/components/orders/generali/moduli/CampoImprese";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -203,7 +205,10 @@ function ModuloDati({ riepilogo, puoModificare }: PropsScheda) {
     for (const s of sezioniCambiate) {
       const sezione: Record<string, string | number | null> = {};
       for (const c of s.campi) {
-        const v = valoreDi(valoriSez[s.id]?.[c.chiave] ?? "", c.tipo);
+        const scritto = valoriSez[s.id]?.[c.chiave] ?? "";
+        const imprese = c.tipo === "imprese" ? impreseDaSalvare(scritto) : scritto;
+        if (imprese === null) { toast.error(t("Altre imprese: a ognuna serve il nome, e la quota è un numero fino a 100.")); return; }
+        const v = valoreDi(imprese, c.tipo);
         if (!v.ok) {
           toast.error(t("{campo}: scrivi un numero, ad esempio 250 o 1.250,50.", { campo: c.etichetta }));
           document.getElementById(`dati-${s.id}-${c.chiave}`)?.focus();
@@ -260,7 +265,8 @@ function ModuloDati({ riepilogo, puoModificare }: PropsScheda) {
 
   const riquadroSezione = (s: SezioneDati) => (
     <Riquadro key={s.id} titolo={s.titolo} descrizione={s.descrizione} cambiato={sezioniCambiate.includes(s)}>
-      {s.campi.map((c) => (
+      {s.campi.map((c) => c.tipo === "imprese" ? <CampoImprese key={c.chiave} valore={valoriSez[s.id]?.[c.chiave] ?? ""} nostra={valoriSez[s.id]?.quota_pct ?? ""} disabilitato={disab}
+        onCambia={(v) => setValoriSez((x) => ({ ...x, [s.id]: { ...x[s.id], [c.chiave]: v } }))} /> : (
         <Campo
           key={c.chiave}
           id={`dati-${s.id}-${c.chiave}`}

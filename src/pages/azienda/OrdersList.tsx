@@ -93,6 +93,7 @@ import { ScopriProgressBanner } from "@/components/subscription/UpgradeScopriBan
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { OrderTypeChoiceDialog } from "@/components/orders/OrderTypeChoiceDialog";
+import { NuovoCondominioDialog } from "@/components/orders/generali/condominio/NuovoCondominioDialog";
 import { CommessaInternaDialog } from "@/components/orders/CommessaInternaDialog";
 import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
@@ -234,6 +235,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const nienteDaCreare = !commessaCliente && !conBivio;
   const navigate = useNavigate();
   const [nuovaManutenzione, setNuovaManutenzione] = useState(false);
+  const [nuovoCondominio, setNuovoCondominio] = useState(false);
   const [nuovaInterna, setNuovaInterna] = useState(false);
   const aggiornaManutenzioni = useAggiornaManutenzioniCommesse();
   const [daRaggruppare, setDaRaggruppare] = useState<string[] | null>(null);
@@ -2202,10 +2204,11 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         appaltatore={appaltatoreEnabled}
         commessaCliente={commessaCliente}
         modelliGenerali={modelliCreabili}
-        onScegliGenerale={(m) => (m === "manutenzione" ? setNuovaManutenzione(true) : setNuovaGenerale(m))}
+        onScegliGenerale={(m) => (m === "manutenzione" ? setNuovaManutenzione(true) : m === "condominio" ? setNuovoCondominio(true) : setNuovaGenerale(m))}
         commessaInterna={commessaInterna}
         onScegliInterna={() => setNuovaInterna(true)}
       />
+      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} />}
       {nuovaInterna && <CommessaInternaDialog onClose={() => setNuovaInterna(false)} onSalvata={(id) => navigate(`/azienda/ordini/${id}`)} />}
       <NuovaGeneraleDialog
         open={nuovaGenerale !== null}

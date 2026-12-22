@@ -2,11 +2,15 @@ import {ConsuntivoSviluppo} from "../piano/ConsuntivoSviluppo";
 import {useState} from "react";
 import {useChiusuraGenerale} from "@/hooks/useCommesseGenerali";
 import {operazioneChiusa, type RiepilogoGenerale} from "@/lib/orders/commesseGenerali";
+import {useUnitaGenerale} from "@/hooks/useGeneraleUnita";
+import {inAffitto} from "@/lib/orders/generali/affitti";
 import {euro} from "../piano/formato";
 
 export function EsitoVendite({r,modifica}:{r:RiepilogoGenerale;modifica:boolean}){
   const chiusura=useChiusuraGenerale(r.generale.id);
   const [conferma,setConferma]=useState(false);
+  const {data:elenco}=useUnitaGenerale(r.generale.id);
+  const affittate=new Set((elenco?.unita??[]).filter(inAffitto).map(u=>u.orderId));
   const attive=r.figlie.filter(f=>!f.divisa);
   if(!attive.length) return null;
   const chiusa=operazioneChiusa(r);
@@ -17,7 +21,8 @@ export function EsitoVendite({r,modifica}:{r:RiepilogoGenerale;modifica:boolean}
   return <section className="mb-3 rounded-xl border p-4 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <strong>{chiusa?"Operazione chiusa":"Avanzamento vendite"}</strong>
-      {(["libera","prenotata","compromesso","rogitata"] as const).map((st,i)=><span key={st}>{["Disponibili","Prenotate","Preliminari","Rogitate"][i]} <b>{attive.filter(f=>f.statoVendita===st).length}</b></span>)}
+      {(["libera","prenotata","compromesso","rogitata"] as const).map((st,i)=><span key={st}>{["Disponibili","Prenotate","Preliminari","Rogitate"][i]} <b>{attive.filter(f=>f.statoVendita===st && !affittate.has(f.id)).length}</b></span>)}
+      {affittate.size>0 && <span>In affitto <b>{affittate.size}</b></span>}
       {visibile && <span>Da incassare sui rogiti <b>{euro(rogiti.reduce((s,f)=>s+Math.max(0,f.residuoUnita??0),0))}</b></span>}
       {modifica && r.permessi.margini && r.permessi.costi && completo && !chiusa && !conferma &&
         <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground" onClick={()=>setConferma(true)}>Verifica chiusura</button>}

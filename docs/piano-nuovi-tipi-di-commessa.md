@@ -326,6 +326,21 @@ La 1 viene prima di tutto perché oggi l'app promette cose che non fa. La 2 è o
 - Conta nel limite di commesse del piano, come le altre: da decidere se toglierla.
 - Da provare quando si applica: una creazione vera in una transazione annullata, perché le prove usano controlli finti al posto di quelli veri sulle scritture.
 
+**Tappe 5 e 6: fatte in locale il 22/12/2026, da pubblicare**
+- Migrazione `20291231230000_condominio.sql` in `migrations-pending`, dopo la `200000`. Finché non c'è, il tipo «Condominio» non si accende.
+- Pagine in `src/components/orders/generali/condominio/`; conti in `condominio.ts`, lettura del foglio dell'amministratore in `condominioDocumento.ts`.
+- Proprietari, tabelle dei millesimi e versamenti si incollano da un foglio o si scrivono a mano. Salvando si dice quali tabelle si tolgono.
+- I versamenti li dice l'amministratore e non sono incassi. Le quote si dividono al centesimo; se una tabella non fa 1.000 la pagina e il PDF lo dicono.
+- La migrazione cambia anche `silvio_tool_commessa_generale`: per condomìni e manutenzioni non dice più che mancano ricavi e piano.
+- Da provare quando si applica: una creazione vera in una transazione annullata. Con un commercialista: IVA e ritenuta quando il lavoro è misto.
+
 **Tappa 7**
 - `generale_contratti` ha già `tetto_accordo`, `accordo_unitario`, `coefficiente_prezzi`, `quota_pct`, `importo_totale_appalto`. `ResiduoAccordo` in `CostruisciGenerale.tsx` mostra già quanto resta e avvisa sotto il 10% e oltre il tetto.
 - Garanzia: `OrderAssistenzaTab.tsx` elenca già gli interventi della commessa; il costo per manutenzione è in `ImpiantoDetail.tsx` (`costoGaranzia`). Manca la somma per commessa.
+
+**Tappa 7: fatta in locale il 22/12/2026, da pubblicare**
+- Garanzia: `costoIntervento.ts`, lo stesso conto per l'impianto e per la commessa (scheda Assistenza). Solo per chi vede i costi, senza gli interventi annullati.
+- Accordo quadro: `accordoQuadro.ts`. Il tetto è quello del contratto, altrimenti il valore della commessa; la forma scritta nella scheda Dati vince. Barra nel riquadro del contratto e avvisi suoi (90, 30, 7 giorni, scaduto) al posto di quelli di fine lavori. Lo usa la edge function `generali-avvisi`: chi lo cambia tocca anche il suo `index.ts`.
+- Altre imprese: testo in `dati.appalto.altre_imprese`, una riga per impresa. Compare solo se la quota nostra è una parte.
+- Unità in affitto: migrazione `20291231240000_unita_in_affitto.sql` in `migrations-pending`, non dipende dalle altre. Finché non c'è, il bottone non si vede. L'affitto non è uno stato di vendita: un'affittata esce da libere, «in vendita» e listino per le agenzie; tabella e margini tengono il suo prezzo di listino. Chi la compra la compra affittata.
+- Non fatto: gli incassi dei canoni. L'affitto dice canone e scadenza, non chi ha pagato.

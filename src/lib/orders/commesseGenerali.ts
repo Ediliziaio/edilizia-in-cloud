@@ -7,7 +7,7 @@
 // calcolano dalle figlie che arrivano da `commessa_generale_riepilogo`.
 
 import { giorniA, leggiDatiSezioni, type DatiSezioni } from "./generali/datiOperazione.ts";
-export const MODELLI_GENERALE = ["appalto", "sviluppo", "compravendita", "manutenzione"] as const;
+export const MODELLI_GENERALE = ["appalto", "sviluppo", "compravendita", "manutenzione", "condominio"] as const;
 export type ModelloGenerale = typeof MODELLI_GENERALE[number];
 
 export interface DefinizioneModello {
@@ -70,13 +70,24 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     esempio: "Manutenzioni — Condominio Verdi",
     immobiliare: false,
   },
+  condominio: {
+    id: "condominio",
+    nome: "Condominio",
+    perChi: "Un palazzo con dentro le parti comuni e i lavori nei singoli appartamenti. Divide la spesa tra i proprietari.",
+    figlia: { una: "lavoro", tante: "Lavori", nuova: "Nuovo lavoro" },
+    valore: { etichetta: "Valore dei lavori", aiuto: "La somma dei lavori sulle parti comuni." },
+    cliente: { etichetta: "Condominio", facoltativo: false },
+    esempio: "Condominio Verdi — Via Roma 12",
+    immobiliare: false,
+  },
 };
 
 /**
  * I tipi che nascono dalla finestra «Nuova commessa generale» e tra cui si può cambiare. Le manutenzioni no:
- * la loro commessa si fa da sola registrando una manutenzione (manutenzione_porta_in_commesse).
+ * la loro commessa si fa da sola registrando una manutenzione (manutenzione_porta_in_commesse). Il condominio
+ * ha la sua finestra: chiede amministratore e cliente, non piano e valore.
  */
-export const modelliAMano = (modelli: readonly ModelloGenerale[]): ModelloGenerale[] => modelli.filter((m) => m !== "manutenzione");
+export const modelliAMano = (modelli: readonly ModelloGenerale[]): ModelloGenerale[] => modelli.filter((m) => m !== "manutenzione" && m !== "condominio");
 
 export const isModelloGenerale = (v: unknown): v is ModelloGenerale =>
   typeof v === "string" && (MODELLI_GENERALE as readonly string[]).includes(v);

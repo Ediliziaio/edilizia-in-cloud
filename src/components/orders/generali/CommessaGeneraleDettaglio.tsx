@@ -40,6 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CollegaCommesseDialog } from "@/components/orders/generali/CollegaCommesseDialog";
 import { MacroManutenzione } from "@/components/orders/generali/MacroManutenzione";
+import { CondominioDettaglio } from "@/components/orders/generali/condominio/CondominioDettaglio";
 import { ModificaGeneraleDialog } from "@/components/orders/generali/ModificaGeneraleDialog";
 import { BottoneRendiconto } from "@/components/orders/generali/rendiconto/RendicontoGenerale";
 import { PerPartire } from "@/components/orders/generali/PerPartire";
@@ -141,6 +142,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   }
 
   if (r.generale.modello === "manutenzione") return <MacroManutenzione riepilogo={r} />;
+  if (r.generale.modello === "condominio") return <CondominioDettaglio riepilogo={r} />;
 
   const def = DEFINIZIONI_MODELLI[r.generale.modello];
   const immobiliare = eImmobiliare(r.generale.modello);

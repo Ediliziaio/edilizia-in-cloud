@@ -6,6 +6,7 @@ import { ripartisciCostiComuni, type CriterioScelto } from "./ripartoOperazione"
 import {
   confrontaSigle, isIncasso, prezzoConVarianti, prezzoCorrente, statoVenditaConfermato, unitaVive, type ElencoUnita, type StatoVendita, type UnitaGenerale,
 } from "@/lib/orders/generali/unita";
+import { inAffitto } from "@/lib/orders/generali/affitti";
 
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
@@ -67,8 +68,12 @@ export interface RiepilogoVendite {
   venduto: number | null;
   /** Prezzi delle prenotate (trattato, altrimenti listino). */
   prenotato: number | null;
-  /** Le libere a prezzo di listino. */
+  /** Le libere a prezzo di listino, senza quelle in affitto. */
   inVendita: number | null;
+  /** Unità in affitto: non sono fra le libere. */
+  affittate: number;
+  /** Canoni al mese delle unità in affitto. */
+  canoni: number | null;
   incassato: number | null;
   permute: number | null;
   /** Venduto meno pagato. */
@@ -80,7 +85,8 @@ export interface RiepilogoVendite {
 export function riepilogoVendite(e: Pick<ElencoUnita, "unita" | "permessi">): RiepilogoVendite {
   const vive = unitaVive(e.unita);
   const conteggi: Record<StatoVendita, number> = { libera: 0, prenotata: 0, compromesso: 0, rogitata: 0 };
-  for (const u of vive) conteggi[u.stato] += 1;
+  const affittate = vive.filter(inAffitto);
+  for (const u of vive) if (!inAffitto(u)) conteggi[u.stato] += 1;
   const importi = e.permessi.importi;
   const somma = (lista: UnitaGenerale[], f: (u: UnitaGenerale) => number | null) =>
     importi ? arrotonda(lista.reduce((t, u) => t + (f(u) ?? 0), 0)) : null;
@@ -91,7 +97,9 @@ export function riepilogoVendite(e: Pick<ElencoUnita, "unita" | "permessi">): Ri
     conteggi,
     venduto: somma(vendute, prezzoConVarianti),
     prenotato: somma(vive.filter((u) => u.stato === "prenotata"), (u) => u.trattato ?? u.listino),
-    inVendita: somma(vive.filter((u) => u.stato === "libera"), (u) => u.listino),
+    inVendita: somma(vive.filter((u) => u.stato === "libera" && !inAffitto(u)), (u) => u.listino),
+    affittate: affittate.length,
+    canoni: somma(affittate, (u) => u.affitto?.canone ?? null),
     incassato: somma(vive, (u) => pagamenti.get(u.orderId)!.incassato),
     permute: somma(vive, (u) => pagamenti.get(u.orderId)!.permute),
     daIncassare: somma(vendute, (u) => pagamenti.get(u.orderId)!.residuo),

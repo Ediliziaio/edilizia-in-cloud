@@ -136,9 +136,10 @@ describe("incolla da Excel", () => {
 
 describe("categorie e voci di partenza", () => {
   it("ogni modello parte con voci coerenti, il ricavo dal valore della generale", () => {
-    // Le manutenzioni non hanno il piano economico: nessuna voce, non una voce sbagliata.
-    const { manutenzione, ...conPiano } = VOCI_DI_PARTENZA;
+    // Manutenzioni e condominio non hanno il piano economico: nessuna voce, non una voce sbagliata.
+    const { manutenzione, condominio, ...conPiano } = VOCI_DI_PARTENZA;
     expect(manutenzione).toEqual([]);
+    expect(condominio).toEqual([]);
     for (const voci of Object.values(conPiano)) {
       for (const v of voci) expect(CATEGORIE_PIANO[v.categoria].tipo).toBe(v.tipo);
       expect(voci.filter((v) => v.tipo === "ricavo")).toHaveLength(1);

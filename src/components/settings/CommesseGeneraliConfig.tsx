@@ -3,7 +3,7 @@
 // quelle già create restano e si possono ancora usare. L'elenco delle commesse sta in Commesse, non qui.
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, HardHat, KeyRound, Landmark, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building, Building2, HardHat, KeyRound, Landmark, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +15,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { DEFINIZIONI_MODELLI, MODELLI_GENERALE, modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { cn } from "@/lib/utils";
 
-const ICONE: Record<ModelloGenerale, LucideIcon> = { appalto: Landmark, sviluppo: Building2, compravendita: KeyRound, manutenzione: Wrench };
+const ICONE: Record<ModelloGenerale, LucideIcon> = { appalto: Landmark, sviluppo: Building2, compravendita: KeyRound, manutenzione: Wrench, condominio: Building };
 /** Una scelta: icona, cosa vuol dire e, a destra, l'interruttore (o lo stato, se non si accende da qui). */
 function Riga({ id, icona: Icona, titolo, descrizione, nota, acceso, comando }: {
   id: string; icona: LucideIcon; titolo: string; descrizione: string; nota?: string | false; acceso: boolean; comando: ReactNode;

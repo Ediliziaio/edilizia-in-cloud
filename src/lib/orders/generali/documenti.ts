@@ -175,6 +175,7 @@ export const VOCI_DI_PARTENZA: Record<ModelloGenerale, readonly VoceCatalogo[]> 
     V.planimetria, V.capitolato_unita, V.foto_render,
   ],
   manutenzione: [],
+  condominio: [],
 };
 
 // ── Le scelte dell'azienda ────────────────────────────────────────────────────

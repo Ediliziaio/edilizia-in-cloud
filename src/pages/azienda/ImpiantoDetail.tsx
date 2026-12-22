@@ -40,6 +40,7 @@ import { ContrattoDialog } from "@/components/manutenzione/ContrattoDialog";
 import { RinnovaContrattoDialog } from "@/components/manutenzione/RinnovaContrattoDialog";
 import { useAggiornaContratti, useCanoniDaFatturare, useContratto } from "@/hooks/useContrattoManutenzione";
 import { dataIt, FATTURAZIONE, statoRinnovo } from "@/lib/manutenzione/contratto";
+import { costoGaranzia, costoIntervento } from "@/lib/manutenzione/costoIntervento";
 import { useCommessaDellaScheda } from "@/hooks/useManutenzioniNelleCommesse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -373,10 +374,8 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
   const importoDi = (iv: any) => Number(iv.importo_finale ?? iv.importo_preventivato ?? 0);
   const incassato = interventiSoldi.filter((iv) => iv.a_pagamento && iv.pagato).reduce((n, iv) => n + importoDi(iv), 0);
   const daIncassare = interventiSoldi.filter((iv) => iv.a_pagamento && !iv.pagato).reduce((n, iv) => n + importoDi(iv), 0);
-  const costoDi = (iv: any) => (Number(iv.ore_effettive ?? iv.durata_ore ?? 0) * Number(iv.costo_orario_applicato ?? 0)) + Number(iv.costo_trasferta ?? 0) + Number(iv.costo_materiale ?? 0);
-  const costoTotale = interventiSoldi.reduce((n, iv) => n + costoDi(iv), 0);
-  // La garanzia è costo puro: nessuno la paga, ma qualcuno la fa.
-  const costoGaranzia = interventiSoldi.filter((iv) => !iv.a_pagamento && iv.motivo_gratuito === "garanzia").reduce((n, iv) => n + costoDi(iv), 0);
+  const costoTotale = interventiSoldi.reduce((n, iv) => n + costoIntervento(iv), 0);
+  const inGaranzia = costoGaranzia(interventiSoldi);
   const margine = incassato + daIncassare - costoTotale;
   const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
   const costiIncompleti = interventiSoldi.filter((iv) => iv.ore_effettive == null || iv.costo_orario_applicato == null || iv.costo_trasferta == null || iv.costo_materiale == null).length;
@@ -962,7 +961,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
               </div>
 
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("Riepilogo parziale degli interventi: gli importi segnati incassati non sono riconciliati con le fatture. I costi possono includere ore previste; canoni, fatture e incassi del contratto non sono inclusi.")} {costiIncompleti > 0 && t("{n} interventi hanno dati di costo mancanti.", { n: String(costiIncompleti) })} {ricaviDaDefinire > 0 && t("{n} interventi a pagamento non hanno un importo.", { n: String(ricaviDaDefinire) })}</p>
-              {scheda === "costi" ? <Card><CardContent className="space-y-2 p-4"><h3 className="font-semibold">{t("Costi indicati per intervento")}</h3><p className="text-sm text-muted-foreground">{t("Apri un intervento per controllare manodopera, materiali e fatture fornitore collegate.")}</p>{interventiSoldi.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">{t("Nessun intervento registrato.")}</p> : interventiSoldi.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "costi")} className="flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm hover:bg-muted/50"><span>{iv.subject}</span><strong>{iv.ore_effettive != null || iv.durata_ore != null || iv.costo_trasferta != null || iv.costo_materiale != null ? eur(costoDi(iv)) : t("Da definire")}</strong></button>)}</CardContent></Card> : <Card>
+              {scheda === "costi" ? <Card><CardContent className="space-y-2 p-4"><h3 className="font-semibold">{t("Costi indicati per intervento")}</h3><p className="text-sm text-muted-foreground">{t("Apri un intervento per controllare manodopera, materiali e fatture fornitore collegate.")}</p>{interventiSoldi.length === 0 ? <p className="py-4 text-center text-sm text-muted-foreground">{t("Nessun intervento registrato.")}</p> : interventiSoldi.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "costi")} className="flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left text-sm hover:bg-muted/50"><span>{iv.subject}</span><strong>{iv.ore_effettive != null || iv.durata_ore != null || iv.costo_trasferta != null || iv.costo_materiale != null ? eur(costoIntervento(iv)) : t("Da definire")}</strong></button>)}</CardContent></Card> : <Card>
                 <CardContent className="space-y-2 p-4">
                   <h3 className="flex items-center gap-2 text-sm font-semibold">
                     <Receipt className="h-4 w-4 text-muted-foreground" /> {t("Interventi a pagamento")}
@@ -989,11 +988,11 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                 </CardContent>
               </Card>}
 
-              {costoGaranzia > 0 && (
+              {inGaranzia > 0 && (
                 <Card>
                   <CardContent className="p-4">
                     <h3 className="text-sm font-semibold">{t("Quanto ci costa la garanzia")}</h3>
-                    <p className="mt-1 text-xl font-bold tabular-nums">{eur(costoGaranzia)}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums">{eur(inGaranzia)}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{t("Interventi che nessuno paga: ore, trasferte e materiale a nostro carico.")}</p>
                   </CardContent>
                 </Card>

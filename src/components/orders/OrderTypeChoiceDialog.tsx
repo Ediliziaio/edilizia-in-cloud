@@ -30,7 +30,7 @@
  */
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
-import { ArrowRight, Building2, Calculator, HardHat, Layers, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building, Building2, Calculator, HardHat, Layers, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
@@ -53,7 +53,7 @@ interface OrderTypeChoiceDialogProps {
   onScegliInterna?: () => void;
 }
 
-const ICONE_GENERALE: Record<ModelloGenerale, LucideIcon> = { appalto: Layers, sviluppo: Building2, compravendita: Building2, manutenzione: Wrench };
+const ICONE_GENERALE: Record<ModelloGenerale, LucideIcon> = { appalto: Layers, sviluppo: Building2, compravendita: Building2, manutenzione: Wrench, condominio: Building };
 
 const SCHEDA = "group rounded-lg border border-border bg-card p-3 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
