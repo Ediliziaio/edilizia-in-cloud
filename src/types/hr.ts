@@ -261,6 +261,13 @@ export interface HrRichiesta {
   approvata_il: string | null;
   note_risposta: string | null;
   allegato_url: string | null;
+  // Dalla migrazione 20291231090000: finché non è applicata queste colonne non arrivano.
+  rettifica_entrata?: string | null;
+  rettifica_uscita?: string | null;
+  proposta_stato?: "in_attesa" | "accettata" | "rifiutata" | null;
+  proposta_inizio?: string | null;
+  proposta_fine?: string | null;
+  proposta_nota?: string | null;
   created_at: string;
   updated_at: string;
   // joined

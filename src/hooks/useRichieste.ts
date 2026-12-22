@@ -286,6 +286,8 @@ export function useCreateRichiesta() {
         ore_richieste: data.ore_richieste ?? null,
         motivo: data.motivo ?? null,
         stato: "in_attesa",
+        // Solo se compilati: finché la migrazione non è applicata queste colonne non esistono.
+        ...((data.rettifica_entrata || data.rettifica_uscita) && { rettifica_entrata: data.rettifica_entrata || null, rettifica_uscita: data.rettifica_uscita || null }),
       };
 
       const { error } = await supabase.from("hr_richieste").insert(payload);
@@ -338,9 +340,12 @@ export function useCollegaRichiesta() {
 }
 
 /** Dopo una decisione cambiano anche saldi, scheda e Presenze. */
-function dopoDecisione(qc: QueryClient) {
+export function dopoDecisione(qc: QueryClient) {
   qc.invalidateQueries({ queryKey: ["hr-richieste"] });
   qc.invalidateQueries({ queryKey: ["my-richieste"] });
+  qc.invalidateQueries({ queryKey: ["hr-richieste-da-decidere"] });
+  // Una rettifica approvata corregge la timbratura.
+  qc.invalidateQueries({ queryKey: ["hr-timbrature"] });
   qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
   qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
   qc.invalidateQueries({ queryKey: ["hr-organigramma"] });
@@ -371,6 +376,7 @@ export function useUpdateRichiestaStato() {
     onError: (error: unknown) => {
       // Può essere cambiata nel frattempo: si rilegge, così a schermo c'è lo stato vero.
       void qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      void qc.invalidateQueries({ queryKey: ["hr-richieste-da-decidere"] });
       toast.error(messaggioErrore(error, "Aggiornamento non riuscito. Riprova."));
     },
   });

@@ -16,13 +16,17 @@ import { SaldoRichiestaBox } from "@/components/personale/SaldoRichiestaBox";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useHrFestivita } from "@/hooks/useHrFestivita";
 import { useCollegaRichiesta, useUpdateRichiestaStato, type RichiestaWithProfilo } from "@/hooks/useRichieste";
+import { useRegoleRichieste } from "@/hooks/useRichiesteEstese";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { workingDates } from "@/lib/personale/calendarioLavorativo";
-import { inizialiRichiedente, nomeRichiedente } from "@/lib/personale/richieste";
+import { inizialiRichiedente, nomeRichiedente, type AssenzaCollega } from "@/lib/personale/richieste";
 import { conSaldo } from "@/lib/personale/saldoRichiesta";
-import { eAssenza, nomeTipoRichiesta } from "@/lib/personale/tipiRichiesta";
+import { eAssenza, nomeTipoRichiesta, siPropongonoAltreDate } from "@/lib/personale/tipiRichiesta";
 import type { HrProfilo, RichiestaStato } from "@/types/hr";
-import { durataRichiesta, periodoRichiesta, STATO_RICHIESTA } from "./testiRichiesta";
+import { ProponiDate, StatoProposta } from "./AltreDate";
+import { ChiManca } from "./ChiManca";
+import { DocumentoRichiesta } from "./DocumentoRichiesta";
+import { durataRichiesta, orariRettifica, periodoRichiesta, STATO_RICHIESTA } from "./testiRichiesta";
 
 /** Richiesta arrivata senza scheda del personale: chi approva sceglie di chi è, poi può decidere. */
 export function CollegaPersona({ richiesta: r, profili, abilitato }: { richiesta: RichiestaWithProfilo; profili: HrProfilo[]; abilitato: boolean }) {
@@ -63,13 +67,15 @@ function useNomeUtente(id: string | null | undefined) {
 const giornoOra = (iso: string) => format(new Date(iso), "d MMM yyyy, HH:mm", { locale: dateFnsCampo() });
 
 /** Tutto quello che serve per decidere, in un posto solo. Su computer sta accanto all'elenco, su telefono in un pannello. */
-export function DettaglioRichiesta({ richiesta: r, profili, giaAssenti, puoDecidere, onDecisa }: {
-  richiesta: RichiestaWithProfilo; profili: HrProfilo[]; giaAssenti: string[]; puoDecidere: boolean; onDecisa: () => void;
+export function DettaglioRichiesta({ richiesta: r, profili, assenti, puoDecidere, onDecisa }: {
+  richiesta: RichiestaWithProfilo; profili: HrProfilo[]; assenti: AssenzaCollega[]; puoDecidere: boolean; onDecisa: () => void;
 }) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const festivita = useHrFestivita();
   const update = useUpdateRichiestaStato();
+  const { disponibile, regole } = useRegoleRichieste(companyId);
+  const [altreDate, setAltreDate] = useState(false);
   const [nota, setNota] = useState("");
   const decisaDa = useNomeUtente(r.approvata_da);
   const persona = profili.find((p) => p.id === r.profilo_id);
@@ -79,9 +85,10 @@ export function DettaglioRichiesta({ richiesta: r, profili, giaAssenti, puoDecid
   // Registrando un'assenza da Presenze motivo e risposta sono lo stesso testo: una volta basta.
   const risposta = r.note_risposta !== r.motivo ? r.note_risposta : null;
 
-  let lavorativi: number | null = null;
+  const orari = orariRettifica(r, t);
+  let lavorativi: string[] | null = null;
   if (assenza && !r.ore_richieste && r.data_inizio !== r.data_fine && persona?.giorni_lavorativi?.length && festivita.data) {
-    try { lavorativi = workingDates(r.data_inizio, r.data_fine, persona.giorni_lavorativi, festivita.data).length; } catch { lavorativi = null; }
+    try { lavorativi = workingDates(r.data_inizio, r.data_fine, persona.giorni_lavorativi, festivita.data); } catch { lavorativi = null; }
   }
 
   const decidi = (stato: RichiestaStato) => {
@@ -105,24 +112,23 @@ export function DettaglioRichiesta({ richiesta: r, profili, giaAssenti, puoDecid
       <div>
         <p className="text-base font-semibold">{t(nomeTipoRichiesta(r.tipo))}</p>
         <p>{periodoRichiesta(r)} · {durataRichiesta(r, t)}
-          {lavorativi != null && <span className="text-muted-foreground"> ({lavorativi === 1 ? t("1 di lavoro") : t("{n} di lavoro", { n: lavorativi })})</span>}</p>
+          {lavorativi != null && <span className="text-muted-foreground"> ({lavorativi.length === 1 ? t("1 di lavoro") : t("{n} di lavoro", { n: lavorativi.length })})</span>}</p>
+        {orari && <p className="font-medium">{orari}</p>}
         <p className="text-xs text-muted-foreground">{t("Inviata il {data}", { data: giornoOra(r.created_at) })}</p>
       </div>
 
       {r.motivo && <blockquote dir="auto" className="whitespace-pre-line break-words rounded-lg bg-muted px-3 py-2">{r.motivo}</blockquote>}
+      {disponibile && <DocumentoRichiesta richiesta={r} puoAggiungere={puoDecidere} />}
 
       {!r.profilo_id && <CollegaPersona key={r.id} richiesta={r} profili={profili} abilitato={puoDecidere && attesa} />}
 
       {attesa && persona && companyId && conSaldo(r.tipo) && <SaldoRichiestaBox companyId={companyId} persona={persona} richiesta={{ ...r, tipo: r.tipo }} />}
       {attesa && assenza && !conSaldo(r.tipo) && <p className="text-xs text-muted-foreground">{t("Non scala ferie, permessi o ROL.")}</p>}
-      {attesa && assenza && (
-        <p className={giaAssenti.length ? "text-amber-800" : "text-xs text-muted-foreground"}>
-          {giaAssenti.length ? <><span className="font-medium">{t("Già assenti in quei giorni:")}</span> {giaAssenti.join(", ")}</> : t("Nessun altro risulta assente in quei giorni.")}
-        </p>
-      )}
+      {attesa && assenza && <ChiManca dal={r.data_inizio} al={r.data_fine} assenti={assenti} giorni={lavorativi?.length ? lavorativi : null} />}
+      {attesa && <StatoProposta richiesta={r} />}
       {attesa && r.tipo === "rettifica_timbratura" && (
-        <p className="text-xs text-muted-foreground">{t("Approvare non cambia le timbrature.")}{" "}
-          <Link className="text-primary underline" to={`/azienda/personale?tab=timbrature&hr_giorno=${r.data_inizio}${r.profilo_id ? `&hr_profilo=${r.profilo_id}` : ""}`}>{t("Correggile qui")}</Link>
+        <p className="text-xs text-muted-foreground">{orari ? t("Approvando, la timbratura si corregge da sola.") : t("Approvare non cambia le timbrature.")}{" "}
+          <Link className="text-primary underline" to={`/azienda/personale?tab=timbrature&hr_giorno=${r.data_inizio}${r.profilo_id ? `&hr_profilo=${r.profilo_id}` : ""}`}>{orari ? t("Vedi la giornata") : t("Correggile qui")}</Link>
         </p>
       )}
 
@@ -135,7 +141,7 @@ export function DettaglioRichiesta({ richiesta: r, profili, giaAssenti, puoDecid
         </div>
       )}
 
-      {attesa && r.profilo_id && (puoDecidere ? (
+      {attesa && r.profilo_id && (puoDecidere ? altreDate ? <ProponiDate richiesta={r} onChiudi={() => setAltreDate(false)} onInviata={() => setAltreDate(false)} /> : (
         <div className="space-y-3 border-t pt-4">
           <div className="space-y-1.5">
             <Label htmlFor={`risposta-${r.id}`}>{t("Risposta (facoltativa)")}</Label>
@@ -145,8 +151,10 @@ export function DettaglioRichiesta({ richiesta: r, profili, giaAssenti, puoDecid
             <Button variant="outline" className="text-red-700 hover:text-red-800" disabled={update.isPending} onClick={() => decidi("rifiutata")}><XCircle className="mr-1.5 size-4" />{t("Rifiuta")}</Button>
             <Button disabled={update.isPending} onClick={() => decidi("approvata")}><CheckCircle2 className="mr-1.5 size-4" />{t("Approva")}</Button>
           </div>
+          {/* Senza accesso all'app nessuno potrebbe rispondere. */}
+          {disponibile && persona?.user_id && siPropongonoAltreDate(r.tipo) && <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setAltreDate(true)}>{t("Proponi altre date")}</Button>}
         </div>
-      ) : <p className="border-t pt-3 text-xs text-muted-foreground">{t("Decide un amministratore dell'azienda.")}</p>)}
+      ) : <p className="border-t pt-3 text-xs text-muted-foreground">{regole.responsabile_ufficio || regole.responsabile_squadra ? t("Decide un amministratore o il responsabile.") : t("Decide un amministratore dell'azienda.")}</p>)}
 
       {r.stato === "approvata" && r.profilo_id && puoDecidere && (
         <AlertDialog>
@@ -155,7 +163,7 @@ export function DettaglioRichiesta({ richiesta: r, profili, giaAssenti, puoDecid
             <AlertDialogHeader>
               <AlertDialogTitle>{t("Annullare l'approvazione?")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {conSaldo(r.tipo) ? t("Le ore o i giorni tornano nel saldo e la giornata in Presenze si aggiorna. La richiesta resta nello storico come revocata.")
+                {orari ? t("Le timbrature tornano com'erano prima, se nessuno le ha cambiate dopo.") : conSaldo(r.tipo) ? t("Le ore o i giorni tornano nel saldo e la giornata in Presenze si aggiorna. La richiesta resta nello storico come revocata.")
                   : assenza || ["smart_working", "trasferta"].includes(r.tipo) ? t("La giornata in Presenze si aggiorna. La richiesta resta nello storico come revocata.") : t("La richiesta resta nello storico come revocata.")}
               </AlertDialogDescription>
             </AlertDialogHeader>

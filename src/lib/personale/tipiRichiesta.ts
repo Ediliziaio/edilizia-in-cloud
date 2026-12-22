@@ -24,3 +24,10 @@ export const eAssenza = (tipo: string) => (TIPI_RICHIESTA_ASSENZA as readonly st
 const TIPI_A_ORE: readonly string[] = ["ferie", "permesso", "rol", "legge_104", "sciopero", "congedo_studio", "straordinario"];
 /** Le ore valgono per un giorno solo: su più giorni servirebbe una richiesta per ogni giorno. */
 export const oreAmmesse = (tipo: string, dal: string, al: string) => TIPI_A_ORE.includes(tipo) && !!dal && dal === al;
+
+/** Per gli altri tipi (malattia, 104, lutto…) i giorni non si scelgono: proporne altri non ha senso. Come nel database. */
+const TIPI_ALTRE_DATE: readonly string[] = ["ferie", "permesso", "rol", "congedo_studio", "smart_working", "trasferta", "formazione", "cambio_turno"];
+export const siPropongonoAltreDate = (tipo: string) => TIPI_ALTRE_DATE.includes(tipo);
+
+const TIPI_CON_DOCUMENTO: readonly string[] = ["malattia", "infortunio", "legge_104", "maternita", "paternita", "lutto", "permesso", "congedo_studio", "rimborso"];
+export const chiedeDocumento = (tipo: string) => TIPI_CON_DOCUMENTO.includes(tipo);

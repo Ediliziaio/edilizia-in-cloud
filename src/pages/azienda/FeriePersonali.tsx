@@ -28,10 +28,15 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { supabase } from "@/integrations/supabase/client";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
 import { annullaRichiestaPersonale, useCreateRichiesta } from "@/hooks/useRichieste";
+import { allegaDocumento, useRegoleRichieste } from "@/hooks/useRichiesteEstese";
+import { RispondiProposta } from "@/components/personale/richieste/AltreDate";
+import { DocumentoRichiesta, SceltaDocumento } from "@/components/personale/richieste/DocumentoRichiesta";
+import { RichiesteDaDecidere } from "@/components/personale/richieste/RichiesteDaDecidere";
 import { useAuth } from "@/contexts/AuthContext";
 import type { HrRichiesta, RichiestaTipo, RichiestaStato } from "@/types/hr";
-import { GRUPPI_TIPO_RICHIESTA, NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } from "@/lib/personale/tipiRichiesta";
+import { chiedeDocumento, GRUPPI_TIPO_RICHIESTA, NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } from "@/lib/personale/tipiRichiesta";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { apreDatiPersonali } from "@/lib/personale/ruoliPersonali";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -75,6 +80,8 @@ export default function FeriePersonali() {
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<NuovaRichiestaForm>(FORM_DEFAULT);
+  const [documento, setDocumento] = useState<File | null>(null);
+  const { disponibile } = useRegoleRichieste(profilo?.company_id);
   const [annullandoId, setAnnullandoId] = useState<string | null>(null);
 
   // Richieste personali
@@ -93,8 +100,8 @@ export default function FeriePersonali() {
     staleTime: 2 * 60 * 1000,
   });
 
-  // ── Guard ruolo: solo company_staff e company_admin ───────────────────
-  if (role && !["company_staff", "company_admin"].includes(role)) {
+  // ── Guard ruolo: chi lavora in ufficio, venditori e call center ───────────────────
+  if (role && !apreDatiPersonali(role)) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center px-4">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />
@@ -144,7 +151,7 @@ export default function FeriePersonali() {
       return;
     }
     try {
-      await createMutation.mutateAsync({
+      const { id } = await createMutation.mutateAsync({
         profilo_id: profilo.id,
         tipo: form.tipo,
         data_inizio: form.data_inizio,
@@ -152,8 +159,14 @@ export default function FeriePersonali() {
         ore_richieste: form.ore_richieste && oreAmmesse(form.tipo, form.data_inizio, form.data_fine) ? Number(form.ore_richieste) : null,
         motivo: form.motivo || null,
       });
+      if (documento && disponibile && chiedeDocumento(form.tipo)) {
+        // La richiesta è già partita: se il file non passa si aggiunge dall'elenco.
+        await allegaDocumento({ id, company_id: profilo.company_id, profilo_id: profilo.id }, documento)
+          .catch((e) => toast.warning(tr("Richiesta inviata, ma il documento no: aggiungilo dall'elenco."), { description: tr(messaggioErrore(e, "")) || undefined }));
+      }
       setDialogOpen(false);
       setForm(FORM_DEFAULT);
+      setDocumento(null);
       qc.invalidateQueries({ queryKey: ["my-richieste"] });
     } catch {
       // L'errore (saldo insufficiente / sovrapposizione) è già mostrato dal
@@ -262,6 +275,8 @@ export default function FeriePersonali() {
         </Card>
       </div>
 
+      <RichiesteDaDecidere companyId={profilo.company_id} />
+
       {/* BLOCCO B — Le mie richieste */}
       <Card>
         <CardHeader className="pb-3">
@@ -297,9 +312,9 @@ export default function FeriePersonali() {
                 return (
                   <div
                     key={r.id}
-                    className="flex items-start justify-between rounded-lg border p-3 gap-3"
+                    className="flex flex-wrap items-start justify-between rounded-lg border p-3 gap-3"
                   >
-                    <div className="flex items-start gap-3 min-w-0">
+                    <div className="flex flex-1 items-start gap-3 min-w-0">
                       <StatusIcon className={cn("h-4 w-4 mt-0.5 shrink-0", cfg.className.includes("green") ? "text-green-600" : cfg.className.includes("amber") ? "text-amber-600" : cfg.className.includes("red") ? "text-red-600" : "text-slate-400")} />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -320,6 +335,7 @@ export default function FeriePersonali() {
                             {tr("Risposta:")} <span dir="auto">{r.note_risposta}</span>
                           </p>
                         )}
+                        {disponibile && <DocumentoRichiesta richiesta={r} />}
                       </div>
                     </div>
                     {r.stato === "in_attesa" && (
@@ -337,6 +353,7 @@ export default function FeriePersonali() {
                         )}
                       </Button>
                     )}
+                    {disponibile && <RispondiProposta richiesta={r} />}
                   </div>
                 );
               })}
@@ -420,6 +437,7 @@ export default function FeriePersonali() {
                 onChange={e => setForm(f => ({ ...f, motivo: e.target.value }))}
               />
             </div>
+            {disponibile && chiedeDocumento(form.tipo) && <SceltaDocumento file={documento} onFile={setDocumento} />}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>

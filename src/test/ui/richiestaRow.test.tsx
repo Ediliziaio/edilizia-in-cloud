@@ -47,7 +47,7 @@ describe("riga di una richiesta", () => {
 });
 
 describe("dettaglio", () => {
-  const mostra = (puoDecidere: boolean, altro: object = {}) => render(<MemoryRouter><DettaglioRichiesta richiesta={{ ...(base as object), tipo: "malattia", note_risposta: null, motivo: null, ...altro } as never} profili={[]} giaAssenti={["Luca Rossi"]} puoDecidere={puoDecidere} onDecisa={() => {}} /></MemoryRouter>);
+  const mostra = (puoDecidere: boolean, altro: object = {}) => render(<MemoryRouter><DettaglioRichiesta richiesta={{ ...(base as object), tipo: "malattia", note_risposta: null, motivo: null, ...altro } as never} profili={[]} assenti={[{ nome: "Luca Rossi", dal: "2026-10-05", al: "2026-10-05" }]} puoDecidere={puoDecidere} onDecisa={() => {}} /></MemoryRouter>);
   beforeEach(() => decidi.mockReset());
   it("chi approva vede chi manca e la risposta scritta arriva con la decisione", () => {
     mostra(true);

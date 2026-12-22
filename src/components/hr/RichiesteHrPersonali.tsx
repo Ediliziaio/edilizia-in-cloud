@@ -25,11 +25,14 @@ import {
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { annullaRichiestaPersonale, useCreateRichiesta } from "@/hooks/useRichieste";
-import type { RichiestaTipo, RichiestaStato } from "@/types/hr";
+import type { HrRichiesta, RichiestaTipo, RichiestaStato } from "@/types/hr";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { DocumentoRichiesta } from "@/components/personale/richieste/DocumentoRichiesta";
+import { orariRettifica } from "@/components/personale/richieste/testiRichiesta";
+import { useRegoleRichieste } from "@/hooks/useRichiesteEstese";
 import { nomeTipoRichiesta } from "@/lib/personale/tipiRichiesta";
 
 // ── Tipi selezionabili dal dipendente (no ferie/permessi: gestiti nel tab Ferie) ──
@@ -49,16 +52,6 @@ const STATO_STYLE: Record<RichiestaStato, { label: string; className: string; ic
   revocata: { label: "Revocata", className: "bg-slate-100 text-slate-600 border-slate-200", icon: Ban },
 };
 
-type RichiestaRow = {
-  id: string;
-  tipo: RichiestaTipo;
-  stato: RichiestaStato;
-  data_inizio: string;
-  data_fine: string;
-  motivo: string | null;
-  note_risposta: string | null;
-  created_at: string;
-};
 
 const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 
@@ -71,6 +64,11 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
   const [tipo, setTipo] = useState<RichiestaTipo>("rettifica_timbratura");
   const [data, setData] = useState(todayIso());
   const [motivo, setMotivo] = useState("");
+  const [entrata, setEntrata] = useState("");
+  const [uscita, setUscita] = useState("");
+  const { disponibile } = useRegoleRichieste(companyId);
+  // Con gli orari giusti chi approva corregge la timbratura nello stesso momento.
+  const conOrari = disponibile && tipo === "rettifica_timbratura";
 
   const tipoConfig = useMemo(() => TIPI_DIPENDENTE.find((t) => t.value === tipo)!, [tipo]);
 
@@ -81,12 +79,12 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
     queryFn: async () => {
       const { data, error } = await supabase
         .from("hr_richieste")
-        .select("id, tipo, stato, data_inizio, data_fine, motivo, note_risposta, created_at")
+        .select("*")
         .eq("profilo_id", profiloId)
         .order("created_at", { ascending: false })
         .limit(12);
       if (error) throw error;
-      return (data ?? []) as RichiestaRow[];
+      return (data ?? []) as unknown as HrRichiesta[];
     },
   });
 
@@ -106,11 +104,21 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
     setTipo("rettifica_timbratura");
     setData(todayIso());
     setMotivo("");
+    setEntrata("");
+    setUscita("");
   }
 
   function handleSubmit() {
     const testo = motivo.trim();
-    if (!testo) {
+    const orari = conOrari ? { rettifica_entrata: entrata || null, rettifica_uscita: uscita || null } : {};
+    if (conOrari && (entrata || uscita)) {
+      if (entrata && uscita && uscita <= entrata) { toast.error(tr("L'uscita deve essere dopo l'entrata")); return; }
+      const adesso = new Date().toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" });
+      if (data > todayIso() || (data === todayIso() && (uscita || entrata) > adesso)) { toast.error(tr("L'orario non è ancora passato")); return; }
+    } else if (conOrari && !testo) {
+      toast.error(tr("Scrivi l'orario giusto o spiega cosa correggere"));
+      return;
+    } else if (!testo) {
       toast.error(tr("Descrivi la tua richiesta nel campo note"));
       return;
     }
@@ -121,7 +129,8 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
         tipo,
         data_inizio: giorno,
         data_fine: giorno,
-        motivo: testo,
+        motivo: testo || null,
+        ...orari,
       },
       {
         onSuccess: () => {
@@ -182,6 +191,7 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
                           {tr(stato.label)}
                         </Badge>
                       </div>
+                      {orariRettifica(r, tr) && <p className="mt-0.5 text-xs font-medium">{orariRettifica(r, tr)}</p>}
                       {r.motivo && (
                         <p className="text-xs text-muted-foreground mt-1 line-clamp-2" dir="auto">{r.motivo}</p>
                       )}
@@ -190,6 +200,7 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
                           <span className="font-medium">{tr("Risposta:")}</span> <span dir="auto">{r.note_risposta}</span>
                         </p>
                       )}
+                      {disponibile && <DocumentoRichiesta richiesta={r} />}
                     </div>
                     <div className="text-right shrink-0">
                       <p className="text-[11px] text-muted-foreground tabular-nums">
@@ -254,15 +265,31 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
               </div>
             )}
 
+            {conOrari && (
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="entrata-giusta">{tr("Entrata giusta")}</Label>
+                    <Input id="entrata-giusta" type="time" value={entrata} onChange={(e) => setEntrata(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="uscita-giusta">{tr("Uscita giusta")}</Label>
+                    <Input id="uscita-giusta" type="time" value={uscita} onChange={(e) => setUscita(e.target.value)} />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">{tr("Compila solo l'orario sbagliato o mancante: con l'approvazione si corregge da solo.")}</p>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="motivo-richiesta">
-                {tipo === "rettifica_timbratura" ? tr("Cosa correggere") : tr("Descrizione")}
+                {conOrari ? tr("Motivo (facoltativo)") : tipo === "rettifica_timbratura" ? tr("Cosa correggere") : tr("Descrizione")}
               </Label>
               <Textarea
                 id="motivo-richiesta"
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
-                rows={4}
+                rows={conOrari ? 2 : 4}
                 placeholder={
                   tipo === "rettifica_timbratura"
                     ? tr("Es. ho dimenticato di timbrare l'uscita alle 18:00")

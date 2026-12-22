@@ -11,8 +11,12 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { annullaRichiestaPersonale, assertNoOverlappingRequest } from "@/hooks/useRichieste";
+import { allegaDocumento, useRegoleRichieste } from "@/hooks/useRichiesteEstese";
+import { RispondiProposta } from "@/components/personale/richieste/AltreDate";
+import { DocumentoRichiesta, SceltaDocumento } from "@/components/personale/richieste/DocumentoRichiesta";
+import { RichiesteDaDecidere } from "@/components/personale/richieste/RichiesteDaDecidere";
 import { messaggioErrore } from "@/lib/messaggioErrore";
-import { NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } from "@/lib/personale/tipiRichiesta";
+import { chiedeDocumento, NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } from "@/lib/personale/tipiRichiesta";
 import type { RichiestaTipo } from "@/types/hr";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
@@ -42,6 +46,8 @@ export default function CampoFerie() {
   // Profilo HR: la lista dell'ufficio joina hr_profili via profilo_id — senza,
   // la richiesta compariva in HR senza nome del dipendente.
   const { data: hrProfilo, isLoading: caricaProfilo, isError: erroreProfilo, refetch: rileggiProfilo } = useMyHrProfilo();
+  const { disponibile } = useRegoleRichieste(hrProfilo?.company_id);
+  const [documento, setDocumento] = useState<File | null>(null);
   const [altriTipi, setAltriTipi] = useState(false);
 
   // Form state
@@ -92,7 +98,9 @@ export default function CampoFerie() {
         });
       }
 
+      const id = crypto.randomUUID();
       const { error } = await supabase.from("hr_richieste").insert({
+        id,
         user_id: user!.id,
         company_id: (profile as any)?.company_id,
         profilo_id: hrProfilo?.id ?? null,
@@ -104,8 +112,14 @@ export default function CampoFerie() {
         stato: "in_attesa",
       });
       if (error) throw error;
+      if (documento && disponibile && hrProfilo?.id && chiedeDocumento(tipo)) {
+        // La richiesta è già partita: se il file non passa si aggiunge dall'elenco.
+        await allegaDocumento({ id, company_id: hrProfilo.company_id, profilo_id: hrProfilo.id }, documento)
+          .catch((e) => toast.warning(tr("Richiesta inviata, ma il documento no: aggiungilo dall'elenco."), { description: tr(messaggioErrore(e, "")) || undefined }));
+      }
     },
     onSuccess: () => {
+      setDocumento(null);
       toast.success(tr("Richiesta inviata. Ti avvisiamo quando l'ufficio risponde."));
       queryClient.invalidateQueries({ queryKey: ["campo-mie-richieste"] });
       setShowForm(false);
@@ -145,6 +159,8 @@ export default function CampoFerie() {
           <span className="sm:hidden">{tr("Nuova")}</span>
         </Button>}
       </div>
+
+      <RichiesteDaDecidere companyId={hrProfilo?.company_id} />
 
       {/* KPI — solo se c'è qualcosa da contare: tre zeri occupavano una riga senza dire niente. */}
       {inAttesa + approvate + rifiutate > 0 && <div className="grid grid-cols-3 gap-3">
@@ -265,6 +281,8 @@ export default function CampoFerie() {
               />
             </div>
 
+            {disponibile && hrProfilo?.id && chiedeDocumento(tipo) && <SceltaDocumento file={documento} onFile={setDocumento} />}
+
             <div className="flex gap-3">
               <Button variant="outline" onClick={() => setShowForm(false)} className="flex-1">
                 {tr("Annulla")}
@@ -306,7 +324,7 @@ export default function CampoFerie() {
                 return (
                   <div
                     key={r.id}
-                    className="flex items-start gap-3 p-3 bg-muted/50 border border-border rounded-xl"
+                    className="flex flex-wrap items-start gap-3 p-3 bg-muted/50 border border-border rounded-xl"
                   >
                     <Icon className={cn("w-5 h-5 mt-0.5 shrink-0", statoConf.color)} />
                     <div className="flex-1 min-w-0">
@@ -331,10 +349,12 @@ export default function CampoFerie() {
                           <span className="font-semibold">{tr("Ufficio:")}</span> {r.note_risposta}
                         </p>
                       )}
+                      {disponibile && <DocumentoRichiesta richiesta={r} />}
                     </div>
                     {r.stato === "in_attesa" && hrProfilo?.id && r.profilo_id === hrProfilo.id && (
                       <Button variant="ghost" size="sm" className="min-h-11 shrink-0 text-xs text-muted-foreground" disabled={ritira.isPending} onClick={() => ritira.mutate(r)}>{tr("Annulla")}</Button>
                     )}
+                    {disponibile && <RispondiProposta richiesta={r} />}
                   </div>
                 );
               })}

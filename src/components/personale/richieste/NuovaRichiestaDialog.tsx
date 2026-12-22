@@ -10,11 +10,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useCreateRichiesta, type RichiestaWithProfilo } from "@/hooks/useRichieste";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { colleghiGiaAssenti } from "@/lib/personale/richieste";
+import { assenzeSovrapposte } from "@/lib/personale/richieste";
 import { conSaldo } from "@/lib/personale/saldoRichiesta";
 import { eAssenza, GRUPPI_TIPO_RICHIESTA, NOME_TIPO_RICHIESTA, oreAmmesse } from "@/lib/personale/tipiRichiesta";
 import { cn } from "@/lib/utils";
 import type { HrProfilo, RichiestaTipo } from "@/types/hr";
+import { ChiManca } from "./ChiManca";
 import { durataRichiesta } from "./testiRichiesta";
 
 export function NuovaRichiestaDialog({ profili, richieste, puoApprovare, onClose, onCreata }: {
@@ -39,7 +40,7 @@ export function NuovaRichiestaDialog({ profili, richieste, puoApprovare, onClose
   const oreRichieste = conOre && ore.trim() ? Number(ore) : null;
   const oreValide = !conOre || (oreRichieste != null && oreRichieste > 0 && oreRichieste <= 24);
   const bozza = { id: "", tipo, stato: "in_attesa", profilo_id: profiloId, data_inizio: dal, data_fine: al, ore_richieste: oreRichieste };
-  const giaAssenti = periodo && profiloId ? colleghiGiaAssenti(bozza, richieste) : [];
+  const assenti = periodo && profiloId ? assenzeSovrapposte(bozza, richieste) : [];
 
   const salva = (approva: boolean) => {
     if (!profiloId || !dal || !al) { toast.error(t("Scegli la persona e le date")); return; }
@@ -107,7 +108,7 @@ export function NuovaRichiestaDialog({ profili, richieste, puoApprovare, onClose
           )}
           {periodo && dal !== al && <p className="text-xs text-muted-foreground">{t("Durata")}: {durataRichiesta(bozza, t)}</p>}
           {persona && companyId && periodo && oreValide && conSaldo(tipo) && <SaldoRichiestaBox companyId={companyId} persona={persona} richiesta={{ ...bozza, tipo }} />}
-          {eAssenza(tipo) && giaAssenti.length > 0 && <p className="text-sm text-amber-800"><span className="font-medium">{t("Già assenti in quei giorni:")}</span> {giaAssenti.join(", ")}</p>}
+          {eAssenza(tipo) && assenti.length > 0 && <div className="text-sm"><ChiManca dal={dal} al={al} assenti={assenti} /></div>}
           <div className="space-y-1.5">
             <Label htmlFor="nr-motivo">{t("Motivo (facoltativo)")}</Label>
             <Textarea id="nr-motivo" rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} />

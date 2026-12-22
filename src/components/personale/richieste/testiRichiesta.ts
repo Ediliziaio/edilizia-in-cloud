@@ -27,3 +27,8 @@ export function durataRichiesta(r: Periodo, t: ReturnType<typeof useT>): string 
   const giorni = differenceInCalendarDays(parseISO(r.data_fine), parseISO(r.data_inizio)) + 1;
   return giorni === 1 ? t("1 giorno") : t("{n} giorni", { n: giorni });
 }
+
+/** «Entrata 08:00 · Uscita 17:30»: gli orari giusti scritti da chi chiede la correzione. */
+export function orariRettifica(r: { rettifica_entrata?: string | null; rettifica_uscita?: string | null }, t: ReturnType<typeof useT>): string {
+  return [r.rettifica_entrata && `${t("Entrata")} ${r.rettifica_entrata.slice(0, 5)}`, r.rettifica_uscita && `${t("Uscita")} ${r.rettifica_uscita.slice(0, 5)}`].filter(Boolean).join(" · ");
+}

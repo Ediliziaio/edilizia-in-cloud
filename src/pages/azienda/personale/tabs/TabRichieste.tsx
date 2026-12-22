@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, Plus, Search } from "lucide-react";
+import { AlertCircle, Plus, Search, UserCheck } from "lucide-react";
 import { FermiCantiereUfficio } from "@/components/personale/FermiCantiereUfficio";
 import { SpeseCantiereUfficio } from "@/components/personale/SpeseCantiereUfficio";
+import { ChiApprovaDialog } from "@/components/personale/richieste/ChiApprovaDialog";
 import { DettaglioRichiesta } from "@/components/personale/richieste/DettaglioRichiesta";
 import { NuovaRichiestaDialog } from "@/components/personale/richieste/NuovaRichiestaDialog";
 import { RichiestaRow } from "@/components/personale/richieste/RichiestaRow";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRichieste } from "@/hooks/useRichieste";
+import { useRegoleRichieste } from "@/hooks/useRichiesteEstese";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
-import { colleghiGiaAssenti, gruppiRichieste, nomeRichiedente, vistaDi, type VistaRichieste } from "@/lib/personale/richieste";
+import { assenzeSovrapposte, gruppiRichieste, nomeRichiedente, vistaDi, type VistaRichieste } from "@/lib/personale/richieste";
 import { nomeTipoRichiesta } from "@/lib/personale/tipiRichiesta";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +60,9 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
   const [vistaScelta, setVistaScelta] = useState<VistaRichieste | null>(null);
   const [cerca, setCerca] = useState("");
   const [nuova, setNuova] = useState(false);
+  const [chiApprova, setChiApprova] = useState(false);
+  const companyId = useEffectiveCompanyId();
+  const { disponibile, regole } = useRegoleRichieste(companyId);
   const [sceltaId, setSceltaId] = useState<string | null>(richiestaIniziale ?? null);
   // Un nuovo collegamento diretto (avviso, Presenze) apre la sua richiesta anche a pagina già aperta.
   const [collegata, setCollegata] = useState(richiestaIniziale);
@@ -76,7 +82,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
     return n;
   }, [richieste]);
   // Per chi approva: chi altro è già assente negli stessi giorni.
-  const giaAssenti = useMemo(() => new Map(richieste.filter((r) => r.stato === "in_attesa").map((r) => [r.id, colleghiGiaAssenti(r, richieste)])), [richieste]);
+  const assenti = useMemo(() => new Map(richieste.filter((r) => r.stato === "in_attesa").map((r) => [r.id, assenzeSovrapposte(r, richieste)])), [richieste]);
 
   const scelta = richieste.find((r) => r.id === sceltaId);
   // Si parte da quello che c'è da fare; un collegamento diretto apre la vista di quella richiesta.
@@ -94,7 +100,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
   const chiudi = () => { setSceltaId(null); rimuoviRichiestaIniziale?.(); };
   const cambiaVista = (v: VistaRichieste) => { setVistaScelta(v); chiudi(); };
   const dettaglio = aperta && (
-    <DettaglioRichiesta key={aperta.id} richiesta={aperta} profili={profili} giaAssenti={giaAssenti.get(aperta.id) ?? []} puoDecidere={canApprove}
+    <DettaglioRichiesta key={aperta.id} richiesta={aperta} profili={profili} assenti={assenti.get(aperta.id) ?? []} puoDecidere={canApprove}
       onDecisa={() => { setVistaScelta(vista); chiudi(); }} />
   );
 
@@ -119,7 +125,8 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
           <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" className="h-10 pl-9" aria-label={t("Cerca persona o tipo…")} placeholder={t("Cerca persona o tipo…")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
         </div>
-        {canCreate && <Button className="ml-auto h-10 max-sm:px-3" onClick={() => setNuova(true)} aria-label={t("Nuova richiesta")}><Plus className="size-4 sm:mr-1.5" /><span className="max-sm:hidden">{t("Nuova richiesta")}</span></Button>}
+        {canApprove && disponibile && <Button variant="outline" className="ml-auto h-10 max-sm:px-3" onClick={() => setChiApprova(true)} aria-label={t("Chi approva le richieste")}><UserCheck className="size-4 sm:mr-1.5" /><span className="max-sm:hidden">{t("Chi approva")}</span></Button>}
+        {canCreate && <Button className={cn("h-10 max-sm:px-3", !(canApprove && disponibile) && "ml-auto")} onClick={() => setNuova(true)} aria-label={t("Nuova richiesta")}><Plus className="size-4 sm:mr-1.5" /><span className="max-sm:hidden">{t("Nuova richiesta")}</span></Button>}
       </div>
 
       {isLoading && !loadingTimedOut ? (
@@ -145,7 +152,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
               <section key={g.titolo} aria-label={g.titolo ? t(g.titolo) : undefined}>
                 {g.titolo && (vista !== "da_decidere" || gruppi.length > 1) && <h3 className="border-b bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">{t(g.titolo)} · {g.righe.length}</h3>}
                 <div className="divide-y border-b last:border-b-0">
-                  {g.righe.map((r) => <RichiestaRow key={r.id} richiesta={r} oggi={oggi} scelta={largo && aperta?.id === r.id} giaAssenti={giaAssenti.get(r.id)} onClick={() => setSceltaId(r.id)} />)}
+                  {g.righe.map((r) => <RichiestaRow key={r.id} richiesta={r} oggi={oggi} scelta={largo && aperta?.id === r.id} giaAssenti={Array.from(new Set(assenti.get(r.id)?.map((a) => a.nome)))} onClick={() => setSceltaId(r.id)} />)}
                 </div>
               </section>
             ))}
@@ -166,6 +173,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
         </Dialog>
       )}
 
+      {chiApprova && companyId && <ChiApprovaDialog companyId={companyId} regole={regole} onClose={() => setChiApprova(false)} />}
       {nuova && <NuovaRichiestaDialog profili={profili} richieste={richieste} puoApprovare={canApprove} onClose={() => setNuova(false)}
         onCreata={(id) => { if (largo) { setVistaScelta(null); setSceltaId(id); } }} />}
     </div>
