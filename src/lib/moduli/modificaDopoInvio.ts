@@ -37,7 +37,9 @@ export const stessaOfferta = (prima: unknown, dopo: unknown) => JSON.stringify(c
 /** I soli campi del patch cambiano qualcosa della riga salvata? */
 export function cambiaCampi(prima: Record<string, unknown> | null | undefined, patch: Record<string, unknown>): boolean {
   if (!prima) return false;
-  return Object.keys(patch).some((k) => patch[k] !== undefined && !INTERNE.test(k) && !stessaOfferta(prima[k], patch[k]));
+  return Object.keys(patch).some((k) => patch[k] !== undefined
+    // La versione delle condizioni la fissa il database all'invio: il wizard aperto da prima ha ancora null, e non è una modifica.
+    && !(k === "condizioni_origine" && patch[k] == null) && !INTERNE.test(k) && !stessaOfferta(prima[k], patch[k]));
 }
 
 /** Le voci, nell'ordine in cui si leggono: conta la sequenza, non il numero d'ordine scritto. */

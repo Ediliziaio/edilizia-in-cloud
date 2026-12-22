@@ -1,6 +1,7 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NuovoInterventoDialog } from "@/components/interventi/NuovoInterventoDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,6 +53,7 @@ const ArticoliIntervento = lazy(() => import("@/components/tickets/ArticoliAssis
 const OfferteIntervento = lazy(() => import("@/components/tickets/RichiesteOffertaAssistenza").then((m) => ({ default: m.RichiesteOffertaAssistenza })));
 const OrdiniIntervento = lazy(() => import("@/components/tickets/TicketMerceCard").then((m) => ({ default: m.TicketMerceCard })));
 const DdtIntervento = lazy(() => import("@/components/tickets/BolleAssistenza").then((m) => ({ default: m.BolleAssistenza })));
+const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
 const FattureCanone = lazy(() => import("@/components/tickets/FattureCanoneManutenzione").then((m) => ({ default: m.FattureCanoneManutenzione })));
 type InterventoImpianto = Pick<Tables<"tickets">, "id" | "subject" | "status" | "priority" | "tipo" | "data_intervento_prevista" | "created_at" | "assigned_to" | "order_id" | "merce_stato" | "merce_mancante"> & Partial<Tables<"tickets">>;
 
@@ -82,6 +84,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
   // impianto smantellato restavano lì com'erano, per sempre.
   const [modificaOpen, setModificaOpen] = useState(false);
   const [fatturaOpen, setFatturaOpen] = useState(false);
+  const [contrattoPdfOpen, setContrattoPdfOpen] = useState(false);
   const [contattoCanale, setContattoCanale] = useState<"whatsapp" | "email" | null>(null);
   const [archiviaOpen, setArchiviaOpen] = useState(false);
   const [formImpianto, setFormImpianto] = useState({
@@ -95,7 +98,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
     queryFn: async () => {
       const { data, error } = await supabase
         .from("impianti_cliente")
-        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone)")
+        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone, business_name, fiscal_code, vat_number, address, city, postal_code, province)")
         .eq("company_id", effectiveCompany!.id)
         .eq("id", id!)
         .single();
@@ -771,6 +774,9 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                     {rinnovo && <p className={cn("text-xs font-medium", rinnovo === "scaduto" ? "text-red-700" : "text-amber-700")}>{rinnovo === "scaduto" ? t("Scaduto il {data}", { data: dataIt(contratto.data_scadenza!) }) : t("Scade il {data}", { data: dataIt(contratto.data_scadenza!) })}</p>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
                       <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" className="gap-2" onClick={() => setContrattoPdfOpen(true)}>
+                          <FileText className="h-4 w-4" /> {t("Contratto da firmare")}
+                        </Button>
                         {conCanoni && rinnovo && permissions.canViewCosts && <Button size="sm" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("rinnova")}>{t("Rinnova")}</Button>}
                         <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("modifica")}>
                           <Pencil className="h-4 w-4" /> {t("Modifica")}
@@ -1066,7 +1072,14 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         />
       )}
       {contrattoAperto === "rinnova" && contratto?.data_scadenza && <RinnovaContrattoDialog contratto={contratto} onClose={() => setContrattoAperto(null)} />}
-
+      {/* Il contratto di manutenzione, dal modello di «Contratti e condizioni» (22/12/2026) */}
+      {contrattoPdfOpen && contratto && (
+        <Suspense fallback={null}>
+          <ContrattoDaModelloDialog ambito="manutenzione" onChiudi={() => setContrattoPdfOpen(false)} nomeFile={`Contratto ${contratto.nome_contratto}`}
+            {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
+        </Suspense>
+      )}
+      
       {/* Archivia / ripristina impianto */}
       <AlertDialog open={archiviaOpen} onOpenChange={setArchiviaOpen}>
         <AlertDialogContent>

@@ -178,6 +178,9 @@ export interface WizardData {
    */
   condizioni_nel_pdf: boolean | null;
   condizioni_testo: string | null;
+  /** I valori dei campi {{contratto.…}}, e la versione fissata quando il preventivo è partito. */
+  contratto_valori: unknown;
+  condizioni_origine: unknown;
 }
 
 export interface PersistedDraft {

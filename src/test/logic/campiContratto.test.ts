@@ -5,11 +5,12 @@ import { buildMergeContext, substituteMergeTags } from '../../../supabase/functi
 describe('Campi contrattuali nei preventivi', () => {
   it('riconosce solo il namespace contrattuale, deduplicando i campi ripetuti', () => {
     expect(campiContratto('{{contratto.data_inizio}} {{cliente.nome}} {{contratto.data_inizio}}', '{{contratto.durata_giorni}}'))
-      .toEqual([{ nome: 'data_inizio', etichetta: 'Data inizio', tipo: 'data' }, { nome: 'durata_giorni', etichetta: 'Durata giorni', tipo: 'numero' }]);
+      .toEqual([{ nome: 'data_inizio', etichetta: 'Data di inizio lavori', tipo: 'data' }, { nome: 'durata_giorni', etichetta: 'Durata dei lavori in giorni', tipo: 'numero' }]);
   });
   it('non inventa date o durate e rifiuta date impossibili', () => {
     const fields = campiContratto('{{contratto.data_inizio}} {{contratto.durata_giorni}}');
-    expect(erroriCampiContratto(fields, {})).toHaveLength(2);
+    // Nessun campo è obbligatorio (22/12/2026): vuoto non è un errore.
+    expect(erroriCampiContratto(fields, {})).toEqual([]);
     expect(erroriCampiContratto(fields, { data_inizio: '2026-02-30', durata_giorni: '60' })).toHaveLength(1);
     expect(erroriCampiContratto(fields, { data_inizio: '2026-10-20', durata_giorni: '60' })).toEqual([]);
   });

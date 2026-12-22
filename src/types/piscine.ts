@@ -58,6 +58,9 @@ export interface PisProgetto {
   condizioni_nel_pdf?: boolean | null;
   /** Condizioni scritte per questo preventivo. Null = quelle del modello. */
   condizioni_testo?: string | null;
+  /** La versione delle condizioni fissata quando il preventivo è partito, e i valori dei campi {{contratto.…}}. */
+  condizioni_origine?: unknown;
+  contratto_valori?: unknown;
   /** La finanziaria scelta: la tabella, il suo TAN, la rata e l'importo su cui è calcolata. */
   finanziamento_tabella_id?: string | null;
   finanziamento_tan_pct?: number | null;

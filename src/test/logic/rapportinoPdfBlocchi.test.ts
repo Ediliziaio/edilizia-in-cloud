@@ -347,11 +347,13 @@ describe("rapportino a blocchi: affidabilità", () => {
     expect(risultato.warnings).toEqual([]);
   });
 
-  it("emoji e simboli fuori dal set del font diventano «?» e non fanno cadere il documento", async () => {
-    const { scritti, risultato } = await disegna({ ...base, descrizione_lavori: "✓ fatto 🙂 – ok «prova»", note: "Sigillatura ≥ 2 mm" });
+  it("emoji e simboli fuori dal set del font diventano stampabili e non fanno cadere il documento", async () => {
+    const { scritti, risultato } = await disegna({ ...base, descrizione_lavori: "✓ fatto 🙂 – ok «prova»", note: "• Sigillatura ≥ 2 mm" });
     expect(risultato.pageCount).toBeGreaterThan(0);
-    expect(scritti.every(s => !/[^\x20-\x7E\xA0-\xFF\n‘’“”…€]/.test(s.testo))).toBe(true);
-    expect(scritti.some(s => s.testo.includes("? fatto ? - ok"))).toBe(true); // un solo «?» per ogni emoji
+    expect(scritti.every(s => !/[^\x20-\x7E\xA0-\xFF\n‘’“”…€•]/.test(s.testo))).toBe(true);
+    expect(scritti.some(s => s.testo.includes("fatto - ok"))).toBe(true);
+    expect(scritti.some(s => s.testo.includes("• Sigillatura >= 2 mm"))).toBe(true);
+    expect(scritti.some(s => s.testo.includes("?"))).toBe(false);
   });
 
   it("non stampa mai paghe, coordinate o costi, nemmeno se stanno nel record", async () => {

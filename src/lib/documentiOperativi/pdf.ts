@@ -1,10 +1,13 @@
 import { jsPDF } from "jspdf";
 import { dimensioniLogo, disponiLogoTestata } from "../../../supabase/functions/_shared/dimensioniLogo";
 import {
+  fondoRigaAlternata,
   normalizzaModelloPdf,
   type ModelloPdf,
 } from "../../../supabase/functions/_shared/modelliPdfOperativi";
+import { testoDocumento } from "../../../supabase/functions/_shared/testoDocumento";
 import { STANDARD_DOCUMENTI } from "./standard";
+import { condizioniDellOrdine } from "@/lib/condizioni/perDocumento";
 import {
   type AziendaDocumento,
   type DocumentoOperativo,
@@ -15,6 +18,7 @@ import {
   senzaPrezzi,
   footerAzienda,
   condizioniDocumento,
+  TITOLO_CONDIZIONI_ACQUISTO,
   applicaModelloAlDocumento,
   totaliDocumento,
   importoRiga,
@@ -105,13 +109,14 @@ export function creaPdfOperativo(
     : d.rendicontoGiornaliero
       ? { ...STANDARD_DOCUMENTI[d.tipo], titoloPdf: titoloDocumento(d), destinatario: "COMMITTENTE" }
       : STANDARD_DOCUMENTI[d.tipo];
+  // Prima le scelte di questi documenti, poi i simboli che Helvetica non ha: «≥», «−», spunte ed emoji uscivano a caso.
   const safe = (v: string) =>
-    v
+    testoDocumento(v
       .replace(/\u00a0/g, " ")
       .replace(/[–—]/g, "-")
       .replace(/→/g, "> ")
       .replace(/[‘’]/g, "'")
-      .replace(/[“”]/g, '"');
+      .replace(/[“”]/g, '"'));
   const font = (size: number, bold = false, tinta: Rgb = INCHIOSTRO) => {
     pdf.setFont(modello.carattere, bold ? "bold" : "normal");
     pdf.setFontSize(size);
@@ -440,11 +445,11 @@ export function creaPdfOperativo(
           r.oreMezzo ? `${numeroIt(r.oreMezzo)} h mezzo` : null,
         ].filter(Boolean).join("\n"),
       },
-      { title: "KM", width: 10, align: "right", value: (r) => {
+      { title: "KM", width: 14, align: "right", value: (r) => {
         const km = kmRigaTrasporto(r);
         return km == null ? "-" : numeroIt(km);
       } },
-      { title: "DDT", width: 29, value: (r) => r.ddt || "-" },
+      { title: "DDT", width: 25, value: (r) => r.ddt || "-" },
       { title: "QUANTITÀ E TARIFFA", width: 24, align: "right", value: (r) => quantitaETariffaTrasporto(r, "\n") },
       { title: "IMPORTO", width: 22, align: "right", value: totaleTrasporto },
     ];
@@ -612,6 +617,13 @@ export function creaPdfOperativo(
     y += h;
     filetto(LINEA, stileTabella.filetto, left, y, left + width, y);
   };
+  /** Righe alternate, se il modello le vuole: si ricomincia a contare a ogni gruppo. */
+  let posizione = 0;
+  const fondoAlternato = (da: number, alto: number) => {
+    // Mezzo filetto più in basso: la linea della riga sopra resta intera.
+    pdf.setFillColor(...rgb255(fondoRigaAlternata(modello)));
+    pdf.rect(left, da + mm(stileTabella.filetto) / 2, width, alto - mm(stileTabella.filetto) / 2, "F");
+  };
   let groupTotal = 0, groupKnown = false, groupUnknown = false,
     currentGroup = "";
   /** Riga del totale: grassetto, filetto inchiostro sopra. */
@@ -639,6 +651,7 @@ export function creaPdfOperativo(
         tableHeader();
       }
       rigaGruppo(currentGroup);
+      posizione = 0;
       if (row.lavorazione) paragraph(row.lavorazione);
     }
     font(stileTabella.corpo);
@@ -659,6 +672,14 @@ export function creaPdfOperativo(
     // Ogni riga resta intera quando possibile; descrizioni molto lunghe proseguono con testata ripetuta.
     let segmentStart = y;
     let riga = y + padY;
+    const alterna = modello.righeAlternate && posizione++ % 2 === 1;
+    /** Il fondo del pezzo di riga che sta in questa pagina, dalla riga di testo `n` in poi. */
+    const fondoPezzo = (n: number) => {
+      if (!alterna) return;
+      const quante = Math.min(count - n, Math.max(1, Math.floor((bottom - padY - riga) / passoRiga + 1e-6)));
+      fondoAlternato(segmentStart, Math.max(rigaMin, quante * passoRiga + 2 * padY));
+    };
+    if (riga + passoRiga + padY <= bottom) fondoPezzo(0);
     for (let n = 0; n < count; n++) {
       if (riga + passoRiga + padY > bottom) {
         nuovaPagina();
@@ -666,6 +687,7 @@ export function creaPdfOperativo(
         if (d.riguardaLavori && currentGroup) rigaGruppo(`${currentGroup} (segue)`);
         segmentStart = y;
         riga = y + padY;
+        fondoPezzo(n);
       }
       let x = left;
       cols.forEach((c, i) => {
@@ -842,6 +864,10 @@ export function creaPdfOperativo(
     section(standard.condizioni);
     paragraph(condizioni);
   }
+  if (d.condizioniContratto?.trim()) {
+    section(TITOLO_CONDIZIONI_ACQUISTO);
+    paragraph(d.condizioniContratto, true);
+  }
   if (modello.conclusione) {
     font(corpo);
     ensure(
@@ -861,7 +887,7 @@ export function creaPdfOperativo(
     font(pagina.nota, false, TENUE);
     pdf.text(safe(a.business_name || a.name), left, y + 4, { maxWidth: width / 2 - 5 });
     pdf.text(
-      modello.etichettaFirma ||
+      (modello.etichettaFirma && safe(modello.etichettaFirma)) ||
         (d.tipo === "richiesta"
           ? "Timbro e firma del fornitore, e data"
           : d.tipo === "economia" || d.tipo === "trasporti"
@@ -898,7 +924,13 @@ export function creaPdfOperativo(
     // Piè: le righe societarie centrate, 7 pt tenue; sotto il numero di pagina.
     const basePagina = 290;
     const passoPiede = passo(7, 1.35);
-    const ultimaRiga = modello.numerazione ? basePagina - passoPiede - 0.6 : basePagina;
+    // La nota sta a sinistra del numero di pagina: se è lunga va su due righe, e i dati aziendali salgono di una.
+    // Prima si rimpiccioliva fino a 4 punti, illeggibile in stampa.
+    font(6.5, false, TENUE);
+    const nota = modello.notaPagina ? lines(modello.notaPagina, width / 2 - (modello.numerazione ? 10 : 0)).slice(0, 2) : [];
+    const passoNota = passo(6.5, 1.25);
+    const ultimaRiga = (modello.numerazione ? basePagina - passoPiede - 0.6 : basePagina - (nota.length ? passoPiede + 0.6 : 0))
+      - (nota.length > 1 ? passoNota : 0);
     foot.forEach((line, i) => {
       font(7, false, TENUE);
       if (a.fontPiede && veste.piedeColore) {
@@ -910,15 +942,8 @@ export function creaPdfOperativo(
       if (tw > width) pdf.setFontSize((7 * width) / tw);
       pdf.text(content, 105, ultimaRiga - (foot.length - 1 - i) * passoPiede, { align: "center" });
     });
-    if (modello.notaPagina) {
-      font(6.5, false, TENUE);
-      const note = safe(modello.notaPagina);
-      const max = width / 2 - (modello.numerazione ? 18 : 0);
-      pdf.setFontSize(
-        Math.min(6.5, (6.5 * max) / Math.max(1, pdf.getTextWidth(note))),
-      );
-      pdf.text(note, left, basePagina);
-    }
+    font(6.5, false, TENUE);
+    nota.forEach((riga, i) => pdf.text(riga, left, basePagina - (nota.length - 1 - i) * passoNota));
     if (numeroPagina) {
       font(7, false, TENUE);
       pdf.text(numeroPagina, 105, basePagina, { align: "center" });
@@ -938,6 +963,7 @@ export async function generaPdfOperativo(
     (await (
       await import("@/lib/modelliPdf/repository")
     ).leggiModelloPdf(a.id, tipoModelloDocumento(d)));
+  if (d.condizioniContratto === undefined) d = { ...d, condizioniContratto: await condizioniDellOrdine(d, a) };
   let logo: string | undefined;
   if (a.logo_url && modello.mostraLogo) {
     const response = await fetch(a.logo_url, {

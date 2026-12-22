@@ -7,8 +7,8 @@
  * c'è una bozza il documento esce con «BOZZA», come il rendiconto del singolo giorno.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { CATEGORIE, importoRiga, leggiRendiconto, viaggioInParole, type DettaglioRendiconto, type RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
-import { descrizioneRiga, ivaDellaCommessa, rigaTrasporto, soloTrasporti } from "./preparaRendicontoGiornaliero";
+import { CATEGORIE, leggiRendiconto, viaggioInParole, type DettaglioRendiconto, type RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
+import { descrizioneRiga, importoStampato, ivaDellaCommessa, rigaTrasporto, soloTrasporti } from "./preparaRendicontoGiornaliero";
 import { leggiDestinatarioRapporto } from "./destinatarioRapporto";
 import type { DocumentoOperativo, RigaDocumentoOperativo } from "./modello";
 import type { RaggruppamentoPeriodo } from "@/lib/modelliPdf/catalogo";
@@ -50,7 +50,7 @@ export function righeDelPeriodo(
         unita: r.unita,
         quantita: r.quantita,
         prezzo: r.prezzo_unitario,
-        importo: importoRiga(r),
+        importo: importoStampato(r),
         gruppo: perGiorno
           ? blocco
           : raggruppamento === "voce" || r.categoria === "manodopera"
@@ -69,14 +69,10 @@ export function righeDelPeriodo(
     (a.gruppo ?? "").localeCompare(b.gruppo ?? "", "it") || (a.data ?? "").localeCompare(b.data ?? ""));
 }
 
-/** Il raggruppamento salvato dall'azienda; senza modello, o se la lettura fallisce, quello di sempre. */
+/** Il raggruppamento salvato dall'azienda; se il modello non si legge si raggruppa per giorno, con un avviso. */
 async function raggruppamentoDelModello(companyId: string): Promise<RaggruppamentoPeriodo> {
-  try {
-    const { leggiModelloPdf } = await import("@/lib/modelliPdf/repository");
-    return (await leggiModelloPdf(companyId, "rendiconto_periodo")).raggruppamentoPeriodo;
-  } catch {
-    return "giorno"; // Il PDF esce lo stesso, raggruppato per giorno.
-  }
+  const { leggiModelloPdfConAvviso } = await import("@/lib/modelliPdf/leggiConAvviso");
+  return (await leggiModelloPdfConAvviso(companyId, "rendiconto_periodo")).raggruppamentoPeriodo;
 }
 
 export async function preparaRendicontoPeriodo(
@@ -85,6 +81,8 @@ export async function preparaRendicontoPeriodo(
   rendiconti: RendicontoGiornaliero[],
   mensile = false,
   cliente?: string,
+  /** L'anteprima dei Modelli PDF passa quello che si sta provando, non ancora salvato. */
+  raggruppamentoScelto?: RaggruppamentoPeriodo,
 ): Promise<DocumentoOperativo> {
   const utili = rendiconti.filter((r) => r.stato !== "annullato" && r.righe > 0)
     .sort((a, b) => a.data.localeCompare(b.data) || a.numero - b.numero);
@@ -103,7 +101,7 @@ export async function preparaRendicontoPeriodo(
     leggiDestinatarioRapporto(companyId, orderId),
     supabase.from("orders").select("id,order_code,description,customer_id").in("id", ordini).eq("company_id", companyId).is("deleted_at",null),
     ivaDellaCommessa(orderId, ordini.length > 1),
-    mensile ? "giorno" as const : raggruppamentoDelModello(companyId),
+    mensile ? "giorno" as const : raggruppamentoScelto ?? raggruppamentoDelModello(companyId),
   ]);
   if (ordine.error || ordine.data.length !== ordini.length || (cliente && ordine.data.some(o=>o.customer_id !== cliente)))
     throw new Error("Commessa o committente non disponibile");

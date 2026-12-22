@@ -216,7 +216,8 @@ const FRASE_PAGAMENTI_DI_PRIMA = /Il pagamento avviene secondo il piano concorda
  */
 export function substituteMergeTags(text: string | null | undefined, ctx: MergeContext): string {
   if (!text) return "";
-  return text.replace(FRASE_PAGAMENTI_DI_PRIMA, "{{preventivo.frase_pagamenti}}").replace(TAG_RE, (match, key: string, offset: number, tutto: string) => {
+  // L'editor tiene il campo anche in un attributo del tag: lì un valore con le virgolette romperebbe l'HTML.
+  return text.replace(/\sdata-merge-field="[^"]*"/g, "").replace(FRASE_PAGAMENTI_DI_PRIMA, "{{preventivo.frase_pagamenti}}").replace(TAG_RE, (match, key: string, offset: number, tutto: string) => {
     const parts = key.split(".");
     if (parts.length !== 2) return ""; // formato non valido
     const [group, field] = parts;

@@ -12,8 +12,8 @@ import { describe, expect, it } from "vitest";
 import { DATI_DI_ESEMPIO, foglioAnteprima, type AziendaPerAnteprima } from "@/lib/condizioni/anteprimaPdf";
 import type { ModelloArchivio } from "../../../supabase/functions/_shared/condizioniArchivio";
 
-async function letturaDelPdf(modello: ModelloArchivio, azienda: AziendaPerAnteprima, societari: Parameters<typeof foglioAnteprima>[2] = null): Promise<{ testo: string; pagine: number }> {
-  const bytes = await renderToBuffer(foglioAnteprima(modello, azienda, societari));
+async function letturaDelPdf(modello: ModelloArchivio, azienda: AziendaPerAnteprima, societari: Parameters<typeof foglioAnteprima>[2] = null, valori?: unknown): Promise<{ testo: string; pagine: number }> {
+  const bytes = await renderToBuffer(foglioAnteprima(modello, azienda, societari, valori));
   const doc = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: true }).promise;
   let testo = "";
   for (let i = 1; i <= doc.numPages; i++) {
@@ -51,6 +51,13 @@ describe("L'anteprima è il documento vero", () => {
     expect(testo).not.toContain("Condizioni contrattuali");
     expect(testo).not.toContain("ACCETTAZIONE PROPOSTA");
     expect(pagine).toBe(1);
+  });
+
+  it("dal preventivo stampa i campi compilati di quell'appartamento, e la riga da riempire per gli altri", async () => {
+    const modello: ModelloArchivio = { ...MODELLO, clausole: [{ titolo: "Oggetto", testo: "<p>Unità {{contratto.unita_immobiliare}}, inizio {{contratto.data_inizio_lavori}}.</p>" }] };
+    const { testo } = await letturaDelPdf(modello, { nome: "Impresa Esempio Srl" }, null, { unita_immobiliare: "Scala A, int. 1" });
+    expect(testo).toContain("Unità Scala A, int. 1");
+    expect(testo).toMatch(/inizio _{3,}/);
   });
 
   it("uguale per ogni tipo di documento", async () => {

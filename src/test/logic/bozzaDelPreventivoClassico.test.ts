@@ -32,12 +32,13 @@ describe("Le righe della bozza", () => {
 });
 
 describe("Cosa non si cambia dal browser", () => {
-  it("numero, stato, firma e condizioni fissate restano quelli del database", () => {
+  it("numero, stato e firma restano quelli del database; il contratto scelto si vede nell'anteprima", () => {
     const b = leggiBozzaDelPreventivo({
       quote: { company_id: "az", title: "Nuovo titolo", quote_number: "FALSO", status: "accettato", signed_at: "2026-01-01", condizioni_origine: { modello_id: "x" } },
       items: [],
     })!;
-    expect(b.quote).toEqual({ company_id: "az", title: "Nuovo titolo" });
+    // Dal 22/12/2026 il contratto si sceglie nel preventivo: l'anteprima mostra quello scelto.
+    expect(b.quote).toEqual({ company_id: "az", title: "Nuovo titolo", condizioni_origine: { modello_id: "x" } });
     const dalDatabase = { id: "q1", company_id: "az", quote_number: "PRV-2026-010", status: "inviato", signed_at: null as string | null, title: "Vecchio" };
     const unito = { ...dalDatabase, ...b.quote, ...campiNonDaBozza(dalDatabase) };
     expect(unito).toMatchObject({ id: "q1", quote_number: "PRV-2026-010", status: "inviato", title: "Nuovo titolo" });

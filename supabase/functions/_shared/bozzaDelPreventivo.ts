@@ -33,7 +33,7 @@ export function totaleRiga(r: Riga): number {
 /** I campi che vengono dal database e che la bozza non tocca. */
 const DAL_DATABASE = [
   "id", "company_id", "quote_number", "status", "created_at", "created_by", "signed_at", "signature_token",
-  "pdf_storage_path", "pdf_generated_at", "condizioni_origine", "source", "opportunity_id", "accepted_at",
+  "pdf_storage_path", "pdf_generated_at", "source", "opportunity_id", "accepted_at",
 ] as const;
 
 export function campiNonDaBozza(dalDatabase: Riga): Riga {
