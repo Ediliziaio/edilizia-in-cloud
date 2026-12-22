@@ -159,6 +159,10 @@ it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tr
     .map((f) => `src/components/scadenzario/${f}.tsx`))).toEqual([]);
 });
 
+it("numeri del giorno e del rendiconto: il motivo di un numero che non si legge è tradotto", () => {
+  expect(frasiSenzaTraduzione(["src/components/orders/CampoNumeroIT.tsx"])).toEqual([]);
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
