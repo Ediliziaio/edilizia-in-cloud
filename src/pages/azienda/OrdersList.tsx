@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import {AvvisoAttesaCommesse} from "@/components/orders/AvvisoAttesaCommesse";
 import {withAbortableClientTimeout} from "@/lib/query-timeout";
@@ -120,7 +121,7 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "collected", etichetta: "Incassato" },
   { chiave: "due", etichetta: "Da incassare" },
   { chiave: "variableCosts", etichetta: "Costi variabili" },
-  { chiave: "margin", etichetta: "Margine" },
+  { chiave: "margin", etichetta: "Contratto − costi" },
   { chiave: "avanzamento", etichetta: "Avanzamento" },
   { chiave: "deposit", etichetta: "Acconti", spentaDiSerie: true },
   { chiave: "balance", etichetta: "Saldo", spentaDiSerie: true },
@@ -1232,8 +1233,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       { key: "financing_amount", label: "Finanziamento" },
       { key: "balance_amount", label: "Saldo" },
       { key: "variable_costs", label: "Costi Diretti" },
-      { key: "gross_margin", label: "Margine Diretto" },
-      { key: "margin_percent", label: "Margine Diretto %" },
+      { key: "gross_margin", label: "Contratto − costi registrati" },
+      { key: "margin_percent", label: "Contratto − costi registrati %" },
       { key: "economic_quality", label: "Qualita Dati Economici" },
       { key: "status", label: "Stato" },
       { key: "created_at", label: "Data Contratto" },
@@ -1532,9 +1533,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         nota: t("residuo sulle commesse") },
       ticket_medio: { titolo: t("Valore medio commessa"), valore: euro(quanteCommesse ? (riepilogoPeriodo?.gross.sold ?? 0) / quanteCommesse : 0), icona: Coins, nota: t("su {n} commesse · IVA inclusa", { n: String(quanteCommesse ?? "") }) },
       costi: { titolo: t("Costi {periodo}", { periodo: String(periodo ?? "") }), valore: costiSostenuti == null ? "—" : euro(costiSostenuti), icona: Wallet, nota: t("senza IVA") },
-      margine: { titolo: t("Margine {periodo}", { periodo: String(periodo ?? "") }), valore: margine ? euro(margine.margine) : "—", icona: Percent,
+      margine: { titolo: t("Contratto − costi {periodo}", { periodo: String(periodo ?? "") }), valore: margine ? euro(margine.margine) : "—", icona: Percent,
         nota: !margine ? "" : margine.senzaCosti
-          ? t("{percentuale} su {conCosti} con costi · {senzaCosti} senza", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti, senzaCosti: margine.senzaCosti })
+          ? t("{percentuale} su {conCosti} valutabili · {senzaCosti} escluse", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti, senzaCosti: margine.senzaCosti })
           : t("{percentuale} su {conCosti} con costi", { percentuale: margine.percentuale == null ? "—" : `${margine.percentuale.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`, conCosti: margine.conCosti }) },
       aperte: { titolo: t("Commesse aperte"), valore: String(riepilogoPeriodo?.open ?? 0), icona: FolderOpen, nota: selectedMonthLabel ? t("del mese selezionato") : t("anche degli anni prima") },
       in_ritardo: { titolo: t("In ritardo"), valore: String(ritardo), icona: Clock, nota: t("posa prevista già passata") },
@@ -1932,6 +1933,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                         n: String(margineAFine?.count ?? 0), margine: euro0(margineConseguito.margin), percentuale: pct1(margineConseguito.percentage) }) : "")
                   : id === "fatturato"
                     ? t("Fatture emesse da tutta l'azienda, non solo sulle commesse. Senza IVA: {importo}.", { importo: euro0(kpiFatturazione?.fatturato_ytd) })
+                  : id === "margine" ? t(TITOLO_CONTRATTO_MENO_COSTI)
                   : undefined;
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
                   // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.

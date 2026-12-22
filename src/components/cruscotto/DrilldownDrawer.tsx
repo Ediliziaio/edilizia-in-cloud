@@ -174,7 +174,7 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
             <div className="flex gap-4 text-xs text-muted-foreground">
               <span>{t("Ricavo: {revenue}", { revenue: fmtCur(revenue) })}</span>
               <span>{t("Costo: {cost}", { cost: fmtCur(cost) })}</span>
-              {!senzaCosti && <span>{t("Margine: {margin}", { margin: fmtCur(margin) })}</span>}
+              {!senzaCosti && <span>{t("Contratto − costi: {margin}", { margin: fmtCur(margin) })}</span>}
             </div>
           </div>
         );

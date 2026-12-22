@@ -1,3 +1,4 @@
+import { maturatoMenoCosti, TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import {OrderTrashConfirmDialog} from './OrderTrashConfirmDialog';
@@ -478,7 +479,7 @@ export const OrdersTable = React.memo(function OrdersTable({
               {visibleColumns.has("due") && <SortableTableHead key="due" column="due" label={t("Da incassare")} info={t("Contratto meno incassato, IVA inclusa. Sotto, la prossima scadenza.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("variableCosts") && <SortableTableHead key="variableCosts" column="variableCosts" label={t("Costi variabili")} info={t("In grande i costi già sostenuti: materiali, ditte, persone e spese registrati sulla commessa, senza IVA. Sotto, quanto resta da sostenere rispetto al costo previsto nelle lavorazioni.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("avanzamento") && <SortableTableHead key="avanzamento" column="avanzamento" label={t("Avanzamento")} info={t("Lavori: media delle lavorazioni. Incassato: sul contratto. Spesi: sul costo previsto. L'avviso compare quando lavori, incassi e costi non vanno di pari passo.")} sortConfig={sortConfig} onSort={toggleSort} />}
-              {visibleColumns.has("margin") && <SortableTableHead key="margin" column="grossMargin" label={t("Margine")} info={t("Imponibile meno costi già sostenuti, e la percentuale sull'imponibile.")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
+              {visibleColumns.has("margin") && <SortableTableHead key="margin" column="grossMargin" label={t("Contratto − costi")} info={t(TITOLO_CONTRATTO_MENO_COSTI)} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("deposit") && <SortableTableHead key="deposit" column="deposit" label={t("Acconti")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("balance") && <SortableTableHead key="balance" column="balance" label={t("Saldo")} sortConfig={sortConfig} onSort={toggleSort} className="text-right" />}
               {visibleColumns.has("salesperson") && <SortableTableHead key="salesperson" column="salesperson" label={t("Venditore")} sortConfig={sortConfig} onSort={toggleSort} className="" />}
@@ -538,6 +539,8 @@ export const OrdersTable = React.memo(function OrdersTable({
               const marginePrevisto = previsto != null && previsto > 0 && imponibile > 0 && !previstoParziale
                 ? { euro: margineNetto, perc: (margineNetto / imponibile) * 100 } : null;
               const avanzamento = costs?.avanzamento ?? null;
+              // Già in pagina: nessuna lettura in più. La generale somma commesse con avanzamenti diversi: non si stima.
+              const sulFatto = generale ? null : maturatoMenoCosti({ contratto: imponibile, costi: costs?.variableCosts ?? 0, avanzamentoPct: avanzamento });
               const haLavorazioni = lavorazioni > 0 || (avanzamento ?? 0) > 0;
               const incassiIndietro = haLavorazioni && avanzamento != null && incassatoPct != null && avanzamento - incassatoPct >= 20;
               const costiAvanti = haLavorazioni && !previstoParziale && avanzamento != null && spesiPct != null && spesiPct - avanzamento >= 15;
@@ -717,6 +720,12 @@ export const OrdersTable = React.memo(function OrdersTable({
                       ) : (
                         <span className="inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
                           {t("Costi da completare")}
+                        </span>
+                      )}
+                      {costsState === "ready" && marginReliable && sulFatto != null && (
+                        <span className={`mt-0.5 block text-xs ${sulFatto < 0 ? "font-medium text-red-700" : "text-muted-foreground"}`}
+                          title={t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round(avanzamento ?? 0)) })}>
+                          {t("maturato − costi {importo}", { importo: formatCurrency(sulFatto) })}
                         </span>
                       )}
                       {costsState === "ready" && marginReliable && marginePrevisto && (
