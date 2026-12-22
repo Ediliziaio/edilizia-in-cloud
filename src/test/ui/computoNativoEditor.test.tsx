@@ -5,8 +5,6 @@ import { fireEvent, render as renderRtl, screen, waitFor, within } from "@testin
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ComputoNativoEditor from "@/components/computo/ComputoNativoEditor";
 import { bozzaVuota, leggiBozzaComputo, voceVuota } from "@/lib/computo/editorNativo";
-import { intestazioneDocumentoComputo } from "@/lib/computo/documentoComputo";
-import { modelloComputoSchema } from "@/lib/computo/modelloComputo";
 
 // Il passo Dati cerca i contatti del CRM dell'azienda: qui basta un'azienda qualsiasi.
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-test" }));
@@ -19,8 +17,6 @@ vi.mock("@/lib/computo/esportaComputo", () => ({
 }));
 beforeEach(() => { localStorage.clear(); esporta.mockClear(); genera.mockClear(); HTMLElement.prototype.scrollIntoView = vi.fn(); });
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
-/** Le righe del passo Documento: si aprono per compilare quella parte. */
-const apriRiga = (nome: string) => fireEvent.click(screen.getByRole("button", { name: `Modifica: ${nome}` }));
 const scegliFormato = async (name: string) => {
   fireEvent.click(await screen.findByRole("radio", { name: new RegExp(`^${name}`) }));
 };
@@ -140,7 +136,6 @@ describe("editor computo integrato", () => {
     const b = { ...bozzaVuota(), voci: [{ ...voceVuota(), descrizione: "Posa", quantita: "12", prezzo: "20" }] };
     localStorage.setItem("ui-varianti", JSON.stringify(b));
     render(<ComputoNativoEditor initialFase={4} storageKey="ui-varianti" />);
-    apriRiga("Lavorazioni");
     await scegliFormato("Riepilogo per capitoli");
     expect(screen.getByRole("switch", { name: "Dettaglio delle misure" })).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Prezzi unitari" })).toBeDisabled();
@@ -212,63 +207,16 @@ describe("editor computo integrato", () => {
     const testoContratto = "Condizioni complete del documento. ".repeat(700);
     localStorage.setItem("ui-documento-raccolto", JSON.stringify({ ...bozzaVuota(), ivaModalita: "applicata", ivaAliquota: "22", condizioniContrattuali: testoContratto, voci: Array.from({ length: 8 }, (_, n) => ({ ...voceVuota(), capitolo: `Capitolo ${n + 1}`, descrizione: `Voce ${n + 1}`, quantita: "1", prezzo: "10" })) }));
     render(<ComputoNativoEditor initialFase={4} storageKey="ui-documento-raccolto" />);
-    expect(screen.queryByRole("switch", { name: "Capitolo Capitolo 1 nel documento" })).not.toBeInTheDocument();
-    apriRiga("Lavorazioni");
+    expect(screen.getByRole("switch", { name: "Capitolo Capitolo 1 nel documento" }).closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText(/Capitoli nel documento/));
     fireEvent.click(screen.getByRole("switch", { name: "Capitolo Capitolo 1 nel documento" }));
     expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("70,00 €");
     expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("85,40 €");
     expect(screen.getByText("Capitoli inclusi nel PDF")).toBeInTheDocument();
-    apriRiga("Condizioni contrattuali");
+    fireEvent.click(screen.getByText(/Contratto e condizioni dell'azienda/));
     expect(screen.getByRole("textbox", { name: "Condizioni contrattuali" })).toHaveValue(testoContratto);
     expect(screen.getByRole("textbox", { name: "Condizioni contrattuali" })).toHaveAttribute("maxlength", "100000");
     await waitFor(() => expect(leggiBozzaComputo(localStorage.getItem("ui-documento-raccolto")!).condizioniContrattuali).toBe(testoContratto));
-  });
-  describe("passo Documento: un elenco solo", () => {
-    const apri = (patch: Partial<ReturnType<typeof bozzaVuota>> = {}, props = {}) => {
-      localStorage.setItem("ui-righe", JSON.stringify({ ...bozzaVuota(), condizioniContrattuali: "Contratto", voci: [{ ...voceVuota(), descrizione: "Posa", quantita: "2", prezzo: "10" }], ...patch }));
-      return render(<ComputoNativoEditor initialFase={4} storageKey="ui-righe" {...props} />);
-    };
-    const salvata = () => leggiBozzaComputo(localStorage.getItem("ui-righe")!);
-    const sezione = (nome: string) => screen.getByRole("switch", { name: `Sezione ${nome}` });
-
-    it("dice quali parti accese non usciranno", () => {
-      apri();
-      for (const nome of ["Detrazione fiscale", "Cronoprogramma", "Piano dei pagamenti"]) {
-        expect(sezione(nome)).toBeChecked();
-        expect(screen.getByRole("button", { name: `Modifica: ${nome}` })).toHaveTextContent("non esce");
-      }
-      expect(screen.getByRole("button", { name: "Modifica: Lavorazioni" })).not.toHaveTextContent("non esce");
-    });
-    it("spegnere le note non spegne più contratto e pagamenti", async () => {
-      apri({ condizioni: "Nota mia" });
-      fireEvent.click(sezione("Note, inclusioni ed esclusioni"));
-      expect(sezione("Condizioni contrattuali")).toBeChecked();
-      await waitFor(() => expect(salvata().sezioniPdf).toMatchObject({ note: false, contrattuali: true, pagamenti: true }));
-      expect(intestazioneDocumentoComputo(salvata(), {})).toMatchObject({ condizioni: "", condizioniContrattuali: "Contratto" });
-    });
-    it("una bozza vecchia con le condizioni spente resta com'era, e si riaccende una parte alla volta", async () => {
-      apri({ condizioni: "Nota mia", mostraCondizioni: false });
-      for (const nome of ["Note, inclusioni ed esclusioni", "Piano dei pagamenti", "Condizioni contrattuali"]) expect(sezione(nome)).not.toBeChecked();
-      fireEvent.click(sezione("Condizioni contrattuali"));
-      await waitFor(() => expect(salvata()).toMatchObject({ mostraCondizioni: true, sezioniPdf: { note: false, pagamenti: false, contrattuali: true } }));
-      expect(intestazioneDocumentoComputo(salvata(), {})).toMatchObject({ condizioni: "", condizioniContrattuali: "Contratto" });
-    });
-    it("nei formati tecnici blocca le parti che quel documento non stampa", async () => {
-      apri();
-      await scegliFormato("Elenco prezzi unitari");
-      expect(sezione("Copertina")).toBeDisabled();
-      expect(sezione("Condizioni contrattuali")).toBeDisabled();
-      expect(sezione("Lavorazioni")).toBeChecked();
-      await scegliFormato("Preventivo cliente");
-      expect(sezione("Copertina")).toBeEnabled();
-      expect(sezione("Copertina")).toBeChecked();
-    });
-    it("non fa accendere una parte spenta nel modello dell'azienda", () => {
-      const m = modelloComputoSchema.parse({ mostraFirma: false });
-      apri({}, { modello: m });
-      expect(sezione("Accettazione e firme")).toBeDisabled();
-      expect(screen.getByText("Spenta nel modello dell'azienda")).toBeInTheDocument();
-    });
   });
   it("crea una voce, salva e genera il PDF con i dati dell'editor", async () => {
     const { unmount } = render(<ComputoNativoEditor initialFase={2} storageKey="ui-test" />);

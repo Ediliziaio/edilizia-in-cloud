@@ -109,8 +109,6 @@ export const bozzaComputoSchema = z.object({
     copertina: z.boolean().default(true), premessa: z.boolean().default(true), indice: z.boolean().default(true),
     lavorazioni: z.boolean().default(true), riepilogo: z.boolean().default(true), cronoprogramma: z.boolean().default(true),
     pagamenti: z.boolean().default(true), detrazione: z.boolean().default(true), contrattuali: z.boolean().default(true), firme: z.boolean().default(true),
-    /** Note, inclusioni, esclusioni e tempi (22/12/2026): prima si spegnevano solo insieme a rate e contratto, con `mostraCondizioni`. */
-    note: z.boolean().default(true),
   }).prefault({}),
   capitoliEsclusiPdf: z.array(z.string().max(300)).max(200).default([]),
   detrazione: z.object({

@@ -25,7 +25,7 @@ import type { RipristinoProgettoComputo } from "./ComputoDallaPianta";
 import type { PropostaPdfComputo } from "./AnteprimaComputoSilvio";
 import ComputoDati, { indirizzoDaCantiere } from "./ComputoDati";
 import ComputoEconomia from "./ComputoEconomia";
-import ComputoDocumento, { type SezioneDocumento } from "./ComputoDocumento";
+import ComputoDocumento from "./ComputoDocumento";
 import ComputoRevisioni from "./ComputoRevisioni";
 import { InviaFirmaCard } from "@/components/moduli/InviaFirmaCard";
 import type { ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
@@ -163,9 +163,6 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   // Il passo nuovo si apre in cima (11/11/2026): su un computo di 164 lavorazioni «Avanti» sta in fondo
   // alla pagina, e prima il passo cambiava lasciando l'utente davanti al fondo di una pagina che non c'era più.
   const testaFasi = useRef<HTMLDivElement | null>(null);
-  /** La riga del passo Documento da trovare già aperta arrivando da un altro passo. */
-  const [rigaDocumento, setRigaDocumento] = useState<SezioneDocumento>();
-  const dimenticaRiga = useCallback(() => setRigaDocumento(undefined), []);
   const cambiaFase = (n: number, scorriInizio = true) => {
     if (caricando || esportando) return;
     if (piantaInModifica && n !== step) {
@@ -808,12 +805,11 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
       </span>
     </div>}
     <CorpoPreventivatore anteprimaCompatta className="gap-3 px-0 py-0 sm:px-0" anteprimaNascosta={!anteprimaVisibile} anteprima={<div className="flex h-[65dvh] min-h-[420px] flex-col gap-2">
-      {/* Nel passo Documento il formato si sceglie a sinistra: qui sarebbe un doppione. */}
-      {step !== 4 && <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1"><ComputoFormatoSelect label={tr("Variante anteprima PDF")} value={bozza.formatoPdf} disabled={esportando || caricando || conflitto || erroreLettura} onChange={value => cambia(applicaVarianteComputo(bozza, value))} /></div>
         <Button type="button" variant="outline" size="icon" aria-label={tr("Ingrandisci anteprima")} title={tr("Ingrandisci anteprima")}
           disabled={!anteprimaDisponibile || caricando || esportando} onClick={() => void esporta(true)}><Maximize2 className="h-4 w-4" /></Button>
-      </div>}
+      </div>
       <div className="min-h-0 flex-1"><PdfBlobLivePreviewPanel renderBlobUrl={renderLive} depsKey={liveKey} debounceMs={900} enabled={desktop && anteprimaVisibile} downloadFileName="preventivo-computo.pdf"
         activeDestination={step === 2 && vocePdf ? destinazioneVoceComputo(vocePdf.id) : null} destinationRequest={vocePdf?.richiesta}
         destinationLabel={`Voce ${bozza.voci.find(r => r.id === vocePdf?.id)?.numero || bozza.voci.findIndex(r => r.id === vocePdf?.id) + 1}`} /></div>
@@ -905,7 +901,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         renderDettaglio={() => dettaglioVoce} />
       </div>}
       {step === 3 && <>
-      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onCronoprogramma={() => { setRigaDocumento("cronoprogramma"); cambiaFase(4); }}
+      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onCronoprogramma={() => cambiaFase(4)}
         onCostiDalListino={firmaOnline?.companyId ? costiDalListino : undefined} conModelliAzienda={!!firmaOnline?.companyId} /></>}
       {step === 4 && <ComputoDocumento bozza={bozza} onChange={cambiaParte} onSostituisci={cambia} spesaCliente={spesaCliente} ivaInclusa={fiscaleDocumento.totale != null}
         controlli={(!bozza.titolo.trim() || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !!pianoErrore || !!daQuantificare ||
@@ -936,9 +932,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
               onClick={() => { apriVoce(voce.id); cambiaFase(2); }}>{voce.descrizione.split("\n")[0]}</Button>
           </div>)}
         </div>} onVaiA={cambiaFase} companyId={ai?.companyId ?? firmaOnline?.companyId} disabilitato={conflitto || erroreLettura || esportando || caricando}
-        condizioniDelModello={modello?.condizioniContrattuali} premessaDelModello={modello?.premessa}
-        sezioniDelModello={modello && { ...modello.sezioni, firme: modello.sezioni.firme && modello.mostraFirma }}
-        apri={rigaDocumento} onAperta={dimenticaRiga}
+        condizioniDelModello={modello?.condizioniContrattuali}
         puoRiscrivereCondizioni={puoRiscrivereCondizioni}
         invioFirma={firmaOnline && <InviaFirmaCard nomeModello={modello?.sopratitolo || "Computo metrico"} companyId={firmaOnline.companyId} moduleKey="computo" progettoId={firmaOnline.draftId}
           titolo={bozza.titolo.trim() || tr("Preventivo con computo")} clientName={bozza.committente.trim() || "Cliente"} clientEmail={bozza.clienteEmail || null} clientPhone={bozza.clienteTelefono || null}

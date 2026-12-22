@@ -1,14 +1,13 @@
 /**
- * Passo «Documento» del preventivo con computo: si sceglie il documento e, in
- * un elenco solo nell'ordine del PDF, che cosa esce. Ogni parte si accende e si
- * compila nella sua riga (22/12/2026: prima gli interruttori stavano in alto e
- * detrazione, cronoprogramma e condizioni in altri riquadri più in basso). La
- * riga dice anche quando una parte accesa non uscirà, e perché. In fondo
- * l'invio per la firma elettronica, come negli altri preventivi.
+ * Passo «Documento» del preventivo con computo (29/10/2026, sul modello di
+ * Hausme): si sceglie il documento, quali sezioni escono, quali capitoli, le
+ * colonne, la detrazione fiscale e le condizioni; in fondo l'invio per la
+ * firma elettronica, come negli altri preventivi. Tutto quello che si accende
+ * o si spegne si vede subito nell'anteprima.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowUpRight, Briefcase, ChevronDown, Loader2, Lock, RotateCcw } from "lucide-react";
+import { ArrowUpRight, Briefcase, Loader2, Lock, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,29 +20,11 @@ import { calcolaVoce, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { applicaVarianteComputo } from "@/lib/computo/variantiPdf";
 import { AVVERTENZA_DETRAZIONE, TETTI_ECOBONUS, TIPI_DETRAZIONE, calcolaDetrazione } from "@/lib/computo/detrazioneComputo";
 import { formatEuro } from "@/lib/computo/computoStrutturato";
-import { computoSenzaPrezzi, pianoDelDocumento, bozzaDelDocumento } from "@/lib/computo/documentoComputo";
-import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-export type SezioneDocumento = keyof BozzaComputo["sezioniPdf"];
-type Parte = SezioneDocumento | "cliente" | "progetto";
-/** «Note», «pagamenti» e «contratto» dipendevano tutte da `mostraCondizioni`: dalle bozze vecchie si legge ancora. */
-const LEGATE_ALLE_CONDIZIONI: readonly Parte[] = ["note", "pagamenti", "contrattuali"];
+type Sezione = keyof BozzaComputo["sezioniPdf"];
 
-interface Riga {
-  parte: Parte; titolo: string; stato: string; accesa: boolean;
-  /** Perché non si può accendere: il formato non la prevede o il modello dell'azienda la esclude. */
-  impedita?: string;
-  /** Accesa, ma senza contenuto: nel PDF non esce. */
-  vuota?: boolean;
-  avviso?: boolean;
-  /** Si compila in un altro passo. */
-  passo?: number;
-  dettaglio?: ReactNode;
-  senzaInterruttore?: boolean;
-}
-
-export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSostituisci, spesaCliente, ivaInclusa = true, controlli, onVaiA, companyId, disabilitato, condizioniDelModello, invioFirma, puoRiscrivereCondizioni = true, sezioniDelModello, premessaDelModello, apri, onAperta }: {
+export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSostituisci, spesaCliente, ivaInclusa = true, controlli, onVaiA, companyId, disabilitato, condizioniDelModello, invioFirma, puoRiscrivereCondizioni = true }: {
   bozza: BozzaComputo;
   onChange: (patch: Partial<BozzaComputo>) => void;
   /** Cambio di formato: tocca più campi insieme (`applicaVarianteComputo`). */
@@ -65,82 +46,102 @@ export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSost
   puoRiscrivereCondizioni?: boolean;
   /** Prepara righe e rate e apre la commessa nuova precompilata. */
   creaCommessa?: () => Promise<void>;
-  /** Le sezioni che il modello dell'azienda ammette: quelle spente lì non escono, qualunque cosa dica la bozza. */
-  sezioniDelModello?: Partial<Record<SezioneDocumento, boolean>>;
-  premessaDelModello?: string;
-  /** La riga già aperta quando si arriva da un altro passo («crealo» nel passo Economia). */
-  apri?: SezioneDocumento;
-  onAperta?: () => void;
 }) {
   const tr = useT();
   const [creando, setCreando] = useState(false);
-  const [aperta, setAperta] = useState<Parte | null>(apri ?? null);
-  useEffect(() => { onAperta?.(); }, [onAperta]);
   const sez = bozza.sezioniPdf;
-  const condizioniSpente = bozza.mostraCondizioni === false;
-  const accesa = (k: SezioneDocumento) => sez[k] !== false && !(condizioniSpente && LEGATE_ALLE_CONDIZIONI.includes(k)) && !(k === "cronoprogramma" && bozza.mostraCronoprogrammaPdf === false);
-  const cambiaSezione = (k: SezioneDocumento, v: boolean) => {
-    // Una bozza vecchia le ha spente tutte e tre insieme: si separano alla prima modifica, senza riaccenderne nessuna.
-    const separa = condizioniSpente && LEGATE_ALLE_CONDIZIONI.includes(k);
-    onChange({
-      sezioniPdf: { ...sez, ...(separa ? { note: false, pagamenti: false, contrattuali: false } : {}), [k]: v },
-      ...(separa ? { mostraCondizioni: true } : {}), ...(k === "cronoprogramma" ? { mostraCronoprogrammaPdf: v } : {}),
-    });
-  };
+  const cambiaSezione = (k: Sezione, v: boolean) => onChange({ sezioniPdf: { ...sez, [k]: v } });
   const capitoli = new Map<string, number>();
   for (const v of bozza.voci) { const n = v.capitolo.trim() || "Opere edili"; capitoli.set(n, (capitoli.get(n) ?? 0) + (v.opzionale ? 0 : calcolaVoce(v).importo ?? 0)); }
   const esclusi = new Set(bozza.capitoliEsclusiPdf);
   const importoEscluso = [...capitoli].filter(([n]) => esclusi.has(n)).reduce((t, [, v]) => t + v, 0);
   const detrazione = calcolaDetrazione(bozza.detrazione, spesaCliente, ivaInclusa);
   const d = bozza.detrazione;
-  const formato = bozza.formatoPdf ?? "cliente";
-  const elencoPrezzi = formato === "elenco-prezzi", riepilogo = formato === "riepilogo", formatoSenzaPrezzi = formato === "senza-prezzi";
-  const editoriale = formato === "cliente" || riepilogo;
-  const senzaPrezzi = computoSenzaPrezzi(bozza);
-  const importi = !formatoSenzaPrezzi && bozza.mostraImportiPdf !== false, unitari = !formatoSenzaPrezzi && !riepilogo && bozza.mostraPrezziUnitariPdf !== false;
-  const piano = pianoDelDocumento(bozzaDelDocumento(bozza));
-  const fasi = bozza.cronoprogramma.fasi.length;
-  const allegatiInclusi = (bozza.allegati ?? []).filter(a => a.includi).length;
-  const nonPrevista = tr("Non prevista nel formato selezionato.");
-  const impedita = (k: SezioneDocumento, prevista: boolean) => !prevista ? nonPrevista : sezioniDelModello?.[k] === false ? tr("Spenta nel modello dell'azienda") : undefined;
-  const vaiA = (passo: number, testo: string) => <Button type="button" variant="link" size="sm" className="h-8 px-0 text-xs" onClick={() => onVaiA(passo)}>{testo}<ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Button>;
+  const senzaPrezzi = bozza.formatoPdf === "senza-prezzi", riepilogo = bozza.formatoPdf === "riepilogo";
 
-  const righe: Riga[] = [
-    { parte: "copertina", titolo: tr("Copertina"), stato: tr("Titolo, cliente e logo a pagina intera"), accesa: accesa("copertina"), impedita: impedita("copertina", editoriale) },
-    { parte: "cliente", titolo: tr("Dati del cliente"), stato: bozza.committente.trim() || tr("Da compilare"), accesa: bozza.mostraDatiCliente !== false, vuota: !bozza.committente.trim(), passo: 0 },
-    { parte: "premessa", titolo: tr("Premessa"), stato: premessaDelModello?.trim() ? tr("Il testo del modello dell'azienda") : tr("Nessun testo nel modello"), accesa: accesa("premessa"), vuota: !premessaDelModello?.trim(), impedita: impedita("premessa", editoriale) },
-    { parte: "indice", titolo: tr("Piano dei lavori"), stato: bozza.voci.length < 4 ? tr("Esce da 4 lavorazioni in su") : tr("L'elenco dei capitoli con le pagine"), accesa: accesa("indice"), vuota: bozza.voci.length < 4, impedita: impedita("indice", editoriale) },
-    { parte: "lavorazioni", titolo: tr("Lavorazioni"), accesa: elencoPrezzi || !riepilogo && accesa("lavorazioni"), vuota: !bozza.voci.length,
-      impedita: elencoPrezzi ? tr("Sempre presenti in questo documento") : impedita("lavorazioni", !riepilogo), avviso: esclusi.size > 0,
-      stato: [bozza.voci.length === 1 ? tr("1 voce") : tr("{n} voci", { n: bozza.voci.length }),
-        riepilogo ? "" : unitari && importi ? tr("prezzi e importi") : unitari ? tr("solo prezzi unitari") : importi ? tr("solo importi") : tr("senza prezzi"),
-        [...capitoli.keys()].some(n => esclusi.has(n)) ? tr("capitoli esclusi: {n}", { n: [...capitoli.keys()].filter(n => esclusi.has(n)).length }) : ""].filter(Boolean).join(" · "),
-      dettaglio: <div className="grid items-start gap-x-6 gap-y-3 sm:grid-cols-2">
-        <section aria-label={tr("Colonne e dettagli")} className="[&>label]:min-h-10 [&>label]:py-1">
-          <h4 className="text-xs font-semibold text-muted-foreground">{tr("Colonne e dettagli")}</h4>
-          <ComputoOpzione label={tr("Prezzi unitari")} disabled={formatoSenzaPrezzi || riepilogo} checked={unitari} onChange={value => onChange({ mostraPrezziUnitariPdf: value })} />
-          <ComputoOpzione label={tr("Importi e totale")} disabled={formatoSenzaPrezzi} checked={importi} onChange={value => onChange({ mostraImportiPdf: value })} />
-          <ComputoOpzione label={tr("Dettaglio delle misure")} disabled={riepilogo} checked={!riepilogo && bozza.mostraMisurePdf} onChange={value => onChange({ mostraMisurePdf: value })} />
-          <ComputoOpzione label={tr("Codici tariffa")} disabled={riepilogo} checked={!riepilogo && bozza.mostraCodiciPdf !== false} onChange={value => onChange({ mostraCodiciPdf: value })} />
-          <ComputoOpzione label={tr("Fonti e riferimenti dei prezzi")} checked={bozza.mostraFontiPdf !== false} onChange={value => onChange({ mostraFontiPdf: value })} />
-        </section>
-        <section aria-label={tr("Capitoli nel documento")}>
-          <h4 className="text-xs font-semibold text-muted-foreground">{tr("Capitoli nel documento")} <span className="font-normal">{tr("{n}/{size} inclusi", { n: [...capitoli.keys()].filter(n => !esclusi.has(n)).length, size: String(capitoli.size ?? "") })}</span></h4>
+  const sezioni: [Sezione, string, string, (() => void) | null][] = [
+    ["copertina", "Copertina", "Pagina intera con titolo, cliente e logo", null],
+    ["premessa", "Dati del lavoro e premessa", "Committente, luogo, oggetto e la premessa del modello", () => onVaiA(0)],
+    ["indice", "Piano dei lavori", "L'elenco dei capitoli con le pagine", null],
+    ["lavorazioni", "Lavorazioni", "Il dettaglio delle voci capitolo per capitolo", () => onVaiA(2)],
+    ["riepilogo", "Riepilogo economico", "Capitoli, sconto, IVA e totale", () => onVaiA(3)],
+    ["cronoprogramma", "Cronoprogramma", "Le fasi del cantiere in giorni lavorativi", null],
+    ["pagamenti", "Piano dei pagamenti", "Acconto, SAL e saldo con gli importi", () => onVaiA(3)],
+    ["detrazione", "Detrazione fiscale", "Quanto recupera il cliente e il costo effettivo", null],
+    ["contrattuali", "Condizioni contrattuali", "Il testo del modello dell'azienda", null],
+    ["firme", "Accettazione e firme", "La pagina da firmare, con le clausole da approvare", null],
+  ];
+
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0"><h2 className="text-base font-semibold">{tr("Prepara il documento")}</h2>
+        <p className="text-xs text-muted-foreground">{tr("Scegli il documento e cosa mostrare: l'anteprima si aggiorna subito.")}</p></div>
+      <dl aria-label={tr("Riepilogo del documento")} className="flex gap-5 text-right text-sm tabular-nums">
+        <div><dt className="text-xs text-muted-foreground">{tr("Lavorazioni")}</dt><dd className="font-semibold">{bozza.voci.length}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">{tr("Allegati nel PDF")}</dt><dd className="font-semibold">{(bozza.allegati ?? []).filter(a => a.includi).length + (bozza.piantaOrigine && bozza.progettoNelPdf !== "nessuno" ? 1 : 0)}</dd></div>
+      </dl>
+    </div>
+    {controlli}
+
+    <section className="space-y-2" aria-label={tr("Formato del documento")}>
+      <h3 className="text-sm font-semibold">{tr("Documento PDF")}</h3>
+      <ComputoFormatoSchede value={bozza.formatoPdf} disabled={disabilitato} onChange={value => onSostituisci(applicaVarianteComputo(bozza, value))} />
+    </section>
+    {bozza.piantaOrigine && <section aria-label={tr("Planimetria e progetto nel PDF")} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-3">
+      <div className="min-w-0">
+        <Label htmlFor="computo-progetto-nel-pdf" className="text-sm font-semibold">{tr("Progetto nel PDF")}</Label>
+        <p className="mt-1 text-xs text-muted-foreground">{tr("{titolo} · versione {versione}", { titolo: String(bozza.piantaOrigine.titolo ?? ""), versione: String(bozza.piantaOrigine.versione ?? "") })}</p>
+        {bozza.progettoNelPdf === "fascicolo" && <p className="break-words text-xs text-muted-foreground">{tr("Tavole, stanze, serramenti, impianti, materiali e render disponibili.")}</p>}
+        {bozza.allegati.some(a => a.includi) && <p className="text-xs text-muted-foreground">{tr("Le foto e i file selezionati nel passo Progetto si aggiungono a parte.")}</p>}
+      </div>
+      <select id="computo-progetto-nel-pdf" className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={bozza.progettoNelPdf}
+        disabled={disabilitato} onChange={e => onChange({ progettoNelPdf: e.target.value as BozzaComputo["progettoNelPdf"] })}>
+        <option value="nessuno">{tr("Solo computo")}</option>
+        <option value="tavola">{tr("Aggiungi la tavola")}</option>
+        <option value="fascicolo">{tr("Aggiungi il fascicolo di progetto")}</option>
+      </select>
+    </section>}
+
+    <div className="grid items-start gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))" }}>
+      <section aria-label={tr("Sezioni del documento")} className="rounded-lg border bg-white p-3">
+        <h3 className="mb-1 flex items-center justify-between gap-2 text-sm font-semibold">{tr("Sezioni del documento")} <span className="text-xs font-normal text-muted-foreground">{tr("{n}/{n2} attive", { n: sezioni.filter(([k]) => sez[k] !== false).length, n2: sezioni.length })}</span></h3>
+        <ul className="divide-y">{sezioni.map(([k, titolo, testo, vai]) => <li key={k} title={String(testo ?? "")} className="flex items-center justify-between gap-3 py-1">
+          <div className="min-w-0"><span className="flex items-center gap-1 text-sm">{titolo}
+            {vai && <button type="button" aria-label={tr("Modifica: {titolo}", { titolo: String(titolo ?? "") })} title={tr("Vai dove si modifica")} className="text-muted-foreground hover:text-orange-600" onClick={vai}><ArrowUpRight className="h-3.5 w-3.5" /></button>}</span>
+            <span className="sr-only">{testo}</span></div>
+          <Switch aria-label={tr("Sezione {titolo}", { titolo: String(titolo ?? "") })} checked={sez[k] !== false} disabled={disabilitato || (k === "lavorazioni" && riepilogo)} onCheckedChange={v => cambiaSezione(k, v)} />
+        </li>)}</ul>
+      </section>
+
+      <div className="space-y-3">
+        <section aria-label={tr("Capitoli nel documento")} className="rounded-lg border bg-white p-3">
+          <details open={capitoli.size <= 6 || esclusi.size > 0}>
+          <summary className="cursor-pointer text-sm font-semibold">{tr("Capitoli nel documento")} <span className="ml-1 text-xs font-normal text-muted-foreground">{tr("{n}/{size} inclusi", { n: [...capitoli.keys()].filter(n => !esclusi.has(n)).length, size: String(capitoli.size ?? "") })}</span></summary>
           {!capitoli.size ? <p className="mt-2 text-xs text-muted-foreground">{tr("I capitoli compariranno qui.")}</p> : <ul className="mt-2 max-h-72 divide-y overflow-y-auto">{[...capitoli].map(([nome, importo]) => <li key={nome} className="flex items-center justify-between gap-3 py-1.5">
             <span title={nome} className={`min-w-0 text-xs ${esclusi.has(nome) ? "text-muted-foreground line-through" : ""}`}>{nome}</span>
             <span className="flex shrink-0 items-center gap-3"><span className="text-xs tabular-nums text-muted-foreground">{formatEuro(importo)} €</span>
               <Switch aria-label={tr("Capitolo {nome} nel documento", { nome: String(nome ?? "") })} checked={!esclusi.has(nome)} disabled={disabilitato} onCheckedChange={v => onChange({ capitoliEsclusiPdf: v ? bozza.capitoliEsclusiPdf.filter(n => n !== nome) : [...bozza.capitoliEsclusiPdf, nome] })} /></span>
           </li>)}</ul>}
           {importoEscluso > 0 && <p className="mt-1 text-xs text-amber-800">{tr("Il PDF non mostra {importoEscluso} € di capitoli spenti: il totale del documento li esclude.", { importoEscluso: formatEuro(importoEscluso) })}</p>}
-          {vaiA(2, tr("Modifica le lavorazioni"))}
+          </details>
         </section>
-      </div> },
-    { parte: "riepilogo", titolo: tr("Riepilogo economico"), stato: spesaCliente ? `${formatEuro(spesaCliente)} €` : tr("Da compilare"), accesa: accesa("riepilogo"), vuota: !bozza.voci.length, passo: 3,
-      impedita: impedita("riepilogo", !elencoPrezzi && (importi || riepilogo)) },
-    { parte: "detrazione", titolo: tr("Detrazione fiscale"), accesa: accesa("detrazione"), vuota: d.tipo === "nessuna" || !!detrazione?.errore, avviso: !!detrazione?.errore,
-      stato: d.tipo === "nessuna" ? tr("Nessuna detrazione") : detrazione?.errore ? tr("Da completare") : [TIPI_DETRAZIONE[d.tipo].nome, detrazione ? `${formatEuro(detrazione.detraibile)} €` : ""].filter(Boolean).join(" · "),
-      impedita: impedita("detrazione", editoriale && !senzaPrezzi),
-      dettaglio: <div className="space-y-3">
+        <section aria-label={tr("Contenuti da mostrare al cliente")} className="rounded-lg border bg-white px-3 pt-2 [&>label]:min-h-9 [&>label]:py-1">
+          <h3 className="text-sm font-semibold">{tr("Colonne e dettagli")}</h3>
+          <ComputoOpzione label={tr("Dati del cliente")} checked={bozza.mostraDatiCliente !== false} onChange={value => onChange({ mostraDatiCliente: value })} />
+          <ComputoOpzione label={tr("Prezzi unitari")} disabled={senzaPrezzi || riepilogo} checked={!senzaPrezzi && !riepilogo && bozza.mostraPrezziUnitariPdf !== false} onChange={value => onChange({ mostraPrezziUnitariPdf: value })} />
+          <ComputoOpzione label={tr("Importi e totale")} disabled={senzaPrezzi} checked={!senzaPrezzi && bozza.mostraImportiPdf !== false} onChange={value => onChange({ mostraImportiPdf: value })} />
+          <ComputoOpzione label={tr("Dettaglio delle misure")} disabled={riepilogo} checked={!riepilogo && bozza.mostraMisurePdf} onChange={value => onChange({ mostraMisurePdf: value })} />
+          <ComputoOpzione label={tr("Codici tariffa")} disabled={riepilogo} checked={!riepilogo && bozza.mostraCodiciPdf !== false} onChange={value => onChange({ mostraCodiciPdf: value })} />
+          <ComputoOpzione label={tr("Fonti e riferimenti dei prezzi")} checked={bozza.mostraFontiPdf !== false} onChange={value => onChange({ mostraFontiPdf: value })} />
+          <ComputoOpzione label={tr("Note e condizioni")} checked={bozza.mostraCondizioni !== false} onChange={value => onChange({ mostraCondizioni: value })} />
+        </section>
+      </div>
+    </div>
+    {(bozza.mostraDatiCliente === false || senzaPrezzi || bozza.mostraImportiPdf === false) && (bozza.allegati ?? []).some(a => a.includi) && <p role="note" className="text-xs text-muted-foreground">{tr("Gli allegati mantengono il contenuto originale, inclusi eventuali prezzi o dati personali.")}</p>}
+
+    <section aria-label={tr("Detrazione fiscale")} className="space-y-3 rounded-lg border bg-white p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="text-sm font-semibold">{tr("Detrazione fiscale")}</h3>
+        {d.tipo !== "nessuna" && sez.detrazione === false && <span className="text-xs text-amber-800">{tr("La sezione è spenta: non esce nel PDF.")}</span>}</div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_6rem_6rem]">
         <div className="space-y-1"><Label htmlFor="detrazione-tipo" className="text-xs">{tr("Agevolazione")}</Label>
           <Select value={d.tipo} onValueChange={tipo => onChange({ detrazione: { ...d, tipo: tipo as BozzaComputo["detrazione"]["tipo"], percentuale: "" } })}>
@@ -172,85 +173,29 @@ export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSost
         <Input aria-label={tr("Nota sulla detrazione")} className="h-9" maxLength={1000} placeholder={tr("Es. intervento su abitazione principale, pagamento con bonifico parlante")} value={d.nota} onChange={e => onChange({ detrazione: { ...d, nota: e.target.value } })} />
         <p className="text-[11px] text-muted-foreground">{AVVERTENZA_DETRAZIONE}</p>
       </>}
-      </div> },
-    { parte: "cronoprogramma", titolo: tr("Cronoprogramma"), stato: fasi ? tr("{n} fasi", { n: fasi }) : tr("Da preparare"), accesa: accesa("cronoprogramma"), vuota: !fasi, impedita: impedita("cronoprogramma", !elencoPrezzi),
-      dettaglio: <ComputoCronoprogramma bozza={bozza} companyId={companyId} onChange={patch => onChange({ ...patch, ...(patch.mostraCronoprogrammaPdf && !fasi ? { sezioniPdf: { ...sez, cronoprogramma: true } } : {}) })} /> },
-    { parte: "note", titolo: tr("Note, inclusioni ed esclusioni"), accesa: accesa("note"), impedita: impedita("note", !elencoPrezzi),
-      ...(([bozza.condizioni, bozza.inclusioni, bozza.esclusioni, bozza.tempi].some(t => t.trim())) ? { stato: tr("Testo del preventivo") } : { stato: tr("Da scrivere"), vuota: true }),
-      dettaglio: <div className="space-y-3">
-      <div className="space-y-1"><Label htmlFor="native-condizioni" className="text-xs">{tr("Note e condizioni del preventivo")}</Label><Textarea id="native-condizioni" maxLength={12000} rows={3} value={bozza.condizioni} onChange={e => onChange({ condizioni: e.target.value })} /></div>
-      <div className="grid gap-3 sm:grid-cols-3">
+    </section>
+
+    <details className="rounded-lg border bg-white p-3" open={bozza.cronoprogramma.fasi.length > 0}>
+      <summary className="cursor-pointer text-sm font-semibold">{tr("Tempi e cronoprogramma")} <span className="ml-1 text-xs font-normal text-muted-foreground">{bozza.cronoprogramma.fasi.length ? tr("{n} fasi", { n: bozza.cronoprogramma.fasi.length }) : tr("Facoltativo · da preparare")}{sez.cronoprogramma === false ? ` ${tr("· escluso dal PDF")}` : ""}</span></summary>
+      <div className="mt-3"><ComputoCronoprogramma bozza={bozza} companyId={companyId} onChange={patch => onChange(patch)} /></div>
+    </details>
+
+    <section aria-label={tr("Condizioni")} className="space-y-3 rounded-lg border bg-white p-3">
+      <div className="space-y-1"><Label htmlFor="native-condizioni" className="text-sm font-semibold">{tr("Note e condizioni del preventivo")}</Label><Textarea id="native-condizioni" maxLength={12000} rows={3} value={bozza.condizioni} onChange={e => onChange({ condizioni: e.target.value })} /></div>
+      <details><summary className="cursor-pointer text-sm font-medium">{tr("Inclusioni, esclusioni e tempi")}</summary><div className="mt-3 grid gap-3 sm:grid-cols-3">
         {([["Lavorazioni incluse", "inclusioni", 6000], ["Esclusioni e limiti", "esclusioni", 6000], ["Tempi di esecuzione", "tempi", 3000]] as const).map(([label, key, max]) =>
           <div key={key} className="space-y-1"><Label htmlFor={`native-${key}`} className="text-xs">{label}</Label><Textarea id={`native-${key}`} rows={3} maxLength={max} value={bozza[key]} onChange={e => onChange({ [key]: e.target.value })} /></div>)}
-      </div>
-      </div> },
-    { parte: "pagamenti", titolo: tr("Piano dei pagamenti"), accesa: accesa("pagamenti"), passo: 3, impedita: impedita("pagamenti", !elencoPrezzi),
-      vuota: !!piano.pianoErrore || !piano.pianoPdf.length && !bozza.pagamenti.trim(), avviso: !!piano.pianoErrore,
-      stato: piano.pianoErrore ? tr("Da completare") : piano.pianoPdf.length ? tr("{n} rate", { n: piano.pianoPdf.length }) : bozza.pagamenti.trim() ? tr("Testo del preventivo") : tr("Da impostare") },
-    { parte: "contrattuali", titolo: tr("Condizioni contrattuali"), accesa: accesa("contrattuali"), vuota: !bozza.condizioniContrattuali.trim(), impedita: impedita("contrattuali", !elencoPrezzi),
-      stato: bozza.contrattoOrigine ? `${bozza.contrattoOrigine.nome} · v${bozza.contrattoOrigine.versione}` : bozza.condizioniContrattuali.trim() ? tr("Testo del preventivo") : tr("Da impostare"),
-      dettaglio: <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2"><Label htmlFor="native-contrattuali" className="text-xs">{tr("Condizioni contrattuali")}</Label>
+      </div></details>
+      <details className="border-t pt-3">
+        <summary className="cursor-pointer text-sm font-semibold">{tr("Contratto e condizioni dell'azienda")} <span className="ml-1 text-xs font-normal text-muted-foreground">{bozza.contrattoOrigine ? `${bozza.contrattoOrigine.nome} · v${bozza.contrattoOrigine.versione}` : bozza.condizioniContrattuali.trim() ? tr("Testo del preventivo") : tr("Da impostare")}{sez.contrattuali === false ? ` ${tr("· escluso dal PDF")}` : ""}</span></summary>
+      <div className="mt-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2"><Label htmlFor="native-contrattuali" className="text-sm font-semibold">{tr("Condizioni contrattuali")}</Label>
           {puoRiscrivereCondizioni && !!condizioniDelModello?.trim() && condizioniDelModello !== bozza.condizioniContrattuali && <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => onChange({ condizioniContrattuali: condizioniDelModello })}><RotateCcw className="mr-1 h-3.5 w-3.5" />{tr("Riprendi quelle del modello")}</Button>}</div>
         {!puoRiscrivereCondizioni && <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Lock className="h-3 w-3 shrink-0" />{tr("Sono quelle dell'azienda. Per cambiarle su questo preventivo serve il permesso «Riscrivere le condizioni su un documento».")}</p>}
         <Textarea id="native-contrattuali" rows={8} maxLength={100000} readOnly={!puoRiscrivereCondizioni} placeholder={"Si impostano in Impostazioni → Modelli preventivi → Preventivo / computo metrico.\n# Condizioni contrattuali\n## 1. Oggetto\n- …"} value={bozza.condizioniContrattuali} onChange={e => onChange({ condizioniContrattuali: e.target.value })} />
-      </div> },
-    { parte: "firme", titolo: editoriale ? tr("Accettazione e firme") : tr("Firma del tecnico"), stato: editoriale ? tr("La pagina da firmare") : tr("In fondo al computo"), accesa: accesa("firme"), impedita: impedita("firme", !elencoPrezzi) },
-  ];
-  if (bozza.piantaOrigine || allegatiInclusi) righe.push({
-    parte: "progetto", titolo: tr("Progetto e allegati"), accesa: true, senzaInterruttore: true, vuota: !allegatiInclusi && bozza.progettoNelPdf === "nessuno",
-    stato: [bozza.progettoNelPdf === "tavola" ? tr("con la tavola") : bozza.progettoNelPdf === "fascicolo" ? tr("con il fascicolo di progetto") : "", allegatiInclusi ? tr("allegati: {n}", { n: allegatiInclusi }) : ""].filter(Boolean).join(" · ") || tr("Solo computo"),
-    ...(bozza.piantaOrigine ? { dettaglio: <div className="space-y-2">
-      <Label htmlFor="computo-progetto-nel-pdf" className="text-xs">{tr("Progetto nel PDF")}</Label>
-      <p className="text-xs text-muted-foreground">{tr("{titolo} · versione {versione}", { titolo: String(bozza.piantaOrigine.titolo ?? ""), versione: String(bozza.piantaOrigine.versione ?? "") })}</p>
-      <select id="computo-progetto-nel-pdf" className="h-9 max-w-full rounded-md border bg-background px-2 text-sm" value={bozza.progettoNelPdf}
-        disabled={disabilitato} onChange={e => onChange({ progettoNelPdf: e.target.value as BozzaComputo["progettoNelPdf"] })}>
-        <option value="nessuno">{tr("Solo computo")}</option>
-        <option value="tavola">{tr("Aggiungi la tavola")}</option>
-        <option value="fascicolo">{tr("Aggiungi il fascicolo di progetto")}</option>
-      </select>
-      {bozza.progettoNelPdf === "fascicolo" && <p className="break-words text-xs text-muted-foreground">{tr("Tavole, stanze, serramenti, impianti, materiali e render disponibili.")}</p>}
-      {allegatiInclusi > 0 && <p className="text-xs text-muted-foreground">{tr("Le foto e i file selezionati nel passo Progetto si aggiungono a parte.")}</p>}
-      {vaiA(1, tr("Scegli gli allegati"))}
-    </div> } : { passo: 1 }),
-  });
-  const esce = (r: Riga) => r.accesa && !r.vuota && (!r.impedita || r.parte === "lavorazioni" && elencoPrezzi);
-
-  return <div className="space-y-4">
-    {controlli}
-
-    <section className="space-y-2" aria-label={tr("Formato del documento")}>
-      <h2 className="text-base font-semibold">{tr("Che documento prepari?")}</h2>
-      <ComputoFormatoSchede value={bozza.formatoPdf} disabled={disabilitato} onChange={value => onSostituisci(applicaVarianteComputo(bozza, value))} />
+      </div>
+      </details>
     </section>
-
-    <section aria-label={tr("Sezioni del documento")} className="overflow-hidden rounded-lg border bg-white">
-      <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 border-b bg-slate-50/70 px-3 py-2 text-sm font-semibold">{tr("Cosa esce nel PDF")}
-        <span className="text-xs font-normal tabular-nums text-muted-foreground">{tr("{n} parti su {tot}", { n: righe.filter(esce).length, tot: righe.length })}</span></h3>
-      <ul className="divide-y">{righe.map(r => {
-        const visibile = esce(r), espansa = aperta === r.parte && !!r.dettaglio;
-        const testo = <><span className={cn("text-sm", visibile ? "font-medium text-foreground" : "text-muted-foreground")}>{r.titolo}</span>
-          <span className={cn("min-w-0 truncate text-xs max-sm:w-full", r.avviso && !r.impedita ? "text-amber-800" : "text-muted-foreground")}>{r.impedita ?? r.stato}{r.accesa && r.vuota && !r.impedita ? ` · ${tr("non esce")}` : ""}</span></>;
-        const classi = "flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 py-1.5 text-left sm:flex-nowrap";
-        return <li key={r.parte}>
-          <div className={cn("flex items-center gap-3 px-3", espansa && "bg-orange-50/50")}>
-            {r.dettaglio || r.passo != null
-              ? <button type="button" className={cn(classi, "group rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400")}
-                aria-expanded={r.dettaglio ? espansa : undefined} aria-label={tr("Modifica: {titolo}", { titolo: r.titolo })} title={r.passo != null ? tr("Vai dove si modifica") : undefined}
-                onClick={() => r.dettaglio ? setAperta(espansa ? null : r.parte) : onVaiA(r.passo!)}>
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 sm:flex-nowrap">{testo}</span>
-                {r.dettaglio ? <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:text-orange-600", espansa && "rotate-180")} />
-                  : <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-orange-600" />}
-              </button>
-              : <div className={classi}>{testo}</div>}
-            {!r.senzaInterruttore && <Switch aria-label={r.parte === "cliente" ? r.titolo : tr("Sezione {titolo}", { titolo: r.titolo })} checked={r.accesa && (!r.impedita || r.parte === "lavorazioni" && elencoPrezzi)} disabled={disabilitato || !!r.impedita}
-              onCheckedChange={v => r.parte === "cliente" ? onChange({ mostraDatiCliente: v }) : cambiaSezione(r.parte as SezioneDocumento, v)} />}
-          </div>
-          {espansa && <div className="border-t bg-slate-50/60 p-3">{r.dettaglio}</div>}
-        </li>;
-      })}</ul>
-    </section>
-    {(bozza.mostraDatiCliente === false || formatoSenzaPrezzi || bozza.mostraImportiPdf === false) && allegatiInclusi > 0 && <p role="note" className="text-xs text-muted-foreground">{tr("Gli allegati mantengono il contenuto originale, inclusi eventuali prezzi o dati personali.")}</p>}
 
     {invioFirma}
     {creaCommessa && <section aria-label={tr("Commessa")} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-3">

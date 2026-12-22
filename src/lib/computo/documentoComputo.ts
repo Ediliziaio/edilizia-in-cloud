@@ -94,22 +94,21 @@ export function intestazioneDocumentoComputo(bozza: BozzaComputo, c: ContestoDoc
   const spesaCliente = fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? 0;
   const { pianoPdf, pianoErrore, ritenutaPdf } = pianoDelDocumento(bozzaPdf);
   const veste = c.veste;
-  const senzaNote = bozza.mostraCondizioni === false || bozza.sezioniPdf.note === false;
   return { companyId: c.companyId, titolo: bozza.titolo, committente: bozza.mostraDatiCliente === false ? null : [bozza.committente.trim(), nomeCointestatario(bozza)].filter(Boolean).join(" e "), oggetto: bozza.oggetto,
     datiFiscaliCommittente: bozza.mostraDatiCliente === false ? null : rigaDatiFiscali(datiFiscaliBozza(bozza)),
     stato: "Bozza - non ancora inviata", senzaPrezzi, presentazione, azienda: c.azienda, dettagliAzienda: c.dettagliAzienda, datiAzienda: c.datiAzienda, colore: c.colore, coloreSecondario: c.coloreSecondario,
     datiCliente: { codiceFiscale: bozza.clienteCodiceFiscale, partitaIva: bozza.clientePartitaIva, email: bozza.clienteEmail, telefono: bozza.clienteTelefono, indirizzo: bozza.indirizzo, sdi: bozza.clienteSdi },
     numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota, ivaQuote: quoteIvaComputo(bozza),
     indirizzoIntervento: bozza.mostraDatiCliente === false ? "" : bozza.indirizzo,
-    nascondiCliente: bozza.mostraDatiCliente === false, condizioni: senzaNote ? "" : bozza.condizioni,
+    nascondiCliente: bozza.mostraDatiCliente === false, condizioni: bozza.mostraCondizioni === false ? "" : bozza.condizioni,
     // Fino al 29/10/2026 era sempre «editoriale»: scegliere «Computo dettagliato» dava lo stesso documento del preventivo cliente.
     impaginazione: bozza.formatoPdf === "elenco-prezzi" ? "elenco-prezzi" as const : bozza.formatoPdf === "tecnico" || bozza.formatoPdf === "senza-prezzi" ? "primus" as const : "editoriale" as const,
     dettaglioMisure: bozza.mostraMisurePdf, accorpaPerLavorazione: !!bozza.fontePlanimetria, dataDocumento: bozza.dataDocumento, revisione: bozza.revisione,
     tecnico: bozza.tecnico, riferimentoPrezzi: bozza.riferimentoPrezzi,
     mostraPrezziUnitari: bozza.mostraPrezziUnitariPdf, mostraImporti: bozza.mostraImportiPdf,
     mostraCodici: bozza.mostraCodiciPdf, mostraFonti: bozza.mostraFontiPdf, soloRiepilogo: bozza.formatoPdf === "riepilogo" || bozza.sezioniPdf.lavorazioni === false,
-    inclusioni: senzaNote ? "" : bozza.inclusioni, esclusioni: senzaNote ? "" : bozza.esclusioni,
-    tempi: senzaNote ? "" : bozza.tempi, pagamenti: senzaNote && bozza.sezioniPdf.pagamenti === false || bozza.mostraCondizioni === false ? "" : bozza.pagamenti,
+    inclusioni: bozza.mostraCondizioni === false ? "" : bozza.inclusioni, esclusioni: bozza.mostraCondizioni === false ? "" : bozza.esclusioni,
+    tempi: bozza.mostraCondizioni === false ? "" : bozza.tempi, pagamenti: bozza.mostraCondizioni === false ? "" : bozza.pagamenti,
     veste: veste && { ...veste, premessa: bozza.sezioniPdf.premessa === false ? "" : veste.premessa }, sezioni: bozza.sezioniPdf,
     contrattoOrigine: bozza.contrattoOrigine,
     cronoprogramma: bozza.mostraCronoprogrammaPdf === false || bozza.sezioniPdf.cronoprogramma === false ? null : bozza.cronoprogramma, sconto: bozza.sconto,
