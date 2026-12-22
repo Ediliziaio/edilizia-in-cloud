@@ -1,18 +1,21 @@
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Landmark, Loader2 } from "lucide-react";
+import { CheckCheck, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Landmark, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
-import { Badge } from "@/components/ui/badge";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { useTabellaAScelta, type ColonnaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useContiPrimaNota } from "@/hooks/useContiPrimaNota";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { Scadenza, ScadenzarioFilters } from "@/hooks/useScadenzario";
 import { supabase } from "@/integrations/supabase/client";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { oggiIso } from "@/lib/finance/collegamentiFinanza";
+import { gruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { giornoPrima } from "@/lib/finance/riepilogoPeriodoScadenzario";
 import type { Registro } from "@/lib/finance/distinteRegistro";
 import { formatCurrency } from "@/lib/formatters";
@@ -20,8 +23,9 @@ import { registerExpensePayment } from "@/lib/orders/expensePayments";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { dataIt, generaPdf, generaXlsx, MIME_PDF, MIME_XLSX, scaricaBuffer, type MetaExport } from "@/lib/scadenzario/esportaScadenzario";
 import { distintaCheCopre, metodoPagamento, pagabileInsieme, scelta, unaAllaVolta, type TipoDaPagare } from "@/lib/scadenzario/pagaInsieme";
-import { colonneRiba, meseRibaCorrente, perScadenza, periodoRiba, righeRiba, spostaMeseRiba, totaleRiba, type MeseRiba, type RigaRiba } from "@/lib/scadenzario/ribaFineMese";
-import { cn } from "@/lib/utils";
+import { cercaRighe, colonneRiba, meseRibaCorrente, periodoRiba, righeRiba, spostaMeseRiba, totaleRiba, type MeseRiba, type RigaRiba } from "@/lib/scadenzario/ribaFineMese";
+import { DaPagareDettaglio } from "./DaPagareDettaglio";
+import { DaPagareElenco } from "./DaPagareElenco";
 import { MovimentoInBanca } from "./MovimentoInBanca";
 
 const DistintaRibaDialog = lazy(() => import("@/components/tesoreria/DistintaRibaDialog").then(m => ({ default: m.DistintaRibaDialog })));
@@ -32,6 +36,8 @@ interface Props {
   /** La stessa lettura dell'esportazione: qui cambiano solo i filtri. */
   carica: (filtri: ScadenzarioFilters) => Promise<Scadenza[]>;
   onApri: (s: Scadenza) => void;
+  /** Corregge una scadenza scritta a mano. */
+  onModifica?: (s: Scadenza) => void;
   /** Può registrare pagamenti e fatture da qui. */
   puoPagare?: boolean;
   /** Vede la Tesoreria: per le arretrate si cerca l'addebito in banca. */
@@ -43,6 +49,19 @@ const TIPI: Array<{ valore: TipoDaPagare; nome: string; titolo: string; file: st
   { valore: "bonifico", nome: "Bonifici", titolo: "Bonifici da pagare", file: "bonifici_da_pagare" },
   { valore: "rid", nome: "SDD", titolo: "SDD da pagare", file: "sdd_da_pagare" },
   { valore: "tutto", nome: "Tutto", titolo: "Pagamenti da fare", file: "da_pagare" },
+];
+
+const COLONNE: ColonnaAScelta<RigaRiba>[] = [
+  { chiave: "scadenza", titolo: "Scadenza", valore: r => r.data },
+  { chiave: "fornitore", titolo: "Fornitore", valore: r => r.controparte },
+  { chiave: "fattura", titolo: "Fattura", valore: r => r.numero },
+  { chiave: "cantiere", titolo: "Cantiere", valore: r => r.cantiere },
+  { chiave: "lavorazione", titolo: "Lavorazione", valore: r => r.lavorazione },
+  { chiave: "modalita", titolo: "Modalità", valore: r => r.modalita },
+  { chiave: "importo", titolo: "Importo", valore: r => r.importo, destra: true, spenta: true },
+  { chiave: "residuo", titolo: "Da pagare", valore: r => r.residuo, destra: true },
+  { chiave: "stato", titolo: "Stato", valore: r => r.stato },
+  { chiave: "note", titolo: "Note", valore: r => r.note, spenta: true },
 ];
 
 /**
@@ -60,10 +79,10 @@ export function DaPagare(props: Props) {
       <Landmark aria-hidden="true" className="h-3.5 w-3.5" />{t("Da pagare")}
     </Button>
     <Dialog open={aperto} onOpenChange={v => { if (v || !occupato) setAperto(v); }}>
-      <DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col gap-3 overflow-hidden">
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-3 overflow-hidden sm:h-[92dvh] sm:w-[95vw] sm:max-w-[1500px]">
         <DialogHeader>
           <DialogTitle>{t("Da pagare ai fornitori")}</DialogTitle>
-          <DialogDescription>{t("Le scadenze di fine mese, fino al 10 del mese dopo: si scaricano e si segnano pagate insieme.")}</DialogDescription>
+          <DialogDescription>{t("Le scadenze di fine mese, fino al 10 del mese dopo. Clicca una riga per vederla e correggerla.")}</DialogDescription>
         </DialogHeader>
         {aperto && <Contenuto {...props} onOccupato={setOccupato} />}
       </DialogContent>
@@ -71,13 +90,18 @@ export function DaPagare(props: Props) {
   </>;
 }
 
-function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vedeBanca = false, onOccupato }: Props & { onOccupato: (v: boolean) => void }) {
+function Contenuto({ companyId, azienda, carica, onApri, onModifica, puoPagare = false, vedeBanca = false, onOccupato }: Props & { onOccupato: (v: boolean) => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [tipo, setTipo] = useState<TipoDaPagare>("riba");
   const oggi = oggiIso();
   const [mese, setMese] = useState<MeseRiba>(() => meseRibaCorrente(oggi));
   const [date, setDate] = useState(() => periodoRiba(mese));
+  const [cerca, setCerca] = useState("");
+  const [aperta, setAperta] = useState<string | null>(null);
+  const telefono = useIsMobile();
+  const colonne = useMemo(() => COLONNE.map(c => ({ ...c, titolo: t(c.titolo) })), [t]);
+  const tabella = useTabellaAScelta<RigaRiba>("da_pagare", colonne);
   const [conArretrate, setConArretrate] = useState(false);
   const [inCorso, setInCorso] = useState<"xlsx" | "pdf" | null>(null);
   // Segnare pagate: data e conto valgono per tutte le righe spuntate.
@@ -99,10 +123,11 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
   const filtri: ScadenzarioFilters = { direction: "uscita", soloAperte: true, ...(tipo === "tutto" ? {} : { metodo: tipo }) };
 
   const periodo = useQuery({
-    queryKey: ["scadenzario", "da-pagare", companyId, tipo, dal, al],
+    queryKey: ["scadenzario", "da-pagare", companyId, dal, al],
     enabled: dateValide,
     staleTime: 30_000,
-    queryFn: () => carica({ ...filtri, dateFrom: dal, dateTo: al }),
+    // Tutte le modalità in una lettura: si passa dall'una all'altra senza aspettare e si vede dove sono.
+    queryFn: () => carica({ direction: "uscita", soloAperte: true, dateFrom: dal, dateTo: al }),
   });
   const prima = useQuery({
     queryKey: ["scadenzario", "da-pagare", companyId, tipo, "prima", dal],
@@ -112,10 +137,13 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
     queryFn: () => carica({ ...filtri, dateFrom: null, dateTo: giornoPrima(dal < oggi ? dal : oggi) }),
   });
 
-  const nelPeriodo = useMemo(() => righeRiba(periodo.data ?? [], oggi), [periodo.data, oggi]);
+  const delPeriodo = useMemo(() => righeRiba(periodo.data ?? [], oggi), [periodo.data, oggi]);
+  const diTipo = (v: TipoDaPagare) => v === "tutto" ? delPeriodo : delPeriodo.filter(r => gruppoMetodo(r.scadenza.payment_method) === v);
+  const nelPeriodo = useMemo(() => tipo === "tutto" ? delPeriodo : delPeriodo.filter(r => gruppoMetodo(r.scadenza.payment_method) === tipo), [delPeriodo, tipo]);
   const arretrate = useMemo(() => righeRiba(prima.data ?? [], oggi).filter(r => r.data && r.data < dal), [prima.data, oggi, dal]);
-  const righe = useMemo(() => conArretrate ? [...arretrate, ...nelPeriodo] : nelPeriodo, [conArretrate, arretrate, nelPeriodo]);
-  const gruppi = useMemo(() => perScadenza(righe), [righe]);
+  const tutte = useMemo(() => conArretrate ? [...arretrate, ...nelPeriodo] : nelPeriodo, [conArretrate, arretrate, nelPeriodo]);
+  // Totale, file e pagamenti valgono per quello che si vede: mai una riga nascosta dalla ricerca.
+  const righe = useMemo(() => cercaRighe(tutte, cerca), [tutte, cerca]);
   const daRegistrare = useMemo(() => righe.filter(r => r.daRegistrare), [righe]);
   const pagabili = useMemo(() => righe.filter(r => pagabileInsieme(r.scadenza)), [righe]);
   const spuntate = pagabili.filter(r => scelta(r, giorno, aMano));
@@ -140,7 +168,7 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
   const lavora = !!avanzamento;
 
   const spunta = (ids: string[], valore: boolean) => { setConferma(null); setAMano(m => new Map([...m, ...ids.map(id => [id, valore] as const)])); };
-  const cambiaTipo = (v: TipoDaPagare) => { setTipo(v); setConferma(null); setErrori([]); setAMano(new Map()); };
+  const cambiaTipo = (v: TipoDaPagare) => { setTipo(v); setAperta(null); setConferma(null); setErrori([]); setAMano(new Map()); };
 
   const esegui = async (voci: RigaRiba[], fai: (r: RigaRiba) => Promise<unknown>, riuscite: (n: number) => string) => {
     setConferma(null); setErrori([]); setAvanzamento({ fatte: 0, tutte: voci.length }); onOccupato(true);
@@ -187,11 +215,12 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
     try {
       const meta: MetaExport = {
         titolo: scelto.titolo, azienda, periodo: `${dataIt(dal)} - ${dataIt(al)}`, ordine: "data", dataStampa: new Date(), soloPagamenti: true,
-        filtri: [tipo === "tutto" ? "Fornitori, ancora da pagare" : `${scelto.nome} fornitori ancora da pagare`, ...(conArretrate && arretrate.length ? ["comprese le scadute prima"] : [])],
+        filtri: [tipo === "tutto" ? "Fornitori, ancora da pagare" : `${scelto.nome} fornitori ancora da pagare`, ...(conArretrate && arretrate.length ? ["comprese le scadute prima"] : []), ...(cerca.trim() ? [`ricerca «${cerca.trim()}»`] : [])],
       };
       const nome = `${scelto.file}_${dal}_${al}`;
-      if (formato === "xlsx") scaricaBuffer(await generaXlsx(righe, meta, colonneRiba(righe, tipo === "tutto")), `${nome}.xlsx`, MIME_XLSX);
-      else scaricaBuffer(await generaPdf(righe, meta, colonneRiba(righe, tipo === "tutto")), `${nome}.pdf`, MIME_PDF);
+      const inFile = colonneRiba(righe, tabella.scelta.colonne.map(c => c.chiave));
+      if (formato === "xlsx") scaricaBuffer(await generaXlsx(righe, meta, inFile), `${nome}.xlsx`, MIME_XLSX);
+      else scaricaBuffer(await generaPdf(righe, meta, inFile), `${nome}.pdf`, MIME_PDF);
       toast.success(`${righe.length} ${t("scadenze esportate")}`);
     } catch {
       toast.error(t("Errore durante l'export"));
@@ -204,7 +233,7 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
     <div className="flex flex-wrap items-center gap-2">
       <div role="group" aria-label={t("Modalità di pagamento")} className="flex rounded-md border p-0.5 max-sm:w-full">
         {TIPI.map(x => <Button key={x.valore} type="button" size="sm" variant={tipo === x.valore ? "secondary" : "ghost"} aria-pressed={tipo === x.valore} disabled={lavora}
-          className="h-8 px-2.5 text-xs max-sm:h-9 max-sm:flex-1" onClick={() => cambiaTipo(x.valore)}>{t(x.nome)}</Button>)}
+          className="h-8 px-2.5 text-xs max-sm:h-9 max-sm:flex-1" onClick={() => cambiaTipo(x.valore)}>{t(x.nome)}{periodo.data && <span aria-hidden="true" className="ml-1 tabular-nums opacity-70">{diTipo(x.valore).length}</span>}</Button>)}
       </div>
       <div role="group" aria-label={t("Mese da pagare")} className="flex items-center gap-0.5 max-sm:w-full">
         <Button type="button" variant="outline" size="icon" className="size-9 shrink-0" aria-label={t("Mese prima")} disabled={lavora} onClick={() => vai(-1)}><ChevronLeft className="h-4 w-4" /></Button>
@@ -215,6 +244,14 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
         <Input type="date" aria-label={t("Da")} value={dal} max={al || undefined} onChange={e => setDate({ dal: e.target.value, al })} className="h-9 min-w-0 px-2 text-sm sm:w-[140px]" />
         <span className="text-muted-foreground">–</span>
         <Input type="date" aria-label={t("A")} value={al} min={dal || undefined} onChange={e => setDate({ dal, al: e.target.value })} className="h-9 min-w-0 px-2 text-sm sm:w-[140px]" />
+      </div>
+      <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:w-full max-sm:flex-none sm:min-w-[14rem]">
+        <div className="relative min-w-0 flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" aria-label={t("Cerca tra le scadenze")} placeholder={t("Fornitore, fattura, cantiere, importo…")} value={cerca} disabled={lavora}
+            onChange={e => { setCerca(e.target.value); setConferma(null); }} className="h-9 pl-8 text-sm" />
+        </div>
+        {!telefono && <SceltaColonne colonne={tabella.scelta} />}
       </div>
     </div>
 
@@ -246,40 +283,19 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
           {errori.map((e, i) => <li key={i}><span className="font-medium">{e.nome}</span>: {e.messaggio}</li>)}
         </ul>}
 
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border">
-          {righe.length === 0 && <p className="px-3 py-10 text-center text-sm text-muted-foreground">{t("Niente da pagare in queste date.")}</p>}
-          {gruppi.map(g => <section key={g.data} aria-label={dataIt(g.data)}>
-            <h3 className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-muted px-3 py-1.5 text-sm font-semibold">
-              <span className="flex items-center gap-2">{paga && (() => {
-                const ids = g.righe.filter(r => idPagabili.has(r.id));
-                const si = ids.filter(r => scelta(r, giorno, aMano)).length;
-                return <Checkbox className="size-5" aria-label={t("Tutte quelle del {data}", { data: dataIt(g.data) })} disabled={!ids.length || lavora}
-                  checked={si === 0 ? false : si === ids.length ? true : "indeterminate"} onCheckedChange={() => spunta(ids.map(r => r.id), si < ids.length)} />;
-              })()}{dataIt(g.data)} <span className="font-normal text-muted-foreground">({g.righe.length})</span></span>
-              <span className="tabular-nums">{formatCurrency(g.totale)}</span>
-            </h3>
-            <ul className="divide-y">
-              {g.righe.map(r => <li key={r.id}>
-                <div className={cn("flex items-center", paga && !idPagabili.has(r.id) && "opacity-60")}>
-                {paga && <label className="flex min-h-11 cursor-pointer items-center pl-3 pr-1"><Checkbox className="size-5" disabled={!idPagabili.has(r.id) || lavora}
-                  aria-label={t("Segna pagata: {nome}", { nome: `${r.controparte} ${r.numero}`.trim() })}
-                  checked={idPagabili.has(r.id) && scelta(r, giorno, aMano)} onCheckedChange={c => spunta([r.id], c === true)} /></label>}
-                <button type="button" disabled={lavora} onClick={() => onApri(r.scadenza)} className="flex min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{r.controparte || t("Senza fornitore")}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{[tipo === "tutto" && r.modalita, r.numero && t("Fattura {numero}", { numero: r.numero }), r.cantiere].filter(Boolean).join(" · ") || r.lavorazione}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block tabular-nums">{formatCurrency(r.residuo)}</span>
-                    {r.daRegistrare && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-300">{t("Da registrare")}</Badge>}
-                  </span>
-                </button>
-                </div>
-                {cercaInBanca && idArretrate.has(r.id) && <MovimentoInBanca companyId={companyId} costId={r.scadenza.cost_id ?? null} puoCollegare={puoPagare}
-                  distinta={distintaCheCopre(r.data, r.scadenza.payment_method, registro.data ?? [])} onDistinta={setDistinta} />}
-              </li>)}
-            </ul>
-          </section>)}
+        <div className="min-h-0 flex-1 overflow-auto rounded-lg border">
+          {righe.length === 0 ? <div className="space-y-3 px-3 py-10 text-center text-sm text-muted-foreground">
+            {tutte.length > 0 ? <p>{t("Nessuna scadenza corrisponde alla ricerca.")}</p>
+              : tipo !== "tutto" && delPeriodo.length > 0 ? <>
+                <p>{t("Niente con questa modalità in queste date. Con le altre, o senza modalità indicata, ce ne sono {n}.", { n: delPeriodo.length })}</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => cambiaTipo("tutto")}>{t("Vedi tutto")}</Button>
+              </> : <p>{t("Niente da pagare in queste date.")}</p>}
+          </div>
+          : <DaPagareElenco righe={righe} tabella={tabella} telefono={telefono} oggi={oggi} aperta={aperta} onAperta={setAperta} bloccato={lavora}
+            scelta={paga ? { puo: id => idPagabili.has(id), si: r => scelta(r, giorno, aMano), cambia: spunta } : undefined}
+            dettaglio={r => <DaPagareDettaglio companyId={companyId} riga={r} puoModificare={puoPagare} onApri={onApri} onModifica={onModifica} />}
+            sotto={r => cercaInBanca && idArretrate.has(r.id) ? <MovimentoInBanca companyId={companyId} costId={r.scadenza.cost_id ?? null} puoCollegare={puoPagare}
+              distinta={distintaCheCopre(r.data, r.scadenza.payment_method, registro.data ?? [])} onDistinta={setDistinta} /> : null} />}
         </div>
         {daRegistrare.length > 0 && !paga && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <p className="min-w-0 flex-1 basis-60">{t("{n} «Da registrare»: sono comprese nel totale e nel file, ma la fattura non è ancora tra i costi.", { n: daRegistrare.length })}</p>

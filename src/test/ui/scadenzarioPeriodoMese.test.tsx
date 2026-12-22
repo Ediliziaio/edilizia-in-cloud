@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { NavigatoreMese, leggiMese, presetMese, spostaMese } from "@/components/scadenzario/NavigatoreMese";
+import { ScegliPeriodo, leggiMese, presetMese } from "@/components/scadenzario/NavigatoreMese";
 import { RiepilogoPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
+import { StrisciaMesi } from "@/components/scadenzario/StrisciaMesi";
 import type { RiepilogoPeriodo as Riepilogo } from "@/lib/finance/riepilogoPeriodoTipi";
 
 afterEach(cleanup);
@@ -18,61 +19,107 @@ describe("Navigatore del mese", () => {
   it("legge e sposta i mesi anche oltre l'anno", () => {
     expect(leggiMese(presetMese(2026, 11))).toEqual({ anno: 2026, mese: 11 });
     expect(leggiMese("30gg")).toBeNull();
-    expect(spostaMese(2026, 12, 1)).toEqual({ anno: 2027, mese: 1 });
-    expect(spostaMese(2026, 1, -1)).toEqual({ anno: 2025, mese: 12 });
   });
-  it("le frecce cambiano mese, il nome apre la scelta", () => {
-    const onMese = vi.fn(), onAnno = vi.fn();
-    render(<NavigatoreMese preset="mese:2026-12" anno="2026" onMese={onMese} onAnno={onAnno} onProssimi30={vi.fn()} onPersonalizzato={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /Dicembre 2026/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Mese dopo" }));
-    expect(onMese).toHaveBeenCalledWith(2027, 1);
-    fireEvent.click(screen.getByRole("button", { name: "Mese prima" }));
-    expect(onMese).toHaveBeenCalledWith(2026, 11);
+  const base = { preset: "mese:2026-12", anno: "2026", annoVista: 2026, dal: "2026-12-01", al: "2026-12-31", onPeriodo: vi.fn(), onDate: vi.fn() };
+  it("un bottone solo: le date stanno dentro, non accanto", () => {
+    const onPeriodo = vi.fn(), onDate = vi.fn();
+    render(<ScegliPeriodo {...base} onPeriodo={onPeriodo} onDate={onDate} />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByLabelText("Da")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Scegli il periodo: Dicembre 2026" }));
+    fireEvent.change(screen.getByLabelText("Da"), { target: { value: "2026-12-10" } });
+    expect(onDate).toHaveBeenCalledWith("2026-12-10", "2026-12-31");
+    fireEvent.click(screen.getByRole("button", { name: "Tutto il 2026" }));
+    expect(onPeriodo).toHaveBeenCalledWith("", "2026");
   });
-  it("con «Tutti gli anni» le frecce sono spente", () => {
-    render(<NavigatoreMese preset="" anno="all" onMese={vi.fn()} onAnno={vi.fn()} onProssimi30={vi.fn()} onPersonalizzato={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Anno prima" })).toBeDisabled();
+  it("con le date a mano il bottone le scrive", () => {
+    render(<ScegliPeriodo {...base} preset="custom" dal="2026-12-10" al="2027-01-10" />);
+    expect(screen.getByRole("button")).toHaveTextContent("10/12/2026 – 10/01/2027");
   });
 });
 
 describe("Riepilogo del periodo", () => {
-  it("mostra entrate e uscite separate e ogni riquadro è un filtro", () => {
+  it("incassi e pagamenti separati, col già fatto sul totale, e ogni numero è un filtro", () => {
     const onScegli = vi.fn();
-    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo="scade" conArretrato onScegli={onScegli} />);
-    expect(screen.getByRole("button", { name: /Scade nel periodo/ })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: /Pagato \/ incassato/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Da incassare \/ pagare/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Arretrato/ }));
-    expect(onScegli.mock.calls.map((c) => c[0])).toEqual(["pagato", "aperto", "arretrato"]);
+    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo="incassare" conArretrato onScegli={onScegli}
+      settimana={{ incassare: s(1, 250), pagare: s(2, 90), troncato: false }} />);
+    const incassare = screen.getByRole("button", { name: /^Da incassare/ });
+    expect(incassare).toHaveAttribute("aria-pressed", "true");
+    expect(incassare).toHaveTextContent(/800.*300.*scaduti.*Incassati 200.*su 1\.?000/);
+    expect(screen.getByRole("button", { name: /^Da pagare/ })).toHaveTextContent(/Pagati 500.*su 500/);
+    expect(screen.getByRole("button", { name: /^Arretrato/ })).toHaveTextContent(/700.*90/);
+    for (const nome of [/^Da incassare/, /^Da pagare/, /^Saldo netto atteso/, /^Arretrato/, /^Questa settimana/]) fireEvent.click(screen.getByRole("button", { name: nome }));
+    expect(onScegli.mock.calls.map((c) => c[0])).toEqual(["incassare", "pagare", "saldo", "arretrato", "settimana"]);
   });
-  it("mentre carica non scrive numeri e tiene i riquadri spenti", () => {
+  it("mentre carica non scrive numeri; saldo, arretrato e settimana restano spenti", () => {
     render(<RiepilogoPeriodo riepilogo={undefined} attivo={null} conArretrato onScegli={vi.fn()} />);
     expect(screen.queryByText(/€/)).toBeNull();
-    screen.getAllByRole("button").forEach((b) => expect(b).toBeDisabled());
+    for (const nome of [/^Saldo netto atteso/, /^Arretrato/, /^Questa settimana/]) expect(screen.getByRole("button", { name: nome })).toBeDisabled();
   });
   it("senza inizio periodo l'arretrato è spento; se i numeri sono parziali lo dice", () => {
     render(<RiepilogoPeriodo riepilogo={{ ...riepilogo, arretrato: null, troncato: true }} attivo={null} conArretrato={false} onScegli={vi.fn()} />);
     expect(screen.getByRole("button", { name: /Arretrato/ })).toBeDisabled();
     expect(screen.getAllByText("parziale").length).toBeGreaterThan(0);
   });
-  it("mentre arrivano i numeri nuovi quelli vecchi si attenuano e non si premono", () => {
-    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo={null} conArretrato inAggiornamento onScegli={vi.fn()} />);
-    screen.getAllByRole("button").forEach((b) => expect(b).toBeDisabled());
+  it("mentre arrivano i numeri nuovi quelli vecchi si attenuano, ma il filtro funziona", () => {
+    const onScegli = vi.fn();
+    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo={null} conArretrato inAggiornamento onScegli={onScegli} />);
+    screen.getAllByRole("button").forEach((b) => expect(b).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(screen.getByRole("button", { name: /^Da pagare/ }));
+    expect(onScegli).toHaveBeenCalledWith("pagare");
+  });
+  it("senza cifre, in attesa o in errore, incassi e pagamenti si filtrano lo stesso", () => {
+    const onScegli = vi.fn();
+    const { rerender } = render(<RiepilogoPeriodo riepilogo={undefined} attivo={null} conArretrato onScegli={onScegli} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Da incassare/ }));
+    rerender(<RiepilogoPeriodo riepilogo={undefined} inErrore attivo={null} conArretrato onScegli={onScegli} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Da pagare/ }));
+    expect(onScegli.mock.calls.map((c) => c[0])).toEqual(["incassare", "pagare"]);
   });
   it("«Personalizzato» senza date dice di scegliere le date", () => {
     render(<RiepilogoPeriodo riepilogo={undefined} attivo={null} conArretrato={false} inAttesaDate onScegli={vi.fn()} />);
-    expect(screen.getAllByText("Scegli le date").length).toBe(4);
+    expect(screen.getAllByText("Scegli le date").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/€/)).toBeNull();
   });
-  it("sotto i riquadri: saldo netto atteso e settimana, senza verde", () => {
-    const { container } = render(<RiepilogoPeriodo riepilogo={riepilogo} attivo="pagato" conArretrato onScegli={vi.fn()}
+  it("saldo netto atteso e settimana, senza verde", () => {
+    const { container } = render(<RiepilogoPeriodo riepilogo={riepilogo} attivo="saldo" conArretrato onScegli={vi.fn()}
       settimana={{ incassare: s(1, 250), pagare: s(2, 90), troncato: false }} />);
-    expect(screen.getByText("Saldo netto atteso").parentElement).toHaveTextContent("+800 €");
-    expect(screen.getByText("Questa settimana").parentElement).toHaveTextContent(/250.*da incassare.*90.*da pagare/);
+    expect(screen.getByRole("button", { name: /^Saldo netto atteso/ })).toHaveTextContent("+800 €");
+    expect(screen.getByRole("button", { name: /^Questa settimana/ })).toHaveTextContent(/Incassare250.*Pagare90/);
     expect(container.innerHTML).not.toMatch(/emerald|green/);
   });
-  it("senza dati i due numeri restano al loro posto con un trattino", () => {
-    render(<RiepilogoPeriodo riepilogo={undefined} attivo={null} conArretrato onScegli={vi.fn()} />);
-    expect(screen.getByText("Saldo netto atteso").parentElement).toHaveTextContent("—");
+  it("la settimana non letta lo dice e non si preme", () => {
+    render(<RiepilogoPeriodo riepilogo={riepilogo} attivo={null} conArretrato settimanaInErrore onScegli={vi.fn()} />);
+    const b = screen.getByRole("button", { name: /^Questa settimana/ });
+    expect(b).toBeDisabled();
+    expect(b).toHaveTextContent("Non disponibile");
+  });
+});
+
+describe("Striscia dei mesi", () => {
+  const mesi = Array.from({ length: 12 }, (_, i) => ({ entrate: i === 0 ? 1000 : 0, uscite: i === 11 ? 2500 : 0 }));
+  const base = { anno: 2026, mesi, meseScelto: 12, annoScelto: false, onMese: vi.fn(), onAnno: vi.fn(), onCambiaAnno: vi.fn() };
+  it("dodici mesi, il totale dell'anno e il cambio d'anno", () => {
+    const onMese = vi.fn(), onAnno = vi.fn(), onCambiaAnno = vi.fn();
+    render(<StrisciaMesi {...base} onMese={onMese} onAnno={onAnno} onCambiaAnno={onCambiaAnno} />);
+    expect(screen.getByRole("button", { name: /^Dicembre 2026: entrate 0,00.*uscite 2\.?500,00/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: /^Gennaio 2026/ }));
+    expect(onMese).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Tutto il 2026: entrate 1\.?000,00.*uscite 2\.?500,00/ }));
+    expect(onAnno).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Anno successivo" }));
+    expect(onCambiaAnno).toHaveBeenCalledWith(2027);
+  });
+  it("il totale dice che gli importi senza data non ci sono", () => {
+    render(<StrisciaMesi {...base} senzaData={27} />);
+    expect(screen.getByRole("button", { name: /^Tutto il 2026.*Non comprende 27 importi senza data/ })).toBeTruthy();
+  });
+  it("in attesa o in errore non scrive cifre, ma i mesi si scelgono lo stesso", () => {
+    const { rerender } = render(<StrisciaMesi {...base} mesi={undefined} />);
+    expect(screen.queryByText(/€/)).toBeNull();
+    expect(screen.getAllByText("…").length).toBeGreaterThan(0);
+    rerender(<StrisciaMesi {...base} mesi={undefined} inErrore />);
+    expect(screen.queryByText("…")).toBeNull();
+    screen.getAllByRole("button").forEach((b) => expect(b).toBeEnabled());
   });
 });
