@@ -30,6 +30,7 @@ import {
   renderFvPdfHtml,
   type FvPdfTemplateData,
 } from "../../../supabase/functions/_shared/fvHtmlTemplate";
+import { coloriFotovoltaico } from "../../../supabase/functions/_shared/temaColori";
 import { useFileRiservato, useImmaginiModelloFirmate } from "@/hooks/useFileRiservati";
 import { CAMPI_IMMAGINE_FOTOVOLTAICO } from "@/lib/storage/immaginiModelloPdf";
 import { buildFvPreviewBase } from "@/lib/moduli-vendita/fvPreviewData";
@@ -44,7 +45,7 @@ export default function FvTemplatePreviewDialog({
   open,
   onOpenChange,
   form: formSalvato,
-  companyId, phone, email, companyName,
+  companyId, phone, email, companyName, coloriAzienda,
   logoUrl: logoSalvato,
   renderCampione, affiancato,kitDemo,manuale,layoutTetto,
 }: {
@@ -57,6 +58,8 @@ export default function FvTemplatePreviewDialog({
   /** Lo stato corrente del template in editing (FvTemplate). */
   form: Record<string, unknown>;
   companyId?: string | null;
+  /** I due colori di «Personalizzazione»: valgono finché il modello non ne sceglie di suoi, come nel PDF. */
+  coloriAzienda?: { brand_primary_color?: string | null; brand_secondary_color?: string | null } | null;
   phone?: string | null;
   email?: string | null;
   companyName?: string | null;
@@ -69,6 +72,8 @@ export default function FvTemplatePreviewDialog({
   const form = useImmaginiModelloFirmate(open ? formSalvato : null, CAMPI_IMMAGINE_FOTOVOLTAICO);
   const logoUrl = useFileRiservato(open ? logoSalvato : null) || null;
   const {data:voci}=useKitQuery({queryKey:["fv-kit-prodotti",companyId,kitDemo?.id],enabled:!!(companyId&&kitDemo&&affiancato),queryFn:()=>leggiKitFv(catalogoKit,companyId!,kitDemo?.id)});
+  const marchio = coloriAzienda?.brand_primary_color ?? null;
+  const secondoColore = coloriAzienda?.brand_secondary_color ?? null;
   const html = useMemo(() => {
     if (!open) return "";
     if(renderCampione)return renderCampione(form??{}).html;
@@ -92,6 +97,7 @@ export default function FvTemplatePreviewDialog({
       // FAQ, condizioni, ordine pagine…) vivono nella form con gli stessi nomi.
       template: {
         ...(f as FvPdfTemplateData["template"]),
+        ...coloriFotovoltaico(f, { brand_primary_color: marchio, brand_secondary_color: secondoColore }),
         logo_url: (str("logo_url") ?? logoUrl ?? null) as string | null,
       },
       // Le foto dei blocchi accesi, dal sito o già firmate: come le vedrà il cliente.
@@ -128,7 +134,7 @@ export default function FvTemplatePreviewDialog({
         e,
       )}</div>`;
     }
-  }, [open, form, companyId, phone, email, companyName, logoUrl,renderCampione,affiancato,kitDemo,voci,manuale,layoutTetto]);
+  }, [open, form, companyId, phone, email, companyName, logoUrl,renderCampione,affiancato,kitDemo,voci,manuale,layoutTetto,marchio,secondoColore]);
   const mappe = useGoogleMapsDocumentoFv(html);
 
   const famiglie=manuale?.flatMap(r=>r.id&&r.quantita?[r.id]:[])??[];

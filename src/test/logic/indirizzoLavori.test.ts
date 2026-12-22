@@ -138,7 +138,9 @@ describe("anteprima a destra: la riga «Cantiere»", () => {
 describe("passo «Immobile»: l'indirizzo non conta più per dirlo completo", () => {
   it("restano il tipo di intervento e il piano", () => {
     expect(isWizardStepComplete("immobile", { cantiere_indirizzo: "Via Roma 4", cantiere_citta: "Vicenza" })).toBe(false);
-    expect(isWizardStepComplete("immobile", { tipo_intervento: "sostituzione" })).toBe(true);
+    // «Sostituzione» è il valore di partenza: da solo non dice che qualcuno ha compilato il passo.
+    expect(isWizardStepComplete("immobile", { tipo_intervento: "sostituzione" })).toBe(false);
+    expect(isWizardStepComplete("immobile", { tipo_intervento: "ristrutturazione" })).toBe(true);
     expect(isWizardStepComplete("immobile", { cantiere_piano: "2" })).toBe(true);
   });
 });

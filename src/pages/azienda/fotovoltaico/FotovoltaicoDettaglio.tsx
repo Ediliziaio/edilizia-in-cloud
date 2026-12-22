@@ -1,4 +1,5 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import {estrattoFotovoltaico,type FormatoFv} from "@/lib/preventivi/estrattiSettore";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
 import { useAuth } from "@/contexts/AuthContext";
@@ -71,7 +72,7 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 const STATI_LABEL = {
   bozza: { label: "Bozza", variant: "default" as const },
   configurato: { label: "Configurato", variant: "navy" as const },
-  emesso: { label: "Emesso", variant: "orange" as const },
+  emesso: { label: "PDF pronto", variant: "orange" as const },
   firmato: { label: "Firmato", variant: "green" as const },
   annullato: { label: "Annullato", variant: "red" as const },
 };
@@ -98,6 +99,7 @@ export default function FotovoltaicoDettaglio() {
   const [firmaRichiestaId, setFirmaRichiestaId] = useState<string | null>(null);
   const firmaInAttesa = firmaRichiestaId === id;
   const { data: progetto, isLoading } = useProgetto(id, firmaInAttesa);
+  const { richieste: firmeFv, ignota: firmaIgnota } = useFirmeFvRichieste(progetto?.company_id, id ?? null);
   const kitId=(progetto as {kit_bundle_id?:string|null}|undefined)?.kit_bundle_id;
   const queryClient = useQueryClient();
   const { data: componenti = [] } = useComponentiProgetto(id);
@@ -149,6 +151,7 @@ export default function FotovoltaicoDettaglio() {
       note: params.customMessage,
     });
     setFirmaRichiestaId(progetto.id);
+    void queryClient.invalidateQueries({ queryKey: ["fv-firme-richieste"] });
     return { signature_link: res.firma_link };
   };
 
@@ -430,7 +433,7 @@ export default function FotovoltaicoDettaglio() {
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-8 py-6 space-y-5 max-sm:space-y-3 max-sm:py-3">
         {progettoApribile && canManagePreventivo && !permissions.solaLettura &&
-          <FaseCommerciale companyId={progetto.company_id} id={progetto.id} modulo="fv" status={firmaInAttesa ? "inviata" : "bozza"} />}
+          <FaseCommerciale companyId={progetto.company_id} id={progetto.id} modulo="fv" status={firmaInAttesa ? "inviata" : statoDocumentoFv(progetto.stato, firmeFv?.get(progetto.id), firmaIgnota)} />}
         {/* KPI cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:gap-2">
           <FvKpi

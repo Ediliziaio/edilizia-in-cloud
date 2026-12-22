@@ -1,4 +1,7 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
+import { clientePrivatoFv } from "../../../../supabase/functions/_shared/fvDetrazione";
 import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
 import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
@@ -74,7 +77,7 @@ import {
   Building2,
   Plus,
   Wallet,
-  CheckCircle2, Eye,
+  CheckCircle2, ChevronDown, Eye,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SelezionaCliente } from "@/components/preventivatore/SelezionaCliente";
@@ -193,7 +196,7 @@ import {
 //   → ./FotovoltaicoWizard/helpers.ts
 import type { WizardData } from "./FotovoltaicoWizard/types";
 import {
-  isCoordinataItalia,
+  isCoordinataItalia, profiloPrivato,
   loadPersistedDraft, savePersistedDraft, clearPersistedDraft,
 } from "./FotovoltaicoWizard/helpers";
 
@@ -481,6 +484,7 @@ function FotovoltaicoWizard() {
   const { data: fvTemplate } = useTemplatePdf();
   const { data: serviziCatalogo = [] } = useServiziCatalogo();
   const { data: progettoEsistente, refetch: rileggiProgetto } = useProgetto(progettoId ?? undefined);
+  const { richieste: firmeFv, ignota: firmaIgnota } = useFirmeFvRichieste(progettoEsistente?.company_id, progettoId ?? null);
   const modelloSalvato = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: progettoEsistente ? leggiModelloPreventivo("fotovoltaico", progettoEsistente.modello_snapshot, progettoEsistente.company_id) : null, error: null }; }
     catch (error) { return { snapshot: null, error: error instanceof Error ? error.message : "Modello non valido" }; }
@@ -893,7 +897,7 @@ function FotovoltaicoWizard() {
         return { valido: true };
       }
       case 2: {
-        if (!data.indirizzo.trim()) return { valido: false, motivo: "Indirizzo obbligatorio" };
+        // Niente è obbligatorio, nemmeno l'indirizzo (Florin, 22/12/2026): si chiede solo quando si calcola la resa.
         // Coordinate: consigliate per la stima solare (Solar API/PVGIS) ma NON bloccano
         // l'avanzamento — con l'autocomplete si compilano da sole; se il geocoding non le
         // trova l'utente può proseguire e rifinirle dopo. Se PRESENTI, devono essere in Italia.
@@ -913,6 +917,8 @@ function FotovoltaicoWizard() {
       }
       case 5: {
         const sito = validaDatiTettoFv(data);
+        if (!(Number(data.ore_sole_annue) > 0) && (data.latitudine == null || data.longitudine == null))
+          return { valido: false, motivo: t("Per la resa serve l'indirizzo (fase Immobile) oppure le ore di sole scritte a mano in Impianto · Posa sul tetto") };
         if (!sito.valido) return sito;
         const issues = problemiConfigurazioneFv(data);
         return issues.length ? { valido: false, motivo: issues[0] } : { valido: true };
@@ -932,7 +938,7 @@ function FotovoltaicoWizard() {
       default:
         return { valido: false, motivo: "Step sconosciuto" };
     }
-  }, [step, data, scenarioFin, progettoId]);
+  }, [step, data, scenarioFin, progettoId, t]);
 
   const stepValido = stepValidation.valido;
 
@@ -969,8 +975,12 @@ function FotovoltaicoWizard() {
   };
 
   // ─── Step 2 → onboarding cliente (crea progetto in DB) ────────────────────
+  // Il server chiede un titolo di almeno tre lettere: è il nome del cliente.
+  const puoCreareBozza = `${data.cliente_nome} ${data.cliente_cognome}`.trim().length >= 3;
   const handleSalvaStep2 = async (): Promise<boolean> => {
-    if (!data.indirizzo || data.latitudine == null || data.longitudine == null) return false;
+    if (!puoCreareBozza) return false;
+    // La posizione vale solo intera: una coordinata sola non dice dov'è l'impianto.
+    const conPosizione = data.latitudine != null && data.longitudine != null;
     setSalvando(true);
     setAutoSaveState("saving");
     try {
@@ -1019,8 +1029,8 @@ function FotovoltaicoWizard() {
               cap: data.cap || undefined,
               regione: data.regione || undefined,
               popolazione_comune: data.popolazione_comune ?? undefined,
-              latitudine: data.latitudine,
-              longitudine: data.longitudine,
+              latitudine: conPosizione ? data.latitudine : null,
+              longitudine: conPosizione ? data.longitudine : null,
               tipologia_immobile: data.tipologia_immobile,
               superficie_immobile_mq: data.superficie_immobile_mq ?? undefined,
               prima_casa: data.prima_casa,
@@ -2000,7 +2010,7 @@ function FotovoltaicoWizard() {
       ? t("Firmato")
       : (progettoEsistente as { stato?: string } | undefined)?.stato === "annullato"
         ? t("Annullato")
-        : t("Emesso")
+        : t("PDF pronto")
     : progettoId
       ? t("In compilazione")
       : t("Bozza");
@@ -2020,6 +2030,11 @@ function FotovoltaicoWizard() {
         lastModified={lastSaveText}
         actions={
           <>
+            {/* Lo stesso menu di stato degli altri preventivatori, da ogni passo. Nell'ultimo c'è già il riquadro completo.
+                Anche a documento emesso: la fase della trattativa non tocca il preventivo. */}
+            {(step !== 8 || readOnlyMode) && effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && progettoEsistente &&
+              !["firmato", "annullato"].includes(progettoEsistente.stato ?? "") &&
+              <FaseCommerciale compatto companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
             {!readOnlyMode && progettoEsistente && (
               <ModelloDelPreventivo
                 tabella="fv_progetti"
@@ -2152,9 +2167,9 @@ function FotovoltaicoWizard() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Salvare come bozza?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {data.indirizzo && data.latitudine != null && data.longitudine != null
+              {puoCreareBozza
                 ? t("I dati inseriti verranno salvati come bozza: la ritroverai nella lista preventivi e al prossimo \"Nuovo preventivo\".")
-                : t("Per salvare la bozza sul server serve almeno l'indirizzo dell'impianto. I dati inseriti restano comunque memorizzati su questo dispositivo e verranno ripresi al prossimo accesso.")}
+                : t("Per salvare la bozza sul server serve almeno il nome del cliente. I dati inseriti restano comunque memorizzati su questo dispositivo e verranno ripresi al prossimo accesso.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2168,7 +2183,7 @@ function FotovoltaicoWizard() {
             >
               {t("Esci senza salvare")}
             </AlertDialogAction>
-            {data.indirizzo && data.latitudine != null && data.longitudine != null && (
+            {puoCreareBozza && (
               <AlertDialogAction
                 onClick={async () => {
                   // Prima usciva con «Bozza salvata» anche quando il salvataggio falliva.
@@ -2285,7 +2300,7 @@ function FotovoltaicoWizard() {
                 ? t("Bozza visiva: cliente, impianto, righe e prezzo sono quelli del preventivo. Il documento vero è in «PDF vero».")
                 : t("Bozza visiva: il documento vero compare qui appena il progetto è salvato.")}
           >
-            {provaLocale?<Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url}/></Suspense>:conDocumentoVero ? (
+            {provaLocale?<Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url} coloriAzienda={effectiveCompany}/></Suspense>:conDocumentoVero ? (
               <PdfVeroFotovoltaico
                 progettoId={progettoId!}
                 versione={String(lastSaveAt?.getTime() ?? 0)}
@@ -2370,7 +2385,7 @@ function FotovoltaicoWizard() {
             <>
             {effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && !readOnlyMode &&
               !["firmato", "annullato"].includes(progettoEsistente?.stato ?? "") &&
-              <FaseCommerciale companyId={effectiveCompanyId} id={progettoId} modulo="fv" status="bozza" disabilitato={salvando} />}
+              <FaseCommerciale companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente?.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
             {effectiveCompanyId && progettoId && user && <ControlloFotovoltaico
               companyId={effectiveCompanyId} progettoId={progettoId} utente={user.id}
               abilitato={permessi.canEditPreventivi && !readOnlyMode && !salvando}
@@ -2494,7 +2509,7 @@ export function Step1Cliente({
         // La tipologia segue il tipo di cliente (07/11/2026): un'azienda o un ente non è «Privato — prima casa».
         if (t !== "privato" && data.archetipo !== "pmi") update("archetipo", "pmi");
         if(t!=="azienda"&&data.finanziamento_modalita==="leasing")update("finanziamento_modalita","cash");
-        if (t === "privato" && data.archetipo === "pmi") update("archetipo", "privato_prima");
+        if (t === "privato" && data.archetipo === "pmi") update("archetipo", profiloPrivato(data.prima_casa));
       }} />
       {/* Anagrafica e contatti affiancati, il cointestato sotto su tutta la riga (07/11/2026). */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -2522,11 +2537,12 @@ export function Step1Cliente({
           </div>
           <div>
             <Label>{tr("Tipologia / Archetipo *")}</Label>
-            <Select value={data.archetipo} onValueChange={(v) => update("archetipo", v as FvArchetipo)}>
+            {/* Prima o seconda casa si chiede una volta sola, nel passo Immobile: è quella risposta a decidere la detrazione. */}
+            <Select value={data.archetipo === "privato_seconda" ? "privato_prima" : data.archetipo}
+              onValueChange={(v) => update("archetipo", v === "privato_prima" ? profiloPrivato(data.prima_casa) : v as FvArchetipo)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="privato_prima">{tr("Privato — prima casa")}</SelectItem>
-                <SelectItem value="privato_seconda">{tr("Privato — seconda casa")}</SelectItem>
+                <SelectItem value="privato_prima">{tr("Privato")}</SelectItem>
                 <SelectItem value="privato_isee">{tr("Privato — ISEE basso (Reddito Energetico)")}</SelectItem>
                 <SelectItem value="pmi">{tr("PMI / Partita IVA")}</SelectItem>
               </SelectContent>
@@ -2600,6 +2616,22 @@ export function Step2Immobile({
   // Ultimo indirizzo geocodificato con successo — evita richieste duplicate
   // quando il blur scatta senza che l'utente abbia cambiato il testo.
   const lastGeocodedRef = useRef<string>("");
+  // Le coordinate trovate da sole restano chiuse; mancanti o fuori Italia si vedono sempre. Chi le scrive a mano
+  // le tiene aperte, altrimenti il campo sparirebbe mentre digita.
+  const [coordinateAperte, setCoordinateAperte] = useState(false);
+  const [coordinateDaControllare, setCoordinateDaControllare] = useState(false);
+  const coordinateValide = isCoordinataItalia(data.latitudine, data.longitudine);
+  const mostraCoordinate = !coordinateValide || coordinateAperte || coordinateDaControllare;
+  const coordinateTrovate = () => { setCoordinateAperte(false); setCoordinateDaControllare(false); };
+  const scriviCoordinata = (campo: "latitudine" | "longitudine", testo: string) => {
+    setCoordinateAperte(true);
+    setCoordinateDaControllare(false);
+    update(campo, testo ? Number(testo) : null);
+  };
+  const scegliAbitazione = (primaCasa: boolean) => {
+    update("prima_casa", primaCasa);
+    if (data.archetipo === "privato_prima" || data.archetipo === "privato_seconda") update("archetipo", profiloPrivato(primaCasa));
+  };
 
   // ── Indirizzo con la ricerca di tutta l'app (CampoIndirizzo): suggerimenti mentre
   //    digiti; alla scelta comune/prov/CAP/coordinate si compilano da soli (niente
@@ -2612,6 +2644,7 @@ export function Step2Immobile({
     if (a.lat != null) update("latitudine", Math.round(a.lat * 1e6) / 1e6);
     if (a.lng != null) update("longitudine", Math.round(a.lng * 1e6) / 1e6);
     lastGeocodedRef.current = a.etichetta;
+    if (a.lat != null && a.lng != null) coordinateTrovate(); else setCoordinateDaControllare(true);
   };
 
   // Geocoding indirizzo→coordinate (edge fv-geocode). Se non configurato,
@@ -2640,10 +2673,12 @@ export function Step2Immobile({
         regione?: string | null; in_italia?: boolean;
       };
       if (res?.lat == null || res?.lng == null) {
+        setCoordinateDaControllare(true);
         if (!silent) toast.error(t("Indirizzo non trovato. Inserisci lat/lng manualmente."));
         return;
       }
       lastGeocodedRef.current = indirizzo;
+      coordinateTrovate();
       update("latitudine", Math.round(res.lat * 1e6) / 1e6);
       update("longitudine", Math.round(res.lng * 1e6) / 1e6);
       // La risposta del geocoder è autorevole: compila sempre i campi che
@@ -2658,6 +2693,8 @@ export function Step2Immobile({
           : t("Coordinate trovate: {lat}, {lng}", { lat: res.lat.toFixed(5), lng: res.lng.toFixed(5) }),
       );
     } catch (e) {
+      // Le coordinate rimaste potrebbero essere dell'indirizzo di prima: si fanno vedere.
+      setCoordinateDaControllare(true);
       if (!silent) {
         toast.error(t("Geocoding non disponibile ({e}). Inserisci lat/lng a mano.", { e: String(describeError(e) ?? "") }));
       }
@@ -2690,8 +2727,9 @@ export function Step2Immobile({
 
       <div className="grid lg:grid-cols-2 gap-4">
         <FvCard title={t("Indirizzo impianto")}>
+          <div className="mb-3"><PassoFacoltativo /></div>
           <div className="mb-3">
-            <Label htmlFor="fv-indirizzo">{t("Indirizzo completo *")}</Label>
+            <Label htmlFor="fv-indirizzo">{t("Indirizzo completo")}</Label>
             <CampoIndirizzo
               id="fv-indirizzo"
               placeholder={t("Inizia a digitare: Via Roma 12, Milano…")}
@@ -2732,16 +2770,34 @@ export function Step2Immobile({
               />
             </div>
           </div>
+          {coordinateValide && !coordinateDaControllare && (
+            <button
+              type="button"
+              aria-expanded={mostraCoordinate}
+              aria-controls="fv-coordinate"
+              onClick={() => setCoordinateAperte((aperte) => !aperte)}
+              className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-slate-600 md:min-h-9"
+            >
+              <span className="font-medium">{t("Coordinate")}</span>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">{data.latitudine}, {data.longitudine}</span>
+              <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 shrink-0 transition-transform ${mostraCoordinate ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {coordinateDaControllare && coordinateValide && (
+            <p role="status" className="mb-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+              {t("Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.")}
+            </p>
+          )}
+          <div id="fv-coordinate" hidden={!mostraCoordinate}>
           <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
             <div>
-              <Label>{t("Latitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
+              <Label htmlFor="fv-latitudine">{t("Latitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
               <Input
                 type="number"
                 step="0.000001"
+                id="fv-latitudine"
                 value={data.latitudine ?? ""}
-                onChange={(e) =>
-                  update("latitudine", e.target.value ? Number(e.target.value) : null)
-                }
+                onChange={(e) => scriviCoordinata("latitudine", e.target.value)}
                 placeholder="45.4642"
                 aria-invalid={
                   data.latitudine != null &&
@@ -2750,14 +2806,13 @@ export function Step2Immobile({
               />
             </div>
             <div>
-              <Label>{t("Longitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
+              <Label htmlFor="fv-longitudine">{t("Longitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
               <Input
                 type="number"
                 step="0.000001"
+                id="fv-longitudine"
                 value={data.longitudine ?? ""}
-                onChange={(e) =>
-                  update("longitudine", e.target.value ? Number(e.target.value) : null)
-                }
+                onChange={(e) => scriviCoordinata("longitudine", e.target.value)}
                 placeholder="9.1900"
                 aria-invalid={
                   data.longitudine != null &&
@@ -2766,69 +2821,52 @@ export function Step2Immobile({
               />
             </div>
           </div>
+          </div>
           {data.latitudine != null &&
             data.longitudine != null &&
             !isCoordinataItalia(data.latitudine, data.longitudine) && (
-              <FvCallout variant="error" title={t("Coordinate fuori Italia")}>
-                {t("Range valido: lat")} <strong>{ITALIA_LAT_MIN}–{ITALIA_LAT_MAX}</strong>{t(", lng")}{" "}
-                <strong>{ITALIA_LNG_MIN}–{ITALIA_LNG_MAX}</strong>{t(". Solar API e PVGIS sono ottimizzati per il territorio italiano.")}
-              </FvCallout>
+              <div className="mt-3">
+                <FvCallout variant="error" title={t("Coordinate fuori Italia")}>
+                  {t("Range valido: lat")} <strong>{ITALIA_LAT_MIN}–{ITALIA_LAT_MAX}</strong>{t(", lng")}{" "}
+                  <strong>{ITALIA_LNG_MIN}–{ITALIA_LNG_MAX}</strong>{t(". Solar API e PVGIS sono ottimizzati per il territorio italiano.")}
+                </FvCallout>
+              </div>
             )}
         </FvCard>
 
         <FvCard title={t("Caratteristiche edificio")}>
-          <div className="grid grid-cols-2 gap-3 mb-3 max-sm:gap-2">
-            <div>
-              <Label>{t("Tipologia")}</Label>
-              <Select
-                value={data.tipologia_immobile}
-                onValueChange={(v) => {
-                  update("tipologia_immobile", v);
-                  // IVA di partenza dal tipo di immobile: si cambia in Fase 5.
-                  update("iva_aliquota", ivaSuggeritaPerTipologia(v));
-                }}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="residenziale">{t("Residenziale")}</SelectItem>
-                  <SelectItem value="capannone">{t("Capannone")}</SelectItem>
-                  <SelectItem value="ufficio">{t("Ufficio")}</SelectItem>
-                  <SelectItem value="agricolo">{t("Agricolo")}</SelectItem>
-                  <SelectItem value="altro">{t("Altro")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>{t("Superficie (m²)")}</Label>
-              <Input
-                type="number"
-                value={data.superficie_immobile_mq ?? ""}
-                onChange={(e) =>
-                  update("superficie_immobile_mq", e.target.value ? Number(e.target.value) : null)
-                }
-                placeholder="120"
-              />
-            </div>
-          </div>
           <div className="mb-3">
-            <Label>{t("Popolazione comune (per stima CER)")}</Label>
-            <Input
-              type="number"
-              value={data.popolazione_comune ?? ""}
-              onChange={(e) =>
-                update("popolazione_comune", e.target.value ? Number(e.target.value) : null)
-              }
-              placeholder={t("es. 1.350.000 per Milano")}
-            />
+            <Label>{t("Tipologia")}</Label>
+            <Select
+              value={data.tipologia_immobile}
+              onValueChange={(v) => {
+                update("tipologia_immobile", v);
+                // IVA di partenza dal tipo di immobile: si cambia in Fase 5.
+                update("iva_aliquota", ivaSuggeritaPerTipologia(v));
+              }}
+            >
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="residenziale">{t("Residenziale")}</SelectItem>
+                <SelectItem value="capannone">{t("Capannone")}</SelectItem>
+                <SelectItem value="ufficio">{t("Ufficio")}</SelectItem>
+                <SelectItem value="agricolo">{t("Agricolo")}</SelectItem>
+                <SelectItem value="altro">{t("Altro")}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          {data.tipologia_immobile === "residenziale" ? (
+          {data.tipologia_immobile === "residenziale" && !clientePrivatoFv(data) ? (
+            <FvCallout variant="tip" title={t("Detrazione casa solo per i privati · IVA {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
+              <span className="max-md:hidden">{t("Il cliente è un'azienda, un ente o una partita IVA: nel calcolo la detrazione IRPEF 50%/36% non c'è. L'aliquota IVA si cambia nella Fase 5.")}</span>
+            </FvCallout>
+          ) : data.tipologia_immobile === "residenziale" ? (
             <>
               <div className="mt-3">
                 <Label className="mb-2 block font-medium">{t("Tipo di abitazione")}</Label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => update("prima_casa", true)}
+                    onClick={() => scegliAbitazione(true)}
                     className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 text-sm transition-colors ${
                       data.prima_casa
                         ? "border-orange-500 bg-orange-50"
@@ -2843,7 +2881,7 @@ export function Step2Immobile({
                   </button>
                   <button
                     type="button"
-                    onClick={() => update("prima_casa", false)}
+                    onClick={() => scegliAbitazione(false)}
                     className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 text-sm transition-colors ${
                       !data.prima_casa
                         ? "border-orange-500 bg-orange-50"
@@ -2858,18 +2896,62 @@ export function Step2Immobile({
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground max-md:hidden">
-                  {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}
+                  {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}{" "}
+                  {t("Il 50% spetta a chi è proprietario, o usufruttuario, della casa dove abita.")}
                 </p>
               </div>
-              <FvCallout variant="tip" title={t("IVA del preventivo: {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
-                <span className="max-md:hidden">{t("Per le abitazioni si applica di norma il 10%. L'aliquota si cambia nella Fase 5, accanto al prezzo di vendita.")}</span>
-              </FvCallout>
+              <div className="mt-3">
+                <FvCallout variant="tip" title={t("IVA del preventivo: {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
+                  <span className="max-md:hidden">{t("Per le abitazioni si applica di norma il 10%. L'aliquota si cambia nella Fase 5, accanto al prezzo di vendita.")}</span>
+                </FvCallout>
+              </div>
             </>
           ) : (
             <FvCallout variant="tip" title={t("Detrazione abitativa non applicabile · IVA {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
               <span className="max-md:hidden">{t("Per capannoni, uffici e immobili non residenziali l'IVA è di norma al 22%: l'aliquota si cambia nella Fase 5. La detrazione IRPEF 50%/36% è riservata agli immobili residenziali.")}</span>
             </FvCallout>
           )}
+          {/* Non entrano nei conti: chiusi, ma quello che c'è già scritto si legge dalla riga. */}
+          <details className="group mt-3 border-t border-slate-200 pt-1">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-600 md:min-h-9">
+              <span className="shrink-0 font-medium">{t("Altri dati facoltativi")}</span>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                {[
+                  data.superficie_immobile_mq != null && `${data.superficie_immobile_mq.toLocaleString(intlCampo())} m²`,
+                  data.popolazione_comune != null && t("{n} abitanti", { n: data.popolazione_comune.toLocaleString(intlCampo()) }),
+                ].filter(Boolean).join(" · ") || t("superficie e abitanti del comune")}
+              </span>
+              <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="grid gap-3 pt-2 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="fv-superficie">{t("Superficie (m²)")}</Label>
+                <Input
+                  id="fv-superficie"
+                  type="number"
+                  value={data.superficie_immobile_mq ?? ""}
+                  onChange={(e) =>
+                    update("superficie_immobile_mq", e.target.value ? Number(e.target.value) : null)
+                  }
+                  placeholder="120"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">{t("Resta nella scheda del preventivo: non cambia i conti.")}</p>
+              </div>
+              <div>
+                <Label htmlFor="fv-abitanti">{t("Abitanti del comune")}</Label>
+                <Input
+                  id="fv-abitanti"
+                  type="number"
+                  value={data.popolazione_comune ?? ""}
+                  onChange={(e) =>
+                    update("popolazione_comune", e.target.value ? Number(e.target.value) : null)
+                  }
+                  placeholder={t("es. 1.350.000 per Milano")}
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">{t("Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.")}</p>
+              </div>
+            </div>
+          </details>
         </FvCard>
       </div>
     </>
@@ -3050,9 +3132,9 @@ export function Step4Tetto({
               {analizzando ? t("Calcolo in corso…") : t("Ricalcola dalla località")}
             </Button>
           </div>
-          {(data.latitudine == null || data.longitudine == null) && <p className="mt-3 text-xs text-slate-500">{t("Seleziona l’indirizzo completo nella fase Immobile: la località serve per ricavare la stima solare.")}</p>}
+          {(data.latitudine == null || data.longitudine == null) && <p className="mt-3 text-xs text-slate-500">{t("Senza indirizzo la stima solare non si calcola da sola: aggiungilo nella fase Immobile oppure scrivi qui sotto le ore a mano.")}</p>}
           <p className="mt-3 text-xs text-slate-500">{t("La stima automatica assume orientamento sud e inclinazione di 30°. Nessuna vista satellitare o disposizione dei pannelli viene inserita nel documento.")}</p>
-          <details className="mt-4 border-t border-slate-200 pt-3">
+          <details className="mt-4 border-t border-slate-200 pt-3" open={data.latitudine == null || data.longitudine == null || undefined}>
             <summary className="cursor-pointer text-sm font-medium text-slate-600">{t("Impostazioni avanzate · dato solare manuale")}</summary>
             <div className="mt-3 max-w-sm">
               <Label htmlFor="fv-ore-senza-mappa">{t("Ore equivalenti annue")}</Label>
@@ -5875,17 +5957,19 @@ function Step6FinanziarioPrivato({
                 {tr("Investimento:")}{" "}
                 <strong className="text-orange-200">{formatEur(investimento)}</strong>
               </div>
-              <div>
-                {tr("Detrazione IRPEF:")}{" "}
-                <strong className="text-orange-200">
-                  {formatEur(detrazione10anni)}
-                </strong>{" "}
-                {tr("in 10 anni")}
-              </div>
-              <div>
-                {tr("Costo netto effettivo:")}{" "}
-                <strong className="text-orange-200">{formatEur(costoNettoReale)}</strong>
-              </div>
+              {detrazione10anni > 0 && <>
+                <div>
+                  {tr("Detrazione IRPEF:")}{" "}
+                  <strong className="text-orange-200">
+                    {formatEur(detrazione10anni)}
+                  </strong>{" "}
+                  {tr("in 10 anni")}
+                </div>
+                <div>
+                  {tr("Costo netto effettivo:")}{" "}
+                  <strong className="text-orange-200">{formatEur(costoNettoReale)}</strong>
+                </div>
+              </>}
             </div>
           </div>
         </div>

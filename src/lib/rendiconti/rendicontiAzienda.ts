@@ -3,6 +3,7 @@
  * Rendiconti. Due letture: la vista `v_rendiconti_giornalieri` (per azienda e intervallo di date) e
  * `orders_visibili` per il nome del cantiere e del committente. Le commesse cancellate non si mostrano.
  */
+import { codiceAccanto, nomeCommessa } from "@/lib/orders/rapportiniMese";
 import { supabase } from "@/integrations/supabase/client";
 import { rispettaFatturazione, type FiltroFatturazione } from "./riepilogoCommittenti";
 import { COLONNE_TESTATA, leggiTestata, type RendicontoGiornaliero, type StatoRendiconto } from "./rendicontiGiornalieri";
@@ -36,13 +37,12 @@ const pulito = (x: string | null | undefined) => (x ?? "").trim();
  */
 export function arricchisciRendiconto(r: RendicontoGiornaliero, commessa: CommessaMinima | undefined, profilo?: ProfiloCommittente): RendicontoAzienda | null {
   if (!commessa || commessa.deleted_at) return null;
-  const codice = pulito(commessa.order_code) || null;
   const persona = [pulito(profilo?.first_name), pulito(profilo?.last_name)].filter(Boolean).join(" ");
   const committente = pulito(profilo?.business_name) || pulito(commessa.client_company) || persona || pulito(commessa.client_name);
   return {
     ...r,
-    commessa_nome: pulito(commessa.client_name) || pulito(commessa.description) || codice || "Commessa",
-    commessa_codice: codice,
+    commessa_nome: nomeCommessa(commessa) || "Commessa",
+    commessa_codice: codiceAccanto(commessa) || null,
     committente_id: commessa.customer_id ?? null,
     committente_nome: committente || SENZA_COMMITTENTE,
   };

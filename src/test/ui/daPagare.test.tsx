@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { DaPagare } from "@/components/scadenzario/DaPagare";
 import type { Scadenza, ScadenzarioFilters } from "@/hooks/useScadenzario";
 
@@ -11,17 +12,30 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const h = vi.hoisted(() => ({ paga: vi.fn(async (_: Record<string, unknown>) => ({})), rpc: vi.fn(async (_n: string, _a: unknown) => ({ data: null as unknown, error: null as unknown })) }));
 vi.mock("@/lib/orders/expensePayments", () => ({ registerExpensePayment: h.paga }));
 vi.mock("@/hooks/useContiPrimaNota", () => ({ useContiPrimaNota: () => ({ data: [{ valore: "b", etichetta: "Conto", bank_account_id: "b", conto_liquidita_id: null as string | null, account_label: "Conto" }] }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc } }));
-afterEach(() => { cleanup(); xlsx.mockClear(); h.paga.mockReset().mockResolvedValue({}); h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); });
+// Fatture e rate del dettaglio, e le scritture: ogni catena ricorda tabella, filtri e valori.
+const db = vi.hoisted(() => ({ righe: {} as Record<string, unknown[]>, scritte: [] as Array<{ tabella: string; valori: unknown; filtri: unknown[] }>, toccate: [{ id: "x" }] as unknown[] }));
+const catena = vi.hoisted(() => (tabella: string) => {
+  let scrittura: { tabella: string; valori: unknown; filtri: unknown[] } | null = null;
+  const c: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: scrittura ? db.toccate : db.righe[tabella] ?? [], error: null }).then(ok) };
+  for (const m of ["select", "order", "limit"]) c[m] = () => c;
+  for (const m of ["eq", "is", "in"]) c[m] = (k: string, v: unknown) => { scrittura?.filtri.push([k, v]); return c; };
+  c.update = (valori: unknown) => { scrittura = { tabella, valori, filtri: [] }; db.scritte.push(scrittura); return c; };
+  return c;
+});
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc, from: catena } }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, effectiveCompany: { id: "c" } }) }));
+// jsdom non lo ha e la tendina di Radix lo chiama aprendosi.
+Element.prototype.scrollIntoView = vi.fn();
+afterEach(() => { cleanup(); localStorage.clear(); db.righe = {}; db.scritte = []; db.toccate = [{ id: "x" }]; xlsx.mockClear(); h.paga.mockReset().mockResolvedValue({}); h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); });
 
 const riga = (id: string, due_date: string, x: Record<string, unknown> = {}) => ({
   id, direction: "uscita", status: "da_pagare", amount: 100, paid_amount: 0, due_date, payment_method: "riba",
   suppliers: { name: `Fornitore ${id}` }, auto_source: "fonte_costo", cost_id: id, ...x,
 }) as unknown as Scadenza;
 
-async function apri(carica: (f: ScadenzarioFilters) => Promise<Scadenza[]>, onApri = vi.fn(), altro: { puoPagare?: boolean; vedeBanca?: boolean } = {}) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <DaPagare companyId="c" carica={carica} onApri={onApri} {...altro} /></QueryClientProvider>);
+async function apri(carica: (f: ScadenzarioFilters) => Promise<Scadenza[]>, onApri = vi.fn(), altro: { puoPagare?: boolean; vedeBanca?: boolean; onModifica?: (s: Scadenza) => void } = {}) {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <DaPagare companyId="c" carica={carica} onApri={onApri} {...altro} /></QueryClientProvider></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: "Da pagare" }));
   return within(await screen.findByRole("dialog"));
 }
@@ -30,11 +44,12 @@ const dati = async (f: ScadenzarioFilters) => f.dateFrom
   : [riga("vecchia", "2026-10-31"), riga("nel-giro", "2026-12-15")];
 
 describe("Da pagare", () => {
-  it("si apre già sul giro giusto, chiedendo solo Ri.Ba. in uscita ancora aperte", async () => {
+  it("si apre già sul giro giusto, solo sulle Ri.Ba. in uscita ancora aperte", async () => {
     const carica = vi.fn(dati);
     const d = await apri(carica);
     await d.findByText("Fornitore uno");
-    expect(carica).toHaveBeenCalledWith({ direction: "uscita", soloAperte: true, metodo: "riba", dateFrom: "2026-12-11", dateTo: "2027-01-10" });
+    expect(carica).toHaveBeenCalledWith({ direction: "uscita", soloAperte: true, dateFrom: "2026-12-11", dateTo: "2027-01-10" });
+    expect(carica).toHaveBeenCalledWith({ direction: "uscita", soloAperte: true, metodo: "riba", dateFrom: null, dateTo: "2026-12-10" });
     expect(d.getByText("Da registrare")).toBeTruthy();
     expect(d.getByText("200,00 €", { selector: "strong" })).toBeTruthy();
   });
@@ -49,10 +64,14 @@ describe("Da pagare", () => {
     expect((xlsx.mock.calls[0] as unknown as [{ id: string }[]])[0].map(r => r.id).sort()).toEqual(["due", "uno", "vecchia"]);
   });
 
-  it("cambia mese, e la riga apre la fattura", async () => {
+  it("cambia mese, e la riga si apre sul dettaglio, da cui si va alla fattura", async () => {
+    db.righe = { fatture_ricevute: [{ id: "f1", numero_fattura: "77", data_fattura: "2026-11-30", totale_documento: 100, note_interne: "in attesa", piano_pagamento: [] }] };
     const carica = vi.fn(dati), onApri = vi.fn();
     const d = await apri(carica, onApri);
     fireEvent.click(await d.findByText("Fornitore uno"));
+    expect(await d.findByText("77 del 30/11/2026")).toBeTruthy();
+    expect(onApri).not.toHaveBeenCalled();
+    fireEvent.click(d.getByRole("button", { name: "Apri la fattura" }));
     expect(onApri).toHaveBeenCalledWith(expect.objectContaining({ id: "uno" }));
     fireEvent.click(d.getByRole("button", { name: "Mese dopo" }));
     await waitFor(() => expect(carica).toHaveBeenCalledWith(expect.objectContaining({ dateFrom: "2027-01-11", dateTo: "2027-02-10" })));
@@ -64,13 +83,107 @@ describe("Da pagare", () => {
     expect(d.queryByRole("button", { name: "Scarica Excel" })).toBeNull();
   });
 
-  it("cambia modalità: bonifici, SDD o tutto, con la stessa finestra", async () => {
-    const carica = vi.fn(dati);
+  it("cambia modalità senza rileggere il periodo, e non nasconde le scadenze di altre modalità", async () => {
+    const carica = vi.fn(async (f: ScadenzarioFilters) => f.dateFrom ? [riga("bon", "2026-12-31", { payment_method: "MP05" }), riga("senza", "2026-12-31", { payment_method: null })] : []);
     const d = await apri(carica);
+    expect(await d.findByText(/Niente con questa modalità in queste date.*ce ne sono 2/)).toBeTruthy();
     fireEvent.click(d.getByRole("button", { name: "Bonifici" }));
-    await waitFor(() => expect(carica).toHaveBeenCalledWith(expect.objectContaining({ metodo: "bonifico", dateFrom: "2026-12-11" })));
+    expect(await d.findByText("Fornitore bon")).toBeTruthy();
+    expect(d.queryByText("Fornitore senza")).toBeNull();
     fireEvent.click(d.getByRole("button", { name: "Tutto" }));
-    await waitFor(() => expect(carica).toHaveBeenCalledWith({ direction: "uscita", soloAperte: true, dateFrom: "2026-12-11", dateTo: "2027-01-10" }));
+    expect(await d.findByText("Fornitore senza")).toBeTruthy();
+    expect(carica.mock.calls.filter(([f]) => f.dateFrom)).toHaveLength(1);
+  });
+
+  it("la ricerca vale per totale e file: mai una riga nascosta", async () => {
+    const d = await apri(vi.fn(dati));
+    await d.findByText("Fornitore uno");
+    fireEvent.change(d.getByRole("searchbox", { name: "Cerca tra le scadenze" }), { target: { value: "UNO" } });
+    expect(d.queryByText("Fornitore due")).toBeNull();
+    expect(d.getByText("100,00 €", { selector: "strong" })).toBeTruthy();
+    fireEvent.click(d.getByRole("button", { name: "Scarica Excel" }));
+    await waitFor(() => expect(xlsx).toHaveBeenCalledOnce());
+    const [righe, meta] = xlsx.mock.calls[0] as unknown as [{ id: string }[], { filtri: string[] }];
+    expect(righe.map(r => r.id)).toEqual(["uno"]);
+    expect(meta.filtri).toContain("ricerca «UNO»");
+  });
+
+  it("le colonne scelte si vedono nell'elenco e finiscono nel file", async () => {
+    localStorage.setItem("colonne-da_pagare-v1:u:c", JSON.stringify({ ordine: ["scadenza", "fornitore", "fattura", "residuo", "note"], nascoste: ["cantiere", "lavorazione", "modalita", "importo", "stato"] }));
+    const d = await apri(vi.fn(dati));
+    await d.findByText("Fornitore uno");
+    expect(d.queryByRole("columnheader", { name: "Cantiere" })).toBeNull();
+    expect(d.getByRole("columnheader", { name: "Note" })).toBeTruthy();
+    fireEvent.click(d.getByRole("button", { name: "Scarica Excel" }));
+    await waitFor(() => expect(xlsx).toHaveBeenCalledOnce());
+    expect((xlsx.mock.calls[0] as unknown[])[2]).toEqual(["data", "controparte", "numero", "importo", "note"]);
+  });
+
+  it("un clic sulla testa ordina tutto l'elenco", async () => {
+    const d = await apri(vi.fn(async (f: ScadenzarioFilters) => f.dateFrom ? [riga("a", "2026-12-15", { amount: 300 }), riga("b", "2026-12-31", { amount: 20 })] : []));
+    await d.findByText("Fornitore a");
+    const nomi = () => d.getAllByText(/^Fornitore [ab]$/).map(x => x.textContent);
+    expect(nomi()).toEqual(["Fornitore a", "Fornitore b"]);
+    fireEvent.click(within(d.getByRole("columnheader", { name: "Da pagare" })).getByRole("button"));
+    expect(nomi()).toEqual(["Fornitore b", "Fornitore a"]);
+  });
+
+  it("dal dettaglio si cambia la data della rata giusta", async () => {
+    db.righe = {
+      fatture_ricevute: [{ id: "f1", numero_fattura: "77", data_fattura: "2026-11-30", totale_documento: 200, note_interne: null, piano_pagamento: [{}, {}] }],
+      rate_fornitori: [{ numero: 1, scadenza: "2026-11-30", importo: 100, stato: "pagata", fattura_ricevuta_id: "f1" }, { numero: 2, scadenza: "2026-12-31", importo: 100, stato: "da_pagare", iban: "IT60X", fattura_ricevuta_id: "f1" }],
+    };
+    const d = await apri(vi.fn(dati), vi.fn(), { puoPagare: true });
+    fireEvent.click(await d.findByText("Fornitore uno"));
+    fireEvent.click(await d.findByRole("button", { name: "Cambia la scadenza della rata 2" }));
+    expect(d.getByText("IT60X")).toBeTruthy();
+    fireEvent.change(d.getByLabelText("Scadenza", { selector: "input" }), { target: { value: "2027-01-05" } });
+    fireEvent.click(d.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("fattura_ricevuta_imposta_scadenza", { p_fattura_id: "f1", p_scadenza: "2027-01-05", p_rata: 2 }));
+  });
+
+  it("un costo senza fattura: la data si salva sul costo solo se nessuno l'ha cambiata", async () => {
+    const d = await apri(vi.fn(dati), vi.fn(), { puoPagare: true });
+    fireEvent.click(await d.findByText("Fornitore uno"));
+    fireEvent.change(await d.findByLabelText("Nuova scadenza"), { target: { value: "2027-01-05" } });
+    fireEvent.click(d.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(db.scritte).toEqual([{ tabella: "company_costs", valori: { due_date: "2027-01-05" }, filtri: [["id", "uno"], ["company_id", "c"], ["due_date", "2026-12-31"]] }]));
+  });
+
+  it("la modalità mancante di un costo senza rate si mette dal dettaglio", async () => {
+    const d = await apri(vi.fn(async (f: ScadenzarioFilters) => f.dateFrom ? [riga("s", "2026-12-31", { payment_method: null })] : []), vi.fn(), { puoPagare: true });
+    fireEvent.click(await d.findByRole("button", { name: "Vedi tutto" }));
+    fireEvent.click(await d.findByText("Fornitore s"));
+    fireEvent.click(await d.findByRole("combobox", { name: "Modalità di pagamento" }));
+    fireEvent.click(await screen.findByRole("option", { name: "RiBa" }));
+    await waitFor(() => expect(db.scritte).toEqual([{ tabella: "company_costs", valori: { payment_method: "riba" }, filtri: [["id", "s"], ["company_id", "c"], ["payment_method", null]] }]));
+  });
+
+  it("la modalità di una rata si cambia solo per quella rata, anche a fattura non registrata", async () => {
+    db.righe = { fatture_ricevute: [{ id: "f", numero_fattura: "9", data_fattura: "2026-11-30", totale_documento: 200, note_interne: null, piano_pagamento: [{}, {}] }] };
+    const d = await apri(vi.fn(async (f: ScadenzarioFilters) => f.dateFrom
+      ? [riga("r", "2026-12-31", { payment_method: null, auto_source: "fonte_fattura", cost_id: null, fattura_ricevuta_id: "f", rata_numero: 2 })] : []), vi.fn(), { puoPagare: true });
+    fireEvent.click(await d.findByRole("button", { name: "Vedi tutto" }));
+    fireEvent.click(await d.findByText("Fornitore r"));
+    fireEvent.click(await d.findByRole("combobox", { name: "Modalità di pagamento" }));
+    fireEvent.click(await screen.findByRole("option", { name: "RiBa" }));
+    await waitFor(() => expect(h.rpc).toHaveBeenCalledWith("fattura_ricevuta_imposta_metodo", { p_fattura_id: "f", p_metodo: "riba", p_rata: 2 }));
+    expect(db.scritte).toEqual([]);
+  });
+
+  it("chi non può modificare legge il dettaglio senza comandi che scrivono", async () => {
+    const d = await apri(vi.fn(dati));
+    fireEvent.click(await d.findByText("Fornitore uno"));
+    expect(await d.findByRole("link", { name: "Apri il costo" })).toBeTruthy();
+    expect(d.queryByLabelText("Nuova scadenza")).toBeNull();
+  });
+
+  it("la scadenza scritta a mano si corregge dalla sua finestra", async () => {
+    const onModifica = vi.fn();
+    const d = await apri(vi.fn(async (f: ScadenzarioFilters) => f.dateFrom ? [riga("m", "2026-12-31", { auto_source: null, cost_id: null })] : []), vi.fn(), { puoPagare: true, onModifica });
+    fireEvent.click(await d.findByText("Fornitore m"));
+    fireEvent.click(d.getByRole("button", { name: "Modifica scadenza" }));
+    expect(onModifica).toHaveBeenCalledWith(expect.objectContaining({ id: "m" }));
   });
 
   it("chi non può pagare non vede i comandi che scrivono", async () => {

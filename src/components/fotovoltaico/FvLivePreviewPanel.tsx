@@ -24,6 +24,7 @@ import {
   renderFvPdfHtml,
   type FvPdfTemplateData,
 } from "../../../supabase/functions/_shared/fvHtmlTemplate";
+import { coloriFotovoltaico } from "../../../supabase/functions/_shared/temaColori";
 import { useFitScale, LARGHEZZA_A4_PX } from "@/components/shared/livePreview/useFitScale";
 import { useFileRiservato, useImmaginiModelloFirmate } from "@/hooks/useFileRiservati";
 import { CAMPI_IMMAGINE_FOTOVOLTAICO } from "@/lib/storage/immaginiModelloPdf";
@@ -35,6 +36,8 @@ interface Props {
   /** Stato corrente del template FV in editing. */
   form: Record<string, unknown>;
   companyId?: string | null;
+  /** I due colori di «Personalizzazione»: valgono finché il modello non ne sceglie di suoi, come nel PDF. */
+  coloriAzienda?: { brand_primary_color?: string | null; brand_secondary_color?: string | null } | null;
   phone?: string | null;
   email?: string | null;
   companyName?: string | null;
@@ -53,13 +56,15 @@ interface Props {
 // tagliato — era il "template FV zoomato al massimo con le scritte
 // disallineate". L'adattamento ora vive in useFitScale, condiviso.
 
-export function FvLivePreviewPanel({ form: formSalvato, companyId, phone, email, companyName, logoUrl: logoSalvato, activeSection, debounceMs = 350, renderCampione }: Props) {
+export function FvLivePreviewPanel({ form: formSalvato, companyId, phone, email, companyName, logoUrl: logoSalvato, activeSection, debounceMs = 350, renderCampione, coloriAzienda }: Props) {
   const t = useT();
   // Le immagini del modello sono percorsi nel bucket privato: l'anteprima usa i
   // link firmati (vedi supabase/functions/_shared/immaginiModelloPdf.ts).
   const form = useImmaginiModelloFirmate(formSalvato, CAMPI_IMMAGINE_FOTOVOLTAICO);
   const logoUrl = useFileRiservato(logoSalvato) || null;
   const [html, setHtml] = useState("");
+  const marchio = coloriAzienda?.brand_primary_color ?? null;
+  const secondoColore = coloriAzienda?.brand_secondary_color ?? null;
   const mappe = useGoogleMapsDocumentoFv(html);
   const [pagineFuoriBordo,setPagineFuoriBordo]=useState<number[]>([]);
   const [sectionNotice, setSectionNotice] = useState<{ section: string; text: string } | null>(null);
@@ -92,6 +97,7 @@ export function FvLivePreviewPanel({ form: formSalvato, companyId, phone, email,
         },
         template: {
           ...(f as FvPdfTemplateData["template"]),
+          ...coloriFotovoltaico(f, { brand_primary_color: marchio, brand_secondary_color: secondoColore }),
           logo_url: (str("logo_url") ?? logoUrl ?? null) as string | null,
         },
         // Le foto dei blocchi accesi, dal sito o già firmate: come le vedrà il cliente.
@@ -105,11 +111,11 @@ export function FvLivePreviewPanel({ form: formSalvato, companyId, phone, email,
         return `<div style="padding:32px;font-family:sans-serif;color:#b91c1c">Anteprima non disponibile: ${String(e)}</div>`;
       }
     };
-  }, [form, companyId, phone, email, companyName, logoUrl,renderCampione]);
+  }, [form, companyId, phone, email, companyName, logoUrl,renderCampione,marchio,secondoColore]);
 
   const formKey = useMemo(
-    () => JSON.stringify(form) + "|" + (companyName ?? "") + "|" + (logoUrl ?? ""),
-    [form, companyName, logoUrl],
+    () => JSON.stringify(form) + "|" + (companyName ?? "") + "|" + (logoUrl ?? "") + "|" + (marchio ?? "") + "|" + (secondoColore ?? ""),
+    [form, companyName, logoUrl, marchio, secondoColore],
   );
 
   // Genera subito al mount.

@@ -22,7 +22,14 @@ import {
   type LivelloConnettore,
 } from "@/lib/aiConnector";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { InterruttoreDipendenti } from "./AssistenteAiDipendenti";
+import { AssistenteAiPersonale, InterruttoreDipendenti, usePermessoAssistente } from "./AssistenteAiDipendenti";
+
+/** Nome e indirizzo di ogni assistente: i nomi propri non si traducono. */
+const ASSISTENTI: Record<AssistenteAi, { nome: string; sito: string; aggiungi: string }> = {
+  claude: { nome: "Claude", sito: "https://claude.ai/", aggiungi: "https://claude.ai/" },
+  chatgpt: { nome: "ChatGPT", sito: "https://chatgpt.com/", aggiungi: "https://chatgpt.com/plugins" },
+  gemini: { nome: "Gemini", sito: "https://gemini.google.com/", aggiungi: "https://gemini.google.com/" },
+};
 
 function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
   const t = useT();
@@ -87,7 +94,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
   if (erroreAccessi || (assistente === "claude" && erroreChiavi)) return <p role="alert">{t("Stato non disponibile")}</p>;
   if (collegati.length === 0 && chiaviAttive.length === 0) return null;
 
-  const nomeDiRiserva = assistente === "chatgpt" ? "ChatGPT" : t("Assistente AI");
+  const nomeDiRiserva = assistente === "claude" ? t("Assistente AI") : ASSISTENTI[assistente].nome;
   const revocaCollegamento = async (g: OAuthGrant) => {
     if (!puoGestire || !window.confirm(t("Revocare l’accesso di {nome} per {persona}?", { nome: g.client_name ?? nomeDiRiserva, persona: g.intestatario ?? g.user_id }))) return;
     try {
@@ -114,7 +121,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
 
   return (
     <div className="rounded-xl border p-2">
-      <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Collegamenti attivi")} {assistente === "claude" ? t("(Claude e altri client MCP)") : t("(ChatGPT)")} · {collegati.length + chiaviAttive.length}</p>
+      <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Collegamenti attivi")} {assistente === "claude" ? t("(Claude e altri client MCP)") : `(${ASSISTENTI[assistente].nome})`} · {collegati.length + chiaviAttive.length}</p>
       <ul className="space-y-1">
         {collegati.map((g) => (
           <li key={g.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5">
@@ -197,17 +204,35 @@ function CopiaTesto({ valore, label }: { valore: string; label: string }) {
 
 function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: string }) {
   const t = useT();
-  const claude = assistente === "claude";
+  const { aggiungi } = ASSISTENTI[assistente];
+  const apri = { claude: t("Apri Claude"), chatgpt: t("Apri Plugin di ChatGPT"), gemini: t("Apri Gemini") }[assistente];
+  const aggiunta = {
+    claude: {
+      titolo: t("Aggiungi il connettore in Claude"),
+      testo: t("Apri Impostazioni → Connettori → Aggiungi connettore personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli Connetti."),
+    },
+    chatgpt: {
+      titolo: t("Aggiungi il plugin in ChatGPT"),
+      testo: t("In Plugin scegli Aggiungi → Aggiungi un server MCP personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli OAuth, poi Crea come plugin e Connetti."),
+    },
+    gemini: {
+      titolo: t("Aggiungi l’app in Gemini"),
+      testo: t("Dal computer apri Settings → Connected Apps. In Custom apps incolla l’indirizzo e scegli Next. Dopo funziona anche sul telefono."),
+    },
+  }[assistente];
   const passi = [
     { titolo: t("Copia l’indirizzo del connettore"), testo: t("Per il sito e l’app basta il tuo account.") },
-    { titolo: claude ? t("Aggiungi il connettore in Claude") : t("Aggiungi il plugin in ChatGPT"),
-      testo: claude
-        ? t("Apri Impostazioni → Connettori → Aggiungi connettore personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli Connetti.")
-        : t("In Plugin scegli Aggiungi → Aggiungi un server MCP personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli OAuth, poi Crea come plugin e Connetti.") },
+    aggiunta,
     { titolo: t("Autorizza l’accesso e torna qui"),
       testo: t("Seleziona {azienda}. Consulente permette di leggere, Operativo anche di agire. Gli invii sono facoltativi.", { azienda: azienda.replace(/\.$/, "") }) },
   ];
   return (
+    <>
+    {assistente === "gemini" && (
+      <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+        {t("Per ora Google permette questo collegamento solo negli Stati Uniti, con un account Google personale e Gemini in inglese.")}
+      </p>
+    )}
     <ol className="space-y-4">
       {passi.map(({ titolo, testo }, i) => (
         <li key={titolo} className="flex items-start gap-3">
@@ -218,8 +243,8 @@ function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: 
             {i === 0 && <CopiaTesto valore={MCP_ENDPOINT} label={t("Copia indirizzo")} />}
             {i === 1 && (
               <Button asChild size="sm" className="mt-2 gap-2">
-                <a target="_blank" rel="noopener noreferrer" href={claude ? "https://claude.ai/" : "https://chatgpt.com/plugins"}>
-                  {claude ? t("Apri Claude") : t("Apri Plugin di ChatGPT")} <ExternalLink className="size-4" />
+                <a target="_blank" rel="noopener noreferrer" href={aggiungi}>
+                  {apri} <ExternalLink className="size-4" />
                 </a>
               </Button>
             )}
@@ -227,6 +252,7 @@ function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: 
         </li>
       ))}
     </ol>
+    </>
   );
 }
 
@@ -238,6 +264,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
   const oauth = useOAuthGrants(companyId);
   const claude = assistente === "claude";
   const keys = useApiKeys(claude && puoGestire ? companyId : undefined);
+  const { negato } = usePermessoAssistente();
   const [manuale, setManuale] = useState(false);
   const [verificato, setVerificato] = useState(false);
   const [oggi, setOggi] = useState(() => Date.now());
@@ -286,13 +313,13 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
               <p className="mt-1 text-muted-foreground">{t("Incolla il messaggio nella chat con il connettore attivo, poi aggiorna lo stato.")}</p>
               <CopiaTesto valore={t("Edilizia in Cloud, verifica azienda, livello e invii in sola lettura. Non eseguire azioni.")} label={t("Copia messaggio")} />
               <Button asChild size="sm" className="mt-3 gap-2">
-                <a target="_blank" rel="noopener noreferrer" href={claude ? "https://claude.ai/" : "https://chatgpt.com/"}>
-                  {claude ? t("Apri Claude") : t("Apri ChatGPT")} <ExternalLink className="size-4" />
+                <a target="_blank" rel="noopener noreferrer" href={ASSISTENTI[assistente].sito}>
+                  {{ claude: t("Apri Claude"), chatgpt: t("Apri ChatGPT"), gemini: t("Apri Gemini") }[assistente]} <ExternalLink className="size-4" />
                 </a>
               </Button>
             </section>
           </>
-        ) : <Percorso assistente={assistente} azienda={azienda} />}
+        ) : negato && !puoGestire ? null : <Percorso assistente={assistente} azienda={azienda} />}
       {!errore && verificato && !busy && (
         <p role="status" className="text-xs text-muted-foreground">{collegato
           ? t("Stato aggiornato dal gestionale. Verifica la risposta anche nella chat.")
@@ -311,6 +338,7 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
           <p className="my-2 text-muted-foreground">{t("Se hai già il connettore, scegli Riconnetti. Se manca il menu, contatta l’amministratore.")}</p>
           {collegato && <Percorso assistente={assistente} azienda={azienda} />}
         </details>
+        {!puoGestire && companyId && <AssistenteAiPersonale assistente={assistente} />}
         {puoGestire && companyId && (
           <>
             <details className="space-y-2 py-3">
@@ -330,6 +358,9 @@ function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClo
 
 export function ConnettoreChatGptPopup({ onClose }: { onClose: () => void }) {
   return <Collegamento assistente="chatgpt" onClose={onClose} />;
+}
+export function ConnettoreGeminiPopup({ onClose }: { onClose: () => void }) {
+  return <Collegamento assistente="gemini" onClose={onClose} />;
 }
 export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
   return <Collegamento assistente="claude" onClose={onClose} />;

@@ -33,6 +33,9 @@ import type { ComputoVoceLocal } from "@/types/computo";
 import ComputoEditor from "@/components/tetti/ComputoEditor/ComputoEditor";
 import type { TETTI_TEMPLATE_MODULES } from "@/lib/moduli-vendita/tettiTemplateModules";
 import type { StatoSalvataggio } from "@/components/preventivatore";
+import { MisureNelComputo, MisurePasso2Provider, VociConsigliatePasso2 } from "@/components/preventivatore/MisurePasso2";
+import { segnaVociNuove, type MisurePasso2 } from "@/lib/preventivatore/misurePasso2";
+import { pickedToComputoVoce, type PickedVoce } from "@/components/tetti/ComputoEditor/types";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -49,11 +52,15 @@ interface Props {
   model?: typeof TETTI_TEMPLATE_MODULES[number];
   /** Foto e allegati già caricati nel progetto (StepMedia): l'AI li legge senza un nuovo upload. */
   media?: TetProgettoMedia[];
+  /** Le misure scritte al passo 2: quantità proposte alle voci, mai scritte da sole. */
+  misure: MisurePasso2;
+  /** Presenza di amianto (passo 2): bonifica e smaltimento si propongono come voci. */
+  amianto?: boolean | null;
 }
 
 const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("tet");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, misure, amianto }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -67,10 +74,12 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
   const nativeAi = !!aiContext && consentiPreventivoConversazionale(companyId);
 
   // Hint listino vuoto: una ricerca "" restituisce fino a 40 voci → se 0, vuoto.
-  const listino = useListinoVociSearch("");
+  const listino = useListinoVociSearch("", null, true, 1000);
   const listinoVuoto = !listino.isLoading && (listino.data?.length ?? 0) === 0;
 
-  const handleChange = (next: TetComputoVoce[]) => {
+  const handleChange = (righe: TetComputoVoce[]) => {
+    // Le voci appena aggiunte con la quantità del passo 2 se lo ricordano; le altre restano come arrivano.
+    const next = segnaVociNuove(computo, righe, misure);
     setComputo(next);
     setDirty(true);
     onVociChange?.(next);
@@ -259,6 +268,7 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
 
       {/* Editor — "Importa voci"/"Apri Silvio AI" vivono nella riga unica del Prezzario (stile Computo metrico). */}
       {companyId ? (
+        <MisurePasso2Provider misure={misure} voci={computo}>
         <ComputoEditor
           kitDove="tetti"
           value={computo}
@@ -275,7 +285,20 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
               </Button>
             </>
           }
+          avvisi={(cambia) => (
+            <>
+              <MisureNelComputo voci={computo} onCambia={cambia} />
+              <VociConsigliatePasso2
+                dati={{ amianto }}
+                voci={computo}
+                listino={listino.data}
+                crea={(scelta: PickedVoce, capitolo_nome, ordine) => pickedToComputoVoce(scelta, { progetto_id: progettoId, company_id: companyId, capitolo_nome, ordine })}
+                onCambia={cambia}
+              />
+            </>
+          )}
         />
+        </MisurePasso2Provider>
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed py-10 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> {t("Caricamento azienda…")}

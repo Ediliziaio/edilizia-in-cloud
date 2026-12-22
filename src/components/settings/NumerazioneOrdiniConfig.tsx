@@ -5,16 +5,27 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { RigaInterruttore } from "@/components/impostazioni/SezioneImpostazione";
 import { useAnteprimaNumeroOda, useNumerazioneOda, type NumerazioneOda } from "@/hooks/useNumerazioneOda";
+import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { erroreFormatoOda, erroreProssimoOda, formattaNumeroOda, FORMATO_ODA_PREDEFINITO } from "@/lib/acquisti/numerazioneOda";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function NumerazioneOrdiniConfig({ puoModificare }: { puoModificare: boolean }) {
-  const { numerazione, isLoading, salva } = useNumerazioneOda();
+  const t = useT();
+  const { numerazione, isLoading, isError, refetch, salva } = useNumerazioneOda();
   const anteprima = useAnteprimaNumeroOda(null);
   // Riparte dai valori salvati quando arrivano o cambiano.
   const chiave = numerazione ? `${numerazione.formato}-${numerazione.prossimo}` : "nessuna";
+  if (isError) {
+    return (
+      <div id="numerazione-ordini" role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+        {t("Non riesco a leggere la numerazione degli ordini. Non è cambiato niente.")}
+        <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+      </div>
+    );
+  }
   return (
     <Modulo key={chiave} salvata={numerazione} isLoading={isLoading} salva={salva}
       anteprima={anteprima.data ?? null} puoModificare={puoModificare} />
@@ -29,15 +40,24 @@ function Modulo({ salvata, isLoading, salva, anteprima, puoModificare }: {
   puoModificare: boolean;
 }) {
   const t = useT();
+  const confirm = useConfirm();
   const [attiva, setAttiva] = useState(!!salvata);
   const [formato, setFormato] = useState(salvata?.formato ?? FORMATO_ODA_PREDEFINITO);
   const [prossimo, setProssimo] = useState(salvata ? String(salvata.prossimo) : "");
   const bloccato = !puoModificare || isLoading || salva.isPending;
 
-  const accendi = (v: boolean) => {
+  const accendi = async (v: boolean) => {
     if (!v) {
+      if (salvata) {
+        const ok = await confirm({
+          title: t("Tornare a ODA-anno-numero?"),
+          description: t("Il formato e il prossimo numero scritti qui si perdono. Gli ordini già fatti non cambiano."),
+          confirmLabel: t("Torna a ODA-anno-numero"),
+        });
+        if (!ok) return;
+        salva.mutate(null, { onError: () => setAttiva(true) });
+      }
       setAttiva(false);
-      if (salvata) salva.mutate(null);
       return;
     }
     // Parte dal numero che l'ordine prenderebbe oggi: ODA-2026-0055 → 55.
@@ -48,6 +68,7 @@ function Modulo({ salvata, isLoading, salva, anteprima, puoModificare }: {
   const erroreF = attiva ? erroreFormatoOda(formato) : null;
   const erroreP = attiva ? erroreProssimoOda(prossimo) : null;
   const modificata = attiva && (!salvata || salvata.formato !== formato.trim() || String(salvata.prossimo) !== prossimo.trim());
+  useSettingsDraftGuard(modificata && puoModificare);
   // Finché non è salvata si vede il numero scritto; salvata, quello che darà il database
   // (salta i numeri già usati a mano).
   const prossimoNumero = modificata
@@ -55,17 +76,11 @@ function Modulo({ salvata, isLoading, salva, anteprima, puoModificare }: {
     : anteprima;
 
   return (
-    <SezioneImpostazione
-      id="numerazione-ordini"
-      titolo={t("Numerazione ordini ai fornitori")}
-      descrizione={t("Come si numerano gli ordini ai fornitori. Un fornitore può avere la sua numerazione, dalla sua scheda.")}
-    >
+    <div id="numerazione-ordini" className="scroll-mt-28">
       <RigaInterruttore
         id="numerazione-ordini-propria"
-        titolo={t("Numerazione scelta dall'azienda")}
-        descrizione={attiva
-          ? t("Acceso: gli ordini prendono il formato e il prossimo numero scritti qui.")
-          : t("Spento: ODA-anno-numero, per esempio ODA-2026-0001.")}
+        titolo={t("Numera gli ordini a modo tuo")}
+        descrizione={t("Spento, il numero è ODA-anno-numero. Un fornitore può averne una sua, dalla sua scheda.")}
         checked={attiva}
         disabled={bloccato}
         onCheckedChange={accendi}
@@ -90,8 +105,8 @@ function Modulo({ salvata, isLoading, salva, anteprima, puoModificare }: {
             </div>
           </div>
         )}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-sm" aria-live="polite">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="text-xs" aria-live="polite">
             {t("Il prossimo ordine sarà:")} <span className="font-mono font-semibold">{prossimoNumero ?? "…"}</span>
           </p>
           {modificata && puoModificare && (
@@ -102,6 +117,6 @@ function Modulo({ salvata, isLoading, salva, anteprima, puoModificare }: {
           )}
         </div>
       </RigaInterruttore>
-    </SezioneImpostazione>
+    </div>
   );
 }

@@ -16,14 +16,16 @@ import { ClipboardCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
 import { useAnteprimaRegistrazione, useRegistraLeCerte, useRegistrazioneAutomatica } from "@/hooks/useRegistrazioneAutomatica";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { motivoBreve } from "@/lib/acquisti/motiviRegistrazione";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId: string; puoModificare: boolean }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
-  const { data: acceso = false } = useRegistrazioneAutomatica(companyId);
-  const { data, isLoading } = useAnteprimaRegistrazione(companyId, aperto);
+  const { data: acceso } = useRegistrazioneAutomatica(companyId);
+  const { data, isLoading, isError, refetch } = useAnteprimaRegistrazione(companyId, aperto);
   const registra = useRegistraLeCerte(companyId);
   return (
     <Dialog open={aperto} onOpenChange={setAperto}>
@@ -42,7 +44,8 @@ export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId
         </DialogHeader>
 
         {isLoading && <p className="text-sm text-muted-foreground">{t("Conto…")}</p>}
-        {!isLoading && !data && (
+        {isError && !data && <ScelteNonLette onRiprova={() => void refetch()} />}
+        {!isLoading && !isError && !data && (
           <p className="text-sm text-muted-foreground">{t("Non disponibile per il tuo ruolo: serve il permesso sui costi.")}</p>
         )}
         {data && (
@@ -75,7 +78,8 @@ export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId
                   <tbody>
                     {data.motivi_no.map((m) => (
                       <tr key={m.motivo} className="border-t align-top">
-                        <td className="px-3 py-2">{m.motivo}</td>
+                        {/* Per esteso in italiano, come lo scrive il database; in breve nelle altre lingue. */}
+                        <td className="px-3 py-2">{intlCampo().startsWith("it") ? m.motivo : t(motivoBreve(m.motivo).testo)}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{m.fatture}</td>
                         <td className="px-3 py-2 text-right tabular-nums">{formatCurrency(m.importo ?? 0)}</td>
                       </tr>
@@ -120,9 +124,9 @@ export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId
                 </Button>
               </div>
             )}
-            {!acceso && (
+            {acceso === false && (
               <p className="text-sm text-muted-foreground">
-                {t("L'interruttore è spento: nessuna di queste si registra da sola. Accendilo qui sopra quando i numeri ti convincono.")}
+                {t("L'interruttore è spento: nessuna di queste si registra da sola.")}
               </p>
             )}
           </div>

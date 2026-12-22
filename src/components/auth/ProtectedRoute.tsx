@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { LoadingTimeoutFallback } from "@/components/auth/LoadingTimeoutFallback";
 import { captureVelocityError } from "@/lib/velocity/sentry";
 import { resolveRouteAccessRole } from "@/lib/auth/multiCompany";
-import { COMPANY_APP_HOME, getRoleHomePath } from "@/lib/auth/appHome";
+import { COMPANY_APP_HOME, destinazioneSenzaAccesso } from "@/lib/auth/appHome";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface ProtectedRouteProps {
@@ -94,7 +94,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   }
 
   if (allowedRoles && routeRole && !allowedRoles.includes(routeRole)) {
-    return <Navigate to={getRoleHomePath(routeRole)} replace />;
+    return <Navigate to={destinazioneSenzaAccesso(routeRole, location.pathname)} replace />;
   }
 
   return <>{children}</>;

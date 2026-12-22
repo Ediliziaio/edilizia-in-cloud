@@ -142,7 +142,8 @@ it.each(["commercialista", "consulente", "cantiere", "anagrafica"] as const)("ge
     expect(testo.includes("Costo storico approvato")).toBe(recipient === "commercialista");
     expect(testo.includes("CF-TEST-0")).toBe(recipient !== "cantiere");
     expect(testo.includes("Quote senza nominativo")).toBe(recipient === "cantiere" || recipient === "commercialista");
-    expect(testo.includes("MATR-0")).toBe(recipient === "anagrafica");
+    // Nel foglio presenze la matricola identifica la persona per chi fa le paghe.
+    expect(testo.includes("MATR-0")).toBe(recipient === "anagrafica" || recipient === "consulente");
     expect(testo.includes("171")).toBe(recipient === "commercialista" || recipient === "consulente");
   } finally { await pdf.cleanup(); }
 }, 30_000);

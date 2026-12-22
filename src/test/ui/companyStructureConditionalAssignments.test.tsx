@@ -9,12 +9,13 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: (table: str
  const predicates: Array<(r: Record<string, unknown>) => boolean> = [];
  const get = (r: Record<string, unknown>, key: string) => key.startsWith('orders.') ? m.tables.orders.find(o => o.id === r.order_id)?.[key.slice(7)] : r[key];
  const builder: Record<string, unknown> = {};
- for (const method of ['select', 'eq', 'is', 'or', 'order', 'range', 'in']) builder[method] = (...args: unknown[]) => {
+ for (const method of ['select', 'eq', 'neq', 'is', 'or', 'order', 'range', 'in']) builder[method] = (...args: unknown[]) => {
    m.calls.push({ table, method, args });
    if (method === 'select') { columns = String(args[0]); counted = (args[1] as {count?: string} | undefined)?.count === 'exact'; }
    if (method === 'range') [start, end] = [Number(args[0]), Number(args[1])];
    if (method === 'in') predicates.push(r => (args[1] as unknown[]).includes(get(r, String(args[0]))));
    if (method === 'eq' || method === 'is') predicates.push(r => get(r, String(args[0])) === args[1]);
+   if (method === 'neq') predicates.push(r => get(r, String(args[0])) !== args[1]);
    return builder;
  };
  builder.then = (resolve: (value: unknown) => unknown) => {
@@ -34,6 +35,12 @@ function expected(operationalEmployeeIds: string[]) { return calculateCompanyStr
 beforeEach(() => { m.tables = { company_costs: [], employees: [], orders: [order('o1')], order_employees: [], costo_personale_parametri: [], order_statuses: [] }; m.calls=[];m.cap=1000;m.failOperationalPage=false; });
 afterEach(cleanup);
 describe('Struttura condizionale con stessa classificazione', () => {
+ it('una commessa interna non prende una fetta di struttura', async () => {
+  m.tables = { orders: [order('a', { order_type: 'cliente' }), order('interna', { order_type: 'interna' })], company_costs: [], employees: [], order_employees: [] };
+  const { result } = open();
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data?.activeOrders).toBe(1);
+ });
  it('salta le assegnazioni per tutti i ruoli classificabili dall’anagrafica', async () => {
    m.tables.employees = [employee('office', {role_type:'impiegato'}), employee('field', {role_type:'operaio'}), employee('qualification', {qualifica:'Installatore'}), employee('sub', {role_type:'subappaltatore'})];
    const { result } = open(); await waitFor(() => expect(result.current.isSuccess).toBe(true));

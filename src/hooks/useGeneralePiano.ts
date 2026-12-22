@@ -11,7 +11,7 @@ import { controllaBudget, DA_STIMARE, fonteImportazione } from "@/lib/orders/gen
 import { chiaveVoceBusinessPlan } from "@/lib/orders/generali/businessPlanImport";
 import type { OrigineBusinessPlan } from "@/components/orders/generali/piano/ImportaBusinessPlan";
 import { allPaymentRows } from "./useSupplierPayments";
-import { operazioneChiusa, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, operazioneChiusa, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import type { CategoriaPiano, TipoVoce, VoceNuova } from "@/lib/orders/generali/pianoCategorie";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { useVariantiGenerale } from "@/hooks/useGeneraleVarianti";
@@ -244,7 +244,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   const scadenze = useScadenzeIncassoPiano(effectiveCompany?.id, reale.data, attivo);
   const vive = useMemo(() => (riepilogo?.figlie ?? []).filter(f => !f.divisa), [riepilogo]);
   const figlieIds = useMemo(() => vive.map(f => f.id), [vive]);
-  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!riepilogo?.permessi.importi && riepilogo.generale.modello !== "appalto");
+  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!riepilogo?.permessi.importi && eImmobiliare(riepilogo.generale.modello));
   const criterio = useCriterioRipartizione(generaleId);
   // Le varianti degli acquirenti contano dove ci sono unità (sviluppo, compravendita).
   const conUnita = !!riepilogo && moduliDelModello(riepilogo.generale.modello).includes("unita");

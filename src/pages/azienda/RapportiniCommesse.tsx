@@ -36,6 +36,7 @@ import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ApprovaPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { ApprovaRapportinoPopup, useDecisioneRapportino } from "@/components/orders/DecisioneRapportino";
 import { PulsantePdfRapportino } from "@/components/orders/PulsantePdfRapportino";
 import { StoricoRapportino } from "@/components/orders/CorreggiRapportino";
@@ -52,7 +53,7 @@ import { toast } from "sonner";
 import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { cn } from "@/lib/utils";
 import {
-  andamentoMese, campiRicercaRapportino, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
+  andamentoMese, campiRicercaRapportino, cantiereSuDueRighe, codiceAccanto, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
   oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, statoDi, totaliRapportini,
   type RapportinoRiga, type VistaRapportini,
 } from "@/lib/orders/rapportiniMese";
@@ -361,6 +362,7 @@ function Pagina({ companyId }: { companyId?: string }) {
         altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
         azioni={<>
           {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={t("Aggiornamento")} />}
+          {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
           <OfficeSelect label={t("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
             options={[{ value: "tutti", label: t("Tutti i periodi") }, { value: "ultimi30", label: t("Ultimi 30 giorni") }, { value: "mese", label: t("Mese") }, { value: "anno", label: t("Quest’anno") }, { value: "personalizzato", label: t("Periodo personalizzato") }]} className="h-8 w-44 text-xs max-sm:w-auto max-sm:flex-1" />
           {periodo === "personalizzato" && <div className="flex flex-wrap items-center gap-2">
@@ -625,13 +627,14 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
   const t = useT();
   const stato = statoDi(r);
   const foto = r.foto_urls?.length ?? 0;
+  const cantiere = cantiereSuDueRighe(r.order);
   return (
     <button type="button" onClick={onApri}
       className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50 lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:items-center",
         stato === "rifiutato" && "opacity-70")}>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold text-slate-900">{nomeCantiere(r)}</span>
-        {r.order?.order_code && <span className="block truncate text-xs text-slate-400">{r.order.order_code}</span>}
+        <span className="block truncate text-sm font-semibold text-slate-900">{cantiere.titolo}</span>
+        {cantiere.dettaglio && <span className="block truncate text-xs text-slate-400">{cantiere.dettaglio}</span>}
       </span>
       <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700 lg:col-start-auto lg:row-start-auto">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
       <span className="col-start-1 row-start-3 truncate text-xs text-slate-500 lg:col-start-auto lg:row-start-auto">{nomiBrevi(r)}</span>
@@ -881,8 +884,8 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
                   <span>{giornoLungo(r.data_lavoro)}</span>
                   <StatoBadge stato={stato} />
                 </div>
-                {(r.order?.order_code || r.order?.work_address) && (
-                  <p className="text-xs text-slate-500">{[r.order?.order_code, r.order?.work_address].filter(Boolean).join(" · ")}</p>
+                {(codiceAccanto(r.order) || r.order?.work_address) && (
+                  <p className="text-xs text-slate-500">{[codiceAccanto(r.order), r.order?.work_address].filter(Boolean).join(" · ")}</p>
                 )}
               </DialogHeader>
 

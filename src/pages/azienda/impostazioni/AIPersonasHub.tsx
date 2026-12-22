@@ -120,7 +120,7 @@ export default function AIPersonasHub() {
 
         <TabsContent value="memoria" className="mt-4">
           <Suspense fallback={<TabSkeleton />}>
-            <AIMemoryPage key={attivita.ambito} embedded />
+            <AIMemoryPage key={attivita.ambito} />
           </Suspense>
         </TabsContent>
 

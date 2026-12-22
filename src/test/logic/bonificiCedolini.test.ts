@@ -61,11 +61,16 @@ it("bonifici sullo stesso debito del cedolino, con acconto, tentativi duplicati 
     // Esegue il ramo originale di selezione del conto prima e dopo la migrazione.
     const ramo = readFileSync("src/test/fixtures/bancaQuote/commercial_raw_rpc_1159044.sql","utf8")
       .split("\n").find(x=>x.includes("WHEN v_cedolini AND lower(coalesce(r.category"))!;
-    const firme = ["public.contabilita_genera_da_documenti","private.commercial_raw_rpc_1159044","private.commercial_rls_rpc_1159044","private.fattura_conto_generale_genera"];
-    for(const firma of firme) await db.exec(`create function ${firma}(p_company uuid,p_anno int,p_solo uuid) returns text language plpgsql as $$
+    const firme = ["public.contabilita_genera_da_documenti"];
+    const crea = (firma:string) => db.exec(`create function ${firma}(p_company uuid,p_anno int,p_solo uuid) returns text language plpgsql as $$
       declare r record; k jsonb := '{"13.30":"conto"}'; v_cedolini boolean:=true;
       begin select pn.* into r from prima_nota_entries pn where id=p_solo;
       return case ${ramo} else 'generico' end; end$$;`);
+    await crea(firme[0]);
+    // Le copie private portano nel nome l'OID della pubblica, che cambia da database a database.
+    const {oid} = (await db.query<{oid:number}>("select 'public.contabilita_genera_da_documenti(uuid,int,uuid)'::regprocedure::oid::int oid")).rows[0];
+    firme.push(`private.commercial_raw_rpc_${oid}`,`private.commercial_rls_rpc_${oid}`,"private.fattura_conto_generale_genera");
+    for(const firma of firme.slice(1)) await crea(firma);
     const conti = async (firma:string) => (await db.query(`select ${firma}(${azienda},2026,id) conto, count(*)::int n from prima_nota_entries group by 1`)).rows;
     expect(await conti(firme[0])).toEqual([{conto:"generico",n:9}]);
     await db.exec(modifica);

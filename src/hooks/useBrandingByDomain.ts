@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
+import { SOTTODOMINI_RISERVATI } from "@/lib/marchio/indirizzi";
 
 export interface DomainBranding {
   id: string;
@@ -27,7 +28,6 @@ export interface DomainBranding {
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1"]);
 const PLATFORM_ROOT_DOMAINS = ["ediliziaincloud.com", "ediliziaincloud.it"];
-const RESERVED_PLATFORM_SUBDOMAINS = new Set(["www", "app", "admin", "clienti", "lavori", "commercialista", "referral"]);
 const BLOCKED_CUSTOM_DOMAIN_ROOTS = ["ediliziaincloud.com", "ediliziaincloud.it", "supabase.co", "supabase.com"];
 const DOMAIN_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -47,7 +47,7 @@ function getPlatformSubdomain(hostname: string): string | null {
   const root = getPlatformRoot(hostname);
   if (!root || hostname === root) return null;
   const sub = hostname.slice(0, -(root.length + 1)).split(".")[0]?.toLowerCase();
-  if (!sub || RESERVED_PLATFORM_SUBDOMAINS.has(sub)) return null;
+  if (!sub || SOTTODOMINI_RISERVATI.has(sub)) return null;
   return sub;
 }
 

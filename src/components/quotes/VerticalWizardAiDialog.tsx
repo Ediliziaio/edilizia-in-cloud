@@ -76,6 +76,8 @@ export type VerticalWizardAiProps<T> = {
   fingerprint: string;
   onClose: () => void;
   context: (draft: T, query?: string) => NativeContext;
+  /** Indirizzo dei lavori e note già scritti nel preventivo: li legge solo l'AI. */
+  datiLavoro?: string;
   /** Finché c'è una frase, il campo di scrittura è fermo e la mostra (es. «Carico il listino…»): meglio che far fallire il messaggio. */
   loadingNote?: string | null;
   /** Frasi d'esempio per cominciare: si vedono finché la chat è vuota, un tocco le mette nel campo. */
@@ -264,6 +266,7 @@ export default function VerticalWizardAiDialog<T>(
           ],
         },
         evidence: string[] = [...receipts.current];
+      if (props.datiLavoro) evidence.push(props.datiLavoro);
       if (cad) evidence.push(quoteCadEvidence(cad, text));
       if (pending) {
         const json = JSON.stringify(pending);

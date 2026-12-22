@@ -57,7 +57,7 @@ describe("AI brain graph interaction contract", () => {
     expect(source).toContain("label: \"Silvio\"");
     expect(source).toContain("type: \"silvio\"");
     expect(source).toContain("e_silvio_");
-    expect(source).toContain("guida tutte le personas");
+    expect(source).toContain("guida tutti gli assistenti");
     expect(source).toContain("isOrchestratorPersonaKey");
   });
 

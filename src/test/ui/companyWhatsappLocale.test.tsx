@@ -139,7 +139,7 @@ describe("Company WhatsApp UI", () => {
   it("writes an explicit provider preference without fallback", async () => {
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
     fireEvent.change(
-      screen.getByLabelText("Provider preferito nei nuovi messaggi del CRM"),
+      screen.getByLabelText("Nuovi messaggi ai contatti: da quale WhatsApp partono"),
       { target: { value: "openwa" } },
     );
     await waitFor(() =>

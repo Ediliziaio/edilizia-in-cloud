@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuoteChatRequest, QuoteChatResult } from '../../../supabase/functions/_shared/quoteConversation';
 import { emptyChatDocument } from '@/lib/preventivi/quoteChatDocument';
 import { emptyQuoteProject } from '@/lib/preventivi/quoteProject';
+import { schedaLavoroAi } from '@/lib/preventivi/schedaLavoroAi';
 import { localSnapshot } from './localPlanFixtures';
 const planReader = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/preventivi/planReading', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/preventivi/planReading')>(), readPlanLocally: planReader }));
@@ -100,6 +101,18 @@ describe('Workspace inline della chat principale', () => {
     await screen.findByText(/Puoi completare cliente, IVA e condizioni aprendo il preventivo/);
     expect(screen.getByRole('log')).not.toHaveTextContent('chiuso questa finestra');
     expect(call).not.toHaveBeenCalled();
+  });
+  it('la scheda del passo 2 arriva a Silvio nella richiesta e non finisce nelle note del progetto', async () => {
+    const call = vi.fn(async (r: QuoteChatRequest) => reply(r)), changed = vi.fn(), snapshot = vi.fn();
+    const datiLavoro = schedaLavoroAi('tetti', { immobile_superficie_mq: 132, numero_falde: 2 });
+    render(<Workspace companyId={companyId} onBack={vi.fn()} simulated={false} transport={call}
+      embedded={{ title: 'Computo', presentation: 'main-chat', document: emptyChatDocument(), project: { ...emptyQuoteProject(), notes: 'Nota originale' }, datiLavoro, onChange: changed, onSnapshot: snapshot, preview: () => null, proposedWork: [], initialInput: 'Crea un computo per il rifacimento del tetto, prezzo da definire.', autoStart: true }} />);
+    await waitFor(() => expect(call).toHaveBeenCalledOnce());
+    const richiesta = JSON.stringify(call.mock.calls[0][0]);
+    expect(richiesta).toContain('Superficie della copertura: 132 m²'); expect(richiesta).toContain('Numero di falde: 2');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Interrompi risposta' })).not.toBeInTheDocument());
+    expect(screen.getByRole('log')).not.toHaveTextContent('Numero di falde');
+    expect(JSON.stringify([changed.mock.calls, snapshot.mock.calls])).not.toContain('Numero di falde');
   });
   it('una spiegazione non rinomina la bozza generica né inserisce proposte estranee', async () => {
     const call = vi.fn(async (r: QuoteChatRequest) => reply(r)), changed = vi.fn();

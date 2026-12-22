@@ -9,15 +9,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Camera, Check, Loader2, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { copiaInMediaProgetto, giaTraIMedia, percorsoRenderDalPreventivo, type RilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
+import { copiaInMediaProgetto, giaTraIMedia, percorsoRenderDalPreventivo, type ModuloConRilievo, type RilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
 import { useRenderDellaPianta } from "@/lib/planimetrie/render/renderDallaPianta";
 import { esitoSessione } from "@/lib/planimetrie/render/esitoSessione";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { BgnProgettoMedia } from "@/types/bagni";
 
-export default function MediaDalRilievo({ progettoId, companyId, media, rilievo }: {
-  progettoId: string; companyId: string; media: BgnProgettoMedia[]; rilievo: RilievoDelBagno;
+export default function MediaDalRilievo({ progettoId, companyId, media, rilievo, modulo = "bgn" }: {
+  progettoId: string; companyId: string; media: ReadonlyArray<Pick<BgnProgettoMedia, "url">>;
+  rilievo: Pick<RilievoDelBagno, "codice" | "foto" | "misure" | "collegamento">;
+  /** Il preventivo in cui finiscono le foto: bagno o ristrutturazione. */
+  modulo?: ModuloConRilievo;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -39,7 +42,7 @@ export default function MediaDalRilievo({ progettoId, companyId, media, rilievo 
     try {
       for (const v of voci) {
         const riga = await copiaInMediaProgetto({
-          companyId, progettoId, url: v.url, origine, origineId: v.id, tipo: origine === "sop" ? "situazione" : "render",
+          modulo, companyId, progettoId, url: v.url, origine, origineId: v.id, tipo: origine === "sop" ? "situazione" : "render",
           caption: origine === "sop" ? null : t("Render dal progetto"),
         });
         if (riga) fatte++;
@@ -49,7 +52,7 @@ export default function MediaDalRilievo({ progettoId, companyId, media, rilievo 
       toast.error(t("Immagine non aggiunta"), { description: messaggioErrore(e) });
     } finally {
       setInCorso(null);
-      void qc.invalidateQueries({ queryKey: ["bgn-progetto", progettoId] });
+      void qc.invalidateQueries({ queryKey: [`${modulo}-progetto`, progettoId] });
       void qc.invalidateQueries({ predicate: (q) => q.queryKey.includes(progettoId) });
     }
   };

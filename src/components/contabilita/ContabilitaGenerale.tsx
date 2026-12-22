@@ -5,6 +5,7 @@ import { QuadraturaBanca } from "./QuadraturaBanca";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { TabellaContabile } from "./TabellaContabile";
+import { CostiSenzaConto } from "./CostiSenzaConto";
 import { RiepilogoConti } from "./RiepilogoConti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -249,7 +250,10 @@ function RiepilogoContiCaricato({ companyId, anno, conti }: { companyId: string;
   const scritture = useScritture(companyId, anno);
   const qc = useQueryClient();
   if (scritture.isLoading || scritture.isError) return <FiscalQueryState loading={scritture.isLoading} error={scritture.isError} onRetry={() => void scritture.refetch()} />;
-  return <RiepilogoConti key={`${companyId}:${anno}`} scritture={scritture.data ?? []} conti={conti} anno={anno} onRiprova={() => { void scritture.refetch(); void qc.invalidateQueries({ queryKey: chiave(companyId, "conti") }); }} />;
+  return <div className="space-y-4">
+    <CostiSenzaConto companyId={companyId} anno={anno} conti={conti} />
+    <RiepilogoConti key={`${companyId}:${anno}`} scritture={scritture.data ?? []} conti={conti} anno={anno} onRiprova={() => { void scritture.refetch(); void qc.invalidateQueries({ queryKey: chiave(companyId, "conti") }); }} />
+  </div>;
 }
 
 function PianoVuoto({ companyId }: { companyId: string }) {

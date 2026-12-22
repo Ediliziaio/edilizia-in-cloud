@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
+import { caricaAffitti } from "@/hooks/useGeneraleUnita";
 import { leggiCruscottoGenerali, type CruscottoGenerali } from "@/lib/orders/generali/cruscottoGenerali";
 
 // La RPC non è ancora nei tipi generati: cast localizzato.
@@ -20,9 +21,12 @@ export function useCruscottoGenerali(abilitato = true) {
     enabled: !!companyId && attiva && abilitato,
     staleTime: 2 * 60_000,
     queryFn: async (): Promise<CruscottoGenerali | null> => {
-      const { data, error } = await db.rpc("cruscotto_commesse_generali", { p_company_id: companyId });
+      const [{ data, error }, affitti] = await Promise.all([
+        db.rpc("cruscotto_commesse_generali", { p_company_id: companyId }),
+        caricaAffitti({ p_azienda: companyId! }),
+      ]);
       if (error) throw error;
-      return leggiCruscottoGenerali(data);
+      return leggiCruscottoGenerali(data, affitti);
     },
   });
   return { ...query, attiva };

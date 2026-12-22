@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { analisiCostiSchema, analisiVuota, risorsaVuota, type AnalisiCosti, type RisorsaCosto } from "@/lib/preventivi/analisiCosti";
+import { ErroreSalvataggioCosti } from "@/lib/preventivi/erroreSalvataggioCosti";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 
 type Ambito = { companyId: string; tipo: "computo" | "preventivo" | "ristrutturazione" | "bagni" | "tetti" | "climatizzazione" | "elettrico" | "termoidraulico" | "pavimenti" | "piscine"; id: string };
@@ -26,6 +27,8 @@ function chiave(ambito?: Ambito) {
   return ["preventivo-analisi-costi", ambito?.companyId, ambito?.tipo, ambito?.id] as const;
 }
 
+const NON_MODIFICABILE = "Non puoi più modificare i costi di questo preventivo: non è più in bozza o il tuo permesso è cambiato.";
+
 export async function salvaAnalisiCostiPreventivo(ambito: Ambito, valore: AnalisiCosti, versione: number) {
   const dati = analisiCostiSchema.parse(valore) as unknown as Json;
   const tabella = db.from("preventivo_analisi_costi");
@@ -35,8 +38,15 @@ export async function salvaAnalisiCostiPreventivo(ambito: Ambito, valore: Analis
     : await tabella.update({ dati, versione: versione + 1 }).eq("company_id", ambito.companyId).eq("tipo", ambito.tipo)
         .eq("documento_id", ambito.id).eq("revisione", "").eq("versione", versione).select("versione").maybeSingle();
   if (risultato.error?.code === "23505" || (!risultato.error && !risultato.data)) {
-    throw new Error("L’analisi è cambiata nel frattempo. Riapri il preventivo per confrontare i dati salvati.");
+    // Nessuna riga scritta: o un collega ha già salvato, o questa persona non può più modificare il preventivo.
+    const adesso = await tabella.select("versione").eq("company_id", ambito.companyId).eq("tipo", ambito.tipo)
+      .eq("documento_id", ambito.id).eq("revisione", "").maybeSingle();
+    if (adesso.error) throw new Error("Analisi non salvata. Verifica l’accesso o riprova.");
+    // Se la riga non si vede più è stato tolto il permesso (o il preventivo): non è il lavoro di un collega.
+    if (!adesso.data || (!risultato.error && adesso.data.versione === versione)) throw new ErroreSalvataggioCosti("permesso", NON_MODIFICABILE);
+    throw new ErroreSalvataggioCosti("collega", "L’analisi è cambiata nel frattempo. Riapri il preventivo per confrontare i dati salvati.");
   }
+  if (risultato.error?.code === "42501") throw new ErroreSalvataggioCosti("permesso", NON_MODIFICABILE);
   if (risultato.error) throw new Error("Analisi non salvata. Verifica l’accesso o riprova.");
   return risultato.data!.versione;
 }
@@ -49,6 +59,9 @@ export function useAnalisiCostiPreventivo(ambito?: Ambito, mostraRevisioni = fal
     enabled: !!ambito,
     gcTime: 0,
     retry: false,
+    // I costi non devono cambiare sotto le mani di chi li sta scrivendo: si rileggono solo quando serve.
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       if (!ambito) throw new Error("Salva prima il preventivo.");
       return await leggiAnalisiCostiPreventivo(ambito) ?? { analisi: analisiVuota(), versione: 0 };
@@ -78,6 +91,22 @@ export function useAnalisiCostiPreventivo(ambito?: Ambito, mostraRevisioni = fal
     revisioni: archivio.data ?? [],
     erroreRevisioni: archivio.error?.message,
     aggiorna: query.refetch,
+    /** Rilegge i dati salvati, anche da altri: se non riesce lo dice a chi chiama e lascia la pagina com'è. */
+    ricarica: async () => {
+      if (!ambito) throw new Error("Salva prima il preventivo.");
+      const dati = await leggiAnalisiCostiPreventivo(ambito) ?? { analisi: analisiVuota(), versione: 0 };
+      client.setQueryData(key, dati);
+      return dati.analisi;
+    },
+    /** Porta a termine un salvataggio anche a pagina chiusa: riparte sempre dai dati veri, non da quelli a schermo. */
+    completa: async (unisci: (salvata: AnalisiCosti) => AnalisiCosti) => {
+      if (!ambito) return;
+      const dati = await leggiAnalisiCostiPreventivo(ambito) ?? { analisi: analisiVuota(), versione: 0 };
+      const analisi = unisci(dati.analisi);
+      if (analisi === dati.analisi) return;
+      const versione = await salvaAnalisiCostiPreventivo(ambito, analisi, dati.versione);
+      if (client.getQueryData(key)) client.setQueryData(key, { analisi, versione });
+    },
     salva: async (valore: AnalisiCosti, versioneAttesa = query.data?.versione) => {
       if (!ambito || !query.data || versioneAttesa === undefined) throw new Error("Attendi l’apertura del preventivo salvato.");
       if (versioneAttesa !== query.data.versione) throw new Error("Ricalcola il confronto sui costi aggiornati.");

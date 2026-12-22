@@ -1,26 +1,30 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useForm } from "react-hook-form";
 import { Benvenuto, invita, numeroLibero, type Linea } from "./LinkWhatsAppPersonale";
 import { numeroWhatsAppOperativo } from "../../../supabase/functions/_shared/telefonoE164";
 import { WhatsAppPersonale } from "./WhatsAppPersonale";
 import { PresenzeDaOrario } from "./PresenzeDaOrario";
-import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
-import { OrarioPersonaFields } from "./OrarioPersonaFields";
-import { normalizzaOrario } from "@/lib/personale/orarioLavoro";
 import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
-import { NUOVO_PROFILO_CONTRATTO } from "@/lib/personale/nuovoProfilo";
+import { SchedaAnagrafica } from "./scheda/SchedaAnagrafica";
+import { SchedaRuolo } from "./scheda/SchedaRuolo";
+import { SaldiInGiorni, SchedaContratto } from "./scheda/SchedaContratto";
+import { SchedaAccessi } from "./scheda/SchedaAccessi";
+import { Campo, SezioneScheda } from "./scheda/CampiScheda";
+import { DatiMancanti } from "./scheda/DatiMancanti";
+import { caricaFotoPersona, FotoPersona } from "./scheda/FotoPersona";
+import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
+import { deleteHrFile } from "@/hooks/useHrDocumenti";
+import { datiMancanti } from "@/lib/personale/datiMancanti";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { BozzeScheda, type Bozza } from "./scheda/bozze";
+import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
+import { normalizzaOrario } from "@/lib/personale/orarioLavoro";
+import { campiModificati, nuovoProfilo, profiloAggiornato, pulisciProfilo, unisciAggiornamento } from "@/lib/personale/schedaPersona";
 import { AccessoAppInScheda } from "@/components/manodopera/AccessoAppOperaio";
-import { UniformSelect } from "@/components/ui/uniform-select";
-import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
-import { riempiCampi } from "@/lib/indirizzi/ricercaIndirizzi";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Switch } from "@/components/ui/switch";
 import { CostoPersonaHr } from "@/components/hr/CostoPersonaHr";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { TesserinoQrUfficio } from "@/components/hr/TesserinoQrUfficio";
@@ -38,12 +42,11 @@ import { HrRuoloObiettiviTab } from "@/components/hr/HrRuoloObiettiviTab";
 import { MezziInCaricoProfilo } from "@/components/mezzi/MezziInCaricoProfilo";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Save, Loader2, Info, User, Target, FileText, CalendarDays, Briefcase } from "lucide-react";
+import { Save, Loader2, User, Target, FileText, CalendarDays, Briefcase, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { LinguaAppDipendente } from "@/components/hr/LinguaAppDipendente";
 
 interface Props {
   open: boolean;
@@ -53,26 +56,17 @@ interface Props {
   onApriProfilo?: (persona: HrProfilo) => void;
   /** Aprendo dalla colonna «Costo orario» la scheda parte già dal costo. */
   apriSuCosto?: boolean;
+  /** Dall'organigramma, per scegliere il nuovo responsabile: la scheda parte da quel campo. */
+  apriSuResponsabile?: boolean;
 }
-
-const TIPO_CONTRATTO_OPTIONS = [
-  { value: "indeterminato", label: "Indeterminato" },
-  { value: "determinato", label: "Determinato" },
-  { value: "apprendistato", label: "Apprendistato" },
-  { value: "tirocinio", label: "Tirocinio" },
-  { value: "consulenza", label: "Consulenza" },
-  { value: "part_time", label: "Part Time" },
-  { value: "interinale", label: "Interinale" },
-  { value: "collaborazione", label: "Collaborazione" },
-  { value: "partita_iva", label: "Partita IVA" },
-  { value: "stagionale", label: "Stagionale" },
-];
 
 export function HrProfiloSheet(props: Props) {
   const t = useT();
   const permissions = usePermissions();
   const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
-  if (canEdit) return <HrProfiloEditor {...props} />;
+  // Chi apre tiene la persona com'era al clic: qui si usa sempre la versione aggiornata dell'elenco.
+  const profilo = useMemo(() => profiloAggiornato(props.profilo, props.allProfili), [props.profilo, props.allProfili]);
+  if (canEdit) return <HrProfiloEditor {...props} profilo={profilo} />;
   return <Dialog open={props.open && !!props.profilo} onOpenChange={props.onOpenChange}>
     <DialogContent aria-describedby={undefined} className="top-1/2 w-[calc(100%-1.5rem)] rounded-xl sm:max-w-lg"><DialogHeader className="pr-8"><DialogTitle>{props.profilo?.nome} {props.profilo?.cognome}</DialogTitle></DialogHeader>
       {props.profilo?.lavora_in_cantiere && <AccessoAppInScheda profiloId={props.profilo.id} />}
@@ -83,16 +77,30 @@ export function HrProfiloSheet(props: Props) {
   </Dialog>;
 }
 
-function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto }: Props) {
+/** Le schede che scrivono sullo stesso modulo: un solo «Salva», fisso in basso, le salva tutte insieme. */
+const CAMPI_ORARIO = new Set<string>(["orario_inizio", "orario_fine", "pausa_pranzo_inizio", "pausa_pranzo_fine", "pausa_pranzo_minuti", "ore_giornaliere"]);
+const CON_MODULO = ["anagrafica", "ruolo", "contratto", "accessi"];
+const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
+
+function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto, apriSuResponsabile }: Props) {
   const t = useT();
+  const conferma = useConfirm();
   const updateMutation = useUpdateHrProfilo();
   const createMutation = useCreateHrProfilo();
   const { data: sedi = [] } = useHrSedi();
   const isEditing = !!profilo;
   const [tab, setTab] = useState("anagrafica");
+  // Una scheda già aperta resta montata: cambiando scheda non si perdono le bozze (costo, WhatsApp).
+  const [visitate, setVisitate] = useState<string[]>([]);
+  const [tuttiICampi, setTuttiICampi] = useState(false);
+  // Riquadri con un salvataggio proprio (costo, CCNL, Cassa, WhatsApp) che hanno qualcosa di scritto e non salvato.
+  const [bozze, setBozze] = useState<Record<string, Bozza>>({});
+  const segnaBozza = useCallback((id: string, bozza: Bozza | null) => setBozze(({ [id]: _via, ...altre }) => bozza ? { ...altre, [id]: bozza } : altre), []);
+  const primaBozza = Object.values(bozze)[0];
 
   const companyIdAttiva = useEffectiveCompanyId();
-  const adminWa = usePermissions().isAdmin;
+  const permessi = usePermissions();
+  const adminWa = permessi.isAdmin;
   const [numeroWa, setNumeroWa] = useState("");
   const [lineaWa, setLineaWa] = useState<Linea | null>(null);
   const [invioWa, setInvioWa] = useState(false);
@@ -100,25 +108,23 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const { data: utentiAzienda } = useCompanyStaffUsers(companyIdAttiva);
   const accesso = profilo ? accessoPiattaforma(profilo, utentiAzienda) : null;
 
-  const { register, handleSubmit, reset, setValue, watch } = useForm<Partial<HrProfilo>>({
-    defaultValues: profilo || {},
-  });
+  const form = useForm<Partial<HrProfilo>>({ defaultValues: profilo || nuovoProfilo() });
+  const { handleSubmit, reset, setValue, getValues, watch } = form;
+  /** I dati salvati da cui è partito il modulo: dicono cosa è stato modificato davvero. */
+  const base = useRef<Partial<HrProfilo>>(profilo || nuovoProfilo());
+  const modificati = campiModificati(base.current, watch());
+  const [foto, setFoto] = useState<File | null>(null);
+  const [invioFoto, setInvioFoto] = useState(false);
+  const daSalvare = modificati.length > 0 || !!foto;
+  const { richiesti } = useDatiRichiesti(open ? companyIdAttiva : null);
+  const mancanti = isEditing ? datiMancanti(watch(), richiesti) : [];
 
   const nuovoOperaio = !profilo && adminWa && !!watch("lavora_in_cantiere");
   useEffect(() => {
     setNumeroWa("");
     setLineaWa(null);
   }, [open, companyIdAttiva, nuovoOperaio]);
-  const mansione = watch("mansione") ?? "";
-  const mansioneId = watch("mansione_id");
-  const vociCatalogo = (catalogo.data ?? []).filter(m => m.attivo || m.id === mansioneId);
-  const nomiCatalogo = new Set(vociCatalogo.map(m => m.nome.toLocaleLowerCase("it")));
-  const storiche = Array.from(new Set(["Operaio", ...allProfili.map(p => p.mansione), mansione]))
-    .filter((nome): nome is string => !!nome && !nomiCatalogo.has(nome.toLocaleLowerCase("it")))
-    .sort((a, b) => a.localeCompare(b, "it"));
-  const valoreMansione = mansioneId || vociCatalogo.find(m => m.nome === mansione)?.id || (mansione ? `testo:${mansione}` : "");
 
-  const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
   const [nome, cognome, email, cf] = watch(["nome", "cognome", "email", "codice_fiscale"]).map(normalizza);
   const corrispondenze = allProfili.filter(p => p.id !== profilo?.id && (
     isEditing ? !!cf && cf !== normalizza(profilo?.codice_fiscale) && cf === normalizza(p.codice_fiscale) :
@@ -133,9 +139,32 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const badgeOccupatoDa = badge
     ? allProfili.find(p => p.id !== profilo?.id && normalizza(p.badge_id) === badge)
     : undefined;
+  const nomeBadge = badgeOccupatoDa && `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim();
 
-  // Torna sempre alla scheda anagrafica quando si apre un profilo diverso.
-  useEffect(() => { if (open) setTab(apriSuCosto ? "contratto" : "anagrafica"); }, [open, profilo?.id, apriSuCosto]);
+  const vaiA = (scheda: string) => {
+    setTab(scheda);
+    setVisitate(v => v.includes(scheda) ? v : [...v, scheda]);
+  };
+
+  const vaiAlCampo = (scheda: string, campo: string) => {
+    vaiA(scheda);
+    setTuttiICampi(true); // sul telefono il campo può essere fra quelli nascosti
+    // La scheda può non essere ancora disegnata: si aspetta il giro dopo.
+    setTimeout(() => { const el = document.getElementById(campo); el?.scrollIntoView?.({ block: "center" }); el?.focus(); }, 60);
+  };
+
+  // Torna sempre alla prima scheda quando si apre un profilo diverso.
+  useEffect(() => {
+    if (!open) return;
+    const prima = apriSuCosto ? "contratto" : apriSuResponsabile ? "ruolo" : "anagrafica";
+    setTab(prima);
+    setVisitate([prima]);
+    setTuttiICampi(!!apriSuResponsabile); // sul telefono il campo sta fra quelli nascosti
+    setFoto(null);
+    if (!apriSuResponsabile) return;
+    const attesa = setTimeout(() => { const el = document.getElementById("hr-responsabile"); el?.scrollIntoView?.({ block: "center" }); el?.focus(); }, 60);
+    return () => clearTimeout(attesa);
+  }, [open, profilo?.id, apriSuCosto, apriSuResponsabile]);
 
   const descendantIds = useMemo(() => {
     if (!profilo?.id) return new Set<string>();
@@ -156,110 +185,113 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     return descendants;
   }, [allProfili, profilo?.id]);
 
+  /* Alla riapertura si riparte dai dati salvati. Se invece la stessa persona si aggiorna a scheda aperta (un altro
+     salvataggio, la lista che si ricarica) ciò che è stato scritto resta: prima spariva senza dirlo. */
+  const aperta = useRef("");
   useEffect(() => {
-    if (profilo) {
-      reset(profilo);
-    } else {
-      reset({
-        nome: "",
-        cognome: "",
-        ...NUOVO_PROFILO_CONTRATTO,
-        colore_avatar: "#0EA5E9",
-        attivo: true,
-      } as unknown as Partial<HrProfilo>);
+    if (!open) { aperta.current = ""; return; }
+    const chiave = profilo?.id ?? "nuovo";
+    if (aperta.current !== chiave) {
+      aperta.current = chiave;
+      base.current = profilo ?? nuovoProfilo();
+      reset(base.current);
+      return;
     }
-  }, [profilo, reset]);
+    if (!profilo || profilo === base.current) return;
+    const unione = unisciAggiornamento(base.current, getValues(), profilo);
+    // Stesso campo cambiato da due parti: si tengono i dati di partenza, così il salvataggio avvisa invece di sovrascrivere.
+    if (!unione) return;
+    base.current = profilo;
+    reset(profilo);
+    for (const [campo, valore] of Object.entries(unione)) setValue(campo as keyof HrProfilo, valore as never, { shouldDirty: true });
+  }, [open, profilo, reset, getValues, setValue]);
+
+  const isPending = invioWa || invioFoto || updateMutation.isPending || createMutation.isPending;
+
+  const abbandona = async () => {
+    if (isPending) return false;
+    if (!daSalvare && !primaBozza) return true;
+    return conferma({
+      title: t("Uscire senza salvare?"),
+      description: t("Le modifiche a questa scheda non sono ancora salvate."),
+      confirmLabel: t("Esci senza salvare"),
+      cancelLabel: t("Continua a modificare"),
+      variant: "destructive",
+    });
+  };
+  const cambiaApertura = async (aperto: boolean) => {
+    if (aperto || await abbandona()) onOpenChange(aperto);
+  };
+
+  /* Un collegamento verso un'altra pagina (Richieste, mezzi) smonta la scheda: prima si chiede, poi si segue. */
+  const seguiComunque = useRef(false);
+  const primaDiUscire = async (e: MouseEvent) => {
+    const link = (e.target as HTMLElement).closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!link || link.target === "_blank" || e.metaKey || e.ctrlKey || seguiComunque.current || (!daSalvare && !primaBozza && !isPending)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!await abbandona()) return;
+    seguiComunque.current = true;
+    link.click();
+    seguiComunque.current = false;
+  };
 
   const onSubmit = async (data: Partial<HrProfilo>) => {
-    if (stessoCf) { toast.error(t("Esiste già un profilo con questo codice fiscale.")); return; }
-    if (badgeOccupatoDa) {
-      toast.error(t("Il Badge ID è già assegnato a {nome}: scegline uno diverso o lascialo vuoto.", { nome: `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim() }));
-      return;
-    }
-    // Remove non-DB fields that come from OrgTreeNode or joined data
-    const {
-      children, depth, sede, responsabile,
-      employee_first_name, employee_last_name, employee_email, employee_phone,
-      ...sanitized
-    } = data as any;
+    if (isPending) return;
+    const ferma = (scheda: string, messaggio: string) => { vaiA(scheda); toast.error(messaggio); };
+    if (stessoCf) return ferma("anagrafica", t("Esiste già un profilo con questo codice fiscale."));
+    if (nomeBadge) return ferma("accessi", t("Il Badge ID è già assegnato a {nome}: scegline uno diverso o lascialo vuoto.", { nome: nomeBadge }));
 
-    // Saved by its dedicated RPC; the form snapshot must not undo a mode change.
-    delete sanitized.presenze_da_orario_dal;
-
-    // Convert empty strings to null for nullable fields (prevents FK/date/UUID errors)
-    const NULLABLE_FIELDS = [
-      "responsabile_id", "sede_id", "data_nascita", "data_assunzione", "data_cessazione",
-      "codice_fiscale", "email", "telefono", "telefono_privato", "email_privata",
-      "indirizzo", "iban", "foto_url", "matricola", "livello_ccnl", "note", "note_interne",
-      "badge_id", "pin_timbratura", "luogo_nascita", "citta_residenza", "cap_residenza",
-      "contatto_emergenza_nome", "contatto_emergenza_telefono", "stato_civile",
-      "orario_inizio", "orario_fine", "pausa_pranzo_inizio", "pausa_pranzo_fine", "mansione", "reparto", "sesso",
-    ];
-    for (const field of NULLABLE_FIELDS) {
-      if (field in sanitized && sanitized[field] === "") {
-        sanitized[field] = null;
-      }
-    }
-
-    sanitized.nome = sanitized.nome?.trim();
-    sanitized.cognome = sanitized.cognome?.trim();
-
-    if (!sanitized.nome || !sanitized.cognome) {
-      toast.error(t("Nome e cognome sono obbligatori"));
-      return;
-    }
+    const sanitized = pulisciProfilo(data) as Partial<HrProfilo> & { wa_iniziale?: string };
+    if (!sanitized.nome || !sanitized.cognome) return ferma("anagrafica", t("Nome e cognome sono obbligatori"));
 
     if (profilo?.id && sanitized.responsabile_id) {
-      if (sanitized.responsabile_id === profilo.id) {
-        toast.error(t("Un profilo non può essere responsabile di sé stesso"));
-        return;
+      if (sanitized.responsabile_id === profilo.id) return ferma("ruolo", t("Un profilo non può essere responsabile di sé stesso"));
+      if (descendantIds.has(sanitized.responsabile_id)) return ferma("ruolo", t("Non puoi assegnare come responsabile un collaboratore già sotto questo profilo"));
+    }
+    if (sanitized.sede_id && !sedi.some((s) => s.id === sanitized.sede_id)) return ferma("ruolo", t("La sede selezionata non è valida per questa azienda"));
+
+    try { Object.assign(sanitized, normalizeHrNumbers(sanitized as Record<string, unknown>)); }
+    catch (error) { return ferma("contratto", error instanceof Error ? error.message : t("Controlla orario e saldi")); }
+    if (sanitized.data_assunzione && sanitized.data_cessazione && sanitized.data_cessazione < sanitized.data_assunzione)
+      return ferma("contratto", t("La cessazione precede l’assunzione."));
+    sanitized.attivo = profiloAttivoAllaData(sanitized as Parameters<typeof profiloAttivoAllaData>[0]);
+    // Le ore al giorno si ricalcolano solo se l'orario è stato toccato: chi corregge un telefono non deve cambiarle.
+    if (!profilo || modificati.some((k) => CAMPI_ORARIO.has(k))) {
+      try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
+      catch (error) { return ferma("contratto", error instanceof Error ? error.message : t("Controlla orario e saldi")); }
+    }
+
+    if (profilo) {
+      if (foto) {
+        setInvioFoto(true);
+        try { sanitized.foto_url = await caricaFotoPersona(profilo, foto); }
+        catch (e) { toast.error(messaggioErrore(e, t("Foto non caricata. Riprova."))); return; }
+        finally { setInvioFoto(false); }
       }
-      if (descendantIds.has(sanitized.responsabile_id)) {
-        toast.error(t("Non puoi assegnare come responsabile un collaboratore già sotto questo profilo"));
-        return;
+      try { await updateMutation.mutateAsync({ ...sanitized, id: profilo.id }); }
+      catch {
+        if (foto && sanitized.foto_url) void deleteHrFile(sanitized.foto_url).catch((): void => undefined); // non resta un file di nessuno
+        return; // la mutazione mostra l'errore, la scheda resta aperta con ciò che è stato scritto
       }
-    }
-
-    if (sanitized.sede_id && !sedi.some((s) => s.id === sanitized.sede_id)) {
-      toast.error(t("La sede selezionata non è valida per questa azienda"));
-      return;
-    }
-
-    try { Object.assign(sanitized, normalizeHrNumbers(sanitized)); }
-    catch (error) { toast.error(error instanceof Error ? error.message : t("Controlla orario e saldi")); return; }
-
-    if (sanitized.data_assunzione && sanitized.data_cessazione && sanitized.data_cessazione < sanitized.data_assunzione) {
-      setTab("contratto");
-      toast.error(t("La cessazione precede l’assunzione."));
-      return;
-    }
-    sanitized.attivo = profiloAttivoAllaData(sanitized);
-    try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
-    catch (error) { toast.error(error instanceof Error ? error.message : "Controlla l’orario"); return; }
-
-    if (isEditing && profilo) {
-      try {
-        await updateMutation.mutateAsync({ ...sanitized, id: profilo.id });
-      } catch {
-        // La mutazione mostra l'errore. Conserva la scheda aperta per il confronto.
+      if (foto && profilo.foto_url) void deleteHrFile(profilo.foto_url).catch((): void => undefined);
+      setFoto(null);
+      // Un riquadro con il suo salvataggio ha ancora una bozza: la scheda resta aperta, altrimenti andrebbe persa.
+      if (primaBozza) {
+        base.current = { ...base.current, ...data, foto_url: sanitized.foto_url ?? null }; // solo ciò che è partito, non quello scritto nel frattempo
+        vaiA(primaBozza.scheda);
+        toast.info(t("Resta da salvare: {nome}", { nome: primaBozza.nome }));
         return;
       }
     } else {
       const numero = nuovoOperaio && numeroWa.trim() ? numeroWhatsAppOperativo(numeroWa) : null;
-      if (nuovoOperaio && numeroWa.trim() && !numero) {
-        setTab("anagrafica");
-        toast.error("Controlla il numero WhatsApp");
-        return;
-      }
+      if (nuovoOperaio && numeroWa.trim() && !numero) return ferma("accessi", t("Controlla il numero WhatsApp"));
       if (numero && companyIdAttiva) {
         setInvioWa(true);
         try {
-          if (!await numeroLibero(companyIdAttiva,numero)) {
-            toast.error("Numero già associato. Verifica la scheda esistente.");
-            return;
-          }
+          if (!await numeroLibero(companyIdAttiva, numero)) return ferma("accessi", t("Numero già associato. Verifica la scheda esistente."));
           sanitized.wa_iniziale = "+" + numero;
-        } catch { toast.error("Verifica del numero non disponibile. Riprova."); return; }
+        } catch { toast.error(t("Verifica del numero non disponibile. Riprova.")); return; }
         finally { setInvioWa(false); }
       }
       let id: string;
@@ -267,28 +299,57 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
       catch { return; }
       if (numero && lineaWa && companyIdAttiva) {
         setInvioWa(true);
-        try { await invita(companyIdAttiva, numero, lineaWa, {hr:id}); }
-        catch { toast.error("Profilo creato. Verifica l’avviso in WhatsApp prima di riprovare."); }
+        try { await invita(companyIdAttiva, numero, lineaWa, { hr: id }); }
+        catch { toast.error(t("Profilo creato. Verifica l’avviso in WhatsApp prima di riprovare.")); }
         finally { setInvioWa(false); }
       }
     }
     onOpenChange(false);
   };
 
-  const isPending = invioWa || updateMutation.isPending || createMutation.isPending;
+  const conModulo = CON_MODULO.includes(tab);
+  const extra = tuttiICampi ? "" : "max-sm:hidden";
+  const vedeCosto = !!permessi.canViewPersone && !!permessi.canViewCosts;
+  const schede = [
+    { value: "anagrafica", label: t("Anagrafica"), icon: User },
+    { value: "ruolo", label: t("Ruolo"), icon: Target },
+    { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase },
+    { value: "accessi", label: t("App e accessi"), icon: Smartphone },
+    // Documenti e assenze appartengono a una persona già salvata.
+    ...(isEditing ? [
+      { value: "documenti", label: t("Documenti"), icon: FileText },
+      { value: "assenze", label: t("Assenze"), icon: CalendarDays },
+    ] : []),
+  ];
+  const pannello = (value: string) => ({
+    value,
+    forceMount: (visitate.includes(value) || undefined) as true | undefined,
+    className: "relative m-0 min-h-0 flex-1 overflow-y-auto px-6 py-5 data-[state=inactive]:hidden max-sm:px-4 max-sm:py-4", // relative: gli elementi nascosti dei menu non allungano il riquadro
+  });
+  const mostraTutti = !tuttiICampi && (
+    <Button type="button" variant="outline" className="w-full sm:hidden" onClick={() => setTuttiICampi(true)}>{t("Mostra tutti i campi")}</Button>
+  );
+
+  const whatsapp = open && companyIdAttiva && profilo?.employee_id
+    ? <WhatsAppPersonale azienda={companyIdAttiva} id={profilo.employee_id} />
+    : nuovoOperaio && companyIdAttiva ? (
+      <SezioneScheda titolo={t("WhatsApp operativo")} descrizione={t("Per inviare DDT e rapportini senza account. Anche il telefono ordinario può essere riconosciuto.")}>
+        <Campo id="nuovo-whatsapp" etichetta={t("Numero WhatsApp (facoltativo)")}>
+          <Input type="tel" placeholder="+39 333 1234567" value={numeroWa} onChange={e => { setNumeroWa(e.target.value); setLineaWa(null); }} />
+        </Campo>
+        {numeroWhatsAppOperativo(numeroWa) && <Benvenuto azienda={companyIdAttiva} value={lineaWa} onChange={setLineaWa} />}
+      </SezioneScheda>
+    ) : profilo && adminWa ? (
+      <p className="text-xs text-muted-foreground">{t("Per il WhatsApp operativo attiva «Lavora in cantiere» e salva. Per chi lavora in ufficio vale il telefono del suo profilo.")}</p>
+    ) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
+    <Dialog open={open} onOpenChange={(v) => void cambiaApertura(v)}>
+      <DialogContent aria-describedby={undefined} onClickCapture={(e) => void primaDiUscire(e)} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
         <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-3 pt-4 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
           {isEditing && profilo ? (
             <div className="flex items-center gap-3.5 pr-8">
-              <div
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-bold uppercase text-white shadow-sm ring-2 ring-white"
-                style={{ backgroundColor: profilo.colore_avatar || "#0EA5E9" }}
-              >
-                {`${profilo.nome?.[0] ?? ""}${profilo.cognome?.[0] ?? ""}`}
-              </div>
+              <FotoPersona profilo={profilo} file={foto} onFile={setFoto} />
               <div className="min-w-0 flex-1">
                 <DialogTitle className="truncate text-left text-lg leading-tight">
                   {profilo.nome} {profilo.cognome}
@@ -332,354 +393,105 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
               </div>
             </div>
           ) : (
-            <DialogTitle className="text-left">{t("Nuovo Profilo HR")}</DialogTitle>
+            <DialogTitle className="text-left">{t("Nuova persona")}</DialogTitle>
           )}
         </DialogHeader>
-
-        {/* Le sezioni del fascicolo restano raggiungibili anche dal cantiere. */}
-        <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className={cn("mx-6 mt-3 flex h-auto w-auto justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2 max-sm:justify-start")}>
-            {[
-              { value: "anagrafica", label: t("Anagrafica"), icon: User, disabled: false },
-              { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase, disabled: false },
-              { value: "ruolo", label: t("Ruolo"), icon: Target, disabled: !isEditing },
-              { value: "documenti", label: t("Documenti"), icon: FileText, disabled: !isEditing },
-              { value: "assenze", label: t("Assenze"), icon: CalendarDays, disabled: !isEditing },
-            ].map(({ value, label, icon: Icon, disabled }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                disabled={disabled}
-                className={cn(
-                  "flex shrink-0 items-center gap-1 rounded-lg py-2 text-xs font-medium text-slate-500 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm sm:flex-row sm:gap-1.5",
-                  "tap-compact max-sm:h-8 max-sm:py-0",
-                )}
-              >
-                <Icon className="h-4 w-4 max-sm:hidden" />
+        <DatiMancanti mancanti={mancanti} onVai={vaiAlCampo} />
+        <BozzeScheda.Provider value={segnaBozza}>
+        <Tabs key={profilo?.id ?? "nuovo"} value={tab} onValueChange={vaiA} className="flex min-h-0 flex-1 flex-col">
+          <TabsList className="mx-6 mt-3 flex h-auto w-auto shrink-0 justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2">
+            {schede.map(({ value, label, icon: Icon }) => (
+              <TabsTrigger key={value} value={value}
+                className="tap-compact flex shrink-0 items-center gap-1.5 rounded-lg py-2 text-xs font-medium text-slate-600 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm max-sm:h-9 max-sm:py-0">
+                <Icon className="h-4 w-4 max-sm:hidden" aria-hidden="true" />
                 <span>{label}</span>
               </TabsTrigger>
             ))}
           </TabsList>
 
-          <TabsContent value="contratto" className="flex-1 min-h-0 m-0">
-            <ScrollArea className="h-full px-6 max-sm:px-4"><div className="space-y-6 py-4">
-              <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-                  {/* Contratto */}
-                  <div>
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("CONTRATTO")}</h4>
-                    <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
-                      <div>
-                        <Label>{t("Tipo Contratto")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("tipo_contratto")}>
-                          {TIPO_CONTRATTO_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{t(o.label)}</option>))}
-                        </UniformSelect>
-                      </div>
-                      {!isEditing && <div><Label>CCNL iniziale (facoltativo)</Label><Input {...register("ccnl")} /></div>}
-                      {!isEditing && <div><Label>Livello iniziale (facoltativo)</Label><Input {...register("livello_ccnl")} /></div>}
-                      <div><Label>{t("Matricola")}</Label><Input {...register("matricola")} /></div>
-                      <div><Label>{t("Data Assunzione")}</Label><Input type="date" {...register("data_assunzione")} /></div>
-                      <div><Label>{t("Data Cessazione")}</Label><Input aria-label={t("Data Cessazione")} type="date" {...register("data_cessazione")} /></div>
-                      {watch("data_cessazione") && <p className="col-span-2 text-sm text-amber-800">{t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}</p>}
-                      <div className="col-span-2 max-sm:hidden"><Label>IBAN</Label><Input {...register("iban")} /></div>
-                    </div>
-                    {isEditing && (
-                      <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1 max-sm:hidden">
-                        <Info className="h-3 w-3" /> {t("Carica il contratto firmato nella scheda")} <b>{t("Documenti & Scadenze")}</b>.
-                      </p>
-                    )}
-                    {isEditing && profilo && (
-                      <details open={apriSuCosto || undefined} className="mt-3 rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
-                        <CostoPersonaHr key={profilo.id} profiloId={profilo.id} />
-                      </details>
-                    )}
-                  </div>
-
-                  <Separator />
-
-                  <OrarioPersonaFields register={register} watch={watch} />
-                  {profilo && companyIdAttiva && <PresenzeDaOrario company={companyIdAttiva} profile={profilo.id} />}
-
-                  {/* Ferie */}
-                  <details className="rounded-lg border p-3">
-                    <summary className="cursor-pointer text-sm font-medium">{t("Dati precedenti e ROL")}</summary>
-                    {isEditing && <p className="mt-2 text-xs text-muted-foreground">CCNL precedente: {profilo?.ccnl || "—"} · Livello: {profilo?.livello_ccnl || "—"}. Il contratto con decorrenza si configura qui sotto.</p>}
-                    <p className="my-2 text-xs text-muted-foreground">{t("Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.")}</p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div><Label htmlFor="ore_settimanali">Ore settimanali precedenti</Label><Input id="ore_settimanali" type="number" min="0" step="0.25" {...register("ore_settimanali", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Ferie Annuali (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_anno_giorni", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Ferie Residue (gg)")}</Label><Input type="number" step="0.5" {...register("ferie_residue", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Permessi Annuali (ore)")}</Label><Input type="number" step="0.5" {...register("permessi_anno_ore", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("Permessi Residui (ore)")}</Label><Input type="number" step="0.5" {...register("permessi_residui_ore", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("ROL Annuali (ore)")}</Label><Input type="number" step="0.5" {...register("rol_anno_ore", { valueAsNumber: true })} /></div>
-                      <div><Label>{t("ROL Residui (ore)")}</Label><Input type="number" step="0.5" {...register("rol_residuo_ore", { valueAsNumber: true })} /></div>
-                    </div>
-                  </details>
-
-                  <Separator />
-
-                <Button type="submit" disabled={isPending}>{isEditing ? t("Salva rapporto e orario") : t("Crea profilo")}</Button>
-              </form>
-              {profilo && companyIdAttiva ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id}/> : <p className="text-sm text-muted-foreground">{t("Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.")}</p>}
-            </div></ScrollArea>
-          </TabsContent>
-
-          {/* ── ANAGRAFICA ──────────────────────────────────────────────── */}
-          <TabsContent value="anagrafica" className="flex-1 min-h-0 m-0">
-            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col h-full">
-              {/* Mobile: nome e cognome, email e telefono, mansione e reparto,
-                  contratto e assunzione, profilo attivo. Gli altri campi restano
-                  nel modulo (e si salvano com'erano) ma si modificano al computer. */}
-              <ScrollArea className="min-h-0 flex-1 px-6 max-sm:px-4">
-                <div className="space-y-6 py-4 max-sm:flex max-sm:flex-col max-sm:space-y-3 max-sm:py-3">
-                  {corrispondenze.length > 0 && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-                    <p className="font-medium">{stessoCf ? t("Codice fiscale già presente") : t("Verifica se la persona è già in azienda")}</p>
-                    {corrispondenze.map(p => <div key={p.id} className="flex items-center justify-between gap-2">
-                      <span>{p.nome} {p.cognome} · {p.mansione || t("Mansione da definire")}{!p.attivo && ` ${t("· Inattivo")}`}</span>
-                      {onApriProfilo && <Button type="button" size="sm" variant="link" onClick={() => onApriProfilo(p)}>{t("Apri profilo")}</Button>}
-                    </div>)}
-                  </div>}
-                  {!isEditing && <p className="text-sm text-muted-foreground">{t("La creazione del profilo non conferma l’idoneità alla mansione. Verifica contratto, documenti e formazione.")}</p>}
-                  {isEditing && (watch("attivo") === false || watch("data_cessazione")) && (
-                    <div className="rounded-md border p-3 text-sm">
-                      <p>{t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}</p>
-                      <Button type="button" variant="link" onClick={() => setTab("documenti")}>{t("Documenti")}</Button>
-                      <Button type="button" variant="link" onClick={() => setTab("contratto")}>{t("Contratto e saldi")}</Button>
-                    </div>
-                  )}
-                  {/* Dati Personali */}
-                  <div>
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("DATI PERSONALI")}</h4>
-                    <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
-                      <div><Label>{t("Nome *")}</Label><Input {...register("nome")} required /></div>
-                      <div><Label>{t("Cognome *")}</Label><Input {...register("cognome")} required /></div>
-                      <div><Label>{t("Codice Fiscale")}</Label><Input aria-label={t("Codice Fiscale")} {...register("codice_fiscale")} /></div>
-                      <div className="max-sm:hidden">
-                        <Label>{t("Sesso")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("sesso")}>
-                          <option value="">—</option><option value="M">M</option><option value="F">F</option><option value="Altro">{t("Altro")}</option>
-                        </UniformSelect>
-                      </div>
-                      <div className="max-sm:hidden"><Label>{t("Data Nascita")}</Label><Input type="date" {...register("data_nascita")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Luogo Nascita")}</Label><Input {...register("luogo_nascita")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Nazionalità")}</Label><Input {...register("nazionalita")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Stato civile")}</Label><Input {...register("stato_civile")} /></div>
-                    </div>
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  {/* Residenza & Recapiti */}
-                  <div>
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("RESIDENZA & RECAPITI")}</h4>
-                    <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
-                      <div className="col-span-2 max-sm:hidden">
-                        <Label htmlFor="hr-indirizzo">{t("Indirizzo")}</Label>
-                        <CampoIndirizzo
-                          id="hr-indirizzo"
-                          value={watch("indirizzo") ?? ""}
-                          onChange={(v) => setValue("indirizzo", v, { shouldDirty: true })}
-                          onScegli={(a) => riempiCampi(a, (campo, valore) => {
-                            if (campo === "via") setValue("indirizzo", valore, { shouldDirty: true });
-                            else if (campo === "citta") setValue("citta_residenza", valore, { shouldDirty: true });
-                            else if (campo === "cap") setValue("cap_residenza", valore, { shouldDirty: true });
-                          })}
-                        />
-                      </div>
-                      <div className="max-sm:hidden"><Label>{t("Città")}</Label><Input {...register("citta_residenza")} /></div>
-                      <div className="max-sm:hidden"><Label>CAP</Label><Input {...register("cap_residenza")} /></div>
-                      <div><Label>Email</Label><Input type="email" {...register("email")} /></div>
-                      <div><Label>{t("Telefono")}</Label><Input {...register("telefono")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Email privata")}</Label><Input type="email" {...register("email_privata")} /></div>
-                      <div className="max-sm:hidden"><Label>{t("Telefono privato")}</Label><Input {...register("telefono_privato")} /></div>
-                    </div>
-                    {open && companyIdAttiva && profilo?.employee_id
-                      ? <WhatsAppPersonale azienda={companyIdAttiva} id={profilo.employee_id} />
-                      : nuovoOperaio && companyIdAttiva ? <section className="mt-3 space-y-2 rounded-xl border p-3 text-sm">
-                        <Label htmlFor="nuovo-whatsapp">WhatsApp operativo · facoltativo</Label>
-                        <Input id="nuovo-whatsapp" type="tel" placeholder="+39 333 1234567" value={numeroWa}
-                          onChange={e => { setNumeroWa(e.target.value); setLineaWa(null); }} />
-                        <p>Per inviare DDT e rapportini senza account. Anche il telefono ordinario può essere riconosciuto.</p>
-                        {numeroWhatsAppOperativo(numeroWa) && <Benvenuto azienda={companyIdAttiva} value={lineaWa} onChange={setLineaWa}/>}
-                      </section> : <p className="mt-2 text-xs text-muted-foreground">Per WhatsApp operativo, se la persona lavora in cantiere, attiva “Lavora in cantiere”. Il numero operativo si configura come amministratore. Per gli utenti di ufficio vale il telefono in Il mio profilo.</p>}
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  {/* Organigramma — mobile: in fondo, così «Profilo attivo» chiude il modulo. */}
-                  <div className="max-sm:order-1">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3 max-sm:hidden">{t("ORGANIGRAMMA")}</h4>
-                    <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
-                      <div><Label htmlFor="hr-mansione">{t("Mansione")}</Label>
-                        <UniformSelect id="hr-mansione" className="w-full" value={valoreMansione} onChange={e => {
-                          const value = e.target.value;
-                          const voce = vociCatalogo.find(m => m.id === value);
-                          setValue("mansione_id", voce?.id ?? null, { shouldDirty: true });
-                          setValue("mansione", voce?.nome ?? (value ? value.slice(6) : null), { shouldDirty: true });
-                        }}>
-                          <option value="">{t("Nessuna mansione")}</option>
-                          {mansioneId && !vociCatalogo.some(m => m.id === mansioneId) && <option value={mansioneId}>{mansione || t("Mansione attuale")}</option>}
-                          {vociCatalogo.map(m => <option key={m.id} value={m.id}>{m.nome}{m.area ? ` · ${m.area}` : ""}</option>)}
-                          {storiche.map(nome => <option key={nome} value={`testo:${nome}`}>{nome}</option>)}
-                        </UniformSelect>
-                        {catalogo.isError && <button type="button" className="text-xs text-primary" onClick={() => catalogo.refetch()}>{t("Ricarica catalogo mansioni")}</button>}
-                      </div>
-                      <div><Label>{t("Reparto")}</Label><Input {...register("reparto")} /></div>
-                      <div className="col-span-2 max-sm:hidden">
-                        <Label>{t("Responsabile")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("responsabile_id")}>
-                          <option value="">{t("Nessuno (root)")}</option>
-                          {allProfili.filter((p) => p.id !== profilo?.id && !descendantIds.has(p.id)).map((p) => (
-                            <option key={p.id} value={p.id}>{p.nome} {p.cognome} {p.mansione ? `(${p.mansione})` : ""}</option>
-                          ))}
-                        </UniformSelect>
-                      </div>
-                      <div className="max-sm:hidden">
-                        <Label>{t("Sede HR")}</Label>
-                        <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {...register("sede_id")}>
-                          <option value="">{t("Nessuna sede")}</option>
-                          {sedi.map((s) => (<option key={s.id} value={s.id}>{s.nome}{!s.attiva ? ` ${t("(inattiva)")}` : ""}</option>))}
-                        </UniformSelect>
-                      </div>
-                      <div className="max-sm:hidden"><Label>{t("Colore Avatar")}</Label><Input type="color" {...register("colore_avatar")} className="h-10 p-1" /></div>
-                      <div className="col-span-2 flex items-center justify-between rounded-md border px-3 py-2 max-sm:order-last">
-                        <div>
-                          <Label>{t("Profilo attivo")}</Label>
-                          <p className="text-xs text-muted-foreground max-sm:hidden">{t("I profili inattivi restano nello storico ma non compaiono nei flussi operativi.")}</p>
-                        </div>
-                        <Switch checked={watch("attivo") ?? true} onCheckedChange={(checked) => setValue("attivo", checked)} />
-                      </div>
-                      <div className="col-span-2 flex items-center justify-between rounded-md border px-3 py-2 max-sm:order-last">
-                        <div>
-                          <Label htmlFor="hr-lavora-in-cantiere">{t("Lavora in cantiere")}</Label>
-                          <p className="text-xs text-muted-foreground max-sm:hidden">{t("Usa questa stessa scheda in Manodopera e Mezzi per squadre e commesse. Puoi attivare l’app in seguito dalla scheda operaio.")}</p>
-                        </div>
-                        <Switch
-                          id="hr-lavora-in-cantiere"
-                          checked={watch("lavora_in_cantiere") ?? false}
-                          onCheckedChange={(checked) => setValue("lavora_in_cantiere", checked)}
-                        />
-                      </div>
-                      {watch("lavora_in_cantiere") && (
-                        <div className="col-span-2 flex items-center justify-between rounded-md border px-3 py-2 max-sm:order-last">
-                          <div>
-                            <Label htmlFor="hr-timbra-dall-app">{t("Timbra dall'app")}</Label>
-                            <p className="text-xs text-muted-foreground max-sm:hidden">{t("Spento: nell'app non vede la timbratura, le ore le segna il caposquadra o l'ufficio. Vale solo se la timbratura dall'app è accesa per l'azienda (Regole dell'area operai).")}</p>
-                          </div>
-                          <Switch
-                            id="hr-timbra-dall-app"
-                            checked={watch("timbra_dall_app") ?? true}
-                            onCheckedChange={(checked) => setValue("timbra_dall_app", checked)}
-                          />
-                        </div>
-                      )}
-                      {watch("lavora_in_cantiere") && (
-                        <div className="col-span-2 flex items-center justify-between rounded-md border px-3 py-2 max-sm:order-last">
-                          <div>
-                            <Label htmlFor="hr-vede-telefono">{t("Vede il telefono dei clienti")}</Label>
-                            <p className="text-xs text-muted-foreground max-sm:hidden">{t("Conta solo se l'azienda ha scelto «Solo chi ha la spunta» (Regole dell'area operai).")}</p>
-                          </div>
-                          <Switch
-                            id="hr-vede-telefono"
-                            checked={watch("vede_telefono_clienti") ?? false}
-                            onCheckedChange={(checked) => setValue("vede_telefono_clienti", checked)}
-                          />
-                        </div>
-                      )}
-                      {profilo?.user_id && <LinguaAppDipendente userId={profilo.user_id} />}
-                    </div>
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  <Button type="button" variant="outline" onClick={() => setTab("contratto")}>{t("Gestisci contratto, orario e saldi")}</Button>
-
-                  {/* Contatto Emergenza */}
-                  <div className="max-sm:hidden">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("CONTATTO EMERGENZA")}</h4>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div><Label>{t("Nome")}</Label><Input {...register("contatto_emergenza_nome")} /></div>
-                      <div><Label>{t("Telefono")}</Label><Input {...register("contatto_emergenza_telefono")} /></div>
-                    </div>
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  {/* Badge */}
-                  <div className="max-sm:hidden">
-                    <h4 className="text-sm font-semibold text-muted-foreground mb-3">{t("BADGE & ACCESSI")}</h4>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <Label>{t("Badge ID")}</Label>
-                        <Input {...register("badge_id")} aria-invalid={!!badgeOccupatoDa} className={cn(badgeOccupatoDa && "border-red-400 focus-visible:ring-red-300")} />
-                        <p className={cn("mt-1 text-xs", badgeOccupatoDa ? "text-red-600" : "text-muted-foreground")}>
-                          {badgeOccupatoDa
-                            ? t("Già assegnato a {nome}: ogni persona deve avere un badge diverso.", { nome: `${badgeOccupatoDa.nome} ${badgeOccupatoDa.cognome}`.trim() })
-                            : t("Numero del badge o del tesserino, uno per persona. Non è l'accesso all'app.")}
-                        </p>
-                      </div>
-                      <div>
-                        <Label>{t("PIN Timbratura")}</Label>
-                        <Input {...register("pin_timbratura")} type="password" />
-                        <p className="mt-1 text-xs text-muted-foreground">{t("Codice che la persona digita per timbrare. Non è la password di accesso.")}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Separator className="max-sm:hidden" />
-
-                  {/* Mezzi e attrezzi in carico (solo lettura, si cambiano dalla scheda del mezzo) */}
-                  {isEditing && profilo?.id && <MezziInCaricoProfilo hrProfiloId={profilo.id} />}
-
-                  {/* Note */}
-                  <div className="max-sm:hidden">
-                    <Label>{t("Note Interne")}</Label>
-                    <Textarea {...register("note_interne")} rows={3} />
-                  </div>
-                </div>
-              </ScrollArea>
-
-              <div className="shrink-0 border-t px-6 py-4 flex gap-2 justify-end max-sm:px-4 max-sm:py-3">
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="max-sm:hidden">{t("Annulla")}</Button>
-                <Button type="submit" disabled={isPending || stessoCf || !!badgeOccupatoDa} className="max-sm:flex-1">
-                  {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-                  {isEditing ? t("Salva") : t("Crea Profilo")}
-                </Button>
-              </div>
+          <TabsContent {...pannello("anagrafica")}>
+            <form id="scheda-anagrafica" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+              {corrispondenze.length > 0 && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                <p className="font-medium">{stessoCf ? t("Codice fiscale già presente") : t("Verifica se la persona è già in azienda")}</p>
+                {corrispondenze.map(p => <div key={p.id} className="flex items-center justify-between gap-2">
+                  <span>{p.nome} {p.cognome} · {p.mansione || t("Mansione da definire")}{!p.attivo && ` ${t("· Inattivo")}`}</span>
+                  {onApriProfilo && <Button type="button" size="sm" variant="link" onClick={async () => { if (await abbandona()) onApriProfilo(p); }}>{t("Apri profilo")}</Button>}
+                </div>)}
+              </div>}
+              {!isEditing && <p className="text-sm text-muted-foreground">{t("Bastano nome e cognome: il resto si completa anche dopo. Documenti, assenze e costo si aggiungono a scheda creata.")}</p>}
+              <SchedaAnagrafica form={form} extra={extra} conProvincia={allProfili.some((p) => "provincia_residenza" in p)} />
+              {mostraTutti}
             </form>
           </TabsContent>
 
-          {/* ── RUOLO & OBIETTIVI ───────────────────────────────────────── */}
-          <TabsContent value="ruolo" className="flex-1 min-h-0 m-0">
-            <ScrollArea className="h-full px-6"><div className="py-4">
-              {isEditing && profilo
-                ? <HrRuoloObiettiviTab profilo={profilo} />
-                : <p className="text-sm text-muted-foreground py-8 text-center">{t("Salva prima il profilo per gestire ruolo e obiettivi.")}</p>}
-            </div></ScrollArea>
+          <TabsContent {...pannello("ruolo")}>
+            <div className="space-y-6">
+              <form id="scheda-ruolo" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <SchedaRuolo form={form} profiloId={profilo?.id} allProfili={allProfili} esclusi={descendantIds} sedi={sedi}
+                  mansioni={catalogo.data ?? []} catalogoInErrore={!!catalogo.isError} ricaricaCatalogo={() => void catalogo.refetch()} extra={extra} />
+                {mostraTutti}
+              </form>
+              {profilo && <HrRuoloObiettiviTab profilo={profilo} mansioneId={watch("mansione_id") ?? null}
+                mansione={watch("mansione") ?? null}
+                responsabilita={watch("responsabilita") ?? []}
+                onResponsabilita={(v) => setValue("responsabilita", v, { shouldDirty: true })} />}
+              {profilo && <MezziInCaricoProfilo hrProfiloId={profilo.id} />}
+            </div>
           </TabsContent>
 
-          {/* ── DOCUMENTI & SCADENZE ────────────────────────────────────── */}
-          <TabsContent value="documenti" className="flex-1 min-h-0 m-0">
-            <ScrollArea className="h-full px-6 max-sm:px-4"><div className="py-4 max-sm:py-3">
-              {isEditing && profilo
-                ? <>
-                  {/* QR del tesserino: solo per chi lavora in cantiere (23/11/2026). */}
-                  {profilo.lavora_in_cantiere && <TesserinoQrUfficio profiloId={profilo.id}
-                    nome={[profilo.nome, profilo.cognome].filter(Boolean).join(" ")} puoModificare />}
-                  <HrDocumentiSection profiloId={profilo.id} companyId={profilo.company_id} />
-                </>
-                : <p className="text-sm text-muted-foreground py-8 text-center">{t("Salva prima il profilo per gestire i documenti.")}</p>}
-            </div></ScrollArea>
+          <TabsContent {...pannello("contratto")}>
+            <div className="space-y-6">
+              <form id="scheda-contratto" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <SchedaContratto form={form} nuovo={!isEditing} extra={extra} />
+              </form>
+              {/* Da qui in giù ogni riquadro ha il suo salvataggio e sta fuori dal modulo: prima «Invio» in un importo
+                  salvava la scheda, la chiudeva e perdeva la bozza del costo. */}
+              {profilo && companyIdAttiva && <PresenzeDaOrario company={companyIdAttiva} profile={profilo.id} />}
+              {profilo && vedeCosto && (
+                <details open={apriSuCosto || undefined} className="rounded-lg border p-3"
+                  ref={(el) => { if (el && apriSuCosto && !el.dataset.mostrato) { el.dataset.mostrato = "1"; el.scrollIntoView?.({ block: "start" }); } }}>
+                  <summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
+                  <div className="pt-3"><CostoPersonaHr key={profilo.id} profiloId={profilo.id} inScheda /></div>
+                </details>
+              )}
+              {profilo && companyIdAttiva
+                ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id} persona={watch()} saldiInGiorni={<SaldiInGiorni form={form} />} />
+                : <p className="text-sm text-muted-foreground">{t("Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.")}</p>}
+              {mostraTutti}
+            </div>
           </TabsContent>
 
-          {/* ── ASSENZE & MALATTIE ──────────────────────────────────────── */}
-          <TabsContent value="assenze" className="flex-1 min-h-0 m-0">
-            <ScrollArea className="h-full px-6"><div className="py-4">
-              {isEditing && profilo
-                ? <HrAssenzeSection profiloId={profilo.id} companyId={profilo.company_id} />
-                : <p className="text-sm text-muted-foreground py-8 text-center">{t("Salva prima il profilo per registrare le assenze.")}</p>}
-            </div></ScrollArea>
+          <TabsContent {...pannello("accessi")}>
+            <div className="space-y-6">
+              <form id="scheda-accessi" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <SchedaAccessi form={form} badgeOccupatoDa={nomeBadge} userId={profilo?.user_id} extra={extra} />
+                {mostraTutti}
+              </form>
+              {whatsapp}
+              {profilo?.lavora_in_cantiere && <TesserinoQrUfficio profiloId={profilo.id}
+                nome={[profilo.nome, profilo.cognome].filter(Boolean).join(" ")} puoModificare />}
+            </div>
           </TabsContent>
+
+          {profilo && <TabsContent {...pannello("documenti")}><HrDocumentiSection profiloId={profilo.id} companyId={profilo.company_id} /></TabsContent>}
+          {profilo && <TabsContent {...pannello("assenze")}><HrAssenzeSection profiloId={profilo.id} companyId={profilo.company_id} userId={profilo.user_id} /></TabsContent>}
         </Tabs>
+        </BozzeScheda.Provider>
+
+        {(conModulo || daSalvare) ? (
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <p role="status" aria-label={t("Stato della scheda")} className="mr-auto text-xs text-muted-foreground">{daSalvare ? t("Modifiche non salvate") : ""}</p>
+            <Button type="button" variant="outline" disabled={isPending} onClick={() => void cambiaApertura(false)} className="max-sm:hidden">{daSalvare ? t("Annulla") : t("Chiudi")}</Button>
+            <Button type={conModulo ? "submit" : "button"} form={conModulo ? `scheda-${tab}` : undefined}
+              onClick={conModulo ? undefined : () => void handleSubmit(onSubmit)()}
+              disabled={isPending || stessoCf || !!badgeOccupatoDa || (isEditing && !daSalvare)} className="max-sm:flex-1">
+              {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="mr-2 h-4 w-4" aria-hidden="true" />}
+              {isEditing ? t("Salva") : t("Crea Profilo")}
+            </Button>
+          </div>
+        ) : (
+          <p className="shrink-0 border-t px-6 py-3 text-xs text-muted-foreground max-sm:px-4">{t("Qui ogni modifica si salva subito.")}</p>
+        )}
       </DialogContent>
     </Dialog>
   );

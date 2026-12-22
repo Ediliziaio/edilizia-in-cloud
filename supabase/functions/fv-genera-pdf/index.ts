@@ -62,7 +62,7 @@ import {
 } from "../_shared/fvHtmlTemplate.ts";
 import { eFotoDiSerie } from "../_shared/blocchiPreventivo.ts";
 import { calcolaEnergyFlows, finanziatoConAnticipo, quotaAutoconsumo, type FvProfiloAutoconsumo } from "../_shared/fvCalcoli.ts";
-import { coloreDelDocumento } from "../_shared/temaColori.ts";
+import { coloriFotovoltaico } from "../_shared/temaColori.ts";
 import { condizioniStandard } from "../_shared/condizioniStandard.ts";
 import { haTesto, perLaFirma } from "../_shared/condizioniDelPreventivo.ts";
 import { condizioniDelPreventivoDalServer } from "../_shared/condizioniArchivio.ts";
@@ -201,7 +201,7 @@ Deno.serve(async (req: Request) => {
         .eq("progetto_id", p.progetto_id),
       supabaseAdmin
         .from("companies")
-        .select("name, vat_number, pec, phone, email, website, brand_primary_color, recensioni_online, logo_url")
+        .select("name, vat_number, pec, phone, email, website, brand_primary_color, brand_secondary_color, recensioni_online, logo_url")
         .eq("id", prog.company_id)
         .maybeSingle(),
       supabaseAdmin
@@ -970,12 +970,8 @@ Deno.serve(async (req: Request) => {
         pdf_cover_text_color: template.pdf_cover_text_color ?? null,
         // Il modello rimasto al blu di fabbrica prende il colore scelto in «Brand &
         // Azienda»: le aziende vere non hanno mai aperto il modello del Fotovoltaico.
-        colore_primario: coloreDelDocumento(
-          (template as { colore_primario?: string | null }).colore_primario,
-          (company as { brand_primary_color?: string | null }).brand_primary_color,
-          "#1E3A5F",
-        ),
-        colore_accento: (template as { colore_accento?: string | null }).colore_accento ?? null,
+        // Lo stesso vale per l'accento rimasto all'arancio di serie: prende il secondo colore.
+        ...coloriFotovoltaico(template, company),
         pdf_cover_text_align: template.pdf_cover_text_align ?? null,
         pdf_cover_logo_position: template.pdf_cover_logo_position ?? null,
         pdf_cover_show_client_card: template.pdf_cover_show_client_card ?? null,

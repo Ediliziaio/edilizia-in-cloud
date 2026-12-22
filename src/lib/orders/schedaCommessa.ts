@@ -108,7 +108,8 @@ export function seminaSchedaCommessa(qc: QueryClient, scheda: SchedaCommessa, { 
   metti(["commessa-fasi-ufficio", id, "riepilogo"], scheda.fasi_ufficio);
 
   // Sopra le mille righe il pannello Assistenza avvisa che l'elenco è incompleto: lo lascia leggere a lui.
-  if (scheda.ticket && scheda.ticket.length < 1000) metti(["order-tickets", id, companyId], scheda.ticket);
+  // Lo stesso se la lettura unica non porta ancora il motivo per cui l'intervento è gratuito.
+  if (scheda.ticket && scheda.ticket.length < 1000 && scheda.ticket.every((t) => "motivo_gratuito" in t)) metti(["order-tickets", id, companyId], scheda.ticket);
   if (scheda.documenti_cliente) metti(["documenti-cliente-commessa", id], scheda.documenti_cliente);
 
   const e = scheda.economia;

@@ -41,8 +41,10 @@ export function useRegistroPersonale(company: string, profile: string | null) {
       if (error) throw new Error(error.message);
       return data as RigaRegistro;
     },
-    onSuccess: () =>
+    onSuccess: () => Promise.all([
       qc.invalidateQueries({ queryKey: ["hr-registro-personale", company] }),
+      qc.invalidateQueries({ queryKey: ["hr-assenza-presenze"] }),
+    ]),
   });
   return { ...query, save };
 }

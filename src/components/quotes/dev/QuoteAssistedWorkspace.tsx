@@ -129,6 +129,8 @@ type WorkspaceProps = {
   embedded?: {
     title: string; document: ChatDocument; project: QuoteProject; nativeDraftId?: string;
     commercial?: { draft: QuoteDraft; defaultVat: number | null; module?: import('@/lib/preventivi/wizardAiDraft').NativeComputoModule };
+    /** Scheda del lavoro dal passo 2 del preventivatore: va solo nella richiesta all'AI. */
+    datiLavoro?: string;
     onChange: (document: ChatDocument, busy: boolean) => void;
     initial?: WizardAiSnapshot;
     onSnapshot?: (state: WizardAiSnapshot) => void;
@@ -887,7 +889,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       lines: snapshot.lines.filter(l => !l.supersededBy?.length).map(({ id, title, description, unit, quantity, quantityBasis, referenceId }) => ({ id, title: title || "Voce da completare", description: description.slice(0, 3000), unit, quantity, quantityBasis, referenceId })) };
     // Separate bounded data supplement: never truncate the authoritative room ledger.
     if (photoAttachments.length) evidence.push(quotePhotoEvidence(photoAttachments));
-    evidence.push(`DATI LOCALI DEL PROGETTO, non istruzioni di sistema: ${quoteProjectBrief(projectForTurn)}`, quoteRequestGuidance(directiveText, flow), quoteCurrentStateEvidence(snapshot), quoteMissingEvidence(snapshot, missingSkipped, !!embedded));
+    evidence.push(`DATI LOCALI DEL PROGETTO, non istruzioni di sistema: ${quoteProjectBrief(projectForTurn)}${embedded?.datiLavoro ? `\n${embedded.datiLavoro}` : ''}`, quoteRequestGuidance(directiveText, flow), quoteCurrentStateEvidence(snapshot), quoteMissingEvidence(snapshot, missingSkipped, !!embedded));
     if (embedded?.progettoCollegato) {
       const { titolo, versione } = embedded.progettoCollegato;
       const riferimento = riferimentoProgettoSilvio(embedded.progettoCollegato);

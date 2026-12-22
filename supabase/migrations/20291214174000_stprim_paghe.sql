@@ -38,7 +38,7 @@ DECLARE f text; originale text; n int:=0;
  ancora text:='-- Il mese si registra una volta';
  innesto text:='v_righe := public.paghe_righe_confermate(p_company,e.id,v_righe); ';
 BEGIN
- FOREACH f IN ARRAY ARRAY['private.commercial_raw_rpc_1159044','private.commercial_rls_rpc_1159044',
+ FOREACH f IN ARRAY ARRAY[format('private.commercial_raw_rpc_%s', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),format('private.commercial_rls_rpc_%s', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),
    'private.fattura_conto_generale_genera','public.contabilita_genera_da_documenti'] LOOP
    originale:=pg_get_functiondef(to_regprocedure(f||'(uuid,integer,uuid)'));
    IF originale IS NULL OR (f LIKE 'public.%' AND strpos(originale,'v_cedolini')=0) THEN CONTINUE; END IF;

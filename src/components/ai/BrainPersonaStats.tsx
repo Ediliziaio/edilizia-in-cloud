@@ -9,7 +9,7 @@
  * Tutto computed runtime dai dati raw (memories filtrate per persona).
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -57,7 +57,8 @@ function DonutChart({
   }
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  let offset = 0;
+  /** Dove comincia ogni spicchio: la somma di quelli prima. */
+  const inizio = (i: number) => (segments.slice(0, i).reduce((somma, x) => somma + x.value, 0) / total) * circumference;
 
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
@@ -73,7 +74,7 @@ function DonutChart({
         if (s.value === 0) return null;
         const dash = (s.value / total) * circumference;
         const gap = circumference - dash;
-        const el = (
+        return (
           <circle
             key={i}
             cx={size / 2}
@@ -83,12 +84,10 @@ function DonutChart({
             stroke={s.color}
             strokeWidth={strokeWidth}
             strokeDasharray={`${dash} ${gap}`}
-            strokeDashoffset={-offset}
+            strokeDashoffset={-inizio(i)}
             strokeLinecap="butt"
           />
         );
-        offset += dash;
-        return el;
       })}
     </svg>
   );
@@ -247,7 +246,7 @@ function ActivityHeatmap({ memories }: { memories: MemoryLite[] }) {
               fill={cellColor(day.count)}
             >
               <title>
-                {day.date.toLocaleDateString(intlCampo())} — {day.count} {day.count === 1 ? t("memoria") : t("memorie")}
+                {day.date.toLocaleDateString(intlCampo())} — {day.count} {day.count === 1 ? t("ricordo") : t("ricordi")}
               </title>
             </rect>
           )),
@@ -259,6 +258,7 @@ function ActivityHeatmap({ memories }: { memories: MemoryLite[] }) {
 
 export function BrainPersonaStats({ memories, typeColors, typeLabels }: Props) {
   const t = useT();
+  const [now] = useState(() => Date.now());
   const stats = useMemo(() => {
     const enabled = memories.filter((m) => m.enabled);
 
@@ -274,7 +274,6 @@ export function BrainPersonaStats({ memories, typeColors, typeLabels }: Props) {
     }));
 
     // Sparkline: memorie create nei 30 giorni (cumulative count)
-    const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
     const buckets = new Array(30).fill(0);
     for (const m of enabled) {
@@ -302,10 +301,10 @@ export function BrainPersonaStats({ memories, typeColors, typeLabels }: Props) {
     const totalHits = enabled.reduce((s, m) => s + (m.hits_count ?? 0), 0);
 
     return { segments, sparkline: cumulative, top, totalHits, total: enabled.length };
-  }, [memories, typeColors, typeLabels]);
+  }, [memories, typeColors, typeLabels, now]);
 
   if (stats.total === 0) {
-    return <p className="text-[10px] text-slate-300 italic">{t("Nessuna memoria attiva.")}</p>;
+    return <p className="text-[10px] text-slate-300 italic">{t("Nessun ricordo attivo.")}</p>;
   }
 
   return (
@@ -332,7 +331,7 @@ export function BrainPersonaStats({ memories, typeColors, typeLabels }: Props) {
       {/* Sparkline trend 30gg */}
       <div className="pt-1.5 border-t border-slate-700">
         <div className="flex items-center justify-between mb-0.5">
-          <span className="text-[9px] uppercase tracking-wider text-slate-300 font-semibold">{t("Trend 30gg")}</span>
+          <span className="text-[9px] uppercase tracking-wider text-slate-300 font-semibold">{t("Ultimi 30 giorni")}</span>
           <span className="text-[9px] text-slate-300">{t("{totalHits} richiami", { totalHits: String(stats.totalHits ?? "") })}</span>
         </div>
         <Sparkline values={stats.sparkline} color="#fb923c" width={228} height={26} />
@@ -344,7 +343,7 @@ export function BrainPersonaStats({ memories, typeColors, typeLabels }: Props) {
       {/* Top 3 memorie più richiamate */}
       {stats.top.length > 0 && (
         <div className="pt-1.5 border-t border-slate-700">
-          <p className="text-[9px] uppercase tracking-wider text-slate-300 font-semibold mb-1">{t("Top richiamate")}</p>
+          <p className="text-[9px] uppercase tracking-wider text-slate-300 font-semibold mb-1">{t("Più usati")}</p>
           <div className="space-y-1">
             {stats.top.map((m) => {
               const color = typeColors[m.memory_type] ?? "#94a3b8";
