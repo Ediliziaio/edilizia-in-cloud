@@ -759,9 +759,10 @@ function OrderDetailInner() {
         fattura: i.fattura ?? null,
       }));
     }
-    if (!order) return [];
+    // Il piano di ripiego nasce dagli importi dell'ordine: a chi non li vede darebbe un «Saldo 0,00 €» che non esiste.
+    if (!order || !permissions.canViewOrderAmounts) return [];
     return buildInstallmentsFromLegacy(order);
-  }, [dbInstallments, order]);
+  }, [dbInstallments, order, permissions.canViewOrderAmounts]);
 
   const { orderItems, orderItemsPending, orderItemsError, attachments, refetchAttachments } =
     useDatiArticoliCommessa(id, !!user && !!order?.id && schedaPronta);
@@ -1869,7 +1870,7 @@ function OrderDetailInner() {
                 puoConfigurare={permissions.canEditSettingsOrders}
                 /* L'appalto a misura non ha rate finche' non c'e' un rendiconto:
                    chiederle sarebbe un promemoria che non si chiude mai. */
-                senzaRate={order.valorizzazione === "a_misura" || interna}
+                senzaRate={order.valorizzazione === "a_misura" || interna || !permissions.canViewOrderAmounts}
                 onVai={vaiAvvio}
               />
             )}

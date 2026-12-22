@@ -156,7 +156,9 @@ describe("la migrazione e la pagina", () => {
   it("chi non vede gli importi: nessun contratto, nessuna rata e nessuna scadenza calcolati sulle sole varianti", () => {
     const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
     expect(pagina).toContain("const agreedAmount = permissions.canViewOrderAmounts ? agreedContractValue(order?.total_amount ?? 0, variations.data ?? []) : 0;");
-    expect(pagina).toContain("if (!order || !permissions.canViewOrderAmounts) return [];");
+    // Due volte: le rate con le scadenze e il piano di ripiego («Saldo 0,00 €» in «Crea fattura»).
+    expect(pagina.split("if (!order || !permissions.canViewOrderAmounts) return [];")).toHaveLength(3);
+    expect(pagina).toContain('senzaRate={order.valorizzazione === "a_misura" || interna || !permissions.canViewOrderAmounts}');
     expect(pagina).toContain("const contestoVarianti = { currentNet: permissions.canViewOrderAmounts ? agreedAmount : undefined,");
   });
 });

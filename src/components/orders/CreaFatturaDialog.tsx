@@ -1402,7 +1402,7 @@ export function CreaFatturaDialog({
                       }`}
                     >
                       <span>{inst.label || tr(LABEL_MAP[inst.type] || "Pagamento")}</span>{" "}
-                      <span className="tabular-nums">{fmt(inst.amount || 0)}</span>
+                      {inst.amount != null && <span className="tabular-nums">{fmt(inst.amount)}</span>}
                       {fatturata && (
                         <span className={`inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-medium ${isSelected ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground"}`}>
                           <Receipt className="h-2.5 w-2.5" /> {inst.fattura?.numero ?? tr("Fatturata")}
