@@ -1,3 +1,4 @@
+// 23/12/2026: il costo scritto sulle voci resta nella bozza (il pacchetto era fermo al 10/11). Bundle rigenerato.
 // 22/12/2026: «Elimina bozza» — delete_draft: una bozza mai diventata PDF si toglie del tutto; dal PDF in poi si annulla e resta.
 // 29/11/2026: «Accettalo tu» — approve_interno: il lavoro extra entra nel contratto senza documento e senza firma.
 // 10/11/2026: la variante con lo stile unico dei documenti (stileDocumenti.ts: testata col logo su bianco, riquadri, tabelle). Bundle rigenerato.
