@@ -17,6 +17,7 @@ import type { FiscalDocument } from "@/lib/fatturazione/fiscalWorkspace";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 /**
  * Da dove viene la data di ricezione degli acquisti del periodo, e la
@@ -81,6 +82,7 @@ export function RicezioneAcquisti({
       setAperto(false);
       await qc.invalidateQueries({ queryKey: ["fiscal-purchases"] });
       await qc.invalidateQueries({ queryKey: ["fiscal-liquidazione"] });
+      await aggiornaIva(qc, company);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       toast.error(

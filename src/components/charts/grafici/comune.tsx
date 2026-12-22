@@ -19,8 +19,16 @@ export const COLORI_GRAFICO = {
 
 export const TESTO_ASSE = { fontSize: 11, fill: "hsl(var(--muted-foreground))" } as const;
 
-/** Etichette brevi sugli assi: «−200k €», «1,2M €». */
-export const euroAsse = (v: number) => formatCurrencyCompact(v);
+/**
+ * Etichette brevi sugli assi: «-200k €», «1,2M €». Sotto i centomila tiene un decimale quando serve:
+ * con gli arrotondamenti a mille, 1.800 e 2.400 erano tutti e due «2k €» sullo stesso asse.
+ */
+export const euroAsse = (v: number) => {
+  const centinaia = Math.round(Math.abs(v) / 100);
+  return centinaia >= 10 && centinaia < 1_000 && centinaia % 10 !== 0
+    ? `${v < 0 ? "-" : ""}${(centinaia / 10).toFixed(1).replace(".", ",")}k €`
+    : formatCurrencyCompact(v);
+};
 
 /**
  * Il colore di una serie per il pallino del tooltip: le barre hanno per colore la

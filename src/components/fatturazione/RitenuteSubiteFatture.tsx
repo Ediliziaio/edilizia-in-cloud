@@ -64,7 +64,11 @@ export function RitenuteSubiteFatture({ anno, primoMese, ultimoMese }: { anno: n
   const somma = (rs: Riga[]) => rs.reduce((t, r) => t + segno(r) * Number(r.ritenuta_importo ?? 0), 0);
   const incassate = righe.filter((r) => r.stato === "pagata");
 
-  if (q.isLoading || q.isError || righe.length === 0) return null;
+  // Una lettura non riuscita non è «nessuna ritenuta»: sparendo, l'acconto d'imposta non si vedeva più.
+  if (q.isError) return <p role="alert" className="border-t pt-4 text-sm text-destructive">
+    {tr("Dati fiscali non disponibili: riprova prima di proseguire.")} <button type="button" className="underline" onClick={() => void q.refetch()}>{tr("Riprova")}</button>
+  </p>;
+  if (q.isLoading || righe.length === 0) return null;
   return (
     <section className="space-y-3 border-t pt-4" aria-label={tr("Ritenute subite sulle fatture")}>
       <div>

@@ -3,7 +3,7 @@
  * economico, e le scritture filtrate per origine (fatture ricevute, emesse, incassi).
  */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -16,13 +16,16 @@ const state = vi.hoisted(() => ({
   conflittoGenera: false,
   erroreCron: false,
   massivo: 0,
-  paginaErrore: -1,
+  /** Il blocco che risponde con un errore: quello delle scritture con numero sotto questo. */
+  paginaErrore: null as number | null,
+  puoScrivere: true as boolean | null,
   scrittureAnnoPrima: undefined as number | undefined,
-  pagine: [] as Array<[number, number]>,
+  /** I blocchi letti: [numero prima del quale si legge, quante righe]. */
+  pagine: [] as Array<[number | null, number]>,
   toastErrore: vi.fn(),
   toastSuccesso: vi.fn(),
 }));
-beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.erroreCron = false; state.massivo = 0; state.paginaErrore = -1; state.scrittureAnnoPrima = undefined; state.pagine = []; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
+beforeEach(() => { state.manuale = false; state.conflittoGenera = false; state.erroreCron = false; state.massivo = 0; state.paginaErrore = null; state.puoScrivere = true; state.scrittureAnnoPrima = undefined; state.pagine = []; state.toastErrore.mockClear(); state.toastSuccesso.mockClear(); state.rpc = []; });
 
 const conti = [
   { id: "clienti", codice: "05.01", descrizione: "Crediti verso clienti", natura: "attivo", sezione_cee: "SPA", voce_cee: "C.II.1", mastro_id: null as string | null, movimentabile: true, attivo: true, codice_standard: "05.01" },
@@ -55,10 +58,13 @@ function builder(table: string) {
     : table === "f24_entries" ? { tributo_code: "6001", tributo_descrizione: "IVA gennaio", importo: 50, stato: "pagato", data_pagamento: "2026-02-16" }
     : table === "contabilita_esercizi" ? (state.erroreCron ? { ...esercizio, generato_il: "2026-12-05T10:00:00Z", generato_esito: { errore: "Documenti potenzialmente sovrapposti: riepilogo da verificare" } } : esercizio) : [];
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "order", "range", "limit", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
-  let da = 0; let a = Infinity;
-  b.range = (inizio: number, fine: number) => { da = inizio; a = fine; if (table === "contabilita_scritture") state.pagine.push([inizio, fine]); return b; };
-  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ count: state.scrittureAnnoPrima, data: table === "contabilita_scritture" && Array.isArray(dati) ? dati.slice(da, a + 1) : dati, error: table === "contabilita_scritture" && da === state.paginaErrore ? { message: "Timeout pagina" } : null }).then(ok);
+  for (const m of ["select", "eq", "order", "range", "limit", "lt", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
+  // Come il database: le scritture arrivano dalla più recente, a blocchi sotto l'ultimo numero letto.
+  let primaDi: number | null = null; let quante = Infinity;
+  b.lt = (_colonna: string, n: number) => { primaDi = n; return b; };
+  b.limit = (n: number) => { quante = n; if (table === "contabilita_scritture" && n === 1000) state.pagine.push([primaDi, n]); return b; };
+  const pagina = () => (dati as ReturnType<typeof scrittura>[]).filter((s) => primaDi === null || s.numero < primaDi).sort((x, y) => y.numero - x.numero).slice(0, quante);
+  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ count: state.scrittureAnnoPrima, data: table === "contabilita_scritture" && Array.isArray(dati) ? pagina() : dati, error: table === "contabilita_scritture" && state.paginaErrore !== null && primaDi === state.paginaErrore ? { message: "Timeout pagina" } : null }).then(ok);
   return b;
 }
 
@@ -71,6 +77,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         if (state.conflittoGenera) return { data: null, error: { code: "40001", message: "Dati in aggiornamento" } };
         return { data: { fatture_emesse: 0, fatture_ricevute: 0, incassi: 0, pagamenti: 0, errori: [], avvisi: [] }, error: null };
       }
+      if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null };
       if (fn !== "contabilita_liquida_iva") return { data: null, error: null };
       const gennaio = args.p_dal === "2026-01-01";
       const febbraio = args.p_dal === "2026-02-01";
@@ -117,6 +124,12 @@ it("il bilancio si legge diviso: stato patrimoniale e conto economico, con l'uti
   expect(ce.textContent).toMatch(/Ricavi100,00/);
   fireEvent.click(screen.getByRole("button", { name: "Bilancio di verifica" }));
   expect(await screen.findByText("Dare")).toBeTruthy();
+  // La prova del bilancio di verifica è la riga dei totali: dare e avere uguali, saldi dare e avere uguali.
+  const totali = screen.getByText("Totali").closest("tr")!;
+  const [, dare, avere, saldi] = [...totali.querySelectorAll("td")].map((c) => c.textContent);
+  expect(dare).toBe(avere);
+  expect(dare).not.toMatch(/^0,00/);
+  expect(saldi).toMatch(/^(.+) D\1 A$/);
 });
 
 it("le scritture si filtrano per origine: fatture ricevute, emesse, incassi", async () => {
@@ -250,19 +263,19 @@ it("carica più di mille scritture prima di presentare i costi per conto", async
   state.massivo = 1505;
   apri("riepilogo");
   expect((await screen.findAllByText(/60.200,00/)).length).toBeGreaterThan(0);
-  expect(state.pagine).toEqual([[0, 999], [1000, 1999]]);
+  expect(state.pagine).toEqual([[null, 1000], [506, 1000]]);
 });
 
 it("un errore nella seconda pagina non pubblica un totale parziale e il retry rilegge l'intero esercizio", async () => {
   state.massivo = 1505;
-  state.paginaErrore = 1000;
+  state.paginaErrore = 506;
   apri("riepilogo");
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByText("Costi contabilizzati")).toBeNull();
-  state.paginaErrore = -1;
+  state.paginaErrore = null;
   fireEvent.click(screen.getByRole("button", { name: "Riprova caricamento" }));
   expect((await screen.findAllByText(/60.200,00/)).length).toBeGreaterThan(0);
-  expect(state.pagine).toEqual([[0, 999], [1000, 1999], [0, 999], [1000, 1999]]);
+  expect(state.pagine).toEqual([[null, 1000], [506, 1000], [null, 1000], [506, 1000]]);
 });
 
 it("se l'anno prima ha scritture ma non è chiuso, dice che i saldi iniziali mancano", async () => {
@@ -276,4 +289,54 @@ it("se l'anno prima è vuoto, chiede di registrare i saldi a mano", async () => 
   state.scrittureAnnoPrima = 0;
   apri("scritture");
   expect(await screen.findByText(/non ci sono scritture dell'anno prima/)).toBeInTheDocument();
+});
+
+// 22/12/2026: «registra i saldi con una scrittura manuale» li contava fra gli incassi e l'avviso restava.
+it("i saldi iniziali si registrano dal loro pulsante, solo sui conti del patrimonio", async () => {
+  state.scrittureAnnoPrima = 0;
+  apri("bilancio");
+  fireEvent.click(await screen.findByRole("button", { name: "Registra i saldi iniziali" }));
+  const finestra = await screen.findByRole("dialog");
+  expect(within(finestra).getByRole("heading", { name: "Saldi iniziali al 01/01/2026" })).toBeInTheDocument();
+  // Data e causale non si scelgono: sono fisse.
+  expect(within(finestra).queryByText("Causale")).toBeNull();
+  expect(finestra.querySelector('input[type="date"]')).toBeNull();
+});
+
+it("il bilancio stampato senza saldi iniziali lo scrive sul foglio", async () => {
+  state.scrittureAnnoPrima = 0;
+  apri("bilancio");
+  await screen.findByRole("button", { name: "Registra i saldi iniziali" });
+  fireEvent.click(screen.getByRole("button", { name: "Stampa bilancio CEE" }));
+  expect(await screen.findByTestId("stampa")).toHaveTextContent("Manca l'apertura dell'esercizio");
+});
+
+it("chi può solo leggere non vede pulsanti che gli darebbero errore", async () => {
+  state.puoScrivere = false;
+  state.manuale = true;
+  state.scrittureAnnoPrima = 0;
+  apri("scritture");
+  expect(await screen.findByText(/Hai la sola consultazione/)).toBeInTheDocument();
+  for (const nome of ["Nuova scrittura", "Aggiorna adesso", "Registra i saldi iniziali"]) expect(screen.queryByRole("button", { name: nome })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "Seleziona le scritture di questa pagina" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Apri scrittura 4/2026" }));
+  expect(screen.queryByRole("button", { name: "Modifica scrittura" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Elimina scrittura" })).toBeNull();
+});
+
+it("l'indirizzo che apre una scrittura nuova non la apre a chi può solo leggere", async () => {
+  apri("scritture&nuova=scrittura");
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  cleanup();
+  state.puoScrivere = false;
+  apri("scritture&nuova=scrittura");
+  expect(await screen.findByText(/Hai la sola consultazione/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("se il permesso non risponde i pulsanti restano: decide il server", async () => {
+  state.puoScrivere = null;
+  apri("scritture");
+  expect(await screen.findByRole("button", { name: "Aggiorna adesso" })).toBeInTheDocument();
+  expect(screen.queryByText(/Hai la sola consultazione/)).toBeNull();
 });

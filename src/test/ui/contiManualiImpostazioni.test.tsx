@@ -42,6 +42,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         not: () => query,
         is: () => query,
         limit: () => query,
+        range: () => query,
         insert: (data: Record<string, unknown>) => { insert = data; return query; },
         update: (data: Record<string, unknown>) => { update = data; return query; },
         single: async (): Promise<RisultatoScrittura> => {

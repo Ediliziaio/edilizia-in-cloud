@@ -87,6 +87,16 @@ function traduci(testo: string, codice: string | undefined, ripiego: string): st
   return erroreLeggibile(testo, ripiego);
 }
 
+/**
+ * Un dettaglio scritto in inglese da Postgres o PostgREST («Perhaps you meant to call…», «The result contains
+ * 2 rows»): chi usa il programma non ci fa niente. Due parole inglesi diverse, perché una sola può stare in
+ * un nome.
+ */
+const PAROLE_INGLESI = /\b(?:the|you|your|with|which|that|this|there|should|could|cannot|must|were|was|does|meant|contains|requires|found|function|matches|without|instead|before|from)\b/gi;
+function eInglese(s: string): boolean {
+  return new Set((s.match(PAROLE_INGLESI) ?? []).map((p) => p.toLowerCase())).size >= 2;
+}
+
 /** Dettagli e suggerimento, solo se dicono qualcosa di più e non sono a loro volta tecnici. */
 function aggiunte(e: unknown, testo: string): string {
   if (!e || typeof e !== "object") return "";
@@ -95,7 +105,7 @@ function aggiunte(e: unknown, testo: string): string {
   for (const v of [o.details, o.hint]) {
     const s = stringaUtile(v);
     if (!s || s.length > 300 || s.includes(")=(") || testo.includes(s) || pezzi.includes(s)) continue;
-    if (sembraErrorePostgresGrezzo(s) || erroreLeggibile(s, "") !== s) continue;
+    if (sembraErrorePostgresGrezzo(s) || erroreLeggibile(s, "") !== s || eInglese(s)) continue;
     pezzi.push(s);
   }
   return pezzi.join(" ");
