@@ -265,6 +265,7 @@ export function useSearchOrders(companyId: string | null, search: string) {
         .from("orders")
         .select("id, order_code, description, total_amount, customer:profiles!orders_customer_id_fkey(id, first_name, last_name)")
         .eq("company_id", companyId!)
+        .neq("order_type", "interna")
         .order("created_at", { ascending: false })
         .limit(20);
 

@@ -3,7 +3,7 @@
 // quelle già create restano e si possono ancora usare. L'elenco delle commesse sta in Commesse, non qui.
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, HardHat, KeyRound, Landmark, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, HardHat, KeyRound, Landmark, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,9 +35,11 @@ function Riga({ id, icona: Icona, titolo, descrizione, nota, acceso, comando }: 
   );
 }
 
+const Gruppo = ({ titolo }: { titolo: string }) => <h3 className="bg-muted/40 px-4 py-1.5 text-xs font-medium text-muted-foreground">{titolo}</h3>;
+
 export default function CommesseGeneraliConfig({ puoModificare, evidenziata = false }: { puoModificare: boolean; evidenziata?: boolean }) {
   const t = useT();
-  const { modelli, disponibile, isLoading, refetch, salva, commessaCliente, salvaCommessaCliente } = useImpostazioniCommesseGenerali();
+  const { modelli, disponibile, isLoading, refetch, salva, commessaCliente, salvaCommessaCliente, commessaInterna, salvaCommessaInterna } = useImpostazioniCommesseGenerali();
   // Il «Lavoro per appaltatore» lo accende l'assistenza, azienda per azienda: qui si dice solo che c'è.
   const appaltatore = useAppaltatoreModuleEnabled();
 
@@ -57,10 +59,30 @@ export default function CommesseGeneraliConfig({ puoModificare, evidenziata = fa
     });
   };
 
+  const cambiaInterna = (attiva: boolean) => {
+    salvaCommessaInterna.mutate(attiva, {
+      onSuccess: () => toast.success(attiva ? t("«{nome}» ora è in «Nuova commessa»", { nome: t("Commessa interna") }) : t("«{nome}» è spento", { nome: t("Commessa interna") })),
+      onError: (e) => toast.error((e as { code?: string }).code === "PGRST202"
+        ? t("«{nome}» arriva con il prossimo aggiornamento.", { nome: t("Commessa interna") })
+        : messaggioGenerale(e, "questa impostazione")),
+    });
+  };
+
+  // La commessa interna da sola non basta: resterebbe un'azienda che non può aprire un lavoro per un cliente.
   // Una scelta accesa deve restare, altrimenti non si potrebbe più creare niente: il database lo rifiuta, qui non si offre.
   const unicaScelta = modelli.length + (commessaCliente ? 1 : 0) === 1;
-  const fermo = !puoModificare || salva.isPending || salvaCommessaCliente.isPending;
+  const fermo = !puoModificare || salva.isPending || salvaCommessaCliente.isPending || salvaCommessaInterna.isPending;
   const notaUnica = t("Deve restare accesa almeno una tra commessa cliente e commesse generali.");
+
+  const generale = (m: ModelloGenerale) => {
+    const def = DEFINIZIONI_MODELLI[m];
+    const acceso = modelli.includes(m);
+    const id = `modello-generale-${m}`;
+    return (
+      <Riga key={m} id={id} icona={ICONE[m]} titolo={t(def.nome)} descrizione={t(def.perChi)} nota={acceso && unicaScelta && notaUnica} acceso={acceso}
+        comando={<Switch id={id} aria-describedby={`${id}-descrizione`} checked={acceso} disabled={fermo || (acceso && unicaScelta)} onCheckedChange={(v) => cambia(m, v)} />} />
+    );
+  };
 
   return (
     <SezioneImpostazione
@@ -77,6 +99,7 @@ export default function CommesseGeneraliConfig({ puoModificare, evidenziata = fa
           <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
         </div>
       ) : (<>
+        <Gruppo titolo={t("Per un cliente")} />
         <Riga
           id="commessa-cliente-attiva"
           icona={ShoppingCart}
@@ -98,20 +121,19 @@ export default function CommesseGeneraliConfig({ puoModificare, evidenziata = fa
           />
         )}
 
-        <div className="bg-muted/40 px-4 py-2">
-          <h3 className="text-sm font-medium">{t("Commesse generali")}</h3>
-          <p className="text-xs text-muted-foreground">{t("Raccolgono più commesse e ne sommano i numeri.")}</p>
-        </div>
+        <Gruppo titolo={t("Più lavori insieme")} />
+        {MODELLI_GENERALE.filter((m) => !DEFINIZIONI_MODELLI[m].immobiliare).map(generale)}
 
-        {MODELLI_GENERALE.map((m) => {
-          const def = DEFINIZIONI_MODELLI[m];
-          const acceso = modelli.includes(m);
-          const id = `modello-generale-${m}`;
-          return (
-            <Riga key={m} id={id} icona={ICONE[m]} titolo={t(def.nome)} descrizione={t(def.perChi)} nota={acceso && unicaScelta && notaUnica} acceso={acceso}
-              comando={<Switch id={id} aria-describedby={`${id}-descrizione`} checked={acceso} disabled={fermo || (acceso && unicaScelta)} onCheckedChange={(v) => cambia(m, v)} />} />
-          );
-        })}
+        <Gruppo titolo={t("Per te")} />
+        <Riga
+          id="commessa-interna-attiva"
+          icona={Warehouse}
+          titolo={t("Commessa interna")}
+          descrizione={t("Un lavoro per la tua azienda: capannone, showroom, magazzino. Senza cliente e senza prezzo.")}
+          acceso={commessaInterna}
+          comando={<Switch id="commessa-interna-attiva" aria-describedby="commessa-interna-attiva-descrizione" checked={commessaInterna} disabled={fermo} onCheckedChange={cambiaInterna} />}
+        />
+        {MODELLI_GENERALE.filter((m) => DEFINIZIONI_MODELLI[m].immobiliare).map(generale)}
 
         {modelliAMano(modelli).length > 0 && (
           <div className="px-2 py-1.5">

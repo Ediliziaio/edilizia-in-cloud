@@ -319,6 +319,13 @@ La 1 viene prima di tutto perché oggi l'app promette cose che non fa. La 2 è o
 - Rinnovo sempre confermato da una persona, con avviso 60 giorni prima; storico in `manutenzione_rinnovi`. Un contratto scaduto aspetta il rinnovo prima di dare canoni nuovi. Al 22/12/2026 online ci sono 5 contratti e nessuno è scaduto.
 - Una commessa col contratto vivo non va nel cestino.
 
+**Tappa 4: fatta in locale il 22/12/2026, da pubblicare**
+- Migrazione `20291231220000_commessa_interna.sql` in `migrations-pending`, dopo la `200000`. Finché non c'è, l'interruttore dice che arriva con il prossimo aggiornamento.
+- `orders.order_type = 'interna'`: niente cliente, prezzo, rate, lavori extra, automazioni, webhook. Il budget sta in `commesse_interne` e lo vede solo chi vede i costi.
+- Fuori da venduto, preventivato, margini, medie, punto di pareggio, provvigioni e fatture. In Controllo di gestione ha una riga sua, solo con la spesa.
+- Conta nel limite di commesse del piano, come le altre: da decidere se toglierla.
+- Da provare quando si applica: una creazione vera in una transazione annullata, perché le prove usano controlli finti al posto di quelli veri sulle scritture.
+
 **Tappa 7**
 - `generale_contratti` ha già `tetto_accordo`, `accordo_unitario`, `coefficiente_prezzi`, `quota_pct`, `importo_totale_appalto`. `ResiduoAccordo` in `CostruisciGenerale.tsx` mostra già quanto resta e avvisa sotto il 10% e oltre il tetto.
 - Garanzia: `OrderAssistenzaTab.tsx` elenca già gli interventi della commessa; il costo per manutenzione è in `ImpiantoDetail.tsx` (`costoGaranzia`). Manca la somma per commessa.

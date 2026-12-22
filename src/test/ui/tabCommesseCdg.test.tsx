@@ -25,6 +25,7 @@ vi.mock("@/hooks/controlloGestione/useMarginalitaCommesse", () => ({
 vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({ useCompanyStructure: () => ({ data: null as unknown }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
 vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), useQuery: () => ({ data: undefined as unknown }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/components/controllo-gestione/ui/ExportButton", () => ({ ExportButton: (): null => null }));
 import { TabCommesse } from "@/components/controllo-gestione/tabs/TabCommesse";

@@ -87,7 +87,7 @@ vi.mock("@/hooks/useCommesseGenerali", () => ({
   useRiepilogoGenerale: () => ({ data: m.riepilogo, isLoading: false, isError: false, refetch: vi.fn() }),
   useScollegaCommessa: () => ({ mutate: vi.fn(), isPending: false }),
   messaggioGenerale: (_e: unknown, cosa: string) => `errore ${cosa}`,
-  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, salvaCommessaCliente: { mutate: m.salvaCliente, isPending: false } }),
+  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: m.salvaCliente, isPending: false } }),
   // Usato da PerLavorare: senza questo export il mock fa fallire l'intero file.
   usePrerequisitiGenerale: () => ({ data: undefined as unknown, isLoading: false, isError: false }),
   // La superficie si scrive dal quadro previsionale (SuperficieAMano, 16/11/2026).

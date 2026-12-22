@@ -89,6 +89,7 @@ export function useBreakEvenHistorical({ costiFissiMensili, attivo = true }: { c
         readAllOrderRows<{ id: string; created_at: string | null }>((from, to) => supabase.from("orders")
           .select("id, created_at")
           .eq("company_id", companyId!)
+          .neq("order_type", "interna")
           .is("deleted_at", null)
           .order("id")
           .range(from, to)),

@@ -17,15 +17,20 @@
  *      Impostazioni → Tipi di commessa (appalto, sviluppo, compravendita).
  *      Apre la finestra di creazione della generale (`onScegliGenerale`).
  *
- *   4. Valuta un'operazione — con sviluppo o compravendita accesi e il permesso
+ *   4. Commessa interna — un lavoro per te: nome e budget (`onScegliInterna`).
+ *
+ *   5. Valuta un'operazione — con sviluppo o compravendita accesi e il permesso
  *      di vedere i margini: il simulatore prima dell'acquisto
  *      → /azienda/ordini/simulatore
+ *
+ * Tre gruppi, come in Impostazioni: per un cliente, più lavori insieme, per te.
  *
  * Se non c'è niente da scegliere, questo componente NON viene mai montato
  * (l'OrdersList porta direttamente al flusso esistente).
  */
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, Calculator, HardHat, Layers, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { ArrowRight, Building2, Calculator, HardHat, Layers, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
@@ -43,11 +48,14 @@ interface OrderTypeChoiceDialogProps {
   /** Modelli di commessa generale accesi dall'azienda. */
   modelliGenerali?: ModelloGenerale[];
   onScegliGenerale?: (modello: ModelloGenerale) => void;
+  /** Accesa dall'azienda: un lavoro per sé, senza cliente né prezzo. */
+  commessaInterna?: boolean;
+  onScegliInterna?: () => void;
 }
 
 const ICONE_GENERALE: Record<ModelloGenerale, LucideIcon> = { appalto: Layers, sviluppo: Building2, compravendita: Building2, manutenzione: Wrench };
 
-const SCHEDA = "group rounded-lg border border-border bg-card p-4 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const SCHEDA = "group rounded-lg border border-border bg-card p-3 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Scheda({ icona: Icona, titolo, testo, tono = "primary" }: { icona: LucideIcon; titolo: string; testo: string; tono?: "primary" | "amber" }) {
   return (
@@ -56,7 +64,7 @@ function Scheda({ icona: Icona, titolo, testo, tono = "primary" }: { icona: Luci
         <Icona className={tono === "amber" ? "h-5 w-5 text-amber-600 dark:text-amber-500" : "h-5 w-5 text-primary"} />
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="font-semibold text-sm leading-tight">{titolo}</h3>
+        <h4 className="font-semibold text-sm leading-tight">{titolo}</h4>
         <p className="text-xs text-muted-foreground mt-1">{testo}</p>
       </div>
       <ArrowRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1 group-hover:text-primary group-hover:translate-x-0.5 transition" />
@@ -64,64 +72,68 @@ function Scheda({ icona: Icona, titolo, testo, tono = "primary" }: { icona: Luci
   );
 }
 
-export function OrderTypeChoiceDialog({ open, onOpenChange, appaltatore = false, commessaCliente = true, modelliGenerali = [], onScegliGenerale }: OrderTypeChoiceDialogProps) {
+function Gruppo({ titolo, children }: { titolo: string; children: ReactNode }) {
+  return (
+    <section aria-label={titolo}>
+      <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">{titolo}</h3>
+      <div className="grid gap-2 sm:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+export function OrderTypeChoiceDialog({ open, onOpenChange, appaltatore = false, commessaCliente = true, modelliGenerali = [], onScegliGenerale, commessaInterna = false, onScegliInterna }: OrderTypeChoiceDialogProps) {
   const t = useT();
   const permissions = usePermissions();
   const simulatore = (permissions.isAdmin || permissions.canViewMargins)
     && modelliGenerali.some((m) => m === "sviluppo" || m === "compravendita");
+  const immobiliari = modelliGenerali.filter((m) => DEFINIZIONI_MODELLI[m].immobiliare);
+  const insieme = modelliGenerali.filter((m) => !DEFINIZIONI_MODELLI[m].immobiliare);
+  const generale = (m: ModelloGenerale) => (
+    <button key={m} type="button" className={SCHEDA} onClick={() => { onOpenChange(false); onScegliGenerale?.(m); }}>
+      <Scheda icona={ICONE_GENERALE[m]} titolo={t(DEFINIZIONI_MODELLI[m].nome)} testo={t(DEFINIZIONI_MODELLI[m].perChi)} />
+    </button>
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("Che tipo di commessa vuoi creare?")}</DialogTitle>
-          <DialogDescription>
-            {t("Scegli il flusso più adatto al lavoro che stai gestendo.")}
-          </DialogDescription>
+          <DialogDescription className="sr-only">{t("Scegli il flusso più adatto al lavoro che stai gestendo.")}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-3 sm:grid-cols-2 pt-2">
-          {/* Commessa cliente standard — flusso esistente, spegnibile in Impostazioni */}
-          {commessaCliente && (
-            <Link to="/azienda/ordini/nuovo" onClick={() => onOpenChange(false)} className={SCHEDA}>
-              <Scheda icona={ShoppingCart} titolo={t("Commessa cliente")} testo={t("Un lavoro per un cliente: un cantiere, i suoi costi e le sue fatture. La scelta giusta quasi sempre.")} />
-            </Link>
+        <div className="space-y-4">
+          {(commessaCliente || appaltatore) && (
+            <Gruppo titolo={t("Per un cliente")}>
+              {commessaCliente && (
+                <Link to="/azienda/ordini/nuovo" onClick={() => onOpenChange(false)} className={SCHEDA}>
+                  <Scheda icona={ShoppingCart} titolo={t("Commessa cliente")} testo={t("Un lavoro per un cliente: un cantiere, i suoi costi e le sue fatture. La scelta giusta quasi sempre.")} />
+                </Link>
+              )}
+              {/* Sola manodopera: solo col Modulo Appaltatori. */}
+              {appaltatore && (
+                <Link to="/azienda/ordini/nuovo-lavoro-appaltatore" onClick={() => onOpenChange(false)} className={`${SCHEDA} hover:border-amber-500`}>
+                  <Scheda icona={HardHat} tono="amber" titolo={t("Lavoro per appaltatore")}
+                    testo={t("Sola manodopera commissionata da un'impresa committente: cantiere, descrizione, materiali e date.")} />
+                </Link>
+              )}
+            </Gruppo>
           )}
-
-          {/* Lavoro per appaltatore — sola manodopera */}
-          {appaltatore && (
-            <Link to="/azienda/ordini/nuovo-lavoro-appaltatore" onClick={() => onOpenChange(false)} className={`${SCHEDA} hover:border-amber-500`}>
-              <Scheda
-                icona={HardHat}
-                tono="amber"
-                titolo={t("Lavoro per appaltatore")}
-                testo={t("Sola manodopera commissionata da un'impresa committente: cantiere, descrizione, materiali e date.")}
-              />
-            </Link>
-          )}
-
-          {/* Commesse generali — una per modello acceso */}
-          {modelliGenerali.length > 0 && (
-            <p className="text-xs text-muted-foreground sm:col-span-2">
-              <span className="font-medium text-foreground">{t("Commessa generale")}</span>: {t("tiene insieme più lavori o più unità sotto un solo contratto o una sola operazione.")}
-              {" "}{t("Per un lavoro singolo scegli «Commessa cliente»: più commesse si possono raggruppare anche dopo, dalla lista.")}
-            </p>
-          )}
-          {modelliGenerali.map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={SCHEDA}
-              onClick={() => { onOpenChange(false); onScegliGenerale?.(m); }}
-            >
-              <Scheda icona={ICONE_GENERALE[m]} titolo={m === "manutenzione" ? t("Manutenzioni") : t("Commessa generale · {nome}", { nome: t(DEFINIZIONI_MODELLI[m].nome) })} testo={t(DEFINIZIONI_MODELLI[m].perChi)} />
-            </button>
-          ))}
-
-          {/* Prima di comprare: il simulatore, senza creare ancora la commessa */}
-          {simulatore && (
-            <Link to="/azienda/ordini/simulatore" onClick={() => onOpenChange(false)} className={SCHEDA}>
-              <Scheda icona={Calculator} titolo={t("Valuta un'operazione")} testo={t("Prima di comprare: acquisto, costi, prezzi, tempi e mutuo. Vedi subito se conviene, poi la trasformi in commessa.")} />
-            </Link>
+          {insieme.length > 0 && <Gruppo titolo={t("Più lavori insieme")}>{insieme.map(generale)}</Gruppo>}
+          {(commessaInterna || immobiliari.length > 0) && (
+            <Gruppo titolo={t("Per te")}>
+              {commessaInterna && (
+                <button type="button" className={SCHEDA} onClick={() => { onOpenChange(false); onScegliInterna?.(); }}>
+                  <Scheda icona={Warehouse} titolo={t("Commessa interna")} testo={t("Un lavoro per la tua azienda: capannone, showroom, magazzino. Senza cliente e senza prezzo.")} />
+                </button>
+              )}
+              {immobiliari.map(generale)}
+              {/* Prima di comprare: il simulatore, senza creare ancora la commessa. */}
+              {simulatore && (
+                <Link to="/azienda/ordini/simulatore" onClick={() => onOpenChange(false)} className={SCHEDA}>
+                  <Scheda icona={Calculator} titolo={t("Valuta un'operazione")} testo={t("Prima di comprare: acquisto, costi, prezzi, tempi e mutuo. Vedi subito se conviene, poi la trasformi in commessa.")} />
+                </Link>
+              )}
+            </Gruppo>
           )}
         </div>
       </DialogContent>

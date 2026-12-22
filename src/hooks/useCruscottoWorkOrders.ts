@@ -15,7 +15,7 @@ export function useCruscottoWorkOrders(companyId: string | null | undefined) {
       const [orders, statuses] = await Promise.all([
         readAllOrderRows<WorkOrder>((from, to) => senzaManutenzioni(supabase.from("orders")
           .select("id, current_status_id, status, fulfillment_status, work_start_date, work_end_date, expected_date, order_code, description")
-          .eq("company_id", companyId).is("deleted_at", null)
+          .eq("company_id", companyId).neq("order_type", "interna").is("deleted_at", null)
           // una commessa generale è un contenitore: i lavori sono le commesse dentro
           .or("workflow_kind.neq.generale"), manutenzioni)
           .order("id").range(from, to)),

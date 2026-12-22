@@ -15,7 +15,7 @@ vi.mock("@/hooks/useAppaltatoreModule", () => ({ useAppaltatoreModuleEnabled: ()
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewMargins: true }) }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({
   messaggioGenerale: () => "errore",
-  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: m.disponibile, isLoading: false, refetch: m.rileggi, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
+  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: m.disponibile, isLoading: false, refetch: m.rileggi, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock("@/hooks/useAvviaGenerale", () => ({ useAvviaGenerale: () => ({ mutate: m.avvia, isPending: false }) }));
 vi.mock("@/components/orders/generali/ScegliCliente", () => ({ ScegliCliente: ({ onCambia }: { onCambia: (v: string) => void }): ReactElement => <button type="button" onClick={() => onCambia("cli")}>Cliente</button> }));
@@ -43,7 +43,7 @@ describe("tipi di commessa in Impostazioni", () => {
   it("dice a chi serve ogni tipo, senza elencare commesse e senza offrire di crearne", () => {
     m.modelli = ["appalto", "sviluppo"];
     disegna();
-    expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getAllByRole("switch")).toHaveLength(6);
     expect(screen.getByText(/Un contratto con un committente/)).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Manutenzioni" })).not.toBeChecked();
     expect(screen.queryAllByRole("button")).toHaveLength(0);

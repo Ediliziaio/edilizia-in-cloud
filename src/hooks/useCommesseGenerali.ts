@@ -45,10 +45,11 @@ export function useImpostazioniCommesseGenerali() {
     queryKey: chiaviGenerali.impostazioni(companyId),
     enabled: !!companyId,
     staleTime: 5 * 60_000,
-    queryFn: async (): Promise<{ modelli: ModelloGenerale[]; disponibile: boolean; configurata: boolean; commessaCliente: boolean }> => {
+    queryFn: async (): Promise<{ modelli: ModelloGenerale[]; disponibile: boolean; configurata: boolean; commessaCliente: boolean; commessaInterna: boolean }> => {
       const { data, error } = await db
         .from("company_commesse_generali_settings")
-        .select("modelli_attivi, commessa_cliente_attiva")
+        // «*» e non l'elenco: finché manca la colonna della commessa interna la lettura non deve fallire.
+        .select("*")
         .eq("company_id", companyId!)
         .maybeSingle();
       if (error) throw error;
@@ -58,6 +59,7 @@ export function useImpostazioniCommesseGenerali() {
         configurata: !!data,
         // Senza riga, o con una riga vecchia: la commessa cliente è accesa.
         commessaCliente: data?.commessa_cliente_attiva !== false,
+        commessaInterna: data?.commessa_interna_attiva === true,
       };
     },
   });
@@ -71,8 +73,8 @@ export function useImpostazioniCommesseGenerali() {
     },
     onSuccess: (modelli) => {
       // La risposta contiene le scelte salvate: niente ritorno momentaneo ai valori di prima.
-      qc.setQueryData(chiaviGenerali.impostazioni(companyId), (prima: { commessaCliente?: boolean } | undefined) => ({
-        modelli, disponibile: true, configurata: true, commessaCliente: prima?.commessaCliente !== false,
+      qc.setQueryData(chiaviGenerali.impostazioni(companyId), (prima: { commessaCliente?: boolean; commessaInterna?: boolean } | undefined) => ({
+        modelli, disponibile: true, configurata: true, commessaCliente: prima?.commessaCliente !== false, commessaInterna: !!prima?.commessaInterna,
       }));
     },
   });
@@ -86,8 +88,23 @@ export function useImpostazioniCommesseGenerali() {
       return data === true;
     },
     onSuccess: (attiva) => {
-      qc.setQueryData(chiaviGenerali.impostazioni(companyId), (prima: { modelli?: ModelloGenerale[] } | undefined) => ({
-        modelli: prima?.modelli ?? [], disponibile: true, configurata: true, commessaCliente: attiva,
+      qc.setQueryData(chiaviGenerali.impostazioni(companyId), (prima: { modelli?: ModelloGenerale[]; commessaInterna?: boolean } | undefined) => ({
+        modelli: prima?.modelli ?? [], disponibile: true, configurata: true, commessaCliente: attiva, commessaInterna: !!prima?.commessaInterna,
+      }));
+    },
+  });
+
+  /** I lavori per te: capannone, showroom. Spenta in partenza. */
+  const salvaCommessaInterna = useMutation({
+    mutationFn: async (attiva: boolean) => {
+      if (!companyId) throw new Error("Seleziona un’azienda prima di salvare.");
+      const { data, error } = await db.rpc("commessa_interna_impostazione_salva", { p_company_id: companyId, p_attiva: attiva });
+      if (error) throw error;
+      return data === true;
+    },
+    onSuccess: (attiva) => {
+      qc.setQueryData(chiaviGenerali.impostazioni(companyId), (prima: { modelli?: ModelloGenerale[]; commessaCliente?: boolean } | undefined) => ({
+        modelli: prima?.modelli ?? [], disponibile: true, configurata: true, commessaCliente: prima?.commessaCliente !== false, commessaInterna: attiva,
       }));
     },
   });
@@ -97,6 +114,8 @@ export function useImpostazioniCommesseGenerali() {
     /** false = «Commessa cliente» non compare in «Nuova Commessa» e la rotta di creazione rimanda all'elenco. */
     commessaCliente: query.data?.commessaCliente ?? true,
     salvaCommessaCliente,
+    commessaInterna: query.data?.commessaInterna ?? false,
+    salvaCommessaInterna,
     /** false = le scelte non si leggono: la pagina lo dice invece di mostrare interruttori spenti che non sono i tuoi. */
     disponibile: query.data !== undefined,
     refetch: query.refetch,
@@ -215,6 +234,7 @@ export function useCommesseCollegabili(generaleId: string | undefined, enabled: 
         .select("id, order_code, description, client_name, customer_id, total_amount, commessa_generale_id, created_at")
         .eq("company_id", companyId!)
         .eq("workflow_kind", "commessa")
+        .neq("order_type", "interna")
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(500);
@@ -456,7 +476,6 @@ export function useGeneraleDellaCommessa(orderId: string | undefined) {
   });
 }
 
-/** Gli id delle commesse generali dell'azienda e delle schede di manutenzione (per non contarle tra i lavori). Vuoto se la lettura fallisce. */
 /** C'è almeno una commessa «Manutenzioni»? Solo allora esiste la colonna che ne segna le schede. */
 export async function haManutenzioniNelleCommesse(companyId: string, signal?: AbortSignal): Promise<boolean> {
   try {
@@ -477,6 +496,24 @@ export function senzaManutenzioni<T>(lettura: T, presenti: boolean): T {
   return presenti ? (lettura as any).eq("di_manutenzione", false) : lettura;
 }
 
+/** Le commesse interne: lavori per sé, con costi ma senza ricavi. Vuoto se la lettura fallisce. */
+export async function leggiIdInterne(companyId: string): Promise<string[]> {
+  try {
+    const { data, error } = await db.from("orders").select("id").eq("company_id", companyId).eq("order_type", "interna").is("deleted_at", null).limit(5000);
+    if (error) throw error;
+    return ((data ?? []) as { id: string }[]).map((r) => r.id);
+  } catch {
+    return [];
+  }
+}
+
+/** Gli id che non sono un lavoro venduto a un cliente: generali, schede di manutenzione, commesse interne. Vuoto se la lettura fallisce. */
+export async function leggiIdFuoriDalVenduto(companyId: string): Promise<string[]> {
+  const [generali, interne] = await Promise.all([leggiIdGenerali(companyId), leggiIdInterne(companyId)]);
+  return [...generali, ...interne];
+}
+
+/** Gli id delle commesse generali e delle schede di manutenzione. Vuoto se la lettura fallisce. */
 export async function leggiIdGenerali(companyId: string): Promise<string[]> {
   try {
     const { data, error } = await db.from("orders").select("id").eq("company_id", companyId).eq("workflow_kind", "generale").is("deleted_at", null).limit(5000);

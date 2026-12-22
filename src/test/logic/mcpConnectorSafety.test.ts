@@ -68,7 +68,7 @@ function server(options: { letturaOrdineFallita?:boolean; client?:string; staff?
       let inserted: any = null, patch: any = null;
       const query: any = {
         eq(k: string, v: unknown) { filters[k] = v; return query; },
-        is() { return query; }, ilike() { return query; }, or() { return query; }, gte() { return query; }, lt() { return query; },
+        neq() { return query; }, is() { return query; }, ilike() { return query; }, or() { return query; }, gte() { return query; }, lt() { return query; },
         range() { return query; }, in() { return query; }, order() { return query; }, limit() { return query; },
         select() { return query; }, gt() { return query; }, update(v:any) { if(table==="social_posts") patch=v; return query; },
         insert(v: any) { inserted = v; if(table==="tasks")(rows.tasks??=[]).push(v); if(table==="email_outbox")(rows.email_outbox??=[]).push(v); if (table === "api_usage_log") logs.push(v); return query; },
