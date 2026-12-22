@@ -13,7 +13,9 @@ import {
   useRetryDelivery,
 } from "@/hooks/useWebhooks";
 import type { Webhook } from "@/types/webhooks";
-import { WEBHOOK_EVENTS } from "@/types/webhooks";
+import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { controllaIndirizzoWebhook } from "@/lib/webhookIndirizzo";
+import { motivoEdge } from "@/lib/edgeFunctionError";
 import { supabase } from "@/integrations/supabase/client";
 import { formatRelativeTime } from "@/lib/formatters";
 
@@ -40,50 +42,27 @@ import {
 import {
   Plus, Globe, Pencil, Trash2, Activity, CheckCircle2,
   XCircle, Clock, RotateCcw, RefreshCw, Zap, Loader2,
-  AlertTriangle, Webhook as WebhookIcon, ShieldCheck, Info,
+  AlertTriangle, Webhook as WebhookIcon, ShieldCheck, Copy,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { userErrorMessage } from "@/lib/userErrorMessage";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-type ValidatedWebhookUrl = { ok: true; url: string } | { ok: false; message: string };
+/** Quanti tentativi falliti di fila bastano per avvisare nella scheda. */
+const SOGLIA_AVVISO_ERRORI = 5;
 
-const PRIVATE_HOST_PATTERNS = [
-  /^10\./,
-  /^127\./,
-  /^169\.254\./,
-  /^172\.(1[6-9]|2\d|3[0-1])\./,
-  /^192\.168\./,
-  /^0\./,
-];
-
-function validateWebhookUrl(rawUrl: string): ValidatedWebhookUrl {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return { ok: false, message: "Scrivi l'indirizzo a cui mandare l'avviso." };
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, message: "L'indirizzo non è valido: deve cominciare con https://" };
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
-  const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1";
-  if (parsed.username || parsed.password) {
-    return { ok: false, message: "L'indirizzo non può contenere nome utente o password." };
-  }
-  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocalhost)) {
-    return { ok: false, message: "L'indirizzo deve cominciare con https:// (http:// va bene solo per provare sul tuo computer)." };
-  }
-  if (!isLocalhost && (hostname === "localhost" || PRIVATE_HOST_PATTERNS.some((pattern) => pattern.test(hostname)))) {
-    return { ok: false, message: "Gli indirizzi di reti private o locali non sono consentiti, per sicurezza." };
-  }
-  if (hostname.endsWith(".local") || hostname === "metadata.google.internal") {
-    return { ok: false, message: "Questo indirizzo non è consentito, per sicurezza." };
-  }
-
-  return { ok: true, url: parsed.toString() };
+/** Copia e dice com'è andata: senza permesso agli appunti il browser rifiuta in silenzio. */
+function useCopia() {
+  const t = useT();
+  const { toast } = useToast();
+  return async (testo: string) => {
+    try {
+      await navigator.clipboard.writeText(testo);
+      toast({ title: t("Copiato") });
+    } catch {
+      toast({ title: t("Non sono riuscito a copiare. Seleziona il testo e copialo a mano."), variant: "destructive" });
+    }
+  };
 }
 
 function sanitizeLogBody(body: string): string {
@@ -91,6 +70,8 @@ function sanitizeLogBody(body: string): string {
     .replace(/(authorization|api[_-]?key|token|secret|password)("?\s*[:=]\s*"?)[^",\s}]+/gi, "$1$2[redacted]")
     .slice(0, 1200);
 }
+
+interface EsitoProva { status: string; http_status: number | null; dettaglio?: string; duration_ms?: number; firmata?: boolean }
 
 // ===== WebhookFormDialog =====
 function WebhookFormDialog({
@@ -115,7 +96,8 @@ function WebhookFormDialog({
   const [url, setUrl] = useState(webhook?.url || "");
   const [secret, setSecret] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>(webhook?.events || []);
-  const [testResult, setTestResult] = useState<{ status: string; http_status: number | null } | null>(null);
+  const [testResult, setTestResult] = useState<EsitoProva | null>(null);
+  const copia = useCopia();
   const [testing, setTesting] = useState(false);
 
   const busy = testing || createMutation.isPending || updateMutation.isPending;
@@ -151,39 +133,35 @@ function WebhookFormDialog({
       toast({ title: t("Non puoi farlo"), description: t("Per mandare una prova serve il permesso «Integrazioni & Canali» in modifica."), variant: "destructive" });
       return;
     }
-    const validatedUrl = validateWebhookUrl(url);
+    const validatedUrl = controllaIndirizzoWebhook(url);
     if (validatedUrl.ok === false) {
       toast({ title: t("Indirizzo non valido"), description: t(validatedUrl.message), variant: "destructive" });
       return;
     }
     setTesting(true);
     setTestResult(null);
+    // Se indirizzo o chiave sono cambiati si prova la bozza, non il webhook salvato: il server, per un webhook
+    // già salvato, usa apposta solo il suo indirizzo. Senza riscrivere la chiave la prova parte senza firma.
+    const salvato = webhook && validatedUrl.url === webhook.url && !secret.trim() ? webhook : null;
     try {
       const { data, error } = await supabase.functions.invoke("send-webhook", {
         body: {
-          webhook_id: webhook?.id ?? null,
+          webhook_id: salvato?.id ?? null,
           company_id: companyId,
           event_type: "test.ping",
-          payload: { message: "Prova dal gestionale", timestamp: new Date().toISOString() },
           is_test: true,
-          test_url: webhook ? undefined : validatedUrl.url,
-          test_secret: webhook ? undefined : secret.trim() || undefined,
+          test_url: salvato ? undefined : validatedUrl.url,
+          test_secret: salvato ? undefined : secret.trim() || undefined,
         },
       });
-      if (error) {
-        let message = error.message || t("Invio non riuscito");
-        try {
-          const context: unknown = error.context;
-          if (context instanceof Response) {
-            const body: unknown = await context.json();
-            if (body && typeof body === "object" && "error" in body && typeof body.error === "string") message = body.error;
-          }
-        } catch { /* Se il corpo non è JSON rimane il messaggio di trasporto. */ }
-        throw new Error(message);
-      }
-      setTestResult({ status: data?.status, http_status: data?.http_status });
-    } catch {
-      setTestResult({ status: "failed", http_status: null });
+      if (error) throw new Error(await motivoEdge(error, t("Invio non riuscito")));
+      setTestResult({
+        status: data?.status, http_status: data?.http_status ?? null, duration_ms: data?.duration_ms,
+        // Di un webhook salvato il browser non sa se la chiave c'è: non lo si dice.
+        firmata: salvato ? undefined : !!secret.trim(),
+      });
+    } catch (e) {
+      setTestResult({ status: "failed", http_status: null, dettaglio: e instanceof Error ? e.message : t("Invio non riuscito") });
     }
     setTesting(false);
   };
@@ -204,7 +182,7 @@ function WebhookFormDialog({
       toast({ title: t("Nome non valido"), description: t("Il nome deve avere da 3 a 100 caratteri."), variant: "destructive" });
       return;
     }
-    const validatedUrl = validateWebhookUrl(url);
+    const validatedUrl = controllaIndirizzoWebhook(url);
     if (validatedUrl.ok === false) {
       toast({ title: t("Indirizzo non valido"), description: t(validatedUrl.message), variant: "destructive" });
       return;
@@ -259,18 +237,26 @@ function WebhookFormDialog({
           <div className="space-y-2">
             <Label htmlFor="webhook-url">{t("Indirizzo a cui mandare l'avviso *")}</Label>
             <div className="flex gap-2">
-              <Input id="webhook-url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} className="min-w-0 flex-1" disabled={!canManage} />
+              <Input id="webhook-url" placeholder="https://…" value={url} onChange={(e) => { setUrl(e.target.value); setTestResult(null); }} className="min-w-0 flex-1" disabled={!canManage} />
               <Button variant="outline" size="sm" onClick={handleTest} disabled={!url || testing || !canManage}>
                 {testing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
                 <span className="ml-1">{t("Prova")}</span>
               </Button>
             </div>
+            <p className="text-xs text-muted-foreground">{t("La prova parte subito verso l'indirizzo scritto qui, anche se non hai ancora salvato.")}</p>
             {testResult && (
-              <div className={`flex items-center gap-2 text-sm ${testResult.status === "success" ? "text-green-600" : "text-destructive"}`}>
-                {testResult.status === "success" ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-                {testResult.status === "success"
-                  ? t("Risposta ricevuta: HTTP {http_status}", { http_status: String(testResult.http_status ?? "") })
-                  : testResult.http_status ? t("Test fallito (HTTP {http_status})", { http_status: testResult.http_status }) : t("Test fallito")}
+              <div role="status" className={`flex items-start gap-2 text-sm ${testResult.status === "success" ? "text-green-600" : "text-destructive"}`}>
+                {testResult.status === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
+                <div>
+                  <p>{testResult.status === "success"
+                    ? t("Funziona: l'indirizzo ha risposto {codice} in {ms} ms.", { codice: String(testResult.http_status ?? ""), ms: String(testResult.duration_ms ?? "—") })
+                    : testResult.http_status
+                      ? t("L'indirizzo ha risposto con un errore ({codice}). Controllalo nell'altro programma.", { codice: String(testResult.http_status) })
+                      : testResult.dettaglio ?? t("L'indirizzo non risponde. Controlla che sia scritto bene e raggiungibile da internet.")}</p>
+                  {testResult.firmata != null && (
+                    <p className="text-xs text-muted-foreground">{testResult.firmata ? t("Prova firmata con la chiave scritta qui sotto.") : t("Prova senza firma.")}</p>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -290,11 +276,17 @@ function WebhookFormDialog({
               <Button variant="outline" size="sm" onClick={generateSecret} disabled={!canManage}>
                 <RefreshCw className="h-4 w-4 mr-1" />{t("Genera")}
               </Button>
+              {secret && (
+                <Button type="button" variant="outline" size="sm" onClick={() => void copia(secret)}>
+                  <Copy className="h-4 w-4 mr-1" />{t("Copia")}
+                </Button>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
               {t("Se la imposti, ogni avviso porta una firma (intestazione X-Webhook-Signature) con cui l'altro programma controlla che arriva da noi.")}
               {webhook ? ` ${t("La chiave salvata non si vede più.")}` : ""}
             </p>
+            {secret && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{t("Copiala adesso nell'altro programma: dopo il salvataggio non si vede più.")}</p>}
           </div>
 
           <Separator />
@@ -308,7 +300,7 @@ function WebhookFormDialog({
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("La scelta si salva, ma oggi nessuno di questi eventi manda un avviso da solo: l'unico che parte è quello del pulsante «Prova» qui sopra.")}
+              {t("Appena succede uno di questi fatti, l'avviso parte da solo. Accanto al nome c'è il codice che riceve l'altro programma.")}
             </p>
             {Object.entries(WEBHOOK_EVENTS).map(([group, events]) => {
               const groupSelected = events.filter((e) => selectedEvents.includes(e)).length;
@@ -316,16 +308,19 @@ function WebhookFormDialog({
               return (
                 <div key={group} className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <Checkbox aria-label={t("Tutti gli eventi {group}", { group: String(group ?? "") })} checked={allGroupSelected} onCheckedChange={(v) => toggleGroup(events, !!v)} disabled={!canManage} />
-                    <span className="font-medium text-sm">{group}</span>
+                    <Checkbox aria-label={t("Tutti gli eventi {group}", { group: t(group) })} checked={allGroupSelected} onCheckedChange={(v) => toggleGroup(events, !!v)} disabled={!canManage} />
+                    <span className="font-medium text-sm">{t(group)}</span>
                     <Badge variant="secondary" className="text-xs">{groupSelected}/{events.length}</Badge>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pl-6">
                     {events.map((evt) => (
-                      <div key={evt} className="flex items-center gap-2">
-                        <Checkbox aria-label={t("Evento {evt}", { evt: String(evt ?? "") })} checked={selectedEvents.includes(evt)} onCheckedChange={() => toggleEvent(evt)} disabled={!canManage} />
-                        <span className="min-w-0 break-words text-sm text-muted-foreground">{evt}</span>
-                      </div>
+                      <label key={evt} className="flex min-h-9 cursor-pointer items-start gap-2 py-1">
+                        <Checkbox className="mt-0.5" aria-label={t(ETICHETTE_EVENTI_WEBHOOK[evt])} checked={selectedEvents.includes(evt)} onCheckedChange={() => toggleEvent(evt)} disabled={!canManage} />
+                        <span className="min-w-0 text-sm">
+                          {t(ETICHETTE_EVENTI_WEBHOOK[evt])}
+                          <code className="block break-words text-[11px] text-muted-foreground">{evt}</code>
+                        </span>
+                      </label>
                     ))}
                   </div>
                 </div>
@@ -346,50 +341,35 @@ function WebhookFormDialog({
   );
 }
 
-// ===== WebhookHealthIndicator (Circuit Breaker client-side) =====
-/**
- * Mostra un alert quando le ultime N delivery sono tutte fallite.
- * Suggerisce auto-disable per evitare spam di chiamate verso un endpoint down.
- */
-function WebhookHealthIndicator({
-  webhook,
-  onDisable,
-  canManage,
-}: {
-  webhook: Webhook;
-  onDisable: () => void;
-  canManage: boolean;
+// ===== Avviso nella scheda =====
+/** Usa il contatore che il server tiene già sul webhook: nessuna lettura in più del registro. */
+function AvvisoWebhook({ webhook, onToggle, onLogs, canManage, busy }: {
+  webhook: Webhook; onToggle: () => void; onLogs: () => void; canManage: boolean; busy: boolean;
 }) {
   const t = useT();
-  const { data: deliveries = [] } = useWebhookDeliveries(
-    webhook.is_active ? webhook.id : null
-  );
-
-  // Soglia: se le ultime 10 delivery sono tutte FAILED → circuit breaker warning
-  const CIRCUIT_THRESHOLD = 10;
-  const recent = deliveries.slice(0, CIRCUIT_THRESHOLD);
-  const allFailed = recent.length >= 5 && recent.every((d) => d.status === "failed");
-
-  if (!webhook.is_active || !allFailed) return null;
-
+  const errori = webhook.consecutive_failures ?? 0;
+  const massimo = webhook.max_consecutive_failures ?? 20;
+  const fermato = !webhook.is_active && webhook.paused_reason === "too_many_failures";
+  if (!fermato && !(webhook.is_active && errori >= SOGLIA_AVVISO_ERRORI)) return null;
   return (
-    <div className="mx-4 mb-3 p-3 rounded-lg border border-destructive/40 bg-destructive/5 dark:bg-destructive/10">
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-        <div className="flex-1 text-xs">
-          <p className="font-medium text-destructive">{t("L'indirizzo sembra non rispondere: {n} invii falliti di fila", { n: recent.length })}</p>
-          <p className="text-destructive/80 mt-0.5">
-            {t("Controlla l'indirizzo prima di ripetere gli invii. I tentativi sono automatici; dopo troppi fallimenti consecutivi il webhook viene messo in pausa.")}
-          </p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-2 h-7 text-xs border-destructive/40 hover:bg-destructive/10"
-            onClick={onDisable}
-            disabled={!canManage}
-          >
-            {t("Metti in pausa")}
+    <div className="flex items-start gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-3 text-xs dark:bg-destructive/10">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-destructive">
+          {fermato
+            ? t("Fermato da solo dopo {n} tentativi falliti di fila", { n: errori || massimo })
+            : t("L'indirizzo non risponde: {n} tentativi falliti di fila", { n: errori })}
+        </p>
+        <p className="mt-0.5 text-muted-foreground">
+          {fermato
+            ? t("Quello che succede mentre è fermo non viene inviato. Controlla l'indirizzo con «Prova», poi riattivalo.")
+            : t("Continuiamo a riprovare. A {max} tentativi falliti il webhook si ferma da solo.", { max: massimo })}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onToggle} disabled={!canManage || busy}>
+            {fermato ? t("Riattiva") : t("Metti in pausa")}
           </Button>
+          <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onLogs}>{t("Guarda gli invii")}</Button>
         </div>
       </div>
     </div>
@@ -413,6 +393,7 @@ function DeliveriesSheet({
   const retryMutation = useRetryDelivery(webhook?.id ?? null);
   const { toast } = useToast();
   const [visibleCount, setVisibleCount] = useState(20);
+  const copia = useCopia();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -435,7 +416,7 @@ function DeliveriesSheet({
   const hasMore = visibleCount < deliveries.length;
 
   const statusConfig: Record<string, { label: string; className: string; icon: typeof CheckCircle2 }> = {
-    success:  { label: t("Successo"),  className: "text-green-600 bg-green-100 dark:bg-green-950/30 dark:text-green-400",  icon: CheckCircle2 },
+    success:  { label: t("Consegnato"),  className: "text-green-600 bg-green-100 dark:bg-green-950/30 dark:text-green-400",  icon: CheckCircle2 },
     failed:   { label: t("Fallito"),   className: "text-destructive bg-red-100 dark:bg-red-950/30 dark:text-red-400",  icon: XCircle },
     pending:  { label: t("In attesa"), className: "text-yellow-600 bg-yellow-100 dark:bg-yellow-950/30 dark:text-yellow-400", icon: Clock },
     retrying: { label: t("Nuovo tentativo"), className: "text-blue-600 bg-blue-100 dark:bg-blue-950/30 dark:text-blue-400",    icon: RotateCcw },
@@ -456,15 +437,15 @@ function DeliveriesSheet({
         {!isLoading && !isError && deliveries.length > 0 && (
           <div className="grid grid-cols-3 gap-2 mt-4 p-3 rounded-lg bg-muted/30 border">
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Totali")}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Invii")}</p>
               <p className="text-lg font-bold tabular-nums">{stats.total}</p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Successi")}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Consegnati")}</p>
               <p className="text-lg font-bold tabular-nums text-emerald-600">{stats.success}</p>
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Riusciti")}</p>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t("Percentuale riuscita")}</p>
               <p className={cn(
                 "text-lg font-bold tabular-nums",
                 stats.successRate != null && stats.successRate >= 95 ? "text-emerald-600"
@@ -497,7 +478,7 @@ function DeliveriesSheet({
                       <Badge variant="outline" className={cfg.className}>
                         <Icon className="h-3 w-3 mr-1" />{d.status === "retrying" ? (d.lease_until && new Date(d.lease_until).getTime() > now ? t("Invio in corso") : t("Nuovo tentativo programmato")) : cfg.label}
                       </Badge>
-                      <span className="text-sm font-medium">{d.event_type}</span>
+                      <span className="text-sm font-medium" title={d.event_type}>{ETICHETTE_EVENTI_WEBHOOK[d.event_type] ? t(ETICHETTE_EVENTI_WEBHOOK[d.event_type]) : d.event_type}</span>
                       {d.http_status && <Badge variant="secondary">HTTP {d.http_status}</Badge>}
                       {d.duration_ms != null && <span className="text-xs text-muted-foreground">{t("{duration_ms}ms", { duration_ms: String(d.duration_ms ?? "") })}</span>}
                     </div>
@@ -531,11 +512,25 @@ function DeliveriesSheet({
                       )}
                     </div>
                   </div>
-                  {d.response_body && (
+                  {d.status === "retrying" && d.next_attempt_at && !(d.lease_until && new Date(d.lease_until).getTime() > now) && (
+                    <p className="text-xs text-muted-foreground">
+                      {t("Tentativi fatti: {n}. Il prossimo alle {ora}.", { n: d.attempt_count, ora: new Date(d.next_attempt_at).toLocaleTimeString(intlCampo(), { hour: "2-digit", minute: "2-digit" }) })}
+                    </p>
+                  )}
+                  {d.response_body && d.status !== "success" && (
                     <pre className="text-xs bg-muted rounded p-2 overflow-auto max-h-24 whitespace-pre-wrap break-all">
                       {sanitizeLogBody(d.response_body)}
                       {d.response_body.length > 1200 ? "\n...[troncato]" : ""}
                     </pre>
+                  )}
+                  {d.payload && (
+                    <details className="text-xs">
+                      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">{t("Dati inviati")}</summary>
+                      <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-2">{JSON.stringify(d.payload, null, 2)}</pre>
+                      <Button variant="ghost" size="sm" className="mt-1 h-8 text-xs" onClick={() => void copia(JSON.stringify(d.payload, null, 2))}>
+                        <Copy className="mr-1 h-3 w-3" />{t("Copia")}
+                      </Button>
+                    </details>
                   )}
                 </div>
               );
@@ -554,6 +549,45 @@ function DeliveriesSheet({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+// ===== Per chi programma l'altro servizio =====
+const ESEMPIO_AVVISO = `{
+  "id": "5f0c1d3e-…",
+  "event": "contact.created",
+  "timestamp": "2026-12-22T10:15:00Z",
+  "data": { "id": "…", "first_name": "Mario", "email": "mario@example.com" }
+}`;
+const ESEMPIO_FIRMA = `const attesa = "sha256=" + crypto
+  .createHmac("sha256", CHIAVE)
+  .update(req.headers["x-webhook-timestamp"] + "." + corpoRicevuto)
+  .digest("hex");
+const valida = attesa === req.headers["x-webhook-signature-v2"];`;
+
+function GuidaRicezione() {
+  const t = useT();
+  const copia = useCopia();
+  return (
+    <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-medium">{t("Per chi programma l'altro servizio")}</summary>
+      <div className="mt-3 space-y-4">
+        <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+          <li>{t("L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.")}</li>
+          <li>{t("Se non rispondi, riproviamo dopo 5, 15 e 60 minuti.")}</li>
+          <li>{t("Lo stesso avviso può arrivare due volte: usa il campo «id» per scartare i doppioni.")}</li>
+        </ul>
+        {([[t("Cosa ricevi"), ESEMPIO_AVVISO], [t("Controllo della firma (Node.js)"), ESEMPIO_FIRMA]] as const).map(([titolo, codice]) => (
+          <div key={titolo}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-medium">{titolo}</p>
+              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => void copia(codice)}><Copy className="mr-1 h-3 w-3" />{t("Copia")}</Button>
+            </div>
+            <pre dir="ltr" className="overflow-x-auto rounded bg-muted p-3 text-xs">{codice}</pre>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
@@ -618,26 +652,17 @@ export default function SettingsWebhooks() {
   const activeCount = webhooks.filter((w) => w.is_active).length;
 
   return (
-    <div className="space-y-5">
-      <InboundAutomationWebhooks companyId={companyId} canManage={canManageWebhooks}/>
-
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription>
-          <p className="font-medium">{t("Gli eventi scelti vengono inviati automaticamente.")}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("Gli avvisi entrano in coda e vengono consegnati agli indirizzi attivi. In caso di errore, il gestionale riprova dopo 5, 15 e 60 minuti. Ogni evento conserva lo stesso identificativo: il servizio ricevente deve usarlo per scartare gli eventi già elaborati. La «Prova» non genera eventi aziendali.")}
+    <div className="space-y-8">
+      <section className="space-y-4" aria-labelledby="webhook-in-uscita">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 max-w-2xl">
+          <h2 id="webhook-in-uscita" className="text-lg font-semibold">{t("Avvisa un altro programma")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t("Quando qui succede qualcosa (un contatto nuovo, una commessa conclusa, un pagamento) il gestionale lo comunica da solo all'indirizzo che scegli.")}
+            {webhooks.length > 0 && <> <span className="whitespace-nowrap font-medium text-foreground">{t("Attivi: {n} su {tot}", { n: activeCount, tot: webhooks.length })}</span></>}
           </p>
-        </AlertDescription>
-      </Alert>
-
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          {webhooks.length > 0
-            ? <><span className="font-medium text-foreground">{activeCount}</span> {t("attivi su")} {webhooks.length}</>
-            : t("Nessun webhook")}
-        </p>
-        <Button onClick={openCreate} className="h-9 self-start" size="sm" disabled={!canManageWebhooks || isLoading || isError}>
+        </div>
+        <Button onClick={openCreate} className="h-9 shrink-0 self-start" size="sm" disabled={!canManageWebhooks || isLoading || isError}>
           <Plus className="h-4 w-4 mr-2" />{t("Crea Webhook")}
         </Button>
       </div>
@@ -657,11 +682,9 @@ export default function SettingsWebhooks() {
         </div>
       ) : webhooks.length === 0 ? (
         <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-14">
-            <div className="h-14 w-14 rounded-full bg-muted flex items-center justify-center mb-4">
-              <WebhookIcon className="h-7 w-7 text-muted-foreground" />
-            </div>
-            <h3 className="text-lg font-semibold">{t("Nessun webhook configurato")}</h3>
+          <CardContent className="flex flex-col items-center justify-center py-8">
+            <WebhookIcon className="mb-2 h-7 w-7 text-muted-foreground" />
+            <h3 className="font-semibold">{t("Nessun webhook configurato")}</h3>
             <p className="text-muted-foreground text-sm mb-4 text-center max-w-md">
               {t("Crea un webhook e scegli gli eventi da inviare automaticamente al tuo servizio.")}
             </p>
@@ -677,10 +700,12 @@ export default function SettingsWebhooks() {
               const hasFailures = (w.consecutive_failures ?? 0) > 0;
               return (
                 <Card key={w.id} className={cn("overflow-hidden border-l-4 transition-colors", borderColor)}>
-                  <WebhookHealthIndicator
+                  <AvvisoWebhook
                     webhook={w}
-                    onDisable={() => handleToggleActive(w)}
+                    onToggle={() => handleToggleActive(w)}
+                    onLogs={() => openLogs(w)}
                     canManage={canManageWebhooks}
+                    busy={updateMutation.isPending}
                   />
                   <CardContent className="flex flex-col items-stretch justify-between py-4 gap-3 sm:flex-row sm:items-center sm:gap-4">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -705,14 +730,10 @@ export default function SettingsWebhooks() {
                         </div>
                         <p className="text-xs text-muted-foreground truncate font-mono">{w.url}</p>
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                          <Badge variant="secondary" className="text-[10px] gap-1">
-                            <Zap className="h-2.5 w-2.5" /> {w.events.length} {t("event")}{w.events.length === 1 ? "o" : "i"}
-                          </Badge>
-                          {w.secret && (
-                            <Badge variant="outline" className="text-[10px] gap-1 text-emerald-700 border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30">
-                              <ShieldCheck className="h-2.5 w-2.5" /> {t("Con firma")}
-                            </Badge>
-                          )}
+                          <span className="text-xs text-muted-foreground" title={w.events.map((e) => ETICHETTE_EVENTI_WEBHOOK[e] ? t(ETICHETTE_EVENTI_WEBHOOK[e]) : e).join(", ")}>
+                            {w.events.slice(0, 3).map((e) => ETICHETTE_EVENTI_WEBHOOK[e] ? t(ETICHETTE_EVENTI_WEBHOOK[e]) : e).join(", ")}
+                            {w.events.length > 3 && ` ${t("e altri {n}", { n: w.events.length - 3 })}`}
+                          </span>
                           <span className="text-[10px] text-muted-foreground">{t("Creato {created_at}", { created_at: formatRelativeTime(w.created_at) })}</span>
                         </div>
                       </div>
@@ -767,6 +788,11 @@ export default function SettingsWebhooks() {
           </div>
         </>
       )}
+
+      <GuidaRicezione />
+      </section>
+
+      <InboundAutomationWebhooks companyId={companyId} canManage={canManageWebhooks} />
 
       {formOpen && <WebhookFormDialog key={editingWebhook?.id ?? "new"} open onOpenChange={setFormOpen} webhook={editingWebhook} companyId={companyId} canManage={canManageWebhooks} />}
       {logsOpen && <DeliveriesSheet key={logsWebhook?.id} open onOpenChange={setLogsOpen} webhook={logsWebhook} canManage={canManageWebhooks} />}

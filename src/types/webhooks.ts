@@ -1,5 +1,5 @@
 export const WEBHOOK_EVENTS = {
-  "Lead & Opportunità": [
+  "Contatti e opportunità": [
     "contact.created",
     "contact.updated",
     "contact.deleted",
@@ -9,7 +9,7 @@ export const WEBHOOK_EVENTS = {
     "opportunity.won",
     "opportunity.lost",
   ],
-  "Ordini": [
+  "Commesse": [
     "order.created",
     "order.status_changed",
     "order.completed",
@@ -21,7 +21,7 @@ export const WEBHOOK_EVENTS = {
     "appointment.cancelled",
     "appointment.completed",
   ],
-  "Task": [
+  "Attività": [
     "task.created",
     "task.completed",
     "task.overdue",
@@ -31,6 +31,34 @@ export const WEBHOOK_EVENTS = {
     "payment.failed",
   ],
 } as const;
+
+/**
+ * Il nome che legge chi lavora in azienda. Il codice (`contact.created`) resta quello che riceve l'altro
+ * programma nel campo `event`, quindi si mostra accanto e non si cambia mai.
+ */
+export const ETICHETTE_EVENTI_WEBHOOK: Record<string, string> = {
+  "contact.created": "Contatto creato",
+  "contact.updated": "Contatto modificato",
+  "contact.deleted": "Contatto eliminato",
+  "opportunity.created": "Opportunità creata",
+  "opportunity.updated": "Opportunità modificata",
+  "opportunity.stage_changed": "Opportunità spostata di fase",
+  "opportunity.won": "Opportunità vinta",
+  "opportunity.lost": "Opportunità persa",
+  "order.created": "Commessa creata",
+  "order.status_changed": "Stato della commessa cambiato",
+  "order.completed": "Commessa conclusa",
+  "order.cancelled": "Commessa annullata",
+  "appointment.created": "Appuntamento creato",
+  "appointment.rescheduled": "Appuntamento spostato",
+  "appointment.cancelled": "Appuntamento annullato",
+  "appointment.completed": "Appuntamento completato",
+  "task.created": "Attività creata",
+  "task.completed": "Attività completata",
+  "task.overdue": "Attività scaduta",
+  "payment.received": "Pagamento ricevuto",
+  "payment.failed": "Pagamento bancario non riuscito",
+};
 
 export type WebhookEventType = typeof WEBHOOK_EVENTS[keyof typeof WEBHOOK_EVENTS][number];
 
