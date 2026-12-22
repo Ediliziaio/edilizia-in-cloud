@@ -3,12 +3,11 @@
  * La migrazione di «Tutto, ma proprio tutto» eseguita per intero su un Postgres vero (PGlite).
  * Difende: chi può chiederla, cosa non esce mai, che esca solo la propria azienda.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const NOME = "20291229100000_esporta_tutto.sql";
-const FILE = [`supabase/migrations/${NOME}`, `supabase/migrations-pending/${NOME}`].find((f) => existsSync(f))!;
+const FILE = ["20291229200000_esporta_tutto", "20291229200100_esporta_tutto_passi"].map((f) => `supabase/migrations/${f}.sql`);
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000001";
 const u = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const [CAPO, IMPIEGATO, CAPO_B, BLOCCATO, SOCIO, SUPER] = [1, 2, 3, 4, 5, 6].map(u);
@@ -58,7 +57,7 @@ beforeAll(async () => {
       ('order-files','${COMMESSA}/${A}/d.pdf','{"size":5}'),('company-exports','${A}/backup.gz','{"size":99}'),('silvio-uploads','${A}/chat.png','{"size":9}'),
       ('campo-foto','${IMPIEGATO}/e.jpg','{"size":1}');
   `);
-  const sql = readFileSync(FILE, "utf8");
+  const sql = FILE.map((f) => readFileSync(f, "utf8")).join("\n");
   await db.exec(sql);
   await db.exec(sql); // idempotente
 });

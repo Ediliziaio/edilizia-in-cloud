@@ -4,6 +4,16 @@
 // solo CPU, che è il limite vero di una edge function. I CSV invece si comprimono.
 // Lo zip è un elenco di pezzi: `inPezzi` li consegna a blocchi della misura che serve al
 // caricamento, senza mai avere due copie dell'archivio in memoria.
+//
+// Si può costruire a più riprese: `ritira` consegna i pezzi già scritti, `indiceFinora` e
+// `byte` bastano a riprenderlo in un'altra chiamata.
+
+export function unisci(pezzi: Uint8Array[]): Uint8Array {
+  const tutto = new Uint8Array(pezzi.reduce((s, p) => s + p.length, 0));
+  let da = 0;
+  for (const p of pezzi) { tutto.set(p, da); da += p.length; }
+  return tutto;
+}
 
 const TABELLA = (() => {
   const t = new Uint32Array(256 * 8);
@@ -50,8 +60,20 @@ export class ZipSemplice {
   private nomi = new Set<string>();
   byte = 0;
 
-  constructor(private quando = new Date()) {}
+  constructor(private quando = new Date(), ripresa?: { byte: number; indice: Uint8Array }) {
+    if (!ripresa) return;
+    this.byte = ripresa.byte;
+    const v = new DataView(ripresa.indice.buffer, ripresa.indice.byteOffset, ripresa.indice.byteLength);
+    for (let da = 0; da < ripresa.indice.length;) {
+      const fine = da + 46 + v.getUint16(da + 28, true);
+      this.indice.push(ripresa.indice.subarray(da, fine));
+      this.nomi.add(new TextDecoder().decode(ripresa.indice.subarray(da + 46, fine)).toLowerCase());
+      da = fine;
+    }
+  }
   get voci(): number { return this.indice.length; }
+  ritira(): Uint8Array[] { const p = this.pezzi; this.pezzi = []; return p; }
+  indiceFinora(): Uint8Array { return unisci(this.indice); }
 
   private metti(b: Uint8Array) { this.pezzi.push(b); this.byte += b.length; }
 

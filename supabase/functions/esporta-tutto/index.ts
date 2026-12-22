@@ -10,7 +10,8 @@
  *   passo    → prepara il prossimo zip e chiama il successivo
  *   giro     → riprende gli archivi fermi, cancella quelli scaduti (7 giorni)
  *
- * Uno zip per chiamata: 1,7 GB di file non stanno né in una chiamata né in memoria.
+ * Passi piccoli, uno per chiamata: 1,7 GB di file non stanno né in una chiamata né in memoria,
+ * e un'istanza ha 2 secondi di CPU in tutto. Lo stesso zip cresce per più passi.
  * Le regole stanno in _shared/esportaTutto.ts, cosa esce lo decide il database.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -19,11 +20,8 @@ import { requireAuth } from "../_shared/auth.ts";
 import { chiamataInternaValida, rispostaNonAutorizzata } from "../_shared/chiamataInterna.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 import { faiUnPasso, type Preso, type Rete } from "../_shared/esportaTutto.ts";
-import { inPezzi } from "../_shared/zipSemplice.ts";
 
 const BUCKET = "esportazioni-azienda";
-/** Il caricamento a pezzi dello storage li vuole tutti di 6 MB esatti, tranne l'ultimo. */
-const PEZZO = 6 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const url = Deno.env.get("SUPABASE_URL")!;
 const chiave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -41,30 +39,13 @@ async function chiama<T>(db: Db, nome: string, parametri: Record<string, unknown
 
 const base64 = (t: string) => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
 
-async function caricaZip(percorso: string, pezzi: Uint8Array[], byte: number): Promise<void> {
-  const apri = await fetch(`${url}/storage/v1/upload/resumable`, {
-    method: "POST",
-    headers: {
-      ...conChiave, "Tus-Resumable": "1.0.0", "Upload-Length": String(byte), "x-upsert": "true",
-      "Upload-Metadata": `bucketName ${base64(BUCKET)},objectName ${base64(percorso)},contentType ${base64("application/zip")}`,
-    },
-  });
-  const luogo = apri.headers.get("Location");
-  if (apri.status !== 201 || !luogo) throw new Error(`apertura del caricamento: ${apri.status} ${(await apri.text()).slice(0, 200)}`);
-  await apri.body?.cancel().catch(() => {});
-  // La chiave di servizio va solo al nostro indirizzo: di Location si usa il codice, non l'host.
-  const dove = `${url}/storage/v1/upload/resumable/${luogo.split("/upload/resumable/")[1]}`;
-  let fatto = 0;
-  for (const pezzo of inPezzi(pezzi, PEZZO)) {
-    const r = await fetch(dove, {
-      method: "PATCH",
-      headers: { ...conChiave, "Tus-Resumable": "1.0.0", "Upload-Offset": String(fatto), "Content-Type": "application/offset+octet-stream" },
-      body: pezzo as BodyInit,
-    });
-    if (r.status !== 204) throw new Error(`caricamento a ${fatto}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-    fatto += pezzo.length;
-  }
-  if (fatto !== byte) throw new Error(`caricati ${fatto} byte su ${byte}`);
+const CARICHI = `${url}/storage/v1/upload/resumable`;
+const TUS = { ...conChiave, "Tus-Resumable": "1.0.0" };
+
+async function controlla(r: Response, atteso: number, cosa: string): Promise<Response> {
+  if (r.status !== atteso) throw new Error(`${cosa}: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  await r.body?.cancel().catch(() => {});
+  return r;
 }
 
 function reteDi(db: Db, id: string, presa: string): Rete {
@@ -80,7 +61,41 @@ function reteDi(db: Db, id: string, presa: string): Rete {
       if (!r.ok) { await r.body?.cancel().catch(() => {}); throw new Error(`non letto (${r.status})`); }
       return new Uint8Array(await r.arrayBuffer());
     },
-    carica: caricaZip,
+    async apriCarico(percorso) {
+      const r = await controlla(await fetch(CARICHI, {
+        method: "POST",
+        headers: {
+          ...TUS, "Upload-Defer-Length": "1", "x-upsert": "true",
+          "Upload-Metadata": `bucketName ${base64(BUCKET)},objectName ${base64(percorso)},contentType ${base64("application/zip")}`,
+        },
+      }), 201, "apertura del caricamento");
+      // La chiave di servizio va solo al nostro indirizzo: di Location si tiene il codice, non l'host.
+      const codice = r.headers.get("Location")?.split("/upload/resumable/")[1];
+      if (!codice) throw new Error("apertura del caricamento: senza indirizzo");
+      return codice;
+    },
+    async spedisci(carico, da, pezzo, totale) {
+      await controlla(await fetch(`${CARICHI}/${carico}`, {
+        method: "PATCH",
+        headers: {
+          ...TUS, "Upload-Offset": String(da), "Content-Type": "application/offset+octet-stream",
+          ...(totale === null ? {} : { "Upload-Length": String(totale) }),
+        },
+        body: pezzo as BodyInit,
+      }), 204, `caricamento a ${da}`);
+    },
+    async spediti(carico) {
+      const r = await fetch(`${CARICHI}/${carico}`, { method: "HEAD", headers: TUS });
+      await r.body?.cancel().catch(() => {});
+      if (r.status === 404 || r.status === 410) return null;
+      if (!r.ok) throw new Error(`stato del caricamento: ${r.status}`);
+      return Number(r.headers.get("Upload-Offset"));
+    },
+    async scriviStato(percorso, dati) {
+      const { error } = await db.storage.from(BUCKET).upload(percorso, dati, { contentType: "application/octet-stream", upsert: true });
+      if (error) throw new Error(`stato dello zip: ${error.message}`);
+    },
+    leggiStato(percorso) { return this.scarica(BUCKET, percorso); },
     salva: (lavoro, parte, tabelle, mancanti, finita) => chiama(db, "esporta_tutto_salva", {
       p_id: id, p_presa: presa, p_lavoro: lavoro, p_parte: parte, p_tabelle: tabelle, p_mancanti: mancanti, p_finita: finita,
     }),
@@ -104,17 +119,25 @@ async function passo(db: Db, id: string): Promise<void> {
   if (!preso) return;
   const esito = await faiUnPasso(preso, id, reteDi(db, id, preso.presa));
   if (esito === "continua") await avviaPasso(id);
+  // Finito: gli appunti fra un passo e l'altro non servono più.
+  if (esito === "finito") await svuota(db, `${preso.company_id}/${id}/lavoro`);
+}
+
+async function svuota(db: Db, cartella: string): Promise<void> {
+  for (let giri = 0; giri < 50; giri++) {
+    const { data, error } = await db.storage.from(BUCKET).list(cartella, { limit: 100 });
+    if (error) throw new Error(error.message);
+    // Le sottocartelle compaiono nell'elenco senza id: non sono file.
+    const file = (data ?? []).filter((f: { id: string | null }) => f.id);
+    if (!file.length) return;
+    const { error: errore } = await db.storage.from(BUCKET).remove(file.map((f: { name: string }) => `${cartella}/${f.name}`));
+    if (errore) throw new Error(errore.message);
+  }
 }
 
 async function togliFile(db: Db, id: string, azienda: string): Promise<void> {
-  const cartella = `${azienda}/${id}`;
-  for (;;) {
-    const { data, error } = await db.storage.from(BUCKET).list(cartella, { limit: 100 });
-    if (error) throw new Error(error.message);
-    if (!data?.length) break;
-    const { error: errore } = await db.storage.from(BUCKET).remove(data.map((f: { name: string }) => `${cartella}/${f.name}`));
-    if (errore) throw new Error(errore.message);
-  }
+  await svuota(db, `${azienda}/${id}/lavoro`);
+  await svuota(db, `${azienda}/${id}`);
   const { error } = await db.from("esportazioni_azienda").update({ file_tolti: true, parti: [] }).eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -143,7 +166,8 @@ function perLaPagina(r: any) {
     righe: esiti.reduce((s, e) => s + e.righe, 0),
     elenchi_incompleti: esiti.filter((e) => e.errore || e.righe < e.attese).length,
     file_attesi: r.file_attesi, byte_attesi: r.byte_attesi,
-    file_fatti: parti.filter((p) => p.tipo === "file").reduce((s, p) => s + p.quanti, 0),
+    file_fatti: parti.filter((p) => p.tipo === "file").reduce((s, p) => s + p.quanti, 0)
+      + (r.lavoro?.aperto?.tipo === "file" ? r.lavoro.aperto.quanti : 0),
     parti: parti.map((p) => ({ nome: p.nome, byte: p.byte, tipo: p.tipo })),
     mancanti: (r.mancanti ?? []).slice(0, 200), mancanti_totali: (r.mancanti ?? []).length,
   };

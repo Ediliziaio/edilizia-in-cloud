@@ -1,5 +1,5 @@
 -- «Tutto, ma proprio tutto» (22/12/2026): l'archivio completo dell'azienda, dati e file,
--- preparato dal server. NON applicata: va applicata insieme al deploy di `esporta-tutto`.
+-- preparato dal server (edge function `esporta-tutto`).
 --
 -- Che cosa esce lo decide il catalogo del backup (admin_catalogo_backup): una tabella nuova
 -- entra da sola. Si tolgono, col motivo scritto in private.esporta_tutto_esclusa():

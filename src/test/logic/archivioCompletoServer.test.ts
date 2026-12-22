@@ -9,7 +9,7 @@ import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { crc32, inPezzi, nomePulito, TestoCompresso, ZipSemplice } from "../../../supabase/functions/_shared/zipSemplice";
 import {
-  BYTE_PER_ZIP, faiUnPasso, percorsoNelloZip, type Blocco, type EsitoElenco, type Lavoro, type Mancante, type Parte, type Preso, type Rete, type VoceFile,
+  faiUnPasso, LIMITE_STORAGE, PEZZO, percorsoNelloZip, type Blocco, type EsitoElenco, type Lavoro, type Mancante, type Parte, type Preso, type Rete, type VoceFile,
 } from "../../../supabase/functions/_shared/esportaTutto";
 
 const b = (t: string) => new TextEncoder().encode(t);
@@ -64,7 +64,8 @@ it("i file di commessa vanno sotto il suo codice, gli altri per argomento", () =
 function server(tabelle: Record<string, string[]>, file: Array<VoceFile & { corpo?: Uint8Array }>) {
   const s = {
     lavoro: {} as Partial<Lavoro>, parti: [] as Parte[], esiti: {} as Record<string, EsitoElenco>, mancanti: [] as Mancante[],
-    attesi: null as number | null, pronta: false, zip: new Map<string, Uint8Array>(), muoriAlSalva: 0, ora: 0, passoOra: 0, limiti: [] as number[],
+    attesi: null as number | null, pronta: false, zip: new Map<string, Uint8Array>(), muoriAlSalva: 0,
+    carichi: new Map<string, { percorso: string; pezzi: Uint8Array[]; byte: number }>(), stati: new Map<string, Uint8Array>(), ora: 0, passoOra: 0, limiti: [] as number[],
     bloccoRotto: null as string | null, troppoGrandeOltre: Infinity,
   };
   const ordinati = [...file].sort((x, y) => (x.chiave < y.chiave ? -1 : 1));
@@ -85,9 +86,20 @@ function server(tabelle: Record<string, string[]>, file: Array<VoceFile & { corp
       if (!f?.corpo) throw new Error("non letto (404)");
       return f.corpo;
     },
-    async carica(percorso, pezzi) { s.zip.set(percorso, unisci(pezzi)); },
+    async apriCarico(percorso) { const c = `c${s.carichi.size}`; s.carichi.set(c, { percorso, pezzi: [], byte: 0 }); return c; },
+    async spedisci(carico, da, pezzo, totale) {
+      const c = s.carichi.get(carico)!;
+      if (da !== c.byte) throw new Error("409 posizione sbagliata");
+      if (totale === null && pezzo.length !== PEZZO) throw new Error("pezzo non da 6 MB");
+      c.pezzi.push(pezzo.slice()); c.byte += pezzo.length;
+      if (c.byte > LIMITE_STORAGE) throw new Error("413 upload's size exceeded");
+      if (totale !== null) { if (c.byte !== totale) throw new Error("misura sbagliata"); s.zip.set(c.percorso, unisci(c.pezzi)); }
+    },
+    async spediti(carico) { return s.carichi.get(carico)?.byte ?? null; },
+    async scriviStato(percorso, dati) { (percorso.endsWith(".zip") ? s.zip : s.stati).set(percorso, dati.slice()); },
+    async leggiStato(percorso) { return s.stati.get(percorso)!; },
     async salva(lavoro, parte, tab, mancanti, finita) {
-      if (s.muoriAlSalva-- > 0) throw new Error("worker spento");
+      if (s.muoriAlSalva > 0 && --s.muoriAlSalva === 0) throw new Error("worker spento");
       s.lavoro = structuredClone(lavoro); if (parte) s.parti.push(parte);
       Object.assign(s.esiti, tab); s.mancanti.push(...mancanti); s.pronta = finita;
       return true;
@@ -97,7 +109,9 @@ function server(tabelle: Record<string, string[]>, file: Array<VoceFile & { corp
     presa: "p", company_id: AZIENDA, azienda: "Demo", creata_il: "2026-12-22T10:00:00Z", lavoro: s.lavoro, tabelle: Object.keys(tabelle),
     esiti: s.esiti, mancanti: s.mancanti.length, file_attesi: s.attesi,
   });
-  const fino = async () => { for (let i = 0; i < 200; i++) if (await faiUnPasso(preso(), "e1", rete) !== "continua") return i + 1; throw new Error("non finisce"); };
+  const fino = async () => { for (let i = 0; i < 400; i++) {
+    try { if (await faiUnPasso(preso(), "e1", rete) !== "continua") return i + 1; } catch (e) { if (!/spento/.test(String(e))) throw e; }
+  } throw new Error("non finisce"); };
   const tutti = () => Object.assign({}, ...s.parti.map((p) => unzipSync(s.zip.get(p.percorso)!))) as Record<string, Uint8Array>;
   return { s, rete, preso, fino, tutti };
 }
@@ -123,13 +137,14 @@ describe("il giro completo", () => {
   it("quando il tempo finisce si riparte dal punto giusto, senza righe doppie", async () => {
     const righe = Array.from({ length: 20_000 }, (_, i) => `r${i}`);
     const g = server({ costi: righe }, []);
-    g.s.passoOra = 20_000;
+    g.s.passoOra = 8_000;
     expect(await g.fino()).toBeGreaterThan(3);
     const f = g.tutti();
     const uscite = Object.keys(f).filter((n) => n.startsWith("Dati/")).flatMap((n) => t(f[n]).trim().split("\r\n").slice(1));
     expect(new Set(uscite).size).toBe(20_000);
     expect(uscite).toHaveLength(20_000);
     expect(g.s.esiti.costi).toEqual({ attese: 20_000, righe: 20_000 });
+    expect(g.s.parti.map((x) => x.nome)).toEqual(["Dati 1.zip", "Leggimi.zip"]);
   });
 
   it("un passo morto prima di salvare si rifà uguale", async () => {
@@ -141,16 +156,32 @@ describe("il giro completo", () => {
     expect(g.s.parti).toHaveLength(3);
   });
 
-  it("i file si dividono in più zip, uno enorme si segnala senza scaricarlo", async () => {
-    const grosso = new Uint8Array(20_000_000);
-    const g = server({ costi: [] }, [...Array.from({ length: 6 }, (_, i) => voce(`${i}.jpg`, grosso)), voce("video.mp4", undefined, 500_000_000)]);
-    await g.fino();
+  it("tanti passi, pochi zip: lo stesso zip cresce, uno enorme si segnala senza scaricarlo", async () => {
+    const foto = Array.from({ length: 24 }, (_, i) => { const x = new Uint8Array(10_000_000 + i); x[i] = 9; return voce(`${String(i).padStart(2, "0")}.jpg`, x); });
+    const g = server({ costi: ["x"] }, [...foto, voce("video.mp4", undefined, 500_000_000)]);
+    expect(await g.fino()).toBeGreaterThan(4);
     const zipFile = g.s.parti.filter((p) => p.tipo === "file");
-    expect(zipFile).toHaveLength(2);
-    expect(zipFile.every((p) => p.byte < BYTE_PER_ZIP + 1_000_000)).toBe(true);
-    expect(zipFile.reduce((n, p) => n + p.quanti, 0)).toBe(6);
-    expect(g.s.mancanti[0].motivo).toBe("troppo grande per l'archivio");
-  });
+    expect(zipFile).toHaveLength(6);
+    const f = g.tutti();
+    for (const v of foto) expect(crc32(f[`Altri documenti/boh/${v.nome.split("/")[1]}`])).toBe(crc32(v.corpo!));
+    expect(t(f["Elenco file 1.csv"]).trim().split("\r\n")).toHaveLength(zipFile[0].quanti + 1);
+    expect(g.s.mancanti).toEqual([{ file: `boh/${AZIENDA}/video.mp4`, motivo: "troppo grande per l'archivio" }]);
+  }, 30_000);
+
+  it.each([2, 3, 4, 5])("morto al salvataggio numero %i, dopo aver spedito: niente doppioni e niente buchi", async (n) => {
+    const righe = Array.from({ length: 30_000 }, (_, i) => `r${i}${"x".repeat(900)}`);
+    const foto = Array.from({ length: 12 }, (_, i) => voce(`${String(i).padStart(2, "0")}.jpg`, new Uint8Array(10_000_000 + i)));
+    const g = server({ costi: righe, mezzi: ["furgone"] }, [...foto, voce("zz.pdf")]);
+    g.s.muoriAlSalva = n;
+    await g.fino();
+    const f = g.tutti();
+    const uscite = Object.keys(f).filter((k) => k.startsWith("Dati/costi")).flatMap((k) => t(f[k]).trim().split("\r\n").slice(1));
+    expect(uscite).toHaveLength(30_000);
+    expect(new Set(uscite).size).toBe(30_000);
+    expect(g.s.esiti).toEqual({ costi: { attese: 30_000, righe: 30_000 }, mezzi: { attese: 1, righe: 1 } });
+    expect(Object.keys(f).filter((k) => k.endsWith(".jpg"))).toHaveLength(12);
+    expect(g.s.mancanti).toHaveLength(1);
+  }, 30_000);
 
   it("un blocco troppo pesante si rilegge più piccolo; un elenco rotto non ferma gli altri", async () => {
     const g = server({ a: Array.from({ length: 900 }, (_, i) => `${i}`), rotta: ["x"], z: ["ultimo"] }, []);
