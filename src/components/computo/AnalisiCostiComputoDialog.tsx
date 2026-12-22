@@ -23,8 +23,8 @@ export default function AnalisiCostiComputoDialog({ companyId, draftId, modifica
   });
 
   return <AnalisiCostiDialog {...props} analisi={analisi.analisi} attesa={analisi.attesa} errore={analisi.errore}
-    ambitoConsuntivo={{ companyId, documentoId: draftId, tipo: "computo" }}
-    revisioni={revisioni} erroreRevisioni={analisi.erroreRevisioni} onSave={modifica ? analisi.salva : undefined}
+    decimaliPrezzo={2} ambitoConsuntivo={{ companyId, documentoId: draftId, tipo: "computo" }}
+    revisioni={revisioni} erroreRevisioni={analisi.erroreRevisioni} onSave={modifica ? analisi.salva : undefined} onRicarica={analisi.ricarica} onCompleta={analisi.completa}
     onListino={voce => voce.codice?.trim()
       ? risorseDaTariffaAnalisi(companyId, { codice: voce.codice.trim(), unita: voce.unita })
       : Promise.reject(new Error(t("Inserisci il codice della tariffa nella lavorazione.")))} />;

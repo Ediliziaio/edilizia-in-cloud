@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { useFontiGenerale } from "@/hooks/useGeneraleInvestitori";
 import { useVersioniPiano, useVociPiano } from "@/hooks/useGeneralePiano";
-import { DEFINIZIONI_MODELLI, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { DEFINIZIONI_MODELLI, eImmobiliare, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { valoreContratto } from "@/lib/orders/generali/contratto";
 import { passiPerPartire, perPartireServe, type IdPasso } from "@/lib/orders/generali/perPartire";
 import { datiMancanti } from "@/lib/orders/generali/datiOperazione";
@@ -26,7 +26,7 @@ export function PerPartire({ riepilogo, nuovaFiglia }: { riepilogo: RiepilogoGen
   const contratto = useDatiContratto(g.id, appalto && importi);
   const versioni = useVersioniPiano(g.id, margini);
   const voci = useVociPiano(versioni.data?.[0]?.id ?? null);
-  const fonti = useFontiGenerale(g.id, !appalto && margini);
+  const fonti = useFontiGenerale(g.id, eImmobiliare(g.modello) && margini);
   const [parametri, setParametri] = useSearchParams();
   const [nascosta, setNascosta] = useState(() => leggiNascosta(g.id));
   const t = useT();
@@ -38,7 +38,7 @@ export function PerPartire({ riepilogo, nuovaFiglia }: { riepilogo: RiepilogoGen
   const mancanti = elencoMancanti.length;
   // Con un piano, sviluppo e compravendita hanno il percorso «Completa l'operazione»
   // (AvvisiPiano), che comprende anche le fonti: qui resta solo il passo dei dati, se manca.
-  const conPercorso = !appalto && margini && (versioni.data?.length ?? 0) > 0;
+  const conPercorso = eImmobiliare(g.modello) && margini && (versioni.data?.length ?? 0) > 0;
   if (conPercorso && mancanti === 0) return null;
 
   const tutti = passiPerPartire(g.modello, {

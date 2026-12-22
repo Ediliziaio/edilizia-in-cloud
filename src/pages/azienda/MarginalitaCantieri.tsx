@@ -9,6 +9,7 @@ import { format } from "date-fns";
 import MargineVociDetail from "@/components/marginalita/MargineVociDetail";
 import { supabase } from "@/integrations/supabase/client";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
+import { leggiIdInterne } from "@/hooks/useCommesseGenerali";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { formatCurrency } from "@/lib/formatters";
@@ -320,7 +321,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       // La vista applica permessi e calcoli economici: count=exact la riesegue per
       // contare tutte le righe e può mandare in timeout anche una lettura limitata.
       // Leggiamo solo i dati; quando si raggiunge il limite lo dichiariamo nella UI.
-      const archivedIds = await loadArchivedOrderIds(companyId!);
+      // Fuori anche le commesse interne: hanno costi e nessun ricavo, sembrerebbero cantieri in perdita.
+      const archivedIds = [...await loadArchivedOrderIds(companyId!), ...await leggiIdInterne(companyId!)];
       const rich = await excludeArchivedOrders(supabase
         .from("v_ordine_marginalita")
         .select("id, company_id, order_code, description, preventivo_contratto, variazioni_approvate, preventivo_totale, costo_acquisti, costo_materiali_magazzino, movimenti_magazzino_senza_costo, costo_manodopera, costo_provvigioni, costo_diretto, costo_rimborsi_km, costo_errori, consuntivo, margine, margine_perc, cliente_nome, work_start_date, work_end_date, percentuale_avanzamento, created_at")

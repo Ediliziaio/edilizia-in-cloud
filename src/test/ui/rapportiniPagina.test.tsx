@@ -22,7 +22,7 @@ vi.mock("@/components/settings/BozzaGiornaleSerale", () => ({
   useBozzaGiornaleSerale: () => ({ data: undefined as boolean | undefined }),
 }));
 vi.mock("@/components/settings/VociRapportinoConfig", () => ({ default: (): null => null }));
-vi.mock("@/components/settings/AvvisoDomaniConfig", () => ({ AvvisoDomaniConfig: (): null => null }));
+vi.mock("@/components/settings/AvvisoDomaniConfig", () => ({ AvvisoDomaniConfig: (): null => null, TimbraturaAppConfig: (): null => null }));
 vi.mock("@/components/settings/PosizioneTimbratureConfig", () => ({ PosizioneTimbratureConfig: (): null => null }));
 vi.mock("@/components/settings/InterventiCampoConfig", () => ({ InterventiCampoConfig: (): null => null }));
 vi.mock("sonner", () => ({ toast: { success: state.successo, error: state.erroreToast } }));
@@ -56,18 +56,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("Rapportini e presenze: i riquadri", () => {
-  it("nessun titolo di primo livello (c'è quello del layout, su telefono compreso); tre domande e «In pratica» sono titoli di secondo livello", () => {
+  it("nessun titolo di primo livello (c'è quello del layout, su telefono compreso); le domande sono titoli di secondo livello", () => {
     apri();
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Chi scrive il rapportino?",
       "Chi lavora su un cantiere dove non è in squadra?",
       "Chi fa cosa",
-      "In pratica, con queste scelte",
       "Il capocantiere come segna le ore della squadra?",
       "Avviso se le ore non tornano con le timbrature",
       "Fino a quanti giorni indietro dal cantiere?",
-      "Completa l’organizzazione del cantiere",
     ]);
   });
 
@@ -99,9 +97,12 @@ describe("Rapportini e presenze: i riquadri", () => {
     expect(screen.getByRole("radiogroup", { name: "Il capocantiere come segna le ore della squadra?" })).toBeInTheDocument();
   });
 
-  it("rimanda all'altra regola dell'app di cantiere, che sta in un'altra pagina", () => {
+  it("toccare la scritta «Le scrive a mano» cambia le ore, non chi scrive il rapportino", () => {
+    state.regole = { chiCompila: "ognuno", oreDalle: "timbrature", avvisoScostamentoMinuti: null } as unknown as RegoleCampo;
     apri();
-    expect(screen.getByRole("link", { name: "chi può spuntare le sottofasi" })).toHaveAttribute("href", "/azienda/impostazioni/modelli-fasi#regole");
+    fireEvent.click(screen.getByText("Le scrive a mano"));
+    expect(screen.getByRole("radio", { name: /Le scrive a mano/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Ogni operaio scrive il suo/ })).toBeChecked();
   });
 
   it("senza scelte fatte dice che tutto funziona come sempre; con le scelte fatte non lo dice", () => {
@@ -256,23 +257,14 @@ describe("Rapportini e presenze: la lettura", () => {
 
 
 describe("Rapportini: anteprima fedele e preferenze conservate", () => {
-  it("il cambio di scenario è solo una prova e non accende il salvataggio", () => {
-    state.regole = { chiCompila: "capo", oreDalle: "timbrature", avvisoScostamentoMinuti: 30 };
+  it("la bozza aggiorna subito «Chi fa cosa» e annullare la ripristina", () => {
     apri();
-    expect(screen.getByRole("region", { name: "Cosa fa l’operaio" })).toHaveTextContent("Timbra entrata e uscita");
-    fireEvent.click(screen.getByRole("button", { name: "Senza responsabile" }));
-    expect(screen.getByRole("region", { name: "Cosa fa l’operaio" })).toHaveTextContent("Compila il proprio giornaliero");
-    expect(screen.queryByRole("region", { name: "Cosa fa il responsabile" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
-    expect(state.mutate).not.toHaveBeenCalled();
-  });
-  it("la bozza aggiorna subito la prova e annullare la ripristina", () => {
-    apri();
+    const operaio = () => screen.getByRole("group", { name: "Operaio" });
     fireEvent.click(screen.getByRole("radio", { name: /Scrive tutto il capocantiere/ }));
-    expect(screen.getByText("Anteprima della bozza")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Cosa fa l’operaio" })).toHaveTextContent("Timbra entrata e uscita");
+    expect(operaio()).toHaveTextContent("Timbra entrata e uscita");
+    expect(operaio()).toHaveTextContent("Nei cantieri senza responsabile scrive il suo rapportino completo");
     fireEvent.click(screen.getByRole("button", { name: "Annulla le modifiche" }));
-    expect(screen.getByRole("region", { name: "Cosa fa l’operaio" })).toHaveTextContent("Compila il proprio giornaliero");
+    expect(operaio()).toHaveTextContent("Scrive il suo rapportino");
   });
   it("il flusso misto conserva ore e soglia, ma non presenta come attivi i controlli di squadra", () => {
     state.regole = { chiCompila: "capo", oreDalle: "timbrature", avvisoScostamentoMinuti: 45 };
@@ -284,7 +276,7 @@ describe("Rapportini: anteprima fedele e preferenze conservate", () => {
     expect(screen.getByRole("switch")).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "Differenza che fa scattare l’avviso" })).toBeDisabled();
     expect(screen.queryByRole("region", { name: "Esempio del controllo ore" })).toBeNull();
-    expect(screen.getByRole("region", { name: "Cosa fa il responsabile" })).toHaveTextContent("Conferma solo le proprie ore");
+    expect(screen.getByRole("group", { name: "Caposquadra e capocantiere" })).toHaveTextContent("Conferma solo le sue ore");
     fireEvent.click(screen.getByRole("radio", { name: /Scrive tutto il capocantiere/ }));
     expect(screen.getByRole("combobox", { name: "Differenza che fa scattare l’avviso" })).toHaveTextContent("45 min");
     expect(screen.getByRole("switch")).toBeEnabled();
@@ -312,16 +304,6 @@ describe("Rapportini: anteprima fedele e preferenze conservate", () => {
     apri();
     expect(screen.getByRole("alert")).toHaveTextContent("Seleziona un’azienda");
     expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
-  });
-  it("i rimandi arrivano alle risorse canoniche e seguono i permessi", () => {
-    const { unmount } = apri();
-    expect(screen.getByRole("link", { name: /Operai e squadre/ })).toHaveAttribute("href", "/azienda/manodopera?tab=operai&vista=squadre");
-    expect(screen.getByRole("link", { name: /Commesse e rapportini/ })).toHaveAttribute("href", "/azienda/ordini");
-    unmount();
-    state.role = "staff";
-    apri();
-    expect(screen.queryByRole("link", { name: /Operai e squadre/ })).toBeNull();
-    expect(screen.queryByRole("link", { name: /Commesse e rapportini/ })).toBeNull();
   });
   it("l’ancora nell’indirizzo apre e mette in evidenza il controllo delle ore", () => {
     render(<MemoryRouter initialEntries={["/azienda/impostazioni/rapportini-cantiere#avviso"]}><RegoleCampoConfig /></MemoryRouter>);

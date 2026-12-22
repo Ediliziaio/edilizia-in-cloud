@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -52,24 +53,26 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
   if (!puoModificare || elenco.isLoading || mezzi.length === 0) return null;
 
   return (
-    <section aria-label={tr("Mezzi senza voce di listino")} className="rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Tag className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-        <p className="text-sm">
-          <span className="font-semibold text-amber-900">
+    // Un bottone nella barra dei filtri, non una fascia sopra l'elenco (22/12/2026).
+    <Dialog open={aperto} onOpenChange={setAperto}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-9"
+          title={tr("nei rendiconti nascono a prezzo zero")}>
+          <Tag className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+          {tr("Senza prezzo")}
+          <span className="font-semibold tabular-nums text-amber-700">{mezzi.length}</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
             {mezzi.length === 1
               ? tr("1 mezzo senza voce di listino")
               : tr("{n} mezzi senza voce di listino", { n: mezzi.length })}
-          </span>
-          <span className="text-muted-foreground"> · {tr("nei rendiconti nascono a prezzo zero")}</span>
-        </p>
-        <Button type="button" variant="outline" size="sm" className="ml-auto h-8"
-          onClick={() => setAperto((v) => !v)}>
-          {aperto ? tr("Chiudi") : tr("Sistemali")}
-        </Button>
-      </div>
-      {aperto && (
-        <ul className="mt-2 divide-y rounded-lg border bg-white">
+          </DialogTitle>
+          <DialogDescription>{tr("nei rendiconti nascono a prezzo zero")}</DialogDescription>
+        </DialogHeader>
+        <ul className="divide-y rounded-lg border bg-white">
           {mezzi.map((m) => {
             const proposte = m.proposte ?? [];
             const viste = new Set(proposte.map((p) => p.listino_voce_id));
@@ -107,7 +110,7 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
           })}
           {collega.isPending && <li className="px-2 py-1.5 text-xs text-muted-foreground"><Loader2 className="mr-1 inline h-3 w-3 animate-spin" />{tr("Collego…")}</li>}
         </ul>
-      )}
-    </section>
+      </DialogContent>
+    </Dialog>
   );
 }

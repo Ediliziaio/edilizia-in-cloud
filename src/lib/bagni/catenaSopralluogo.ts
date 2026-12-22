@@ -11,6 +11,7 @@
  */
 import type { ElementTypeDefinition, FieldDefinition } from "@/types/surveys";
 import { prospettiDelLocale } from "@/lib/planimetrie/prospettoInterno";
+import { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, mqRivestimento } from "./calcoli";
 import type { Apertura, Elemento, Locale, Planimetria, StatoPianta } from "../../../shared/planimetrie/modello.ts";
 import { apertureDelLocale, areaPoligono, perimetroPoligono, puntoNelPoligono } from "../../../shared/planimetrie/geometria.ts";
 
@@ -152,31 +153,7 @@ export function misureDelLocale(doc: Planimetria, preferito?: { livelloId?: stri
   };
 }
 
-export interface RivestimentoBagno { lordoMq: number; detrazioniMq: number; nettoMq: number }
-
-/**
- * Metri quadri di rivestimento: perimetro × altezza del rivestimento, meno la parte di porte
- * e finestre che cade sotto quell'altezza. Una finestra col davanzale sopra il rivestimento
- * non toglie niente; una porta toglie la sua larghezza fino all'altezza del rivestimento.
- * Una zona più alta della fascia (la doccia) aggiunge solo la parte che sta sopra: sono gli stessi m² delle schede.
- */
-export function mqRivestimento(perimetroMl: number, altezzaRivestimentoM: number, aperture: ReadonlyArray<Pick<AperturaBagno, "larghezzaCm" | "altezzaCm" | "davanzaleCm">> = [], zone: ReadonlyArray<ZonaRivestitaBagno> = []): RivestimentoBagno {
-  const perimetro = Number.isFinite(perimetroMl) ? Math.max(0, perimetroMl) : 0;
-  const h = Number.isFinite(altezzaRivestimentoM) ? Math.max(0, altezzaRivestimentoM) : 0;
-  // Di ogni zona conta la fascia sopra h; un vano che ci cade dentro toglie anche lì.
-  const sopra = zone.map((z) => {
-    const da = Math.max(h, z.daCm / 100), a = z.aCm / 100;
-    return { mq: Math.max(0, a - da) * z.larghezzaCm / 100, vani: z.vani.reduce((t, v) => t + Math.max(0, Math.min(a, v.aCm / 100) - Math.max(da, v.daCm / 100)) * v.larghezzaCm / 100, 0) };
-  });
-  const lordo = perimetro * h + sopra.reduce((t, z) => t + z.mq, 0);
-  const detrazioni = aperture.reduce((tot, a) => {
-    const basso = Math.max(0, a.davanzaleCm) / 100;
-    const alto = Math.min(h, (Math.max(0, a.davanzaleCm) + Math.max(0, a.altezzaCm)) / 100);
-    return tot + Math.max(0, alto - basso) * Math.max(0, a.larghezzaCm) / 100;
-  }, 0) + sopra.reduce((t, z) => t + z.vani, 0);
-  const tolte = Math.min(lordo, detrazioni);
-  return { lordoMq: due(lordo), detrazioniMq: due(tolte), nettoMq: due(lordo - tolte) };
-}
+export { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, mqRivestimento, type RivestimentoBagno } from "./calcoli";
 
 // ─── Pianta → campi dell'area ────────────────────────────────────────────────
 
@@ -491,8 +468,6 @@ export function collegamentoArea(planimetriaId: string, misure: MisureBagno, com
 
 // ─── Sopralluogo / pianta → preventivatore bagni ─────────────────────────────
 
-export const ALTEZZA_RIVESTIMENTO_DI_SERIE_M = 2.1;
-
 export interface DatiBagnoDalRilievo {
   immobile_superficie_mq: number | null;
   perimetro_ml: number | null;
@@ -657,42 +632,6 @@ export function indicazioniRenderDalPreventivo(voci: ReadonlyArray<{ capitolo_no
     out += (out ? "\n" : "") + riga;
   }
   return out;
-}
-
-// ─── Locale → quantità del computo ───────────────────────────────────────────
-
-export interface QuantitaDalLocale { id: string; tipo: "pavimento" | "rivestimento"; quantita: number }
-
-const E_PAVIMENTO = /paviment|massett/i;
-const E_RIVESTIMENTO = /rivestiment|\bparet[ei]\b/i;
-/** Parlano di pareti o di pavimento ma non hanno quei m²: pittura, rasature, guaine, tramezzi, nicchie, soffitti. */
-const ALTRA_LAVORAZIONE = /tinteggi|pittur|verniciat|rasatur|intonac|impermeabil|guain|cartongess|tramezz|soffitt|non rivestit|mosaic|nicchi|isolament|piatto doccia|\bdoccia\b/i;
-/** Le piastrelle da togliere sono quelle di oggi: possono arrivare a un'altra altezza. */
-const DEMOLIZIONE = /demoli|rimozion|smantell|\brimuov/i;
-
-/**
- * Le voci a m² del computo che il locale sa riempire: pavimento e rivestimento. Solo quelle
- * ancora SENZA quantità — una quantità già scritta non si tocca — e solo se la voce parla
- * chiaramente dell'uno o dell'altro: «pavimento e rivestimento» insieme resta a chi scrive.
- */
-export function quantitaDalLocale(
-  voci: ReadonlyArray<{ id: string; descrizione?: string | null; capitolo_nome?: string | null; unita_misura?: string | null; quantita?: number | null }>,
-  locale: { pavimentoMq?: number | null; rivestimentoMq?: number | null },
-): QuantitaDalLocale[] {
-  return voci.flatMap((v): QuantitaDalLocale[] => {
-    if (v.unita_misura !== "mq" || (v.quantita ?? 0) > 0) return [];
-    // Prima la descrizione; il capitolo decide solo se la descrizione non dice niente.
-    const tipoDi = (testo: string) => {
-      const pav = E_PAVIMENTO.test(testo), riv = E_RIVESTIMENTO.test(testo);
-      return pav === riv ? (pav ? "ambigua" as const : null) : pav ? "pavimento" as const : "rivestimento" as const;
-    };
-    const descrizione = v.descrizione ?? "";
-    if (ALTRA_LAVORAZIONE.test(descrizione)) return [];
-    const tipo = tipoDi(descrizione) ?? tipoDi(v.capitolo_nome ?? "");
-    if (!tipo || tipo === "ambigua" || (tipo === "rivestimento" && DEMOLIZIONE.test(`${v.capitolo_nome ?? ""} ${descrizione}`))) return [];
-    const quantita = tipo === "pavimento" ? locale.pavimentoMq : locale.rivestimentoMq;
-    return quantita && quantita > 0 ? [{ id: v.id, tipo, quantita }] : [];
-  });
 }
 
 // ─── Collegamento del preventivo bagno ───────────────────────────────────────

@@ -57,7 +57,7 @@ export function useGiornate(dateFrom: string, dateTo: string, options?: { enable
         );
         if (!data || data.length < pageSize) break;
       }
-      const richieste = giornate.some(g => ["ferie", "permesso", "rol"].includes(g.stato))
+      const richieste = giornate.some(g => ["ferie", "permesso", "rol", "assente"].includes(g.stato))
         ? await readAllPages<AssenzaPresenze & {profilo_id:string}>((from,to) => supabase.from("hr_richieste")
           .select("id,profilo_id,tipo,stato,data_inizio,data_fine,ore_richieste,updated_at,consumo_calendario,consumo_minuti,consumo_permessi")
           .eq("company_id",companyId).eq("stato","approvata").lte("data_inizio",dateTo).gte("data_fine",dateFrom)
@@ -66,9 +66,9 @@ export function useGiornate(dateFrom: string, dateTo: string, options?: { enable
       const perPersona = new Map<string, AssenzaPresenze[]>();
       for (const r of richieste) perPersona.set(r.profilo_id,[...(perPersona.get(r.profilo_id)??[]),r]);
       return giornate.map(g => {
-        const ore_assenza = ["ferie","permesso","rol"].includes(g.stato)
+        const ore_assenza = ["ferie","permesso","rol","assente"].includes(g.stato)
           ? oreAssenzaGiorno(perPersona.get(g.profilo_id)??[],g.data,g.ore_previste)
-          : ["presente","assente","smart_working","trasferta"].includes(g.stato)?0:null;
+          : ["presente","smart_working","trasferta"].includes(g.stato)?0:null;
         return {...g,ore_assenza,ore_mancanti:ore_assenza == null ? g.ore_mancanti
           : coperturaGiornata(g.ore_previste,g.ore_lavorate,ore_assenza,g.ore_straordinario??0).mancanti ?? g.ore_mancanti};
       });

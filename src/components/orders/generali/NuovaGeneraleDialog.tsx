@@ -263,7 +263,8 @@ function Modulo({ onOpenChange, modelli, iniziale, crea }: Omit<Props, "open"> &
             </label>
           )}
 
-          {modello && <CreaDaDocumenti tipo={tipoDaDocumenti(modello, tipoAppalto)} prova={provaLettura} onCreata={() => onOpenChange(false)} />}
+          {/* Condominio e manutenzioni non hanno documenti da leggere: il catalogo ne prevede solo per questi tre. */}
+          {(modello === "appalto" || modello === "sviluppo" || modello === "compravendita") && <CreaDaDocumenti tipo={tipoDaDocumenti(modello, tipoAppalto)} prova={provaLettura} onCreata={() => onOpenChange(false)} />}
 
           <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
             <div className="space-y-1.5">

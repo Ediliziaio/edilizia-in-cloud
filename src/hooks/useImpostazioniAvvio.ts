@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuth } from "@/contexts/AuthContext";
 import { messaggioModello } from "@/hooks/useModelliFasi";
 import { CONTROLLI_DI_PARTENZA, controlliValidi, type ControlloAvvio } from "@/lib/orders/nuovaCommessa";
@@ -36,6 +37,7 @@ export function useImpostazioniAvvio() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
+  const t = useT();
 
   const query = useQuery({
     queryKey: chiaveImpostazioniAvvio(companyId),
@@ -68,13 +70,14 @@ export function useImpostazioniAvvio() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Fatto: vale da subito per le commesse nuove");
+      toast.success(t("Fatto: vale da subito per le commesse nuove"));
       return qc.invalidateQueries({ queryKey: chiaveImpostazioniAvvio(companyId) });
     },
-    onError: (e) => toast.error(messaggioModello(e, "queste impostazioni")),
+    onError: (e) => toast.error(t(messaggioModello(e, "queste impostazioni"))),
   });
 
-  const dati = query.data ?? diPartenza();
+  // Mentre si salva vale già la scelta appena fatta; se il salvataggio fallisce torna da sola quella di prima.
+  const dati: ImpostazioniAvvio = { ...(query.data ?? diPartenza()), ...(salva.isPending ? salva.variables : undefined) };
   return { modelloFasi: dati.modelloFasi, controlli: dati.controlli, tipiLavoro: dati.tipiLavoro, misureRegola: dati.misureRegola ?? {},
     isLoading: query.isLoading, inLettura: query.isFetching || !query.data, erroreLettura: query.isError,
     riprovaLettura: query.refetch, salva };

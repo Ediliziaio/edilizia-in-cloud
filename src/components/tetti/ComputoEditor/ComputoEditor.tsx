@@ -44,6 +44,8 @@ interface Props {
   azioniExtra?: ReactNode;
   /** Il preventivatore, per proporre i suoi kit (Listino → Kit e pacchetti, «Si usa in»). Assente: niente pulsante «Kit». */
   kitDove?: AmbitoKit;
+  /** Proposte sopra le voci (misure e avvisi del passo 2). Scrivono da qui, così «Annulla ultima modifica» le comprende. */
+  avvisi?: (cambia: (voci: TetComputoVoce[]) => void) => ReactNode;
 }
 
 /** Capitolo derivato (raggruppamento per nome, ordine preservato). */
@@ -55,7 +57,7 @@ interface CapitoloGroup {
 const DEFAULT_CAPITOLO = "Generale";
 
 export default function ComputoEditor({
-  value, onChange, progettoId, companyId, azioniExtra, kitDove,
+  value, onChange, progettoId, companyId, azioniExtra, kitDove, avvisi,
 }: Props) {
   const t = useT();
   const { richiestaDato, richiediDato, datoPuntato } = useCompletamentoProgressivo();
@@ -257,6 +259,8 @@ export default function ComputoEditor({
           }
         />
       )}
+
+      {avvisi?.(onChangeConStorico)}
 
       <ComputoCapitoliTetti
         value={value}

@@ -6,7 +6,7 @@
  * la può modificare (lib/marketing/modificaNota); il database resta l'ultima
  * parola.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,13 +33,31 @@ interface Props {
   className?: string;
   /** Etichette sopra il testo (Opportunità, Contatto…). */
   intestazione?: ReactNode;
+  /** Dice a chi la contiene se c'è una correzione non salvata, per chiedere conferma prima di chiudere. */
+  onBozza?: (id: string, daSalvare: boolean) => void;
 }
 
-export function NotaModificabile({ nota, puoModificare, compatta = false, className, intestazione }: Props) {
+export function NotaModificabile({ nota, puoModificare, compatta = false, className, intestazione, onBozza }: Props) {
   const t = useT();
   const [inModifica, setInModifica] = useState(false);
   const [testo, setTesto] = useState(nota.content ?? "");
   const modifica = useModificaNota();
+  const riquadro = useRef<HTMLDivElement>(null);
+  const matita = useRef<HTMLButtonElement>(null);
+  const eraInModifica = useRef(false);
+  const daSalvare = inModifica && testoNotaDaSalvare(nota.content ?? "", testo) !== null;
+
+  useEffect(() => {
+    onBozza?.(nota.id, daSalvare);
+    return () => onBozza?.(nota.id, false);
+  }, [onBozza, nota.id, daSalvare]);
+  // «Salva» e «Annulla» devono vedersi subito, anche in fondo a un popup che scorre.
+  useEffect(() => {
+    if (inModifica) riquadro.current?.scrollIntoView?.({ block: "nearest" });
+    // Finita la correzione il cursore torna sulla matita, non si perde nella pagina.
+    else if (eraInModifica.current) matita.current?.focus();
+    eraInModifica.current = inModifica;
+  }, [inModifica]);
 
   const apri = () => {
     setTesto(nota.content ?? "");
@@ -47,19 +65,19 @@ export function NotaModificabile({ nota, puoModificare, compatta = false, classN
   };
 
   const salva = () => {
-    const daSalvare = testoNotaDaSalvare(nota.content ?? "", testo);
-    if (!daSalvare) {
+    const nuovo = testoNotaDaSalvare(nota.content ?? "", testo);
+    if (!nuovo) {
       setInModifica(false);
       return;
     }
-    modifica.mutate({ id: nota.id, content: daSalvare }, { onSuccess: () => setInModifica(false) });
+    modifica.mutate({ id: nota.id, content: nuovo }, { onSuccess: () => setInModifica(false) });
   };
 
   const testoCls = compatta ? "text-[11px]" : "text-sm";
   const bottoneCls = compatta ? "h-6 px-2 text-[11px]" : "h-7";
 
   return (
-    <div className={className}>
+    <div ref={riquadro} className={className} data-nota-in-modifica={inModifica || undefined}>
       {intestazione}
       {inModifica ? (
         <div className="space-y-1.5">
@@ -69,6 +87,8 @@ export function NotaModificabile({ nota, puoModificare, compatta = false, classN
             rows={compatta ? 3 : 4}
             className={testoCls}
             autoFocus
+            // Si riprende a scrivere dalla fine del testo.
+            onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
             aria-label={t("Testo della nota")}
             onKeyDown={(e) => {
               if (e.key === "Escape") setInModifica(false);
@@ -99,9 +119,10 @@ export function NotaModificabile({ nota, puoModificare, compatta = false, classN
         </div>
       ) : (
         <div className="flex items-start gap-2">
-          <p className={cn(testoCls, "flex-1 whitespace-pre-wrap break-words")}>{nota.content}</p>
+          <p className={cn(testoCls, "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]")}>{nota.content}</p>
           {puoModificare && (
             <Button
+              ref={matita}
               type="button"
               variant="ghost"
               size="icon"

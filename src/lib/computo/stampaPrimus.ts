@@ -3,6 +3,8 @@ import { segnaVoceComputoPdf } from "./destinazioniPdf";
 import { disegnaCronoprogramma } from "./stampaCronoprogramma";
 import type { IntestazioneComputo } from "./esportaComputo";
 import { nomeFontModello } from "./assetModello";
+import { blocchiContratto, impaginaTratti, trattiStampati } from "./testoContratto";
+import { pennaContratto } from "./stampaContratto";
 import { alberoComputo, numeroVoce, tariffaVoce, type MisuraComputo, type NodoComputo, type VoceComputo } from "./alberoComputo";
 import { formatEuro } from "./computoStrutturato";
 import { calcolaIvaComputo, righeIvaDocumento } from "./ivaComputo";
@@ -363,13 +365,24 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
       ["Piano dei pagamenti", testoPianoPagamenti(i.ratePagamento, i.ivaModalita === "applicata", conPrezzi, i.ritenutaPagamenti)],
       ["Modalità di pagamento", i.pagamenti ?? ""],
       ["Note e condizioni", i.condizioni ?? ""],
-      ["Condizioni contrattuali", i.condizioniContrattuali ? [i.contrattoOrigine && `${i.contrattoOrigine.nome} · versione ${i.contrattoOrigine.versione}`, i.condizioniContrattuali].filter(Boolean).join("\n\n") : ""],
     ] as const).filter(([, s]) => s.trim());
     for (const [titolo, testo] of blocchi) {
       serve(40); y += 8;
       font(8, "bold", t.inchiostroMarca); doc.text(titolo, m, y); y += 11;
       font(7.2, "normal", t.grigio);
       for (const r of avvolgi(testo, larghezza)) { serve(9.5); font(7.2, "normal", t.grigio); doc.text(r, m, y); y += 9.5; }
+    }
+    if (!i.condizioniContrattuali?.trim()) return;
+    serve(40); y += 8;
+    font(8, "bold", t.inchiostroMarca); doc.text("Condizioni contrattuali", m, y); y += 11;
+    if (i.contrattoOrigine) { font(6.8, "normal", t.grigioChiaro); doc.text(accorcia(`${i.contrattoOrigine.nome} · versione ${i.contrattoOrigine.versione}`, larghezza), m, y); y += 11; }
+    for (const b of blocchiContratto(i.condizioniContrattuali)) {
+      if (b.tipo === "vuota") { y += 3; continue; }
+      if (b.tipo === "titolo" && /^condizioni contrattuali$/i.test(b.testo.trim())) continue;
+      const titolo = b.tipo === "titolo";
+      if (titolo) { serve(30); y += 3; }
+      const penna = pennaContratto(doc, nomeFontModello(i.veste), () => font(titolo ? 7.6 : 7.2, titolo ? "bold" : "normal", titolo ? t.inchiostroMarca : t.grigio));
+      for (const r of impaginaTratti(trattiStampati(b), larghezza, penna.misura)) { serve(9.5); penna.scrivi(r, m, y); y += 9.5; }
     }
   };
 

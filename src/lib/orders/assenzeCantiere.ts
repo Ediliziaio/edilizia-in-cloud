@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { oreAssenzaGiorno, type AssenzaPresenze } from "../personale/assenzePresenze";
+import { ASSENZE_SENZA_SALDO, oreAssenzaGiorno, type AssenzaPresenze } from "../personale/assenzePresenze";
 import { dateLavorative } from "./previsionaleSalvato";
 
 export type Indisponibilita = { persona: string; giorno: string; ore: number | null };
@@ -15,7 +15,7 @@ export async function leggiAssenzeCantiere(client: SupabaseClient, azienda: stri
     for (let i = 0; i < ids.length; i += 100) {
       let query = client.from("hr_richieste")
         .select("id,profilo_id,user_id,tipo,stato,data_inizio,data_fine,ore_richieste,consumo_calendario,consumo_minuti,consumo_permessi")
-        .eq("company_id", azienda).eq("stato", "approvata").in("tipo", ["ferie", "permesso", "rol"])
+        .eq("company_id", azienda).eq("stato", "approvata").in("tipo", ["ferie", "permesso", "rol", ...ASSENZE_SENZA_SALDO])
         .lte("data_inizio", al).gte("data_fine", dal).in(campo, ids.slice(i, i + 100));
       if (campo === "user_id") query = query.is("profilo_id", null);
       const { data, error } = await query.limit(1000);

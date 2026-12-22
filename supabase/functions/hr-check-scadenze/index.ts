@@ -6,7 +6,7 @@
 // Personale — per ogni documento (hr_documenti) in scadenza entro
 // `alert_giorni_prima` o già scaduto, avvisa gli admin dell'azienda: notifica in
 // campanella (tabella notifications) + email best-effort + evento per le
-// automazioni.
+// automazioni. Chi ha già il documento rinnovato, o non lavora più lì, non si avvisa.
 //
 // Mezzi (dal 24/09/2026) — assicurazione, bollo, revisione, contratti,
 // verifiche e prossimo tagliando dei mezzi aziendali, letti dalla vista
@@ -41,6 +41,7 @@ import { loadProviderSettings, sendViaProviderWithFailover } from "../_shared/em
 // scadenza dei documenti del personale non sono mai partiti.
 import { type EventoScadenza, eventoScadenzaDocumentoAzienda, eventoScadenzaMezzo, eventoScadenzaSicurezza } from "./eventiScadenze.ts";
 import { cronSecretValido } from "../_shared/cronAuth.ts";
+import { sostituzioniDocumenti } from "../_shared/documentiSostituiti.ts";
 import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 
 type Provider = Awaited<ReturnType<typeof loadProviderSettings>> | null;
@@ -100,11 +101,18 @@ async function emettiEventiScadenza(admin: SupabaseClient, tutti: EventoScadenza
 async function controllaPersonale(admin: SupabaseClient, provider: Provider): Promise<Esito> {
   // Documenti con scadenza entro la finestra di alert (o già scaduti), col nome del dipendente.
   const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
-  const { data: docsRaw, error: documentiError } = await admin
-    .from("hr_documenti")
-    .select("id, company_id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima, hr_profili!inner(nome, cognome, user_id)")
-    .eq("archiviato",false).not("data_scadenza", "is", null);
-  if(documentiError)throw new Error("Documenti HR non disponibili: "+documentiError.message);
+  // A pagine: la lettura si ferma a mille righe, e un rinnovo rimasto fuori farebbe ripartire l'avviso del vecchio.
+  const docsRaw: unknown[] = [];
+  for (let da = 0; ; da += 1000) {
+    const { data, error: documentiError } = await admin
+      .from("hr_documenti")
+      .select("id, company_id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima, hr_profili!inner(nome, cognome, user_id, attivo)")
+      .eq("hr_profili.attivo",true).eq("archiviato",false).not("data_scadenza", "is", null)
+      .order("id").range(da, da + 999);
+    if(documentiError)throw new Error("Documenti HR non disponibili: "+documentiError.message);
+    docsRaw.push(...(data ?? []));
+    if ((data ?? []).length < 1000) break;
+  }
 
   type Doc = {
     id: string; company_id: string; hr_profilo_id: string; categoria: string;
@@ -113,7 +121,12 @@ async function controllaPersonale(admin: SupabaseClient, provider: Provider): Pr
   };
   const todayMs = new Date(today + "T00:00:00Z").getTime();
   // Tieni solo quelli realmente in scadenza/scaduti (data_scadenza <= oggi + alert).
-  const docs = ((docsRaw ?? []) as Doc[]).filter((d) => {
+  // Chi è già rinnovato non si avvisa più (22/12/2026): a una sola persona arrivavano 367 avvisi in un mese, quasi
+  // tutti per corsi che avevano già il loro aggiornamento. Stessa regola delle pagine.
+  const tutti = docsRaw as Doc[];
+  const sostituzioni = sostituzioniDocumenti(tutti);
+  const docs = tutti.filter((d) => {
+    if (sostituzioni.get(d.id)?.certa) return false;
     const sc = new Date(d.data_scadenza + "T00:00:00Z").getTime();
     return sc <= todayMs + (d.alert_giorni_prima ?? 30) * 864e5;
   });

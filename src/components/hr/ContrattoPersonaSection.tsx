@@ -1,371 +1,197 @@
-import { SaldiCassaSection } from "./SaldiCassaSection";
-import { useRef, useState } from "react";
-import {
-  useContrattiPersonale,
-  type ConfigurazioneContratto,
-} from "@/hooks/useContrattiPersonale";
-import {
-  validaContratto,
-  oreInMinuti,
-  CAUSALI_EDILI,
-} from "@/lib/personale/contrattoApplicabile";
+/**
+ * Scheda persona → contratto collettivo, ferie e permessi, Cassa Edile. Ogni parte dice prima com'è adesso e poi offre
+ * un solo comando. Ciò che vale per tutta l'azienda sta in fondo, in un riquadro solo.
+ */
+import { useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import type { HrProfilo } from "@/types/hr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { HrQueryError } from "./HrQueryError";
-import { toast } from "sonner";
+import { UniformSelect } from "@/components/ui/uniform-select";
+import { useContrattiPersonale, type ConfigurazioneContratto } from "@/hooks/useContrattiPersonale";
 import { usePermissions } from "@/hooks/usePermissions";
-const giorni = [
-  "Domenica",
-  "Lunedì",
-  "Martedì",
-  "Mercoledì",
-  "Giovedì",
-  "Venerdì",
-  "Sabato",
-];
-type BozzaContratto = Omit<ConfigurazioneContratto["dati"], "qualifica"> & {
-  qualifica: "operaio" | "impiegato" | "";
-};
-const vuoto: BozzaContratto = {
-  ccnl: "",
-  versioneCcnl: "",
-  qualifica: "",
-  livello: "",
-  integrativoTerritoriale: null,
-  minutiSettimana: [0, 0, 0, 0, 0, 0, 0],
-  eccezioni: {},
-};
-export function ContrattoPersonaSection({
-  companyId,
-  profiloId,
-}: {
-  companyId: string;
-  profiloId: string;
+import { formatDateShort } from "@/lib/formatters";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { oreInMinuti, validaContratto } from "@/lib/personale/contrattoApplicabile";
+import { CassaEdileSection } from "./CassaEdileSection";
+import { FeriePermessiSection } from "./FeriePermessiSection";
+import { HrQueryError } from "./HrQueryError";
+import { numero, oggi } from "./registroUi";
+import { useBozzaScheda } from "./scheda/bozze";
+import { Campo, GrigliaCampi, SezioneScheda } from "./scheda/CampiScheda";
+
+/** Dal lunedì, con l'indice che usa il calendario (domenica = 0). */
+const GIORNI = [["Lun", "Lunedì", 1], ["Mar", "Martedì", 2], ["Mer", "Mercoledì", 3], ["Gio", "Giovedì", 4], ["Ven", "Venerdì", 5], ["Sab", "Sabato", 6], ["Dom", "Domenica", 0]] as const;
+/** Il database vuole la versione del CCNL: chi non la conosce non deve inventarla. */
+const VERSIONE_NON_INDICATA = "Non indicata";
+
+export function ContrattoPersonaSection({ companyId, profiloId, persona, saldiInGiorni }: {
+  companyId: string; profiloId: string; persona: Partial<HrProfilo>; saldiInGiorni?: ReactNode;
 }) {
-  const [scope, setScope] = useState("persona");
+  const [aziendaAperta, setAziendaAperta] = useState(false);
   return (
-    <div className="space-y-4">
-      <div className="max-w-sm">
-        <Label htmlFor="contratto-scope">Applica le impostazioni a</Label>
-        <Select value={scope} onValueChange={setScope}>
-          <SelectTrigger id="contratto-scope">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="persona">Contratto della persona</SelectItem>
-            <SelectItem value="azienda">
-              Modello predefinito dell’azienda
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <Configurazione
-        key={scope + companyId + profiloId}
-        companyId={companyId}
-        profile={scope === "persona" ? profiloId : null}
-      />
-      <SaldiCassaSection companyId={companyId} profiloId={profiloId} />
-    </div>
+    <>
+      <SezioneScheda titolo="Contratto collettivo (CCNL)">
+        <Ccnl key={companyId + profiloId} companyId={companyId} profile={profiloId} persona={persona} />
+      </SezioneScheda>
+      <FeriePermessiSection key={companyId + profiloId} companyId={companyId} profiloId={profiloId} persona={persona}>{saldiInGiorni}</FeriePermessiSection>
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer text-sm font-medium">Cassa Edile e file per il consulente</summary>
+        <div className="mt-3"><CassaEdileSection key={companyId + profiloId} company={companyId} profile={profiloId} /></div>
+      </details>
+      {/* Resta montato dopo la prima apertura: richiudendo non si perde quello che si sta scrivendo. */}
+      <details className="rounded-lg border p-3" onToggle={(e) => { if (e.currentTarget.open) setAziendaAperta(true); }}>
+        <summary className="cursor-pointer text-sm font-medium">Valori uguali per tutta l'azienda</summary>
+        {aziendaAperta && (
+          <div className="mt-3 space-y-5">
+            <p className="text-xs font-medium text-amber-800">Quello che cambi qui vale per tutte le persone che non hanno un valore proprio.</p>
+            <SezioneScheda titolo="CCNL dell'azienda"><Ccnl companyId={companyId} profile={null} persona={{}} /></SezioneScheda>
+            <SezioneScheda titolo="Cassa Edile dell'azienda"><CassaEdileSection company={companyId} profile={null} /></SezioneScheda>
+          </div>
+        )}
+      </details>
+    </>
   );
 }
-function Configurazione({
-  companyId,
-  profile,
-}: {
-  companyId: string;
-  profile: string | null;
-}) {
-  const permissions = usePermissions();
-  const canEdit =
-    permissions.canEditPersone &&
-    !permissions.solaLettura &&
-    !permissions.isLoading;
-  const q = useContrattiPersonale(companyId, profile),
-    [editing, setEditing] = useState(false),
-    [dati, setDati] = useState(vuoto),
-    [dal, setDal] = useState(""),
-    [base, setBase] = useState(0);
-  const request = useRef<string | null>(null);
-  if (q.isLoading) return <p role="status">Caricamento contratti…</p>;
-  if (q.isError)
-    return (
-      <HrQueryError
-        label="Configurazioni contrattuali non disponibili"
-        onRetry={q.refetch}
-      />
-    );
-  const rows = q.data ?? [],
-    own = rows.filter((r) => r.profilo_id === profile),
-    latest = own[0],
-    inherited = rows.find((r) => r.profilo_id === null);
-  const today = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Rome",
-  }).format(new Date());
-  const effective = rows
-    .filter((r) => r.valido_dal <= today)
-    .sort(
-      (a, b) =>
-        Number(b.profilo_id === profile) - Number(a.profilo_id === profile) ||
-        b.valido_dal.localeCompare(a.valido_dal) || b.revisione - a.revisione,
-    )[0];
-  const planned = own.filter((r) => r.valido_dal > today);
-  const apri = () => {
-    setDati(structuredClone(latest?.dati ?? inherited?.dati ?? vuoto));
-    setBase(latest?.revisione ?? 0);
-    setDal("");
-    request.current = null;
-    setEditing(true);
-  };
-  const changed = (patch: Partial<typeof dati>) => {
-    setDati((d) => ({ ...d, ...patch }));
-    request.current = null;
-  };
-  const salva = async () => {
-    if (!canEdit || q.salva.isPending) return;
-    try {
-      const { qualifica } = dati;
-      if (!qualifica) throw new Error("Scegli la qualifica applicata");
-      const confermati = { ...dati, qualifica };
-      validaContratto({
-        ...confermati,
-        id: "nuovo",
-        companyId,
-        profiloId: profile,
-        dal,
-        al: null,
-        revisione: base + 1,
-      });
-      request.current ??= crypto.randomUUID();
-      await q.salva.mutateAsync({
-        dal,
-        dati: confermati,
-        attesa: base,
-        richiesta: request.current,
-      });
-      setEditing(false);
-      toast.success("Versione contrattuale salvata");
-    } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Configurazione non salvata",
-      );
-    }
-  };
+
+const settimana = (minuti: readonly number[]) => `${numero(minuti.reduce((a, b) => a + b, 0) / 60)} ore a settimana`;
+const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const riga = (d: ConfigurazioneContratto["dati"]) => [d.ccnl, maiuscola(d.qualifica), d.livello && `livello ${d.livello}`].filter(Boolean).join(" · ");
+
+function Ccnl({ companyId, profile, persona }: { companyId: string; profile: string | null; persona: Partial<HrProfilo> }) {
+  const permessi = usePermissions();
+  const modifica = !!permessi.canEditPersone && !permessi.solaLettura && !permessi.isLoading;
+  const q = useContrattiPersonale(companyId, profile);
+  const [aperto, setAperto] = useState(false);
+  if (q.isLoading) return <p role="status" className="text-sm text-muted-foreground">Caricamento…</p>;
+  if (q.isError) return <HrQueryError label="Contratto collettivo non disponibile" onRetry={q.refetch} />;
+  const righe = q.data ?? [];
+  const sue = righe.filter((r) => r.profilo_id === profile);
+  const oggiIso = oggi();
+  const vale = righe.filter((r) => r.valido_dal <= oggiIso).sort((a, b) =>
+    Number(b.profilo_id === profile) - Number(a.profilo_id === profile) || b.valido_dal.localeCompare(a.valido_dal) || b.revisione - a.revisione)[0];
+  const prossima = righe.filter((r) => r.valido_dal > oggiIso && (r.profilo_id === profile || !vale)).sort((a, b) => a.valido_dal.localeCompare(b.valido_dal))[0];
+  const scritto = [persona.ccnl, persona.livello_ccnl && `livello ${persona.livello_ccnl}`].filter(Boolean).join(" · ");
+  const partenza = sue[0] ?? righe.find((r) => r.profilo_id === null) ?? null;
+
+  if (aperto) return <ModuloCcnl profile={profile} companyId={companyId} persona={persona} partenza={partenza} revisione={sue[0]?.revisione ?? 0} salva={q.salva} onChiudi={() => setAperto(false)} />;
   return (
-    <section className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Qualifica, CCNL e calendario valgono dalla decorrenza indicata, conservando lo storico.
-        Ferie e permessi retribuiti hanno saldi separati; i permessi non retribuiti non consumano quei saldi.
-      </p>
-      {!editing ? (
-        <>
-          <div className="rounded-xl border p-4">
-            {effective ? (
-              <>
-                <p className="font-semibold">
-                  {effective.dati.ccnl} · {effective.dati.versioneCcnl}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {effective.profilo_id === null ? "Modello aziendale applicato" : "Contratto individuale"} · dal{" "}
-                  {effective.valido_dal.split("-").reverse().join("/")} ·
-                  versione {effective.revisione} · {effective.dati.qualifica}
-                </p>
-              </>
-            ) : (
-              <p>
-                {inherited
-                  ? "È disponibile un modello aziendale. Registra la decorrenza per assegnarlo alla persona."
-                  : "Nessuna versione individuale valida oggi."}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+        <div className="min-w-0">
+          {vale ? (
+            <>
+              <p className="text-sm font-medium">{riga(vale.dati)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {settimana(vale.dati.minutiSettimana)} · dal {formatDateShort(vale.valido_dal)}{profile && vale.profilo_id === null ? " · uguale per tutta l'azienda" : ""}
               </p>
-            )}
-            {planned.length > 0 && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {planned.length} versioni con decorrenza futura · vedi lo
-                storico
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium">{scritto || "Non inserito"}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {profile ? "Completalo per contare ferie e assenze sulle ore giuste di ogni giorno." : "Se lo inserisci, vale per chi non ha un contratto collettivo suo."}
               </p>
-            )}
-          </div>
-          <Button type="button" disabled={!canEdit} onClick={apri}>
-            {latest ? "Registra nuova versione" : "Configura contratto"}
-          </Button>
-        </>
-      ) : (
-        <fieldset
-          disabled={q.salva.isPending || !canEdit}
-          aria-busy={q.salva.isPending}
-          className="space-y-4 rounded-xl border p-4"
-        >
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="contratto-ccnl">CCNL applicato</Label>
-              <Input
-                id="contratto-ccnl"
-                value={dati.ccnl}
-                onChange={(e) => changed({ ccnl: e.target.value })}
-                maxLength={200}
-              />
-            </div>
-            <div>
-              <Label htmlFor="contratto-versione">
-                Versione / riferimento contrattuale
-              </Label>
-              <Input
-                id="contratto-versione"
-                value={dati.versioneCcnl}
-                onChange={(e) => changed({ versioneCcnl: e.target.value })}
-                maxLength={200}
-              />
-            </div>
-            <div>
-              <Label htmlFor="contratto-qualifica">Qualifica</Label>
-              <Select
-                value={dati.qualifica}
-                onValueChange={(v) =>
-                  changed({ qualifica: v as "operaio" | "impiegato" })
-                }
-              >
-                <SelectTrigger id="contratto-qualifica">
-                  <SelectValue placeholder="Scegli qualifica" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="operaio">Operaio</SelectItem>
-                  <SelectItem value="impiegato">Impiegato</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="contratto-livello">Livello</Label>
-              <Input
-                id="contratto-livello"
-                value={dati.livello}
-                onChange={(e) => changed({ livello: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="contratto-decorrenza">Decorrenza</Label>
-              <Input
-                id="contratto-decorrenza"
-                type="date"
-                value={dal}
-                onInput={(e) => {
-                  setDal(e.currentTarget.value);
-                  request.current = null;
-                }}
-                onChange={(e) => {
-                  setDal(e.target.value);
-                  request.current = null;
-                }}
-              />
-            </div>
-            <div>
-              <Label htmlFor="contratto-integrativo">
-                Integrativo territoriale, se applicabile
-              </Label>
-              <Input
-                id="contratto-integrativo"
-                value={dati.integrativoTerritoriale ?? ""}
-                onChange={(e) =>
-                  changed({ integrativoTerritoriale: e.target.value || null })
-                }
-              />
-            </div>
-          </div>
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium">
-              Calendario individuale · ore nette per giorno
-            </legend>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Totale settimanale: {new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(dati.minutiSettimana.reduce((totale, minuti) => totale + minuti, 0) / 60)} ore.
-              Escludi la pausa pranzo dalle ore di ciascun giorno.
-            </p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {giorni.map((g, i) => (
-                <div key={g}>
-                  <Label htmlFor={"contratto-giorno-" + i}>{g}</Label>
-                  <Input
-                    id={"contratto-giorno-" + i}
-                    type="number"
-                    min="0"
-                    max="24"
-                    step="any"
-                    value={dati.minutiSettimana[i] / 60}
-                    onChange={(e) => {
-                      try {
-                        const next = [...dati.minutiSettimana];
-                        const value = oreInMinuti(Number(e.target.value));
-                        if (
-                          !Number.isSafeInteger(value) ||
-                          value < 0 ||
-                          value > 1440
-                        )
-                          throw new Error();
-                        next[i] = value;
-                        changed({ minutiSettimana: next });
-                      } catch {
-                        toast.error("Indica ore valide, fino a 24 al giorno");
-                      }
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          </fieldset>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              disabled={q.salva.isPending}
-              onClick={() => void salva()}
-            >
-              Salva nuova versione
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={q.salva.isPending}
-              onClick={() => setEditing(false)}
-            >
-              Annulla
-            </Button>
-          </div>
-        </fieldset>
-      )}
-      <details className="rounded-xl bg-muted/30 p-3">
-        <summary className="cursor-pointer text-xs font-medium">
-          Causali edili e permessi virtuali
-        </summary>
-        <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-          {Object.values(CAUSALI_EDILI).map((c) => (
-            <li key={c.label}>{c.label} · ore</li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-muted-foreground">
-          I permessi virtuali richiedono una definizione aziendale e del
-          consulente: nessun effetto economico o esportazione ufficiale
-          automatici.
-        </p>
-      </details>
-      {rows.length > 0 && (
+            </>
+          )}
+          {prossima && <p className="mt-1 text-xs text-muted-foreground">Dal {formatDateShort(prossima.valido_dal)} cambia: {riga(prossima.dati)}</p>}
+        </div>
+        <Button type="button" size="sm" variant="outline" disabled={!modifica} onClick={() => setAperto(true)}>
+          {sue.length ? "Cambia" : scritto ? "Completa" : "Inserisci"}
+        </Button>
+      </div>
+      {sue.length > 1 && (
         <details>
-          <summary className="cursor-pointer text-sm font-medium">
-            Storico configurazioni ({rows.length})
-          </summary>
-          <ul className="mt-2 space-y-2 text-xs text-muted-foreground">
-            {rows.map((r) => (
-              <li key={r.id}>
-                {r.profilo_id ? "Persona" : "Modello aziendale"} ·{" "}
-                {r.valido_dal} · {r.dati.ccnl} · revisione {r.revisione}
-              </li>
-            ))}
+          <summary className="cursor-pointer text-xs text-muted-foreground">Contratti precedenti e futuri ({sue.length})</summary>
+          <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+            {sue.map((r) => <li key={r.id}>Dal {formatDateShort(r.valido_dal)}: {riga(r.dati)}</li>)}
           </ul>
         </details>
       )}
-    </section>
+    </div>
+  );
+}
+
+function ModuloCcnl({ companyId, profile, persona, partenza, revisione, salva, onChiudi }: {
+  companyId: string; profile: string | null; persona: Partial<HrProfilo>; partenza: ConfigurazioneContratto | null; revisione: number;
+  salva: ReturnType<typeof useContrattiPersonale>["salva"]; onChiudi: () => void;
+}) {
+  const da = partenza?.dati;
+  // Il modello aziendale sta nella stessa pagina: i suoi campi hanno nomi diversi.
+  const pre = profile ? "ccnl" : "ccnl-azienda";
+  const [d, setD] = useState({
+    ccnl: da?.ccnl ?? persona.ccnl ?? "", livello: da?.livello ?? persona.livello_ccnl ?? "", qualifica: (da?.qualifica ?? "") as "operaio" | "impiegato" | "",
+    versione: !da || da.versioneCcnl === VERSIONE_NON_INDICATA ? "" : da.versioneCcnl, integrativo: da?.integrativoTerritoriale ?? "", dal: oggi(),
+  });
+  // Le ore partono dall'orario già scritto nella scheda: non si riscrivono due volte.
+  const [ore, setOre] = useState<string[]>(() => {
+    if (da) return da.minutiSettimana.map((m) => String(m / 60));
+    const giorno = Number(persona.ore_giornaliere) || 0;
+    const settimanaVuota = Array.from({ length: 7 }, () => "0");
+    for (const [sigla, , i] of GIORNI) if (persona.giorni_lavorativi?.includes(sigla)) settimanaVuota[i] = String(giorno);
+    return settimanaVuota;
+  });
+  const richiesta = useRef<string | null>(null);
+  useBozzaScheda(true, "Contratto collettivo", "contratto");
+  const cambia = (patch: Partial<typeof d>) => { richiesta.current = null; setD((x) => ({ ...x, ...patch })); };
+  const totale = ore.reduce((n, x) => n + (Number(x) || 0), 0);
+
+  const conferma = async () => {
+    const manca = !d.ccnl.trim() ? "Scrivi il contratto collettivo, per esempio Edilizia Industria." : !d.qualifica ? "Scegli operaio o impiegato." : !d.livello.trim() ? "Scrivi il livello." : !d.dal ? "Indica da quando vale." : null;
+    if (manca) { toast.error(manca); return; }
+    let minutiSettimana: number[];
+    try {
+      minutiSettimana = ore.map((x) => oreInMinuti(Number(x || 0)));
+      if (minutiSettimana.some((m) => m > 1440)) throw new Error();
+    } catch { toast.error("Controlla le ore dei giorni: da 0 a 24."); return; }
+    const dati = {
+      ccnl: d.ccnl.trim(), livello: d.livello.trim(), qualifica: d.qualifica as "operaio" | "impiegato", versioneCcnl: d.versione.trim() || VERSIONE_NON_INDICATA,
+      integrativoTerritoriale: d.integrativo.trim() || null, minutiSettimana, eccezioni: da?.eccezioni ?? {},
+    };
+    try {
+      validaContratto({ ...dati, id: "nuovo", companyId, profiloId: profile, dal: d.dal, al: null, revisione: revisione + 1 });
+      richiesta.current ??= crypto.randomUUID();
+      await salva.mutateAsync({ dal: d.dal, dati, attesa: revisione, richiesta: richiesta.current });
+    } catch (e) { toast.error(messaggioErrore(e, "Contratto non salvato. Riprova.")); return; }
+    toast.success("Contratto salvato");
+    onChiudi();
+  };
+
+  return (
+    <fieldset aria-label="Modifica contratto collettivo" disabled={salva.isPending} aria-busy={salva.isPending} className="space-y-4 rounded-lg border bg-muted/20 p-3">
+      <GrigliaCampi>
+        <Campo id={`${pre}-nome`} etichetta="Contratto collettivo"><Input value={d.ccnl} maxLength={200} placeholder="Edilizia Industria" onChange={(e) => cambia({ ccnl: e.target.value })} /></Campo>
+        <Campo id={`${pre}-livello`} etichetta="Livello"><Input value={d.livello} maxLength={100} onChange={(e) => cambia({ livello: e.target.value })} /></Campo>
+        <Campo id={`${pre}-qualifica`} etichetta="Qualifica">
+          <UniformSelect className="w-full" value={d.qualifica} onChange={(e) => cambia({ qualifica: e.target.value as typeof d.qualifica })}>
+            <option value="">Scegli</option><option value="operaio">Operaio</option><option value="impiegato">Impiegato</option>
+          </UniformSelect>
+        </Campo>
+        <Campo id={`${pre}-dal`} etichetta="Vale dal"><Input type="date" value={d.dal} onChange={(e) => cambia({ dal: e.target.value })} /></Campo>
+      </GrigliaCampi>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Ore di lavoro al giorno, senza pausa · {numero(totale)} a settimana</legend>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+          {GIORNI.map(([sigla, nome, i]) => (
+            <div key={i}>
+              <label htmlFor={`${pre}-giorno-${i}`} className="text-xs text-muted-foreground"><span aria-hidden="true">{sigla}</span><span className="sr-only">{nome}</span></label>
+              <Input id={`${pre}-giorno-${i}`} type="number" min="0" max="24" step="any" className="px-2" value={ore[i]}
+                onChange={(e) => { const v = e.target.value; richiesta.current = null; setOre((o) => o.map((x, k) => (k === i ? v : x))); }} />
+            </div>
+          ))}
+        </div>
+      </fieldset>
+      <details>
+        <summary className="cursor-pointer text-sm">Altri dati (facoltativi)</summary>
+        <div className="mt-3"><GrigliaCampi>
+          <Campo id={`${pre}-versione`} etichetta="Versione o rinnovo"><Input value={d.versione} maxLength={200} onChange={(e) => cambia({ versione: e.target.value })} /></Campo>
+          <Campo id={`${pre}-integrativo`} etichetta="Integrativo territoriale"><Input value={d.integrativo} onChange={(e) => cambia({ integrativo: e.target.value })} /></Campo>
+        </GrigliaCampi></div>
+      </details>
+      <div className="flex gap-2">
+        <Button type="button" size="sm" onClick={() => void conferma()}>Salva contratto</Button>
+        <Button type="button" size="sm" variant="outline" onClick={onChiudi}>Annulla</Button>
+      </div>
+    </fieldset>
   );
 }

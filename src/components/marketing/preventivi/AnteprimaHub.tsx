@@ -1,34 +1,40 @@
 import { moduleSourceTag } from "@/lib/moduli/quoteBridge";
 import { parseQuoteVersionSnapshot } from "@/lib/quotes/versionSnapshot";
-import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
+import { useCallback, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowUpRight, Briefcase, CheckCircle2, ChevronDown, FileSignature, Handshake, Mail, Phone, Target, XCircle,
+  ArrowUpRight, Briefcase, Building2, ClipboardList, FileSignature, Handshake, Mail, MapPin, Phone, Target, UserRound, type LucideIcon,
 } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency as eur } from "@/lib/formatters";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { FaseCommerciale } from "./FaseCommerciale";
+import { MenuStatoCommerciale } from "@/components/moduli/MenuStatoCommerciale";
+import { useFasiCommerciali, useSalvaFaseCommerciale } from "./FaseCommerciale";
 import type { ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
 import { Button } from "@/components/ui/button";
 import { CronologiaInvii } from "./CronologiaInvii";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
+import { AppuntiPreventivo } from "./AppuntiPreventivo";
+import { useAccessoAppunti } from "./useAccessoAppunti";
 import { useAuth } from "@/contexts/AuthContext";
+import { ContrattoFirmatoCard, FirmatoSuCartaDialog } from "./FirmatoSuCarta";
+import { StampaPdf, type DocumentoFirmato } from "./StampaPdf";
+import { openAttachmentInTab } from "@/components/orders/filePreviewUtils";
+import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { statoDocumentoFv } from "@/hooks/useFirmeFvRichieste";
+import { conFirmaDigitale, documentoFirmato, modoFirma, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import type { PreventivoTipo, UnifiedRow, UnifiedStato } from "./UnifiedPreventiviList";
-import { pianoSpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
-import { salvaNotaInterna, useCommessaDelPreventivo, useDatiProgetto } from "./datiAnteprimaHub";
-
-const FirmatoSuCartaDialog = lazy(() => import("./FirmatoSuCarta").then((m) => ({ default: m.FirmatoSuCartaDialog })));
+import { pianoRiaperturaComputo, pianoSpostamentoPreventivo, type SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
+import { salvaNotaInterna, useCollegamentiComputo, useCommessaDelPreventivo, useDatiProgetto, useSchedeCollegate } from "./datiAnteprimaHub";
 
 function Pdf({ path }: { path: string }) {
   const [url, set] = useState<string>();
@@ -76,6 +82,8 @@ const moduli: Record<string, string> = {
   piscine: "pis",
   computo: "computo",
 };
+/** Chi firma dal link lascia la copia firmata nel documento del cliente. */
+const MODULI_CON_COPIA = new Set<PreventivoTipo>(["ristrutturazione", "bagni", "tetti", "climatizzazione", "elettrico", "termoidraulico", "pavimenti", "piscine"]);
 function Confronto({ company, id, total }: { company: string; id: string; total: number | null }) {
   const t = useT();
   const [open, show] = useState(false);
@@ -100,7 +108,7 @@ function Confronto({ company, id, total }: { company: string; id: string; total:
   });
   return (
     <div>
-      <Button variant="outline" aria-expanded={open} onClick={() => show(!open)}>
+      <Button variant="outline" size="sm" aria-expanded={open} onClick={() => show(!open)}>
         {t("Confronta versioni")}
       </Button>
       {open && (
@@ -165,12 +173,33 @@ function Sezione({ titolo, azione, children, className }: { titolo: string; azio
   );
 }
 
-function Numero({ label, valore, nota, tono }: { label: string; valore: ReactNode; nota?: ReactNode; tono?: "attenzione" }) {
+/** Sul telefono i numeri stanno su una riga sola; la versione (`soloLargo`) resta al computer. */
+function Numero({ label, valore, nota, tono, soloLargo }: { label: string; valore: ReactNode; nota?: ReactNode; tono?: "attenzione"; soloLargo?: boolean }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className={cn("min-w-0 bg-background px-4 py-3 max-sm:flex-[1_1_30%] max-sm:px-3 max-sm:py-2", (soloLargo || valore === "—") && "max-sm:hidden")}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums">{valore}</dd>
+      <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums max-sm:text-base">{valore}</dd>
       {nota && <dd className={cn("text-xs", tono === "attenzione" ? "text-amber-700" : "text-muted-foreground")}>{nota}</dd>}
+    </div>
+  );
+}
+
+/** Una scheda collegata: nome e, sotto, a che punto è. Si clicca solo se chi guarda può aprirla. */
+function Collegamento({ icona: Icona, etichetta, nome, vai, nota, vuoto }: {
+  icona: LucideIcon; etichetta: string; nome?: string | null; vai?: string | null; nota?: string; vuoto?: string;
+}) {
+  if (!nome) return vuoto ? <p className="flex items-center gap-2 text-muted-foreground"><Icona className="h-3.5 w-3.5 shrink-0" /> {vuoto}</p> : null;
+  return (
+    <div className="flex items-start gap-2">
+      <Icona className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        {vai ? (
+          <Link className="text-primary hover:underline" to={vai} title={etichetta}>
+            {nome} <ArrowUpRight className="inline h-3 w-3" />
+          </Link>
+        ) : <span title={etichetta}>{nome}</span>}
+        <p className="text-xs text-muted-foreground">{[etichetta, nota].filter(Boolean).join(" · ")}</p>
+      </div>
     </div>
   );
 }
@@ -217,7 +246,7 @@ function SegnaVinto({
             >
               <Handshake className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               <span>
-                <span className="block font-semibold">{salva ? t("Salvataggio…") : t("Vinto senza firma nel sistema")}</span>
+                <span className="block font-semibold">{salva ? t("Salvataggio…") : t("Vinta (Senza Firma digitale)")}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">
                   {t("Accordo a voce o contratto firmato fuori dall'app. Il preventivo passa in «Vinto» e resta scritto che non c'è la firma del cliente.")}
                 </span>
@@ -245,10 +274,13 @@ function SegnaVinto({
               <span>
                 <span className="block font-semibold">{t("Ho il contratto firmato su carta")}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">
-                  {t("Carichi la scansione, il giorno e chi ha firmato: vale come la firma digitale.")}
+                  {t("Carichi la scansione, il giorno e chi ha firmato: il contratto resta salvato nel preventivo e si riapre quando vuoi.")}
                 </span>
               </span>
             </button>
+          )}
+          {(senzaFirma || conCarta) && (
+            <p className="text-xs text-muted-foreground">{t("«Vinta con Firma digitale» si segna da sola quando il cliente firma dal link.")}</p>
           )}
           {!senzaFirma && !conCarta && (
             <p className="text-sm text-muted-foreground">{t("Per questo preventivo apri il documento e segui il suo flusso.")}</p>
@@ -263,6 +295,11 @@ function SegnaVinto({
     </Dialog>
   );
 }
+
+const COLONNE_DOCUMENTO =
+  "id,quote_number,status,created_at,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,signed_by_ip,contratto_firmato";
+/** Chi non vede costi né margini non li riceve nemmeno: nasconderli solo a schermo non basta. */
+const COLONNE_DOCUMENTO_SENZA_COSTI = COLONNE_DOCUMENTO.replace("totale_costo_interno,margine_totale_percentuale,", "") as typeof COLONNE_DOCUMENTO;
 
 /**
  * Riepilogo di un preventivo aperto dall'elenco. Dal 22/12/2026 è un popup largo al centro (richiesta del
@@ -283,7 +320,7 @@ export function AnteprimaHub({
   chiudi: () => void;
   duplica?: () => void;
   correlati?: () => void;
-  sposta?: (r: UnifiedRow, a: UnifiedStato) => Promise<void>;
+  sposta?: (r: UnifiedRow, a: UnifiedStato, piano?: SpostamentoPreventivo) => Promise<void>;
   targaTipo?: Targa;
   targaStato?: Targa;
 }) {
@@ -292,20 +329,21 @@ export function AnteprimaHub({
   const { user } = useAuth();
   const client = useQueryClient();
   const [pdf, mostra] = useState(false);
+  // Il popup si apre dall'elenco, senza un suo bottone: chi l'ha aperto si ricorda qui, per ridargli il cursore alla chiusura.
+  const [apertoDa] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   const [vinto, apriVinto] = useState(false);
   const [carta, apriCarta] = useState(false);
   const [mossa, scegliMossa] = useState<UnifiedStato | null>(null);
   const [spostando, avviaSpostamento] = useState(false);
   const modifica = perm.canEditPreventivi && !perm.solaLettura;
-  const { data: q, isError, isLoading: caricaQuote } = useQuery({
-    queryKey: ["hub-documento", company, r.tipo, r.id, user?.id],
+  const vedeCosti = perm.canViewCosts || perm.canViewMargins;
+  const { data: q, isError, isLoading: caricaQuote, refetch: rileggiQuote } = useQuery({
+    queryKey: ["hub-documento", company, r.tipo, r.id, user?.id, vedeCosti],
     enabled: !!company && !!(r.tipo === "classico" || moduli[r.tipo]),
     queryFn: async () => {
       const base = supabase
         .from("quotes")
-        .select(
-          "id,status,created_at,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id",
-        )
+        .select(vedeCosti ? COLONNE_DOCUMENTO : COLONNE_DOCUMENTO_SENZA_COSTI)
         .eq("company_id", company)
         .is("deleted_at", null);
       const { data, error } = await (
@@ -315,11 +353,29 @@ export function AnteprimaHub({
       return data;
     },
   });
-  const progetto = useDatiProgetto(r, company, r.tipo !== "classico", perm.canViewCosts || perm.canViewMargins);
+  const progetto = useDatiProgetto(r, company, r.tipo !== "classico", vedeCosti);
   const p = progetto.data;
   const commessaQuote = useCommessaDelPreventivo(company, q?.id);
   const commessa = p?.ordineId ?? commessaQuote.data ?? null;
-  const opportunita = q?.opportunity_id ?? p?.opportunitaId ?? null;
+  const computo = useCollegamentiComputo(company, r.id, r.tipo === "computo");
+  const opportunita = q?.opportunity_id || p?.opportunitaId || computo.data?.opportunita || null;
+  // Le schede vere dietro al preventivo: contatto, cliente, opportunità, sopralluogo.
+  const caricaIds = caricaQuote || progetto.isLoading || computo.isLoading;
+  const chi = [...new Set([q?.contact_id, q?.customer_id, p?.clienteId, computo.data?.contatto, computo.data?.cliente].filter((x): x is string => !!x))];
+  const schede = useSchedeCollegate(company, {
+    chi, opportunita, sopralluogo: p?.sopralluogoId ?? null,
+  }, !caricaIds);
+  const { contatto, cliente: anagrafica, opportunita: trattativa, sopralluoghi = [] } = schede.data ?? {};
+  // Il collegamento c'è ma chi guarda non può leggerlo (o la scheda è nel cestino): non si dice «nessuno».
+  const contattoNascosto = chi.length > 0 && !contatto && !anagrafica;
+  const opportunitaNascosta = !!opportunita && !trattativa;
+  // Un amministratore vede tutto: se la scheda non si trova, non è un permesso che manca, è stata eliminata.
+  const eliminate = perm.isAdmin && !schede.isError;
+  const linkContatto = contatto && perm.canViewMarketingContacts ? `/azienda/marketing/contatti/${contatto.id}` : null;
+  const linkCliente = anagrafica && perm.canViewCustomers ? `/azienda/clienti/${anagrafica.id}` : null;
+  const telefono = r.telefono || contatto?.telefono || anagrafica?.telefono;
+  const email = r.email || contatto?.email || anagrafica?.email;
+  const cantiere = (typeof q?.indirizzo_lavori === "string" && q.indirizzo_lavori.trim()) || p?.indirizzo || computo.data?.indirizzo || null;
 
   const totale = q?.total ?? r.totale;
   // Costo e margine: dalla riga ombra se c'è e li sa, altrimenti dal progetto.
@@ -331,6 +387,7 @@ export function AnteprimaHub({
       ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? null))
       : (p?.marginePct ?? null);
   const caricaCosti = caricaQuote || progetto.isLoading;
+  const telefonino = useIsMobile(640);
   // L'ora di apertura del popup, letta una volta: il calcolo dei giorni resta stabile fra un disegno e l'altro.
   const [aperturaMs] = useState(() => Date.now());
   const giorniAllaScadenza = r.scadenza ? Math.ceil((new Date(r.scadenza).getTime() - aperturaMs) / 86_400_000) : null;
@@ -350,31 +407,65 @@ export function AnteprimaHub({
   // «Senza firma» solo quando entrambe le letture sono riuscite: un errore non deve far sembrare non firmato un contratto.
   const letture = !caricaQuote && !isError && (r.tipo === "classico" || (!progetto.isLoading && !progetto.isError));
   const vintoSenzaFirma = r.stato_unif === "vinto" && (r.senzaFirma || (letture && !firmato));
-  const riga = vintoSenzaFirma ? { ...r, senzaFirma: true } : r;
+  // La firma: nel documento del cliente, o nel progetto per il fotovoltaico.
+  const firma = r.tipo !== "fotovoltaico" || !p?.firma.signed_at ? q : { ...p.firma, signed_by_ip: null as string | null };
+  const firmaDigitale = conFirmaDigitale(firma);
+  const contratto = documentoFirmato(firma?.contratto_firmato);
+  const firmati: DocumentoFirmato[] = [
+    ...(contratto ? [{ nome: t("Contratto firmato"), nota: contratto.name, apri: () => { void openAttachmentInTab(contratto.path, contratto.bucket, contratto.name); } }] : []),
+    // Serramenti, fotovoltaico e storico danno già la copia firmata come «Preventivo completo».
+    ...(q && firmaDigitale && (r.tipo === "computo" || MODULI_CON_COPIA.has(r.tipo))
+      ? [{ nome: t("Copia firmata"), apri: async () => {
+          const { documentoPreventivoOrigine } = await import("@/lib/orders/preventivoOrigineDocumento");
+          return documentoPreventivoOrigine({ ...q, company_id: company });
+        } }]
+      : []),
+  ];
+  // L'esito di un computo sta nel documento del cliente: senza quello, vinto e perso si segnano dal preventivo.
+  const riga: UnifiedRow = {
+    ...r, ...(vintoSenzaFirma ? { senzaFirma: true } : {}),
+    ...(r.tipo === "computo" && q ? { id: q.id, tipo: "classico" as const, stato_raw: q.status ?? "bozza" } : {}),
+  };
+  const pianoPer = (d: UnifiedStato) =>
+    r.tipo === "computo" && ["vinto", "perso"].includes(r.stato_unif)
+      ? (d === "in_corso" ? pianoRiaperturaComputo(q?.status ? { status: q.status, signed_at: q.signed_at, refused_at: q.refused_at } : null) : null)
+      : pianoSpostamentoPreventivo(riga, d);
   const statoPerFase =
-    r.tipo === "classico" ? q?.status : r.tipo === "computo" ? r.stato_raw : statoBase === "in_corso" ? "inviata" : "bozza";
+    r.tipo === "classico" ? q?.status : r.tipo === "computo" ? r.stato_raw : r.tipo === "fotovoltaico" ? statoDocumentoFv(r.stato_raw, r.inviatoIl, !!r.firmaIgnota) : statoDocumentoModulo(r.stato_raw, q);
   const puoiCambiareFase =
     modifica && ["bozza", "in_corso"].includes(statoBase) && !q?.signed_at && !!statoPerFase &&
     (r.tipo === "classico" || r.tipo === "computo" || !!modulo);
   const mosse = sposta && modifica
     ? DESTINAZIONI.flatMap((d) => {
-        const piano = pianoSpostamentoPreventivo(riga, d);
+        const piano = pianoPer(d);
         return piano ? [{ d, piano }] : [];
       })
     : [];
-  const pianoVinto = sposta && modifica ? pianoSpostamentoPreventivo(riga, "vinto") : null;
+  const pianoVinto = sposta && modifica ? pianoPer("vinto") : null;
   const cartaPossibile = modifica && ["bozza", "in_corso"].includes(r.stato_unif) && (r.tipo === "classico" || !!modulo) && !q?.signed_at;
   const puoiVincere = !!pianoVinto || cartaPossibile;
   // Vinto senza firma: il contratto su carta si registra anche dopo (anche se è già commessa, per il classico).
   const cartaDopoVinto =
     modifica && vintoSenzaFirma &&
     (r.tipo === "classico" ? ["accettata", "convertita"].includes(r.stato_raw) : !!modulo && r.tipo !== "fotovoltaico" && !p?.ordineId);
+  const fasiSalvate = useFasiCommerciali(company, r.id);
+  const salvaFase = useSalvaFaseCommerciale({
+    companyId: company, id: r.id, computo: r.tipo === "computo", modulo: r.tipo === "classico" || r.tipo === "computo" ? undefined : modulo,
+  });
+  const chiuso = ["vinto", "perso"].includes(r.stato_unif);
+  const perdi = mosse.find((m) => m.d === "perso");
+  const riapri = chiuso ? mosse.find((m) => m.d === "in_corso") : undefined;
+  const altreMosse = mosse.filter((m) => m !== perdi && m !== riapri);
+  const menuStato = modifica && (puoiCambiareFase || puoiVincere || cartaDopoVinto || mosse.length > 0);
   const mossaScelta = mosse.find((m) => m.d === mossa);
   const esegui = async (d: UnifiedStato) => {
-    if (!sposta) return;
+    if (!sposta || !possoUscire()) return;
     avviaSpostamento(true);
     try {
-      await sposta(riga, d);
+      await sposta(riga, d, pianoPer(d) ?? undefined);
+      // Senza, riaprendo il popup si leggerebbe ancora lo stato di prima.
+      void client.invalidateQueries({ queryKey: ["hub-documento", company, r.tipo, r.id] });
+      void client.invalidateQueries({ queryKey: ["module-quote", company] });
       chiudi();
     } catch {
       /* L'errore lo mostra chi salva. */
@@ -397,12 +488,81 @@ export function AnteprimaHub({
   const [nota, scriviNota] = useState<string | null>(null);
   const [salvaNota, salvataggioNota] = useState(false);
   const notaCambiata = nota != null && nota !== notaSalvata;
+  const [notaAperta, apriNota] = useState(false);
+  const [erroreNota, segnaErroreNota] = useState<string | null>(null);
+  const bottoneNota = useRef<HTMLButtonElement>(null);
+  const campoNota = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const campo = campoNota.current;
+    if (notaAperta && campo) campo.setSelectionRange(campo.value.length, campo.value.length);
+  }, [notaAperta]);
+  const chiudiNota = () => {
+    scriviNota(null);
+    segnaErroreNota(null);
+    apriNota(false);
+    // Il cursore torna su «Modifica», non si perde nella pagina.
+    setTimeout(() => bottoneNota.current?.focus(), 0);
+  };
+
+  // Appunti condivisi con l'opportunità (o col contatto). Il testo sta qui per la conferma di chiusura.
+  const [appunto, scriviAppunto] = useState("");
+  const contattoAppunti = trattativa ? trattativa.contattoId : (contatto?.id ?? null);
+  const caricaSchede = caricaIds || schede.isLoading;
+  const erroreSchede = isError || progetto.isError || computo.isError || schede.isError;
+  const mostraAppunti =
+    !!(perm.isAdmin || perm.canViewMarketingContacts) && (caricaSchede || erroreSchede || !!trattativa || !!contattoAppunti);
+  // Un campo vuoto solo: dove si scrivono gli appunti, la nota interna resta se c'è già scritto qualcosa.
+  const accessoAppunti = useAccessoAppunti({
+    company, opportunitaId: trattativa?.id ?? null, pipelineId: trattativa?.pipelineId ?? null, contattoId: contattoAppunti,
+    pronto: !caricaSchede && !erroreSchede,
+  });
+  const scriveAppunti = mostraAppunti && !erroreSchede && (accessoAppunti.puoAnnotare || accessoAppunti.inVerifica);
+  const mostraCampoNota = !scriveAppunti || !!notaSalvata.trim() || notaCambiata;
+
+  // Tutto quello che chiude il popup passa da qui: un testo non salvato non si perde senza chiederlo.
+  const correzioni = useRef(new Set<string>());
+  const segnaCorrezione = useCallback((id: string, daSalvare: boolean) => {
+    if (daSalvare) correzioni.current.add(id);
+    else correzioni.current.delete(id);
+  }, []);
+  function possoUscire() {
+    const daSalvare = notaCambiata || !!appunto.trim() || correzioni.current.size > 0;
+    return !daSalvare || window.confirm(t("Hai una nota non salvata. Chiudere senza salvarla?"));
+  }
 
   const cliente = [r.referente, r.clienteTipo && r.clienteTipo !== "privato" ? r.fiscale : null].filter(Boolean).join(" · ");
   const creato = q?.created_at ?? p?.creato ?? null;
+  // Lo stesso menu a colori della testata dei preventivatori.
+  const statoVista = menuStato ? (
+      <MenuStatoCommerciale
+        stato={r.stato_unif}
+        firmaDigitale={letture ? firmaDigitale : r.firmaDigitale}
+        statoDocumento={r.scaduto ? "inviata" : statoPerFase ?? "bozza"}
+        fase={fasiSalvate.data?.get(r.id)}
+        caricamento={caricaQuote}
+        occupato={spostando || salvaFase.isPending || fasiSalvate.isLoading}
+        onFase={puoiCambiareFase && !fasiSalvate.isError ? (f) => salvaFase.mutate(f) : undefined}
+        onVinto={puoiVincere ? () => apriVinto(true) : undefined}
+        nomeVinto={pianoVinto ? undefined : t("Segna come vinto")}
+        onPerso={perdi ? () => scegliMossa("perso") : undefined}
+        onRiapri={riapri ? () => scegliMossa("in_corso") : undefined}
+        nota={r.tipo === "computo" && !chiuso && !q ? t("Per segnarlo vinto o perso apri il preventivo.") : undefined}
+        altre={[
+          ...(cartaDopoVinto
+            ? [{ chiave: "carta", nome: t("Registra il contratto firmato su carta…"), icona: <FileSignature className="size-4 text-primary" />, onSelect: () => possoUscire() && apriCarta(true) }]
+            : []),
+          ...altreMosse.map(({ d, piano }) => ({ chiave: d, nome: t(piano.descrizione), onSelect: () => scegliMossa(d) })),
+        ]}
+      />
+    ) : targaStato && (
+      <Badge variant="outline" className={cn("font-medium", targaStato.className)}>
+        {r.stato_unif === "vinto" && letture ? t(firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza) : t(targaStato.label)}
+      </Badge>
+    );
+
   const andamento = [
     [t("Creato"), momento(creato)],
-    [t("Inviato"), momento(q?.sent_at)],
+    [t("Inviato"), momento(q?.sent_at ?? r.inviatoIl)],
     [t("Aperto dal cliente"), momento(q?.viewed_at ?? r.apertoIl)],
     [t("Firmato"), momento(q?.signed_at) ?? giorno(p?.firmatoIl)],
     [t("Ultima modifica"), momento(r.data)],
@@ -413,15 +573,34 @@ export function AnteprimaHub({
       <Dialog
         open
         onOpenChange={(v) => {
-          if (v) return;
-          if (notaCambiata && !window.confirm(t("Hai una nota non salvata. Chiudere senza salvarla?"))) return;
-          chiudi();
+          if (!v && possoUscire()) chiudi();
         }}
       >
-        <DialogContent struttura="scorrevole" className="sm:w-[94vw] sm:max-w-6xl">
-          <DialogHeader className="pr-8 text-left">
-            <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-              <div className="min-w-0 space-y-1">
+        <DialogContent
+          struttura="scorrevole"
+          // Altezza fissa da tablet in su: mentre arrivano i dati i bottoni non si spostano.
+          // Il fotovoltaico ha meno sezioni (niente nota interna né documento): più basso, senza mezzo popup vuoto.
+          className={cn(r.tipo === "fotovoltaico" ? "sm:h-[min(35rem,92dvh)]" : "sm:h-[min(44rem,92dvh)]", "sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0")}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (apertoDa?.isConnected) apertoDa.focus();
+          }}
+          // Esc mentre si corregge un appunto annulla la correzione, non chiude il popup.
+          onEscapeKeyDown={(e) => {
+            if (e.target instanceof Element && e.target.closest("[data-nota-in-modifica]")) e.preventDefault();
+          }}
+          onClickCapture={(e) => {
+            const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
+            const restaQui = !link || link.getAttribute("target") === "_blank" || /^(tel|mailto):/.test(link.getAttribute("href") ?? "") || e.metaKey || e.ctrlKey;
+            if (!restaQui && !possoUscire()) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+        >
+          <DialogHeader className="pr-8 text-left [overflow-wrap:anywhere]">
+            <div className="flex items-start justify-between gap-x-8 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
+              <div className="min-w-0 space-y-1 max-sm:w-full">
                 <div className="flex flex-wrap items-center gap-2">
                   {targaTipo && (
                     <Badge variant="outline" className={cn("font-medium", targaTipo.className)}>
@@ -429,16 +608,19 @@ export function AnteprimaHub({
                     </Badge>
                   )}
                   <span className="font-mono text-xs text-muted-foreground">{r.numero}</span>
-                  {r.commerciale_nome && <span className="text-xs text-muted-foreground">· {r.commerciale_nome}</span>}
+                  {r.commerciale_nome && <span className="text-xs text-muted-foreground max-sm:hidden">· {r.commerciale_nome}</span>}
+                  {!telefonino && statoVista}
                 </div>
-                <DialogTitle className="text-2xl leading-tight">{r.cliente}</DialogTitle>
-                <DialogDescription className="line-clamp-2">{r.titolo || t("Preventivo")}</DialogDescription>
+                <DialogTitle className="text-2xl leading-tight max-sm:text-lg">{r.cliente}</DialogTitle>
+                <DialogDescription className={cn("line-clamp-2 max-sm:line-clamp-1", !r.titolo && "max-sm:sr-only")}>{r.titolo || t("Preventivo")}</DialogDescription>
               </div>
-              <div className="text-left sm:text-right">
-                <p className="text-xs text-muted-foreground">{t("Totale IVA inclusa")}</p>
-                <p className="text-3xl font-semibold tabular-nums tracking-tight">{totale == null ? "—" : eur(totale)}</p>
+              {/* Sul telefono stato e totale stanno sulla stessa riga: resta più spazio per il contenuto. */}
+              {telefonino && statoVista}
+              <div className={cn("shrink-0 text-right max-sm:-mr-8 max-sm:ml-auto", totale == null && "max-sm:sr-only")}>
+                <p className="text-xs text-muted-foreground max-sm:sr-only">{t("Totale IVA inclusa")}</p>
+                <p className="text-3xl font-semibold tabular-nums tracking-tight max-sm:text-lg max-sm:leading-tight">{totale == null ? "—" : eur(totale)}</p>
                 {r.scadenza && (
-                  <p className={cn("text-xs", giorniAllaScadenza != null && giorniAllaScadenza <= 7 && notaScadenza ? "text-amber-700" : "text-muted-foreground")}>
+                  <p className={cn("text-xs max-sm:hidden", giorniAllaScadenza != null && giorniAllaScadenza <= 7 && notaScadenza ? "text-amber-700" : "text-muted-foreground")}>
                     {t("Valido fino al {data}", { data: giorno(r.scadenza) ?? "" })}
                     {notaScadenza ? ` · ${notaScadenza}` : ""}
                   </p>
@@ -447,85 +629,24 @@ export function AnteprimaHub({
             </div>
           </DialogHeader>
 
-          <div className="space-y-6 break-words text-sm">
-            {/* Lo stato in una riga: dove sta, la fase, e il menu per spostarlo. */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-muted/30 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground">{t("Stato")}</span>
-                {targaStato && (
-                  <Badge variant="outline" className={cn("font-medium", targaStato.className)}>
-                    {t(targaStato.label)}
-                  </Badge>
-                )}
-                {vintoSenzaFirma && !r.senzaFirma && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                    <AlertTriangle className="h-3 w-3" />
-                    {t("Senza firma nel sistema")}
-                  </span>
-                )}
+          <div className="space-y-6 text-sm [overflow-wrap:anywhere] max-sm:space-y-4">
+            {mossaScelta && (
+              <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+                <span className="mr-auto">{t("Confermi «{azione}»?", { azione: t(mossaScelta.piano.descrizione) })}</span>
+                <Button size="sm" variant="ghost" disabled={spostando} onClick={() => scegliMossa(null)}>
+                  {t("Annulla")}
+                </Button>
+                <Button size="sm" autoFocus disabled={spostando} onClick={() => void esegui(mossaScelta.d)}>
+                  {spostando ? t("Salvataggio…") : t("Conferma")}
+                </Button>
               </div>
-              {puoiCambiareFase && (
-                <FaseCommerciale
-                  compatto
-                  companyId={company}
-                  id={r.id}
-                  computo={r.tipo === "computo"}
-                  modulo={r.tipo === "classico" || r.tipo === "computo" ? undefined : modulo}
-                  status={statoPerFase!}
-                />
-              )}
-              <div className="ml-auto flex flex-wrap items-center gap-2">
-                {mossaScelta ? (
-                  <>
-                    <span>{t("Confermi «{azione}»?", { azione: t(mossaScelta.piano.descrizione) })}</span>
-                    <Button size="sm" variant="ghost" disabled={spostando} onClick={() => scegliMossa(null)}>
-                      {t("Annulla")}
-                    </Button>
-                    <Button size="sm" autoFocus disabled={spostando} onClick={() => void esegui(mossaScelta.d)}>
-                      {spostando ? t("Salvataggio…") : t("Conferma")}
-                    </Button>
-                  </>
-                ) : (
-                  (mosse.length > 0 || puoiVincere || cartaDopoVinto) && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button size="sm" variant="outline">
-                          {t("Cambia stato")} <ChevronDown className="ml-1 h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-64">
-                        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                          {t("Cambiare stato non manda niente al cliente dal popup.")}
-                        </DropdownMenuLabel>
-                        {puoiVincere && (
-                          <DropdownMenuItem onSelect={() => apriVinto(true)}>
-                            <CheckCircle2 className="mr-2 h-4 w-4 text-emerald-600" />
-                            {t("Segna come vinto…")}
-                          </DropdownMenuItem>
-                        )}
-                        {cartaDopoVinto && (
-                          <DropdownMenuItem onSelect={() => apriCarta(true)}>
-                            <FileSignature className="mr-2 h-4 w-4 text-primary" />
-                            {t("Registra il contratto firmato su carta…")}
-                          </DropdownMenuItem>
-                        )}
-                        {mosse.length > 0 && (puoiVincere || cartaDopoVinto) && <DropdownMenuSeparator />}
-                        {mosse.map(({ d, piano }) => (
-                          <DropdownMenuItem key={d} onSelect={() => scegliMossa(d)}>
-                            {d === "perso" && <XCircle className="mr-2 h-4 w-4 text-red-600" />}
-                            {t(piano.descrizione)}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )
-                )}
-              </div>
-            </div>
+            )}
 
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-              <div className="min-w-0 space-y-6">
-                <dl className="grid grid-cols-2 rounded-lg border sm:grid-cols-4 [&>div:nth-child(n+2)]:border-l max-sm:[&>div:nth-child(3)]:border-l-0 max-sm:[&>div:nth-child(n+3)]:border-t">
+            <div className="grid gap-6 max-sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+              <div className="min-w-0 space-y-6 max-sm:space-y-4">
+                {/* Sul telefono si vedono solo i numeri che ci sono: gli appunti restano più vicini. */}
+                <dl className={cn("gap-px overflow-hidden rounded-lg border bg-border max-sm:flex max-sm:flex-wrap sm:grid sm:grid-cols-4",
+                  !caricaCosti && (costo == null || !perm.canViewCosts) && (marginePct == null || !perm.canViewMargins) && !r.scadenza && "max-sm:hidden")}>
                   <Numero
                     label={t("Costo")}
                     valore={!perm.canViewCosts || caricaCosti ? "—" : costo == null ? "—" : eur(costo)}
@@ -549,75 +670,117 @@ export function AnteprimaHub({
                     valore={!perm.canViewMargins || marginePct == null ? "—" : marginePct.toLocaleString("it-IT") + "%"}
                     nota={p?.imponibile != null && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
                   />
-                  <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} />
+                  <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} soloLargo />
                   <Numero label={t("Scadenza")} valore={giorno(r.scadenza) ?? "—"} nota={notaScadenza} />
                 </dl>
 
-                <div className="grid gap-6 sm:grid-cols-2">
+                <div className="grid gap-6 max-sm:gap-4 sm:grid-cols-2">
                   <Sezione titolo={t("Cliente")}>
                     <div className="space-y-1.5">
-                      <p className="font-medium">{r.cliente}</p>
+                      {linkContatto || linkCliente ? (
+                        <Link className="inline-flex items-center gap-1 font-medium text-primary hover:underline" to={(linkContatto ?? linkCliente)!}>
+                          {r.cliente} <ArrowUpRight className="h-3 w-3 shrink-0" />
+                        </Link>
+                      ) : (
+                        <p className="font-medium">{r.cliente}</p>
+                      )}
                       {cliente && <p className="text-muted-foreground">{cliente}</p>}
-                      {r.telefono && (
-                        <a className="flex items-center gap-2 text-primary hover:underline" href={`tel:${r.telefono}`}>
-                          <Phone className="h-3.5 w-3.5" /> {r.telefono}
+                      {telefono && (
+                        <a className="flex items-center gap-2 text-primary hover:underline" href={`tel:${telefono}`}>
+                          <Phone className="h-3.5 w-3.5" /> {telefono}
                         </a>
                       )}
-                      {r.email && (
-                        <a className="flex items-center gap-2 break-all text-primary hover:underline" href={`mailto:${r.email}`}>
-                          <Mail className="h-3.5 w-3.5 shrink-0" /> {r.email}
+                      {email && (
+                        <a className="flex items-center gap-2 break-all text-primary hover:underline" href={`mailto:${email}`}>
+                          <Mail className="h-3.5 w-3.5 shrink-0" /> {email}
                         </a>
                       )}
-                      {!r.telefono && !r.email && <p className="text-muted-foreground">{t("Nessun contatto salvato")}</p>}
+                      {!telefono && !email && !schede.isLoading && <p className="text-muted-foreground">{t("Nessun contatto salvato")}</p>}
+                      {cantiere && (
+                        <a className="flex items-start gap-2 text-primary hover:underline" target="_blank" rel="noopener noreferrer"
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cantiere)}`}>
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {cantiere}
+                        </a>
+                      )}
                     </div>
                   </Sezione>
                   <Sezione titolo={t("Collegamenti")}>
                     <div className="space-y-1.5">
-                      {caricaQuote || progetto.isLoading ? (
-                        <p className="text-muted-foreground">{t("Caricamento…")}</p>
-                      ) : opportunita ? (
-                        <Link className="flex items-center gap-2 text-primary hover:underline" to={`/azienda/marketing/opportunita?apri=${encodeURIComponent(opportunita)}`}>
-                          <Target className="h-3.5 w-3.5" /> {t("Apri l'opportunità")} <ArrowUpRight className="h-3 w-3" />
-                        </Link>
+                      {caricaIds || schede.isLoading ? (
+                        <div role="status" aria-label={t("Caricamento…")} className="space-y-2">
+                          {["w-3/4", "w-full", "w-1/2", "w-2/3"].map((w) => <Skeleton key={w} className={cn("h-4", w)} />)}
+                        </div>
                       ) : (
-                        <p className="flex items-center gap-2 text-muted-foreground">
-                          <Target className="h-3.5 w-3.5" /> {t("Nessuna opportunità collegata")}
-                        </p>
-                      )}
-                      {caricaQuote || progetto.isLoading || commessaQuote.isLoading ? null : commessa ? (
-                        <Link className="flex items-center gap-2 text-primary hover:underline" to={`/azienda/ordini/${commessa}`}>
-                          <Briefcase className="h-3.5 w-3.5" /> {t("Apri la commessa")} <ArrowUpRight className="h-3 w-3" />
-                        </Link>
-                      ) : (
-                        <p className="flex items-center gap-2 text-muted-foreground">
-                          <Briefcase className="h-3.5 w-3.5" /> {t("Nessuna commessa")}
-                        </p>
+                        <>
+                          <Collegamento icona={UserRound} etichetta={t("Contatto")} nome={contatto?.nome || (contatto ? r.cliente : null)} vai={linkContatto} vuoto={contattoNascosto ? t(eliminate ? "La scheda del contatto non esiste più" : "Contatto collegato, ma non visibile da qui") : t("Nessun contatto collegato")} />
+                          {anagrafica && <Collegamento icona={Building2} etichetta={t("Cliente")} nome={anagrafica.nome || r.cliente} vai={linkCliente} />}
+                          <Collegamento
+                            icona={Target}
+                            etichetta={t("Opportunità")}
+                            nome={trattativa ? trattativa.nome || t("Apri l'opportunità") : null}
+                            vai={trattativa && perm.canViewMarketingOpportunities ? `/azienda/marketing/opportunita?apri=${encodeURIComponent(trattativa.id)}` : null}
+                            nota={trattativa ? [trattativa.fase, trattativa.valore ? eur(trattativa.valore) : null, trattativa.prossima].filter(Boolean).join(" · ") : undefined}
+                            vuoto={opportunitaNascosta ? t(eliminate ? "L'opportunità collegata non esiste più" : "Opportunità collegata, ma non visibile da qui") : t("Nessuna opportunità collegata")}
+                          />
+                          {perm.canViewSopralluoghi && sopralluoghi.map((x) => (
+                            <Collegamento key={x.id} icona={ClipboardList} etichetta={t("Sopralluogo")} nome={x.codice || t("Sopralluogo")} vai={`/azienda/sopralluoghi/${x.id}`} />
+                          ))}
+                          {!commessaQuote.isLoading && (
+                            <Collegamento icona={Briefcase} etichetta={t("Commessa")} nome={commessa ? t("Apri la commessa") : null} vai={commessa && perm.canViewOrders ? `/azienda/ordini/${commessa}` : null} vuoto={perm.canViewOrders ? t("Nessuna commessa") : undefined} />
+                          )}
+                          {modifica && !firmato && !schede.isError && (!chi.length || !opportunita || (eliminate && (contattoNascosto || opportunitaNascosta))) && (
+                            <Link className="inline-block text-xs text-muted-foreground underline hover:text-foreground" to={r.href}>
+                              {t("Collega quello che manca dal preventivo")}
+                            </Link>
+                          )}
+                          {schede.isError && <p role="alert" className="text-red-700">{t("Errore nel caricamento dei dati")}</p>}
+                        </>
                       )}
                     </div>
                   </Sezione>
                 </div>
 
-                {(doveNota || notaSalvata || notaOmbra) && (
+                {mostraAppunti && (
+                  <AppuntiPreventivo
+                    opportunitaId={trattativa?.id ?? null}
+                    accesso={accessoAppunti}
+                    onBozza={segnaCorrezione}
+                    contattoId={contattoAppunti}
+                    inCaricamento={caricaSchede}
+                    errore={erroreSchede}
+                    riprova={() => {
+                      if (isError) void rileggiQuote();
+                      if (progetto.isError) void progetto.refetch();
+                      if (computo.isError) void computo.refetch();
+                      if (schede.isError) void schede.refetch();
+                    }}
+                    testo={appunto}
+                    scriviTesto={scriviAppunto}
+                  />
+                )}
+
+                {((mostraCampoNota && (doveNota || notaSalvata)) || notaOmbra) && (
                   <Sezione
                     titolo={t("Note interne")}
                     azione={
-                      notaCambiata && doveNota ? (
+                      (notaCambiata || notaAperta) && doveNota ? (
                         <div className="flex gap-2">
-                          <Button size="sm" variant="ghost" disabled={salvaNota} onClick={() => scriviNota(null)}>
+                          <Button size="sm" variant="ghost" disabled={salvaNota} onClick={chiudiNota}>
                             {t("Annulla")}
                           </Button>
                           <Button
                             size="sm"
-                            disabled={salvaNota}
+                            disabled={salvaNota || !notaCambiata}
                             onClick={async () => {
                               salvataggioNota(true);
+                              segnaErroreNota(null);
                               try {
                                 await salvaNotaInterna(company, doveNota, nota ?? "");
                                 await client.invalidateQueries({ queryKey: [notaDelDocumento ? "hub-documento" : "hub-progetto", company, r.tipo, r.id] });
-                                scriviNota(null);
+                                chiudiNota();
                                 toast.success(t("Nota salvata"));
                               } catch (e) {
-                                toast.error(t("Nota non salvata"), { description: e instanceof Error ? t(e.message) : undefined });
+                                segnaErroreNota(e instanceof Error ? t(e.message) : t("Nota non salvata"));
                               } finally {
                                 salvataggioNota(false);
                               }
@@ -626,12 +789,19 @@ export function AnteprimaHub({
                             {salvaNota ? t("Salvataggio…") : t("Salva nota")}
                           </Button>
                         </div>
+                      ) : scriveAppunti && !notaAperta && doveNota && modifica ? (
+                        <Button ref={bottoneNota} size="sm" variant="ghost" onClick={() => apriNota(true)}>{t("Modifica")}</Button>
                       ) : undefined
                     }
                   >
-                    {doveNota && modifica ? (
+                    {!mostraCampoNota ? null : doveNota && modifica && (!scriveAppunti || notaAperta || notaCambiata) ? (
                       <Textarea
                         aria-label={t("Note interne")}
+                        autoFocus={notaAperta}
+                        // Aperta con «Modifica»: si riprende dalla fine, ed Esc annulla la correzione.
+                        data-nota-in-modifica={notaAperta || undefined}
+                        ref={campoNota}
+                        onKeyDown={(e) => { if (e.key === "Escape" && notaAperta && !salvaNota) chiudiNota(); }}
                         rows={3}
                         placeholder={t("Solo per l'ufficio: il cliente non la vede.")}
                         value={nota ?? notaSalvata}
@@ -640,11 +810,26 @@ export function AnteprimaHub({
                     ) : (
                       <p className="whitespace-pre-line">{notaSalvata || "—"}</p>
                     )}
+                    {erroreNota && <p role="alert" className="text-xs text-destructive">{erroreNota}</p>}
                     {notaOmbra && (
                       <p className="whitespace-pre-line rounded-md bg-muted/50 p-2 text-muted-foreground">
                         <span className="block text-xs font-medium">{t("Sul documento inviato")}</span>
                         {notaOmbra}
                       </p>
+                    )}
+                  </Sezione>
+                )}
+
+                {(contratto || (firma && modoFirma(firma)) || cartaDopoVinto) && (
+                  <Sezione titolo={t("Firma e contratto")}>
+                    {firma && <ContrattoFirmatoCard quote={firma} />}
+                    {cartaDopoVinto && !contratto && (
+                      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
+                        <p className="min-w-0 flex-1 max-sm:basis-full text-muted-foreground">{t("Se hai il contratto firmato su carta puoi caricarlo: resta salvato qui. Non è obbligatorio.")}</p>
+                        <Button size="sm" variant="outline" onClick={() => possoUscire() && apriCarta(true)}>
+                          <FileSignature className="mr-1.5 size-4" />{t("Carica il contratto firmato")}
+                        </Button>
+                      </div>
                     )}
                   </Sezione>
                 )}
@@ -667,15 +852,27 @@ export function AnteprimaHub({
               </div>
 
               <aside className="min-w-0 space-y-6 lg:border-l lg:pl-6">
-                <Sezione titolo={t("Attività")}>
-                  {opportunita ? (
-                    <LinkedTasks embedded compatta editable={modifica} opportunityId={opportunita} category="opportunita" companyId={company} />
-                  ) : (
-                    <p className="text-muted-foreground">
-                      {t("Le attività si seguono sull'opportunità: collegane una al preventivo per vederle e crearle qui.")}
-                    </p>
-                  )}
-                </Sezione>
+                {/* Il titolo «Attività» lo scrive già l'elenco. */}
+                {opportunita ? (
+                  <LinkedTasks embedded compatta editable={modifica} opportunityId={opportunita} category="opportunita" companyId={company} />
+                ) : !caricaSchede && contatto ? (
+                  <LinkedTasks embedded compatta editable={modifica} contactId={contatto.id} category="contatti" companyId={company} />
+                ) : (
+                  <Sezione titolo={t("Attività")}>
+                    {caricaSchede ? (
+                      <p className="text-muted-foreground">{t("Caricamento…")}</p>
+                    ) : (
+                      <>
+                        <p className="text-muted-foreground">{t("Per seguire le attività serve un contatto o un'opportunità.")}</p>
+                        {modifica && (
+                          <Link className="inline-block text-xs text-muted-foreground underline hover:text-foreground" to={r.href}>
+                            {t("Collega quello che manca dal preventivo")}
+                          </Link>
+                        )}
+                      </>
+                    )}
+                  </Sezione>
+                )}
                 <Sezione titolo={t("Andamento")}>
                   <ol className="space-y-1.5">
                     {andamento.map(([k, v]) => (
@@ -691,7 +888,7 @@ export function AnteprimaHub({
                 ) : (
                   <Sezione titolo={t("Invii e firma")}>
                     <p className="text-muted-foreground">
-                      {t("Questo preventivo non è ancora stato preparato per l'invio: invii, aperture e firma compaiono qui dopo il primo invio.")}
+                      {r.firmaIgnota ? t("Da qui non si vede se la firma è già stata chiesta al cliente.") : r.inviatoIl ? t("Firma chiesta al cliente il {data}.", { data: giorno(r.inviatoIl) ?? "" }) : t("Questo preventivo non è ancora stato preparato per l'invio: invii, aperture e firma compaiono qui dopo il primo invio.")}
                     </p>
                   </Sezione>
                 )}
@@ -700,20 +897,22 @@ export function AnteprimaHub({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-between">
-            <div className="flex flex-wrap gap-2">
+          {/* Sul telefono i bottoni stanno in fila e vanno a capo solo se non ci stanno: più spazio al contenuto. */}
+          <DialogFooter className="gap-2 max-sm:!flex max-sm:!flex-row max-sm:flex-wrap max-sm:!gap-1.5 max-sm:space-x-0 sm:justify-between">
+            <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
+              <StampaPdf r={r} firmati={firmati} />
               {duplica && (
-                <Button variant="outline" onClick={duplica}>
+                <Button variant="outline" onClick={() => possoUscire() && duplica()}>
                   {t("Duplica")}
                 </Button>
               )}
               {correlati && (
-                <Button variant="outline" onClick={correlati}>
-                  {t("Altri preventivi del cliente")}
+                <Button variant="outline" onClick={() => possoUscire() && correlati()}>
+                  {t(telefonino ? "Altri preventivi" : "Altri preventivi del cliente")}
                 </Button>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
               {perm.canEditPreventivi && r.tipo === "classico" && q && ["bozza", "inviata"].includes(q.status ?? "") && (
                 <Button asChild variant="outline">
                   <Link to={r.href} state={{ apriInvioFirma: true }}>
@@ -722,7 +921,7 @@ export function AnteprimaHub({
                 </Button>
               )}
               <Button asChild>
-                <Link to={r.href}>{t("Apri preventivo")}</Link>
+                <Link to={r.href} aria-label={t("Apri preventivo")}>{t(telefonino ? "Apri" : "Apri preventivo")}</Link>
               </Button>
             </div>
           </DialogFooter>
@@ -736,6 +935,7 @@ export function AnteprimaHub({
         conCarta={cartaPossibile}
         conferma={async (modo) => {
           if (modo === "carta") {
+            if (!possoUscire()) return;
             apriVinto(false);
             apriCarta(true);
             return;
@@ -745,7 +945,6 @@ export function AnteprimaHub({
         }}
       />
       {carta && (
-        <Suspense fallback={null}>
           <FirmatoSuCartaDialog
             open
             onOpenChange={(v) => !v && apriCarta(false)}
@@ -753,11 +952,11 @@ export function AnteprimaHub({
             modulo={r.tipo === "classico" ? undefined : modulo}
             onFirmato={() => {
               apriCarta(false);
-              void client.invalidateQueries({ predicate: (x) => String(x.queryKey[0]).startsWith("unified-prev") });
+              // Il popup riaperto deve trovare subito il contratto appena caricato.
+              void client.invalidateQueries({ predicate: (x) => ["hub-documento", "hub-progetto", "module-quote"].includes(String(x.queryKey[0])) || String(x.queryKey[0]).startsWith("unified-prev") });
               chiudi();
             }}
           />
-        </Suspense>
       )}
     </>
   );

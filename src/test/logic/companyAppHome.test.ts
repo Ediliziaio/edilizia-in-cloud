@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMPANY_APP_HOME, getRoleHomePath } from "@/lib/auth/appHome";
+import { COMPANY_APP_HOME, destinazioneSenzaAccesso, getRoleHomePath } from "@/lib/auth/appHome";
 
 describe("company app home redirects", () => {
   it("porta gli accessi aziendali alla pagina Attivita", () => {
@@ -22,5 +22,11 @@ describe("company app home redirects", () => {
     expect(getRoleHomePath("subcontractor")).toBe("/campo");
     expect(getRoleHomePath("referrer")).toBe("/partner");
     expect(getRoleHomePath("accountant")).toBe("/commercialista");
+  });
+
+  it("l'avviso sull'esito di una richiesta apre a ognuno le sue ferie", () => {
+    expect(destinazioneSenzaAccesso("company_staff", "/campo/ferie")).toBe("/azienda/attivita?stato=ferie");
+    expect(destinazioneSenzaAccesso("company_admin", "/campo")).toBe("/azienda/attivita");
+    expect(destinazioneSenzaAccesso("accountant", "/campo/ferie")).toBe("/commercialista");
   });
 });

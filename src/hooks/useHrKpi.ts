@@ -4,6 +4,7 @@ import type {
   HrKpi, HrKpiValore, KpiAuto, KpiUnita, KpiDirezione, KpiPeriodo, KpiAutoMetric,
 } from "@/types/hr";
 import { toast } from "sonner";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /** Definizioni KPI di un dipendente. */
 export function useHrKpi(profiloId: string | null | undefined) {
@@ -100,7 +101,7 @@ export function useHrKpiMutations(profiloId: string, companyId: string) {
       invalidate();
       toast.success("KPI creato");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore creazione KPI"),
+    onError: (e) => toast.error(messaggioErrore(e, "Errore creazione KPI")),
   });
 
   const remove = useMutation({
@@ -112,7 +113,7 @@ export function useHrKpiMutations(profiloId: string, companyId: string) {
       invalidate();
       toast.success("KPI eliminato");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore eliminazione KPI"),
+    onError: (e) => toast.error(messaggioErrore(e, "Errore eliminazione KPI")),
   });
 
   const setValore = useMutation({
@@ -129,7 +130,7 @@ export function useHrKpiMutations(profiloId: string, companyId: string) {
       invalidate();
       toast.success("Valore aggiornato");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore aggiornamento valore"),
+    onError: (e) => toast.error(messaggioErrore(e, "Errore aggiornamento valore")),
   });
 
   return { create, remove, setValore };

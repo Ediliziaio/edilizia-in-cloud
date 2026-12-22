@@ -1,4 +1,4 @@
-import { changeFormControl } from "@/test/helpers/changeFormControl";
+import { changeFormControl, formOptions } from "@/test/helpers/changeFormControl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -12,6 +12,8 @@ import type { HrProfilo, HrSede } from "@/types/hr";
 import { buildOrgTree } from "@/lib/personale/organizzazione";
 const state = vi.hoisted(() => ({
   profiles: [] as HrProfilo[],
+  gone: [] as HrProfilo[],
+  many: vi.fn(),
   sites: [] as HrSede[],
   profileError: false,
   siteError: false,
@@ -37,6 +39,7 @@ vi.mock("@/hooks/usePermissions", () => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/hooks/useAggiornaSchede", () => ({ useAggiornaSchede: () => ({ mutateAsync: state.many, isPending: false }) }));
 vi.mock("@/hooks/useOrganigramma", () => ({
   useOrganigramma: () => ({
     data: {
@@ -48,6 +51,7 @@ vi.mock("@/hooks/useOrganigramma", () => ({
     isError: state.profileError,
     refetch: state.retry,
   }),
+  useAllHrProfili: () => ({ data: [...state.profiles, ...state.gone] }),
   useSyncFromEmployees: () => ({ mutate: state.sync }),
 }));
 vi.mock("@/hooks/useHrSedi", () => ({
@@ -61,6 +65,7 @@ vi.mock("@/hooks/useHrSedi", () => ({
     data: state.profiles,
     isLoading: state.loading,
     isError: state.peopleError,
+    isSuccess: !state.loading && !state.peopleError,
     refetch: state.retry,
   }),
   useCreateHrSede: () => ({ mutate: state.create }),
@@ -72,12 +77,14 @@ vi.mock("@/components/hr/HrProfiloSheet", () => ({
   HrProfiloSheet: ({
     open,
     profilo,
+    apriSuResponsabile,
   }: {
     open: boolean;
     profilo: HrProfilo | null;
+    apriSuResponsabile?: boolean;
   }) =>
     open ? (
-      <div role="dialog" aria-label="Profilo HR mock">
+      <div role="dialog" aria-label="Profilo HR mock" data-responsabile={String(!!apriSuResponsabile)}>
         {profilo?.nome || "Nuovo profilo aperto"}
       </div>
     ) : null,
@@ -130,6 +137,7 @@ beforeEach(() => {
       site("s1", { nome: "Milano" }),
       site("s2", { nome: "Roma", attiva: false, lat: 41, lng: 12 }),
     ],
+    gone: [],
     profileError: false,
     siteError: false,
     peopleError: false,
@@ -203,6 +211,56 @@ describe("organigramma: flussi e regressioni", () => {
     expect(within(tree).getByText("Anna Rossi")).toBeInTheDocument();
     expect(screen.queryByText("Autonomo Rossi")).toBeNull();
   });
+  it("chi ha perso il responsabile sta dietro un pulsante, col motivo, e si apre già sul campo giusto", () => {
+    expect(mount(<TabOrganigramma />).container.textContent).not.toContain("Responsabile da rivedere");
+    cleanup();
+    state.gone = [profile("Vecchio", { attivo: false })];
+    state.profiles = [...state.profiles, profile("Bruno", { responsabile_id: "Vecchio" }), profile("Carla", { responsabile_id: "Carla" }), profile("Dino", { responsabile_id: "Elsa" }), profile("Elsa", { responsabile_id: "Dino" }), profile("Fabio", { responsabile_id: "mai-visto" })];
+    mount(<TabOrganigramma />);
+    expect(screen.queryByText(/non lavora più qui/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Responsabile da rivedere/ }));
+    const elenco = screen.getByRole("dialog");
+    expect(within(elenco).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
+      "Bruno Rossi",
+      "Fabio Rossi",
+      "Carla RossiIl responsabile indicato è la persona stessa",
+      "Dino RossiI responsabili si rimandano l'uno all'altro",
+    ]);
+    expect(within(within(elenco).getByRole("region", { name: "Il responsabile, Vecchio Rossi, non lavora più qui" })).getByText("Bruno Rossi")).toBeInTheDocument();
+    expect(within(within(elenco).getByRole("region", { name: "Il responsabile non è più fra le persone attive" })).getByText("Fabio Rossi")).toBeInTheDocument();
+    fireEvent.click(within(elenco).getByRole("button", { name: "Scegli il responsabile di Bruno Rossi" }));
+    expect(screen.getByLabelText("Profilo HR mock")).toHaveTextContent("Bruno");
+    expect(screen.getByLabelText("Profilo HR mock").dataset.responsabile).toBe("true");
+  });
+  it("un responsabile solo per tutto il gruppo; chi sta sotto di loro non si può scegliere", async () => {
+    state.gone = [profile("Vecchio", { attivo: false })];
+    const bruno = profile("Bruno", { responsabile_id: "Vecchio", updated_at: "v1" }), carla = profile("Carla", { responsabile_id: "Vecchio", updated_at: "v2" });
+    state.profiles = [...state.profiles, bruno, carla, profile("Aiuto", { responsabile_id: "Bruno" }), profile("Garzone", { responsabile_id: "Aiuto" })];
+    state.many.mockResolvedValue({ salvate: ["Bruno"], errori: { Carla: "Questa scheda è cambiata nel frattempo: ricontrolla e salva di nuovo." } });
+    mount(<TabOrganigramma rivediResponsabili />);
+    const elenco = screen.getByRole("dialog");
+    const scelta = elenco.querySelector("select")!;
+    expect([...scelta.options].map((o) => o.value)).toEqual(["", "Direttore", "Anna", "Autonomo"]);
+    const premi = within(elenco).getByRole("button", { name: "Assegna a tutti e 2" });
+    expect(premi).toBeDisabled();
+    fireEvent.change(scelta, { target: { value: "Direttore" } });
+    fireEvent.click(premi);
+    expect(state.many).toHaveBeenCalledTimes(1);
+    expect(state.many.mock.calls[0][0]).toEqual([{ profilo: bruno, dati: { responsabile_id: "Direttore" } }, { profilo: carla, dati: { responsabile_id: "Direttore" } }]);
+    // Chi non è passato lo dice accanto al nome, e la scelta resta per riprovare.
+    const errore = await within(elenco).findByRole("alert");
+    expect(errore.closest("li")).toHaveTextContent("Carla");
+    expect(scelta.value).toBe("Direttore");
+  });
+  it("dalla Regia l'elenco è già aperto; chi può solo guardare non ha niente da premere", () => {
+    state.readOnly = true;
+    state.profiles = [...state.profiles, profile("Bruno", { responsabile_id: "Vecchio" })];
+    mount(<TabOrganigramma rivediResponsabili />);
+    const elenco = screen.getByRole("dialog");
+    expect(within(elenco).getByText("Bruno Rossi")).toBeInTheDocument();
+    expect(within(elenco).queryByRole("button", { name: /^(Scegli il responsabile|Assegna)/ })).toBeNull();
+    expect(elenco.querySelector("select")).toBeNull();
+  });
   it("collapses and expands branches without remote mutations", () => {
     mount(<TabOrganigramma />);
     fireEvent.click(
@@ -266,14 +324,13 @@ describe("organigramma: flussi e regressioni", () => {
 describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("separates active from GPS-configured and filters without writes", () => {
     mount(<TabSedi />);
-    expect(
-      screen.getByText("Area timbratura da configurare"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Da impostare")).toBeInTheDocument();
+    expect(formOptions().getAllByRole("option", { name: "Area da impostare (1)" })).toHaveLength(1);
     changeFormControl(screen.getByLabelText("Filtra sedi"), {
       target: { value: "inactive" },
     });
-    expect(screen.queryByRole("heading", { name: "Milano" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Roma" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dettagli sede Milano" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Dettagli sede Roma" })).toBeInTheDocument();
     expect(state.save).not.toHaveBeenCalled();
   });
   it("shows people including inactive and navigates to the scoped organigramma", () => {
@@ -298,7 +355,8 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Persone assegnate non disponibili",
     );
-    expect(screen.queryByText("0 persone attive")).toBeNull();
+    expect(screen.getAllByText("Non disponibili")).toHaveLength(2);
+    expect(screen.queryByText("Nessuna")).toBeNull();
   });
   it("does not turn a sites error into an empty state", () => {
     state.siteError = true;
@@ -358,26 +416,37 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("does not load external maps until explicitly requested", () => {
     mount(<TabSedi />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Configura sede Roma" }),
+      screen.getByRole("button", { name: "Dettagli sede Roma" }),
     );
-    expect(
-      screen.getByText("Schema indicativo, non cartografico"),
-    ).toBeInTheDocument();
+    expect(screen.queryByTestId("external-map")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
+    expect(screen.getByLabelText("Nome sede *")).toHaveValue("Roma");
     expect(screen.queryByTestId("external-map")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Mostra mappa e raggio" }),
     ).toBeInTheDocument();
   });
-  it("enforces read-only and labels import honestly", () => {
+  it("in sola lettura non offre comandi per modificare", () => {
     state.readOnly = true;
     mount(<TabSedi />);
-    expect(screen.getByRole("button", { name: "Nuova sede" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Importa sedi mancanti" }),
-    ).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Configura sede/ })).toBeNull();
-    expect(
-      screen.getByText(/non è una sincronizzazione automatica/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Consultazione in sola lettura.")).toBeInTheDocument();
+    for (const name of ["Nuova sede", "Importa sedi mancanti", /Azioni sede/])
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dettagli sede Milano" }));
+    expect(screen.queryByRole("button", { name: "Modifica" })).toBeNull();
+  });
+  it("importa solo dopo aver spiegato cosa succede", () => {
+    mount(<TabSedi />);
+    fireEvent.click(screen.getByRole("button", { name: "Importa sedi mancanti" }));
+    expect(state.import).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Quelle già presenti non cambiano");
+    fireEvent.click(screen.getByRole("button", { name: "Importa" }));
+    expect(state.import).toHaveBeenCalledTimes(1);
+  });
+  it("non lascia eliminare una sede che ha ancora persone", async () => {
+    mount(<TabSedi />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Azioni sede Milano" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Elimina (prima sposta le persone)" })).toHaveAttribute("aria-disabled", "true");
+    expect(state.remove).not.toHaveBeenCalled();
   });
 });

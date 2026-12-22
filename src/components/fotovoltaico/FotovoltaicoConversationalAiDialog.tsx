@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import VerticalWizardAiDialog from "@/components/quotes/VerticalWizardAiDialog";
+import { luogoENoteAi } from "@/lib/preventivi/schedaLavoroAi";
 import { useFamilies } from "@/hooks/useFamilies";
 import { useDiscountRules } from "@/hooks/useDiscountRules";
 import { useImmaginiModelloFirmate } from "@/hooks/useFileRiservati";
@@ -242,6 +243,7 @@ export default function FotovoltaicoConversationalAiDialog({
     <VerticalWizardAiDialog
       title={modelTitle}
       companyId={companyId}
+      datiLavoro={luogoENoteAi({ via: data.indirizzo, cap: data.cap, citta: data.comune, provincia: data.provincia })}
       current={data}
       fingerprint={wizardDraftFingerprint([
         data,

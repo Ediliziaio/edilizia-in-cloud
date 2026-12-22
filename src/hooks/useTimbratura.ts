@@ -215,24 +215,22 @@ export function useTimbra() {
   });
 }
 
-/** Quante timbrature mostra l'elenco a schermo: oltre, si avvisa e si scarica il resto. */
-export const LIMITE_ELENCO_TIMBRATURE = 500;
-
 /**
  * Tutte le timbrature di un periodo, per l'esportazione: a pagine da 1000, senza il
  * tetto dell'elenco (prima un mese intero si sarebbe tagliato a 200 righe senza dirlo).
+ * Con `massimo` (il registro a schermo) arrivano per prime le più recenti.
  */
-export async function scaricaTimbratureAdmin(companyId: string, dateFrom: string, dateTo: string): Promise<TimbraturaAdminRow[]> {
+export async function scaricaTimbratureAdmin(companyId: string, dateFrom: string, dateTo: string, massimo?: number): Promise<TimbraturaAdminRow[]> {
   const PAGINA = 1000;
   const tutte: HrTimbraturaJoined[] = [];
-  for (let da = 0; da < 200_000; da += PAGINA) {
+  for (let da = 0; da < (massimo ?? 200_000); da += PAGINA) {
     const { data, error } = await supabase
       .from("hr_timbrature")
       .select("*, hr_profili!hr_timbrature_profilo_id_fkey(nome, cognome, colore_avatar, mansione, reparto), orders(order_code, description)")
       .eq("company_id", companyId)
       .gte("data_evento", dateFrom)
       .lte("data_evento", dateTo)
-      .order("timestamp", { ascending: true })
+      .order("timestamp", { ascending: !massimo })
       .order("id", { ascending: true })
       .range(da, da + PAGINA - 1);
     if (error) throw error;
@@ -250,41 +248,6 @@ export async function scaricaTimbratureAdmin(companyId: string, dateFrom: string
     cantiere_codice: t.orders?.order_code ?? null,
     cantiere_descrizione: t.orders?.description ?? null,
   })) as TimbraturaAdminRow[];
-}
-
-/** Admin: fetch all timbrature for a date range */
-export function useTimbratureAdmin(dateFrom: string, dateTo: string) {
-  const companyId = useEffectiveCompanyId();
-
-  return useQuery({
-    queryKey: ["hr-timbrature", companyId, dateFrom, dateTo],
-    queryFn: async () => {
-      if (!companyId) return [];
-      const { data, error } = await supabase
-        .from("hr_timbrature")
-        .select("*, hr_profili!hr_timbrature_profilo_id_fkey(nome, cognome, colore_avatar, mansione, reparto), orders(order_code, description)")
-        .eq("company_id", companyId)
-        .gte("data_evento", dateFrom)
-        .lte("data_evento", dateTo)
-        .order("timestamp", { ascending: false })
-        .limit(LIMITE_ELENCO_TIMBRATURE);
-
-      if (error) throw error;
-      return ((data || []) as HrTimbraturaJoined[]).map((t) => ({
-        ...t,
-        profilo_nome: t.hr_profili?.nome ?? null,
-        profilo_cognome: t.hr_profili?.cognome ?? null,
-        profilo_colore: t.hr_profili?.colore_avatar ?? null,
-        profilo_reparto: t.hr_profili?.reparto ?? null,
-        profilo_mansione: t.hr_profili?.mansione ?? null,
-        cantiere_codice: t.orders?.order_code ?? null,
-        cantiere_descrizione: t.orders?.description ?? null,
-      })) as TimbraturaAdminRow[];
-    },
-    enabled: !!companyId,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-  });
 }
 
 /** Admin: fetch today's last timbratura per profilo for live status */

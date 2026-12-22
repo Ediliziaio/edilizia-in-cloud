@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PropsScheda } from "@/components/orders/generali/tipiScheda";
-import { STILE_STATO } from "@/components/orders/generali/unita/aspetto";
+import { STILE_AFFITTO, STILE_STATO, euro } from "@/components/orders/generali/unita/aspetto";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
 import { NOMI_STATO, STATI_VENDITA, type StatoVendita } from "@/lib/orders/generali/unita";
@@ -19,7 +19,7 @@ export function RiquadroUnita({ riepilogo }: PropsScheda) {
   const quante = vendite?.unita ?? riepilogo.figlie.filter(f => !f.divisa).length;
   if (!quante) return null;
 
-  const destinazione = (stato?: StatoVendita) => {
+  const destinazione = (stato?: StatoVendita | "affitto") => {
     const p = new URLSearchParams(parametri);
     p.set("scheda", "unita");
     if (telefono) p.delete("vista-unita");
@@ -47,6 +47,12 @@ export function RiquadroUnita({ riepilogo }: PropsScheda) {
             </Link>
           </li>
         ))}
+        {vendite.affittate > 0 && <li>
+          <Link to={destinazione("affitto")} className="inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-muted">
+            <span className={cn("size-2 rounded-full", STILE_AFFITTO.punto)} aria-hidden="true" />
+            {t("In affitto")} <strong className="tabular-nums">{vendite.affittate}</strong>{!!vendite.canoni && <span className="text-muted-foreground">{t("{importo} al mese", { importo: euro(vendite.canoni) })}</span>}
+          </Link>
+        </li>}
       </ul>}
       <Button asChild variant="ghost" size="sm" className="ml-auto">
         <Link to={destinazione()}>{t("Apri le unità")} <ArrowRight className="size-4" aria-hidden="true" /></Link>

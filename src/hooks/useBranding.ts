@@ -62,6 +62,8 @@ export function useBranding() {
   return {
     branding: query.data ?? null,
     isLoading: query.isLoading,
+    /** La lettura non è mai riuscita: «nessun marchio» sarebbe una bugia. */
+    isError: query.isLoadingError,
     refetch: query.refetch,
   };
 }

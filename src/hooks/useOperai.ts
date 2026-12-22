@@ -233,12 +233,37 @@ export interface LinkAccesso {
 }
 
 /** Link per entrare nell'app senza email né password (funzione campo-link-crea, solo amministratori). */
+/** Quanti link prepara il server in una volta. */
+const LINK_PER_VOLTA = 100;
+
 export function useLinkAccessoApp() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (employeeIds: string[]): Promise<LinkAccesso[]> => {
-      const { data, error } = await supabase.functions.invoke("campo-link-crea", { body: { employee_ids: employeeIds } });
-      if (error) throw new Error("Non sono riuscito a preparare i link. Riprova tra qualche secondo.");
-      return (data?.risultati ?? []) as LinkAccesso[];
+      const risultati: LinkAccesso[] = [];
+      for (let i = 0; i < employeeIds.length; i += LINK_PER_VOLTA) {
+        const { data, error } = await supabase.functions.invoke("campo-link-crea", { body: { employee_ids: employeeIds.slice(i, i + LINK_PER_VOLTA) } });
+        if (error) throw new Error("Non sono riuscito a preparare i link. Riprova tra qualche secondo.");
+        risultati.push(...((data?.risultati ?? []) as LinkAccesso[]));
+      }
+      return risultati;
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["link-app-in-attesa"] }),
+  });
+}
+
+/** Chi ha già un link dell'app non ancora aperto, e di quando. Se non si riesce a sapere, nessuno (non ferma la consegna). */
+export function useLinkInAttesa() {
+  const companyId = useEffectiveCompanyId();
+  return useQuery({
+    queryKey: ["link-app-in-attesa", companyId],
+    enabled: !!companyId,
+    retry: false,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("link_app_in_attesa" as never, { p_company_id: companyId } as never);
+      if (error) throw error;
+      return new Map(((data ?? []) as unknown as { employee_id: string; creato_il: string }[]).map((r) => [r.employee_id, r.creato_il]));
     },
   });
 }

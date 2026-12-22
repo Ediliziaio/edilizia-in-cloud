@@ -1,3 +1,4 @@
+import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
 import { Rendimenti, Scomposizione } from "./QuadroScenari";
 import { IvaVendite } from "./IvaVendite";
@@ -107,7 +108,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
     {ivaVista.conIva && puoModificare && inVista.stato === "bozza" && !piano.chiusa && vedeImporti &&
       <IvaVendite key={inVista.id} versione={inVista.id} voci={n.voci}/>}
     <SaldiPiano dati={confronto} noto={pagatoNoto} lordo={!!ivaVista.conIva} attesa={conIva && !ivaVista.conIva} costi={vedeCosti} ricavi={vedeImporti} />
-    {vedeCosti && vedeImporti && !parziale && riepilogo.generale.modello !== "appalto" && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={piano.calendarioCompleto !== false} />}
+    {vedeCosti && vedeImporti && !parziale && eImmobiliare(riepilogo.generale.modello) && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={piano.calendarioCompleto !== false} />}
     <section aria-label={t("Costi e margine del piano")} className="grid gap-2.5 min-[680px]:grid-cols-2">
       {vedeCosti && <div className="generale-panel min-w-0 p-3">
         <div className="flex items-center justify-between gap-2">

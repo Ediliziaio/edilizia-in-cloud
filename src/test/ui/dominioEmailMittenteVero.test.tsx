@@ -100,29 +100,31 @@ afterEach(() => {
 });
 
 describe("la pagina parla solo delle campagne", () => {
-  it("campagne dal dominio: mittente e riquadro verde, niente «Messaggi di servizio»", async () => {
+  it("campagne dal dominio: «Attivo» e il mittente vero, niente «Messaggi di servizio»", async () => {
     const { container } = mostra({ domains: [dominio(true)], mittenti: { marketing: DAL_DOMINIO } });
-    await waitFor(() => expect(container.textContent).toContain("Dominio attivo: le campagne escono da"));
+    await waitFor(() => expect(container.textContent).toContain("Le campagne partono come Rossi Costruzioni <no-reply@rossi.it>"));
     const testo = container.textContent ?? "";
 
-    expect(testo).toMatch(/Mittente:\s+Rossi Costruzioni <no-reply@rossi\.it>/);
-    expect(testo).toContain("Campagne e newsletter");
+    expect(testo).toContain("Attivo");
+    // Il mittente si dice una volta sola.
+    expect(testo.split("no-reply@rossi.it")).toHaveLength(2);
     expect(testo).not.toContain("Messaggi di servizio");
     expect(testo).not.toMatch(/servizio|Resend|transazional/i);
     // Il caso del 21/09: niente "noreply@".
     expect(testo).not.toContain("noreply@rossi.it");
   });
 
-  it("dominio verificato ma non scelto per le campagne: niente riquadro verde, e dice dove sceglierlo", async () => {
+  it("dominio verificato ma non scelto per le campagne: non dice «Attivo», e dice dove sceglierlo", async () => {
     const { container } = mostra({ domains: [dominio(true)], mittenti: { marketing: MARKETING_PIATTAFORMA } });
     await waitFor(() => expect(container.textContent).toContain("Il dominio è pronto: per usarlo sceglilo in Mittente e aspetto."));
-    expect(container.textContent).not.toContain("Dominio attivo:");
+    expect(container.textContent).toContain("Pronto, non in uso");
+    expect(container.textContent).not.toContain("Attivo");
   });
 
   it("campagne non ancora verificate: dice quando passa al dominio", async () => {
     const { container } = mostra({ domains: [dominio(false)], mittenti: { marketing: MARKETING_PIATTAFORMA } });
-    await waitFor(() => expect(container.textContent).toContain("Passa al tuo dominio quando questo canale risulta verificato."));
-    expect(container.textContent).toContain("Possono servire da pochi minuti a 48 ore");
+    await waitFor(() => expect(container.textContent).toContain("Passeranno al tuo dominio quando le righe qui sotto risultano attive."));
+    expect(container.textContent).toContain("possono servire da pochi minuti a 48 ore");
   });
 
   it("una funzione vecchia che manda ancora il transazionale: la pagina lo ignora", async () => {
@@ -130,13 +132,13 @@ describe("la pagina parla solo delle campagne", () => {
       domains: [{ ...dominio(true), resend_domain_id: "re_1", resend_status: "pending" }],
       mittenti: { marketing: DAL_DOMINIO, transactional: TRANSAZIONALE_PIATTAFORMA },
     });
-    await waitFor(() => expect(container.textContent).toContain("Dominio attivo: le campagne escono da"));
+    await waitFor(() => expect(container.textContent).toContain("Le campagne partono come Rossi Costruzioni <no-reply@rossi.it>"));
     const testo = container.textContent ?? "";
     expect(testo).not.toContain("Messaggi di servizio");
     expect(testo).not.toContain("notifiche.ediliziaincloud.it");
     // Attivo vuol dire campagne verificate: is_verified (che chiede anche Resend) non conta più.
     expect(testo).toContain("Attivo");
-    expect(testo).not.toContain("righe verificate");
+    expect(testo).not.toContain("righe a posto");
   });
 
   it("senza dominio: il mittente vero delle campagne, nessun cenno ai messaggi di servizio", async () => {
@@ -148,19 +150,20 @@ describe("la pagina parla solo delle campagne", () => {
     expect(testo).toContain("Rossi Costruzioni via EdiliziaInCloud <no-reply@mkt.eic-mail.com>");
     expect(testo).not.toContain("notifiche.ediliziaincloud.it");
     expect(testo).not.toMatch(/messaggi di servizio/i);
-    expect(testo).toContain("Verificato il dominio, le campagne partiranno da");
-    expect(testo).toContain("no-reply@tuaazienda.it");
+    // Da dove partiranno si vede appena si scrive il dominio.
+    fireEvent.change(screen.getByLabelText("Il tuo dominio"), { target: { value: "rossi.it" } });
+    expect(container.textContent).toContain("Le campagne partiranno da no-reply@rossi.it");
     expect(testo).not.toContain("Parte locale email");
     expect(container.querySelector('a[href="/azienda/impostazioni/preferenze-email"]')).not.toBeNull();
   });
 
   it("funzione non ancora aggiornata (senza mittenti): la pagina non inventa niente e non si rompe", async () => {
     const { container } = mostra({ domains: [dominio(false)] });
-    await waitFor(() => expect(container.textContent).toContain("Campagne e newsletter"));
+    await waitFor(() => expect(container.textContent).toContain("Da completare"));
     const testo = container.textContent ?? "";
     expect(testo).not.toContain("Mittente:");
-    expect(testo).not.toContain("Da: ");
-    expect(testo).not.toContain("Dominio attivo:");
+    expect(testo).not.toContain("partono come");
+    expect(testo).not.toContain("Attivo");
   });
 });
 
@@ -182,8 +185,11 @@ describe("email di prova e verifica", () => {
 
   it("un avviso sulla chiave Resend da una funzione vecchia non arriva all'azienda", async () => {
     mostra({ domains: [dominio(false)], mittenti: { marketing: MARKETING_PIATTAFORMA } });
-    await screen.findByRole("button", { name: "Verifica DNS" });
-    invoke.mockResolvedValue({
+    await screen.findByRole("button", { name: "Controlla adesso" });
+    invoke.mockImplementation(async (_nome: string, args: { body: { action: string } }) => (args.body.action === "get_status" ? {
+      data: { success: true, domains: [dominio(false)], mittenti: { marketing: MARKETING_PIATTAFORMA } },
+      error: null as unknown,
+    } : {
       data: {
         success: true,
         domain_row: dominio(false),
@@ -191,11 +197,12 @@ describe("email di prova e verifica", () => {
         provider_errors: { elastic_email: null, resend: "Resend addDomain 401: This API key is restricted to only send emails" },
         avviso_piattaforma: "Email transazionali: chiave Resend rifiutata",
       },
-      error: null,
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Verifica DNS" }));
-    await waitFor(() => expect(toast.message).toHaveBeenCalled());
+      error: null as unknown,
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Controlla adesso" }));
+    await screen.findByText(/^Controllato: manca ancora qualcosa/);
     const detti = [...toast.message.mock.calls, ...toast.error.mock.calls, ...toast.success.mock.calls].map((c) => String(c[0]));
+    detti.push(document.body.textContent ?? "");
     expect(detti.join(" ")).not.toMatch(/Resend|transazional/i);
   });
 });

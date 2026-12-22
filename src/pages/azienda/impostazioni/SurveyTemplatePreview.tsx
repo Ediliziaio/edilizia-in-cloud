@@ -10,7 +10,7 @@
  *   - Show_if conditional FUNZIONANTI così l'utente può testare la logica
  *     (es. spunto "Tapparella" e vedo apparire la sezione)
  *
- * Pulsanti di prova in alto: «Mostra i dati inseriti» (debug JSON), «Azzera».
+ * Seconda scheda: tutti i campi del modello. «Azzera» svuota la prova.
  */
 import { useMemo, useState } from "react";
 import type {
@@ -18,7 +18,7 @@ import type {
   SurveyTemplateRow,
 } from "@/types/surveys";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -28,11 +28,12 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Eye, Code, RotateCcw, ChevronDown,
-  Camera, Mic, Plus, Sparkles, MapPin, Trash2, FileSignature,
+  Eye, RotateCcw, ChevronDown,
+  Camera, Mic, Plus, MapPin, Trash2,
 } from "lucide-react";
 import { SectionRenderer } from "@/components/surveys/engine/SectionRenderer";
 import { cn } from "@/lib/utils";
+import { CampiDelModello } from "./CampiDelModello";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface PreviewElement {
@@ -64,7 +65,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
   const [areas, setAreas] = useState<PreviewArea[]>([
     {
       id: "preview-area-1",
-      name: schema?.area_definition?.name_suggestions?.[0] ?? `${template.area_label} di esempio`,
+      name: schema?.area_definition?.name_suggestions?.[0] ?? tr("{nome} di esempio", { nome: template.area_label }),
       area_data: {},
       elements: firstElementType ? [{
         id: "preview-el-1",
@@ -74,13 +75,12 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
       }] : [],
     },
   ]);
-  const [showState, setShowState] = useState(false);
 
   const reset = () => {
     setHeaderData({});
     setAreas([{
       id: "preview-area-1",
-      name: schema?.area_definition?.name_suggestions?.[0] ?? `${template.area_label} di esempio`,
+      name: schema?.area_definition?.name_suggestions?.[0] ?? tr("{nome} di esempio", { nome: template.area_label }),
       area_data: {},
       elements: firstElementType ? [{
         id: `preview-el-${Date.now()}`,
@@ -150,38 +150,30 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
   }, [schema]);
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-6xl max-h-[95vh] flex flex-col p-0 gap-0">
+    <Dialog open onOpenChange={(aperta) => { if (!aperta) onClose(); }}>
+      <DialogContent className="max-w-4xl max-h-[92dvh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-5 pt-4 pb-3 border-b shrink-0">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
             <div className="flex items-center gap-2">
-              <Eye className="h-4 w-4 text-orange-600" />
+              <Eye className="h-4 w-4 text-primary" />
               <DialogTitle className="text-base">{tr("Anteprima — {name}", { name: String(template.name ?? "") })}</DialogTitle>
-              <Badge variant="outline" className="text-[10px] bg-amber-100 text-amber-800 border-amber-300">
-                <Sparkles className="h-2.5 w-2.5 mr-0.5" />
-                {tr("Prova: non si salva niente")}
-              </Badge>
             </div>
             <div className="flex items-center gap-1.5">
-              <Button variant="outline" size="sm" onClick={() => setShowState((v) => !v)} className="gap-1.5">
-                <Code className="h-3.5 w-3.5" />
-                {showState ? tr("Nascondi i dati inseriti") : tr("Mostra i dati inseriti")}
-              </Button>
               <Button variant="outline" size="sm" onClick={reset} className="gap-1.5">
                 <RotateCcw className="h-3.5 w-3.5" />
                 {tr("Azzera")}
               </Button>
             </div>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            {tr("Compila i campi per provare come si vede il modulo e quali campi compaiono a seconda delle risposte. Foto e note vocali sono disattivate in anteprima.")}
-          </p>
+          <DialogDescription>
+            {tr("Prova a compilarlo: non si salva niente. Foto e note vocali qui sono spente.")}
+          </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="form" className="flex-1 flex flex-col overflow-hidden">
-          <TabsList className="w-full justify-start rounded-none border-b bg-muted/30 px-3 shrink-0">
-            <TabsTrigger value="form" className="gap-1.5"><Eye className="h-3.5 w-3.5" /> {tr("Modulo (come lo vede il tecnico)")}</TabsTrigger>
-            <TabsTrigger value="summary" className="gap-1.5"><FileSignature className="h-3.5 w-3.5" /> {tr("Riepilogo")}</TabsTrigger>
+        <Tabs defaultValue="form" className="flex min-h-0 flex-1 flex-col">
+          <TabsList className="w-full justify-start rounded-none border-b bg-transparent px-3 shrink-0">
+            <TabsTrigger value="form">{tr("Come lo vede il tecnico")}</TabsTrigger>
+            <TabsTrigger value="campi">{tr("Tutti i campi")}</TabsTrigger>
           </TabsList>
 
           {/* Native overflow-y-auto — ScrollArea Radix non funzionava
@@ -193,7 +185,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
                 {/* Header sections */}
                 {(schema?.header_schema?.length ?? 0) > 0 && (
                   <section>
-                    <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2">{tr("Dati iniziali del sopralluogo ({n} sezioni)", { n: schema.header_schema.length })}</h3>
+                    <h3 className="mb-2 text-sm font-semibold">{tr("Dati iniziali del sopralluogo ({n} sezioni)", { n: schema.header_schema.length })}</h3>
                     <div className="space-y-2">
                       {schema.header_schema.map((sec) => (
                         <SectionRenderer
@@ -209,7 +201,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
 
                 {/* Aree */}
                 <section>
-                  <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2 flex items-center gap-2">
+                  <h3 className="mb-2 text-sm font-semibold flex items-center gap-2">
                     <MapPin className="h-3.5 w-3.5" />
                     {template.area_label_plural} ({areas.length})
                   </h3>
@@ -229,7 +221,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
                     <Button
                       variant="outline"
                       onClick={addArea}
-                      className="w-full gap-2 border-dashed border-2 border-orange-300 hover:bg-orange-50"
+                      className="w-full gap-2 border-dashed"
                     >
                       <Plus className="h-4 w-4" />
                       {tr("Aggiungi {cosa}", { cosa: template.area_label.toLowerCase() })}
@@ -240,7 +232,7 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
                 {/* Foto generali (mock) */}
                 {(schema?.general_required_photos?.length ?? 0) > 0 && (
                   <section>
-                    <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2 flex items-center gap-2">
+                    <h3 className="mb-2 text-sm font-semibold flex items-center gap-2">
                       <Camera className="h-3.5 w-3.5" />
                       {tr("Foto generali ({n})", { n: schema.general_required_photos.length })}
                     </h3>
@@ -249,26 +241,10 @@ export function SurveyTemplatePreview({ template, onClose }: SurveyTemplatePrevi
                 )}
               </TabsContent>
 
-              <TabsContent value="summary" className="mt-0 space-y-4 text-sm">
-                <SummaryStats template={template} schema={schema} />
+              <TabsContent value="campi" className="mt-0">
+                <CampiDelModello template={template} />
               </TabsContent>
 
-              {/* State debug pane */}
-              {showState && (
-                <Card className="border-violet-200 bg-violet-50/40">
-                  <CardHeader className="p-3 pb-2">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-violet-700">
-                      <Code className="h-3 w-3" />
-                      {tr("Dati inseriti (per i tecnici)")}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-3 pt-0">
-                    <pre className="text-[10px] bg-white rounded p-2 overflow-x-auto font-mono">
-                      {JSON.stringify({ header_data: headerData, areas }, null, 2)}
-                    </pre>
-                  </CardContent>
-                </Card>
-              )}
             </div>
           </div>
         </Tabs>
@@ -299,11 +275,11 @@ function PreviewAreaCard({
   const areaFields = schema?.area_definition?.fields ?? [];
 
   return (
-    <Card className="border-2 border-orange-200 overflow-hidden">
-      <CardHeader className="p-3 bg-orange-50/40 flex-row items-center gap-2 space-y-0">
-        <MapPin className="h-4 w-4 text-orange-600 shrink-0" />
+    <Card className="overflow-hidden">
+      <CardHeader className="p-3 bg-muted/40 flex-row items-center gap-2 space-y-0">
+        <MapPin className="h-4 w-4 text-primary shrink-0" />
         <span className="font-semibold text-sm flex-1">{area.name}</span>
-        <Badge variant="outline" className="text-[10px]">
+        <Badge variant="outline" className="text-xs">
           {t(area.elements.length === 1 ? "{n} elemento" : "{n} elementi", { n: area.elements.length })}
         </Badge>
       </CardHeader>
@@ -325,7 +301,7 @@ function PreviewAreaCard({
         {/* ELEMENTI prima (subito visibili) */}
         {area.elements.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {t("Elementi rilevati ({n})", { n: area.elements.length })}
             </p>
             {area.elements.map((el, idx) => {
@@ -350,7 +326,7 @@ function PreviewAreaCard({
           <Button
             variant="outline"
             onClick={() => onAddElement(schema.element_types[0].key)}
-            className="w-full gap-2 border-dashed border-2 border-orange-400 bg-orange-50/40 hover:bg-orange-100 text-orange-800 font-semibold py-5"
+            className="w-full gap-2 border-dashed"
           >
             <Plus className="h-5 w-5" />
             {t("Aggiungi {cosa}", { cosa: schema.element_types[0].label })}
@@ -360,7 +336,7 @@ function PreviewAreaCard({
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
-                className="w-full gap-2 border-dashed border-2 border-orange-400 bg-orange-50/40 hover:bg-orange-100 text-orange-800 font-semibold py-5"
+                className="w-full gap-2 border-dashed"
               >
                 <Plus className="h-5 w-5" />
                 {area.elements.length > 0 ? t("Aggiungi un altro elemento") : t("Aggiungi elemento (Infisso, Tapparella, Persiana, ecc.)")}
@@ -376,7 +352,7 @@ function PreviewAreaCard({
                 >
                   <span className="font-medium text-sm">{et.label}</span>
                   {et.description && (
-                    <span className="text-[10px] text-muted-foreground line-clamp-2">{et.description}</span>
+                    <span className="text-xs text-muted-foreground line-clamp-2">{et.description}</span>
                   )}
                 </DropdownMenuItem>
               ))}
@@ -404,11 +380,11 @@ function PreviewElementCard({
 }) {
   const t = useT();
   return (
-    <Card className="border-2 border-amber-200">
+    <Card>
       <CardHeader className="p-3 pb-2 flex-row items-center gap-2 space-y-0">
-        <Badge variant="outline" className="font-mono text-[10px]">#{index + 1}</Badge>
+        <Badge variant="outline" className="font-mono text-xs">#{index + 1}</Badge>
         <p className="font-semibold text-sm flex-1">{elementType.label}</p>
-        <Button variant="ghost" size="icon" onClick={onRemove} className="h-7 w-7 text-rose-600">
+        <Button variant="ghost" size="icon" onClick={onRemove} className="h-9 w-9 text-destructive" aria-label={t("Togli {nome}", { nome: elementType.label })}>
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       </CardHeader>
@@ -425,7 +401,7 @@ function PreviewElementCard({
           <MockPhotoChecklist photos={elementType.required_photos!} />
         )}
         <div className="rounded-lg border bg-muted/10 p-2 flex items-center gap-2 text-xs">
-          <Mic className="h-3.5 w-3.5 text-violet-600" />
+          <Mic className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-muted-foreground">{t("Nota vocale (disattivata in anteprima)")}</span>
         </div>
       </CardContent>
@@ -437,7 +413,7 @@ function MockPhotoChecklist({ photos }: { photos: PhotoChecklistItem[] }) {
   const t = useT();
   return (
     <div className="space-y-1.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
         <Camera className="h-3 w-3" />
         {t("Foto richieste ({n})", { n: photos.length })}
       </p>
@@ -446,87 +422,20 @@ function MockPhotoChecklist({ photos }: { photos: PhotoChecklistItem[] }) {
           <div
             key={item.key}
             className={cn(
-              "rounded-lg border-2 border-dashed p-3 text-center flex flex-col items-center gap-1",
+              "rounded-lg border border-dashed p-3 text-center flex flex-col items-center gap-1",
               item.required ? "border-rose-300 bg-rose-50/30" : "border-muted-foreground/30 bg-muted/10",
             )}
           >
             <Camera className={cn("h-6 w-6", item.required ? "text-rose-500" : "text-muted-foreground")} />
-            <p className="text-[10px] font-medium leading-tight">
+            <p className="text-xs font-medium leading-tight">
               {item.label} {item.required && <span className="text-rose-500">*</span>}
             </p>
             {item.hint && (
-              <p className="text-[9px] text-muted-foreground leading-tight line-clamp-2">{item.hint}</p>
+              <p className="text-[11px] text-muted-foreground leading-tight line-clamp-2">{item.hint}</p>
             )}
           </div>
         ))}
       </div>
     </div>
-  );
-}
-
-function SummaryStats({ template, schema }: { template: SurveyTemplateRow; schema: TemplateSchema }) {
-  const t = useT();
-  const headerSectionsCount = schema?.header_schema?.length ?? 0;
-  const headerFieldsCount = (schema?.header_schema ?? []).reduce((s, sec) => s + (sec.fields?.length ?? 0), 0);
-  const headerRequired = (schema?.header_schema ?? []).reduce(
-    (s, sec) => s + (sec.fields ?? []).filter((f) => f.required).length, 0,
-  );
-  const areaFieldsCount = schema?.area_definition?.fields?.length ?? 0;
-  const areaPhotosCount = schema?.area_definition?.required_photos?.length ?? 0;
-  const elementTypesCount = schema?.element_types?.length ?? 0;
-  const totalElementFields = (schema?.element_types ?? []).reduce(
-    (s, et) => s + (et.sections ?? []).reduce((s2, sec) => s2 + (sec.fields?.length ?? 0), 0), 0,
-  );
-  const totalElementPhotos = (schema?.element_types ?? []).reduce(
-    (s, et) => s + (et.required_photos?.length ?? 0), 0,
-  );
-  const genPhotosCount = schema?.general_required_photos?.length ?? 0;
-  const totalPhotos = areaPhotosCount + totalElementPhotos + genPhotosCount;
-  const conditionalSections = (schema?.element_types ?? []).reduce(
-    (s, et) => s + (et.sections ?? []).filter((sec) => sec.show_if).length, 0,
-  );
-
-  return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-        <StatCard label={t("Sezioni iniziali")} value={headerSectionsCount} sub={t("{campi} campi, {obbligatori} obbligatori", { campi: headerFieldsCount, obbligatori: headerRequired })} />
-        <StatCard label={t("Campi area")} value={areaFieldsCount} sub={t("{n} foto richieste", { n: areaPhotosCount })} />
-        <StatCard label={t("Tipologie elementi")} value={elementTypesCount} sub={t("{n} campi totali", { n: totalElementFields })} />
-        <StatCard label={t("Totale foto")} value={totalPhotos} sub={t("{generali} generali · {area} area · {elemento} per elemento", { generali: genPhotosCount, area: areaPhotosCount, elemento: totalElementPhotos })} />
-        <StatCard label={t("Sezioni condizionali")} value={conditionalSections} sub={t("compaiono solo in certi casi")} highlight={conditionalSections > 0} />
-        <StatCard label={t("Versione")} value={template.version} sub={template.is_system ? t("Di serie") : t("Tuo")} />
-      </div>
-
-      <Card>
-        <CardHeader className="p-3 pb-2">
-          <div className="text-xs font-bold uppercase tracking-wide text-orange-700">{t("Elementi disponibili")}</div>
-        </CardHeader>
-        <CardContent className="p-3 pt-0 space-y-1.5">
-          {(schema?.element_types ?? []).map((et) => (
-            <div key={et.key} className="flex items-center gap-2 text-xs">
-              <Badge variant="outline" className="text-[10px] font-mono">{et.key}</Badge>
-              <span className="font-medium">{et.label}</span>
-              <span className="text-muted-foreground ml-auto">
-                {t("{sezioni} sezioni · {condizionali} condizionali · {foto} foto", { sezioni: et.sections?.length ?? 0, condizionali: (et.sections ?? []).filter((s) => s.show_if).length, foto: et.required_photos?.length ?? 0 })}
-              </span>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function StatCard({
-  label, value, sub, highlight,
-}: { label: string; value: number; sub: string; highlight?: boolean }) {
-  return (
-    <Card className={cn(highlight && "border-violet-300 bg-violet-50/30")}>
-      <CardContent className="p-3">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className={cn("text-2xl font-bold", highlight && "text-violet-700")}>{value}</p>
-        <p className="text-[10px] text-muted-foreground">{sub}</p>
-      </CardContent>
-    </Card>
   );
 }

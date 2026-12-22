@@ -7,12 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -21,16 +20,18 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
+import { EtichettaStato, SchedaCollegamento, type TonoStato } from "@/components/settings/SchedaCollegamento";
 import { puoModificareEmail } from "@/lib/permessi/modificaSegueVisibilita";
 
-import {
-  Copy, CheckCircle2, XCircle, Loader2, RefreshCw, Trash2, Globe, Sparkles, AlertTriangle,
-  Mail, Send, Clock, Info,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Globe, Loader2, Mail, Plus, Send, Trash2 } from "lucide-react";
 import { ProviderGuideAccordion } from "@/components/email/ProviderGuideAccordion";
+import { eDominioGratuito } from "@/lib/email/dominiGratuiti";
 import { nomeBreve } from "@/lib/email/nomiDns";
+import { dominioValido, eDominioPec, pulisciDominio } from "@/lib/email/pulisciDominio";
+import { indirizzoSingoloValido } from "../../../../supabase/functions/_shared/emailDiProva";
+import { cn } from "@/lib/utils";
+import { captureVelocityError } from "@/lib/velocity/sentry";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import {
   type CanaleEmail,
@@ -40,7 +41,7 @@ import {
   type ProvenienzaCanale,
   verificatoPer,
 } from "../../../../supabase/functions/_shared/dominioEmailAzienda";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface DnsRecord {
   type: "TXT" | "CNAME" | "MX";
@@ -95,22 +96,31 @@ interface DomainResponse {
 
 /** Perché un canale non esce dal dominio mostrato: la riga sotto il mittente. */
 function notaProvenienza(provenienza: ProvenienzaCanale, vaiAlMittente: string, t: (testo: string) => string): ReactNode {
-  const link = <Link to={vaiAlMittente} className="text-primary underline">{t("Mittente e aspetto")}</Link>;
+  const link = <Link to={vaiAlMittente} className="font-medium text-primary underline underline-offset-2">{t("Mittente e aspetto")}</Link>;
   switch (provenienza) {
     case "dal_dominio":
       return null;
     case "altro_dominio":
-      return <>{t("Esce da un altro tuo dominio, scelto in")} {link}.</>;
+      return <>{t("È un altro tuo dominio, scelto in")} {link}.</>;
     case "canale_non_verificato":
-      return t("Passa al tuo dominio quando questo canale risulta verificato.");
+      return t("Passeranno al tuo dominio quando le righe qui sotto risultano attive.");
     case "dominio_non_attivo":
-      return t("Passa al tuo dominio quando il dominio si attiva, cioè con le campagne verificate.");
+      return t("Le righe sono a posto: premi «Controlla adesso» per accendere il dominio.");
     case "non_scelto":
       return <>{t("Il dominio è pronto: per usarlo sceglilo in")} {link}.</>;
     default:
       return null;
   }
 }
+
+/**
+ * L'app aggiunge un avviso generico («Operazione non riuscita») a ogni scrittura fallita (MutationCache in App.tsx):
+ * qui il motivo vero lo dice già la pagina, e se ne vedevano due.
+ */
+const ERRORE_DETTO_QUI = { silent: true } as const;
+const AZIONE_DOMINIO = "azione-dominio-email";
+/** «silent» salta anche il registro degli errori: qui si scrive a mano. */
+const registraErrore = (errore: unknown, azione: string) => captureVelocityError("mutation", errore, { mutationKey: `${AZIONE_DOMINIO}:${azione}` });
 
 /** Le campagne della pagina: verificate quando lo sono SPF e DKIM di Elastic Email. */
 const campagneVerificate = (d: DomainStatus) => verificatoPer(d, "marketing");
@@ -125,10 +135,10 @@ const campagneVerificate = (d: DomainStatus) => verificatoPer(d, "marketing");
  */
 function etichettaRecord(purpose: string): { titolo: string; dettaglio?: string; facoltativo: boolean } {
   const p = purpose.toLowerCase();
-  if (p.includes("spf")) return { titolo: "Autorizzazione a spedire", dettaglio: "record SPF", facoltativo: false };
-  if (p.includes("dkim")) return { titolo: "Firma di sicurezza delle email", dettaglio: "record DKIM", facoltativo: false };
-  if (p.includes("dmarc")) return { titolo: "Protezione anti-spam in più", dettaglio: "record DMARC · consigliato", facoltativo: true };
-  if (p.includes("tracking")) return { titolo: "Conteggio di chi apre e clicca", dettaglio: "facoltativo", facoltativo: true };
+  if (p.includes("spf")) return { titolo: "Autorizzazione a spedire", dettaglio: "SPF", facoltativo: false };
+  if (p.includes("dkim")) return { titolo: "Firma di sicurezza delle email", dettaglio: "DKIM", facoltativo: false };
+  if (p.includes("dmarc")) return { titolo: "Protezione anti-spam in più", dettaglio: "DMARC · consigliata", facoltativo: true };
+  if (p.includes("tracking")) return { titolo: "Conteggio di chi apre e clicca", dettaglio: undefined, facoltativo: true };
   return { titolo: purpose, dettaglio: undefined, facoltativo: false };
 }
 
@@ -169,159 +179,198 @@ function normalizeDomainResponse(resp: unknown): DomainResponse {
   return { domain: null, dnsRecords: [], mittenti: r?.mittenti };
 }
 
-// ─── DNS record row with copy-to-clipboard ────────────────────────────────
-function DnsRow({ record, dominio }: { record: DnsRecord; dominio: string }) {
+/** Il pulsante che copia, col segno di fatto per un secondo e mezzo. */
+function CopiaValore({ testo, etichetta, onFallito }: { testo: string; etichetta: string; onFallito: () => void }) {
   const t = useT();
-  const [copied, setCopied] = useState<"host" | "value" | null>(null);
-  const etichetta = etichettaRecord(record.purpose);
-  const titolo = t(etichetta.titolo);
-  const dettaglio = etichetta.dettaglio ? t(etichetta.dettaglio) : undefined;
-  // Molti registrar (OVH, Aruba…) aggiungono da soli il dominio al nome: da incollare e' la parte breve.
-  const breve = nomeBreve(record.host, dominio);
-  const mostraBreve = breve !== record.host;
-
-  async function copyText(text: string, which: "host" | "value") {
+  const [copiato, setCopiato] = useState(false);
+  async function copia() {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(which);
-      setTimeout(() => setCopied(null), 1500);
+      await navigator.clipboard.writeText(testo);
+      setCopiato(true);
+      setTimeout(() => setCopiato(false), 1500);
     } catch {
+      onFallito();
       toast.error(t("Non sono riuscito a copiare: selezionalo e copialo a mano."));
     }
   }
-
   return (
-    <div className="rounded-lg border p-3 space-y-2 bg-muted/20">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="font-mono text-xs shrink-0">{record.type}</Badge>
-          <div>
-            <p className="text-sm font-medium leading-tight">{titolo}</p>
-            {dettaglio && <p className="text-xs text-muted-foreground leading-tight">{dettaglio}</p>}
-          </div>
-        </div>
-        {record.verified ? (
-          <span className="flex items-center gap-1 text-xs text-green-600">
-            <CheckCircle2 className="h-3 w-3" /> {t("Verificato")}
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-            <XCircle className="h-3 w-3" /> {t("In attesa")}
-          </span>
-        )}
-      </div>
-
-      <div className="grid grid-cols-[80px_1fr_auto] items-center gap-2 text-xs">
-        <span className="text-muted-foreground">{t("Nome")}</span>
-        <code className="font-mono break-all bg-background px-2 py-1 rounded border">{breve}</code>
-        <Button variant="ghost" size="sm" onClick={() => copyText(breve, "host")} className="h-11 w-11 p-0 sm:h-7 sm:w-7" aria-label={t("Copia il nome: {titolo}", { titolo: String(titolo ?? "") })}>
-          {copied === "host" ? <CheckCircle2 className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
-        </Button>
-      </div>
-      {mostraBreve && (
-        <p className="text-[11px] text-muted-foreground pl-[88px] -mt-1">
-          {t("Nome completo:")} <span className="font-mono">{record.host}</span> {t("— nel pannello del dominio scrivi solo")}{" "}
-          <span className="font-mono">{breve}</span> {t("(il resto lo aggiunge da solo).")}
-        </p>
-      )}
-
-      <div className="grid grid-cols-[80px_1fr_auto] items-center gap-2 text-xs">
-        <span className="text-muted-foreground">{t("Valore")}</span>
-        <code className="font-mono break-all bg-background px-2 py-1 rounded border">{record.value}</code>
-        <Button variant="ghost" size="sm" onClick={() => copyText(record.value, "value")} className="h-11 w-11 p-0 sm:h-7 sm:w-7" aria-label={t("Copia il valore: {titolo}", { titolo: String(titolo ?? "") })}>
-          {copied === "value" ? <CheckCircle2 className="h-3 w-3 text-green-600" /> : <Copy className="h-3 w-3" />}
-        </Button>
-      </div>
-      {typeof record.priority === "number" && (
-        <p className="text-xs text-muted-foreground">{t("Priorità {livello}", { livello: String(record.priority ?? "") })}</p>
-      )}
-
-      {!record.verified && record.diagnosi && record.diagnosi.stato !== "ok" && (
-        <p
-          className={`text-xs rounded border px-2 py-1.5 ${
-            record.diagnosi.stato === "nome_doppio" || record.diagnosi.stato === "valore_diverso"
-              ? "border-red-200 bg-red-50 text-red-900"
-              : "border-slate-200 bg-slate-50 text-slate-700"
-          }`}
-        >
-          {record.diagnosi.messaggio}
-        </p>
-      )}
-
-      {record.nota && !record.verified && (
-        <p className="text-xs rounded border border-amber-200 bg-amber-50 text-amber-900 px-2 py-1.5">
-          {record.nota}
-        </p>
-      )}
-    </div>
+    <Button variant="outline" size="sm" onClick={copia} className="h-11 w-11 shrink-0 p-0 sm:h-8 sm:w-8" aria-label={etichetta} title={etichetta}>
+      {copiato ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+    </Button>
   );
 }
 
-// ─── Finestra «Invia email di prova» (la stessa nei due passi della pagina) ───────
-function DialogProvaEmail({
-  open,
-  onOpenChange,
-  descrizione,
-  to,
-  onToChange,
-  mittenti,
-  inCorso,
-  onInvia,
-  conScorrimento,
-}: {
+// ─── Una riga da copiare: tipo, nome e valore ─────────────────────────────
+// Quella già a posto si chiude in una riga sola: davanti resta quello che manca.
+function DnsRow({ record, dominio }: { record: DnsRecord; dominio: string }) {
+  const t = useT();
+  const [apertaAMano, setApertaAMano] = useState(false);
+  const [perIntero, setPerIntero] = useState(false);
+  const etichetta = etichettaRecord(record.purpose);
+  const titolo = t(etichetta.titolo);
+  const aperta = !record.verified || apertaAMano;
+  // Molti pannelli (OVH, Aruba…) aggiungono da soli il dominio al nome: da incollare e' la parte breve.
+  const breve = nomeBreve(record.host, dominio);
+  // Per SPF e DMARC il server guarda solo se sul nome c'è un testo qualsiasi: il suo «ok» non prova che la riga ci sia.
+  const soloPresenza = /SPF|DMARC/i.test(record.purpose);
+  const diagnosi = record.verified || !record.diagnosi || (soloPresenza && record.diagnosi.stato === "ok")
+    ? null
+    : spiegaDiagnosi(record.diagnosi, breve, t);
+  const daCorreggere = record.diagnosi?.stato === "nome_doppio" || record.diagnosi?.stato === "valore_diverso";
+
+  const intestazione = (
+    <>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="text-sm font-medium">{titolo}</span>
+        {etichetta.dettaglio && <span className="ml-1.5 text-xs text-muted-foreground">{t(etichetta.dettaglio)}</span>}
+      </span>
+      <EtichettaStato tono={record.verified ? "attivo" : daCorreggere ? "attenzione" : "spento"}>
+        {record.verified ? t("A posto") : daCorreggere ? t("Da correggere") : etichetta.facoltativo ? t("Facoltativa") : t("In attesa")}
+      </EtichettaStato>
+    </>
+  );
+
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      {record.verified ? (
+        <button
+          type="button"
+          onClick={() => setApertaAMano((v) => !v)}
+          aria-expanded={aperta}
+          className="flex min-h-11 w-full items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+        >
+          {intestazione}
+          <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aperta && "rotate-180")} />
+        </button>
+      ) : (
+        <div className="flex items-center gap-2">{intestazione}</div>
+      )}
+
+      {diagnosi && (
+        <p className={cn("mt-1 text-sm", daCorreggere ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{diagnosi}</p>
+      )}
+      {record.nota && !record.verified && (
+        <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">{record.nota}</p>
+      )}
+
+      {aperta && (
+        <dl className="mt-2 grid gap-x-4 gap-y-2 text-sm md:grid-cols-[4rem_minmax(11rem,1fr)_minmax(0,3fr)]">
+          <div className="flex items-center gap-2 md:block">
+            <dt className="text-xs text-muted-foreground max-md:w-14">{t("Tipo")}</dt>
+            <dd className="font-mono text-[13px] md:flex md:min-h-8 md:items-center">{record.type}</dd>
+          </div>
+          <div className="min-w-0 max-md:flex max-md:items-center max-md:gap-2">
+            <dt className="shrink-0 text-xs text-muted-foreground max-md:w-14">{t("Nome")}</dt>
+            <dd className="flex min-w-0 flex-1 items-center gap-2">
+              <code className="min-w-0 flex-1 break-all rounded bg-muted px-2 py-1.5 font-mono text-[13px]" title={record.host}>{breve}</code>
+              <CopiaValore testo={breve} etichetta={t("Copia il nome: {titolo}", { titolo: String(titolo) })} onFallito={() => setPerIntero(true)} />
+            </dd>
+          </div>
+          {record.value && (
+            <div className="min-w-0 max-md:flex max-md:items-center max-md:gap-2">
+              <dt className="shrink-0 text-xs text-muted-foreground max-md:w-14">{t("Valore")}</dt>
+              <dd className="flex min-w-0 flex-1 items-center gap-2">
+                <code className="min-w-0 flex-1 rounded bg-muted px-2 py-1.5 font-mono text-[13px]">
+                  <span className={cn("break-all", !perIntero && "line-clamp-2")}>{record.value}</span>
+                </code>
+                <CopiaValore testo={record.value} etichetta={t("Copia il valore: {titolo}", { titolo: String(titolo) })} onFallito={() => setPerIntero(true)} />
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {aperta && breve !== record.host && (
+        <p className="mt-1.5 break-words text-xs text-muted-foreground">
+          {breve === "@"
+            ? t("«@» vuol dire il dominio stesso, {completo}.", { completo: record.host })
+            : t("Il pannello aggiunge da solo il resto del nome: {completo}", { completo: record.host })}
+        </p>
+      )}
+      {aperta && typeof record.priority === "number" && (
+        <p className="mt-1 text-xs text-muted-foreground">{t("Priorità {livello}", { livello: String(record.priority) })}</p>
+      )}
+    </li>
+  );
+}
+
+/** Perché la riga non risulta ancora: le parole del server parlano di «record» e «registrar», qui no. */
+function spiegaDiagnosi(
+  diagnosi: NonNullable<DnsRecord["diagnosi"]>,
+  nome: string,
+  t: (testo: string, valori?: Record<string, string>) => string,
+): string {
+  switch (diagnosi.stato) {
+    case "ok":
+      return t("La riga c'è: premi «Controlla adesso». Se resta in attesa, riprova fra qualche minuto.");
+    case "nome_doppio":
+      return t("Il dominio nel nome è scritto due volte. Nel pannello lascia solo «{nome}».", { nome });
+    case "valore_diverso":
+      return t("La riga c'è, ma il valore è diverso. Sostituiscilo con quello qui sotto.");
+    case "non_trovato":
+      return t("Non la troviamo ancora. Se l'hai appena aggiunta aspetta qualche minuto, altrimenti controlla che il nome sia «{nome}».", { nome });
+    case "non_leggibile":
+      return t("Adesso non riusciamo a controllarla: riprova fra poco.");
+    default:
+      return diagnosi.messaggio;
+  }
+}
+
+// ─── Finestra «Invia email di prova» (la stessa con e senza un dominio tuo) ───────
+function DialogProvaEmail({ open, onOpenChange, to, onToChange, mittente, inCorso, onInvia }: {
   open: boolean;
   onOpenChange: (aperto: boolean) => void;
-  descrizione: string;
   to: string;
   onToChange: (valore: string) => void;
-  mittenti?: Mittenti;
+  mittente?: string;
   inCorso: boolean;
   onInvia: () => void;
-  conScorrimento?: boolean;
 }) {
   const t = useT();
+  const valido = indirizzoSingoloValido(to.trim());
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={conScorrimento ? "sm:max-w-md max-h-[90vh] overflow-y-auto" : "sm:max-w-md"}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Mail className="h-5 w-5 text-primary" />
-            {t("Invia email di prova")}
-          </DialogTitle>
-          <DialogDescription>{descrizione}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div>
-            <Label htmlFor="prova-destinatario">{t("Email destinatario *")}</Label>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+        <form
+          className="space-y-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valido && !inCorso) onInvia();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("Invia email di prova")}</DialogTitle>
+            <DialogDescription>
+              {t("Arriva a te o a un collega, dallo stesso mittente delle campagne. Non consuma crediti.")}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="prova-destinatario">{t("A chi la mandiamo")}</Label>
             <Input
               id="prova-destinatario"
               type="email"
+              autoComplete="email"
               value={to}
               onChange={(e) => onToChange(e.target.value)}
-              placeholder="prova@esempio.it"
+              aria-invalid={to.trim() !== "" && !valido}
+              aria-describedby="prova-aiuto"
             />
+            <p id="prova-aiuto" className={cn("text-xs", to.trim() !== "" && !valido ? "text-destructive" : "text-muted-foreground")}>
+              {to.trim() !== "" && !valido ? t("L'indirizzo email non è valido") : t("Se non la vedi entro un minuto, guarda nello spam.")}
+            </p>
           </div>
           {/* La prova è sempre una campagna: la scelta del tipo non c'è più (07/11/2026). */}
-          {mittenti?.marketing && (
-            <p className="text-xs text-muted-foreground">
-              {t("Mittente:")}{" "}
-              <code className="text-[11px] break-all">{mittenti.marketing.from}</code>
-            </p>
+          {mittente && (
+            <p className="break-words text-xs text-muted-foreground">{t("Mittente:")} {mittente}</p>
           )}
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              {t("Arriva al tuo indirizzo o a quello di un collega dell'azienda e non consuma crediti. Se non la trovi entro un minuto, guarda anche nello spam.")}
-            </AlertDescription>
-          </Alert>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-          <Button onClick={onInvia} disabled={inCorso}>
-            {inCorso && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {t("Invia prova")}
-          </Button>
-        </DialogFooter>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
+            <Button type="submit" disabled={inCorso || !valido}>
+              {inCorso && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t("Invia prova")}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -359,29 +408,28 @@ export default function SettingsEmailDomain({
     setTestDialogOpen(true);
   }
 
-  // Record DNS: solo gli essenziali (SPF+DKIM) in vista, il resto a comparsa —
-  // 21/09/2026, "è un casino e non si capisce" con tutti i record sullo stesso piano.
+  // Le righe facoltative restano chiuse (21/09/2026: tutte sullo stesso piano, non si capiva quali servissero).
   const [mostraAltriRecord, setMostraAltriRecord] = useState(false);
-  const [mostraGuida, setMostraGuida] = useState(false);
-
-  // Auto-polling toggle (default ON se dominio registrato ma non verificato)
-  const [autoPoll, setAutoPoll] = useState(true);
+  // A dominio attivo le righe non servono più: stanno chiuse.
+  const [mostraRighe, setMostraRighe] = useState(false);
 
   // Più domini per azienda (20/09/2026): chi ha due marchi spedisce da due
   // domini. La pagina ne mostra uno alla volta; «Aggiungi un altro dominio»
   // riapre il modulo del primo passo.
   const [dominioScelto, setDominioScelto] = useState<string | null>(null);
   const [aggiungeUnAltro, setAggiungeUnAltro] = useState(false);
+  // Dopo «Annulla» il cursore torna sul pulsante da cui si era partiti.
+  const [haAnnullato, setHaAnnullato] = useState(false);
 
-  // Load current status — auto-refresh ogni 30s se dominio presente e non verificato
-  const { data: risposta, isLoading, isError, error: erroreLettura, refetch, dataUpdatedAt } = useQuery<DomainResponse>({
+  // Con un dominio da completare la lettura si ripete ogni 30 secondi: aggiorna il perché di ogni riga in attesa.
+  // Accenderlo tocca a «Controlla adesso» (verify_domain); l'interruttore «Controlla da solo» prometteva il contrario.
+  const { data: risposta, isLoading, isError, error: erroreLettura, refetch, isFetching } = useQuery<DomainResponse>({
     queryKey: ["company-email-domain", companyId],
     enabled: !!companyId,
     refetchInterval: (query) => {
       const r = query.state.data as DomainResponse | undefined;
       const daVerificare = (r?.tutti ?? []).some((d) => !campagneVerificate(d.domain));
-      if (!autoPoll || !daVerificare) return false;
-      return 30_000;
+      return daVerificare ? 30_000 : false;
     },
     queryFn: async () => {
       const { data: resp, error } = await supabase.functions.invoke("manage-email-domain", {
@@ -405,7 +453,15 @@ export default function SettingsEmailDomain({
   const mittenti = risposta?.mittenti;
   const prefisso = prefissoMittente(mittenti?.marketing) || "no-reply";
 
+  // Un doppio clic arriva prima che il pulsante risulti spento, e il controllo partiva due volte.
+  // Vale per la STESSA azione: fermare anche le altre le perderebbe in silenzio.
+  const seLibero = (azione: "prova" | "aggiungi" | "controlla" | "rimuovi", fai: () => void) => {
+    if (qc.isMutating({ mutationKey: [AZIONE_DOMINIO, azione] }) === 0) fai();
+  };
+
   const testEmailMutation = useMutation({
+    mutationKey: [AZIONE_DOMINIO, "prova"],
+    meta: ERRORE_DETTO_QUI,
     // Solo campagne: i messaggi di servizio non escono dal dominio aziendale (07/11/2026).
     mutationFn: async (input: { to: string }) => {
       // company_id: la prova parte dal mittente di QUESTA azienda, come le
@@ -445,12 +501,15 @@ export default function SettingsEmailDomain({
       setTestDialogOpen(false);
     },
     onError: (err: unknown) => {
+      registraErrore(err, "prova");
       const msg = err instanceof Error ? err.message : t("Errore invio email di test");
       toast.error(msg);
     },
   });
 
   const addMutation = useMutation({
+    mutationKey: [AZIONE_DOMINIO, "aggiungi"],
+    meta: ERRORE_DETTO_QUI,
     // Il nome e la parte prima della @ non si mandano: add_domain non li ha
     // mai salvati. Si scelgono in Preferenze email e valgono per ogni dominio.
     mutationFn: async (params: { domain: string }) => {
@@ -467,18 +526,14 @@ export default function SettingsEmailDomain({
       setInputDomain("");
       qc.invalidateQueries({ queryKey: ["company-email-domain", companyId] });
     },
-    onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : t("Errore durante l'aggiunta del dominio");
-      toast.error(msg);
-    },
+    // L'errore sta sotto il campo (addMutation.error), con quello che si è scritto ancora lì.
+    onError: (err: unknown) => registraErrore(err, "aggiungi"),
   });
 
   const verifyMutation = useMutation({
-    mutationFn: async () => {
-      // BUGFIX: l'azione verify_domain RICHIEDE il dominio nel body — prima
-      // mancava e la verifica falliva sempre con "domain is required".
-      const currentDomain = data?.domain?.domain;
-      if (!currentDomain) throw new Error(t("Non c'è nessun dominio registrato da verificare"));
+    mutationKey: [AZIONE_DOMINIO, "controlla"],
+    meta: ERRORE_DETTO_QUI,
+    mutationFn: async (currentDomain: string) => {
       const { data: resp, error } = await supabase.functions.invoke("manage-email-domain", {
         body: { action: "verify_domain", company_id: companyId, domain: currentDomain },
       });
@@ -493,24 +548,18 @@ export default function SettingsEmailDomain({
       const collegati = resp.collegati ?? [];
       if (collegati.includes("marketing")) {
         toast.success(t("Da adesso le campagne escono dal tuo dominio."));
-      } else if (marketingOk && d?.is_active) {
+      } else if (marketingOk && d?.is_active && !resp.providerErrors?.elastic_email) {
         toast.success(t("Dominio verificato: le campagne possono partire dal tuo dominio."));
-      } else if (resp.providerErrors?.elastic_email) {
-        // Non sono i record: è il canale marketing che non ha potuto controllare.
-        // Prima finiva sotto «record non ancora propagati» e si aspettava per niente.
-        toast.error(t("Il controllo del dominio per le campagne non è riuscito: {elastic_email}", { elastic_email: String(resp.providerErrors.elastic_email ?? "") }));
-      } else {
-        toast.message(t("Verifica parziale: alcune righe non risultano ancora attive. Ci può volere fino a 48 ore."));
       }
+      // Se manca ancora qualcosa lo dice la riga accanto al pulsante (esitoControllo), che non sparisce.
       qc.invalidateQueries({ queryKey: ["company-email-domain", companyId] });
     },
-    onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : t("Errore durante la verifica");
-      toast.error(msg);
-    },
+    onError: (err: unknown) => registraErrore(err, "controlla"),
   });
 
   const removeMutation = useMutation({
+    mutationKey: [AZIONE_DOMINIO, "rimuovi"],
+    meta: ERRORE_DETTO_QUI,
     mutationFn: async () => {
       // BUGFIX: anche remove_domain richiede il dominio nel body.
       const currentDomain = data?.domain?.domain;
@@ -527,6 +576,7 @@ export default function SettingsEmailDomain({
       qc.invalidateQueries({ queryKey: ["company-email-domain", companyId] });
     },
     onError: (err: unknown) => {
+      registraErrore(err, "rimuovi");
       const msg = err instanceof Error ? err.message : t("Errore durante la rimozione");
       toast.error(msg);
     },
@@ -543,8 +593,9 @@ export default function SettingsEmailDomain({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="max-w-[1600px] space-y-4" role="status" aria-label={t("Caricamento…")}>
+        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-40 w-full rounded-lg" />
       </div>
     );
   }
@@ -556,7 +607,7 @@ export default function SettingsEmailDomain({
         <AlertDescription>
           <p>{t("Dominio email non caricato")}</p>
           <p>{erroreLettura instanceof Error ? erroreLettura.message : t("Riprova fra poco.")}</p>
-          <Button variant="outline" className="mt-3" onClick={() => void refetch()}>{t("Riprova")}</Button>
+          <Button variant="outline" className="mt-3" disabled={isFetching} onClick={() => void refetch()}>{t("Riprova")}</Button>
         </AlertDescription>
       </Alert>
     );
@@ -565,450 +616,312 @@ export default function SettingsEmailDomain({
   const domain = data?.domain;
   const records = data?.dnsRecords ?? [];
 
-  // ── Step 1: no domain configured yet ─────────────────────────────────────
+  const mittenteCampagne = mittenti?.marketing?.from;
+  const avvisoConsulta = !puoModificare && (
+    <AvvisoSolaLettura>
+      {t("Stai solo consultando: per registrare o cambiare il dominio serve il permesso «Email Marketing» (o essere amministratore).")}
+    </AvvisoSolaLettura>
+  );
+  const pulsanteProva = (
+    <Button variant="outline" size="sm" className="max-sm:h-11" onClick={apriTest}>
+      <Send className="mr-1.5 h-3.5 w-3.5" />
+      {t("Invia una prova")}
+    </Button>
+  );
+  const pulsanteMittente = (
+    <Button variant="outline" size="sm" className="max-sm:h-11 max-sm:flex-1" asChild>
+      <Link to={percorsoPreferenze}>{t("Mittente e aspetto")}</Link>
+    </Button>
+  );
+  const finestraProva = (
+    <DialogProvaEmail
+      open={testDialogOpen}
+      onOpenChange={setTestDialogOpen}
+      to={testEmailTo}
+      onToChange={setTestEmailTo}
+      mittente={mittenteCampagne}
+      inCorso={testEmailMutation.isPending}
+      onInvia={() => seLibero("prova", () => testEmailMutation.mutate({ to: testEmailTo.trim() }))}
+    />
+  );
+
+  // ── Nessun dominio, oppure se ne aggiunge un altro ───────────────────────
   if (!domain) {
-    const domainValid = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(
-      inputDomain.trim().toLowerCase()
-    );
+    const scritto = inputDomain.trim() !== "";
+    const pulito = pulisciDominio(inputDomain);
+    const gratuito = eDominioGratuito(pulito) || eDominioPec(pulito);
+    const giaPresente = tuttiIDomini.some((d) => d.domain.domain === pulito);
+    const domainValid = dominioValido(pulito) && !gratuito && !giaPresente;
+    const problema = gratuito
+      ? t("{dominio} non è un dominio tuo: serve quello della tua azienda, per esempio tuaazienda.it", { dominio: pulito })
+      : giaPresente
+        ? t("Questo dominio c'è già.")
+        : addMutation.error instanceof Error
+          ? addMutation.error.message
+          : null;
 
     return (
-      // Fino a 1600px: da lg lo stato attuale e il modulo per il dominio stanno affiancati.
-      <div className="max-w-[1600px] space-y-6">
-        {!puoModificare && (
-          <AvvisoSolaLettura>
-            {t("Stai solo consultando: per registrare o cambiare il dominio serve il permesso «Email Marketing» (o essere amministratore).")}
-          </AvvisoSolaLettura>
+      <div className="max-w-[1600px] space-y-4">
+        {avvisoConsulta}
+        {!aggiungeUnAltro && (
+          <SchedaCollegamento
+            icona={<Mail className="h-5 w-5 text-slate-600" />}
+            titolo={t("Le email funzionano già.")}
+            descrizione={mittenteCampagne
+              ? <>{t("Le campagne partono come")} <span className="font-medium text-foreground">{mittenteCampagne}</span></>
+              : t("Le campagne partono dall'indirizzo di EdiliziaInCloud.")}
+            azione={<>{pulsanteProva}{pulsanteMittente}</>}
+          />
         )}
-        {aggiungeUnAltro && tuttiIDomini.length > 0 && (
-          <div className="flex items-center justify-between gap-2 flex-wrap rounded-lg border bg-muted/30 px-3 py-2">
-            <p className="text-sm">
-              {t("Stai aggiungendo un altro dominio. Quelli già collegati restano come sono.")}
-            </p>
-            <Button variant="outline" size="sm" onClick={() => setAggiungeUnAltro(false)}>
-              {t("Annulla")}
-            </Button>
-          </div>
-        )}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        {/* Banner stato attuale: dominio fallback piattaforma */}
-        <Card className="border-blue-200 bg-blue-50/40">
-          <CardContent className="p-4">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="h-5 w-5 text-blue-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-sm text-blue-900">
-                  {t("Le email funzionano già.")}
-                </p>
-                {/* Solo le campagne: i messaggi di servizio partono sempre dalla piattaforma
-                    col nome dell'azienda e non si configurano qui (07/11/2026). */}
-                <p className="text-xs text-blue-800 mt-0.5">
-                  {t("Stai usando il dominio della piattaforma. Le campagne partono come")}{" "}
-                  <code className="text-[11px] bg-white/60 px-1 rounded border border-blue-200 break-all">
-                    {mittenti?.marketing?.from ?? "Tua Azienda via EdiliziaInCloud <no-reply@mkt.eic-mail.com>"}
-                  </code>
-                  .
-                </p>
-                <p className="text-xs text-blue-800 mt-2">
-                  <strong>{t("Con un dominio tuo")}</strong> {t("il mittente delle campagne è il tuo, senza «via EdiliziaInCloud», e finiscono meno spesso in spam.")}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="shrink-0 border-blue-300 text-blue-700 hover:bg-blue-100"
-                onClick={apriTest}
-              >
-                <Send className="h-3.5 w-3.5 mr-1.5" />
-                {t("Invia una prova")}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <CardTitle>{t("Usa il tuo dominio (facoltativo)")}</CardTitle>
+        <Card className="p-4 sm:p-5">
+          <form
+            className="grid gap-x-10 gap-y-4 lg:grid-cols-2 lg:items-center"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (puoModificare && domainValid) seLibero("aggiungi", () => addMutation.mutate({ domain: pulito }));
+            }}
+          >
+            <div>
+              <h3 className="text-base font-semibold leading-6">
+                {aggiungeUnAltro ? t("Aggiungi un altro dominio") : t("Usa il tuo dominio (facoltativo)")}
+              </h3>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {aggiungeUnAltro
+                  ? t("Quelli già collegati restano come sono.")
+                  : t("Il cliente vede il tuo indirizzo e le email finiscono meno spesso nello spam.")}
+                {" "}
+                {t("Ti daremo due righe da copiare nel sito dove hai comprato il dominio (Aruba, Register.it…).")}
+              </p>
             </div>
-            <CardDescription>
-              {t("Le campagne partono da un indirizzo tuo, per esempio")} <code className="text-xs">info@tuaazienda.it</code>{t(", invece che dal dominio della piattaforma. Ti serve l'accesso al pannello del dominio (Aruba, Register.it, Cloudflare, GoDaddy…): dovrai copiare alcune righe.")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="domain">{t("Il tuo dominio")}</Label>
-              <Input
-                id="domain"
-                placeholder={t("esempio: tuaazienda.it")}
-                value={inputDomain}
-                onChange={(e) => setInputDomain(e.target.value.trim().toLowerCase())}
-                disabled={!puoModificare || addMutation.isPending}
-                aria-describedby="domain-aiuto"
-              />
-              <p id="domain-aiuto" className="text-xs text-muted-foreground">
-                {t("Solo il nome, senza")} <code>https://</code> {t("né")} <code>www.</code>.
-              </p>
-              {inputDomain.trim() !== "" && !domainValid && (
-                <p className="text-xs text-destructive">
-                  {t("Scrivi un dominio valido, per esempio azienda.it")}
-                </p>
-              )}
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  id="domain"
+                  className="min-w-0 flex-1 basis-52 max-sm:h-11"
+                  placeholder="tuaazienda.it"
+                  autoFocus={aggiungeUnAltro}
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={inputDomain}
+                  onChange={(e) => {
+                    setInputDomain(e.target.value);
+                    if (addMutation.isError) addMutation.reset();
+                  }}
+                  disabled={!puoModificare}
+                  // Non «disabled» mentre si aspetta: farebbe uscire il cursore dal campo, e dopo un errore si riprova da lì.
+                  readOnly={addMutation.isPending}
+                  aria-invalid={Boolean(problema)}
+                  aria-describedby="domain-aiuto"
+                />
+                <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:h-11 max-sm:[&>button]:flex-1">
+                  {aggiungeUnAltro && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={addMutation.isPending}
+                      onClick={() => {
+                        setHaAnnullato(true);
+                        setAggiungeUnAltro(false);
+                        setInputDomain("");
+                        addMutation.reset();
+                      }}
+                    >
+                      {t("Annulla")}
+                    </Button>
+                  )}
+                  <Button type="submit" disabled={!puoModificare || !domainValid || addMutation.isPending}>
+                    {addMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {t("Continua")}
+                  </Button>
+                </div>
+              </div>
+              <div id="domain-aiuto" className="break-words text-xs text-muted-foreground">
+                <p role="alert" className="text-destructive">{problema}</p>
+                {!problema && (domainValid
+                  ? aggiungeUnAltro
+                    // Il mittente già scelto non cambia da solo (canaliDaCollegare).
+                    ? <p>{t("Quando è attivo, per usarlo sceglilo in «Mittente e aspetto».")}</p>
+                    : <p>{t("Le campagne partiranno da")} <span className="font-medium text-foreground">{prefisso}@{pulito}</span></p>
+                  : <p>{scritto ? t("Scrivi un dominio valido, per esempio azienda.it") : t("È l'indirizzo del tuo sito, senza www.")}</p>)}
+              </div>
             </div>
-
-            {/* Qui c'erano «Parte locale email» e «Nome mittente»: add_domain non
-                li ha mai salvati, e la pagina poi mostrava "noreply@". */}
-            <p className="text-xs text-muted-foreground">
-              {t("Verificato il dominio, le campagne partiranno da")}{" "}
-              <code className="text-[11px]">{prefisso}@{inputDomain || "tuaazienda.it"}</code>{t(". Il nome e la parte prima della @ si cambiano in")}{" "}
-              <Link to={percorsoPreferenze} className="underline">{t("Mittente e aspetto")}</Link>{" "}
-              {t("e valgono per tutti i tuoi domini.")}
-            </p>
-
-            <Button
-              disabled={!puoModificare || !domainValid || addMutation.isPending}
-              onClick={() => addMutation.mutate({ domain: inputDomain.trim().toLowerCase() })}
-              className="w-full sm:w-auto"
-            >
-              {addMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {t("Continua")}
-            </Button>
-
-            <div className="text-xs text-muted-foreground pt-2 border-t">
-              {t("Dopo il clic ti mostriamo le righe da copiare nel pannello del dominio. Per attivarsi possono servire da pochi minuti a 48 ore.")}
-            </div>
-          </CardContent>
+          </form>
         </Card>
-        </div>
-
-        {/* Finestra di prova: attiva anche nel passo 1 (parte dal dominio della piattaforma) */}
-        <DialogProvaEmail
-          open={testDialogOpen}
-          onOpenChange={setTestDialogOpen}
-          descrizione={t("Controlla che le campagne partano. Senza un dominio tuo la prova parte dal dominio della piattaforma, come le campagne vere.")}
-          to={testEmailTo}
-          onToChange={setTestEmailTo}
-          mittenti={mittenti}
-          inCorso={testEmailMutation.isPending}
-          onInvia={() => {
-          if (!testEmailTo || !testEmailTo.includes("@")) {
-            toast.error(t("L'indirizzo email non è valido"));
-            return;
-          }
-          testEmailMutation.mutate({ to: testEmailTo });
-        }}
-          conScorrimento
-        />
+        {finestraProva}
       </div>
     );
   }
 
-  // ── Step 2+3: domain registered — show DNS records and verify button ─────
-  const verifiedCount = records.filter((r) => r.verified).length;
-  const totalCount = records.length;
-  // Da dove escono le campagne rispetto a questo dominio: il riquadro verde
-  // compare solo quando escono davvero da qui.
+  // ── Dominio registrato: a che punto è, e le righe che mancano ────────────
+  // Contano solo le righe che servono: con le facoltative un dominio pronto restava a «2/4».
+  const righe = records.filter((r) => !etichettaRecord(r.purpose).facoltativo);
+  const facoltative = records.filter((r) => etichettaRecord(r.purpose).facoltativo);
+  const aPosto = righe.filter((r) => r.verified).length;
+  // Da dove escono le campagne rispetto a questo dominio: «Attivo» solo quando escono davvero da qui.
   const campagneOk = campagneVerificate(domain);
   const provenienzaCampagne = provenienzaCanale(domain, "marketing", mittenti?.marketing);
-  const mittenteDaQui = mittenti?.marketing?.usingCustomDomain && mittenti.marketing.customDomainId === domain.id
-    ? mittenti.marketing
-    : null;
   const campagneDaQui = provenienzaCampagne === "dal_dominio";
+  const completo = campagneOk && domain.is_active;
+  const stato: { tono: TonoStato; testo: string } = !completo
+    ? { tono: "attenzione", testo: righe.length ? t("{fatte} di {tutte} righe a posto", { fatte: String(aPosto), tutte: String(righe.length) }) : t("Da completare") }
+    // Senza `mittenti` (funzione vecchia) si sa solo che il dominio è acceso.
+    : campagneDaQui || !mittenti?.marketing
+      ? { tono: "attivo", testo: t("Attivo") }
+      : { tono: "spento", testo: t("Pronto, non in uso") };
+  const righeVisibili = !completo || mostraRighe;
+
+  // L'ultimo «Controlla adesso» su QUESTO dominio, se non è bastato: resta scritto accanto al pulsante.
+  const controllato = verifyMutation.variables === domain.domain ? verifyMutation : null;
+  const erroreControllo = controllato?.error instanceof Error
+    ? controllato.error.message
+    // Non sono le righe: è il controllo che non è riuscito. Prima si aspettavano 48 ore per niente.
+    : controllato?.data?.providerErrors?.elastic_email
+      ? t("Il controllo del dominio per le campagne non è riuscito: {elastic_email}", { elastic_email: String(controllato.data.providerErrors.elastic_email) })
+      : null;
+  const inControllo = verifyMutation.isPending && verifyMutation.variables === domain.domain;
+  const esitoControllo = verifyMutation.isPending
+    ? null
+    : erroreControllo ?? (!completo && controllato?.isSuccess ? t("Controllato: manca ancora qualcosa. Guarda le righe in attesa e riprova più tardi.") : null);
 
   return (
-    // Fino a 1600px: le righe DNS sono lunghe e da xl la guida sta a destra invece di sotto.
-    <div className="max-w-[1600px] space-y-6">
-      {!puoModificare && (
-        <AvvisoSolaLettura>
-          {t("Stai solo consultando: per registrare o cambiare il dominio serve il permesso «Email Marketing» (o essere amministratore).")}
-        </AvvisoSolaLettura>
-      )}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {tuttiIDomini.length > 1 && tuttiIDomini.map((d) => (
+    <div className="max-w-[1600px] space-y-4 [&_h3]:[overflow-wrap:anywhere]">
+      {avvisoConsulta}
+      {tuttiIDomini.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("I tuoi domini")}>
+          {tuttiIDomini.map((d) => (
             <Button
               key={d.domain.id}
               size="sm"
-              variant={d.domain.domain === domain.domain ? "default" : "outline"} aria-pressed={d.domain.domain === domain.domain}
-              onClick={() => setDominioScelto(d.domain.domain)}
+              variant={d.domain.domain === domain.domain ? "secondary" : "outline"}
+              aria-pressed={d.domain.domain === domain.domain}
+              className="h-auto min-h-9 max-w-full whitespace-normal break-all py-1.5 text-left max-sm:min-h-11"
+              onClick={() => {
+                setDominioScelto(d.domain.domain);
+                setMostraRighe(false);
+                setMostraAltriRecord(false);
+              }}
             >
               {d.domain.domain}
             </Button>
           ))}
         </div>
-        <Button variant="outline" size="sm" onClick={() => setAggiungeUnAltro(true)} disabled={!puoModificare}>
-          <Globe className="h-4 w-4 mr-2" />
+      )}
+
+      <SchedaCollegamento
+        icona={<Globe className="h-5 w-5 text-slate-600" />}
+        titolo={domain.domain}
+        stato={<EtichettaStato tono={stato.tono}>{stato.testo}</EtichettaStato>}
+        descrizione={mittenti?.marketing ? (
+          <>
+            {campagneDaQui ? t("Le campagne partono come") : t("Per ora le campagne partono come")}{" "}
+            <span className="font-medium text-foreground">{mittenti.marketing.from}</span>
+            {!campagneDaQui && <>. {notaDelCanale(provenienzaCampagne)}</>}
+          </>
+        ) : completo ? t("Il dominio è pronto per le campagne.") : t("Per accenderlo servono le righe qui sotto.")}
+        azione={
+          <>
+            {completo && pulsanteProva}
+            {pulsanteMittente}
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-11 w-11 p-0 max-sm:!flex-none sm:h-9 sm:w-9"
+                  disabled={!puoModificare || removeMutation.isPending}
+                  aria-label={t("Rimuovi il dominio {domain}", { domain: domain.domain })}
+                  title={t("Rimuovi il dominio")}
+                >
+                  {removeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("Rimuovere il dominio?")}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {!mittenti?.marketing
+                      ? t("Le campagne non partiranno più da questo dominio. Potrai registrarlo di nuovo quando vuoi.")
+                      : campagneDaQui
+                      ? t("Le campagne torneranno a partire dal dominio della piattaforma. Potrai registrarlo di nuovo quando vuoi.")
+                      : t("Le campagne continuano a partire come adesso. Potrai registrarlo di nuovo quando vuoi.")}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => seLibero("rimuovi", () => removeMutation.mutate())}>{t("Rimuovi")}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </>
+        }
+      />
+
+      {righeVisibili && (
+        <Card className="p-4 sm:p-5">
+          <h3 className="text-base font-semibold leading-6">
+            {completo ? t("Le righe del dominio") : t("Copia queste righe nel sito dove hai comprato il dominio")}
+          </h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {completo
+              ? t("Non toglierle dal pannello del dominio: servono per spedire.")
+              : t("Poi torna qui e premi «Controlla adesso». Per attivarsi possono servire da pochi minuti a 48 ore.")}
+          </p>
+          {!completo && <div className="mt-3"><ProviderGuideAccordion /></div>}
+
+          <ul className="mt-4 divide-y border-t pt-4">
+            {righe.map((r) => <DnsRow key={`${domain.id}-${r.type}-${r.host}`} record={r} dominio={domain.domain} />)}
+            {mostraAltriRecord && facoltative.map((r) => (
+              <DnsRow key={`${domain.id}-${r.type}-${r.host}`} record={r} dominio={domain.domain} />
+            ))}
+          </ul>
+          {facoltative.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={mostraAltriRecord}
+              className="-ml-3 mt-2 text-muted-foreground max-sm:h-11"
+              onClick={() => setMostraAltriRecord((v) => !v)}
+            >
+              {mostraAltriRecord ? t("Nascondi le righe facoltative") : t("Mostra anche le righe facoltative")}
+            </Button>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-3 border-t pt-4">
+            <p role="status" className={cn("min-w-0 flex-1 basis-60 text-sm", erroreControllo ? "text-destructive" : "text-muted-foreground", !esitoControllo && "max-sm:sr-only")}>
+              {esitoControllo}
+            </p>
+            <Button
+              className="max-sm:h-11 max-sm:w-full"
+              variant={completo ? "outline" : "default"}
+              onClick={() => seLibero("controlla", () => verifyMutation.mutate(domain.domain))}
+              disabled={!puoModificare || verifyMutation.isPending}
+            >
+              {inControllo && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {inControllo ? t("Controllo…") : t("Controlla adesso")}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      <div className="flex flex-wrap gap-x-2">
+        {completo && records.length > 0 && (
+          <Button variant="ghost" size="sm" aria-expanded={mostraRighe} className="text-muted-foreground max-sm:h-11" onClick={() => setMostraRighe((v) => !v)}>
+            <ChevronDown aria-hidden="true" className={cn("mr-1.5 h-4 w-4 transition-transform", mostraRighe && "rotate-180")} />
+            {mostraRighe ? t("Nascondi le righe del dominio") : t("Vedi le righe del dominio")}
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" className="text-muted-foreground max-sm:h-11" autoFocus={haAnnullato} onClick={() => setAggiungeUnAltro(true)} disabled={!puoModificare}>
+          <Plus className="mr-1.5 h-4 w-4" />
           {t("Aggiungi un altro dominio")}
         </Button>
       </div>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Globe className="h-5 w-5 text-primary" />
-              <div>
-                <CardTitle className="text-base">{domain.domain}</CardTitle>
-                {mittenteDaQui && (
-                  <CardDescription>
-                    {t("Mittente: ")}
-                    <code className="text-xs break-all">{mittenteDaQui.from}</code>
-                  </CardDescription>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {campagneOk && domain.is_active ? (
-                <Badge className="bg-green-600 hover:bg-green-700">
-                  <CheckCircle2 className="h-3 w-3 mr-1" /> {t("Attivo")}
-                </Badge>
-              ) : (
-                <Badge variant="outline">{t("{verifiedCount}/{totalCount} righe verificate", { verifiedCount: String(verifiedCount ?? ""), totalCount: String(totalCount ?? "") })}</Badge>
-              )}
-              {campagneOk && domain.is_active && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={apriTest}
-                >
-                  <Send className="h-3.5 w-3.5 mr-1.5" />
-                  {t("Invia una prova")}
-                </Button>
-              )}
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-11 w-11 p-0 sm:h-9 sm:w-9"
-                    disabled={!puoModificare || removeMutation.isPending}
-                    aria-label={t("Rimuovi il dominio {domain}", { domain: String(domain.domain ?? "") })}
-                    title={t("Rimuovi il dominio")}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("Rimuovere il dominio?")}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("Le campagne torneranno a partire dal dominio della piattaforma. Potrai registrarlo di nuovo quando vuoi.")}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => removeMutation.mutate()}>{t("Rimuovi")}</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
-          </div>
-
-          {/* Solo le campagne: la scheda «Messaggi di servizio» non c'è più (07/11/2026). */}
-          <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:max-w-md">
-            <ProviderStatusCard
-              label={t("Campagne e newsletter")}
-              sublabel={t("Email di marketing")}
-              // SPF+DKIM bastano per inviare; il tracking CNAME è opzionale
-              verified={campagneOk}
-              added={domain.ee_domain_added}
-              extra={campagneOk && !domain.ee_tracking_verified ? t("Conteggio aperture e clic: facoltativo, non attivo") : undefined}
-              mittente={mittenti?.marketing?.from}
-              nota={mittenti?.marketing ? notaDelCanale(provenienzaCampagne) : null}
-            />
-          </div>
-        </CardHeader>
-      </Card>
-
-      {!campagneOk && (
-        <Alert>
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
-            <p>
-              {t("Copia le righe qui sotto nel pannello del tuo dominio (Aruba, Register.it, GoDaddy, Cloudflare…). Nel campo «Nome» scrivi solo la parte indicata (per esempio")} <code>api._domainkey</code>{t("): il pannello aggiunge da solo il tuo dominio.")}
-            </p>
-            <p className="mt-1">
-              {t("Possono servire da pochi minuti a 48 ore. Quando hai finito, premi «Verifica DNS».")}
-            </p>
-            <details className="mt-1 text-xs text-muted-foreground">
-              <summary className="cursor-pointer">{t("Perché devo premere «Verifica DNS»?")}</summary>
-              <p className="mt-1">
-                {t("L'aggiornamento automatico della pagina legge soltanto quello che è già stato salvato: per far controllare le righe davvero, premi sempre «Verifica DNS».")}
-              </p>
-            </details>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <Card className="min-w-0">
-        <CardHeader>
-          <CardTitle className="text-base">{t("Righe da copiare nel pannello del dominio")}</CardTitle>
-          <CardDescription>
-            {t("Le")} <strong>{t("campagne")}</strong> {t("si attivano quando risultano verificate «Autorizzazione a spedire» e «Firma di sicurezza».")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {records.filter((r) => !etichettaRecord(r.purpose).facoltativo).map((r, idx) => (
-            <DnsRow key={idx} record={r} dominio={domain.domain} />
-          ))}
-          {records.some((r) => etichettaRecord(r.purpose).facoltativo) && (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground -ml-2"
-                onClick={() => setMostraAltriRecord((v) => !v)}
-              >
-                {mostraAltriRecord ? t("Nascondi le righe facoltative") : t("Mostra anche le righe facoltative")}
-              </Button>
-              {mostraAltriRecord && records.filter((r) => etichettaRecord(r.purpose).facoltativo).map((r, idx) => (
-                <DnsRow key={idx} record={r} dominio={domain.domain} />
-              ))}
-            </>
-          )}
-          <Separator />
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex flex-col gap-1">
-              <p className="text-xs text-muted-foreground">
-                {t("Hai già copiato le righe? Premi «Verifica DNS»: controlliamo se risultano attive.")}
-              </p>
-              {!campagneOk && (
-                <label className="flex items-center gap-2 text-xs">
-                  <Switch checked={autoPoll} onCheckedChange={setAutoPoll} className="scale-75" />
-                  <span className="text-muted-foreground flex items-center gap-1">
-                    <Clock className="h-3 w-3" />
-                    {t("Controlla da solo ogni 30 secondi")}
-                    {autoPoll && dataUpdatedAt && (
-                      <span className="text-[10px] opacity-70">{t("(aggiornato alle {valore})", { valore: new Date(dataUpdatedAt).toLocaleTimeString(intlCampo(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })}</span>
-                    )}
-                  </span>
-                </label>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" onClick={() => refetch()} disabled={verifyMutation.isPending}>
-                <RefreshCw className="h-4 w-4 mr-2" />
-                {t("Aggiorna")}
-              </Button>
-              <Button
-                onClick={() => verifyMutation.mutate()}
-                disabled={!puoModificare || verifyMutation.isPending}
-              >
-                {verifyMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                {t("Verifica DNS")}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {!campagneOk && (
-        <Card>
-          <CardHeader
-            className="cursor-pointer select-none"
-            onClick={() => setMostraGuida((v) => !v)}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-base">{t("Come inserire le righe nel pannello")}</CardTitle>
-                <CardDescription>
-                  {t("Scegli dove hai registrato il dominio per vedere le istruzioni passo passo.")}
-                </CardDescription>
-              </div>
-              <Button type="button" variant="ghost" size="sm">
-                {mostraGuida ? t("Nascondi") : t("Mostra la guida")}
-              </Button>
-            </div>
-          </CardHeader>
-          {mostraGuida && (
-            <CardContent>
-              <ProviderGuideAccordion />
-            </CardContent>
-          )}
-        </Card>
-      )}
-      </div>
-
-      {campagneDaQui && (
-        <Alert className="border-green-600">
-          <CheckCircle2 className="h-4 w-4 text-green-600" />
-          <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
-            <span>
-              {t("Dominio attivo: le campagne escono da")}{" "}
-              <code className="text-xs break-all">{mittenti?.marketing?.fromEmail}</code>.
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={apriTest}
-            >
-              <Send className="h-3.5 w-3.5 mr-1.5" />
-              {t("Invia una prova")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Finestra di prova */}
-      <DialogProvaEmail
-        open={testDialogOpen}
-        onOpenChange={setTestDialogOpen}
-        descrizione={t("Controlla che le campagne partano davvero: la prova usa il mittente vero delle campagne dell'azienda.")}
-        to={testEmailTo}
-        onToChange={setTestEmailTo}
-        mittenti={mittenti}
-        inCorso={testEmailMutation.isPending}
-        onInvia={() => {
-          if (!testEmailTo || !testEmailTo.includes("@")) {
-            toast.error(t("L'indirizzo email non è valido"));
-            return;
-          }
-          testEmailMutation.mutate({ to: testEmailTo });
-        }}
-      />
-    </div>
-  );
-}
-
-function ProviderStatusCard({
-  label, sublabel, verified, added, extra, mittente, nota,
-}: {
-  label: string;
-  sublabel: string;
-  verified: boolean;
-  added: boolean;
-  extra?: string;
-  /** Il mittente vero del canale (resolveSender), quando il server lo dice. */
-  mittente?: string;
-  /** Perché il canale non esce da questo dominio (può contenere un link a «Mittente e aspetto»). */
-  nota?: ReactNode;
-}) {
-  const t = useT();
-  return (
-    <div className={`rounded-md border p-2 ${verified ? "border-green-200 bg-green-50/50" : added ? "border-yellow-200 bg-yellow-50/50" : "border-slate-200"}`}>
-      <div className="flex items-center gap-1.5">
-        {verified ? (
-          <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
-        ) : added ? (
-          <Clock className="h-3.5 w-3.5 text-yellow-600" />
-        ) : (
-          <XCircle className="h-3.5 w-3.5 text-slate-400" />
-        )}
-        <span className="font-medium">{label}</span>
-      </div>
-      <div className="text-[10px] text-muted-foreground mt-0.5">{sublabel}</div>
-      {extra && <div className="text-[10px] text-muted-foreground mt-0.5">{extra}</div>}
-      {mittente && (
-        <div className="text-[10px] mt-1 break-all">
-          <span className="text-muted-foreground">{t("Da:")} </span>
-          <code>{mittente}</code>
-        </div>
-      )}
-      {nota && <div className="text-[10px] text-muted-foreground mt-0.5">{nota}</div>}
+      {finestraProva}
     </div>
   );
 }

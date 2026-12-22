@@ -234,8 +234,8 @@ export const PERSONE_SECTIONS: PermissionSectionDef[] = [
   { label: "Schede dei dipendenti",           viewKey: "can_view_employees",         editKey: null, description: "Legge le schede dei dipendenti, con stipendio lordo e netto e costo orario. Le modifica solo l'amministratore (Persone & Accessi → Dipendenti)." },
   { label: "Elenco utenti",                   viewKey: "can_view_users",             editKey: null, description: "Mostra l'elenco degli utenti dentro Persone & Accessi. Serve anche «Persone & Accessi» più sotto, in Impostazioni." },
   { label: "Giornale Lavori",                 viewKey: "can_view_giornale_lavori",   editKey: null, description: "Rapportini e giornale lavori: chi li vede li compila, salvo «Sola lettura»" },
-  { label: "Formazione (fruizione corsi)",    viewKey: "can_view_formazione",        editKey: null, description: "Accede ai corsi assegnati" },
-  { label: "Portale corsi (gestione)",        viewKey: "can_manage_portal",          editKey: null, description: "Crea e gestisce corsi e portali formativi" },
+  { label: "La mia formazione",               viewKey: "can_view_formazione",        editKey: null, description: "Vede e segue i corsi dell'azienda" },
+  { label: "Crea corsi",                      viewKey: "can_manage_portal",          editKey: null, description: "Crea i corsi dell'azienda e li assegna" },
 ];
 
 export const MARKETING_SECTIONS: PermissionSectionDef[] = [

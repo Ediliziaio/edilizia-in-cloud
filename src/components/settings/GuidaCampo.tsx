@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { RegoleCampo } from "@/lib/campo/regoleCampo";
 
-import { CheckCircle2, Circle, SlidersHorizontal, WandSparkles } from "lucide-react";
+import { CheckCircle2, Circle, WandSparkles } from "lucide-react";
 import { propostaRapportino } from "@/lib/campo/guidaRapportino";
 import type { ModuloGuida } from "./ModuliCantiereConfig";
 import { ProvaGuidata } from "./AnteprimaModuloDialog";
@@ -58,15 +58,7 @@ export function GuidaCampo({ regole, applica, riepilogo, disabled, modulo, avanz
     if (settore) avanzate();
   }
 
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-4">
-    <div className="min-w-0 text-sm">
-      <p className="font-semibold">{t(ruoli[regole.chiCompila])}</p>
-      <p className="text-muted-foreground">{regole.chiCompila === "ore_proprie" ? t("Ore individuali") : t(ore[regole.oreDalle])}</p>
-    </div>
-    <div className="flex flex-wrap gap-2">
-      <Button type="button" disabled={disabled} variant="ghost" onClick={avanzate}>
-        <SlidersHorizontal aria-hidden="true" className="mr-2 size-4" />{t("Impostazioni avanzate")}
-      </Button>
+  return (
       <Dialog open={aperta} onOpenChange={v => {
         if (v) {
           scegli(regole);
@@ -78,8 +70,8 @@ export function GuidaCampo({ regole, applica, riepilogo, disabled, modulo, avanz
         }
         apri(v);
       }}>
-        <DialogTrigger asChild><Button type="button" disabled={disabled}>
-          <WandSparkles aria-hidden="true" className="mr-2 size-4" />{t("Configurazione guidata")}
+        <DialogTrigger asChild><Button type="button" size="sm" variant="ghost" className="h-8 shrink-0 px-2 text-primary" disabled={disabled} aria-label={t("Configurazione guidata")}>
+          <WandSparkles aria-hidden="true" className="size-4 sm:mr-1.5" /><span className="hidden sm:inline">{t("Configurazione guidata")}</span>
         </Button></DialogTrigger>
         <DialogContent className={base ? "guida-campo max-w-5xl" : "guida-campo max-w-lg"}>
           <DialogHeader>
@@ -107,7 +99,7 @@ export function GuidaCampo({ regole, applica, riepilogo, disabled, modulo, avanz
                   t("Puoi aggiungere i campi del tuo settore senza sostituire quelli già configurati.")}</p>
               </>}
               {!base && <p className="text-sm text-muted-foreground">{t("Modulo non disponibile. Puoi comunque impostare chi compila e come registrare le ore.")}</p>}
-              {base && !base.attivo && <p className="text-sm text-amber-700">{t("Il modulo è disattivato. Per usarlo, attivalo nelle impostazioni avanzate.")}</p>}
+              {base && !base.attivo && <p className="text-sm text-amber-700">{t("Il modulo è spento: accendilo in «Cosa si scrive».")}</p>}
               {passo === 2 ? <>
                 <div className="rounded-lg border p-3 text-sm">
                   <strong>{t(ruoli[scelte.chiCompila])}</strong>
@@ -152,6 +144,5 @@ export function GuidaCampo({ regole, applica, riepilogo, disabled, modulo, avanz
           </div>
         </DialogContent>
       </Dialog>
-    </div>
-  </div>;
+  );
 }

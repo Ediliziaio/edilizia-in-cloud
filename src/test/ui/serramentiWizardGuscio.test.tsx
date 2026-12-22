@@ -182,8 +182,8 @@ describe("Serramenti nel guscio comune", () => {
     monta();
     const nav = await screen.findByRole("navigation", { name: "Fasi del preventivo" });
     fireEvent.click(within(nav).getByRole("button", { name: "Immobile e contenuti" }));
-    await screen.findByText("Cosa ti ha detto il cliente?");
-    expect(screen.getByText("Facoltativo")).toBeTruthy();
+    const scheda = (await screen.findByText("Cosa ti ha detto il cliente?")).closest("[data-esigenze-cliente]") as HTMLElement;
+    expect(within(scheda).getByText("Facoltativo")).toBeTruthy();
     // Senza scelte il preventivo a destra è quello di sempre.
     expect(within(anteprima()).queryByText("Le tue esigenze")).toBeNull();
 

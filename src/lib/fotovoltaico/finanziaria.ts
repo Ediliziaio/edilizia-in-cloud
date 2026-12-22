@@ -287,7 +287,7 @@ export function verificaCapienzaIrpef(input: {
 
   let warning: string | null = null;
   if (recupero_pct < 0.8) {
-    warning = "Capienza insufficiente — considera Reddito Energetico o cessione del credito";
+    warning = "Capienza insufficiente — verifica con il commercialista quanta detrazione si recupera";
   }
 
   return {

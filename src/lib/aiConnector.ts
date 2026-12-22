@@ -143,8 +143,15 @@ export function configClaudeDesktop(chiave: string): string {
   return claudeDesktopConfig(chiave);
 }
 
-/** Le due card di Integrazioni. */
-export type AssistenteAi = "claude" | "chatgpt";
+/** Le card di Integrazioni. */
+export type AssistenteAi = "claude" | "chatgpt" | "gemini";
+
+/**
+ * Gemini accetta server MCP esterni («Custom apps») solo negli Stati Uniti, con account Google personale e in
+ * inglese (support.google.com/gemini/answer/17209137, letto il 22/12/2026). Finché è così la card non si mostra ai
+ * clienti, tranne a chi ha già un collegamento. Quando Google apre l'Italia: `true`, e via la frase sui limiti.
+ */
+export const GEMINI_APERTO_IN_ITALIA = false;
 
 /**
  * A quale card appartiene un collegamento OAuth, dal nome che il client si è
@@ -153,6 +160,7 @@ export type AssistenteAi = "claude" | "chatgpt";
 export function assistenteDelClient(clientName: string | null | undefined): AssistenteAi | null {
   const n = (clientName ?? "").toLowerCase();
   if (n.includes("chatgpt") || n.includes("openai")) return "chatgpt";
+  if (/\bgemini\b|^google\b/.test(n)) return "gemini";
   return n.includes("claude") || n.includes("anthropic") ? "claude" : null;
 }
 

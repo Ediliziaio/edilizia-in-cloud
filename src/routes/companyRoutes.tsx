@@ -300,6 +300,7 @@ const ManodoperaPage = lazy(() => import("@/pages/azienda/manodopera/ManodoperaP
 const OperaioDetail = lazy(() => import("@/pages/azienda/manodopera/OperaioDetail"));
 const MezzoDetail = lazy(() => import("@/pages/azienda/MezzoDetail"));
 const MezziInventario = lazy(() => import("@/pages/azienda/MezziInventario"));
+const MezziPedaggi = lazy(() => import("@/pages/azienda/MezziPedaggi"));
 const CompanyCosts = lazy(() => import("@/pages/azienda/CompanyCosts"));
 const AnalisiAcquisti = lazy(() => import("@/pages/azienda/AnalisiAcquisti"));
 const FabbisognoMateriali = lazy(() => import("@/pages/azienda/FabbisognoMateriali"));
@@ -454,7 +455,7 @@ const ReportFatturazione = lazy(() => import("@/pages/azienda/fatturazione/Repor
 const PrimaNota = lazy(() => import("@/pages/azienda/PrimaNota"));
 const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/ContabilitaGeneralePagina"));
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
-const PortalePage = lazy(() => import("@/pages/azienda/personale/PortalePage"));
+const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
 // PurchaseOrdersList now rendered as tab inside OrdersList — lazy import removed
@@ -720,6 +721,7 @@ export default function CompanyRoutesContainer() {
         {/* Inventario con lo scanner (05/10): rotte fisse prima di «mezzi/:id». */}
         <Route path="mezzi/inventario" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
         <Route path="mezzi/inventario/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
+        <Route path="mezzi/pedaggi" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nei pedaggi"><MezziPedaggi /></ErrorBoundary>)} />
         <Route path="mezzi/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nella scheda del mezzo"><MezzoDetail /></ErrorBoundary>)} />
         <Route path="calendario" element={withCompanyPermission("canViewCalendar", <CalendarioUnico />, (p) => p.canViewCalendar || p.canViewMarketingAppointments)} />
         <Route path="clienti" element={withCompanyPermission("canViewCustomers", <ErrorBoundary title="Errore nel caricamento clienti"><CustomersList /></ErrorBoundary>)} />
@@ -819,17 +821,11 @@ export default function CompanyRoutesContainer() {
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
         <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>)} />
-        {/* key distinta per route: PortalePage è lo stesso componente in due
-            modalità; senza key React riuserebbe l'istanza e activeTab
-            sopravvivrebbe al cambio route (tab non valido → area vuota). */}
-        <Route path="personale/portale" element={withCompanyPermission("canManagePortal", <FeatureRoute featureKey="hr_personale"><PortalePage key="portale-library" mode="library" /></FeatureRoute>)} />
-        {/* Crea corsi — builder/authoring. Gated dal permesso azienda dedicato
-            canCreateCourses (separato dalla gestione Portale). Stesso componente
-            PortalePage in modalità "builder" (solo Corsi + Builder + Anteprima). */}
-        <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><PortalePage key="portale-builder" mode="builder" /></FeatureRoute>)} />
-        {/* Formazione lato DIPENDENTE — gated canViewFormazione (default ON per tutti
-            gli staff, ma revocabile dall'admin): corsi pubblicati + avanzamento reale
-            salvato su portal_course_enrollments. */}
+        {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
+        <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
+        {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}
+        <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage /></FeatureRoute>)} />
+        {/* I corsi da seguire, per tutti: canViewFormazione è acceso per lo staff e lo toglie l'amministratore. */}
         <Route path="formazione" element={withCompanyPermission("canViewFormazione", <FormazioneDipendente />)} />
         <Route path="personale/timbratura" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><TimbraturaKiosk /></FeatureRoute>)} />
         {/* Tesoreria — gated: tesoreria (core, default abilitato su tutti i piani) */}

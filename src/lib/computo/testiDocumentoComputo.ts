@@ -46,3 +46,10 @@ export function compilaTestiComputo(i: IntestazioneComputo, voci: VoceComputo[])
     veste: i.veste && { ...i.veste, campiPersonalizzati: i.veste.campiPersonalizzati?.map(c => ({ ...c, valore: sub(c.valore) })), sopratitolo: sub(i.veste.sopratitolo), premessa: sub(i.veste.premessa), piePagina: sub(i.veste.piePagina), firmatario: sub(i.veste.firmatario), clausoleDaApprovare: sub(i.veste.clausoleDaApprovare) },
   };
 }
+
+/** Che cosa scriverà il PDF al posto di ogni campo: lo mostra l'editor del contratto. */
+export function valoriCampiComputo(i: IntestazioneComputo, voci: VoceComputo[], chiavi: readonly string[]): Record<string, string> {
+  const compilato = compilaTestiComputo({ ...i, condizioniContrattuali: chiavi.map(k => `{{${k}}}`).join("\u0001") }, voci).condizioniContrattuali ?? "";
+  const valori = compilato.split("\u0001");
+  return Object.fromEntries(chiavi.map((k, n) => [k, (valori[n] ?? "").trim()]));
+}

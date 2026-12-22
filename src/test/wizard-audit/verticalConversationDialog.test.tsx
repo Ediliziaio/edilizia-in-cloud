@@ -179,6 +179,15 @@ describe('Trascinare un file nella chat di Silvio', () => {
     await screen.findByText('Usa PNG, JPEG o PDF per la lettura visiva.');
   });
 });
+describe('Indirizzo e note del preventivo', () => {
+  it('arrivano a Silvio col messaggio e non si vedono nella chat', async () => {
+    const p = { ...props(), datiLavoro: 'Indirizzo dei lavori: Via Roma 1, Milano.' };
+    render(<VerticalWizardAiDialog {...p} />); send();
+    await waitFor(() => expect(p.transport).toHaveBeenCalledOnce());
+    expect(p.transport.mock.calls[0][0].messages.some((m) => m.text.includes('Via Roma 1'))).toBe(true);
+    expect(screen.queryByText(/Via Roma 1/)).toBeNull();
+  });
+});
 describe('DWG nei configuratori tecnici', () => {
   it.each(['serramenti', 'fotovoltaico'] as const)('usa lo stesso contratto CAD nel modulo %s senza alterare configurazione e prezzi', async module => {
     vi.mocked(readCadLocally).mockResolvedValue(cadReading());

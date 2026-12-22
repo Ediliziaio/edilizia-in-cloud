@@ -6,7 +6,7 @@
  * Output: { progetto_id, incentivi_pre_qualifica, validazione_ok }
  *
  * Logica:
- *   1. Validazione Zod su payload (lat 35-48, lng 6-19, consumo > 500 kWh)
+ *   1. Validazione del payload (posizione facoltativa; se c'è, lat 35-48, lng 6-19, consumo > 500 kWh)
  *   2. Pre-qualifica incentivi (algoritmo §17 senza dettaglio importi)
  *   3. Crea progetto in fv_progetti con stato='bozza'
  *   4. Logga evento 'wizard_step_completed' (step 1)
@@ -15,7 +15,10 @@
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { resolveEffectiveCompanyId, canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { detrazioneCasaFv, immobileResidenzialeFv } from "../_shared/fvDetrazione.ts";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
+
+import { posizioneImpianto } from "../_shared/fvPosizioneImpianto.ts";
 
 interface FvSolarLeadInput {
   cliente_id?: string | null;
@@ -25,14 +28,15 @@ interface FvSolarLeadInput {
   modello_snapshot?: unknown;
   archetipo: "privato_prima" | "privato_seconda" | "privato_isee" | "pmi";
   titolo: string;
-  indirizzo: string;
+  /** Facoltativo dal 22/12/2026: serve solo quando si calcola la resa. */
+  indirizzo?: string | null;
   comune?: string;
   provincia?: string;
   cap?: string;
   regione?: string;
   popolazione_comune?: number;
-  latitudine: number;
-  longitudine: number;
+  latitudine?: number | null;
+  longitudine?: number | null;
   tipologia_immobile?: string;
   superficie_immobile_mq?: number;
   prima_casa?: boolean;
@@ -62,21 +66,8 @@ interface FvSolarLeadInput {
 function validateInput(p: FvSolarLeadInput): string | null {
   if (!p.archetipo) return "archetipo mancante";
   if (!p.titolo || p.titolo.trim().length < 3) return "titolo troppo corto";
-  if (!p.indirizzo || p.indirizzo.trim().length < 5) return "indirizzo troppo corto";
-  if (
-    typeof p.latitudine !== "number" ||
-    p.latitudine < 35 ||
-    p.latitudine > 48
-  ) {
-    return "latitudine fuori range Italia (35-48)";
-  }
-  if (
-    typeof p.longitudine !== "number" ||
-    p.longitudine < 6 ||
-    p.longitudine > 19
-  ) {
-    return "longitudine fuori range Italia (6-19)";
-  }
+  const posizione = posizioneImpianto(p);
+  if ("errore" in posizione) return posizione.errore;
   if (
     typeof p.consumo_annuo_kwh !== "number" ||
     p.consumo_annuo_kwh < 500 ||
@@ -94,9 +85,11 @@ function preQualificaIncentivi(p: FvSolarLeadInput): string[] {
     p.archetipo === "privato_seconda" ||
     p.archetipo === "privato_isee"
   ) {
-    codici.push("IVA_10");
+    if (immobileResidenzialeFv(p)) codici.push("IVA_10");
     codici.push("RID");
-    if (p.prima_casa === true) {
+    if (!detrazioneCasaFv(p)) {
+      // Capannone, ufficio o altro: niente detrazione sulla casa né Reddito Energetico.
+    } else if (p.prima_casa === true) {
       const sogliaIsee = (p.numero_figli ?? 0) >= 4 ? 30000 : 15000;
       if (p.isee !== undefined && p.isee !== null && p.isee <= sogliaIsee) {
         codici.push("REDDITO_ENERGETICO");
@@ -203,6 +196,9 @@ Deno.serve(async (req: Request) => {
       return errorResponse("Il modello dell'intervento non è valido o è di un'altra azienda: il preventivo non è stato creato.", 400, corsHeaders);
     }
 
+    const posizione = posizioneImpianto(payload);
+    if ("errore" in posizione) return errorResponse(posizione.errore, 400, corsHeaders);
+
     // Genera numero progressivo
     const { data: numero } = await supabaseAdmin.rpc("fv_genera_numero_progetto", {
       p_company_id: company_id,
@@ -231,14 +227,14 @@ Deno.serve(async (req: Request) => {
         cointestatario_telefono: payload.cointestatario_telefono ?? null,
         archetipo: payload.archetipo,
         stato: "bozza",
-        indirizzo: payload.indirizzo,
+        indirizzo: posizione.indirizzo,
         comune: payload.comune ?? null,
         provincia: payload.provincia ?? null,
         cap: payload.cap ?? null,
         regione: payload.regione ?? null,
         popolazione_comune: payload.popolazione_comune ?? null,
-        latitudine: payload.latitudine,
-        longitudine: payload.longitudine,
+        latitudine: posizione.latitudine,
+        longitudine: posizione.longitudine,
         tipologia_immobile: payload.tipologia_immobile ?? null,
         superficie_immobile_mq: payload.superficie_immobile_mq ?? null,
         prima_casa: payload.prima_casa ?? null,

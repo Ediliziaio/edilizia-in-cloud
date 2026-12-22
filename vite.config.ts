@@ -449,6 +449,9 @@ export default defineConfig(({ command, mode }) => {
       "@radix-ui/react-dismissable-layer", "@radix-ui/react-focus-scope",
       "@radix-ui/react-portal", "@radix-ui/react-popper",
       "@radix-ui/react-collection", "react-remove-scroll",
+      // Il lock ne porta due versioni (1.25.7 e 1.25.11): con due copie gli elenchi degli editor
+      // di testo vanno in errore («Can not convert <> to a Fragment», 22/12/2026).
+      "prosemirror-model",
     ],
   },
   // ────────────────────────────────────────────────────────────────────────

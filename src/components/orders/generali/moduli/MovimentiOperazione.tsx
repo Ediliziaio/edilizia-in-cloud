@@ -5,6 +5,7 @@
  * figlie, con la colonna «Commessa». Sola lettura: il codice della commessa porta sulla
  * commessa, dove si registra e si modifica come sempre.
  */
+import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Clock, ListTree, PackageCheck, ReceiptText, Truck } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -90,10 +91,10 @@ export function MovimentiOperazione({
   const daSeguire = vista === "da-seguire";
   const lavorazioni = vista === "lavorazioni";
   const categoria = daSeguire ? categoriaPriorita(parametri.get("priorita"), riepilogo.permessi.costi && riepilogo.permessi.importi) : "tutte";
-  const conEdifici = (lavorazioni || (daSeguire && categoria !== "cassa")) && !commessaId && g.modello !== "appalto";
+  const conEdifici = (lavorazioni || (daSeguire && categoria !== "cassa")) && !commessaId && eImmobiliare(g.modello);
   const chiaveEdificio = lavorazioni ? "lavorazioni-edificio" : "priorita-edificio";
   const telefono = useIsMobile();
-  const edificiQuery = useEdificiPriorita(g.modello !== "appalto" &&
+  const edificiQuery = useEdificiPriorita(eImmobiliare(g.modello) &&
     (daSeguire || registri || (telefono && vista === "cronoprogramma")) ? g.id : undefined);
   const edifici = new Map<string, string[]>();
   const edificioPerCommessa = new Map<string, string>();

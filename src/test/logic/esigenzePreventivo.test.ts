@@ -14,7 +14,7 @@ import {
   leggiEsigenze,
   type EsigenzaCliente,
 } from "@/lib/preventivatore/esigenze";
-import { ESIGENZE_DI_SERIE, ESIGENZE_DI_SERIE_SERRAMENTI } from "@/lib/preventivatore/esigenzeDiSerie";
+import { ESIGENZE_DI_SERIE, ESIGENZE_DI_SERIE_SERRAMENTI, esigenzeRistrutturazione } from "@/lib/preventivatore/esigenzeDiSerie";
 import { leggiModello, type AziendaComune, type ProgettoComune } from "@/components/preventivi/pdf/adattatoreEdile";
 import { anteprimaComputo, type VoceComputoAnteprima } from "@/lib/preventivatore/anteprimaComputo";
 import * as calcoliBagni from "@/lib/bagni/calcoli";
@@ -77,8 +77,26 @@ describe("lettura e scelta delle esigenze", () => {
 /** I font dei PDF sono WinAnsi: Latin-1 più poche punteggiature. Una freccia o un meno tondo spariscono. */
 const WIN_ANSI = /^[\u0020-\u007E\u00A0-\u00FF\u2018\u2019\u201C\u201D\u2013\u2014\u2026\u20AC\u2022]*$/;
 
+const ESTERNI = ["tende-sole", "pergola-bioclimatica", "pergola-telo", "vetrate", "carport"];
+
+describe("tende, pergole, vetrate e tettoie hanno le loro frasi", () => {
+  const sue: EsigenzaCliente[] = [{ titolo: "Una casa fredda d'inverno" }];
+  it.each(ESTERNI)("%s: prima le frasi del lavoro, nessuna della casa; quelle dell'azienda restano a un tocco", (id) => {
+    const { libreria, dellaCasa } = esigenzeRistrutturazione(id, sue);
+    const casa = ESIGENZE_DI_SERIE.ristrutturazione.map((v) => v.titolo);
+    expect(libreria.length).toBeGreaterThanOrEqual(5);
+    expect(libreria.filter((v) => casa.includes(v.titolo))).toEqual([]);
+    expect(new Set(libreria.map((v) => chiaveEsigenza(v.titolo))).size).toBe(libreria.length);
+    expect(dellaCasa).toEqual(sue);
+  });
+  it.each(["completa", null, undefined, "constructor"])("%s: resta come prima", (id) => {
+    expect(esigenzeRistrutturazione(id, sue)).toEqual({ libreria: sue, dellaCasa: ESIGENZE_DI_SERIE.ristrutturazione });
+  });
+});
+
 describe("le esigenze di serie dei moduli", () => {
   const moduli = Object.entries(ESIGENZE_DI_SERIE);
+  const testi = [...moduli, ["serramenti", ESIGENZE_DI_SERIE_SERRAMENTI] as const, ...ESTERNI.map((id) => [id, esigenzeRistrutturazione(id, []).libreria] as const)];
 
   it("ogni modulo edile ne ha di pronte, senza doppioni", () => {
     expect(moduli.map(([m]) => m).sort()).toEqual(
@@ -92,7 +110,7 @@ describe("le esigenze di serie dei moduli", () => {
   });
 
   it("titoli da etichetta, testi da frase: stanno nel PDF senza sfondare la colonna", () => {
-    for (const [modulo, voci] of [...moduli, ["serramenti", ESIGENZE_DI_SERIE_SERRAMENTI] as const]) {
+    for (const [modulo, voci] of testi) {
       for (const v of voci) {
         expect(v.titolo.length, `${modulo}: «${v.titolo}»`).toBeLessThanOrEqual(60);
         expect(v.descrizione?.trim().length ?? 0, `${modulo}: «${v.titolo}» senza testo`).toBeGreaterThan(30);
@@ -102,7 +120,7 @@ describe("le esigenze di serie dei moduli", () => {
   });
 
   it("si leggono nei font del PDF: niente frecce, apici, meno tondi né emoji", () => {
-    for (const [modulo, voci] of [...moduli, ["serramenti", ESIGENZE_DI_SERIE_SERRAMENTI] as const]) {
+    for (const [modulo, voci] of testi) {
       for (const v of voci) {
         expect(v.titolo, `${modulo}: titolo`).toMatch(WIN_ANSI);
         expect(v.descrizione ?? "", `${modulo}: «${v.titolo}»`).toMatch(WIN_ANSI);
@@ -111,7 +129,7 @@ describe("le esigenze di serie dei moduli", () => {
   });
 
   it("non promettono numeri: una percentuale la scrive l'azienda, se la può mantenere", () => {
-    for (const [modulo, voci] of [...moduli, ["serramenti", ESIGENZE_DI_SERIE_SERRAMENTI] as const]) {
+    for (const [modulo, voci] of testi) {
       for (const v of voci) {
         expect(`${v.titolo} ${v.descrizione ?? ""}`, `${modulo}: «${v.titolo}»`).not.toMatch(/\d\s*%|garantit|sicuramente|100\s*%/i);
       }
