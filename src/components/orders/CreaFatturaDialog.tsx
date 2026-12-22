@@ -494,7 +494,8 @@ export function CreaFatturaDialog({
       return (data || []) as VoceRow[];
     },
   });
-  const { data: salList = [], isLoading: salLoading } = useQuery({
+  // SAL non letti non è «nessun SAL»: la rata di un verbale si fatturerebbe a importo, senza le sue righe e le sue trattenute.
+  const { data: salList = [], isLoading: salLoading, isLoadingError: salNonLetti } = useQuery({
     queryKey: ["order-sal-for-invoice", orderId],
     enabled: open && !!orderId,
     queryFn: async () => {
@@ -1093,6 +1094,10 @@ export function CreaFatturaDialog({
       apriFatturaCollegata();
       return;
     }
+    if (salNonLetti) {
+      toast.error(tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura."));
+      return;
+    }
     if (documentiErrore || documentiLoading || !companyId) {
       toast.error(tr("Non riesco a verificare le fatture già collegate. Apri Fatturazione e controlla le ripartizioni prima di creare una fattura."));
       return;
@@ -1474,6 +1479,7 @@ export function CreaFatturaDialog({
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
               {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {salNonLetti && <p role="alert" className="text-xs text-amber-700">{tr("Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.")}</p>}
               {documentiErrore && (
                 <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
@@ -2174,7 +2180,7 @@ export function CreaFatturaDialog({
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
-              disabled={(salvataggio || createMutation.isPending) || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
+              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
             >
               {(salvataggio || createMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />

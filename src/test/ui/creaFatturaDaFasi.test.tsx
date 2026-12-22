@@ -12,6 +12,7 @@ type Righe = Array<Record<string, unknown>>;
 const mocks = vi.hoisted(() => ({
   pianoIncerto: false, pianoErrore: false,
   tabelle: {} as Record<string, unknown[]>,
+  guaste: [] as string[],
   crea: vi.fn(),
   rpc: vi.fn(),
   collega: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock("@/integrations/supabase/client", () => {
     for (const m of ["select", "eq", "order", "limit", "in", "or", "is"]) q[m] = () => q;
     q.or = (...args: unknown[]) => { if (tabella === "anagrafiche_native") mocks.ricercaPerNome(...args); return q; };
     q.maybeSingle = async () => ({ data: null as unknown, error: tabella === "anagrafiche_native" ? mocks.anagraficaError : null });
-    q.then = (ok: (v: unknown) => unknown) => ok({ data: mocks.tabelle[tabella] ?? [], error: null });
+    q.then = (ok: (v: unknown) => unknown) => ok(mocks.guaste.includes(tabella) ? { data: null, error: { message: "guasto di prova" } } : { data: mocks.tabelle[tabella] ?? [], error: null });
     return q;
   };
   return { supabase: { from: costruttore, rpc: (...args: unknown[]) => mocks.rpc(...args) } };
@@ -51,7 +52,7 @@ const apriFasi = async () => { fireEvent.click(await screen.findByRole("button",
 const creaFattura = async () => { await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Crea fattura ·/ })); }); };
 
 beforeEach(() => {
-  mocks.pianoIncerto=false; mocks.pianoErrore=false;
+  mocks.pianoIncerto=false; mocks.pianoErrore=false; mocks.guaste=[];
   mocks.rpc.mockImplementation(async (nome: string) => nome === 'fattura_quote_per_commessa'
     ? { data: (mocks.tabelle.documenti_fiscali ?? []).map((d: any) => ({ fattura_id:d.id, stato:'intera', importo:null as null })), error:null }
     : {error:null});
@@ -435,6 +436,15 @@ it.each(['incerto','errore'])('non crea fatture quando il piano rate è %s',asyn
 });
 
 // Le rate sulla commessa non si sono lette (22/12/2026): la fattura nasceva senza la sua rata, sugli importi vecchi dell'ordine.
+it('coi SAL non letti la rata di un verbale non si fattura a importo: la finestra si ferma e lo dice',async()=>{
+ mocks.guaste=['sal_records'];
+ apri([{id:'r1',position:0,label:'SAL 1',type:'deposit',amount:11000,is_paid:false}]);
+ expect(await screen.findByText('Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.')).toBeInTheDocument();
+ const crea=screen.getByRole('button',{name:/Crea fattura ·/});
+ expect(crea).toBeDisabled();
+ fireEvent.click(crea);
+ expect(mocks.crea).not.toHaveBeenCalled();
+});
 it.each([['errore',true],['in_caricamento',false]] as const)('con le rate «%s» la fattura non si crea',async(statoRate,avvisa)=>{
  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter>
   <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={30000} vatRate={10} customerId={null} customerName="Rossi" installments={[]} statoRate={statoRate} />

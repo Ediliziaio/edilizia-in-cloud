@@ -17669,6 +17669,7 @@ const dizionario: Dizionario = {
   "Ricarica": "حمّل تاني",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "حصل خطأ في تحديث الشغلانة.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "في بيانات من الشغلانة ماتحمّلتش: لو حفظت دلوقتي هتتمسح.",
+  "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "مش قادر أقرا الـ SAL بتاع الشغلانة: اقفل الشاشة وافتحها تاني قبل ما تعمل الفاتورة.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "مش قادر أقرا التعديلات: جرّب تاني قبل ما تحفظ",
   "Seleziona un cliente.": "اختار عميل.",
   "Inserisci una descrizione del lavoro.": "اكتب وصف للشغل.",

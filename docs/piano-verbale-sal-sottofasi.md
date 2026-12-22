@@ -90,6 +90,8 @@ Difetti visti su una commessa vera con computo a misura, da sistemare insieme:
     Stessa regola in «Fatture e incassi» (niente totali e niente «Come si paga questa commessa?»: scegliere
     un piano cancellava le rate vere) e in «Modifica commessa»: il modulo si apre solo quando ha letto tutto
     ciò che il salvataggio riscrive per intero (rate, righe bonus, materiali, venditore).
+  - **SAL non letti nella finestra «Crea fattura»**: anche lì non è «nessun SAL». La rata di un verbale si
+    sarebbe fatturata a importo, senza le righe e le trattenute del verbale: la finestra si ferma e lo dice.
 
 ## Lotti
 

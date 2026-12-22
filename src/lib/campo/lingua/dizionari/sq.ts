@@ -17871,6 +17871,7 @@ const dizionario: Dizionario = {
   "Ricarica": "Ringarko",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "Ndodhi një gabim gjatë përditësimit të porosisë.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Disa të dhëna të porosisë nuk u ngarkuan: nëse ruan tani, do të fshiheshin.",
+  "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "Nuk arrij të lexoj SAL-et e porosisë: mbylle dhe rihape dritaren para se të krijosh faturën.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "Nuk arrij të lexoj ndryshimet: provo përsëri para se të ruash",
   "Seleziona un cliente.": "Zgjidh një klient.",
   "Inserisci una descrizione del lavoro.": "Fut një përshkrim të punës.",

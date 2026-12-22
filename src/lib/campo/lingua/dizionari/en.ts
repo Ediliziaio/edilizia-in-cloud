@@ -17669,6 +17669,7 @@ const dizionario: Dizionario = {
   "Ricarica": "Reload",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "An error occurred while updating the job.",
   "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Some of the job's data did not load: saving now would delete it.",
+  "Non riesco a leggere i SAL della commessa: chiudi e riapri la finestra prima di creare la fattura.": "I can't read the job's SAL: close and reopen this window before creating the invoice.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "I can't read the variations: try again before saving",
   "Seleziona un cliente.": "Select a customer.",
   "Inserisci una descrizione del lavoro.": "Enter a description of the work.",
