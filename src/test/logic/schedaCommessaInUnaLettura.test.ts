@@ -130,4 +130,14 @@ describe("la migrazione e la pagina", () => {
     expect(pagina).toContain("const conEconomia = permissions.canViewMargins;");
     expect(pagina).toContain("const conTicket = permissions.canViewTickets;");
   });
+
+  // 22/12/2026: con l'elenco delle rate vuoto per una lettura fallita, «Fatture e incassi» mostrava zero
+  // incassato e «Come si paga questa commessa?»: scegliere un piano cancellava le rate vere.
+  it("con le rate non lette niente totali né un piano nuovo, e «Riprova» le rilegge", () => {
+    const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
+    expect(pagina).toContain('const statoRate = rateNonLette ? "errore" : installmentsPending ? "in_caricamento" : "pronto";');
+    expect(pagina).toContain('const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess');
+    expect(pagina).toMatch(/const incassiAffidabili = [^;]*&& pianoRateAffidabile;/);
+    expect(pagina).toContain("void pianoRateVerifica.refetch(); if (rateNonLette) void rileggiRate();");
+  });
 });

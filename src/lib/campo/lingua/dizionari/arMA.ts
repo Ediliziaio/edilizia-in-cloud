@@ -17668,6 +17668,7 @@ const dizionario: Dizionario = {
   "Qualcun altro ha salvato questa commessa": "شي واحد آخر سجّل هاد الكوميسا",
   "Ricarica": "عاود شارجي",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "وقعات غلطة فالتحديث ديال الكوميسا.",
+  "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "شي معلومات ديال الكوميسا ما تشارجاوش: إلا سجلتي دابا غادي يتمسحو.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "ما قدرتش نقرا التعديلات: عاود جرّب قبل ما تسجل",
   "Seleziona un cliente.": "ختار كليان.",
   "Inserisci una descrizione del lavoro.": "دخّل وصف ديال الخدمة.",

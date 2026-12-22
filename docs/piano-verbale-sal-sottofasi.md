@@ -87,6 +87,9 @@ Difetti visti su una commessa vera con computo a misura, da sistemare insieme:
   - **Rate non lette** (`statoRate`, da `OrderDetail`): se la lettura delle rate fallisce non è «nessuna
     rata». Prima l'acconto da recuperare diventava zero e il SAL lo fatturava una seconda volta. Ora SAL e
     fattura restano fermi, con l'avviso e «Riprova»; mentre le rate arrivano si aspetta, senza avvisi.
+    Stessa regola in «Fatture e incassi» (niente totali e niente «Come si paga questa commessa?»: scegliere
+    un piano cancellava le rate vere) e in «Modifica commessa»: il modulo si apre solo quando ha letto tutto
+    ciò che il salvataggio riscrive per intero (rate, righe bonus, materiali, venditore).
 
 ## Lotti
 

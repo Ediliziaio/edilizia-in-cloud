@@ -17870,6 +17870,7 @@ const dizionario: Dizionario = {
   "Qualcun altro ha salvato questa commessa": "Altcineva a salvat această lucrare",
   "Ricarica": "Reîncarcă",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "A apărut o eroare la actualizarea lucrării.",
+  "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Unele date ale lucrării nu s-au încărcat: dacă salvezi acum, s-ar șterge.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "Nu pot citi variațiile: încearcă din nou înainte de a salva",
   "Seleziona un cliente.": "Selectează un client.",
   "Inserisci una descrizione del lavoro.": "Introdu o descriere a lucrării.",

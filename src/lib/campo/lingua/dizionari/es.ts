@@ -17668,6 +17668,7 @@ const dizionario: Dizionario = {
   "Qualcun altro ha salvato questa commessa": "Otra persona ha guardado este encargo",
   "Ricarica": "Recargar",
   "Si è verificato un errore durante l'aggiornamento della commessa.": "Se ha producido un error al actualizar el encargo.",
+  "Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.": "Algunos datos del encargo no se han cargado: guardar ahora los borraría.",
   "Non riesco a leggere le varianti: riprova prima di salvare": "No consigo leer las variantes: vuelve a intentarlo antes de guardar",
   "Seleziona un cliente.": "Selecciona un cliente.",
   "Inserisci una descrizione del lavoro.": "Introduce una descripción del trabajo.",

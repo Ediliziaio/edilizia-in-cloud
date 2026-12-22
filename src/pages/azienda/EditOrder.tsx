@@ -332,7 +332,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   // Fetch order installments
   const { data: documentiCollegati = [], isError: erroreDocumentiCollegati } = useFattureByOrdine(id);
 
-  const { data: dbInstallments = EMPTY_DB_INSTALLMENTS } = useQuery({
+  const letturaRate = useQuery({
     queryKey: ["order-installments", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -347,7 +347,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch righe bonus (ripartizione tra agevolazioni)
-  const { data: dbBonusLines = EMPTY_BONUS_LINES } = useQuery({
+  const letturaBonus = useQuery({
     queryKey: ["order-bonus-lines", id],
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -377,7 +377,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch order items
-  const { data: existingItems = EMPTY_ORDER_ITEMS } = useQuery({
+  const letturaVoci = useQuery({
     queryKey: ["order-items", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -392,7 +392,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch existing salesperson
-  const { data: existingSalesperson } = useQuery({
+  const letturaVenditore = useQuery({
     queryKey: ["order-salesperson", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -408,6 +408,18 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     },
     enabled: !!id && !!user,
   });
+
+  const dbInstallments = letturaRate.data ?? EMPTY_DB_INSTALLMENTS;
+  const dbBonusLines = letturaBonus.data ?? EMPTY_BONUS_LINES;
+  const existingItems = letturaVoci.data ?? EMPTY_ORDER_ITEMS;
+  const existingSalesperson = letturaVenditore.data;
+
+  // Il salvataggio riscrive per intero rate, righe bonus, materiali e venditore: finché non sono letti il modulo non
+  // si riempie e non si apre, altrimenti finirebbero cancellati (o in una bozza sbagliata). Chi non vede gli importi
+  // non riscrive rate e bonus: per lui non contano.
+  const daRiscrivere = [...(puoImporti ? [letturaRate, letturaBonus] : []), letturaVoci, letturaVenditore];
+  const nonLette = daRiscrivere.filter((q) => q.isLoadingError);
+  const daLeggere = daRiscrivere.some((q) => q.isPending || q.isLoadingError);
 
   useEffect(() => {
     if (existingSalesperson) {
@@ -426,9 +438,16 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   // salvataggio andato a buon fine.
   const versioneCaricataRef = useRef<number | null>(null);
 
+  // Populate order items. Sta prima del modulo: letti insieme, i materiali della bozza ritrovata vincono su questi.
+  useEffect(() => {
+    if (existingItems.length > 0 && !draftRestored) {
+      setOrderItems(existingItems.map(mapDbItemToOrderItem));
+    }
+  }, [existingItems, draftRestored]);
+
   // Populate form when order data is loaded
   useEffect(() => {
-    if (!order || order.workflow_kind === "generale") return;
+    if (!order || order.workflow_kind === "generale" || daLeggere) return;
     if (versioneCaricataRef.current === null) {
       versioneCaricataRef.current = order.version ?? null;
     }
@@ -543,14 +562,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
     setDataLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order, dbInstallments, dbBonusLines]);
-
-  // Populate order items
-  useEffect(() => {
-    if (existingItems.length > 0 && !draftRestored) {
-      setOrderItems(existingItems.map(mapDbItemToOrderItem));
-    }
-  }, [existingItems, draftRestored]);
+  }, [order, dbInstallments, dbBonusLines, daLeggere]);
 
   // Auto-heal: in alcune aperture lo state perde il cliente (race load/draft
   // già nota — il guard sull'auto-save sotto ne è la cicatrice) e l'utente si
@@ -1041,13 +1053,12 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     setCustomerId(newCustomerId);
   };
 
-  if (orderLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <p className="text-muted-foreground">{t("Caricamento commessa...")}</p>
-      </div>
-    );
-  }
+  const caricamento = (
+    <div className="flex items-center justify-center h-64">
+      <p className="text-muted-foreground">{t("Caricamento commessa...")}</p>
+    </div>
+  );
+  if (orderLoading) return caricamento;
 
   if (!order) {
     return (
@@ -1063,6 +1074,20 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   if (order.workflow_kind === "generale") return <Navigate replace to={`/azienda/ordini/${id}?modifica-generale=1`} />;
   if (eInterna(order)) return <Navigate replace to={`/azienda/ordini/${id}?modifica-interna=1`} />;
   if (order.workflow_kind === "intervento") return <section className="space-y-3 p-6"><h1 className="text-xl font-semibold">{t("Intervento operativo")}</h1><p>{t("Modifica lavorazioni, date, squadra e mezzi dal cantiere. I dati economici si gestiscono sul contratto di origine.")}</p><Button onClick={()=>navigate(`/azienda/ordini/${id}?tab=cantiere`)}>{t("Apri il cantiere dell’intervento")}</Button></section>;
+  if (nonLette.length > 0) {
+    return (
+      <Alert variant="destructive" role="alert">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t("Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.")}</span>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => nonLette.forEach((q) => void q.refetch())}>
+            {t("Riprova")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (daLeggere) return caricamento;
 
   return (
     <div className="space-y-6">
