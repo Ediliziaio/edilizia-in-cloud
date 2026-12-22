@@ -50,6 +50,9 @@ vi.mock("@/hooks/useHrMensile", () => ({
     };
   },
 }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda" }));
+vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: [] as unknown[] }) }));
+vi.mock("@/hooks/useRegolePersonale", () => ({ useRegolePersonale: () => ({ disponibile: false, regole: { presenze_da_orario_dal: null as string | null, presenze_esclusi: [] as string[], contratti_giorni_preavviso: 30 }, salva: { mutate: vi.fn(), isPending: false } }) }));
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-10-26" }));
 vi.mock("@/hooks/useHrMonthClosure", () => ({
   useHrMonthClosure: () => ({ query: { data: null as null, isPending: false, isError: false } }),

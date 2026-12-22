@@ -5,7 +5,9 @@ import type { avvisiPresenze } from "@/lib/personale/avvisiPresenze";
 import { tipoAssenzaLabel } from "@/types/hrDocumenti";
 import { cn } from "@/lib/utils";
 
-export function AvvisiPresenze({ avvisi: { daScheda, senzaGiornate, timbrateSenzaOre }, erroreAssenze }: {
+export function AvvisiPresenze({ avvisi: { daScheda, senzaGiornate, timbrateSenzaOre }, erroreAssenze, onAccendiAutomatiche }: {
+  /** Presente solo se l'azienda può accendere le presenze di chi non timbra e non l'ha ancora fatto. */
+  onAccendiAutomatiche?: () => void;
   avvisi: ReturnType<typeof avvisiPresenze>; erroreAssenze: boolean;
 }) {
   const t = useT();
@@ -31,9 +33,10 @@ export function AvvisiPresenze({ avvisi: { daScheda, senzaGiornate, timbrateSenz
       )}
       {timbrateSenzaOre > 0 && <p className="text-amber-800">{t("Giornate timbrate ma senza ore calcolate: {n}. Controllale in Timbrature.", { n: timbrateSenzaOre })}</p>}
       {senzaGiornate.length > 0 && (
-        <details>
+        <details open={!!onAccendiAutomatiche}>
           <summary className="cursor-pointer text-slate-700">{t("Persone attive senza giornate: {n}", { n: senzaGiornate.length })}</summary>
           <p className="mt-1 text-slate-600">{t("Una giornata compare con una timbratura, un rapportino, una richiesta approvata o una registrazione. Per chi ha un orario fisso puoi attivare le presenze da orario nella sua scheda, in Contratto e saldi.")}</p>
+          {onAccendiAutomatiche && <button type="button" className="mt-1 min-h-9 font-medium text-orange-700 underline" onClick={onAccendiAutomatiche}>{t("Segna presente chi non timbra, secondo il suo orario")}</button>}
           <p className="mt-1 max-h-32 overflow-y-auto text-slate-900">{senzaGiornate.join(", ")}</p>
         </details>
       )}

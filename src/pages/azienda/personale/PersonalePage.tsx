@@ -23,6 +23,7 @@ const TabProfili = lazy(() => import("./tabs/TabProfili").then(m => ({ default: 
 const TabCedolini = lazy(() => import("./tabs/TabCedolini").then(m => ({ default: m.TabCedolini })));
 const TabGpsPercorsi = lazy(() => import("./tabs/TabGpsPercorsi").then(m => ({ default: m.TabGpsPercorsi })));
 const TabDocumenti = lazy(() => import("./tabs/TabDocumenti").then(m => ({ default: m.TabDocumenti })));
+const UsciteDimenticate = lazy(() => import("@/components/personale/UsciteDimenticate").then(m => ({ default: m.UsciteDimenticate })));
 const TabCandidati = lazy(() => import("./tabs/TabCandidati").then(m => ({ default: m.TabCandidati })));
 import { useFleetTrackAccess } from "@/hooks/useFleetTrackAccess";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -125,11 +126,14 @@ function PersonaleContent() {
   const schedaAltro = SCHEDE_ALTRO.find((x) => x.tab === activeTab);
   const fasciaAltro: VisScheda = schedaAltro?.vis ?? "sempre";
 
-  const handleTabChange = (value: string) => {
+  const handleTabChange = (value: string, parametri?: Record<string, string>) => {
     const next = new URLSearchParams(searchParams);
+    // Il filtro vale solo per il collegamento che lo ha portato: cambiando scheda si riparte dall'elenco normale.
+    next.delete("filtro");
     if (value === "regia") next.delete("tab");
     else next.set("tab", value);
     if (value === "presenze" && isMobile && !presenzeDelPeriodo) next.set("vista_presenze", "mensile");
+    for (const [chiave, valore] of Object.entries(parametri ?? {})) next.set(chiave, valore);
     setSearchParams(next);
   };
   const rimuoviParametro = (chiave: string) => {
@@ -140,6 +144,7 @@ function PersonaleContent() {
   };
   const profiloIniziale = searchParams.get("hr_profilo");
   const giornoIniziale = searchParams.get("hr_giorno");
+  const filtro = searchParams.get("filtro");
 
   if (isScopriPlan) return <UpgradeScopriWall type="hr_completo" inline />;
 
@@ -155,7 +160,7 @@ function PersonaleContent() {
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+      <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v)} className="w-full">
         <TabsList className="flex flex-nowrap h-auto gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm w-full justify-start overflow-x-auto scrollbar-none max-sm:grid max-sm:grid-cols-3 max-sm:rounded-lg max-sm:p-1 max-sm:shadow-none max-sm:[&_svg]:hidden">
           <TabsTrigger value="regia" className={trigger("regia")}>
             <LayoutDashboard className="h-4 w-4" /> {t("Regia HR")}
@@ -235,10 +240,11 @@ function PersonaleContent() {
         <TabsContent value="regia"><Suspense fallback={<TabFallback />}><TabRegiaHr onNavigate={handleTabChange} /></Suspense></TabsContent>
         <TabsContent value="organigramma"><Suspense fallback={<TabFallback />}><TabOrganigramma /></Suspense></TabsContent>
         <TabsContent value="uffici"><Suspense fallback={<TabFallback />}><TabUffici /></Suspense></TabsContent>
-        <TabsContent value="profili"><Suspense fallback={<TabFallback />}><TabProfili profiloIniziale={profiloIniziale}
+        <TabsContent value="profili"><Suspense fallback={<TabFallback />}><TabProfili key={filtro ?? ""} filtroIniziale={filtro} profiloIniziale={profiloIniziale}
           rimuoviProfiloIniziale={() => rimuoviParametro("hr_profilo")} /></Suspense></TabsContent>
         <TabsContent value="timbrature"><Suspense fallback={<TabFallback />}>
           <div className="space-y-4">
+            {!giornoIniziale && <UsciteDimenticate />}
             {isMobile && <RegistroOreGiornaliere />}
             {isMobile && <button type="button" className="min-h-11 rounded-md border bg-white px-3 text-sm font-medium hover:bg-slate-50"
               onClick={() => handleTabChange("presenze")}>{t("Apri prospetto mensile")}</button>}
@@ -252,7 +258,7 @@ function PersonaleContent() {
         <TabsContent value="sedi"><Suspense fallback={<TabFallback />}><TabSedi /></Suspense></TabsContent>
         <TabsContent value="festivita"><Suspense fallback={<TabFallback />}><TabFestivita /></Suspense></TabsContent>
         <TabsContent value="cedolini"><Suspense fallback={<TabFallback />}><TabCedolini annoIniziale={searchParams.get("anno")} meseIniziale={searchParams.get("mese")} /></Suspense></TabsContent>
-        <TabsContent value="documenti"><Suspense fallback={<TabFallback />}><TabDocumenti /></Suspense></TabsContent>
+        <TabsContent value="documenti"><Suspense fallback={<TabFallback />}><TabDocumenti key={filtro ?? ""} filtroIniziale={filtro} /></Suspense></TabsContent>
         <TabsContent value="candidati"><Suspense fallback={<TabFallback />}><TabCandidati /></Suspense></TabsContent>
         {hasFleetTrack && (
           <TabsContent value="gps-percorsi"><Suspense fallback={<TabFallback />}><TabGpsPercorsi /></Suspense></TabsContent>

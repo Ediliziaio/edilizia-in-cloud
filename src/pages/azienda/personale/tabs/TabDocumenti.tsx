@@ -54,13 +54,15 @@ function fmt(d: string | null): string {
   return `${g}/${m}/${y}`;
 }
 
-export function TabDocumenti() {
+type Filtro = "da_gestire" | "scaduto" | "in_scadenza" | "senza_data";
+
+export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | null } = {}) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const [selectedProfilo, setSelectedProfilo] = useState<string>("");
   const [view, setView] = useState("scadenze");
   const [page, setPage] = useState(0);
-  const [filtro, setFiltro] = useState<"da_gestire" | "scaduto" | "in_scadenza" | "senza_data">("da_gestire");
+  const [filtro, setFiltro] = useState<Filtro>(() => (["scaduto", "in_scadenza", "senza_data"] as const).find((f) => f === filtroIniziale) ?? "da_gestire");
   const [cercaDoc, setCercaDoc] = useState("");
   const [cerca, setCerca] = useState("");
   const [paginaPersone, setPaginaPersone] = useState(0);
@@ -91,8 +93,8 @@ export function TabDocumenti() {
   });
 
   const { data: documenti = [], isLoading: loadingScadenze, isError: errorScadenze, refetch: retryScadenze } = useHrScadenzeAzienda();
-  const conScadenza = useMemo(() => documenti.filter((d) => d.data_scadenza), [documenti]);
-  const daControllare = useMemo(() => documenti.filter((d) => d.senzaData), [documenti]);
+  const conScadenza = useMemo(() => documenti.filter((d) => d.data_scadenza && d.attivo !== false), [documenti]);
+  const daControllare = useMemo(() => documenti.filter((d) => d.senzaData && d.attivo !== false), [documenti]);
   const scaduti = conScadenza.filter((s) => s.stato === "scaduto").length;
   const inScadenza = conScadenza.filter((s) => s.stato === "in_scadenza").length;
   const senzaData = filtro === "senza_data";

@@ -45,7 +45,7 @@ const oreCantiere = (row: Giornata) => row.oreCantiere === 0 && row.oreCantiereA
 const percorsoTimbrature = (giorno: string, profilo?: string) =>
   `/azienda/personale?${new URLSearchParams({ tab: "timbrature", hr_giorno: giorno, ...(profilo ? { hr_profilo: profilo } : {}) })}`;
 
-export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: string; oggi: string; giornoSelezionato?: string }) {
+export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAutomatiche }: { mese: string; oggi: string; giornoSelezionato?: string; onAccendiAutomatiche?: () => void }) {
   const t = useT();
   const [ricerca, setRicerca] = useState("");
   const [reparto, setReparto] = useState("");
@@ -206,7 +206,7 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
               </div>
             ))}
           </dl>
-          <AvvisiPresenze avvisi={avvisi} erroreAssenze={dati.assenzeScheda.isError} />
+          <AvvisiPresenze onAccendiAutomatiche={onAccendiAutomatiche} avvisi={avvisi} erroreAssenze={dati.assenzeScheda.isError} />
           {filtered.length === 0 ? (
             <p role="status" className="p-4 text-sm text-muted-foreground">
               {rows.length ? t("Nessuna presenza corrisponde ai filtri selezionati.") : t(giornoSelezionato ? "Nessuna giornata rilevata in questo giorno." : "Nessuna giornata rilevata in questo mese.")}

@@ -10,10 +10,14 @@ import { meseValido, spostaMese, giornoPresenzeValido, spostaGiornoPresenze } fr
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useAllHrProfili } from "@/hooks/useOrganigramma";
+import { useRegolePersonale } from "@/hooks/useRegolePersonale";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PresenzeDownloadContext } from "@/components/personale/PresenzeDownloadContext";
 
 const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then(module => ({ default: module.RegistraPresenzaDialog })));
+const PresenzeAutomaticheDialog = lazy(() => import("@/components/personale/PresenzeAutomaticheDialog").then(module => ({ default: module.PresenzeAutomaticheDialog })));
 const HrMensileWorkspace = lazy(() => import("@/components/personale/HrMensileWorkspace").then(module => ({
   default: module.HrMensileWorkspace,
 })));
@@ -23,6 +27,10 @@ const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagr
 export function TabPresenze() {
   const t = useT();
   const permissions = usePermissions();
+  const regola = useRegolePersonale(useEffectiveCompanyId());
+  const [automaticheOpen, setAutomaticheOpen] = useState(false);
+  const profili = useAllHrProfili().data;
+  const puoAutomatiche = regola.disponibile && !permissions.isLoading && !!permissions.canEditPersone && !permissions.solaLettura && !!profili;
   const [registrazioneOpen, setRegistrazioneOpen] = useState(false);
   const [modoRegistrazione, setModoRegistrazione] = useState<"presenza" | "assenza">("presenza");
   const [exportOpen, setExportOpen] = useState(false);
@@ -76,6 +84,7 @@ export function TabPresenze() {
           <div ref={setDownloadTarget} />
           <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label={t("Altro")} variant="ghost" className="min-h-11 gap-1.5"><MoreHorizontal aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("Altro")}</span></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {puoAutomatiche && <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setAutomaticheOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t("Presenze di chi non timbra")}</DropdownMenuItem>}
               <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setExportOpen(true)}><Download className="size-4" aria-hidden="true" />{t("Altri prospetti per consulente e ufficio")}</DropdownMenuItem>
               {!permissions.isLoading && permissions.canViewPersone && <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setControlloOpen(true)}><UsersRound className="size-4" aria-hidden="true" />{t("Controlla anagrafiche")}</DropdownMenuItem>}
               <DropdownMenuItem asChild className="min-h-11 gap-2"><Link to="/azienda/personale?tab=timbrature"><Clock3 className="size-4" aria-hidden="true" />{t("Apri timbrature")}</Link></DropdownMenuItem>
@@ -132,7 +141,8 @@ export function TabPresenze() {
         <PresenzeViews vista={vista} onChange={value => aggiorna("vista_presenze", value)} />
       </div>
       {vista === "hr" ? (
-        <PresenzeHrCalendar key={giornaliera ? giorno : mese} mese={mese} oggi={oggi} giornoSelezionato={giornaliera ? giorno : undefined} />
+        <PresenzeHrCalendar key={giornaliera ? giorno : mese} mese={mese} oggi={oggi} giornoSelezionato={giornaliera ? giorno : undefined}
+          onAccendiAutomatiche={puoAutomatiche && !regola.regole.presenze_da_orario_dal ? () => setAutomaticheOpen(true) : undefined} />
       ) : vista === "mensile" ? <Suspense fallback={<p role="status">{t("Caricamento prospetto mensile…")}</p>}>
         <HrMensileWorkspace key={mese} mese={mese} oggi={oggi} />
       </Suspense> : (
@@ -154,6 +164,7 @@ export function TabPresenze() {
         <HrExportDialog mese={mese} initialDestination={vista === "cantieri" ? "cantiere" : "consulente"} onClose={() => setExportOpen(false)}
           onControllaAnagrafiche={() => { setExportOpen(false); setControlloOpen(true); }} />
       </Suspense>}
+      {automaticheOpen && profili && <Suspense fallback={null}><PresenzeAutomaticheDialog regola={regola} profili={profili} onClose={() => setAutomaticheOpen(false)} /></Suspense>}
       {controlloOpen && <Suspense fallback={<p role="status">{t("Preparazione controllo anagrafiche…")}</p>}><HrAnagraficheControllo onClose={() => setControlloOpen(false)} /></Suspense>}
     </div>
     </PresenzeDownloadContext.Provider>

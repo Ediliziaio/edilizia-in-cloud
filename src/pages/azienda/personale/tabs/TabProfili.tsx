@@ -2,10 +2,12 @@ import { PannelloWhatsApp, useWhatsAppPersone } from "@/components/hr/WhatsAppPe
 import { TabellaProfili, useColonneProfili, type DatiTabellaProfili } from "@/components/hr/TabellaProfili";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useCostiOrariPersone } from "@/hooks/useCostiOrariPersone";
-import { usePersoneSenzaCosto } from "@/hooks/useOperai";
+import { oggiRoma, usePersoneSenzaCosto } from "@/hooks/useOperai";
 import { CONTRATTO_LABELS } from "@/lib/hr/etichetteContratto";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
+import { useRegolePersonale } from "@/hooks/useRegolePersonale";
+import { contrattoInScadenza, contrattoSenzaFine, saldoSottoZero, senzaOrario } from "@/lib/personale/regolePersonale";
 import { DatiRichiestiDialog } from "@/components/hr/DatiRichiestiDialog";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
@@ -35,7 +37,11 @@ const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagr
 
 const PER_PAGINA = 50;
 
-export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
+const FILTRI = ["tutti", "attivi", "cessati", "senzaAssunzione", "senzaCosto", "incomplete", "contratti", "contrattiSenzaFine", "saldi", "senzaOrario", "senzaSede"] as const;
+type FiltroStato = (typeof FILTRI)[number];
+
+export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniziale }: {
+  filtroIniziale?: string | null;
   profiloIniziale?: string | null;
   rimuoviProfiloIniziale?: () => void;
 } = {}) {
@@ -52,7 +58,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [search, setSearch] = useState("");
   const [contrattiOpen, setContrattiOpen] = useState(false);
-  const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati" | "senzaAssunzione" | "senzaCosto" | "incomplete">("attivi");
+  const [filterStato, setFilterStato] = useState<FiltroStato>(() => FILTRI.find((f) => f === filtroIniziale) ?? "attivi");
   const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">("tutti");
   const [filterReparto, setFilterReparto] = useState<string>("tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
@@ -68,6 +74,20 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const mancanti = useMemo(() => new Set((senzaCosto ?? []).map((p) => p.profilo_id)), [senzaCosto]);
   const regolaDati = useDatiRichiesti(companyId);
   const { richiesti } = regolaDati;
+  const preavviso = useRegolePersonale(companyId).regole.contratti_giorni_preavviso;
+  // Compaiono fra i filtri solo quando c'è qualcuno da vedere.
+  const controlli = useMemo(() => {
+    const oggi = oggiRoma();
+    const c = [
+      { value: "contratti" as const, label: t("Contratti in scadenza"), prova: (p: HrProfilo) => contrattoInScadenza(p, oggi, preavviso) },
+      { value: "contrattiSenzaFine" as const, label: t("Contratti a termine senza la data di fine"), prova: contrattoSenzaFine },
+      { value: "saldi" as const, label: t("Ferie, permessi o ROL sotto zero"), prova: saldoSottoZero },
+      { value: "senzaOrario" as const, label: t("Senza orario di lavoro"), prova: senzaOrario },
+      { value: "senzaSede" as const, label: t("Senza sede"), prova: (p: HrProfilo) => !!p.attivo && !p.sede_id },
+    ];
+    return c.map((x) => ({ ...x, n: profili.filter(x.prova).length }));
+  }, [profili, preavviso, t]);
+  const controlliVisibili = controlli.filter((x) => x.n > 0 || x.value === filterStato);
   const [richiestiOpen, setRichiestiOpen] = useState(false);
   const gestisceWa = !!companyId && !!permissions.isAdmin && canEdit;
   const profiloDiretto = profili.find(p => p.id === profiloIniziale);
@@ -88,6 +108,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
     if (filterStato === "cessati") list = list.filter((p) => !p.attivo);
     if (filterStato === "incomplete") list = list.filter((p) => datiMancanti(p, richiesti).length > 0);
     if (filterStato === "senzaCosto") list = list.filter((p) => mancanti.has(p.id));
+    const controllo = controlli.find((x) => x.value === filterStato);
+    if (controllo) list = list.filter(controllo.prova);
     if (filterReparto !== "tutti") list = list.filter((p) => p.reparto === filterReparto);
     if (filterAccesso !== "tutti" && utentiAzienda) {
       list = list.filter((p) => {
@@ -104,7 +126,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       );
     }
     return list;
-  }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti, richiesti]);
+  }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti, richiesti, controlli]);
 
   const kpis = useMemo(() => ({
     totali: profili.length,
@@ -204,6 +226,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
               <SelectItem value="incomplete">{t("Schede incomplete")} ({kpis.incomplete})</SelectItem>
               <SelectItem value="senzaAssunzione">{t("Senza data di assunzione")}</SelectItem>
               {vedeCosti && <SelectItem value="senzaCosto">{t("Senza costo orario")}</SelectItem>}
+              {controlliVisibili.map((x) => <SelectItem key={x.value} value={x.value}>{x.label} ({x.n})</SelectItem>)}
               <SelectItem value="cessati">{t("Cessati")}</SelectItem>
             </SelectContent>
           </Select>
@@ -301,6 +324,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
             { value: "incomplete", label: t("Schede incomplete"), n: kpis.incomplete },
             { value: "senzaAssunzione", label: t("Senza data di assunzione"), n: kpis.senzaAssunzione },
             ...(vedeCosti ? [{ value: "senzaCosto" as const, label: t("Senza costo orario"), n: mancanti.size }] : []),
+            ...controlliVisibili.map(({ value, label, n }) => ({ value, label, n })),
             { value: "cessati", label: "Cessati", n: kpis.cessati },
           ]}
         />
