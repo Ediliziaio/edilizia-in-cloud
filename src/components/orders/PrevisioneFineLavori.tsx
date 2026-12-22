@@ -15,6 +15,7 @@ import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 import type { Ripartizione } from "@/lib/orders/prospettoDocumenti";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
+import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/orders/SpiegazionePrevisioneDialog";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
@@ -77,7 +78,8 @@ export interface PrevisioneFineLavoriProps {
   ricavi: InputPrevisione["ricavi"];
   struttura: InputPrevisione["struttura"];
   /** ODA aperti già dentro il consuntivo dei materiali. */
-  impegniOda: number;
+  /** Impegni degli ordini aperti, per voce (acquistiPerVoce). */
+  impegniOda: Record<string, number>;
   /** Contratti di subappalto: la parte non ancora maturata. */
   subappaltiDaMaturare: number;
   righeSubappalti?: (voce: ColonnePrevisione | null, colonne: number, celle: (v: ColonnePrevisione) => ReactNode) => ReactNode;
@@ -173,7 +175,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const { previsione, approssimate } = useMemo(() => {
     const { voci, approssimate } = vociDaConto(props.righe, {
       lavoriTerminati: props.lavoriTerminati,
-      impegniInclusi: { materiali: props.impegniOda },
+      impegniInclusi: props.impegniOda,
       impegniAggiuntivi: { subappalti: { label: "Subappalti e ditte", importo: props.subappaltiDaMaturare } },
       stime,
     });
@@ -293,7 +295,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             <tr><td colSpan={colonne} className="bg-muted/30 py-2 pl-7 text-xs text-muted-foreground">{t("Nessun costo ad oggi")}</td></tr>
           )}
           {provenienza.map((d) => {
-            const filtro = props.orderId && v.key !== "manodopera" ? filtroDelDettaglio(d.id) : null;
+            const filtro = props.orderId && v.key !== "manodopera" ? filtroDelDettaglio(d.id, v.key as VoceConto) : null;
             return sotto(`${v.key}-p-${d.id}`,
               filtro
                 ? <button type="button" className="max-w-full truncate text-left text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid"
@@ -664,7 +666,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       })()}
       {finestra && props.orderId && (
         <Suspense fallback={null}>
-          <DettaglioCostiVoceDialog riepilogoAcquisti={finestra.filtro.per === "ordini" || (finestra.filtro.per === "voce" && finestra.filtro.voce === "materiali") ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
+          <DettaglioCostiVoceDialog riepilogoAcquisti={(finestra.filtro.per === "ordini" && (finestra.filtro.voce ?? "materiali") === "materiali") || (finestra.filtro.per === "voce" && finestra.filtro.voce === "materiali") ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
         </Suspense>
       )}
     </section>

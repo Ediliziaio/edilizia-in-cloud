@@ -22,7 +22,7 @@ import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { leggiSalIncluso, scartoDiretti, useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
 import { maturatoDaTotaleConImpegni } from "@/lib/orders/previsioneAFinire";
-import { contoEconomicoCommessa } from "@/lib/orders/contoEconomicoCommessa";
+import { contoEconomicoCommessa, dividiAcquisti, type VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
 import { BarraControlliCommessa } from "./BarraControlliCommessa";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
@@ -179,13 +179,18 @@ export function OrderEconomicsSummary({
     [storico, actual.margin, actual.revenue, avanzamentoPct, currentStatusId, fulfillmentStatus, structure.data, workEndDate, workStartDate],
   );
   const budgetIncompleto = previsto.isError || previsto.senzaFaseIncompleto || previsto.lavorazioniSenzaPrevisto > 0 || !previsto.costo;
-  const calcolaConto = useMemo(() => (acquisti: number) => contoEconomicoCommessa({
+  // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
+  // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
+  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts);
+  const ordiniPerVoce = useMemo(() => dividiAcquisti(impegniOda.data?.dettaglio ?? [], actual.purchases), [impegniOda.data, actual.purchases]);
+  const calcolaConto = useMemo(() => (acquisti: number, perVoce: Partial<Record<VoceConto, number>>) => contoEconomicoCommessa({
     ricavi: actual.revenue,
     ricaviBudget: actual.baseRevenue,
     salConfermato,
     avanzamentoPct,
     consuntivo: {
       acquisti,
+      acquistiPerVoce: perVoce,
       magazzino: actual.warehouseMaterials,
       manodopera: actual.labor,
       persone: employees.reduce((s, e) => s + (Number(e.total_cost) || 0), 0),
@@ -207,7 +212,7 @@ export function OrderEconomicsSummary({
       mesiMaturati: structureImpact.months,
     },
   }), [actual, budgetPreventivo, quoteId, salIncluso, budgetIncompleto, salConfermato, avanzamentoPct, employees, direttiPerTipo.data, previsto.previsto, structure.data, structureImpact.allocatedStructure, structureImpact.months, workEndDate, workStartDate, direttiPerVoce.data]);
-  const conto = useMemo(() => calcolaConto(actual.purchases), [calcolaConto, actual.purchases]);
+  const conto = useMemo(() => calcolaConto(actual.purchases, ordiniPerVoce.tutto), [calcolaConto, actual.purchases, ordiniPerVoce]);
   const verifiche = useMemo(() => verificaPersonale(previsto.fonti?.allAssignments ?? [],
     previsto.fonti?.phases ?? [], direttiPerVoce.personale ?? []),
     [previsto.fonti?.allAssignments, previsto.fonti?.phases, direttiPerVoce.personale]);
@@ -228,8 +233,16 @@ export function OrderEconomicsSummary({
     const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
     const vivi = (righe: Array<{ id: string; label: string; value: number; nota?: string }>) =>
       righe.filter((r) => Math.abs(r.value) >= 0.005);
+    // Quanto degli acquisti è rimasto in Materiali lo dice il conto, non una seconda divisione.
+    const inMateriali = n(conto.righe.find(r => r.key === "materiali")?.consuntivo) - n(actual.warehouseMaterials) - n(perVoce.materiali);
+    const divisi = Math.abs(inMateriali - n(actual.purchases)) >= 0.005;
+    const ordini = (voce: VoceConto) => divisi ? n(ordiniPerVoce.tutto[voce]) : 0;
+    const terzi = (voce: "noleggi" | "professionisti") => ordini(voce) === 0 ? [] : vivi([
+      { id: "acquisti", label: t("Acquisti e ordini ai fornitori"), value: ordini(voce) },
+      { id: "fatture-" + voce, label: t("Fatture e costi diretti"), value: n(perVoce[voce]) },
+    ]);
     const materiali = vivi([
-      { id: "acquisti", label: t("Acquisti e ordini ai fornitori"), value: n(actual.purchases) },
+      { id: "acquisti", label: t("Acquisti e ordini ai fornitori"), value: inMateriali },
       { id: "magazzino", label: t("Scarichi di magazzino"), value: n(actual.warehouseMaterials) },
       { id: "fatture-materiali", label: t("Fatture e costi di materiali"), value: n(perVoce.materiali) },
     ]);
@@ -237,20 +250,20 @@ export function OrderEconomicsSummary({
     // fattura può comparire nell'anagrafica senza contribuire al costo.
     const squadre = costoSquadre;
     const sub = n(conto.righe.find(r => r.key === "subappalti")?.consuntivo);
-    const salNellaVoce = sub - squadre - n(perVoce.subappalti);
+    const salNellaVoce = sub - squadre - n(perVoce.subappalti) - ordini("subappalti");
     const ditte = vivi([
+      { id: "acquisti", label: t("Acquisti e ordini ai fornitori"), value: ordini("subappalti") },
       { id: "ditte", label: t("Ditte esterne (squadre assegnate)"), value: squadre },
       { id: "sal-incluso", label: t("SAL maturati non coperti da fatture o squadre"), value: salNellaVoce },
       { id: "fatture-subappalti", label: t("Fatture e costi di subappalto"), value: n(perVoce.subappalti) },
     ]);
     return {
       ...(materiali.length > 0 ? { materiali } : {}),
-      ...(ditte.length > 1 || salNellaVoce >= 0.005 ? { subappalti: ditte } : {}),
+      ...(ditte.length > 1 || salNellaVoce >= 0.005 || ordini("subappalti") !== 0 ? { subappalti: ditte } : {}),
+      ...(terzi("noleggi").length > 0 ? { noleggi: terzi("noleggi") } : {}),
+      ...(terzi("professionisti").length > 0 ? { professionisti: terzi("professionisti") } : {}),
     };
-  }, [costoSquadre, actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, t]);
-  // Previsione a fine lavori: gli ODA aperti già dentro il consuntivo e i
-  // subappalti a contratto non ancora maturati, tenuti fuori dal maturato.
-  const impegniOda = useImpegniAcquisti(orderId, !!permessi.canViewCosts);
+  }, [costoSquadre, actual.purchases, actual.warehouseMaterials, conto.righe, direttiPerVoce.data, ordiniPerVoce, t]);
   const quadroPagamenti = useQuadroPagamenti(orderId);
   const subappaltiDaMaturare = useMemo(() => residuoSubappaltiNetto(quadroPagamenti.data?.uscite ?? []), [quadroPagamenti.data]);
   const ricaviPrevisione = useMemo(() => ({
@@ -284,6 +297,7 @@ export function OrderEconomicsSummary({
         caricaDossierEconomico(db, orderId, {
           strutturaMensile: structure.data?.monthlyPerActiveOrder ?? null,
           conUscite: permessi.canViewCosts,
+          acquistiPerVoce: ordiniPerVoce.tutto,
           consuntivoAttuale: !basePending && !baseError && permessi.canViewCosts && permessi.canViewOrderAmounts ? actual : undefined,
           quadroAttuale: permessi.canViewOrderPayables && quadroPagamenti.isSuccess ? quadroPagamenti.data : undefined,
         }),
@@ -293,7 +307,7 @@ export function OrderEconomicsSummary({
             : null),
       ]);
       const contoStampa = impegno != null && impegno > 0
-        ? calcolaConto(maturatoDaTotaleConImpegni(actual.purchases, impegno))
+        ? calcolaConto(maturatoDaTotaleConImpegni(actual.purchases, impegno), ordiniPerVoce.registrato)
         : conto;
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
@@ -733,7 +747,7 @@ export function OrderEconomicsSummary({
                 </div>
               ),
             }}
-            impegniOda={impegniOda.data?.impegno ?? 0} subappaltiDaMaturare={subappaltiDaMaturare}
+            impegniOda={ordiniPerVoce.impegno} subappaltiDaMaturare={subappaltiDaMaturare}
             maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
         </div>
       </CardContent>

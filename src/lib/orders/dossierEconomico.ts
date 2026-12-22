@@ -17,7 +17,7 @@ import { costiPerDestinazione } from "./quoteCostoCommessa";
 import { calculateStoredCommissionNet } from "@/lib/commissions";
 import { canonicalOrderEconomics, ORDER_ECONOMICS_COLUMNS } from "@/lib/orders/economics";
 import { economiaFasi, type AssegnazioneFase, type EconomiaFase, type RigaContrattoFase } from "@/lib/orders/economiaFasi";
-import { contoEconomicoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
+import { contoEconomicoCommessa, type ConsuntivoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
 import { normalizzaQuadro, totaliQuadro, type QuadroPagamenti, type TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
 import { leggiSalIncluso, scartoDiretti, CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
@@ -72,6 +72,8 @@ async function righe<T>(q: PromiseLike<{ data: T[] | null; error: unknown }>): P
 export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
   quadroAttuale?: QuadroPagamenti | null;
   consuntivoAttuale?: ReturnType<typeof canonicalOrderEconomics>;
+  /** Gli acquisti divisi per voce (acquistiPerVoce); senza, restano tutti in Materiali. */
+  acquistiPerVoce?: ConsuntivoCommessa["acquistiPerVoce"];
   strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
   const conUscite = opzioni.conUscite !== false;
   const nonDisponibili: ParteNonDisponibile[] = [];
@@ -163,7 +165,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     ricavi: actual.revenue,
     avanzamentoPct: avanzamento,
     consuntivo: {
-      acquisti: actual.purchases, magazzino: actual.warehouseMaterials, manodopera: actual.labor,
+      acquisti: actual.purchases, acquistiPerVoce: opzioni.acquistiPerVoce, magazzino: actual.warehouseMaterials, manodopera: actual.labor,
       persone: persone.reduce((s, e) => s + n(e.total_cost), 0),
       provvigioni: actual.commissions, rimborsi: actual.mileageReimbursements, errori: actual.errors,
       salIncluso: await leggiSalIncluso(orderId, scartoDiretti(actual.directCosts, perVoce)),

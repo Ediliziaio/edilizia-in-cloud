@@ -20,8 +20,8 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
     enabled: enabled && !!companyId && !!orderId,
     staleTime: 60_000,
     queryFn: async () => {
-      const ordini = await readAllOrderRows<OrdineImpegno & { supplier_id:string|null; suppliers:{name:string|null}|null; issue_date: string | null; oda_number: string | null }>((from, to) => db.from('purchase_orders')
-        .select('id,subtotal,issue_date,oda_number,supplier_id,suppliers(name)').eq('company_id', companyId).eq('order_id', orderId)
+      const ordini = await readAllOrderRows<OrdineImpegno & { supplier_id:string|null; suppliers:{name:string|null;tipo?:string|null}|null; issue_date: string | null; oda_number: string | null }>((from, to) => db.from('purchase_orders')
+        .select('id,subtotal,issue_date,oda_number,supplier_id,suppliers(name,tipo)').eq('company_id', companyId).eq('order_id', orderId)
         .in('status', ['inviato', 'confermato', 'parziale', 'ricevuto']).order('id').range(from, to));
       const costi: CostoImpegno[] = [], quote: QuotaDocumento[] = [], note: NotaImpegno[] = [], quoteAltrove: QuotaImpegno[] = [];
       const propri = new Set(ordini.map(o => o.id));

@@ -79,7 +79,7 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", (
       orderId="C"
       mostraMargini
       maturatoStimato={false}
-      impegniOda={19000}
+      impegniOda={{ materiali: 19000 }}
       subappaltiDaMaturare={0}
       quotaMensile={3000}
       ricavi={{ budget: 120000, maturati: 60000, finali: 120000 }}
@@ -111,7 +111,7 @@ it("apre le lavorazioni nella stessa tabella senza modificare stime o totali", (
   const view = render(
     <PrevisioneFineLavori
       orderId="C" mostraMargini maturatoStimato={false}
-      impegniOda={0} subappaltiDaMaturare={12600}
+      impegniOda={{ materiali: 0 }} subappaltiDaMaturare={12600}
       ricavi={{ budget: 85000, maturati: 30000, finali: 85000 }}
       struttura={{ budget: null, maturata: null, futura: null }}
       righe={[{ key: "subappalti", label: "Subappalti e ditte", gruppo: "diretti", preventivo: 16500, consuntivo: 5400 }]}
@@ -139,7 +139,7 @@ it("gli ordini aperti non riappaiono tra gli acquisti maturati", () => {
   render(
     <PrevisioneFineLavori
       mostraMargini maturatoStimato={false}
-      impegniOda={19000} subappaltiDaMaturare={0}
+      impegniOda={{ materiali: 19000 }} subappaltiDaMaturare={0}
       ricavi={{ budget: 85000, maturati: 30000, finali: 85000 }}
       struttura={{ budget: null, maturata: null, futura: null }}
       righe={[{ key: "materiali", label: "Materiali", gruppo: "diretti", preventivo: 70000, consuntivo: 67000 }]}
@@ -169,7 +169,7 @@ it("mantiene la bozza passando fra contratto, SAL e lavorazioni senza salvare", 
 
 it("008 distingue la perdita già a budget dallo scostamento, anche nella vista ad oggi", () => {
   const renderizza = (visibile: boolean, orderId = "008-stimata") => <PrevisioneFineLavori key={orderId}
-    orderId={orderId} mostraMargini={visibile} maturatoStimato={false} impegniOda={11748} subappaltiDaMaturare={0}
+    orderId={orderId} mostraMargini={visibile} maturatoStimato={false} impegniOda={{ materiali: 11748 }} subappaltiDaMaturare={0}
     ricavi={{ budget: 15800, maturati: null, finali: 15800 }}
     struttura={{ budget: null, maturata: null, futura: null }}
     righe={[
@@ -208,7 +208,7 @@ it("con la struttura nota la perdita minima la comprende, anche se il margine di
 
 it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare", () => {
   render(<PrevisioneFineLavori orderId="008" mostraMargini lavoriTerminati maturatoStimato={false}
-    impegniOda={0} subappaltiDaMaturare={0} ricavi={{budget:100,maturati:100,finali:100}}
+    impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0} ricavi={{budget:100,maturati:100,finali:100}}
     struttura={{budget:0,maturata:0,futura:0}}
     righe={[{key:"materiali",label:"Materiali",preventivo:80,consuntivo:60,gruppo:"diretti"}]} />);
   fireEvent.click(screen.getByRole("button", {name:"Materiali"}));
@@ -221,7 +221,7 @@ it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare"
 it("mantiene la voce aperta quando il conto si rimonta, senza trasferire stime o aperture ad altre commesse", () => {
   const commessa = { chiave: "A-008", voci: new Set<string>() };
   const vista = (aperturaConto: typeof commessa) => <PrevisioneFineLavori aperturaConto={aperturaConto}
-    orderId="008" mostraMargini lavoriTerminati maturatoStimato={false} impegniOda={0} subappaltiDaMaturare={0}
+    orderId="008" mostraMargini lavoriTerminati maturatoStimato={false} impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0}
     ricavi={{budget:100,maturati:100,finali:100}} struttura={{budget:0,maturata:0,futura:0}}
     righe={[{key:"materiali",label:"Materiali",preventivo:80,consuntivo:60,gruppo:"diretti"}]} />;
   const voce = () => screen.getByRole("button", {name:"Materiali"});
