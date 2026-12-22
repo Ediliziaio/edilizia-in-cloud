@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
@@ -520,6 +521,7 @@ export default function ElettricoWizard() {
           intervento: isNew ? null : model?.title,
           azioni: !isNew && detail && (
             <>
+              <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="ele" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />
               <ModelloDelPreventivo modulo="elettrico" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} onAggiornato={refetch} />
               <CopiaConAltroModello modulo="elettrico" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} />
             </>

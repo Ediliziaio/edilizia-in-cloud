@@ -18,6 +18,7 @@
  * Fluidità: il cambio step salva al volo (autosave) e naviga senza modale di
  * conferma "Modifiche non salvate" — coerente col bottone "Salva e continua".
  */
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { DatiFiscaliCliente, SceltaTipoCliente } from "@/components/preventivatore/DatiFiscaliCliente";
 import { useState, useEffect, useId, useMemo, useRef } from "react";
 import { Cointestatario } from "@/components/preventivatore/Cointestatario";
@@ -964,6 +965,7 @@ export default function SerramentiWizard() {
               ) : null}
             </div>
           </div>
+          {!isNew && detail && <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="sr" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />}
           {modelloDelPreventivo}
           {/* Duplica come revisione: crea copia del preventivo come nuova
               revisione (parent_id linked). Utile per "Cliente vuole 3 offerte

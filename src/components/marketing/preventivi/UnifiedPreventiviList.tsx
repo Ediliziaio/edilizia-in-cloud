@@ -960,7 +960,6 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const c of computoData) {
       rows.push({
         id: c.id, tipo: "computo",
-        creato: c.created_at ?? null,
         numero: c.firma?.quote_number || "Computo",
         // «solo su questo PC» nel titolo, non nella colonna Commerciale, che sotto i 1280 px non si vede.
         titolo: [c.titolo.trim() || "Computo metrico", c.voci ? `${c.voci} ${c.voci === 1 ? "voce" : "voci"}` : null, c.locale ? "solo su questo PC" : null].filter(Boolean).join(" · "),

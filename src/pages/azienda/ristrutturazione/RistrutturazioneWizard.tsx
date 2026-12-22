@@ -1,4 +1,5 @@
 import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
@@ -518,6 +519,7 @@ export default function RistrutturazioneWizard() {
           intervento: isNew ? null : model?.title,
           azioni: !isNew && detail && (
             <>
+              <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="rst" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />
               <ModelloDelPreventivo modulo="ristrutturazione" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} onAggiornato={refetch} />
               <CopiaConAltroModello modulo="ristrutturazione" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} />
             </>

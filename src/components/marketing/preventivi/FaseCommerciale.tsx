@@ -31,16 +31,13 @@ export function useFasiCommerciali(companyId?: string | null, id?: string) {
   });
 }
 
-export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato, compatto = false }: {
-  companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa; status: string; disabilitato?: boolean;
-  /** Dentro un riquadro che ha già bordo e titolo (il popup dell'elenco). */
-  compatto?: boolean;
-}) {
+/** Salva la fase scelta a mano (o torna all'automatico). La usano il menu dell'elenco e la testata del preventivatore. */
+export function useSalvaFaseCommerciale({ companyId, id, computo = false, modulo }: { companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa }) {
   const t = useT();
   const client = useQueryClient();
   const query = useFasiCommerciali(companyId,id);
   const corrente = query.data?.get(id);
-  const salva = useMutation({
+  return useMutation({
     mutationFn: async (fase: Fase) => {
       const richiesta = corrente
         ? tabella().update({ fase }).eq("company_id",companyId).eq("documento_id",id).eq("fase",corrente)
@@ -54,6 +51,17 @@ export function FaseCommerciale({ companyId, id, computo = false, modulo, status
       else toast.success(t("Stato commerciale aggiornato"));
     },
   });
+}
+
+export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato, compatto = false }: {
+  companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa; status: string; disabilitato?: boolean;
+  /** Dentro un riquadro che ha già bordo e titolo (il popup dell'elenco). */
+  compatto?: boolean;
+}) {
+  const t = useT();
+  const query = useFasiCommerciali(companyId,id);
+  const corrente = query.data?.get(id);
+  const salva = useSalvaFaseCommerciale({ companyId, id, computo, modulo });
   const automatico = situazioneCommerciale(status);
   if (!["bozza","in_corso"].includes(automatico.stato_unif)) return null;
   const scelta = query.isError ? <button type="button" className="text-sm underline" onClick={() => void query.refetch()}>{t("Stato non disponibile. Riprova")}</button> :

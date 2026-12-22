@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
@@ -515,7 +516,9 @@ export default function TettiWizard() {
           stato: !isNew && detail ? statoMeta : null,
           intervento: isNew ? null : model?.title,
           azioni: !isNew && detail && (
-            <ModelloDelPreventivo
+            <>
+              <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="tetti" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />
+              <ModelloDelPreventivo
               tabella="tet_progetti"
               interventi={TETTI_TEMPLATE_MODULES.filter((m) => !detail.progetto.tipo_intervento || TET_INTERVENTION_TYPES[m.id] === detail.progetto.tipo_intervento)
                 .concat(detail.progetto.tipo_intervento && !TETTI_TEMPLATE_MODULES.some((m) => TET_INTERVENTION_TYPES[m.id] === detail.progetto.tipo_intervento) ? TETTI_TEMPLATE_MODULES : [])}
@@ -524,6 +527,7 @@ export default function TettiWizard() {
               costruisci={(companyId, m) => modelloAttuale(companyId, m as { id: TettiTemplateModuleId })}
               onAggiornato={refetch}
             />
+            </>
           ),
           onEsci: () => { void esci(); },
         }}
