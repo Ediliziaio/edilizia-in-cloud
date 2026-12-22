@@ -14,7 +14,7 @@ import {
 } from "@/hooks/useCommesseGenerali";
 import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { leggiImporto } from "@/lib/controlloGestione/formatCG";
-import { DEFINIZIONI_MODELLI, isModelloGenerale, type ModelloGenerale, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { DEFINIZIONI_MODELLI, isModelloGenerale, modelliAMano, type ModelloGenerale, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -51,7 +51,7 @@ function Modulo({ onOpenChange, riepilogo }: { onOpenChange: (o: boolean) => voi
   const criterioDisponibile = !!criterioAttuale.data?.disponibile && riepilogo.permessi.costi;
 
   // Si può tenere il tipo attuale anche se nel frattempo è stato spento; cambiare solo verso un tipo acceso.
-  const scelte = Array.from(new Set<ModelloGenerale>([g.modello, ...accesi]));
+  const scelte = Array.from(new Set<ModelloGenerale>([g.modello, ...modelliAMano(accesi)]));
   const def = DEFINIZIONI_MODELLI[modello];
   const valore = valoreTesto.trim() === "" ? null : leggiImporto(valoreTesto);
   const valoreSbagliato = valoreTesto.trim() !== "" && (valore === null || valore < 0);

@@ -25,6 +25,7 @@ beforeEach(() => {
   state.canViewOrders = false;
   state.canViewBilling = true;
   state.data = {
+    "commesse-generali-impostazioni": { modelli: [], commessaCliente: true, configurata: false },
     impianto: { id: "impianto-test", tipo_impianto: "infissi", marca: "Marca test", modello: "Modello test", attivo: true, data_installazione: "2025-01-01", customer: { id: "cliente-test", first_name: "Cliente", last_name: "test" } },
     "contratto-impianto": { id: "contratto-test", nome_contratto: "Contratto test", stato: "attivo", importo_canone: 100, tipo_fatturazione: "annuale", data_inizio: "2025-01-01", rinnovo_automatico: false },
     "piani-impianto": [{ id: "piano-test", titolo: "Piano test", frequenza_tipo: "annuale", prossima_scadenza: "2030-01-01" }],
@@ -159,4 +160,22 @@ it("mostra il riepilogo dei costi solo in Costi e gli incassi in Economia", () =
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Economia" }), { button: 0, ctrlKey: false });
   expect(screen.getByText("Segnato come incassato")).toBeVisible();
   expect(screen.queryByText("Costi indicati per intervento")).not.toBeInTheDocument();
+});
+
+it("una manutenzione che sta nelle commesse si apre lì, e chi non vede le commesse resta sulla scheda", () => {
+  const pagina = () => render(<MemoryRouter initialEntries={["/azienda/manutenzione/impianto/impianto-test?scheda=lavoro"]}><Routes>
+    <Route path="/azienda/manutenzione/impianto/:id" element={<ImpiantoDetail />} />
+    <Route path="/azienda/ordini/:id" element={<p>Sottocommessa aperta</p>} />
+  </Routes></MemoryRouter>);
+  state.canViewOrders = true;
+  Object.assign(state.data.impianto as object, { commessa_manutenzione_id: "sotto" });
+  state.data["scheda-della-commessa"] = "sotto";
+  pagina();
+  expect(screen.getByText("Sottocommessa aperta")).toBeInTheDocument();
+  cleanup();
+  // Nel cestino, o senza il permesso di vederla: la lettura torna vuota e la scheda resta.
+  state.data["scheda-della-commessa"] = "";
+  pagina();
+  expect(screen.queryByText("Sottocommessa aperta")).toBeNull();
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("infissi");
 });

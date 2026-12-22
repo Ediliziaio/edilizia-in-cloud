@@ -25,6 +25,9 @@ import { addDays, format } from "date-fns";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { NuovoImpiantoWizard } from "@/components/manutenzione/NuovoImpiantoWizard";
+import { PortaNelleCommesse } from "@/components/manutenzione/PortaNelleCommesse";
+import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
+import { useAggiornaManutenzioniCommesse } from "@/hooks/useManutenzioniNelleCommesse";
 import { ExportButton } from "@/components/shared/ExportButton";
 import { ManutenzionePipeline, type ImpiantoStato } from "@/components/manutenzione/ManutenzionePipeline";
 import { ImpiantiTable } from "@/components/manutenzione/ImpiantiTable";
@@ -77,6 +80,9 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
+  const { modelli } = useImpostazioniCommesseGenerali();
+  const nelleCommesse = modelli.includes("manutenzione");
+  const aggiornaCommesse = useAggiornaManutenzioniCommesse();
   const operazioniCompletamento = useRef(new Map<string, string>());
   const [search, setSearch] = useState("");
   // Pillola attiva (per STATO, non per tipo): "all" · "urgenti" (scadenza
@@ -476,6 +482,8 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         </Alert>
       )}
 
+      <PortaNelleCommesse attivo={nelleCommesse && !permissions.solaLettura && !!permissions.canEditOrders} />
+
       {/* Toolbar: ricerca + (per gli impianti) filtro stato e toggle vista */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
@@ -628,7 +636,9 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         open={wizardOpen && !permissions.solaLettura}
         onClose={() => setWizardOpen(false)}
         companyId={effectiveCompany?.id ?? ""}
+        nelleCommesse={nelleCommesse}
         onSuccess={() => {
+          if (nelleCommesse) aggiornaCommesse();
           queryClient.invalidateQueries({ queryKey: ["impianti", effectiveCompany?.id] });
           queryClient.invalidateQueries({ queryKey: ["contratti-manutenzione", effectiveCompany?.id] });
           queryClient.invalidateQueries({ queryKey: ["piani-attivi", effectiveCompany?.id] });

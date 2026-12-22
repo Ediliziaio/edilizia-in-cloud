@@ -16,12 +16,13 @@ import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazio
 import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
 import { messaggioDocumenti, useModificaVoceDocumento, useVociDocumentiAzienda, type ModificaVoce } from "@/hooks/useGeneraleDocumenti";
 import { usePermissions } from "@/hooks/usePermissions";
-import { DEFINIZIONI_MODELLI, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { DEFINIZIONI_MODELLI, modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { etichettaAmbito, vociDelModello, type AmbitoVoce, type VoceDocumento } from "@/lib/orders/generali/documenti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function ImpostazioniDocumentiGenerali({ evidenziata = false }: { evidenziata?: boolean }) {
-  const { modelli } = useImpostazioniCommesseGenerali();
+  const { modelli: accesi } = useImpostazioniCommesseGenerali();
+  const modelli = modelliAMano(accesi);
   if (modelli.length === 0) return null;
   return <Elenco modelli={modelli} evidenziata={evidenziata} />;
 }

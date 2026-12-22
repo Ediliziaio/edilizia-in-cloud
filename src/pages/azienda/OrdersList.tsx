@@ -96,7 +96,9 @@ import { OrderTypeChoiceDialog } from "@/components/orders/OrderTypeChoiceDialog
 import { RaggruppaDialog } from "@/components/orders/generali/RaggruppaDialog";
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import { leggiIdGenerali, leggiMovimentiUnita, unitaInVendita, useImpostazioniCommesseGenerali, useMappaGenerali } from "@/hooks/useCommesseGenerali";
-import type { ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { NuovoImpiantoWizard } from "@/components/manutenzione/NuovoImpiantoWizard";
+import { useAggiornaManutenzioniCommesse } from "@/hooks/useManutenzioniNelleCommesse";
 import { percentualeSincera } from "@/lib/formatters";
 
 // MP-CAN-001 — types/constants estratti in ./OrdersList/constants.ts
@@ -228,6 +230,9 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   // Commessa cliente spenta e niente da scegliere (da telefono le generali si
   // leggono soltanto): il pulsante non deve portare al flusso cliente.
   const nienteDaCreare = !commessaCliente && !conBivio;
+  const navigate = useNavigate();
+  const [nuovaManutenzione, setNuovaManutenzione] = useState(false);
+  const aggiornaManutenzioni = useAggiornaManutenzioniCommesse();
   const [daRaggruppare, setDaRaggruppare] = useState<string[] | null>(null);
   const rawViewMode = urlFilters.viewMode as "table" | "pipeline";
   const viewMode: "table" | "pipeline" = isMobile ? "table" : rawViewMode;
@@ -2191,18 +2196,27 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         appaltatore={appaltatoreEnabled}
         commessaCliente={commessaCliente}
         modelliGenerali={modelliCreabili}
-        onScegliGenerale={setNuovaGenerale}
+        onScegliGenerale={(m) => (m === "manutenzione" ? setNuovaManutenzione(true) : setNuovaGenerale(m))}
       />
       <NuovaGeneraleDialog
         open={nuovaGenerale !== null}
         onOpenChange={(aperta) => { if (!aperta) setNuovaGenerale(null); }}
-        modelli={modelliGenerali}
+        modelli={modelliAMano(modelliGenerali)}
         iniziale={nuovaGenerale}
       />
+      {nuovaManutenzione && effectiveCompany?.id && (
+        <NuovoImpiantoWizard
+          open
+          nelleCommesse
+          companyId={effectiveCompany.id}
+          onClose={() => setNuovaManutenzione(false)}
+          onSuccess={(macroId) => { aggiornaManutenzioni(); if (macroId) navigate(`/azienda/ordini/${macroId}`); }}
+        />
+      )}
       {daRaggruppare && righeDaRaggruppare && (
         <RaggruppaDialog
           righe={righeDaRaggruppare}
-          modelli={modelliGenerali}
+          modelli={modelliAMano(modelliGenerali)}
           mappa={mappaGenerali}
           mostraImporti={orderPerms.canViewOrderAmounts}
           onClose={() => setDaRaggruppare(null)}

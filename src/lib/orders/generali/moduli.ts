@@ -16,6 +16,8 @@ export const MODULI_PER_MODELLO: Record<ModelloGenerale, readonly ModuloGenerale
   appalto: ["dati", "contratto", "piano", "cantiere", "documenti"],
   sviluppo: ["dati", "unita", "piano", "cantiere", "investitori", "documenti"],
   compravendita: ["dati", "unita", "piano", "cantiere", "investitori", "documenti"],
+  // Ha una pagina sua (MacroManutenzione), senza schede.
+  manutenzione: [],
 };
 
 export const moduliDelModello = (modello: ModelloGenerale): readonly ModuloGenerale[] => MODULI_PER_MODELLO[modello];

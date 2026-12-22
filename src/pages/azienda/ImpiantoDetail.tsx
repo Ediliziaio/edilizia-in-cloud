@@ -1,6 +1,6 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NuovoInterventoDialog } from "@/components/interventi/NuovoInterventoDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +36,7 @@ import {
 import { format, differenceInDays } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAggiornaManutenzioniCommesse, useCommessaDellaScheda } from "@/hooks/useManutenzioniNelleCommesse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const SchedaIntervento = lazy(() => import("@/pages/azienda/TicketDetail").then((m) => ({ default: m.SchedaTicket })));
@@ -48,8 +49,17 @@ const FattureCanone = lazy(() => import("@/components/tickets/FattureCanoneManut
 type InterventoImpianto = Pick<Tables<"tickets">, "id" | "subject" | "status" | "priority" | "tipo" | "data_intervento_prevista" | "created_at" | "assigned_to" | "order_id" | "merce_stato" | "merce_mancante"> & Partial<Tables<"tickets">>;
 
 export default function ImpiantoDetail() {
-  const t = useT();
   const { id } = useParams<{ id: string }>();
+  return <SchedaManutenzione id={id} />;
+}
+
+/**
+ * La scheda di una manutenzione. È la stessa nelle due strade: da sola (Assistenza → Manutenzioni) o come
+ * sottocommessa di una commessa «Manutenzioni» (`macro`). Se è in una commessa, si apre sempre lì: una pagina sola.
+ */
+export function SchedaManutenzione({ id, macro = null }: { id: string | undefined; macro?: { id: string; nome: string } | null }) {
+  const t = useT();
+  const { search } = useLocation();
   const permissions = usePermissions();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -91,6 +101,10 @@ export default function ImpiantoDetail() {
     },
     enabled: !!id && !!effectiveCompany?.id,
   });
+
+  // La colonna arriva col tipo «Manutenzioni»: prima non c'è, e la scheda resta qui.
+  const commessaCollegata = (impianto as { commessa_manutenzione_id?: string | null } | undefined)?.commessa_manutenzione_id;
+  const { data: commessaViva } = useCommessaDellaScheda(commessaCollegata, !macro && !!permissions.canViewOrders);
 
   const { data: contratto } = useQuery({
     queryKey: ["contratto-impianto", id, effectiveCompany?.id],
@@ -319,6 +333,7 @@ export default function ImpiantoDetail() {
     onError: (e: Error) => toast.error(e.message || t("Operazione non riuscita")),
   });
 
+  const aggiornaCommesse = useAggiornaManutenzioniCommesse();
   const apriModificaContratto = () => {
     if (!contratto) return;
     setFormContratto({
@@ -359,6 +374,8 @@ export default function ImpiantoDetail() {
     onSuccess: () => {
       toast.success(t("Contratto aggiornato"));
       queryClient.invalidateQueries({ queryKey: ["contratto-impianto", id] });
+      // Col contratto attivo il cliente passa dalla commessa comune alla sua: ci pensa il database.
+      if (macro) aggiornaCommesse();
       setModificaContrattoOpen(false);
     },
     onError: (e: Error) => toast.error(e.message || t("Salvataggio non riuscito")),
@@ -388,6 +405,8 @@ export default function ImpiantoDetail() {
       <Button variant="outline" className="mt-4" onClick={() => navigate("/azienda/manutenzione")}>{t("Torna alla lista")}</Button>
     </div>
   );
+
+  if (!macro && commessaCollegata && commessaViva) return <Navigate replace to={`/azienda/ordini/${commessaViva}${search}`} />;
 
   const garanziaGiorni = impianto.garanzia_scadenza ? differenceInDays(new Date(impianto.garanzia_scadenza), new Date()) : null;
 
@@ -522,7 +541,7 @@ export default function ImpiantoDetail() {
           visita, incaricato e canone erano sparsi in fondo alla pagina. ── */}
       <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
         <div className="flex flex-wrap items-center gap-3 max-sm:flex-nowrap max-sm:gap-2">
-          <Button aria-label={t("Torna alle manutenzioni")} variant="ghost" size="sm" onClick={() => navigate("/azienda/manutenzione")} className="-ml-2 max-sm:hidden">
+          <Button aria-label={macro ? t("Torna a {nome}", { nome: macro.nome }) : t("Torna alle manutenzioni")} variant="ghost" size="sm" onClick={() => navigate(macro ? `/azienda/ordini/${macro.id}` : "/azienda/manutenzione")} className={cn("-ml-2", !macro && "max-sm:hidden")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0 flex-1">
@@ -532,7 +551,7 @@ export default function ImpiantoDetail() {
               )}
               <h1 className="min-w-0 text-xl font-bold capitalize max-sm:text-base max-sm:leading-tight">{impianto.tipo_impianto?.replace("_", " ")} {impianto.marca && `— ${impianto.marca}`}</h1>
             </div>
-            <p className="mt-0.5 truncate text-sm text-gray-500 max-sm:text-xs">{clienteNome}</p>
+            <p className="mt-0.5 truncate text-sm text-gray-500 max-sm:text-xs">{clienteNome}{macro && <> · <Link to={`/azienda/ordini/${macro.id}`} className="underline-offset-2 hover:underline">{macro.nome}</Link></>}</p>
           </div>
         {/* Barra azioni: secondaria icon-only, CTA che riempie su mobile. */}
         <div className="flex w-full items-center gap-2 sm:w-auto max-sm:w-auto max-sm:shrink-0">
@@ -598,19 +617,19 @@ export default function ImpiantoDetail() {
         {permissions.canViewOrders && <Button size="sm" variant="outline" className="gap-2" onClick={() => navigate("/azienda/ordini?tab=programmazione")}><Calendar className="h-4 w-4" /> {t("Programmazione")}</Button>}
       </div>
 
-      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm sm:p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-blue-100">{t("Valori degli interventi, parziali e da verificare")}</span></div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase text-blue-100">{t("Canone contrattuale")}</span><strong className="mt-1 block">{contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-blue-100">{contratto ? t("{valore} · non equivale all'incassato", { valore: String(contratto.tipo_fatturazione ?? "") }) : t("Nessun contratto collegato")}</span></button>
-          <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase text-blue-100">{t("Costi indicativi interventi")}</span><strong className="mt-1 block">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-blue-100">{t("Fatture e stime non ancora riconciliate")}</span></button>
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase text-blue-100">{t("Corrispettivi interventi")}</span><strong className="mt-1 block">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-blue-100">{t("Importi indicati, escluso il canone")}</span></button>
+      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm max-sm:p-3 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-blue-100 max-sm:hidden">{t("Valori degli interventi, parziali e da verificare")}</span></div>
+        <div className="mt-3 grid gap-2 max-sm:mt-2 max-sm:gap-1 sm:grid-cols-3">
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Canone contrattuale")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{contratto ? t("{valore} · non equivale all'incassato", { valore: String(contratto.tipo_fatturazione ?? "") }) : t("Nessun contratto collegato")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Costi indicativi interventi")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{t("Fatture e stime non ancora riconciliate")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Corrispettivi interventi")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-blue-100 max-sm:hidden">{t("Importi indicati, escluso il canone")}</span></button>
         </div>
       </section>}
 
-      <section aria-label={t("Stato della manutenzione")} className="grid overflow-hidden rounded-xl border border-slate-200 border-t-orange-500 bg-white shadow-sm sm:grid-cols-3">
-        <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-b p-3 text-left hover:bg-orange-50/60 sm:border-b-0 sm:border-r"><span className="block text-xs uppercase text-slate-500">{t("Interventi aperti")}</span><strong className="mt-1 block">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
-        <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-b p-3 text-left hover:bg-orange-50/60 sm:border-b-0 sm:border-r"><span className="block text-xs uppercase text-slate-500">{t("Prossima visita")}</span><strong className="mt-1 block">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
-        <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{t("Attività da fare")}</span><strong className="mt-1 block">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
+      <section aria-label={t("Stato della manutenzione")} className="grid overflow-hidden rounded-xl border border-slate-200 border-t-orange-500 bg-white shadow-sm grid-cols-3">
+        <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Interventi aperti")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
+        <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Prossima visita")}</span><strong className="mt-1 block max-sm:text-sm">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
+        <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left max-sm:p-2 hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Attività da fare")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
       </section>
 
       {/* ── Quattro schede, come la commessa (26/11/2026) ──────────────────

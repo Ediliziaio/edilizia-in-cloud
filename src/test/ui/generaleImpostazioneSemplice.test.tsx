@@ -43,8 +43,9 @@ describe("tipi di commessa in Impostazioni", () => {
   it("dice a chi serve ogni tipo, senza elencare commesse e senza offrire di crearne", () => {
     m.modelli = ["appalto", "sviluppo"];
     disegna();
-    expect(screen.getAllByRole("switch")).toHaveLength(4);
+    expect(screen.getAllByRole("switch")).toHaveLength(5);
     expect(screen.getByText(/Un contratto con un committente/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Manutenzioni" })).not.toBeChecked();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/azienda/impostazioni/cartelle-documenti#documenti-generali"]);
   });

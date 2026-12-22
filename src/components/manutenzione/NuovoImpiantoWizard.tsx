@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Loader2, ChevronRight, ChevronLeft, Check, Tag, UserPlus, Users, CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { portaNelleCommesse } from "@/hooks/useManutenzioniNelleCommesse";
 import { useTipiImpianto, useTipiIntervento } from "@/lib/manutenzione/tipiManutenzione";
 import { usePrezzoIntervento } from "@/lib/manutenzione/prezzoIntervento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -46,10 +47,16 @@ interface Props {
   open: boolean;
   onClose: () => void;
   companyId: string;
-  onSuccess: () => void;
+  /** Con `nelleCommesse`: la commessa «Manutenzioni» in cui è entrata, se ci è riuscita. */
+  onSuccess: (macroId?: string | null) => void;
+  /** Tipo «Manutenzioni» acceso: registrata la manutenzione, la mette anche nelle commesse. */
+  nelleCommesse?: boolean;
+  /** Dalla pagina di una commessa «Manutenzioni»: il suo cliente è già scelto e la commessa è quella. */
+  clienteIniziale?: string;
+  macroId?: string | null;
 }
 
-export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Props) {
+export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelleCommesse = false, clienteIniziale, macroId = null }: Props) {
   const tr = useT();
   const fieldId = useId();
   const focusReturn = useDialogFocusReturn();
@@ -59,7 +66,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
   const [step, setStep] = useState(1);
 
   // Step 1 fields
-  const [customerId, setCustomerId] = useState("");
+  const [customerId, setCustomerId] = useState(clienteIniziale ?? "");
   const [nuovoClienteOpen, setNuovoClienteOpen] = useState(false);
   const [tipoImpianto, setTipoImpianto] = useState("");
   const [marca, setMarca] = useState("");
@@ -226,10 +233,20 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
         if (tErr) throw tErr;
         progressRef.current.primoCreato = true;
       }
+
+      // 5. Nelle commesse. Se non riesce, la manutenzione c'è comunque: si porta dentro da Assistenza.
+      if (!nelleCommesse) return { macro: null, fuori: false };
+      try {
+        const gruppi = await portaNelleCommesse(companyId, [impiantoId], { macroId });
+        return { macro: gruppi.find((g) => g.cose.some((c) => c.impianto_id === impiantoId))?.macro_id ?? null, fuori: false };
+      } catch {
+        return { macro: null, fuori: true };
+      }
     },
-    onSuccess: () => {
-      toast.success(tr("Manutenzione registrata"));
-      onSuccess();
+    onSuccess: ({ macro, fuori }) => {
+      if (fuori) toast.warning(tr("Manutenzione registrata, ma non è entrata nelle commesse: portala dentro da Assistenza, scheda Manutenzioni."));
+      else toast.success(tr("Manutenzione registrata"));
+      onSuccess(macro);
       pendingRef.current = false;
       handleClose();
     },
@@ -242,7 +259,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
     progressRef.current = { impiantoId: null, contrattoId: null, pianoCreato: false, primoCreato: false };
     setCreatedImpiantoId(null);
     setStep(1);
-    setCustomerId(""); setTipoImpianto(""); setMarca(""); setModello(""); setMatricola("");
+    setCustomerId(clienteIniziale ?? ""); setTipoImpianto(""); setMarca(""); setModello(""); setMatricola("");
     setDataInstallazione(""); setGaranziaScadenza(""); setNoteTecniche("");
     setHasPiano(false); setTitoloManutenzione("Manutenzione ordinaria"); setFrequenza("annuale");
     setPrimaManutenzione(""); setTecnicoPreferito("__none__");
@@ -284,16 +301,16 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
               <div className="space-y-1.5">
                 <Label htmlFor={`${fieldId}-customerId`}>{tr("Cliente *")}</Label>
                 <div className="flex gap-2">
-                  <Select value={customerId} onValueChange={setCustomerId}>
+                  <Select value={customerId} onValueChange={setCustomerId} disabled={!!clienteIniziale}>
                     <SelectTrigger id={`${fieldId}-customerId`} className="flex-1"><SelectValue placeholder={tr("Seleziona cliente...")} /></SelectTrigger>
                     <SelectContent>
                       {clienti.map((c) => <SelectItem key={c.id} value={c.id}>{[c.first_name, c.last_name].filter(Boolean).join(" ") || c.id}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   {/* Cliente non ancora nel gestionale: si crea al volo. */}
-                  <Button type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
+                  {!clienteIniziale && <Button type="button" variant="outline" className="shrink-0 gap-1.5" onClick={() => setNuovoClienteOpen(true)}>
                     <UserPlus className="h-4 w-4" /><span className="max-sm:hidden">{tr("Nuovo")}</span>
-                  </Button>
+                  </Button>}
                 </div>
               </div>
               <div className="space-y-1.5">

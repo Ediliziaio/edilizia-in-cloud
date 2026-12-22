@@ -3,7 +3,7 @@
 // quelle già create restano e si possono ancora usare. L'elenco delle commesse sta in Commesse, non qui.
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, HardHat, KeyRound, Landmark, ShoppingCart, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, HardHat, KeyRound, Landmark, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,10 +12,10 @@ import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazio
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { messaggioGenerale, useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { DEFINIZIONI_MODELLI, MODELLI_GENERALE, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { DEFINIZIONI_MODELLI, MODELLI_GENERALE, modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { cn } from "@/lib/utils";
 
-const ICONE: Record<ModelloGenerale, LucideIcon> = { appalto: Landmark, sviluppo: Building2, compravendita: KeyRound };
+const ICONE: Record<ModelloGenerale, LucideIcon> = { appalto: Landmark, sviluppo: Building2, compravendita: KeyRound, manutenzione: Wrench };
 /** Una scelta: icona, cosa vuol dire e, a destra, l'interruttore (o lo stato, se non si accende da qui). */
 function Riga({ id, icona: Icona, titolo, descrizione, nota, acceso, comando }: {
   id: string; icona: LucideIcon; titolo: string; descrizione: string; nota?: string | false; acceso: boolean; comando: ReactNode;
@@ -45,7 +45,9 @@ export default function CommesseGeneraliConfig({ puoModificare, evidenziata = fa
     const scelti = acceso ? [...modelli, m] : modelli.filter((x) => x !== m);
     salva.mutate(scelti, {
       onSuccess: () => toast.success(acceso ? t("«{nome}» ora è in «Nuova commessa»", { nome: t(DEFINIZIONI_MODELLI[m].nome) }) : t("«{nome}» è spento", { nome: t(DEFINIZIONI_MODELLI[m].nome) })),
-      onError: (e) => toast.error(messaggioGenerale(e, "questa impostazione")),
+      onError: (e) => toast.error((e as { message?: string }).message === "Scelta non valida."
+        ? t("«{nome}» arriva con il prossimo aggiornamento.", { nome: t(DEFINIZIONI_MODELLI[m].nome) })
+        : messaggioGenerale(e, "questa impostazione")),
     });
   };
   const cambiaCliente = (attiva: boolean) => {
@@ -111,7 +113,7 @@ export default function CommesseGeneraliConfig({ puoModificare, evidenziata = fa
           );
         })}
 
-        {modelli.length > 0 && (
+        {modelliAMano(modelli).length > 0 && (
           <div className="px-2 py-1.5">
             <Button asChild size="sm" variant="ghost" className="h-10 px-2 sm:h-8">
               <Link to="/azienda/impostazioni/cartelle-documenti#documenti-generali">{t("Scegli i documenti richiesti")} <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden="true" /></Link>

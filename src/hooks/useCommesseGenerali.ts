@@ -228,7 +228,7 @@ export function useCommesseCollegabili(generaleId: string | undefined, enabled: 
 }
 
 /** Una commessa è entrata o uscita da una generale: tutto ciò che lo mostra va riletto, anche la generale da cui è uscita. */
-function invalidaAppartenenza(qc: ReturnType<typeof useQueryClient>) {
+export function invalidaAppartenenza(qc: ReturnType<typeof useQueryClient>) {
   for (const queryKey of [chiaviGenerali.tutte, ["commesse-collegabili"], ["order-contract-link"], ["mappa-commesse-generali"], ["generale-della-commessa"], ["orders"]]) {
     void qc.invalidateQueries({ queryKey });
   }
@@ -453,12 +453,37 @@ export function useGeneraleDellaCommessa(orderId: string | undefined) {
   });
 }
 
-/** Gli id delle commesse generali dell'azienda (per non contarle tra i lavori). Vuoto se la lettura fallisce. */
+/** Gli id delle commesse generali dell'azienda e delle schede di manutenzione (per non contarle tra i lavori). Vuoto se la lettura fallisce. */
+/** C'è almeno una commessa «Manutenzioni»? Solo allora esiste la colonna che ne segna le schede. */
+export async function haManutenzioniNelleCommesse(companyId: string, signal?: AbortSignal): Promise<boolean> {
+  try {
+    let lettura = db.from("commesse_generali").select("order_id").eq("company_id", companyId).eq("modello", "manutenzione").limit(1);
+    // La Regia lega ogni lettura all'azienda della scheda e la interrompe se si cambia pagina.
+    if (signal) lettura = lettura.setHeader("x-azienda-scheda", companyId).abortSignal(signal);
+    const { data, error } = await lettura;
+    return !error && !!data?.length;
+  } catch {
+    return false;
+  }
+}
+
+/** Una lettura di `orders` senza le schede di manutenzione: dieci caldaie non sono dieci cantieri aperti. */
+export function senzaManutenzioni<T>(lettura: T, presenti: boolean): T {
+  // La colonna non è ancora nei tipi generati: cast localizzato.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return presenti ? (lettura as any).eq("di_manutenzione", false) : lettura;
+}
+
 export async function leggiIdGenerali(companyId: string): Promise<string[]> {
   try {
     const { data, error } = await db.from("orders").select("id").eq("company_id", companyId).eq("workflow_kind", "generale").is("deleted_at", null).limit(5000);
     if (error) throw error;
-    return ((data ?? []) as { id: string }[]).map((r) => r.id);
+    const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+    if (!ids.length) return ids;
+    // Nemmeno le schede di manutenzione sono lavori a importo.
+    if (!(await haManutenzioniNelleCommesse(companyId))) return ids;
+    const schede = await db.from("orders").select("id").eq("company_id", companyId).eq("di_manutenzione", true).eq("workflow_kind", "commessa").is("deleted_at", null).limit(5000);
+    return [...ids, ...((schede.data ?? []) as { id: string }[]).map((r) => r.id)];
   } catch {
     return [];
   }

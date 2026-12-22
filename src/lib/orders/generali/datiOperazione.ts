@@ -158,6 +158,7 @@ export const SEZIONI_PER_MODELLO: Record<ModelloGenerale, readonly SezioneDati[]
   appalto: [APPALTO],
   sviluppo: [AREA, ACQUISTO_SVILUPPO, TITOLO, TECNICI],
   compravendita: [IMMOBILE, RISTRUTTURAZIONE, RIVENDITA],
+  manutenzione: [],
 };
 
 /**
@@ -169,6 +170,7 @@ export const SEZIONI_ACCANTO: Record<ModelloGenerale, readonly SezioneId[]> = {
   appalto: ["appalto"],
   sviluppo: ["area", "immobile"],
   compravendita: ["immobile"],
+  manutenzione: [],
 };
 
 export type DatiSezioni = Partial<Record<SezioneId, Record<string, string | number | boolean | null>>> & {

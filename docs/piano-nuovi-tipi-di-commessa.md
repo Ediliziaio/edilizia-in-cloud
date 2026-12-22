@@ -301,6 +301,15 @@ La 1 viene prima di tutto perché oggi l'app promette cose che non fa. La 2 è o
 - La ritenuta è in `clausoleFattura.ts` (`ritenuta_condominio`).
 - I versamenti dei proprietari **non** sono incassi: l'incasso è la fattura pagata dal condominio.
 
+**Tappa 3a: fatta in locale il 22/12/2026, da pubblicare**
+- Migrazione `20291231200000_manutenzioni_macro_commessa.sql` in `migrations-pending`, dopo la `20291231190000`. Finché non è applicata il tipo «Manutenzioni» si vede in Impostazioni ma non si accende.
+- Pagine: `MacroManutenzione.tsx` (la commessa del cliente), `SchedaManutenzione` in `ImpiantoDetail.tsx` (la stessa da Commesse e da Assistenza), `PortaNelleCommesse.tsx` (le manutenzioni che ci sono già, con l'anteprima).
+- `orders.di_manutenzione` segna macro e schede: niente automazioni, messaggi, fasi; fuori da cruscotto, regia, rapporto del mattino, scelta del cantiere su WhatsApp e portale del cliente. Lo scrive solo il database.
+- Chi legge `orders` per contare i cantieri usa `senzaManutenzioni(lettura, await haManutenzioniNelleCommesse(azienda))`: la colonna si chiede solo dove esiste.
+- Entrando nelle commesse la scheda prende gli interventi ancora aperti; quelli chiusi restano nella storia, perché il loro costo cadrebbe su mesi già passati.
+- Garanzia: il costo sta sul cantiere che ha installato, anche se la garanzia si decide dopo.
+- Un contratto attivo sposta da solo il cliente dalla commessa comune alla sua.
+
 **Tappa 7**
 - `generale_contratti` ha già `tetto_accordo`, `accordo_unitario`, `coefficiente_prezzi`, `quota_pct`, `importo_totale_appalto`. `ResiduoAccordo` in `CostruisciGenerale.tsx` mostra già quanto resta e avvisa sotto il 10% e oltre il tetto.
 - Garanzia: `OrderAssistenzaTab.tsx` elenca già gli interventi della commessa; il costo per manutenzione è in `ImpiantoDetail.tsx` (`costoGaranzia`). Manca la somma per commessa.

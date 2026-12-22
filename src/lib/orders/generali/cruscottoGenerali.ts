@@ -176,6 +176,8 @@ export function leggiCruscottoGenerali(data: unknown): CruscottoGenerali | null 
 
   for (const e of d.generali as Record<string, unknown>[]) {
     if (!e || typeof e !== "object" || e.in_corso === false) continue;
+    // Le manutenzioni non sono né appalti né operazioni: si seguono dalla loro pagina.
+    if (e.modello === "manutenzione") continue;
     const r = leggiRiepilogo(e.riepilogo);
     if (!r || typeof e.errore === "string") {
       nonLette += 1;

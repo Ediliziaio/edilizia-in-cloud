@@ -25,7 +25,7 @@
  * (l'OrdersList porta direttamente al flusso esistente).
  */
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, Calculator, HardHat, Layers, ShoppingCart, type LucideIcon } from "lucide-react";
+import { ArrowRight, Building2, Calculator, HardHat, Layers, ShoppingCart, Wrench, type LucideIcon } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
@@ -45,7 +45,7 @@ interface OrderTypeChoiceDialogProps {
   onScegliGenerale?: (modello: ModelloGenerale) => void;
 }
 
-const ICONE_GENERALE: Record<ModelloGenerale, LucideIcon> = { appalto: Layers, sviluppo: Building2, compravendita: Building2 };
+const ICONE_GENERALE: Record<ModelloGenerale, LucideIcon> = { appalto: Layers, sviluppo: Building2, compravendita: Building2, manutenzione: Wrench };
 
 const SCHEDA = "group rounded-lg border border-border bg-card p-4 text-left transition-all hover:border-primary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -113,7 +113,7 @@ export function OrderTypeChoiceDialog({ open, onOpenChange, appaltatore = false,
               className={SCHEDA}
               onClick={() => { onOpenChange(false); onScegliGenerale?.(m); }}
             >
-              <Scheda icona={ICONE_GENERALE[m]} titolo={t("Commessa generale · {nome}", { nome: t(DEFINIZIONI_MODELLI[m].nome) })} testo={t(DEFINIZIONI_MODELLI[m].perChi)} />
+              <Scheda icona={ICONE_GENERALE[m]} titolo={m === "manutenzione" ? t("Manutenzioni") : t("Commessa generale · {nome}", { nome: t(DEFINIZIONI_MODELLI[m].nome) })} testo={t(DEFINIZIONI_MODELLI[m].perChi)} />
             </button>
           ))}
 

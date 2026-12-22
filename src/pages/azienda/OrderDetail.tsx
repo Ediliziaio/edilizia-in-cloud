@@ -29,6 +29,9 @@ import { CommessaGeneraleDettaglio } from "@/components/orders/generali/Commessa
 import { PercorsoGenerale } from "@/components/orders/generali/PercorsoGenerale";
 import { ContractCosts } from "@/components/orders/ContractCosts";
 import { useOrderContractLink } from "@/hooks/useOrderContractLink";
+import { useGeneraleDellaCommessa, useImpostazioniCommesseGenerali, useIncassiUnita } from "@/hooks/useCommesseGenerali";
+import { useSchedaDellaCommessa } from "@/hooks/useManutenzioniNelleCommesse";
+import { FeatureRoute } from "@/components/auth/FeatureRoute";
 import { avanzamentoFasi, seminaSchedaCommessa, type SchedaCommessa } from "@/lib/orders/schedaCommessa";
 import { DuplicaLavoroDialog } from "@/components/orders/DuplicaLavoroDialog";
 import { useState, useMemo, useCallback, useRef, lazy, Suspense } from "react";
@@ -79,6 +82,7 @@ import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
 const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
+const SchedaManutenzione = lazy(() => import("@/pages/azienda/ImpiantoDetail").then(m => ({ default: m.SchedaManutenzione })));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
 const OrdineRapportiniCampo = lazy(() => import("@/components/orders/OrdineRapportiniCampo").then(m => ({ default: m.OrdineRapportiniCampo })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then(m => ({ default: m.RendicontiGiornalieri })));
@@ -178,7 +182,6 @@ import { DaApprovareAvviso, DaApprovareCommessa } from "@/components/orders/DaAp
 import { CollaudiDalCantiere } from "@/components/orders/CollaudiDalCantiere";
 import { conIncassiUnita, incassiDellaCommessa, nettoUnitaInLordo } from "@/lib/orders/incassiCommessa";
 import { riepilogoFattureCommessa } from "@/lib/orders/fattureCommessa";
-import { useIncassiUnita } from "@/hooks/useCommesseGenerali";
 import { caricaImportiFinanziari } from '@/lib/orders/importiFinanziari';
 import { costoMaterialiIvato } from "@/lib/orders/cassaMateriali";
 import { OrderBolleDdtCard, OrderFattureFornitoriCard, useBolleCommessa, useFattureFornitoriCommessa } from "@/components/orders/OrderDocumentiFornitore";
@@ -470,6 +473,11 @@ function OrderDetailInner() {
   });
   const schedaPronta = !!id && !!companyId && (scheda.isSuccess || scheda.isError);
   const contractLink = useOrderContractLink(schedaPronta ? id : undefined);
+  const manutenzioniAccese = useImpostazioniCommesseGenerali().modelli.includes("manutenzione");
+  const generaleDi = useGeneraleDellaCommessa(schedaPronta ? id : undefined);
+  const inManutenzioni = generaleDi.data?.modello === "manutenzione";
+  // La scheda ha le stesse porte della sua rotta in Assistenza: permesso «Manutenzioni» e funzione attiva.
+  const schedaManutenzione = useSchedaDellaCommessa(id, inManutenzioni && !!permissions.canViewManutenzione);
   // Commessa di un'unità in vendita: caparre, acconti e saldi registrati sull'unità contano come incassato.
   const incassiUnita = useIncassiUnita(id);
   const importiFinanziari=useQuery({queryKey:['commessa-importi-finanziari',companyId,id],enabled:!!companyId && !!id && permissions.canViewOrderAmounts,
@@ -1394,6 +1402,17 @@ function OrderDetailInner() {
   // La commessa generale usa la vista consolidata e i moduli operativi condivisi con le commesse collegate.
   if (contractLink.data?.workflow_kind === "generale") {
     return <div className="md:px-6 md:py-4"><CommessaGeneraleDettaglio generaleId={id!} /></div>;
+  }
+
+  // Dentro una commessa «Manutenzioni»: la scheda della manutenzione, non le schede di un cantiere.
+  // Un lavoro fuori contratto della stessa macro non ha una scheda e resta una commessa normale.
+  if ((manutenzioniAccese && generaleDi.isLoading) || (inManutenzioni && schedaManutenzione.isLoading)) {
+    return <div className="space-y-4 p-1" aria-busy="true"><Skeleton className="h-8 w-72" /><Skeleton className="h-40 w-full rounded-lg" /></div>;
+  }
+  if (inManutenzioni && schedaManutenzione.data) {
+    return <div className="md:px-6 md:py-4"><FeatureRoute featureKey="cantieri_avanzati"><Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
+      <SchedaManutenzione id={schedaManutenzione.data} macro={{ id: generaleDi.data!.id, nome: generaleDi.data!.nome ?? t("Manutenzioni") }} />
+    </Suspense></FeatureRoute></div>;
   }
 
   const operationalIntervention = contractLink.data?.workflow_kind === "intervento";
