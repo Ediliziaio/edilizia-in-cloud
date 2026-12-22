@@ -76189,5 +76189,7 @@ const dizionario: Dizionario = {
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "Les automatisations prévues par l'entreprise pour les devis acceptés se déclenchent. Si le contrat signé arrive ensuite, enregistre-le depuis «Changer le statut».",
   "Preventivo non ancora vinto": "Devis pas encore gagné",
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Tu peux créer le chantier tout de suite. Le contrat signé peut être chargé plus tard, s'il existe : ce n'est pas obligatoire.",
+  "Aggiornato {quando}": "Mis à jour {quando}",
+  "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Saisissez une fiche n'importe où et déposez-la dans la bonne colonne, ou utilisez «Déplacer». Les actions d'envoi ou de signature se terminent dans le document.",
 };
 export default dizionario;

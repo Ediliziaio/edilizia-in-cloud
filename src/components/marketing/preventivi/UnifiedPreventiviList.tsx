@@ -35,6 +35,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useModuliVendita } from "@/lib/moduli-vendita";
+import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -136,11 +137,15 @@ export interface UnifiedRow {
   scaduto?: boolean;
   totale: number | null;
   data: string;
+  /** Quando è stato creato. */
+  creato?: string | null;
+  /** Il modello del preventivatore usato (Finestre, Da vasca a doccia…), quando c'è. */
+  modello?: string | null;
   href: string;
 }
 
 const SCADUTO = { label: "Scaduto", className: "bg-amber-100 text-amber-800 border-amber-200" };
-const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
+export const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
 function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
@@ -178,17 +183,32 @@ export const STATO_UNIF_LABEL: Record<UnifiedStato, { label: string; className: 
 // source rispecchiata dalla vista DB v_preventivi_unificati.
 
 const PAGE_SIZE = 50;
+
+/** Il nome del modello come lo mostra la scelta del modello (Finestre e portefinestre, Da vasca a doccia…). */
+const NOMI_MODELLO = new Map<string, string>(
+  SALES_AREAS.flatMap((area) => area.interventions.map((i) => [`${area.sourceModule}/${i.id}`, i.title] as const)),
+);
+export function nomeModello(tipo: string, id: string | null | undefined): string | null {
+  if (!id) return null;
+  const nome = NOMI_MODELLO.get(`${tipo}/${id}`) ?? SALES_AREAS.flatMap((a) => a.interventions).find((i) => i.id === id)?.title;
+  if (nome) return nome;
+  const leggibile = id.replace(/[-_]+/g, " ").trim();
+  return leggibile ? leggibile.charAt(0).toLocaleUpperCase("it") + leggibile.slice(1) : null;
+}
+// Di serie tutto su una riga, con tipo e modello in colonna (22/12/2026): chi vuole meno colonne le spegne.
 const COLONNE_PREVENTIVI = [
   { chiave: "numero", etichetta: "Numero", fissa: true },
   { chiave: "cliente", etichetta: "Cliente" },
-  { chiave: "oggetto", etichetta: "Oggetto", spentaDiSerie: true },
-  { chiave: "tipo", etichetta: "Tipo", spentaDiSerie: true },
-  { chiave: "commerciale", etichetta: "Commerciale", spentaDiSerie: true },
+  { chiave: "oggetto", etichetta: "Oggetto" },
+  { chiave: "tipo", etichetta: "Tipo" },
+  { chiave: "modello", etichetta: "Modello" },
+  { chiave: "commerciale", etichetta: "Commerciale" },
   { chiave: "stato", etichetta: "Stato" },
   { chiave: "totale", etichetta: "Totale" },
   { chiave: "situazione", etichetta: "Situazione" },
-  { chiave: "scadenza", etichetta: "Scadenza", spentaDiSerie: true },
-  { chiave: "aggiornato", etichetta: "Aggiornato", spentaDiSerie: true },
+  { chiave: "scadenza", etichetta: "Scadenza" },
+  { chiave: "creato", etichetta: "Creato", spentaDiSerie: true },
+  { chiave: "aggiornato", etichetta: "Aggiornato" },
   { chiave: "referente", etichetta: "Referente", spentaDiSerie: true },
   { chiave: "fiscale", etichetta: "Dati fiscali", spentaDiSerie: true },
 ];
@@ -236,7 +256,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   const queryClient = useQueryClient();
   const sel = useTableSelection();
   const { moduli } = useModuliVendita();
-  const colonne = useColonneTabella("preventivi", COLONNE_PREVENTIVI);
+  const colonne = useColonneTabella("preventivi-v2", COLONNE_PREVENTIVI);
   const [scrollTabella, setScrollTabella] = useState<HTMLDivElement | null>(null);
   const [selectedPreview,mostra]=useState<UnifiedRow|null>(null);
   const [clienteCorrelato, setClienteCorrelato] = useState<UnifiedRow | null>(null);
@@ -454,7 +474,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("sr_progetti")
-        .select("id, code, intervento_titolo, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale_min, totale_max, consulente_id, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, intervento_titolo, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale_min, totale_max, consulente_id, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -479,7 +499,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("fv_progetti")
         .select(`
-          id, numero, stato, indirizzo, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota,
+          id, numero, modello:modello_snapshot->>modelId, stato, indirizzo, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota,
           created_by, created_at, updated_at, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva,
           cliente:marketing_contacts(first_name, last_name)
         `)
@@ -500,6 +520,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       return ((data ?? []) as Row[]).map((r) => ({
         id: r.id,
         numero: r.numero,
+        modello: (r as { modello?: string | null }).modello ?? null,
         indirizzo: r.indirizzo,
         email: r.cliente_email, telefono: r.cliente_telefono,
         stato: r.stato,
@@ -529,7 +550,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("rst_progetti")
-        .select("id, code, tipo_intervento, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, tipo_intervento, cantiere_indirizzo, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -551,7 +572,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("bgn_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -572,7 +593,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("tet_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -593,7 +614,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("clm_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -614,7 +635,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("ele_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -635,7 +656,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("idr_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -656,7 +677,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("pav_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         // La colonna deleted_at c'è dal 30/08/2026 (20280248000000_pav_progetti_cestino): senza
         // il filtro un progetto pavimenti spostato nel Cestino restava in elenco e nei KPI.
@@ -679,7 +700,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("pis_progetti")
-        .select("id, code, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
+        .select("id, code, modello:modello_snapshot->>modelId, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva, stato, totale, created_by, created_at, updated_at")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -736,6 +757,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const q of quotesData) {
       rows.push({
         id: q.id, tipo: "classico",
+        creato: q.created_at ?? null,
         numero: (q.quote_number ?? "—") + (q.revision_number ? ` · Rev. ${q.revision_number}` : ""),
         titolo: q.title?.trim() || q.description?.trim() || null,
         // Un'azienda o un ente pubblico in colonna col suo nome (un preventivo di prima con l'azienda scritta conta come azienda).
@@ -766,6 +788,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         : null;
       rows.push({
         id: s.id, tipo: "serramenti",
+        creato: s.created_at ?? null,
+        modello: nomeModello("serramenti", (s as { modello?: string | null }).modello),
         numero: s.code ?? "—",
         titolo: [s.intervento_titolo, s.cantiere_indirizzo].filter(Boolean).join(" · ") || null,
         cliente: nomeClienteRiga(s), referente: referenteRiga(s), fiscale: fiscaleRiga(s), clienteTipo: tipoCliente(s.cliente_tipo),
@@ -782,6 +806,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const f of fvData) {
       rows.push({
         id: f.id, tipo: "fotovoltaico",
+        creato: f.created_at ?? null,
+        modello: nomeModello("fotovoltaico", (f as { modello?: string | null }).modello),
         numero: f.numero ?? "—",
         titolo: f.indirizzo?.trim() || null,
         cliente: f.cliente_nome ?? "—", referente: f.referente, fiscale: f.fiscale, clienteTipo: f.clienteTipo,
@@ -798,6 +824,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const r of ristrutturazioneData) {
       rows.push({
         id: r.id, tipo: "ristrutturazione",
+        creato: r.created_at ?? null,
+        modello: nomeModello("ristrutturazione", (r as { modello?: string | null }).modello),
         numero: r.code ?? "—",
         titolo: [r.tipo_intervento, r.cantiere_indirizzo].filter(Boolean).join(" · ") || null,
         cliente: nomeClienteRiga(r), referente: referenteRiga(r), fiscale: fiscaleRiga(r), clienteTipo: tipoCliente(r.cliente_tipo),
@@ -814,6 +842,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const b of bagniData) {
       rows.push({
         id: b.id, tipo: "bagni",
+        creato: b.created_at ?? null,
+        modello: nomeModello("bagni", (b as { modello?: string | null }).modello),
         numero: b.code ?? "—",
         cliente: nomeClienteRiga(b), referente: referenteRiga(b), fiscale: fiscaleRiga(b), clienteTipo: tipoCliente(b.cliente_tipo),
         email: b.cliente_email, telefono: b.cliente_telefono,
@@ -829,6 +859,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const t of tettiData) {
       rows.push({
         id: t.id, tipo: "tetti",
+        creato: t.created_at ?? null,
+        modello: nomeModello("tetti", (t as { modello?: string | null }).modello),
         numero: t.code ?? "—",
         cliente: nomeClienteRiga(t), referente: referenteRiga(t), fiscale: fiscaleRiga(t), clienteTipo: tipoCliente(t.cliente_tipo),
         email: t.cliente_email, telefono: t.cliente_telefono,
@@ -844,6 +876,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const c of climatizzazioneData) {
       rows.push({
         id: c.id, tipo: "climatizzazione",
+        creato: c.created_at ?? null,
+        modello: nomeModello("climatizzazione", (c as { modello?: string | null }).modello),
         numero: c.code ?? "—",
         cliente: nomeClienteRiga(c), referente: referenteRiga(c), fiscale: fiscaleRiga(c), clienteTipo: tipoCliente(c.cliente_tipo),
         email: c.cliente_email, telefono: c.cliente_telefono,
@@ -859,6 +893,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const e of elettricoData) {
       rows.push({
         id: e.id, tipo: "elettrico",
+        creato: e.created_at ?? null,
+        modello: nomeModello("elettrico", (e as { modello?: string | null }).modello),
         numero: e.code ?? "—",
         cliente: nomeClienteRiga(e), referente: referenteRiga(e), fiscale: fiscaleRiga(e), clienteTipo: tipoCliente(e.cliente_tipo),
         email: e.cliente_email, telefono: e.cliente_telefono,
@@ -874,6 +910,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const td of termoidraulicoData) {
       rows.push({
         id: td.id, tipo: "termoidraulico",
+        creato: td.created_at ?? null,
+        modello: nomeModello("termoidraulico", (td as { modello?: string | null }).modello),
         numero: td.code ?? "—",
         cliente: nomeClienteRiga(td), referente: referenteRiga(td), fiscale: fiscaleRiga(td), clienteTipo: tipoCliente(td.cliente_tipo),
         email: td.cliente_email, telefono: td.cliente_telefono,
@@ -889,6 +927,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const pv of pavimentiData) {
       rows.push({
         id: pv.id, tipo: "pavimenti",
+        creato: pv.created_at ?? null,
+        modello: nomeModello("pavimenti", (pv as { modello?: string | null }).modello),
         numero: pv.code ?? "—",
         cliente: nomeClienteRiga(pv), referente: referenteRiga(pv), fiscale: fiscaleRiga(pv), clienteTipo: tipoCliente(pv.cliente_tipo),
         email: pv.cliente_email, telefono: pv.cliente_telefono,
@@ -904,6 +944,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const ps of piscineData) {
       rows.push({
         id: ps.id, tipo: "piscine",
+        creato: ps.created_at ?? null,
+        modello: nomeModello("piscine", (ps as { modello?: string | null }).modello),
         numero: ps.code ?? "—",
         cliente: nomeClienteRiga(ps), referente: referenteRiga(ps), fiscale: fiscaleRiga(ps), clienteTipo: tipoCliente(ps.cliente_tipo),
         email: ps.cliente_email, telefono: ps.cliente_telefono,
@@ -919,6 +961,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const c of computoData) {
       rows.push({
         id: c.id, tipo: "computo",
+        creato: c.created_at ?? null,
         numero: c.firma?.quote_number || "Computo",
         // «solo su questo PC» nel titolo, non nella colonna Commerciale, che sotto i 1280 px non si vede.
         titolo: [c.titolo.trim() || "Computo metrico", c.voci ? `${c.voci} ${c.voci === 1 ? "voce" : "voci"}` : null, c.locale ? "solo su questo PC" : null].filter(Boolean).join(" · "),
@@ -1458,7 +1501,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
               {visualizzazione === "pipeline" ? (
                 <PreventiviPipeline righe={filtered} selezionata={sel.isSelected} alterna={sel.toggle} correlati={setClienteCorrelato}
                   puoModificare={canEditPreventivi} puoEliminare={puoEliminare} puoDuplicare={sapDuplicare} inDuplicazione={inDuplicazione}
-                  duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={spostaPreventivo} />
+                  duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={spostaPreventivo} apri={mostra} />
               ) : (
               <div className="hidden lg:block">
                 <BarraScorrimentoOrizzontale contenitore={scrollTabella} className="mx-3 my-2" />
@@ -1483,11 +1526,13 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
                         const values: Record<string, React.ReactNode> = {
-                          numero: <div className="max-w-[155px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="text-muted-foreground">{tr(tipo.label)}</span>}</div>,
+                          numero: <div className="max-w-[155px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="block truncate text-xs text-muted-foreground">{tr(tipo.label)}</span>}</div>,
                           cliente: <div className="flex max-w-[240px] items-center gap-2"><div className="min-w-0"><span className="block truncate font-medium" title={r.cliente}>{r.cliente}</span>{noTitle&&r.titolo&&<span className="block truncate text-muted-foreground" title={r.titolo}>{r.titolo}</span>}</div>{nCorrelati > 1 && <button type="button" className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:underline" onClick={e => { e.stopPropagation(); setClienteCorrelato(r); }} aria-label={tr("{n} preventivi con il nome {nome}", { n: nCorrelati, nome: r.cliente })}>{nCorrelati}</button>}</div>,
-                          oggetto: <span className="block max-w-[260px] truncate" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
+                          oggetto: <span className="block max-w-[240px] truncate" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
                           tipo: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", tipo.className)}>{tr(tipo.label)}</Badge>,
-                          commerciale: r.commerciale_nome ?? "—",
+                          modello: <span className="block max-w-[180px] truncate" title={r.modello ?? undefined}>{r.modello ? tr(r.modello) : "—"}</span>,
+                          creato: formatDateSafe(r.creato),
+                          commerciale: <span className="block max-w-[150px] truncate" title={r.commerciale_nome ?? undefined}>{r.commerciale_nome ?? "—"}</span>,
                           stato: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
                           situazione: <span className={cn("block max-w-[180px] truncate", (eInScadenza(r,adessoElenco)||eDaSeguire(r,adessoElenco))&&"font-medium text-amber-800 dark:text-amber-300")} title={situazione}>{situazione}</span>,
                           totale: r.totale != null ? formatCurrency(r.totale) : "—",

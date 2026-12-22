@@ -76189,5 +76189,7 @@ const dizionario: Dizionario = {
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "كيخدمو الأتمتة اللي دارت الشركة للعروض المقبولة. إلا جا العقد الموقع من بعد، سجلو من «بدل الحالة».",
   "Preventivo non ancora vinto": "العرض باقي ما ربحناهش",
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "تقدر تخلق الطلبية دابا. العقد الموقع تقدر تطلعو من بعد، إلا كان: ماشي ضروري.",
+  "Aggiornato {quando}": "تحدّث {quando}",
+  "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "شد البطاقة من أي بلاصة وحطها فالعمود المناسب، ولا استعمل «نقل». الإجراءات اللي فيها إرسال ولا توقيع كتكمل فالوثيقة.",
 };
 export default dizionario;

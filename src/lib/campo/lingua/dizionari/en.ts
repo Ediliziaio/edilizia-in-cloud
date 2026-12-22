@@ -76189,5 +76189,7 @@ const dizionario: Dizionario = {
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "The automations the company set up for accepted quotes will run. If the signed contract arrives later, record it from «Change status».",
   "Preventivo non ancora vinto": "Quote not won yet",
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "You can create the job right away. The signed contract can be uploaded later, if there is one: it is not mandatory.",
+  "Aggiornato {quando}": "Updated {quando}",
+  "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Grab a card anywhere and drop it on the right column, or use «Move». Actions that need sending or signing are completed in the document.",
 };
 export default dizionario;

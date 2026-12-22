@@ -76466,5 +76466,7 @@ const dizionario: Dizionario = {
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "Nisen automatizimet që kompania ka vendosur për ofertat e pranuara. Nëse më pas vjen kontrata e nënshkruar, e regjistron nga «Ndrysho statusin».",
   "Preventivo non ancora vinto": "Oferta nuk është fituar ende",
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Mund ta krijosh porosinë menjëherë. Kontrata e nënshkruar mund të ngarkohet më vonë, nëse ka: nuk është e detyrueshme.",
+  "Aggiornato {quando}": "Përditësuar {quando}",
+  "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Kap një kartë nga çdo pikë dhe lëre në kolonën e duhur, ose përdor «Zhvendos». Veprimet që kërkojnë dërgim ose nënshkrim përfundojnë në dokument.",
 };
 export default dizionario;

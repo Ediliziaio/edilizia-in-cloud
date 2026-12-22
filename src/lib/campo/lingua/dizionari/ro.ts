@@ -76486,5 +76486,7 @@ const dizionario: Dizionario = {
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "Pornesc automatizările setate de firmă pentru ofertele acceptate. Dacă apoi sosește contractul semnat, îl înregistrezi din «Schimbă starea».",
   "Preventivo non ancora vinto": "Oferta nu este încă câștigată",
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Poți crea comanda imediat. Contractul semnat se poate încărca mai târziu, dacă există: nu este obligatoriu.",
+  "Aggiornato {quando}": "Actualizat {quando}",
+  "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Prinde o fișă din orice punct și las-o pe coloana potrivită sau folosește «Mută». Acțiunile care necesită trimitere sau semnătură se finalizează în document.",
 };
 export default dizionario;
