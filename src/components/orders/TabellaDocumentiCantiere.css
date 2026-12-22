@@ -9,7 +9,7 @@
   .documenti-cantiere > table,
   .documenti-cantiere > table > :is(thead, tbody) {
     display: block;
-    min-width: 0;
+    min-width: 0 !important; /* la larghezza minima della tabella è scritta sull'elemento */
     width: 100%;
   }
   .documenti-cantiere > table > :is(thead, tbody) > tr {
@@ -33,6 +33,9 @@
   }
   .documenti-cantiere td[data-voce="cantiere"] > :is(button, a) {
     padding: .375rem 0;
+  }
+  .documenti-cantiere td[data-voce].vuota {
+    display: none;
   }
   .documenti-cantiere td[data-voce="azioni"] {
     margin-left: auto;
