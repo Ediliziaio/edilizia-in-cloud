@@ -77302,7 +77302,6 @@ const dizionario: Dizionario = {
   "Puoi incollarlo tutto in una clausola o dividerlo in più parti. I punti vuoti, come «____», diventano campi da riempire su ogni documento.": "تقدر تلصقه كله في بند واحد أو تقسمه على كذا جزء. الأماكن الفاضية، زي «____»، بتبقى حقول تتملي في كل مستند.",
   "Inizia a scrivere": "ابدأ الكتابة",
   "Come esce, con dati d'esempio. I {n} campi da compilare escono come righe vuote.": "شكله وهو خارج، ببيانات تجريبية. الـ{n} حقول اللي محتاجة تتملي بتطلع سطور فاضية.",
-  "Indirizzo del cliente": "عنوان العميل",
   "Nome della tua azienda": "اسم شركتك",
   "Partita IVA della tua azienda": "الرقم الضريبي لشركتك",
   "Indirizzo della tua azienda": "عنوان شركتك",
