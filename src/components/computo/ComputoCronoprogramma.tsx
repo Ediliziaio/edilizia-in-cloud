@@ -2,16 +2,15 @@
  * Il cronoprogramma dei lavori nel passo Documento del preventivo con computo:
  * Silvio lo propone dalle voci del computo, oppure si parte dai capitoli; le
  * fasi si correggono in riga (inizio e durata in giorni lavorativi) e il Gantt
- * si ridisegna mentre si scrive. Con «Nel PDF» esce in una pagina sua.
+ * si ridisegna mentre si scrive. Nel PDF ha una pagina sua, accesa o spenta dalla riga del passo Documento.
  */
 import { useState } from "react";
-import { CalendarRange, Calculator, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Calculator, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import type { BozzaComputo } from "@/lib/computo/editorNativo";
 import { preparaCrono, type ClientCrono } from "../../../shared/piano-cantiere/cronoCalcolato.ts";
 import { regioneDaProvincia } from "../../../shared/piano-cantiere/regioni.ts";
@@ -81,12 +80,8 @@ export default function ComputoCronoprogramma({ bozza, companyId, onChange }: {
     finally { setChiedendo(false); }
   };
 
-  return <section aria-label={t("Cronoprogramma dei lavori")} className="space-y-3 rounded-lg border bg-white p-3">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0"><h3 className="flex items-center gap-1.5 text-sm font-semibold"><CalendarRange className="h-4 w-4 text-slate-500" />{t("Cronoprogramma dei lavori")}</h3>
-        <p className="text-xs text-muted-foreground">{crono.fasi.length ? `${crono.fasi.length} fasi · ${totale} giorni lavorativi${inizio ? `, fine il ${dataDelGiorno(inizio, totale).toLocaleDateString(intlCampo())}` : ""}` : t("Le fasi del cantiere in giorni lavorativi: Silvio le prepara dalle voci del computo.")}</p></div>
-      {!!crono.fasi.length && <label className="flex items-center gap-2 text-sm">{t("Nel PDF")}<Switch aria-label={t("Cronoprogramma nel PDF")} checked={bozza.mostraCronoprogrammaPdf !== false} onCheckedChange={mostraCronoprogrammaPdf => onChange({ mostraCronoprogrammaPdf })} /></label>}
-    </div>
+  return <section aria-label={t("Cronoprogramma dei lavori")} className="space-y-3">
+    <p className="text-xs text-muted-foreground">{crono.fasi.length ? `${crono.fasi.length} fasi · ${totale} giorni lavorativi${inizio ? `, fine il ${dataDelGiorno(inizio, totale).toLocaleDateString(intlCampo())}` : ""}` : t("Le fasi del cantiere in giorni lavorativi: Silvio le prepara dalle voci del computo.")}</p>
     {companyId && <div className="flex flex-wrap items-end gap-2">
       <div className="w-20 space-y-1"><Label htmlFor="crono-squadre" className="text-xs">{t("Squadre")}</Label>
         <Input id="crono-squadre" className="h-9" type="number" min={1} max={10} value={squadre} onChange={e => setSquadre(entro(e.target.value, 10))} /></div>

@@ -170,7 +170,7 @@ export function bozzaDalModello(bozza: BozzaComputo, m: ModelloComputo): BozzaCo
     riferimentoPrezzi: m.riferimentoPrezzi, ivaModalita: m.ivaModalita, ivaAliquota: m.ivaAliquota,
     condizioniContrattuali: m.condizioniContrattuali,
     contrattoOrigine: m.contrattoOrigine,
-    sezioniPdf: { ...m.sezioni, firme: m.sezioni.firme && m.mostraFirma },
+    sezioniPdf: { ...bozza.sezioniPdf, ...m.sezioni, firme: m.sezioni.firme && m.mostraFirma },
   };
 }
 

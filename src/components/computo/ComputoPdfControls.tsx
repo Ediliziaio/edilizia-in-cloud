@@ -16,15 +16,13 @@ export function ComputoFormatoSchede({ value, onChange, disabled }: {
   value: BozzaComputo["formatoPdf"]; onChange: (value: BozzaComputo["formatoPdf"]) => void; disabled?: boolean;
 }) {
   const t = useT();
-  return <div role="radiogroup" aria-label={t("Documento PDF")} className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))" }}>
-    {formati.map(([v, titolo, testo]) => {
-      const scelto = (value ?? "cliente") === v;
-      return <button key={v} type="button" role="radio" aria-checked={scelto} disabled={disabled} onClick={() => onChange(v)}
-        className={`rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:cursor-not-allowed disabled:opacity-60 ${scelto ? "border-orange-400 bg-orange-50 ring-1 ring-orange-300" : "border-slate-200 bg-white hover:border-orange-200"}`}>
-        <span className="block text-sm font-medium text-slate-900">{t(titolo)}</span>
-        <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">{t(testo)}</span>
-      </button>;
-    })}
+  const scelto = formati.find(([v]) => v === (value ?? "cliente"));
+  return <div className="space-y-1.5">
+    <div role="radiogroup" aria-label={t("Documento PDF")} className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(130px,1fr))]">
+      {formati.map(([v, titolo, testo]) => <button key={v} type="button" role="radio" aria-checked={scelto?.[0] === v} disabled={disabled} title={t(testo)} onClick={() => onChange(v)}
+        className={`min-h-12 rounded-lg border px-2.5 py-1.5 text-left text-sm font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:cursor-not-allowed disabled:opacity-60 ${scelto?.[0] === v ? "border-orange-400 bg-orange-50 text-slate-900 ring-1 ring-orange-300" : "border-slate-200 bg-white text-slate-700 hover:border-orange-200"}`}>{t(titolo)}</button>)}
+    </div>
+    {scelto && <p aria-live="polite" className="text-xs text-muted-foreground">{t(scelto[2])}</p>}
   </div>;
 }
 
