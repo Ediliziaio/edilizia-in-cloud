@@ -1,4 +1,20 @@
+-- Ricerca fatture: si parte dalla parola più RARA e si leggono solo le sue righe.
+--
+-- 22/12/2026: una ricerca di due parole (una comune, una rara) in Fatture ricevute rispondeva «Ricerca non
+-- disponibile». Non erano i permessi di chi cercava: la ricerca durava 8-10 secondi e il limite
+-- del ruolo authenticated è 8. Con 297.000 parole nell'indice, ogni passata costava 1,3 secondi:
+-- strpos() non è leakproof, quindi sotto le regole di lettura non può usare un indice, e le
+-- regole venivano valutate su ogni riga dell'azienda. Le passate erano più d'una, e partivano
+-- dalla parola più lunga (quella comune, 1.523 righe) invece che dalla più rara (26 righe).
+--
+-- parole_candidate() cerca in una passata sola (circa 60 ms) quali parole dell'indice contengono
+-- i termini, e restituisce il termine con meno righe. Le due funzioni di ricerca poi confrontano
+-- con «token = any(parole)», che usa la chiave primaria. Le righe restano filtrate dalle stesse
+-- regole di lettura, e ogni termine viene ancora verificato da contains_terms: cambia da dove si
+-- parte, non che cosa si trova.
+
 set local lock_timeout = '3s';
+
 create or replace function search_private.parole_candidate(p_company_id uuid, p_terms text[], p_phrases text[])
 returns table(candidate text, parole text[])
 language plpgsql stable security definer set search_path = ''

@@ -1,3 +1,17 @@
+-- Una fattura ricevuta che entra da un XML diventa un costo da sola (22/12/2026).
+--
+-- Prima l'importazione salvava la riga e si fermava: finché qualcuno non premeva «Contabilizza»,
+-- la fattura non era un costo, e segnarla pagata non bastava (il saldo conta i pagamenti del
+-- costo). 872 fatture di un'impresa risultavano «Da pagare» dopo essere state segnate pagate.
+--
+-- 1. contabilizza_fattura_ricevuta: due fatture dello stesso fornitore con lo stesso numero in anni
+--    diversi, senza scadenza nell'XML, davano lo stesso nome allo stesso costo e la seconda falliva
+--    (company_costs_unique_name_date). Se il nome è già preso, ci va anche la data.
+-- 2. fattura_xml_diventa_costo(fattura): la chiama l'importazione. Non crea doppioni: se per quel
+--    fornitore c'è già un costo senza fattura che può essere lo stesso, si ferma e lo dice.
+--
+-- Vale per le fatture che entrano da adesso: quelle già in archivio non si toccano.
+
 do $nome$
 declare
   v_f     regprocedure;
