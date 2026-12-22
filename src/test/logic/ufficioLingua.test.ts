@@ -888,7 +888,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/RicorrentiDialog.tsx",
     "src/components/costi/UtenzeTab.tsx",
     "src/components/creativita/PostComposerDialog.tsx",
-    "src/components/credits/ConsumoForecastChart.tsx",
     "src/components/credits/ConsumptionByService.tsx",
     "src/components/credits/CreditsHistory.tsx",
     "src/components/credits/DebitoAiAlert.tsx",

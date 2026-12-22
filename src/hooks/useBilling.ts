@@ -182,6 +182,20 @@ export function risparmioAnnuale(mensile: number, annuale: number): number {
   return Math.max(0, Math.round((mensile * 12 - annuale) * 100) / 100);
 }
 
+/**
+ * L'IVA si aggiunge al prezzo del piano, tranne a chi era già abbonato quando è arrivata (22/12/2026): paga ancora
+ * il prezzo tondo. Lo dicono le sue fatture Stripe pagate: la più recente che corrisponde al piano, con o senza IVA.
+ * Finché le fatture non ci sono (`undefined`) non si promette un importo più alto a chi ha un abbonamento in corso.
+ */
+export function ivaDaAggiungere(billing: BillingInfo | null | undefined, fatture: Pick<SubscriptionInvoice, "status" | "amountPaid">[] | undefined): boolean {
+  if (!billing || !abbonamentoSuStripe(billing)) return true;
+  if (!fatture) return false;
+  const tondo = Math.round((billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly) * 100);
+  const conIva = Math.round(tondo * 1.22);
+  const ultima = fatture.find((f) => f.status === "paid" && (f.amountPaid === tondo || f.amountPaid === conIva));
+  return ultima?.amountPaid !== tondo;
+}
+
 // ─── HOOK: PIANI ACQUISTABILI ─────────────────────────────────────────────────
 
 export interface SelectablePlan {

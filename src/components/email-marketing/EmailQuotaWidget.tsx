@@ -32,7 +32,7 @@ const fmtEur = (n: number | null | undefined) =>
   `${Number(n ?? 0).toLocaleString(intlCampo(), {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
-  })}`;
+  })} €`;
 
 export function EmailQuotaWidget() {
   const t = useT();
@@ -72,11 +72,21 @@ export function EmailQuotaWidget() {
   // v8.6.60 — "quota non configurata": piano senza limite definito o limit=0
   // (es. piano free/sconosciuto). Mostra empty state invece di "1 / 0".
   const noQuota = !unlimited && (q.effective_limit === 0 || q.effective_limit == null);
-  const pct = unlimited || noQuota
+  const pct = unlimited
     ? 0
     : q.effective_limit > 0
     ? Math.min(100, (q.sent_this_month / q.effective_limit) * 100)
     : 0;
+
+  // Nessuna quota nel piano: una riga, non un riquadro «Non configurata» che sembra un guasto.
+  if (noQuota) {
+    return (
+      <p className="flex items-start gap-2 text-sm text-muted-foreground">
+        <Mail className="mt-0.5 h-4 w-4 shrink-0" />
+        {t("Il tuo piano non include una quota email mensile. Ogni email si paga dal credito aziendale.")}
+      </p>
+    );
+  }
 
   return (
     <Card>
@@ -101,11 +111,7 @@ export function EmailQuotaWidget() {
               </div>
             </div>
           </div>
-          {noQuota ? (
-            <Badge variant="outline" className="gap-1 text-[11px]">
-              {t("Non configurata")}
-            </Badge>
-          ) : q.over_quota ? (
+          {q.over_quota ? (
             <Badge variant="destructive" className="gap-1 text-[11px]">
               <AlertTriangle className="h-3 w-3" />
               {t("Oltre quota")}
@@ -118,14 +124,9 @@ export function EmailQuotaWidget() {
           )}
         </div>
 
-        {noQuota ? (
-          <div className="text-xs text-muted-foreground">
-            {t("Il tuo piano non include una quota email mensile. Ogni email si paga dal credito aziendale.")}
-          </div>
-        ) : (
           <>
             <div className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-bold">{fmtInt(q.sent_this_month)}</span>
+              <span className="text-lg font-semibold tabular-nums">{fmtInt(q.sent_this_month)}</span>
               <span className="text-sm text-muted-foreground">
                 / {unlimited ? "∞" : fmtInt(q.effective_limit)} {t("email inviate questo mese")}
               </span>
@@ -142,7 +143,7 @@ export function EmailQuotaWidget() {
                 ) : (
                   <>
                     {t("Quota esaurita. Ogni email ulteriore costa")}{" "}
-                    <strong>{fmtEur(q.effective_price_eur)}</strong> {t("e viene scalata dal wallet.")}
+                    <strong>{fmtEur(q.effective_price_eur)}</strong> {t("e si scala dal credito.")}
                   </>
                 )
               ) : (
@@ -161,7 +162,6 @@ export function EmailQuotaWidget() {
               </Alert>
             )}
           </>
-        )}
       </CardContent>
     </Card>
   );

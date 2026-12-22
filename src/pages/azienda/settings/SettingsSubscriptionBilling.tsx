@@ -30,10 +30,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Pencil } from "lucide-react";
-import { useBillingInfo, useInvoices, useOpenBillingPortal, useSelectablePlans, useStripePaymentMethod, useAutoTopupFailure, useStartCardSetup, useStartPlanCheckout, abbonamentoDaAttivare, abbonamentoSuStripe, pagamentoFuoriDaStripe, risparmioAnnuale, type BillingInfo } from "@/hooks/useBilling";
+import { useBillingInfo, useInvoices, useOpenBillingPortal, useSelectablePlans, useStripePaymentMethod, useAutoTopupFailure, useStartCardSetup, useStartPlanCheckout, abbonamentoDaAttivare, abbonamentoSuStripe, pagamentoFuoriDaStripe, risparmioAnnuale, ivaDaAggiungere, type BillingInfo } from "@/hooks/useBilling";
 import { useBillingDetails } from "@/hooks/useBillingDetails";
+import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
+import { erroriDatiFatturazione } from "@/lib/impostazioni/datiFatturazione";
 import { formatCurrency } from "@/lib/formatters";
 import { format } from "date-fns";
 import { BillingDetailsCard } from "@/components/billing/BillingDetailsCard";
@@ -74,6 +76,12 @@ function formatPeriod(start: string | null, end: string | null): string {
   // "15 lug 2026 → 15 lug 2026" è rumore, mostriamo la sola data.
   if (s.toDateString() === e.toDateString()) return format(s, "d MMM yyyy", { locale: dateFnsCampo() });
   return `${format(s, "d MMM yyyy", { locale: dateFnsCampo() })} → ${format(e, "d MMM yyyy", { locale: dateFnsCampo() })}`;
+}
+
+/** Il giorno del pagamento; per una fattura non pagata, quello di emissione. */
+function dataFattura(inv: { paidAt: string | null; createdAt: string; periodStart: string | null }): string {
+  const giorno = inv.paidAt ?? inv.createdAt ?? inv.periodStart;
+  return giorno ? format(new Date(giorno), "d MMM yyyy", { locale: dateFnsCampo() }) : "—";
 }
 
 /** Restituisce label + colore brand pulito (visa, mastercard, amex…). */
@@ -227,6 +235,7 @@ function TabAbbonamenti() {
   const isYearly = suStripe && billing.billingCycle === "yearly";
   const prezzo = isYearly ? billing.planPriceYearly : billing.planPriceMonthly;
   const priceLabel = offerto ? t("Offerto") : prezzo > 0 ? formatCurrency(prezzo) : t("Gratuito");
+  const piuIva = ivaDaAggiungere(billing, fatture);
   const risparmio = risparmioAnnuale(billing.planPriceMonthly, billing.planPriceYearly);
   const passaAnnuale = suStripe && billing.billingCycle === "monthly" && !billing.cancelAtPeriodEnd && !billing.isInDunning
     && risparmio > 0 && piani.some((p) => p.id === billing.planId && p.hasYearlyPrice);
@@ -250,7 +259,7 @@ function TabAbbonamenti() {
             <div className="text-right">
               <div className="flex items-baseline gap-1 justify-end">
                 <span className="text-4xl font-bold tabular-nums">{priceLabel}</span>
-                {!offerto && prezzo > 0 && <span className="text-sm text-muted-foreground">+ {t("IVA")} / {isYearly ? t("anno") : t("mese")}</span>}
+                {!offerto && prezzo > 0 && <span className="text-sm text-muted-foreground">{piuIva ? `+ ${t("IVA")} ` : ""}/ {isYearly ? t("anno") : t("mese")}</span>}
               </div>
             </div>
           </div>
@@ -448,7 +457,7 @@ function TabAbbonamenti() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">{t("Passa a un piano superiore")}</p>
-                <p className="text-xs text-muted-foreground">{isYearly ? t("Più funzioni da subito. Ora paghi {prezzo} / anno.", { prezzo: `${priceLabel} + ${t("IVA")}` }) : t("Più funzioni da subito. Ora paghi {prezzo} / mese.", { prezzo: `${priceLabel} + ${t("IVA")}` })}</p>
+                <p className="text-xs text-muted-foreground">{isYearly ? t("Più funzioni da subito. Ora paghi {prezzo} / anno.", { prezzo: piuIva ? `${priceLabel} + ${t("IVA")}` : priceLabel }) : t("Più funzioni da subito. Ora paghi {prezzo} / mese.", { prezzo: piuIva ? `${priceLabel} + ${t("IVA")}` : priceLabel })}</p>
               </div>
               <Button size="sm" className="shrink-0" onClick={() => { setModifyOpen(false); setPlanDialog("upgrade"); }}>
                 {t("Scegli il piano")}
@@ -507,22 +516,45 @@ function TabPagamenti() {
   const isMobile = useIsMobile();
   const { data: billing } = useBillingInfo();
   const { data: invoices, isLoading: invoicesLoading, isError: fattureInErrore, refetch: rileggiFatture } = useInvoices();
-  const { data: billingDetails } = useBillingDetails();
+  const { data: billingDetails, isLoading: datiInLettura, isError: datiInErrore, refetch: rileggiDati } = useBillingDetails();
   const { data: pm, isLoading: pmLoading, isError: cartaInErrore, refetch: rileggiCarta } = useStripePaymentMethod();
   const { mutate: openPortal, isPending } = useOpenBillingPortal();
   const { mutate: aggiungiCarta, isPending: aggiuntaCartaInCorso } = useStartCardSetup();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Dialog gestito da DialogTrigger asChild (focus restore automatico).
+  const [datiAperti, setDatiAperti] = useState(false);
+  const [datiModificati, setDatiModificati] = useState(false);
+  const confermaUscita = useSettingsDraftGuard(datiAperti && datiModificati);
+  const [adesso] = useState(() => Date.now());
 
-  // I metodi di pagamento veri (carta last4, brand, scadenza) richiedono Stripe API
-  // server-side. Per ora mostriamo placeholder + CTA Stripe Portal.
   const hasStripeCustomer = !!billing?.stripeCustomerId;
   // Di ritorno da Stripe il webhook arriva un attimo dopo: niente secondo pagamento nel frattempo.
   const daAttivare = abbonamentoDaAttivare(billing) && searchParams.get("payment") !== "success";
   const pagamentoAParte = pagamentoFuoriDaStripe(billing) ? PAGAMENTO_A_PARTE[billing?.paymentMethod ?? ""] : undefined;
+  const daPagare = invoices?.filter((f) => f.status === "open" && f.amountDue > 0) ?? [];
+  const prezzo = billing ? (billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly) : 0;
+  const piuIva = ivaDaAggiungere(billing, invoices);
+  // L'ultimo giorno buono di una carta è l'ultimo del mese stampato: avviso due mesi prima.
+  const fineCarta = pm?.hasMethod && pm.expMonth && pm.expYear ? new Date(pm.expYear, pm.expMonth, 1).getTime() : null;
+  const carta = fineCarta === null ? null : fineCarta <= adesso ? "scaduta" : fineCarta - adesso < 60 * 86400_000 ? "in-scadenza" : null;
+  const campiMancanti = billingDetails ? Object.keys(erroriDatiFatturazione(billingDetails)).length : 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {/* Una fattura aperta viene prima di tutto: prima «Paga ora» era solo in fondo alla tabella. */}
+      {daPagare.map((f) => (
+        <div key={f.id} role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
+          <span className="min-w-0 flex-1">
+            {t("Fattura da pagare: {importo}", { importo: formatEurCents(f.amountDue, f.currency) })}{" "}
+            {f.periodStart && f.periodEnd && <span className="text-muted-foreground">{formatPeriod(f.periodStart, f.periodEnd)}</span>}
+          </span>
+          {f.invoiceUrl && (
+            <Button asChild size="sm" variant="destructive">
+              <a href={f.invoiceUrl} target="_blank" rel="noopener noreferrer">{t("Paga {importo}", { importo: formatEurCents(f.amountDue, f.currency) })}</a>
+            </Button>
+          )}
+        </div>
+      ))}
       {/* Prossimo addebito — a colpo d'occhio, stile GHL */}
       {billing?.currentPeriodEnd && abbonamentoSuStripe(billing) && billing.planPriceMonthly > 0 && (
         <div className="rounded-xl border bg-muted/30 px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -533,9 +565,10 @@ function TabPagamenti() {
             </span>
           ) : (
             <span>
-              {t("Prossimo addebito:")} <strong>{formatCurrency(billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly)} + {t("IVA")}</strong> {t("il")}{" "}
+              {t("Prossimo addebito:")} <strong>{formatCurrency(prezzo)}{piuIva ? ` + ${t("IVA")}` : ""}</strong> {t("il")}{" "}
               <strong>{format(new Date(billing.currentPeriodEnd), "d MMMM yyyy", { locale: dateFnsCampo() })}</strong>
               {pm?.hasMethod && pm.last4 ? <>{" "}{pm.type === "sepa_debit" ? t("sul conto •••• {last4}", { last4: pm.last4 }) : t("su {label} •••• {last4}", { label: String(brandLabel(pm.brand).label ?? ""), last4: String(pm.last4 ?? "") })}</> : null}
+              {piuIva && <span className="text-muted-foreground"> · {t("{totale} IVA compresa", { totale: formatCurrency(Math.round(prezzo * 122) / 100) })}</span>}
             </span>
           )}
         </div>
@@ -599,6 +632,7 @@ function TabPagamenti() {
                     ) : (
                       t("Carta registrata")
                     )}
+                    {carta && <span className={carta === "scaduta" ? "font-medium text-destructive" : "font-medium text-amber-700 dark:text-amber-400"}> · {carta === "scaduta" ? t("scaduta: cambiala con «Gestisci»") : t("sta per scadere: cambiala con «Gestisci»")}</span>}
                     {pm.funding ? ` · ${pm.funding === "credit" ? t("Credito") : pm.funding === "debit" ? t("Debito") : pm.funding}` : null}
                   </p>
                 </div>
@@ -630,73 +664,70 @@ function TabPagamenti() {
           </CardContent>
         </Card>
 
-        {/* Card Informazioni fiscali — vero <button> via DialogTrigger asChild
-            per focus restore automatico + supporto screen reader. */}
-        <Dialog>
-          <DialogTrigger asChild>
-            <button
-              type="button"
-              className="text-left w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
-              aria-label={t("Apri modifica informazioni fiscali")}
-            >
-              <Card className="transition-colors hover:bg-muted/40 h-full">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                    {t("Informazioni fiscali")}
-                  </CardTitle>
-                  <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                </CardHeader>
-                <CardContent>
-                  {/* Nessun «Verificato» accanto alla P.IVA: nessun controllo la verifica (si chiede solo che non sia troppo corta). */}
-                  {billingDetails?.legal_name || billingDetails?.vat_number ? (
-                    <div className="space-y-2">
-                      {billingDetails.legal_name && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("Ragione sociale")}</p>
-                          <p className="text-sm font-medium truncate">{billingDetails.legal_name}</p>
-                        </div>
-                      )}
-                      {billingDetails.vat_number && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">P.IVA</p>
-                          <p className="text-sm font-medium font-mono">{billingDetails.vat_number}</p>
-                        </div>
-                      )}
-                      {(billingDetails.address_line1 || billingDetails.city) && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("Sede legale")}</p>
-                          <p className="text-sm font-medium truncate">
-                            {[billingDetails.address_line1, [billingDetails.postal_code, billingDetails.city].filter(Boolean).join(" ")]
-                              .filter(Boolean).join(", ")}
-                          </p>
-                        </div>
-                      )}
-                      {billingDetails.invoice_email && (
-                        <div>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{t("Email fatturazione")}</p>
-                          <p className="text-sm font-medium truncate">{billingDetails.invoice_email}</p>
-                        </div>
-                      )}
+        {/* Card Informazioni fiscali */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+              {t("Informazioni fiscali")}
+            </CardTitle>
+            {billingDetails && !datiInErrore && (
+              <Button variant="outline" size="sm" className="h-7 px-2 gap-1 text-xs" aria-label={t("Apri modifica informazioni fiscali")} onClick={() => setDatiAperti(true)}>
+                <Pencil className="h-3 w-3" /> {t("Modifica")}
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent>
+            {/* Nessun «Verificato» accanto alla P.IVA: si controllano le cifre, non che esista davvero. */}
+            {datiInLettura ? (
+              <div className="space-y-2"><Skeleton className="h-4 w-48" /><Skeleton className="h-4 w-32" /></div>
+            ) : datiInErrore ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted-foreground">{t("Non riusciamo a leggere i dati di fatturazione.")}</p>
+                <Button size="sm" variant="outline" onClick={() => void rileggiDati()}>{t("Riprova")}</Button>
+              </div>
+            ) : billingDetails ? (
+              <div className="space-y-3">
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+                  {([
+                    [t("Ragione sociale"), billingDetails.legal_name],
+                    [t("Partita IVA"), billingDetails.vat_number || null],
+                    [t("Codice Fiscale"), billingDetails.vat_number ? null : billingDetails.tax_code],
+                    [t("Sede legale"), [billingDetails.address_line1, [billingDetails.postal_code, billingDetails.city, billingDetails.province && `(${billingDetails.province})`].filter(Boolean).join(" ")].filter(Boolean).join(", ")],
+                    [t("Dove ricevi la fattura"), billingDetails.sdi_code && billingDetails.sdi_code !== "0000000" ? `SDI ${billingDetails.sdi_code}` : billingDetails.pec],
+                    [t("Email fatturazione"), billingDetails.invoice_email],
+                  ] as [string, string | null | undefined][]).filter(([, valore]) => valore).map(([nome, valore]) => (
+                    <div key={nome} className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">{nome}</dt>
+                      <dd className="break-words text-sm font-medium">{valore}</dd>
                     </div>
-                  ) : (
-                    <div className="text-center py-4">
-                      <p className="text-sm text-muted-foreground mb-2">{t("Nessuna informazione fiscale")}</p>
-                      <p className="text-xs text-muted-foreground">{t("Clicca qui per compilare i dati di fatturazione.")}</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </button>
-          </DialogTrigger>
+                  ))}
+                </dl>
+                {campiMancanti > 0 && (
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                    {campiMancanti === 1 ? t("Un campo manca o è da correggere.") : t("{n} campi mancano o sono da correggere.", { n: campiMancanti })}
+                    <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setDatiAperti(true)}>{t("Completa")}</Button>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t("Mancano i dati con cui intestare le tue fatture.")}</p>
+                <Button size="sm" onClick={() => setDatiAperti(true)}>{t("Compila i dati")}</Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Dialog open={datiAperti} onOpenChange={(apri) => { if (apri || confermaUscita()) { setDatiAperti(apri); setDatiModificati(false); } }}>
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{t("Dati di fatturazione")}</DialogTitle>
               <DialogDescription>
-                {t("Anagrafica fiscale completa usata per le fatture EdiliziaInCloud.")}
+                {t("A chi intestiamo le fatture di EdiliziaInCloud. Possono essere diversi dai dati della tua azienda.")}
               </DialogDescription>
             </DialogHeader>
-            <BillingDetailsCard />
+            <BillingDetailsCard onModificato={setDatiModificati} onSalvato={() => { setDatiModificati(false); setDatiAperti(false); }} />
           </DialogContent>
         </Dialog>
       </div>
@@ -733,9 +764,8 @@ function TabPagamenti() {
               <Button size="sm" variant="outline" onClick={() => void rileggiFatture()}>{t("Riprova")}</Button>
             </div>
           ) : !invoices || invoices.length === 0 ? (
-            <div className="text-center py-12">
-              <Receipt className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
-              <p className="font-medium">{t("Nessun pagamento ancora registrato")}</p>
+            <div className="rounded-lg border border-dashed px-4 py-5 text-center">
+              <p className="text-sm font-medium">{t("Nessun pagamento ancora registrato")}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 {pagamentoAParte ? t("Qui compaiono solo gli addebiti fatti con Stripe.") : t("I pagamenti appariranno qui dopo il primo addebito.")}
               </p>
@@ -749,7 +779,7 @@ function TabPagamenti() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
                         <span className="text-sm font-semibold">
-                          {inv.periodStart ? format(new Date(inv.periodStart), "d MMM yyyy", { locale: dateFnsCampo() }) : "—"}
+                          {dataFattura(inv)}
                         </span>
                         <StatoFattura stato={inv.status} />
                       </div>
@@ -770,7 +800,12 @@ function TabPagamenti() {
                           <Download className="h-4 w-4" />
                         </Button>
                       )}
-                      {inv.invoiceUrl && (
+                      {inv.invoiceUrl && inv.status === "open" && (
+                        <Button asChild size="sm" className="h-8 px-2 text-xs">
+                          <a href={inv.invoiceUrl} target="_blank" rel="noopener noreferrer">{t("Paga ora")}</a>
+                        </Button>
+                      )}
+                      {inv.invoiceUrl && inv.status !== "open" && (
                         <Button
                           variant="ghost" size="icon" aria-label={t("Apri fattura online")} className="h-8 w-8"
                           onClick={() => window.open(inv.invoiceUrl!, "_blank")}
@@ -801,9 +836,7 @@ function TabPagamenti() {
                     {invoices.map((inv) => (
                       <TableRow key={inv.id}>
                         <TableCell className="text-sm whitespace-nowrap">
-                          {inv.paidAt
-                            ? format(new Date(inv.paidAt), "d MMM yyyy", { locale: dateFnsCampo() })
-                            : inv.periodStart ? format(new Date(inv.periodStart), "d MMM yyyy", { locale: dateFnsCampo() }) : "—"}
+                          {dataFattura(inv)}
                         </TableCell>
                         <TableCell>
                           <p className="text-sm font-medium">{t("Abbonamento")}</p>
