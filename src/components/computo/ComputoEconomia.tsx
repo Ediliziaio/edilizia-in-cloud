@@ -19,7 +19,7 @@ import { codiciSenzaCosto } from "@/lib/computo/costiDalListino";
 import { Button } from "@/components/ui/button";
 import ComputoIva from "./ComputoIva";
 import { BarraRate, CambiaPiano, SceltaPiano, coloreRata, type PianoPagamento } from "./PianiPagamento";
-import { MOMENTI_RATA, MOMENTI_SAL, TERMINI_RATA, analizzaEconomia, pianiPredefiniti, rataVuota, testoTermine, type MomentoRata, type Rata, type RitenutaGaranzia } from "@/lib/computo/economiaComputo";
+import { MOMENTI_RATA, MOMENTI_SAL, TERMINI_RATA, analizzaEconomia, pianiPredefiniti, pianoConAcconto, rataVuota, testoTermine, type MomentoRata, type Rata, type RitenutaGaranzia } from "@/lib/computo/economiaComputo";
 import { durataTotale } from "@/lib/computo/cronoprogramma";
 import { calcolaVoce, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
@@ -38,6 +38,8 @@ type Props = {
   onCronoprogramma?: () => void;
   onCompletaPrezzi?: () => void;
   onApriAnalisi?: () => void;
+  /** Mostra o nasconde costi e margini: c'è solo per chi ha il permesso di vederli. */
+  onMostraMargini?: (mostra: boolean) => void;
   onCostiDalListino?: () => Promise<number>;
   conModelliAzienda?: boolean;
   ambitoAnalisi?: { companyId: string; draftId: string };
@@ -56,7 +58,7 @@ function EconomiaConAnalisi(props: Props & { ambitoAnalisi: NonNullable<Props["a
   return <ComputoEconomiaVista {...props} analisiCosti={dati.analisi} attesaCosti={dati.attesa} erroreCosti={dati.errore} />;
 }
 
-function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, onCronoprogramma, onCompletaPrezzi, onApriAnalisi, onCostiDalListino, conModelliAzienda = false,
+function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, onCronoprogramma, onCompletaPrezzi, onApriAnalisi, onMostraMargini, onCostiDalListino, conModelliAzienda = false,
   analisiCosti, attesaCosti = false, erroreCosti }: Props & { analisiCosti?: AnalisiCosti; attesaCosti?: boolean; erroreCosti?: string }) {
   const tTesto = useT();
   const costiDisponibili = !attesaCosti && !erroreCosti;
@@ -136,6 +138,9 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
   const mostraImporti = valorizzate > 0;
   const completo = analisi.progressivo.totaleCompleto;
   const erroreSconto = sconto.errore;
+  const tonoMargine = analisi.marginePerc == null ? "" : analisi.marginePerc < 10 ? "text-red-700" : analisi.marginePerc < 20 ? "text-amber-700" : "text-emerald-700";
+  // Quanto si può ancora togliere prima di scendere sotto il 20% (la soglia sotto cui il passo avvisa), per difetto all'euro.
+  const spazioSconto = analisi.marginePerc != null && analisi.marginePerc > 20 && analisi.costo > 0 ? Math.floor(analisi.netto - analisi.costo / 0.8) : 0;
   const importo = (n: number | null) => mostraImporti && n != null ? `${formatEuro(n)} €` : "—";
 
   return <div className="space-y-3">
@@ -187,7 +192,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         </section>
       </div>
     <div className="relative border-t">
-    {onApriAnalisi && <Button type="button" size="sm" variant="ghost" className="absolute right-2 top-0.5 z-10 h-9 text-xs" onClick={onApriAnalisi}>{tTesto("Apri analisi costi")}</Button>}
+    {onApriAnalisi && !vediMargini && <Button type="button" size="sm" variant="ghost" className="absolute right-2 top-0.5 z-10 h-9 text-xs" onClick={onApriAnalisi}>{tTesto("Apri analisi costi")}</Button>}
     <details open={(capitoli.size > 1 && capitoli.size <= 5) || undefined} className="min-w-0">
       <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">{tTesto("Riepilogo per capitolo")} <span className="ml-1 text-xs font-normal text-muted-foreground">{capitoli.size === 1 ? tTesto("1 capitolo") : tTesto("{size} capitoli", { size: String(capitoli.size) })}</span></summary>
     <section aria-label={tTesto("Riepilogo per capitolo")} className="border-t">
@@ -314,9 +319,19 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
       </div>}
     </section>
 
-    {vediMargini && <section aria-label={tTesto("Margini e cassa")} className="space-y-3 rounded-lg border border-slate-300 bg-slate-50/60 p-3">
-      <div className="flex items-center justify-between gap-2"><h3 className="flex items-center gap-1.5 text-sm font-semibold"><TrendingUp className="h-4 w-4 text-slate-500" />{tTesto("Margini e cassa")}</h3>
-        <span className="text-[11px] text-muted-foreground">{tTesto("Solo per chi vede costi e margini · mai nel PDF")}</span></div>
+    {!vediMargini && onMostraMargini && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border bg-white py-1.5 pl-4 pr-2">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm"><TrendingUp className="h-4 w-4 text-slate-500" aria-hidden="true" /><span className="font-medium">{tTesto("Margini e cassa")}</span>
+        <span className="text-xs text-muted-foreground">{tTesto("Solo per chi vede costi e margini · mai nel PDF")}</span></p>
+      <Button type="button" size="sm" variant="ghost" className="h-9 text-xs" onClick={() => onMostraMargini(true)}>{tTesto("Mostra i margini")}</Button>
+    </div>}
+    {vediMargini && <section aria-label={tTesto("Margini e cassa")} className="space-y-2.5 rounded-lg border bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2"><h3 className="text-sm font-semibold">{tTesto("Margini e cassa")}</h3>
+          <span className="text-xs text-muted-foreground">{tTesto("Solo per chi vede costi e margini · mai nel PDF")}</span></div>
+        <div className="flex items-center gap-1">
+          {onMostraMargini && <Button type="button" size="sm" variant="ghost" className="h-9 text-xs lg:h-8" onClick={() => onMostraMargini(false)}>{tTesto("Nascondi")}</Button>}
+          {onApriAnalisi && <Button type="button" size="sm" variant="outline" className="h-9 text-xs lg:h-8" onClick={onApriAnalisi}>{tTesto("Apri analisi costi")}</Button>}
+        </div></div>
       {costiDisponibili && onCostiDalListino && (daCercare > 0 || cerca.stato === "fatto") && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-white px-2 py-1.5 text-xs">
         <span className="text-muted-foreground">
           {cerca.stato === "fatto"
@@ -333,26 +348,24 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         : analisi.costo <= 0 && !analisi.progressivo.margineCompleto
         ? <p className="text-sm text-muted-foreground">{tTesto("Completa i costi nell’analisi o nelle voci del computo per vedere margini, cassa e rischi.")}</p>
         : <>
-          <dl className="grid gap-2 sm:grid-cols-4">
-            {([["Costo stimato", `${formatEuro(analisi.costo)} €`], ["Margine", analisi.margine===null?"Parziale":`${formatEuro(analisi.margine)} €`], ["Margine %", analisi.marginePerc == null ? "—" : `${analisi.marginePerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`],
-              ["Esposizione massima", analisi.cassa ? (analisi.esposizioneMassima < 0 ? `${formatEuro(-analisi.esposizioneMassima)} €` : "Nessuna") : "—"]] as const).map(([k, val]) =>
-              <div key={k} className="rounded-md border bg-white p-2"><dt className="text-[11px] text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums">{val}</dd></div>)}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-md bg-slate-50 px-3 py-2.5 sm:grid-cols-3">
+            <div><dt className="text-xs text-muted-foreground">{tTesto("Costo stimato")}</dt><dd className="font-semibold tabular-nums">{`${formatEuro(analisi.costo)} €`}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">{tTesto("Margine")}</dt><dd className={`flex flex-wrap items-baseline gap-x-1.5 font-semibold tabular-nums ${tonoMargine}`}>
+              <span>{analisi.margine === null ? tTesto("Parziale") : `${formatEuro(analisi.margine)} €`}</span>
+              {analisi.marginePerc != null && <span className="text-xs">{`${analisi.marginePerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</span>}</dd></div>
+            <div className="max-sm:col-span-2"><dt className="text-xs text-muted-foreground">{tTesto("Da anticipare di tasca tua")}</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-1.5 font-semibold tabular-nums"><span>{analisi.cassa ? (analisi.esposizioneMassima < 0 ? `${formatEuro(-analisi.esposizioneMassima)} €` : tTesto("Niente")) : "—"}</span>
+                {analisi.cassa && analisi.giornoEsposizione != null && <span className="text-xs font-normal text-muted-foreground">{tTesto("al giorno {n} di lavoro", { n: analisi.giornoEsposizione })}</span>}</dd></div>
           </dl>
+          {spazioSconto > 0 && <p className="text-xs text-muted-foreground">{tTesto("Se il cliente tratta, puoi togliere ancora {importo} € e restare al 20% di margine.", { importo: formatEuro(spazioSconto) })}</p>}
+          {!!analisi.rischi.length && <ul className="space-y-1">{analisi.rischi.map(r => <li key={r.testo} className={`flex items-start gap-1.5 text-sm ${r.livello === "alto" ? "text-red-800" : "text-amber-800"}`}><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{r.testo}</li>)}</ul>}
+          {analisi.accontoConsigliato != null && <Button type="button" size="sm" variant="outline" className="h-auto min-h-9 whitespace-normal py-1.5 text-left text-xs"
+            onClick={() => cambiaRate(pianoConAcconto(rate, analisi.accontoConsigliato!, analisi.quotaAMisura))}>{tTesto("Porta l'acconto al {accontoConsigliato}% e riproporziona le altre rate", { accontoConsigliato: String(analisi.accontoConsigliato) })}</Button>}
           <details className="rounded-md border bg-white">
-            <summary className="cursor-pointer px-3 py-2 text-xs font-medium">{tTesto("Flusso di cassa e rischi")}</summary>
+            <summary className="cursor-pointer px-3 py-2.5 text-xs font-medium">{tTesto("Flusso di cassa")}</summary>
             <div className="space-y-3 border-t p-3">
           {analisi.cassa && <GraficoCassa punti={analisi.cassa} />}
           {!analisi.cassa && <p className="text-xs text-muted-foreground">{tTesto("Per il flusso di cassa servono il cronoprogramma")}{onCronoprogramma && <> (<button type="button" className="underline" onClick={onCronoprogramma}>{tTesto("passo Documento")}</button>)</>} {tTesto("e un piano dei pagamenti che fa 100%.")}</p>}
-          {!!analisi.rischi.length && <ul className="space-y-1">{analisi.rischi.map(r => <li key={r.testo} className={`flex items-start gap-1.5 text-sm ${r.livello === "alto" ? "text-red-800" : "text-amber-800"}`}><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{r.testo}</li>)}</ul>}
-          {analisi.accontoConsigliato != null && <Button type="button" size="sm" variant="outline" onClick={() => {
-            const acconto = analisi.accontoConsigliato!;
-            // Le rate a misura non si riproporzionano: non hanno una percentuale da scalare.
-            const altre = rate.filter(r => r.evento !== "firma_contratto");
-            const resto = altre.reduce((t, r) => t + (r.base === "avanzamento" ? 0 : Number(r.percentuale.replace(",", ".")) || 0), 0);
-            const scala = resto > 0 ? (100 - acconto - analisi.quotaAMisura) / resto : 0;
-            cambiaRate([{ ...rataVuota("Acconto"), percentuale: String(acconto), evento: "firma_contratto" },
-              ...altre.map(r => r.base === "avanzamento" ? r : { ...r, percentuale: String(Math.round((Number(r.percentuale.replace(",", ".")) || 0) * scala * 100) / 100).replace(".", ",") })]);
-          }}>{tTesto("Porta l'acconto al {accontoConsigliato}% e riproporziona le altre rate", { accontoConsigliato: String(analisi.accontoConsigliato ?? "") })}</Button>}
             </div>
           </details>
         </>}
@@ -368,11 +381,11 @@ function GraficoCassa({ punti }: { punti: { giorno: number; saldo: number }[] })
   const x = (g: number) => pad + (g / Math.max(1, punti.at(-1)!.giorno)) * (W - pad * 2);
   const y = (v: number) => pad + (max - v) / Math.max(1, max - min) * (H - pad * 2);
   const linea = punti.map((p, k) => `${k ? "L" : "M"}${x(p.giorno).toFixed(1)},${y(p.saldo).toFixed(1)}`).join(" ");
-  return <figure className="rounded-md border bg-white p-2">
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-28 w-full" role="img" aria-label={t("Saldo di cassa del cantiere giorno per giorno")}>
-      <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke="#cbd5e1" strokeDasharray="4 3" />
+  return <figure>
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-28 w-full" role="img" aria-label={t("Saldo di cassa del cantiere giorno per giorno")}>
+      <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke="#cbd5e1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
       <path d={`${linea} L${x(punti.at(-1)!.giorno).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`} fill="#f97316" fillOpacity={0.08} />
-      <path d={linea} fill="none" stroke="#ea580c" strokeWidth={2} />
+      <path d={linea} fill="none" stroke="#ea580c" strokeWidth={2} vectorEffect="non-scaling-stroke" />
     </svg>
     <figcaption className="flex justify-between text-[11px] text-muted-foreground"><span>{t("Inizio")}</span><span>{t("Saldo di cassa (incassi meno costi), giorno per giorno")}</span><span>{t("Fine")}</span></figcaption>
   </figure>;

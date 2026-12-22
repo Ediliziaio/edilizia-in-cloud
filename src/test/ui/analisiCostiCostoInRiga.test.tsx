@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalisiCostiDialog from '@/components/quotes/AnalisiCostiDialog';
-import { analisiVuota, type AnalisiCosti, type VoceAnalisi } from '@/lib/preventivi/analisiCosti';
+import { analisiVuota, analizzaPreventivo, type AnalisiCosti, type VoceAnalisi } from '@/lib/preventivi/analisiCosti';
 vi.mock('@/lib/campo/lingua/LinguaCampo', () => ({ useT: () => (text: string, p?: Record<string, unknown>) => text.replace(/\{(\w+)\}/g, (_, k) => String(p?.[k] ?? '')), intlCampo: () => 'it-IT' }));
 vi.mock('@/components/quotes/StimaCostiPanel', () => ({ default: (): null => null }));
 vi.mock('@/components/quotes/ProposteCostiMultiple', () => ({ default: (): null => null }));
@@ -52,7 +52,51 @@ describe('ricarico unico', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     const salvata = onSave.mock.calls[0][0];
     expect(salvata.voci.muri[0].prezzo).toBe('70');
-    expect(salvata.voci.caldaia[0]).toMatchObject({ prezzo: '2000', base: 'totale', fonte: 'Stima dal ricarico 30%' });
+    expect(salvata.voci.caldaia[0]).toMatchObject({ prezzo: '2000', base: 'unitaria', fonte: 'Stima dal ricarico 30%' });
     expect(salvata.voci.omaggio).toBeUndefined();
+  });
+  it('per le voci a misura salva il costo per unità, così segue la quantità', async () => {
+    const onSave = apri();
+    fireEvent.click(screen.getByRole('button', { name: 'Applica alle voci senza costo' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const muri = onSave.mock.calls[0][0].voci.muri;
+    expect(muri[0]).toMatchObject({ prezzo: '100', base: 'unitaria', fonte: 'Stima dal ricarico 30%' });
+    const costo = (quantita: number) => analizzaPreventivo({ ...analisiVuota(), voci: { muri } }, [{ ...voci[0], quantita }], 1300).righe[0].costo;
+    expect(costo(10)).toBe(100000);
+    expect(costo(12)).toBe(120000);
+  });
+});
+
+describe('modifiche non salvate', () => {
+  function modifica() {
+    const chiudi = vi.fn(), onSave = vi.fn(async (_: AnalisiCosti) => undefined);
+    render(<AnalisiCostiDialog title="Prova" numero="P-1" revisione="Bozza" open onOpenChange={chiudi} analisi={analisiVuota()} voci={voci} imponibile={3900} voceIniziale="muri" onSave={onSave} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inserisci costo a corpo' }));
+    return { chiudi, onSave };
+  }
+  it('chiudendo la finestra chiede, e non butta via niente finché non si sceglie', () => {
+    const { chiudi, onSave } = modifica();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(chiudi).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continua a modificare' }));
+    expect(screen.getByText('Costo a corpo')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Esci senza salvare' }));
+    expect(chiudi).toHaveBeenCalledWith(false);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+  it('«Salva ed esci» dal dettaglio salva e chiude solo il dettaglio', async () => {
+    const { chiudi, onSave } = modifica();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi dettaglio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva ed esci' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Dettaglio costi' })).toBeNull());
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(chiudi).not.toHaveBeenCalled();
+  });
+  it('senza modifiche si chiude subito', () => {
+    const chiudi = vi.fn();
+    render(<AnalisiCostiDialog title="Prova" numero="P-1" revisione="Bozza" open onOpenChange={chiudi} analisi={analisiVuota()} voci={voci} imponibile={3900} voceIniziale="muri" onSave={vi.fn()} />);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(chiudi).toHaveBeenCalledWith(false);
   });
 });

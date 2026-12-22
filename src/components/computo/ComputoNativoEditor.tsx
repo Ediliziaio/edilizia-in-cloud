@@ -898,7 +898,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         renderDettaglio={() => dettaglioVoce} />
       </div>}
       {step === 3 && <>
-      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onCronoprogramma={() => cambiaFase(4)}
+      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onMostraMargini={vediMargini ? setDettagliEconomici : undefined} onCronoprogramma={() => cambiaFase(4)}
         onCostiDalListino={firmaOnline?.companyId ? costiDalListino : undefined} conModelliAzienda={!!firmaOnline?.companyId} /></>}
       {step === 4 && <ComputoDocumento bozza={bozza} onChange={cambiaParte} onSostituisci={cambia} spesaCliente={spesaCliente} ivaInclusa={fiscaleDocumento.totale != null}
         controlli={(!bozza.titolo.trim() || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !!pianoErrore || !!daQuantificare ||
