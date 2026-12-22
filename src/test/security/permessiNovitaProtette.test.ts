@@ -73,6 +73,9 @@ const TABELLE_VERIFICATE: Record<string, string> = {
   lavori_ai_esiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: esiti dei lavori AI",
   email_ai_coda_blocchi: "lettura: user_can_access_company: blocchi tecnici della coda email AI, senza contenuti",
   ritenute_garanzia_avvisi: "lettura: propria azienda; solo id della ritenuta e data dell'avviso, nessun importo",
+  // 22/12/2026, provate sul database con un utente vero e da anon: 42501 a entrambi.
+  ordine_margine_storico: "nessun GRANT ad authenticated né ad anon: storico interno del margine, lo scrive e legge solo il trigger private.automazioni_margine_evento",
+  esportazioni_azienda: "nessun GRANT ad authenticated né ad anon: la legge e scrive solo la edge function esporta-tutto, che ricontrolla che chi chiede amministri quell'azienda",
   ddt_whatsapp_invii: "lettura: user_can_access_company + campo_e_ufficio, o il lavoro DDT collegato",
 };
 
