@@ -76058,5 +76058,15 @@ const dizionario: Dizionario = {
   "Task non disponibili": "Tareas no disponibles",
   "Resta da salvare: {nome}": "Queda por guardar: {nome}",
   "Per il WhatsApp operativo attiva «Lavora in cantiere» e salva. Per chi lavora in ufficio vale il telefono del suo profilo.": "Para el WhatsApp operativo activa «Trabaja en obra» y guarda. Para quien trabaja en la oficina vale el teléfono de su perfil.",
+  "Manca 1 dato": "Falta 1 dato",
+  "Mancano {n} dati": "Faltan {n} datos",
+  "{quanti}: inizia da {nome}": "{quanti}: empieza por {nome}",
+  "Scegli una foto JPG, PNG o WebP.": "Elige una foto JPG, PNG o WebP.",
+  "Dati richiesti nelle schede": "Datos requeridos en las fichas",
+  "Vale per tutta l'azienda. Una scheda senza questi dati risulta incompleta, ma si salva lo stesso.": "Vale para toda la empresa. Una ficha sin estos datos aparece incompleta, pero se guarda igual.",
+  "Foto non caricata. Riprova.": "Foto no subida. Inténtalo de nuevo.",
+  "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "Las responsabilidades del rol aparecen cuando el puesto es el del catálogo.",
+  "Schede incomplete": "Fichas incompletas",
+  "Scegli i dati richiesti": "Elegir los datos requeridos",
 };
 export default dizionario;

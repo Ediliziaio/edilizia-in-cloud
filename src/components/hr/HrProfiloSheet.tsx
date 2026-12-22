@@ -10,6 +10,12 @@ import { SchedaRuolo } from "./scheda/SchedaRuolo";
 import { SaldiPrecedenti, SchedaContratto } from "./scheda/SchedaContratto";
 import { SchedaAccessi } from "./scheda/SchedaAccessi";
 import { Campo, SezioneScheda } from "./scheda/CampiScheda";
+import { DatiMancanti } from "./scheda/DatiMancanti";
+import { caricaFotoPersona, FotoPersona } from "./scheda/FotoPersona";
+import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
+import { deleteHrFile } from "@/hooks/useHrDocumenti";
+import { datiMancanti } from "@/lib/personale/datiMancanti";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { BozzeScheda, type Bozza } from "./scheda/bozze";
 import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
 import { normalizzaOrario } from "@/lib/personale/orarioLavoro";
@@ -70,6 +76,7 @@ export function HrProfiloSheet(props: Props) {
 }
 
 /** Le schede che scrivono sullo stesso modulo: un solo «Salva», fisso in basso, le salva tutte insieme. */
+const CAMPI_ORARIO = new Set<string>(["orario_inizio", "orario_fine", "pausa_pranzo_inizio", "pausa_pranzo_fine", "pausa_pranzo_minuti", "ore_giornaliere"]);
 const CON_MODULO = ["anagrafica", "ruolo", "contratto", "accessi"];
 const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
 
@@ -104,7 +111,11 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   /** I dati salvati da cui è partito il modulo: dicono cosa è stato modificato davvero. */
   const base = useRef<Partial<HrProfilo>>(profilo || nuovoProfilo());
   const modificati = campiModificati(base.current, watch());
-  const daSalvare = modificati.length > 0;
+  const [foto, setFoto] = useState<File | null>(null);
+  const [invioFoto, setInvioFoto] = useState(false);
+  const daSalvare = modificati.length > 0 || !!foto;
+  const { richiesti } = useDatiRichiesti(open ? companyIdAttiva : null);
+  const mancanti = isEditing ? datiMancanti(watch(), richiesti) : [];
 
   const nuovoOperaio = !profilo && adminWa && !!watch("lavora_in_cantiere");
   useEffect(() => {
@@ -133,6 +144,13 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     setVisitate(v => v.includes(scheda) ? v : [...v, scheda]);
   };
 
+  const vaiAlCampo = (scheda: string, campo: string) => {
+    vaiA(scheda);
+    setTuttiICampi(true); // sul telefono il campo può essere fra quelli nascosti
+    // La scheda può non essere ancora disegnata: si aspetta il giro dopo.
+    setTimeout(() => { const el = document.getElementById(campo); el?.scrollIntoView?.({ block: "center" }); el?.focus(); }, 60);
+  };
+
   // Torna sempre alla prima scheda quando si apre un profilo diverso.
   useEffect(() => {
     if (!open) return;
@@ -140,6 +158,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     setTab(prima);
     setVisitate([prima]);
     setTuttiICampi(false);
+    setFoto(null);
   }, [open, profilo?.id, apriSuCosto]);
 
   const descendantIds = useMemo(() => {
@@ -182,7 +201,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     for (const [campo, valore] of Object.entries(unione)) setValue(campo as keyof HrProfilo, valore as never, { shouldDirty: true });
   }, [open, profilo, reset, getValues, setValue]);
 
-  const isPending = invioWa || updateMutation.isPending || createMutation.isPending;
+  const isPending = invioWa || invioFoto || updateMutation.isPending || createMutation.isPending;
 
   const abbandona = async () => {
     if (isPending) return false;
@@ -232,15 +251,29 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     if (sanitized.data_assunzione && sanitized.data_cessazione && sanitized.data_cessazione < sanitized.data_assunzione)
       return ferma("contratto", t("La cessazione precede l’assunzione."));
     sanitized.attivo = profiloAttivoAllaData(sanitized as Parameters<typeof profiloAttivoAllaData>[0]);
-    try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
-    catch (error) { return ferma("contratto", error instanceof Error ? error.message : t("Controlla orario e saldi")); }
+    // Le ore al giorno si ricalcolano solo se l'orario è stato toccato: chi corregge un telefono non deve cambiarle.
+    if (!profilo || modificati.some((k) => CAMPI_ORARIO.has(k))) {
+      try { Object.assign(sanitized, normalizzaOrario(sanitized)); }
+      catch (error) { return ferma("contratto", error instanceof Error ? error.message : t("Controlla orario e saldi")); }
+    }
 
     if (profilo) {
+      if (foto) {
+        setInvioFoto(true);
+        try { sanitized.foto_url = await caricaFotoPersona(profilo, foto); }
+        catch (e) { toast.error(messaggioErrore(e, t("Foto non caricata. Riprova."))); return; }
+        finally { setInvioFoto(false); }
+      }
       try { await updateMutation.mutateAsync({ ...sanitized, id: profilo.id }); }
-      catch { return; } // La mutazione mostra l'errore. La scheda resta aperta con ciò che è stato scritto.
+      catch {
+        if (foto && sanitized.foto_url) void deleteHrFile(sanitized.foto_url).catch((): void => undefined); // non resta un file di nessuno
+        return; // la mutazione mostra l'errore, la scheda resta aperta con ciò che è stato scritto
+      }
+      if (foto && profilo.foto_url) void deleteHrFile(profilo.foto_url).catch((): void => undefined);
+      setFoto(null);
       // Un riquadro con il suo salvataggio ha ancora una bozza: la scheda resta aperta, altrimenti andrebbe persa.
       if (primaBozza) {
-        base.current = { ...base.current, ...data }; // solo ciò che è partito, non quello scritto nel frattempo
+        base.current = { ...base.current, ...data, foto_url: sanitized.foto_url ?? null }; // solo ciò che è partito, non quello scritto nel frattempo
         vaiA(primaBozza.scheda);
         toast.info(t("Resta da salvare: {nome}", { nome: primaBozza.nome }));
         return;
@@ -311,12 +344,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
         <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-3 pt-4 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
           {isEditing && profilo ? (
             <div className="flex items-center gap-3.5 pr-8">
-              <div
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-bold uppercase text-white shadow-sm ring-2 ring-white"
-                style={{ backgroundColor: profilo.colore_avatar || "#0EA5E9" }}
-              >
-                {`${profilo.nome?.[0] ?? ""}${profilo.cognome?.[0] ?? ""}`}
-              </div>
+              <FotoPersona profilo={profilo} file={foto} onFile={setFoto} />
               <div className="min-w-0 flex-1">
                 <DialogTitle className="truncate text-left text-lg leading-tight">
                   {profilo.nome} {profilo.cognome}
@@ -363,6 +391,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
             <DialogTitle className="text-left">{t("Nuova persona")}</DialogTitle>
           )}
         </DialogHeader>
+        <DatiMancanti mancanti={mancanti} onVai={vaiAlCampo} />
         <BozzeScheda.Provider value={segnaBozza}>
         <Tabs key={profilo?.id ?? "nuovo"} value={tab} onValueChange={vaiA} className="flex min-h-0 flex-1 flex-col">
           <TabsList className="mx-6 mt-3 flex h-auto w-auto shrink-0 justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2">
@@ -385,7 +414,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 </div>)}
               </div>}
               {!isEditing && <p className="text-sm text-muted-foreground">{t("Bastano nome e cognome: il resto si completa anche dopo. Documenti, assenze e costo si aggiungono a scheda creata.")}</p>}
-              <SchedaAnagrafica form={form} extra={extra} />
+              <SchedaAnagrafica form={form} extra={extra} conProvincia={allProfili.some((p) => "provincia_residenza" in p)} />
               {mostraTutti}
             </form>
           </TabsContent>
@@ -398,6 +427,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 {mostraTutti}
               </form>
               {profilo && <HrRuoloObiettiviTab profilo={profilo} mansioneId={watch("mansione_id") ?? null}
+                mansione={watch("mansione") ?? null}
                 responsabilita={watch("responsabilita") ?? []}
                 onResponsabilita={(v) => setValue("responsabilita", v, { shouldDirty: true })} />}
               {profilo && <MezziInCaricoProfilo hrProfiloId={profilo.id} />}

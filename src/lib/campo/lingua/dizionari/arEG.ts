@@ -76058,5 +76058,15 @@ const dizionario: Dizionario = {
   "Task non disponibili": "المهام مش متاحة",
   "Resta da salvare: {nome}": "لسه محتاج يتحفظ: {nome}",
   "Per il WhatsApp operativo attiva «Lavora in cantiere» e salva. Per chi lavora in ufficio vale il telefono del suo profilo.": "عشان واتساب الشغل فعّل «بيشتغل في الموقع» واحفظ. واللي بيشتغل في المكتب بيتحسب له تليفون ملفه الشخصي.",
+  "Manca 1 dato": "ناقص بيان واحد",
+  "Mancano {n} dati": "ناقص {n} بيانات",
+  "{quanti}: inizia da {nome}": "{quanti}: ابدأ بـ {nome}",
+  "Scegli una foto JPG, PNG o WebP.": "اختار صورة JPG أو PNG أو WebP.",
+  "Dati richiesti nelle schede": "البيانات المطلوبة في الملفات",
+  "Vale per tutta l'azienda. Una scheda senza questi dati risulta incompleta, ma si salva lo stesso.": "بيتطبق على الشركة كلها. الملف اللي ناقصه البيانات دي بيظهر غير مكتمل، بس بيتحفظ عادي.",
+  "Foto non caricata. Riprova.": "الصورة ما اترفعتش. جرّب تاني.",
+  "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "مسؤوليات الدور بتظهر لما الوظيفة تكون هي اللي في الكتالوج.",
+  "Schede incomplete": "ملفات غير مكتملة",
+  "Scegli i dati richiesti": "اختار البيانات المطلوبة",
 };
 export default dizionario;

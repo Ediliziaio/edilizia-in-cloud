@@ -198,6 +198,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     expect(usano).toEqual([
       "src/components/hr/HrAssenzeSection.tsx",
       "src/components/hr/HrDocumentiSection.tsx",
+      "src/components/hr/scheda/FotoPersona.tsx", // foto in testa alla scheda: solo chi modifica il Personale
       "src/pages/azienda/personale/tabs/ImportaContrattiDialog.tsx",
       "src/pages/azienda/personale/tabs/TabCandidati.tsx",
     ]);

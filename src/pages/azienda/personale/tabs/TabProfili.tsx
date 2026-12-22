@@ -4,6 +4,9 @@ import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useCostiOrariPersone } from "@/hooks/useCostiOrariPersone";
 import { usePersoneSenzaCosto } from "@/hooks/useOperai";
 import { CONTRATTO_LABELS } from "@/lib/hr/etichetteContratto";
+import { datiMancanti } from "@/lib/personale/datiMancanti";
+import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
+import { DatiRichiestiDialog } from "@/components/hr/DatiRichiestiDialog";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
 import { lazy, Suspense, useState, useMemo } from "react";
@@ -49,7 +52,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [search, setSearch] = useState("");
   const [contrattiOpen, setContrattiOpen] = useState(false);
-  const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati" | "senzaAssunzione" | "senzaCosto">("attivi");
+  const [filterStato, setFilterStato] = useState<"tutti" | "attivi" | "cessati" | "senzaAssunzione" | "senzaCosto" | "incomplete">("attivi");
   const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">("tutti");
   const [filterReparto, setFilterReparto] = useState<string>("tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
@@ -63,6 +66,9 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
   const { data: costi } = useCostiOrariPersone();
   const { data: senzaCosto } = usePersoneSenzaCosto();
   const mancanti = useMemo(() => new Set((senzaCosto ?? []).map((p) => p.profilo_id)), [senzaCosto]);
+  const regolaDati = useDatiRichiesti(companyId);
+  const { richiesti } = regolaDati;
+  const [richiestiOpen, setRichiestiOpen] = useState(false);
   const gestisceWa = !!companyId && !!permissions.isAdmin && canEdit;
   const profiloDiretto = profili.find(p => p.id === profiloIniziale);
   // Mobile: stato e reparto in un pannello dal basso accanto alla ricerca.
@@ -80,6 +86,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
     if (filterStato === "attivi") list = list.filter((p) => p.attivo);
     if (filterStato === "senzaAssunzione") list = list.filter(mancaDataAssunzione);
     if (filterStato === "cessati") list = list.filter((p) => !p.attivo);
+    if (filterStato === "incomplete") list = list.filter((p) => datiMancanti(p, richiesti).length > 0);
     if (filterStato === "senzaCosto") list = list.filter((p) => mancanti.has(p.id));
     if (filterReparto !== "tutti") list = list.filter((p) => p.reparto === filterReparto);
     if (filterAccesso !== "tutti" && utentiAzienda) {
@@ -97,23 +104,25 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
       );
     }
     return list;
-  }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti]);
+  }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti, richiesti]);
 
   const kpis = useMemo(() => ({
     totali: profili.length,
     attivi: profili.filter((p) => p.attivo).length,
     senzaAssunzione: profili.filter(mancaDataAssunzione).length,
+    incomplete: profili.filter((p) => datiMancanti(p, richiesti).length > 0).length,
     cessati: profili.filter((p) => !p.attivo).length,
     entrano: utentiAzienda
       ? profili.filter((p) => p.attivo && (p.lavora_in_cantiere ? statiApp?.[p.id]?.stato === "attivo" : accessoPiattaforma(p, utentiAzienda)?.stato === "entra")).length
       : null,
-  }), [profili, utentiAzienda, statiApp]);
+  }), [profili, utentiAzienda, statiApp, richiesti]);
   const filterKey = JSON.stringify([search, filterStato, filterReparto, filterAccesso]);
   const page = paging.key === filterKey ? paging.page : 0;
   const setPage = (value: number) => setPaging({ key: filterKey, page: value });
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PER_PAGINA) - 1));
 
   const dati: DatiTabellaProfili = {
+    richiesti,
     scadenze: scadCounts,
     utenti: utentiAzienda,
     app: statiApp,
@@ -192,6 +201,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
             <SelectContent>
               <SelectItem value="tutti">{t("Tutti")}</SelectItem>
               <SelectItem value="attivi">{t("Attivi")}</SelectItem>
+              <SelectItem value="incomplete">{t("Schede incomplete")} ({kpis.incomplete})</SelectItem>
               <SelectItem value="senzaAssunzione">{t("Senza data di assunzione")}</SelectItem>
               {vedeCosti && <SelectItem value="senzaCosto">{t("Senza costo orario")}</SelectItem>}
               <SelectItem value="cessati">{t("Cessati")}</SelectItem>
@@ -233,6 +243,9 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
           compilare in fila compare solo a chi sceglie «Senza costo orario». */}
       <div className="flex flex-wrap items-center gap-2">
         {filterStato === "senzaCosto" && <PersoneSenzaCosto />}
+        {filterStato === "incomplete" && canEdit && regolaDati.disponibile && (
+          <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => setRichiestiOpen(true)}>{t("Scegli i dati richiesti")}</Button>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0">
           {gestisceWa && <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => apriWhatsApp(null)}>
             <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{t("WhatsApp operativo")}
@@ -285,6 +298,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
           scelte={[
             { value: "tutti", label: "Tutti", n: kpis.totali },
             { value: "attivi", label: "Attivi", n: kpis.attivi },
+            { value: "incomplete", label: t("Schede incomplete"), n: kpis.incomplete },
             { value: "senzaAssunzione", label: t("Senza data di assunzione"), n: kpis.senzaAssunzione },
             ...(vedeCosti ? [{ value: "senzaCosto" as const, label: t("Senza costo orario"), n: mancanti.size }] : []),
             { value: "cessati", label: "Cessati", n: kpis.cessati },
@@ -309,6 +323,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale }: {
           />
         )}
       </PannelloFiltri>
+      <DatiRichiestiDialog aperto={richiestiOpen} onAperto={setRichiestiOpen} regola={regolaDati} />
       {controlloOpen && <Suspense fallback={<p role="status">{t("Preparazione controllo anagrafiche…")}</p>}><HrAnagraficheControllo onClose={() => setControlloOpen(false)} /></Suspense>}
     </div>
   );

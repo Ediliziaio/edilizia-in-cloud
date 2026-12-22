@@ -46,6 +46,8 @@ export interface HrProfilo {
   indirizzo: string | null;
   iban: string | null;
   foto_url: string | null;
+  /** C'è solo dopo la migrazione 20291227090000. */
+  provincia_residenza?: string | null;
   data_assunzione: string | null;
   data_cessazione: string | null;
   tipo_contratto: TipoContratto;

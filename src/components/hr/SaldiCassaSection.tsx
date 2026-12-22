@@ -149,6 +149,8 @@ function Registro({
     (r) => r.tipo === "movimento",
   ) as RigaRegistro<MovimentoEdile>[];
   const saldi = saldiEdili(ledger, oggi());
+  // Senza niente scritto due riquadri «Da configurare», una nota e un elenco vuoto dicevano la stessa cosa.
+  const daImpostare = ledger.length === 0;
   const avvisi = rows.filter((r) => r.tipo === "avviso") as RigaRegistro<{
     causale: string;
     dal: string;
@@ -271,7 +273,7 @@ function Registro({
               </a>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-2">
+          {!daImpostare && <div className="grid gap-3 sm:grid-cols-2">
             {saldi.map((s) => (
               <div key={s.causale} className="rounded-lg border p-3">
                 <p className="text-xs text-muted-foreground">
@@ -293,7 +295,12 @@ function Registro({
                 </p>
               </div>
             ))}
-          </div>
+          </div>}
+          {daImpostare && (
+            <p className="text-sm text-muted-foreground">
+              Saldi non ancora impostati. Parti dal saldo iniziale concordato con il consulente, anche se è zero.
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -302,22 +309,16 @@ function Registro({
               onClick={() => newForm("movimento")}
             >
               <Plus className="mr-1 h-3.5 w-3.5" />
-              Registra movimento
+              {daImpostare ? "Imposta saldo iniziale" : "Registra movimento"}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
+          {!daImpostare && <p className="text-xs text-muted-foreground">
             Le richieste approvate sono prenotate una sola volta. I saldi
             storici in giorni e i ROL restano distinti; non vengono convertiti
             automaticamente. I permessi virtuali non producono movimenti.
-          </p>
-          <div className="divide-y rounded-lg border">
-            {ultimeVersioni(ledger).length === 0 ? (
-              <p className="p-4 text-sm text-muted-foreground">
-                Registra il saldo iniziale concordato con il consulente, anche
-                se pari a zero.
-              </p>
-            ) : (
-              ultimeVersioni(ledger).map((r) => (
+          </p>}
+          {!daImpostare && <div className="divide-y rounded-lg border">
+            {ultimeVersioni(ledger).map((r) => (
                 <div
                   key={r.id}
                   className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
@@ -388,9 +389,8 @@ function Registro({
                       </div>
                     )}
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+          </div>}
         </>
       ) : (
         <>
@@ -818,7 +818,7 @@ function Registro({
           </div>
         </details>
       )}
-      <details className="text-xs text-muted-foreground">
+      {rows.length > 0 && <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">
           Storico del registro ({rows.length})
         </summary>
@@ -830,7 +830,7 @@ function Registro({
             </li>
           ))}
         </ul>
-      </details>
+      </details>}
     </div>
   );
 }

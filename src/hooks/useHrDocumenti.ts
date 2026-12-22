@@ -120,6 +120,12 @@ export async function uploadHrFile(companyId: string, profiloId: string, file: F
   return { path, name: file.name,leggibilita };
 }
 
+/** Toglie un file che nessuna riga usa più (es. la foto sostituita). Gli originali dei documenti il database non li lascia cancellare. */
+export async function deleteHrFile(path: string): Promise<void> {
+  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  if (error) throw error;
+}
+
 /** Link firmato temporaneo per scaricare/visualizzare un file. */
 export async function getHrFileUrl(path: string): Promise<string | null> {
   if(path.startsWith("locale:")){const [company,profile,id]=path.slice(7).split("/");try{const blob=await personaleLocaleApi(company,profile,"file",undefined,undefined,id);const url=URL.createObjectURL(blob);setTimeout(()=>URL.revokeObjectURL(url),120000);return url;}catch{return null;}}

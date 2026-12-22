@@ -76355,5 +76355,15 @@ const dizionario: Dizionario = {
   "Task non disponibili": "Sarcini indisponibile",
   "Resta da salvare: {nome}": "Rămâne de salvat: {nome}",
   "Per il WhatsApp operativo attiva «Lavora in cantiere» e salva. Per chi lavora in ufficio vale il telefono del suo profilo.": "Pentru WhatsApp operativ activează „Lucrează pe șantier” și salvează. Pentru cine lucrează la birou este valabil telefonul din profilul său.",
+  "Manca 1 dato": "Lipsește 1 dată",
+  "Mancano {n} dati": "Lipsesc {n} date",
+  "{quanti}: inizia da {nome}": "{quanti}: începe cu {nome}",
+  "Scegli una foto JPG, PNG o WebP.": "Alege o fotografie JPG, PNG sau WebP.",
+  "Dati richiesti nelle schede": "Date cerute în fișe",
+  "Vale per tutta l'azienda. Una scheda senza questi dati risulta incompleta, ma si salva lo stesso.": "Este valabil pentru toată firma. O fișă fără aceste date apare incompletă, dar se salvează oricum.",
+  "Foto non caricata. Riprova.": "Fotografia nu a fost încărcată. Încearcă din nou.",
+  "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "Responsabilitățile rolului apar când meseria este cea din catalog.",
+  "Schede incomplete": "Fișe incomplete",
+  "Scegli i dati richiesti": "Alege datele cerute",
 };
 export default dizionario;

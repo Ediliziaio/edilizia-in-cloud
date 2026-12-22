@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Campo, GrigliaCampi, SezioneScheda } from "./CampiScheda";
 
-export function SchedaAnagrafica({ form, extra }: { form: UseFormReturn<Partial<HrProfilo>>; extra: string }) {
+export function SchedaAnagrafica({ form, extra, conProvincia }: { form: UseFormReturn<Partial<HrProfilo>>; extra: string; conProvincia: boolean }) {
   const t = useT();
   const { register, setValue, watch } = form;
   const cf = (watch("codice_fiscale") ?? "").trim();
@@ -69,11 +69,13 @@ export function SchedaAnagrafica({ form, extra }: { form: UseFormReturn<Partial<
                 if (campo === "via") setValue("indirizzo", valore, { shouldDirty: true });
                 else if (campo === "citta") setValue("citta_residenza", valore, { shouldDirty: true });
                 else if (campo === "cap") setValue("cap_residenza", valore, { shouldDirty: true });
+                else if (campo === "provincia" && conProvincia) setValue("provincia_residenza", valore, { shouldDirty: true });
               })}
             />
           </Campo>
           <Campo id="hr-citta" etichetta={t("Città")}><Input {...register("citta_residenza")} /></Campo>
           <Campo id="hr-cap" etichetta={t("CAP")}><Input inputMode="numeric" {...register("cap_residenza")} /></Campo>
+          {conProvincia && <Campo id="hr-provincia" etichetta={t("Provincia")}><Input maxLength={2} className="uppercase" {...register("provincia_residenza")} /></Campo>}
         </GrigliaCampi>
       </SezioneScheda>
 

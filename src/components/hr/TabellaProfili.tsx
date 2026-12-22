@@ -16,6 +16,7 @@ import { accessoPiattaforma, ETICHETTA_ACCESSO, type StatoAccesso, type UtenteDi
 import { CONTRATTO_LABELS } from "@/lib/hr/etichetteContratto";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { DATI_CONSIGLIATI, datiMancanti } from "@/lib/personale/datiMancanti";
 import { cn } from "@/lib/utils";
 import type { HrProfilo } from "@/types/hr";
 
@@ -28,6 +29,8 @@ const TONO_ACCESSO: Record<StatoAccesso, string> = {
 };
 
 export interface DatiTabellaProfili {
+  /** I dati che l'azienda vuole in ogni scheda. */
+  richiesti?: readonly string[];
   scadenze?: Map<string, { scaduti: number; inScadenza: number }>;
   utenti: UtenteDiAzienda[] | null | undefined;
   app?: Record<string, AccessoOperaio>;
@@ -54,6 +57,7 @@ export function useColonneProfili(dati: DatiTabellaProfili, tutti: HrProfilo[]) 
   const accesso = (p: HrProfilo) => p.lavora_in_cantiere
     ? dati.app?.[p.id]?.stato ?? null
     : accessoPiattaforma(p, dati.utenti)?.stato ?? null;
+  const mancano = (p: HrProfilo) => datiMancanti(p, dati.richiesti ?? DATI_CONSIGLIATI);
   const siNo = (v: boolean) => (v ? t("Sì") : t("No"));
   const tabella = useTabellaAScelta<HrProfilo>("personale_profili", [
     { chiave: "nome", titolo: t("Persona"), prima: true, valore: (p) => `${p.cognome ?? ""} ${p.nome ?? ""}`, classe: "sticky left-0 z-20 bg-slate-50 shadow-[1px_0_0_#e2e8f0]" },
@@ -64,6 +68,7 @@ export function useColonneProfili(dati: DatiTabellaProfili, tutti: HrProfilo[]) 
     { chiave: "accesso", titolo: t("Accesso"), valore: accesso },
     ...(dati.whatsapp ? [{ chiave: "whatsapp", titolo: t("WhatsApp operativo"), valore: (p: HrProfilo) => dati.whatsapp?.perPersona?.get(p.id)?.stato ?? null }] : []),
     { chiave: "documenti", titolo: t("Documenti"), valore: (p) => { const s = dati.scadenze?.get(p.id); return s ? -(s.scaduti * 1000 + s.inScadenza) : null; } },
+    { chiave: "mancano", titolo: t("Dati mancanti"), valore: (p) => -mancano(p).length || null },
     { chiave: "telefono", titolo: t("Telefono"), valore: (p) => p.telefono },
     { chiave: "email", titolo: t("Email"), valore: (p) => p.email },
     { chiave: "assunzione", titolo: t("Data Assunzione"), valore: (p) => p.data_assunzione },
@@ -74,7 +79,7 @@ export function useColonneProfili(dati: DatiTabellaProfili, tutti: HrProfilo[]) 
     { chiave: "cessazione", titolo: t("Data Cessazione"), spenta: true, valore: (p) => p.data_cessazione },
     { chiave: "fiscale", titolo: t("Codice Fiscale"), spenta: true, valore: (p) => p.codice_fiscale },
   ], { chiave: "nome", crescente: true });
-  return { ...tabella, responsabile, siNo };
+  return { ...tabella, responsabile, siNo, mancano };
 }
 
 export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsApp }: {
@@ -120,6 +125,12 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
     );
   };
 
+  const cellaMancano = (p: HrProfilo) => {
+    const nomi = colonne.mancano(p).map((d) => t(d.etichetta));
+    if (!nomi.length) return testo(null);
+    return <td className="text-xs font-medium text-amber-700" title={nomi.join(", ")}>{nomi[0]}{nomi.length > 1 && ` +${nomi.length - 1}`}</td>;
+  };
+
   const cellaDocumenti = (p: HrProfilo) => {
     const s = dati.scadenze?.get(p.id);
     if (!s || (!s.scaduti && !s.inScadenza)) return testo(null);
@@ -163,6 +174,7 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
                 </td>
               ),
               documenti: cellaDocumenti(p),
+              mancano: cellaMancano(p),
               telefono: testo(p.telefono),
               email: testo(p.email),
               assunzione: testo(giorno(p.data_assunzione)),

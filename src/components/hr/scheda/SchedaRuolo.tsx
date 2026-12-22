@@ -7,6 +7,7 @@ import type { HrMansione, HrProfilo, HrSede } from "@/types/hr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
+import { mansioneDiversaDalCatalogo } from "@/lib/personale/schedaPersona";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Campo, GrigliaCampi, SezioneScheda } from "./CampiScheda";
 
@@ -28,7 +29,7 @@ export function SchedaRuolo({ form, profiloId, allProfili, esclusi, sedi, mansio
     .filter((nome): nome is string => !!nome && !nomi.has(nome.toLocaleLowerCase("it")))
     .sort((a, b) => a.localeCompare(b, "it"));
   // Il nome che gira nel gestionale (elenco, organigramma, intestazione) è il testo: se non è quello del catalogo si dice.
-  const diverso = scelta && mansione && !stesso(scelta.nome, mansione) ? scelta : null;
+  const diverso = scelta && mansioneDiversaDalCatalogo(scelta.nome, mansione) ? scelta : null;
   const valore = diverso ? `testo:${mansione}` : mansioneId || voci.find((m) => stesso(m.nome, mansione))?.id || (mansione ? `testo:${mansione}` : "");
   const imposta = (voce: HrMansione | undefined, nome: string | null) => {
     setValue("mansione_id", voce?.id ?? null, { shouldDirty: true });

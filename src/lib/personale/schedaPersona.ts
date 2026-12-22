@@ -32,7 +32,7 @@ export function tipiOrario(attuale?: string | null): { value: string; label: str
 const FACOLTATIVI = [
   "responsabile_id", "sede_id", "data_nascita", "data_assunzione", "data_cessazione", "codice_fiscale", "email", "telefono",
   "telefono_privato", "email_privata", "indirizzo", "iban", "foto_url", "matricola", "livello_ccnl", "note", "note_interne",
-  "badge_id", "pin_timbratura", "luogo_nascita", "citta_residenza", "cap_residenza", "contatto_emergenza_nome",
+  "badge_id", "pin_timbratura", "luogo_nascita", "citta_residenza", "cap_residenza", "provincia_residenza", "contatto_emergenza_nome",
   "contatto_emergenza_telefono", "stato_civile", "orario_inizio", "orario_fine", "pausa_pranzo_inizio", "pausa_pranzo_fine",
   "mansione", "mansione_id", "reparto", "sesso", "tipo_contratto", "orario_tipo", "nazionalita", "ccnl",
 ];
@@ -62,6 +62,12 @@ export function profiloAggiornato(aperto: HrProfilo | null, elenco: HrProfilo[])
   if (!aperto) return null;
   const vivo = elenco.find((p) => p.id === aperto.id);
   return vivo && (vivo.updated_at ?? "") >= (aperto.updated_at ?? "") ? vivo : aperto;
+}
+
+/** La mansione scritta sulla persona e la voce di catalogo collegata dicono due cose diverse. */
+export function mansioneDiversaDalCatalogo(nomeCatalogo?: string | null, scritta?: string | null): boolean {
+  const n = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
+  return !!n(nomeCatalogo) && !!n(scritta) && n(nomeCatalogo) !== n(scritta);
 }
 
 const MESI = "ABCDEHLMPRST";

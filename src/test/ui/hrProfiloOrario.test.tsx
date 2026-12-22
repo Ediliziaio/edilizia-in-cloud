@@ -3,12 +3,15 @@ import {it,expect,vi,afterEach} from 'vitest';
 import {HrProfiloSheet} from '@/components/hr/HrProfiloSheet';
 import type {HrProfilo} from '@/types/hr';
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-const state=vi.hoisted(()=>({link:vi.fn(),save:vi.fn().mockResolvedValue({})}));
+const state=vi.hoisted(()=>({link:vi.fn(),carica:vi.fn(),togli:vi.fn().mockResolvedValue(undefined),save:vi.fn().mockResolvedValue({})}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canEditPersone:true,canViewPersone:true,isLoading:false,solaLettura:false})}));
 vi.mock('@/hooks/useOrganigramma',()=>({useUpdateHrProfilo:()=>({mutateAsync:state.save,isPending:false})}));
 vi.mock('@/hooks/useCreateHrProfilo',()=>({useCreateHrProfilo:()=>({mutateAsync:state.save,isPending:false})}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=> 'company'}));
 vi.mock('@/hooks/useCompanyStaffUsers',()=>({useCompanyStaffUsers:()=>({data:[] as never[]})}));
+vi.mock('@/hooks/useDatiRichiesti',()=>({useDatiRichiesti:()=>({richiesti:['iban','telefono']})}));
+vi.mock('@/components/hr/scheda/FotoPersona',()=>({caricaFotoPersona:state.carica,FotoPersona:({onFile}:{onFile:(f:File)=>void})=><button type="button" onClick={()=>onFile(new File(['x'],'a.jpg'))}>foto</button>}));
+vi.mock('@/hooks/useHrDocumenti',()=>({deleteHrFile:state.togli}));
 vi.mock('@/hooks/useHrSedi',()=>({useHrSedi:()=>({data:[] as never[]})}));
 vi.mock('@/hooks/useHrMansioni',()=>({useHrMansioni:()=>({data:[] as never[]})}));
 vi.mock('@/lib/campo/lingua/LinguaCampo',()=>({useT:()=> (s:string)=>s}));
@@ -85,6 +88,38 @@ it("un collegamento verso un'altra pagina non butta via le modifiche senza chied
  fireEvent.click(screen.getByText('Vai alle richieste'));
  await waitFor(()=>expect(state.link).toHaveBeenCalledOnce());
  conferma.mockRestore();
+});
+it("chi corregge un telefono non cambia le ore al giorno scritte dall'azienda",async()=>{
+ const p={...persona,orario_inizio:'08:30',orario_fine:'18:00',pausa_pranzo_minuti:60,ore_giornaliere:8} as HrProfilo;
+ render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={p} allProfili={[p]}/>);
+ fireEvent.change(screen.getByLabelText('Telefono di lavoro'),{target:{value:'011'}});
+ fireEvent.click(screen.getByRole('button',{name:'Salva'}));
+ await waitFor(()=>expect(state.save).toHaveBeenCalledOnce());
+ expect(state.save.mock.calls[0][0]).toMatchObject({ore_giornaliere:8});
+});
+it("dice cosa manca, porta al campo e si aggiorna mentre si scrive",async()=>{
+ render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={persona} allProfili={[persona]}/>);
+ expect(screen.getByText('Mancano {n} dati:')).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'IBAN per lo stipendio'}));
+ await waitFor(()=>expect(screen.getByLabelText('IBAN per lo stipendio')).toHaveFocus());
+ apri('Anagrafica');
+ fireEvent.change(screen.getByLabelText('Telefono di lavoro'),{target:{value:'011'}});
+ expect(screen.getByText('Manca 1 dato:')).toBeInTheDocument();
+});
+it("la foto parte con «Salva»; se il salvataggio fallisce il file nuovo si toglie",async()=>{
+ state.carica.mockResolvedValue('company/uno/nuova.jpg');state.togli.mockClear();
+ const p={...persona,foto_url:'company/uno/vecchia.jpg'} as HrProfilo;
+ render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={p} allProfili={[p]}/>);
+ fireEvent.click(screen.getByText('foto'));
+ expect(state.carica).not.toHaveBeenCalled();
+ state.save.mockRejectedValueOnce(new Error('no'));
+ fireEvent.click(screen.getByRole('button',{name:'Salva'}));
+ await waitFor(()=>expect(state.togli).toHaveBeenCalledWith('company/uno/nuova.jpg'));
+ expect(state.togli).toHaveBeenCalledOnce();
+ await waitFor(()=>expect(screen.getByRole('button',{name:'Salva'})).toBeEnabled());
+ fireEvent.click(screen.getByRole('button',{name:'Salva'}));
+ await waitFor(()=>expect(state.togli).toHaveBeenCalledWith('company/uno/vecchia.jpg'));
+ expect(state.save.mock.calls.at(-1)![0]).toMatchObject({foto_url:'company/uno/nuova.jpg'});
 });
 it("se la persona si aggiorna a scheda aperta tiene ciò che è scritto e salva sulla versione nuova",async()=>{
  const {rerender}=render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={persona} allProfili={[persona]}/>);

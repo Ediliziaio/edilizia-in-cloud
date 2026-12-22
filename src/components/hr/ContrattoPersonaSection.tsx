@@ -4,11 +4,7 @@ import {
   useContrattiPersonale,
   type ConfigurazioneContratto,
 } from "@/hooks/useContrattiPersonale";
-import {
-  validaContratto,
-  oreInMinuti,
-  CAUSALI_EDILI,
-} from "@/lib/personale/contrattoApplicabile";
+import { validaContratto, oreInMinuti } from "@/lib/personale/contrattoApplicabile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -168,10 +164,6 @@ function Configurazione({
   };
   return (
     <section className="space-y-4">
-      <p className="text-xs text-muted-foreground">
-        Qualifica, CCNL e calendario valgono dalla decorrenza indicata, conservando lo storico.
-        Ferie e permessi retribuiti hanno saldi separati; i permessi non retribuiti non consumano quei saldi.
-      </p>
       {!editing ? (
         <>
           <div className="rounded-lg border p-3">
@@ -202,7 +194,7 @@ function Configurazione({
               </p>
             )}
           </div>
-          <Button type="button" disabled={!canEdit} onClick={apri}>
+          <Button type="button" size="sm" variant="outline" disabled={!canEdit} onClick={apri}>
             {latest ? "Registra nuova versione" : "Configura contratto"}
           </Button>
         </>
@@ -212,6 +204,10 @@ function Configurazione({
           aria-busy={q.salva.isPending}
           className="space-y-4 rounded-lg border p-3"
         >
+      <p className="text-xs text-muted-foreground">
+        Qualifica, CCNL e calendario valgono dalla decorrenza indicata, conservando lo storico.
+        Ferie e permessi retribuiti hanno saldi separati; i permessi non retribuiti non consumano quei saldi.
+      </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor={`${pre}-ccnl`}>CCNL applicato</Label>
@@ -346,21 +342,6 @@ function Configurazione({
           </div>
         </fieldset>
       )}
-      <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer text-xs font-medium">
-          Causali edili e permessi virtuali
-        </summary>
-        <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
-          {Object.values(CAUSALI_EDILI).map((c) => (
-            <li key={c.label}>{c.label} · ore</li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-muted-foreground">
-          I permessi virtuali richiedono una definizione aziendale e del
-          consulente: nessun effetto economico o esportazione ufficiale
-          automatici.
-        </p>
-      </details>
       {rows.length > 0 && (
         <details>
           <summary className="cursor-pointer text-sm font-medium">

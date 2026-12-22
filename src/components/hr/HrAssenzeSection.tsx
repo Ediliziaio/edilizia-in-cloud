@@ -38,6 +38,8 @@ function fmt(d: string | null): string {
 }
 
 interface Props { profiloId: string; companyId: string; userId?: string | null; }
+/** Ferie, permessi e ROL scalano il saldo solo passando dalle Richieste: qui si correggono le voci vecchie, non se ne fanno. */
+const DA_RICHIESTE = new Set<string>(["ferie", "permesso", "rol"]);
 const EMPTY: Partial<HrAssenza> = { tipo: "malattia" };
 const AZIONE = "h-8 w-8 max-sm:h-11 max-sm:w-11";
 const CLASSE_STATO: Record<RichiestaStato, string> = {
@@ -238,7 +240,7 @@ export function HrAssenzeSection({ profiloId, companyId, userId }: Props) {
               <Label htmlFor="assenza-tipo">{tr("Tipo")}</Label>
               <UniformSelect id="assenza-tipo" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 value={form.tipo ?? "malattia"} onChange={(e) => set("tipo", e.target.value)}>
-                {TIPO_ASSENZA.map((t) => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
+                {TIPO_ASSENZA.filter((t) => !DA_RICHIESTE.has(t.value) || t.value === form.tipo).map((t) => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
               </UniformSelect>
             </div>
             <div className="grid grid-cols-2 gap-3 max-[380px]:grid-cols-1">

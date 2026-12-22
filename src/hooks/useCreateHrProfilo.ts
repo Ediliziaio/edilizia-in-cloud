@@ -65,6 +65,8 @@ export function useCreateHrProfilo() {
           indirizzo: data.indirizzo,
           citta_residenza: data.citta_residenza,
           cap_residenza: data.cap_residenza,
+          // Vuota finché la colonna non è nel database: un valore assente non viene spedito.
+          provincia_residenza: data.provincia_residenza,
           telefono_privato: data.telefono_privato,
           email_privata: data.email_privata,
           iban: data.iban,

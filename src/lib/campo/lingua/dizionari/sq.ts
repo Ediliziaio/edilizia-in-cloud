@@ -76335,5 +76335,15 @@ const dizionario: Dizionario = {
   "Task non disponibili": "Detyrat nuk janë të disponueshme",
   "Resta da salvare: {nome}": "Mbetet për t'u ruajtur: {nome}",
   "Per il WhatsApp operativo attiva «Lavora in cantiere» e salva. Per chi lavora in ufficio vale il telefono del suo profilo.": "Për WhatsApp-in operativ aktivizo «Punon në kantier» dhe ruaj. Për kë punon në zyrë vlen telefoni i profilit të tij.",
+  "Manca 1 dato": "Mungon 1 e dhënë",
+  "Mancano {n} dati": "Mungojnë {n} të dhëna",
+  "{quanti}: inizia da {nome}": "{quanti}: fillo nga {nome}",
+  "Scegli una foto JPG, PNG o WebP.": "Zgjidh një foto JPG, PNG ose WebP.",
+  "Dati richiesti nelle schede": "Të dhënat e kërkuara në skeda",
+  "Vale per tutta l'azienda. Una scheda senza questi dati risulta incompleta, ma si salva lo stesso.": "Vlen për gjithë kompaninë. Një skedë pa këto të dhëna del e paplotë, por ruhet njësoj.",
+  "Foto non caricata. Riprova.": "Fotoja nuk u ngarkua. Provo përsëri.",
+  "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "Përgjegjësitë e rolit shfaqen kur detyra është ajo e katalogut.",
+  "Schede incomplete": "Skeda të paplota",
+  "Scegli i dati richiesti": "Zgjidh të dhënat e kërkuara",
 };
 export default dizionario;
