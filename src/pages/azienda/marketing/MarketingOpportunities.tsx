@@ -1,3 +1,4 @@
+import { readSelection, saveSelection } from "@/hooks/useMarketingSelection";
 import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { STATUS_OPTIONS } from "@/types/opportunities";
 import { enrichCommercialOpportunities } from "@/lib/commercial/api";
@@ -133,7 +134,7 @@ function MarketingOpportunitiesContent() {
   });
   // I filtri erano già nell'indirizzo: mancava il ritorno dal menu, che va all'indirizzo
   // nudo (26/11/2026). La vista (kanban o elenco) non si ripristina: è una scelta a parte.
-  useOperationalViewMemory("opportunita", ["pipeline", "q", "ordina", "dir"], { restoreView: false });
+  useOperationalViewMemory("opportunita", ["q", "ordina", "dir"], { restoreView: false, nonRicordare: ["pipeline"] });
 
   const normalizedUrlState = useMemo(() => normalizeOpportunityUrlState({
     viewMode: urlFilters.viewMode,
@@ -141,10 +142,17 @@ function MarketingOpportunitiesContent() {
     sortDir: urlFilters.sortDir,
     searchInput: urlFilters.searchInput,
   }), [urlFilters.searchInput, urlFilters.sortDir, urlFilters.sortField, urlFilters.viewMode]);
+  const pipelineKey = companyId && user?.id && !viewAsUserId
+    ? JSON.stringify(["opportunities-pipeline-v1", companyId, user.id]) : null;
   const selectedPipelineId = useMemo(
-    () => resolveOpportunityPipelineId(urlFilters.selectedPipelineId, pipelines),
-    [pipelines, urlFilters.selectedPipelineId]
+    () => resolveOpportunityPipelineId(urlFilters.selectedPipelineId || readSelection(pipelineKey) || "", pipelines),
+    [pipelineKey, pipelines, urlFilters.selectedPipelineId]
   );
+  useEffect(() => {
+    if (!loadingPipelines && !pipelinesError && selectedPipelineId && selectedPipelineId === urlFilters.selectedPipelineId) {
+      saveSelection(pipelineKey, selectedPipelineId);
+    }
+  }, [loadingPipelines, pipelinesError, selectedPipelineId, pipelineKey, urlFilters.selectedPipelineId]);
   const commercialAccess = useCommercialCapabilities(companyId, 'pipeline', selectedPipelineId ? [selectedPipelineId] : []);
   const scrittura = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
   const canEditOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
