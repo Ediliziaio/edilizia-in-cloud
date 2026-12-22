@@ -8,11 +8,11 @@
  */
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ importi: false, rpc: vi.fn() }));
+const m = vi.hoisted(() => ({ importi: false, rpc: vi.fn(), erroreGenerico: vi.fn() }));
 const empty: never[] = [];
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" }, user: { id: "user" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ onlyAssigned: false, canViewOrderAmounts: m.importi, canViewCosts: false }) }));
@@ -38,7 +38,7 @@ import EditOrder from "@/pages/azienda/EditOrder";
 import { toast } from "sonner";
 
 function apri(altro: Record<string, unknown> = {}) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const qc = new QueryClient({ mutationCache: new MutationCache({ onError: () => m.erroreGenerico() }), defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   // Dalla vista: chi non ha il diritto riceve importi e IVA a null.
   qc.setQueryData(["order", "order"], { id: "order", customer_id: "cliente", description: "Ristrutturazione", total_amount: null, vat_rate: null, payment_type: null, updated_at: "2025-01-01T00:00:00Z", version: 1, ...altro });
   for (const key of [["order-items", "order"], ["order-installments", "order"], ["order-bonus-lines", "order"], ["order-statuses", "company"]]) qc.setQueryData(key, []);
@@ -89,6 +89,8 @@ describe("Modifica commessa senza «Venduto e importi»", () => {
     await screen.findByDisplayValue("Ristrutturazione");
     fireEvent.click(screen.getByRole("button", { name: "Salva Modifiche" }));
     expect(await screen.findByText(/84\.000,00/)).toBeInTheDocument();
+    // L'avviso generico di App.tsx non deve comparire sotto la finestra.
+    expect(m.erroreGenerico).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Motivo del superamento"), { target: { value: "Sconto concordato" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));

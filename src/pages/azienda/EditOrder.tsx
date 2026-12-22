@@ -864,8 +864,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         : await supabase.rpc("commessa_salva", salvataggio);
 
       if (error) {
-        // Niente è stato scritto: la pagina chiede il motivo e risalva (20291230090800).
-        if (oltreContratto(error)) throw error;
+        // Niente è stato scritto: la pagina chiede il motivo e risalva (20291230090800). È una
+        // domanda, non un errore: lanciandolo l'app mostrerebbe anche «Operazione non riuscita».
+        if (!args?.motivo && oltreContratto(error)) return { sottoFasi: limiteDaErrore(error) };
         // PT409 è il conflitto di versione (40001 resta compatibile coi vecchi server): lo diciamo con il messaggio che la
         // pagina sa già mostrare, non con l'errore grezzo di Postgres.
         if (["PT409", "40001"].includes(error.code ?? "")) throw new ConflittoModifica("commessa");
@@ -925,8 +926,13 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           }
         }).catch(() => { /* geocoding best-effort: non bloccante */ });
       }
+      return null;
     },
-    onSuccess: () => {
+    onSuccess: (daConfermare, args) => {
+      if (daConfermare) {
+        setSottoFasi({ customerId: args?.customerId, limite: daConfermare.sottoFasi });
+        return;
+      }
       clearDraft();
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: ["order", id] });
@@ -944,11 +950,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       toast.success(t("Commessa aggiornata"), { description: t("La commessa è stata aggiornata con successo.") });
       navigate(`/azienda/ordini/${id}`);
     },
-    onError: (error, args) => {
-      if (oltreContratto(error)) {
-        setSottoFasi({ customerId: args?.customerId, limite: limiteDaErrore(error) });
-        return;
-      }
+    onError: (error) => {
       if (isConflittoModifica(error)) {
         // Non è un errore tecnico: è una persona che ha salvato prima di te.
         // La bozza locale resta, così quello che hai scritto non si perde.
