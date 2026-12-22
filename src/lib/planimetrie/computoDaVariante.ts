@@ -26,8 +26,10 @@ export async function apriComputoDaVariante(companyId: string, userId: string, f
   if (!studio.righe.length) throw new Error("Servono ambienti o lavorazioni misurabili per generare il computo.");
   if (studio.bagniDaRivedere.length || studio.cucineDaRivedere.length) throw new Error("Rivedi i locali degli spostamenti nella variante.");
   const aperte = fonte.lavoroFatto ? false : verificaUrbanisticaAperta(documento.urbanistica,varianteId,versione);
-  // Lo stato di fatto conserva la stima iniziale pavimenti. Nelle proposte i prezzi arrivano dalle assegnazioni salvate.
-  const fontiPrezzi = fonte.lavoroFatto ? await caricaFontiPrezzi(companyId, tipiDaCercare(studio.righe)) : undefined;
+  // Gli stessi prezzi dell'editor, della scheda e del fascicolo: quello scritto nella variante, poi il listino
+  // dell'azienda, il prezzario di zona e il prezzo indicativo, ognuno con la sua fonte. Dal 28/11 al 22/12/2026 le
+  // proposte nascevano senza: l'editor diceva 11.120 € e il computo della stessa pianta 2.380 €.
+  const fontiPrezzi = fonte.lavoroFatto || permessi.canViewPreventivi ? await caricaFontiPrezzi(companyId, tipiDaCercare(studio.righe)) : undefined;
   const righe = fontiPrezzi ? conPrezziProposti(studio.righe, fontiPrezzi) : studio.righe;
   let bozza = computoStudio(fonte,`${documento.titolo || corrente.riga.titolo} · ${fonte.lavoroFatto === "pavimenti" ? "Pavimenti · Stato di fatto" : variante.nome}`,righe,aperte,!!fonte.lavoroFatto);
   let precedente: number | null = null;
@@ -44,8 +46,10 @@ export async function apriComputoDaVariante(companyId: string, userId: string, f
       const vecchieRighe = studioDaFonte(vecchia.documento, fonte).righe;
       const assegnatiPrima = new Set(vecchieRighe.filter(r => r.prezzo).map(r => r.id));
       const bozzaPrima = fonte.lavoroFatto ? cloud.bozza : { ...cloud.bozza, voci: cloud.bozza.voci
+        // La sicurezza stimata è un costo in più della previsione, non una lavorazione: nel totale dei lavori non c'è.
         .filter(v => !(v.id.startsWith("sicurezza:") && v.fonte.startsWith("Stima della previsione dei lavori")))
-        .map(v => !assegnatiPrima.has(v.id) && /da confermare/.test(v.fonte)
+        // Chi non vede i prezzi non eredita quelli proposti.
+        .map(v => !fontiPrezzi && !assegnatiPrima.has(v.id) && /da confermare/.test(v.fonte)
           ? { ...v, prezzo: "", fonte: "", tariffa: "", costo: "" } : v) };
       bozza = computoStudioRevisionato(bozza, bozzaPrima,
         computoStudio({ ...fonte, versione: daRiprendere.numero }, "", fontiPrezzi ? conPrezziProposti(vecchieRighe, fontiPrezzi) : vecchieRighe),

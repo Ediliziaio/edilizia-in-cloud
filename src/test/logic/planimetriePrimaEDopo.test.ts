@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { aPlanimetria, daPlanimetria, duplicaProposta, type Pianta } from "@/components/planimetrie/editor/adattatore";
 import * as C from "@/components/planimetrie/editor/comandi";
 import { CATALOGO } from "@/components/planimetrie/editor/catalogo";
-import { avanzamento, chiaveLavoro, lavoriDaPianta, PREZZI_OPERE, stessoRiquadro } from "@/lib/planimetrie/primaEDopo";
+import { avanzamento, chiaveLavoro, lavoriDaPianta, stessoRiquadro } from "@/lib/planimetrie/primaEDopo";
+import { REGOLE_LAVORAZIONI } from "@/lib/planimetrie/prezziProposti";
 import { validaPlanimetria } from "../../../shared/planimetrie/modello.ts";
 import { pdfPrimaEDopo } from "@/lib/planimetrie/primaEDopoPdf";
 import { nuovaPlanimetria } from "../../../shared/planimetrie/modello.ts";
@@ -41,15 +42,15 @@ describe("prima e dopo: i lavori dalla pianta", () => {
     const tutti = r.stanze.flatMap((s) => s.lavori.map((l) => ({ ...l, stanza: s.stanza })));
     const demol = tutti.find((l) => l.genere === "demolizione" && l.unita === "mq")!;
     expect(demol.quantita).toBeCloseTo(4 * 2.7, 1);
-    expect(demol.prezzo).toBe(PREZZI_OPERE.demolizioneTramezzo);
+    expect(demol.prezzo).toBe(REGOLE_LAVORAZIONI.demolizione_tramezzo.indicativo);
     const finestra = tutti.find((l) => l.genere === "serramenti")!;
-    expect(finestra).toMatchObject({ stanza: "Soggiorno", prezzo: PREZZI_OPERE.finestra });
+    expect(finestra).toMatchObject({ stanza: "Soggiorno", prezzo: REGOLE_LAVORAZIONI.finestra.indicativo });
     expect(tutti.find((l) => l.descrizione.startsWith("Climatizzatore"))!.stanza).toBe("Soggiorno");
     expect(tutti.find((l) => l.genere === "arredi")).toMatchObject({ prezzo: null, importo: 0 });
     expect(tutti.find((l) => l.descrizione.startsWith("Rimozione"))!.stanza).toBe("Cucina");
     const somma = r.stanze.reduce((t, s) => t + s.totale, 0);
     expect(r.totale).toBeCloseTo(somma, 2);
-    expect(r.totale).toBeGreaterThan(PREZZI_OPERE.finestra);
+    expect(r.totale).toBeGreaterThan(REGOLE_LAVORAZIONI.finestra.indicativo);
   });
   it("senza proposta non ci sono lavori", () => {
     const doc = aPlanimetria(C.aggiungiStanza({ versione: 1, unita: "cm", muri: [], aperture: [], locali: [] }, C.rettangolo({ x: 0, y: 0 }, { x: 300, y: 300 })).pianta, nuovaPlanimetria("X"));

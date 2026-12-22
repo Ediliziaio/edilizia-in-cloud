@@ -36,6 +36,18 @@ function leggi(): Planimetria | undefined {
     return demo;
   }
   if (parametri.has("esempio")) return bilocale as unknown as Planimetria;
+  if (parametri.has("documento")) {
+    // Lettura finta da un foglio, per provare foto e verifiche accanto alla pianta.
+    const demo = structuredClone(trilocale) as unknown as Planimetria;
+    const piano = demo.livelli[0], stanza = (nome: string) => piano.fatto.locali.find(l => l.nome === nome)!.id;
+    demo.letturaDocumento = { protocolloVerifica: 1, avvisiIniziali: ["Foglio di prova"], superficiScritteMq: {}, verifiche: [
+      { id: "misura-bagno", tipo: "quota", descrizione: "Bagno · larghezza letta sul foglio", valoriLettiCm: [190], esitoQuota: "compatibile",
+        riferimento: { livelloId: piano.id, tipo: "locale", oggettoId: stanza("Bagno"), campo: "larghezza" }, zoneFoto: [{ x: 0.58, y: 0.2, larghezza: 0.18, altezza: 0.12 }] },
+      { id: "misura-cucina", tipo: "quota", descrizione: "Cucina · larghezza letta sul foglio", valoriLettiCm: [295], esitoQuota: "compatibile",
+        riferimento: { livelloId: piano.id, tipo: "locale", oggettoId: stanza("Cucina"), campo: "larghezza" }, zoneFoto: [{ x: 0.06, y: 0.2, larghezza: 0.2, altezza: 0.12 }] },
+    ] };
+    return demo;
+  }
   if (parametri.has("trilocale")) return trilocale as unknown as Planimetria;
   if (parametri.has("stimate")) return aPlanimetria(piantaEsempio());
   if (parametri.has("nuova")) return undefined;
@@ -46,6 +58,8 @@ function leggi(): Planimetria | undefined {
     return undefined;
   }
 }
+
+const FOGLIO_DI_PROVA = parametri.has("documento") ? { nome: "foglio-di-prova.svg", file: new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" font-family="sans-serif" font-size="26"><rect width="900" height="600" fill="#fdfcf5"/><g fill="none" stroke="#333" stroke-width="5"><path d="M40 60h820v460H40zM40 270h820M270 60v210M510 60v460M690 60v210"/></g><text x="80" y="155">Cucina 2,95</text><text x="310" y="155">Ingresso</text><text x="530" y="155">Bagno 1,90</text><text x="705" y="155">Cameretta</text><text x="170" y="400">Soggiorno</text><text x="600" y="400">Camera</text></svg>`], { type: "image/svg+xml" }) } : undefined;
 
 function Prova() {
   const [iniziale] = useState(leggi);
@@ -98,6 +112,7 @@ function Prova() {
           if (tipo === "3d" || eVistaClienteChat(tipo)) cambiaVista("3d");
         }}
         onChange={salva}
+        sorgenteDocumento={FOGLIO_DI_PROVA}
         soloVista={parametri.has("telefono") ? true : undefined}
       />}
       {daChat && daChat.tipo !== "3d" && !eVistaClienteChat(daChat.tipo) && <Suspense fallback={null}>

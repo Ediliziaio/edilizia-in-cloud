@@ -488,6 +488,9 @@ const NOMI_ELEMENTI: Record<string, string> = {
   scarico: "Scarichi", split: "Split clima", termosifone: "Termosifoni", quadro_elettrico: "Quadri elettrici",
 };
 
+/** Il nome per le righe del computo, al plurale: «Termosifoni», «WC». */
+export const nomeElemento = (tipo: string) => NOMI_ELEMENTI[tipo] ?? tipo.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+
 /** Parte del vano che cade fra quota 0 e `fino` (cm), in cm². */
 function vuotoFino(a: Apertura, fino: number): number {
   const h = Math.max(0, Math.min(a.davanzale + a.altezza, fino) - a.davanzale);

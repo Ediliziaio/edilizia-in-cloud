@@ -1,5 +1,5 @@
-import { useReducer } from "react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { useReducer, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -93,6 +93,16 @@ beforeEach(() => {
   archivio.documentoDopoRilettura = undefined;
   (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = ResizeObserverFinto;
 });
+// Il primo salvataggio cambia l'indirizzo della pagina: ogni prova riparte da quello di partenza.
+afterEach(() => window.history.replaceState(null, "", "/"));
+
+/** Da pianta nuova a pianta salvata senza lasciare l'editor: testata, stato e indirizzo sono i suoi. */
+async function restaNellEditor(titolo: string, id: string) {
+  expect(await screen.findByRole("heading", { name: titolo })).toBeInTheDocument();
+  expect(screen.queryByLabelText("Nome della pianta")).toBeNull();
+  expect(window.location.pathname).toBe(`/azienda/planimetrie/${id}/modifica`);
+  expect(screen.queryByText("Scheda della pianta")).toBeNull();
+}
 
 describe("Modifica la pianta", () => {
   it("dalla chat della pianta salvata apre lo spaccato del piano e conserva l’archivio del PDF", async () => {
@@ -102,6 +112,11 @@ describe("Modifica la pianta", () => {
     fireEvent.click(screen.getByRole("button", { name: "Invia messaggio" }));
     expect(await screen.findByLabelText("Presentazione cliente")).toHaveTextContent("spaccato / " + bilocale.livelli[0].id + " / p1");
     expect(archivio.invoke).not.toHaveBeenCalled();
+  });
+
+  it.each([["progetto", "Progetto"], ["fatto", "Com'è oggi"]])("con ambito=%s una pianta senza varianti si apre su «%s»", async (ambito, nome) => {
+    monta(<RenderPlanimetriaModifica />, `/azienda/planimetrie/p1/modifica?ambito=${ambito}`, "/azienda/planimetrie/:id/modifica");
+    expect(await screen.findByRole("radio", { name: nome, checked: true })).toBeInTheDocument();
   });
 
   it("annulla i primi arredi nel disegno nuovo, nel 3D e nel documento salvato", async () => {
@@ -224,11 +239,9 @@ describe("Modifica la pianta", () => {
     archivio.salvaNuovaVersione.mockResolvedValue(4);
     monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Bilocale" indietro="/azienda/planimetrie/p1"
       iniziale={originale} planimetriaId="p1" versioneAttesa={3} />, "/azienda/planimetrie/p1/modifica", "/azienda/planimetrie/:id/modifica");
-    fireEvent.click(screen.getByRole("button", { name: "Altri comandi" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confronta foto e pianta" }));
     const controllo = within(screen.getByRole("region", { name: "Confronto la quota stampata" }));
     fireEvent.change(controllo.getByRole("textbox"), { target: { value: "Confrontata con il foglio originale." } });
-    fireEvent.click(controllo.getByRole("button", { name: "Confermo il controllo" }));
+    fireEvent.click(controllo.getByRole("button", { name: "Conferma" }));
     fireEvent.click(screen.getByRole("button", { name: "Salva" }));
     await waitFor(() => expect(archivio.salvaNuovaVersione).toHaveBeenCalledOnce());
     const salvato = archivio.salvaNuovaVersione.mock.calls[0][0].documento as Planimetria;
@@ -428,6 +441,7 @@ describe("Nuova pianta", () => {
     fireEvent.click(vocePanello("Soggiorno"));
     fireEvent.click(await screen.findByRole("button", { name: "Arreda con un clic" }));
     expect(screen.getByRole("button", { name: "Deseleziona (Esc)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stanza" }));
     fireEvent.click(screen.getByRole("button", { name: "Scrivi le misure" }));
     fireEvent.change(screen.getByLabelText("Nome (facoltativo)"), { target: { value: "Nuova stanza QA" } });
     fireEvent.change(screen.getByLabelText("Larghezza (m)"), { target: { value: "3" } });
@@ -460,7 +474,39 @@ describe("Nuova pianta", () => {
     fireEvent.click(salva);
     await waitFor(() => expect(archivio.creaPlanimetria).toHaveBeenCalled());
     expect(archivio.creaPlanimetria.mock.calls[0][0]).toMatchObject({ companyId: "azienda-1", titolo: "Casa Bianchi", origine: "manuale" });
-    expect(await screen.findByText("Editor della pianta salvata")).toBeTruthy();
+    await restaNellEditor("Casa Bianchi", "nuova-1");
+    expect(screen.getByText("Versione salvata")).toBeInTheDocument();
+    expect(salva).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Indietro" }).getAttribute("href")).toContain("/azienda/planimetrie/nuova-1");
+  });
+
+  it("dopo il primo salvataggio la guida resta aperta e «Salva» scrive la versione 2 della stessa pianta", async () => {
+    archivio.creaPlanimetria.mockResolvedValue("nuova-1");
+    archivio.salvaNuovaVersione.mockResolvedValue(2);
+    const { container } = monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Disegna una pianta" indietro="/x" />, "/n", "/n");
+    const guida = () => within(screen.getByRole("group", { name: "Guida al disegno" }));
+    const stanza = (nome: string, apri: HTMLElement) => {
+      fireEvent.click(apri);
+      fireEvent.change(screen.getByLabelText("Nome (facoltativo)"), { target: { value: nome } });
+      fireEvent.change(screen.getByLabelText("Larghezza (m)"), { target: { value: "4" } });
+      fireEvent.change(screen.getByLabelText("Lunghezza (m)"), { target: { value: "3" } });
+      fireEvent.click(screen.getByRole("button", { name: "Aggiungi la stanza" }));
+    };
+    fireEvent.change(screen.getByLabelText("Nome della pianta"), { target: { value: "Casa Bianchi" } });
+    stanza("Cucina", screen.getByRole("button", { name: "Scrivi le misure" }));
+    const pannello = () => container.querySelectorAll("aside").length;
+    const [svg, pannelli] = [container.querySelector('svg[data-tipo="sfondo"]'), pannello()];
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await restaNellEditor("Casa Bianchi", "nuova-1");
+    // Stesso editor, non uno nuovo aperto al suo posto.
+    expect(container.querySelector('svg[data-tipo="sfondo"]')).toBe(svg);
+    expect(pannello()).toBe(pannelli);
+    stanza("Bagno", guida().getByRole("button", { name: "Stanza" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(archivio.salvaNuovaVersione).toHaveBeenCalledOnce());
+    expect(archivio.salvaNuovaVersione.mock.calls[0][0]).toMatchObject({ planimetriaId: "nuova-1", versioneAttesa: 1, origine: "manuale" });
+    expect(archivio.salvaNuovaVersione.mock.calls[0][0].documento.livelli[0].fatto.locali.map((l: { nome: string }) => l.nome)).toEqual(["Cucina", "Bagno"]);
+    expect(archivio.creaPlanimetria).toHaveBeenCalledOnce();
   });
 
   it("descrizione: la pianta dell'AI si apre nell'editor e si salva con l'origine dell'AI", async () => {
@@ -497,7 +543,7 @@ describe("Nuova pianta", () => {
       error: null,
     });
     monta(<RenderPlanimetriaNuova />, "/azienda/planimetrie/nuova?da=sopralluogo", "/azienda/planimetrie/nuova");
-    expect(screen.getByRole("link",{name:/Dal sopralluogo/})).toHaveAttribute("aria-current","page");
+    expect(screen.getByRole("link",{name:/Un sopralluogo/})).toHaveAttribute("aria-current","page");
     fireEvent.change(screen.getByLabelText("Le misure, stanza per stanza"), { target: { value: "Cucina 3,20 per 4,10\nBagno 2,10 x 2,40" } });
     fireEvent.click(screen.getByRole("button", { name: /Ricava la pianta/ }));
     expect(await screen.findByText(/Editor · Dal sopralluogo/)).toBeTruthy();
@@ -517,8 +563,9 @@ describe("Nuova pianta", () => {
 });
 
 
-it("salvataggio pianta: una sola creazione e disegno/nome bloccati finché risponde", async () => {
+it("salvataggio pianta: una sola creazione, nome bloccato e disegno libero finché risponde", async () => {
   let finish!: (id: string) => void;
+  archivio.salvaNuovaVersione.mockResolvedValue(2);
   archivio.creaPlanimetria.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
   monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Disegna una pianta" indietro="/x" iniziale={bilocale as never} />, "/n", "/n");
   fireEvent.change(screen.getByLabelText("Nome della pianta"), { target: { value: "Pianta demo" } });
@@ -526,10 +573,71 @@ it("salvataggio pianta: una sola creazione e disegno/nome bloccati finché rispo
   act(() => { fireEvent.click(salva); fireEvent.click(salva); });
   await waitFor(() => expect(archivio.creaPlanimetria).toHaveBeenCalledTimes(1));
   expect(screen.getByLabelText("Nome della pianta")).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "Scrivi le misure" })).toBeNull();
-  expect(screen.queryByText("Scheda della pianta")).toBeNull();
+  // Si continua a disegnare: ciò che si aggiunge intanto resta da salvare e va nella versione 2.
+  fireEvent.click(vocePanello("Camera"));
+  const nome = screen.getByLabelText("Nome della stanza");
+  fireEvent.change(nome, { target: { value: "Camera ospiti" } });
+  fireEvent.blur(nome);
   await act(async () => finish("nuova-protetta"));
-  expect(await screen.findByText("Editor della pianta salvata")).toBeInTheDocument();
+  await restaNellEditor("Pianta demo", "nuova-protetta");
+  expect(screen.getByText("Modifiche da salvare")).toBeInTheDocument();
+  expect(screen.getByLabelText("Nome della stanza")).toHaveValue("Camera ospiti");
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(archivio.salvaNuovaVersione).toHaveBeenCalledOnce());
+  const seconda = archivio.salvaNuovaVersione.mock.calls[0][0];
+  expect(seconda).toMatchObject({ planimetriaId: "nuova-protetta", versioneAttesa: 1 });
+  expect(seconda.documento.livelli[0].fatto.locali.map((l: { nome: string }) => l.nome)).toContain("Camera ospiti");
+  expect(archivio.creaPlanimetria).toHaveBeenCalledTimes(1);
+});
+
+it("mentre il documento si rilegge non si salva, e mentre si salva non si rilegge", async () => {
+  let finish!: (id: string) => void;
+  archivio.creaPlanimetria.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  const Pagina = () => {
+    const [attesa, setAttesa] = useState<string | undefined>("Rilettura in corso…");
+    return <><button onClick={() => setAttesa(undefined)}>Lettura finita</button>
+      <EditorConSalvataggio companyId="azienda-1" titoloPagina="Nuova planimetria" titoloProposto="Casa" iniziale={bilocale as never} bloccoSalvataggio={attesa} sopra={<button>Rileggi</button>} /></>;
+  };
+  monta(<Pagina />, "/n", "/n");
+  const salva = screen.getByRole("button", { name: "Salva" });
+  expect(salva).toBeDisabled();
+  expect(salva).toHaveAttribute("title", "Rilettura in corso…");
+  fireEvent.click(screen.getByRole("button", { name: "Lettura finita" }));
+  expect(screen.getByRole("button", { name: "Rileggi" })).toBeEnabled();
+  fireEvent.click(salva);
+  await waitFor(() => expect(archivio.creaPlanimetria).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: "Rileggi" })).toBeDisabled();
+  await act(async () => finish("nuova-3"));
+  await restaNellEditor("Casa", "nuova-3");
+  expect(screen.queryByRole("button", { name: "Rileggi" })).toBeNull();
+});
+
+it("a schermo intero Esc serve prima al disegno, e solo dopo riduce la finestra", async () => {
+  monta(<RenderPlanimetriaModifica />, "/azienda/planimetrie/p1/modifica", "/azienda/planimetrie/:id/modifica");
+  const esc = async () => { await act(async () => { fireEvent.keyDown(window, { key: "Escape", cancelable: true }); await new Promise(r => setTimeout(r, 5)); }); };
+  const intero = () => screen.queryByRole("button", { name: "Esci da schermo intero" });
+  expect(intero()).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Ritocca pareti" }));
+  fireEvent.click(screen.getByRole("button", { name: "Parete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Posizione precisa" }));
+  fireEvent.change(screen.getByLabelText("X (m)"), { target: { value: "20" } });
+  fireEvent.change(screen.getByLabelText("Y (m)"), { target: { value: "20" } });
+  fireEvent.click(screen.getByRole("button", { name: "Posa punto" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ritocca pareti" })); // richiude il gruppo di comandi
+  const lunghezza = () => screen.queryByLabelText("Lunghezza parete (m)");
+  expect(lunghezza()).toBeEnabled();
+  await esc(); // la parete in corso
+  expect(lunghezza()).toBeDisabled();
+  expect(intero()).toBeInTheDocument();
+  await esc(); // lo strumento
+  expect(lunghezza()).toBeNull();
+  expect(intero()).toBeInTheDocument();
+  fireEvent.click(vocePanello("Camera"));
+  await esc(); // la selezione
+  expect(screen.queryByLabelText("Nome della stanza")).toBeNull();
+  expect(intero()).toBeInTheDocument();
+  await esc();
+  expect(intero()).toBeNull();
 });
 
 it("salvataggio pianta: errore e retry conservano nome e disegno", async () => {
@@ -539,10 +647,10 @@ it("salvataggio pianta: errore e retry conservano nome e disegno", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(screen.getByLabelText("Nome della pianta")).toBeEnabled());
   expect(screen.getByLabelText("Nome della pianta")).toHaveValue("Pianta da conservare");
-  expect(screen.getByRole("button", { name: "Scrivi le misure" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Stanza" })).toBeInTheDocument();
   expect(screen.queryByText("Scheda della pianta")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
-  expect(await screen.findByText("Editor della pianta salvata")).toBeInTheDocument();
+  await restaNellEditor("Pianta da conservare", "nuova-retry");
   expect(archivio.creaPlanimetria).toHaveBeenCalledTimes(2);
   const [prima, seconda] = archivio.creaPlanimetria.mock.calls;
   expect(seconda[0].documento).toEqual(prima[0].documento);
@@ -559,8 +667,9 @@ it("filtra le reti sulla tela, distingue il circuito cucina e mostra la sezione 
   ] }];
   const { container } = monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Impianti" indietro="/x"
     iniziale={doc} propostaIniziale="impianti-collaudo" />, "/n", "/n");
-  fireEvent.click(screen.getByRole("button", { name: "Tracciati impianti" }));
-  const pannello = within(screen.getByRole("complementary", { name: "Tracciati impianti" }));
+  fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+  fireEvent.click(screen.getByRole("button", { name: "Percorsi impianti" }));
+  const pannello = within(screen.getByRole("complementary", { name: "Percorsi impianti" }));
   const idSullaTela = () => Array.from(container.querySelectorAll('[data-tipo="tratto-impianto"]'), p => p.getAttribute("data-id"));
   expect(idSullaTela()).toHaveLength(5);
   expect(idSullaTela().every(id => id?.startsWith("elettrica:"))).toBe(true);
@@ -667,8 +776,9 @@ it("carica, modifica e ripristina un tracciato elettrico salvato prima dei circu
   archivio.salvaNuovaVersione.mockResolvedValue(4);
   const { container } = monta(<EditorConSalvataggio companyId="azienda-1" titoloPagina="Impianti" indietro="/x"
     iniziale={doc} propostaIniziale="tracciati-legacy" planimetriaId="p1" versioneAttesa={3} />, "/n", "/n");
-  fireEvent.click(screen.getByRole("button", { name: "Tracciati impianti" }));
-  const pannello = within(screen.getByRole("complementary", { name: "Tracciati impianti" }));
+  fireEvent.click(screen.getByRole("button", { name: "Impianti" }));
+  fireEvent.click(screen.getByRole("button", { name: "Percorsi impianti" }));
+  const pannello = within(screen.getByRole("complementary", { name: "Percorsi impianti" }));
   fireEvent.change(container.querySelector('option[value="elettrica:q:l:lavatrice"]')!.parentElement!, { target: { value: "elettrica:q:l:lavatrice" } });
   expect(pannello.getByLabelText("Lunghezza del tratto")).toHaveTextContent("21,2 m");
   expect(pannello.queryByText("Tratti da ricollegare")).not.toBeInTheDocument();

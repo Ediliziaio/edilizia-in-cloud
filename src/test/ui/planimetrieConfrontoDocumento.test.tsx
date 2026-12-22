@@ -11,6 +11,12 @@ import { bagnoDaVerificare } from "../fixtures/bagnoDaVerificare";
 import { ConfrontoDocumentoPianta } from "@/components/planimetrie/ConfrontoDocumentoPianta";
 import { valoreSulDisegno, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 
+const VOCI = ["", "Profondità: 423 oppure 421,5 cm, da verificare", "Vano porta: 87 oppure 100,5 cm, da verificare", "Verso portafinestra non riconosciuto"];
+const vaiA = (n: number) => {
+  fireEvent.click(screen.getByRole("button", { name: "Vedi tutte" }));
+  fireEvent.click(within(screen.getByRole("list", { name: "Tutte le verifiche" })).getAllByRole("button")[n - 1]);
+};
+
 beforeEach(() => {
   const BaseURL = URL;
   vi.stubGlobal("URL", class extends BaseURL { static createObjectURL() { return "blob:bagno-originale"; } static revokeObjectURL() {} });
@@ -32,21 +38,21 @@ it("mostra foto e quote alternative; una scelta non modifica nulla finché non s
   expect(screen.getByLabelText("Profondità attuale")).toHaveTextContent("423");
   fireEvent.click(quota.getByRole("button", { name: "Evidenzia foto e pianta" }));
   expect(seleziona).toHaveBeenCalledWith(expect.objectContaining({ riferimento: expect.objectContaining({ tipo: "locale", campo: "profondita" }) }));
-  fireEvent.click(quota.getByRole("button", { name: "Applica quota e conferma" }));
+  fireEvent.click(quota.getByRole("button", { name: "Usa questa misura" }));
   expect(screen.getByLabelText("Profondità attuale")).toHaveTextContent("421.5");
-  expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-2");
-  fireEvent.change(screen.getByLabelText("Controllo selezionato"), { target: { value: "lettura-1" } });
+  expect(screen.getByRole("region", { name: VOCI[2] })).toBeInTheDocument();
+  vaiA(1);
   expect(screen.getByText("Verificata: 421,5 cm")).toBeInTheDocument();
-  expect(screen.getByText(/Render AI: da verificare/)).toBeInTheDocument();
+  expect(screen.getByText(/^Completa le verifiche per 3D, render, computo e PDF definitivo/)).toBeInTheDocument();
 });
 
 it("un verso sconosciuto resta aperto e spiega come correggerlo sul disegno", () => {
   const aggiorna = vi.fn();
   render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoDaVerificare()} onAggiorna={aggiorna} /></QueryClientProvider>);
-  fireEvent.change(screen.getByLabelText("Controllo selezionato"), { target: { value: "lettura-3" } });
+  vaiA(3);
   const verso = within(screen.getByRole("region", { name: "Verso portafinestra non riconosciuto" }));
   fireEvent.change(verso.getByRole("textbox"), { target: { value: "Il verso non è leggibile" } });
-  fireEvent.click(verso.getByRole("button", { name: "Confermo il controllo" }));
+  fireEvent.click(verso.getByRole("button", { name: "Conferma" }));
   expect(verso.getByRole("alert")).toHaveTextContent("Imposta il verso");
   expect(aggiorna).not.toHaveBeenCalled();
 });
@@ -121,21 +127,62 @@ it("porta al controllo preciso, mantiene la quota mentre si cerca e rifiuta inpu
   expect(params.has("muro")).toBe(false);
   unmount();
   render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} verificaIniziale="lettura-2" onAggiorna={salva} /></QueryClientProvider>);
-  expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-2");
-  fireEvent.click(screen.getByText("Applica quota e conferma"));
+  expect(screen.getByRole("region", { name: VOCI[2] })).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Usa questa misura"));
   expect(screen.getByText(/Inserisci una misura in centimetri/)).toBeVisible();
   fireEvent.click(screen.getByText("87 cm"));
-  fireEvent.change(screen.getByLabelText("Cerca controllo"), { target: { value: "profondità" } });
+  fireEvent.click(screen.getByRole("button", { name: "Vedi tutte" }));
   expect(screen.getByLabelText(/Quota verificata in cm/)).toHaveValue("87");
-  fireEvent.click(screen.getByText(/Prossimo da verificare/));
-  expect(screen.getByLabelText("Controllo selezionato")).toHaveValue("lettura-3");
+  fireEvent.click(screen.getByRole("button", { name: "Voce successiva" }));
+  expect(screen.getByRole("region", { name: VOCI[3] })).toBeInTheDocument();
   expect(salva).not.toHaveBeenCalled();
 });
 
 it("una nota rapida riempie la nota del controllo con un tocco", () => {
   render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={bagnoDaVerificare()} onAggiorna={vi.fn()} /></QueryClientProvider>);
-  fireEvent.change(screen.getByLabelText("Controllo selezionato"), { target: { value: "lettura-3" } });
+  vaiA(3);
   const verso = within(screen.getByRole("region", { name: "Verso portafinestra non riconosciuto" }));
   fireEvent.click(verso.getByRole("button", { name: "Misurato in cantiere" }));
   expect(verso.getByRole("textbox")).toHaveValue("Misurato in cantiere");
+});
+
+it("fa domande semplici e tiene sotto il testo della lettura", () => {
+  const d = bagnoDaVerificare();
+  const verifiche = d.letturaDocumento!.verifiche!;
+  verifiche.push({ id: "lettura-9", tipo: "quota", descrizione: "Lunghezza della vasca: 145 scritta nel riquadro, 150 quota del muro accanto",
+    riferimento: { ...verifiche[0].riferimento!, campo: "contorno" }, valoriLettiCm: [145, 150] });
+  const salva = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} onAggiorna={salva} /></QueryClientProvider>);
+  expect(screen.getByText("Bagno: quanto misura dall’alto in basso?")).toBeVisible();
+  expect(screen.getByText(VOCI[1])).toBeVisible();
+  vaiA(3);
+  expect(screen.getByText("Portafinestra: da che parte si apre?")).toBeVisible();
+  vaiA(4);
+  expect(screen.getByText("Lunghezza della vasca: qual è la misura giusta?")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "150 cm" }));
+  fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+  const salvata = salva.mock.calls[0][0].letturaDocumento.verifiche.find((v: { id: string }) => v.id === "lettura-9");
+  expect(salvata.conferma.nota).toBe("Misura giusta: 150 cm");
+  expect(salvata.descrizione).toContain("145 scritta nel riquadro");
+});
+
+it("la scala è la prima cosa: se torna non cambia il disegno, altrimenti lo ridimensiona", () => {
+  const d = bagnoDaVerificare();
+  d.livelli[0].riscontroScala = { stato: "da_verificare" };
+  const salva = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}><ConfrontoDocumentoPianta documento={d} onAggiorna={salva} /></QueryClientProvider>);
+  expect(screen.getByRole("region", { name: "Prima cosa: la scala" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: VOCI[1] })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Conferma la scala" })).toBeDisabled();
+  const scrivi = (v: string) => fireEvent.change(screen.getByLabelText("Misura vera (cm)"), { target: { value: v } });
+  scrivi("194,5");
+  fireEvent.click(screen.getByRole("button", { name: "Conferma la scala" }));
+  expect(salva.mock.calls[0][1]).toBe(true);
+  expect(salva.mock.calls[0][0].livelli[0].fatto).toEqual(d.livelli[0].fatto);
+  expect(salva.mock.calls[0][0].livelli[0].riscontroScala).toMatchObject({ stato: "confermata_su_locale", asse: "x", distanzaCm: 194.5 });
+  fireEvent.click(screen.getByRole("button", { name: "Voce precedente" }));
+  scrivi("389");
+  fireEvent.click(screen.getByRole("button", { name: "Conferma la scala" }));
+  const xs = salva.mock.calls[1][0].livelli[0].fatto.locali[0].contorno.map((p: { x: number }) => p.x);
+  expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(389, 3);
 });

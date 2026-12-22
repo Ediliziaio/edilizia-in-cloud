@@ -5,6 +5,7 @@ import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocum
 import { areaPoligono, perimetroPoligono } from "../../../shared/planimetrie/geometria.ts";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { importiLavorazioni, studioVariante, type AmbitoComputoImpianti, type RigaStudio } from "./studioImmobiliare";
+import { conPrezziProposti, FONTE_INDICATIVA, type FontiPrezzi } from "./prezziProposti";
 
 export interface ScelteComputoPlanimetria {
   varianteId: string;
@@ -12,6 +13,8 @@ export interface ScelteComputoPlanimetria {
   includiPrezzi: boolean;
   modoImpianti?: AmbitoComputoImpianti;
   titolo?: string;
+  /** Con le fonti le voci senza prezzo nascono quotate come nell'editor, ognuna con la sua fonte. */
+  fontiPrezzi?: FontiPrezzi;
 }
 
 const partenze: Record<PartenzaMancante, string> = {
@@ -82,7 +85,7 @@ export function preparaComputoPlanimetria(documento: Planimetria, scelte: Scelte
     }
   }
   const gruppi = new Map<string, RigaStudio[]>();
-  for (const originale of studio.righe) {
+  for (const originale of includiPrezzi && scelte.fontiPrezzi ? conPrezziProposti(studio.righe, scelte.fontiPrezzi) : studio.righe) {
     const { prezzo, ...senzaPrezzo } = originale;
     const r = includiPrezzi && prezzo?.unita === originale.unita ? originale : senzaPrezzo;
     const nome = /^\d\d /.test(r.gruppo) ? r.gruppo : r.fase;
@@ -94,6 +97,7 @@ export function preparaComputoPlanimetria(documento: Planimetria, scelte: Scelte
     .map(([nome, righe]) => ({ nome, righe }));
   const righe = capitoli.flatMap(c => c.righe);
   const quotabili = righe.filter(r => !r.aParte);
+  if (righe.some(r => r.prezzo?.fonte === FONTE_INDICATIVA)) avvisi.add("I prezzi indicativi sono ordini di grandezza (fornitura e posa, 2026). Confermali prima di un preventivo.");
   const totali = importiLavorazioni(quotabili);
   return {
     preliminare: !controlloPrimaDellUso(documento, "computo").ok,

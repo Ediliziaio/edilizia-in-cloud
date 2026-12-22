@@ -4,6 +4,7 @@ import { moduloAttivo } from "../_shared/moduloAttivo.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
 // 22/12/2026: ripubblicata per planimetria-genera/costruisci (porte vicine a uno spigolo sporgente).
+// 22/12/2026: ripubblicata per shared/planimetrie (stanze, percorsi degli impianti e quantità come nell'editor).
 // ═══════════════════════════════════════════════════════════════════════════
 // platform-mcp — Server MCP nativo di Edilizia in Cloud
 //

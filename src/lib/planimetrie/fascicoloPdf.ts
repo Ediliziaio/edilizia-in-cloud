@@ -6,6 +6,8 @@ import { tavolaBattiscopa } from "./tavolaBattiscopa";
 import { risultatiCalcoliCasa } from "./dimensionamentoCasa";
 import { righeInputDimensionamento } from "../../../shared/planimetrie/dimensionamentoCasa";
 import { superficiDiConfronto } from "./fascicoloRilievo";
+import { contaAperture } from "./abachi";
+import { rispostaInParole } from "./calcoliInParole";
 import { conPrezziProposti, FONTE_INDICATIVA, type FontiPrezzi } from "./prezziProposti";
 import { previsioneLavori } from "./previsioneLavori";
 import { controlloPrimaDellUso, esigiVerificaDocumento, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
@@ -280,7 +282,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
       const locali=p.stato.locali.filter(eAmbienteInterno);
       const mq=locali.reduce((a,l)=>a+areaPoligono(l.contorno)/10000,0);
       if(i%2===0) pagina.drawRectangle({x:M,y:y-8,width:utile,height:28,color:fondo});
-      [ellissi(p.livello.nome,232,11),num(mq)+" m²",String(locali.length),String(p.stato.aperture.length),"Apri pianta  >"].forEach((v,j)=>
+      [ellissi(p.livello.nome,232,11),num(mq)+" m²",String(locali.length),String(contaAperture(p.stato).presenti),"Apri pianta  >"].forEach((v,j)=>
         pagina.drawText(v,{x:M+colonne[j]+8,y,font:j===4?bold:font,size:11,color:j===4?COLORI_PDF.verde:nero}));
       rimandi.set(p.livello.id,{pagina,base:y-8});
     }
@@ -485,6 +487,8 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         for(const sezione of calcoli.sezioni.filter(s=>calcoli.dati![s.id]!==undefined)){
           y-=8;
           testo(sezione.nome+" - "+(calcoli.scaduti?"da riesaminare":sezione.stato==="calcolato"?"calcolo disponibile":sezione.stato==="incompleto"?"dati da completare":"scelte da rivedere"),12,true);
+          const risposta=calcoli.scaduti?null:rispostaInParole(sezione);
+          if(risposta)testo(risposta,10,true);
           for(const r of input.filter(r=>r.sezione===sezione.id))testo(`${r.nome}: ${typeof r.valore==="number"?r.valore.toLocaleString("it-IT",{maximumSignificantDigits:12}):r.valore}${r.unita?" "+r.unita:""}`,9);
           testo("Criterio: "+sezione.criterio,9);
           for(const r of sezione.risultati)testo(`${r.nome}: ${num(r.valore)} ${r.unita}`,10,true);
@@ -493,7 +497,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         }
       }
     }
-    nuovaPagina(`${piano.livello.nome} - abaco del piano`, `${piano.serramenti.length} aperture disegnate / quota ${num(piano.livello.quota / 100)} m`, true);
+    nuovaPagina(`${piano.livello.nome} - abaco del piano`, `${contaAperture(piano.stato).frase} / quota ${num(piano.livello.quota / 100)} m`, true);
     testo("PORTE E FINESTRE", 12, true);
     for (const a of piano.serramenti) {
       testo(`${a.codice} - ${a.tipo} ${num(a.larghezza)} x ${num(a.altezza)} cm | ${a.stanze}`, 11, true);
@@ -804,7 +808,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
     }
   }
   if (propostaId) {
-    const { studioVariante } = await import("./studioImmobiliare");
+    const { importiLavorazioni, studioVariante, vociNelTotale } = await import("./studioImmobiliare");
     const originali = studioVariante(d.documento, propostaId).righe;
     const righe = d.fontiPrezzi ? conPrezziProposti(originali, d.fontiPrezzi) : originali.map((r): typeof r => ({ ...r, prezzo: undefined }));
     if (righe.length) {
@@ -818,11 +822,13 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
         if (riga.prezzo) testo(`Prezzo unitario ${num(riga.prezzo.importo)} €/${riga.prezzo.unita}${riga.quantita === null ? "" : ` / importo ${euro(riga.quantita * riga.prezzo.importo)}`} / ${riga.prezzo.fonte}${riga.prezzo.tariffa && !riga.prezzo.fonte.includes(riga.prezzo.tariffa) ? ` ${riga.prezzo.tariffa}` : ""}`, 9);
         y -= 8;
       }
-      const quotate = righe.filter((r) => r.prezzo && r.quantita !== null);
+      const daFare = vociNelTotale(righe), opzioni = righe.filter((r) => r.aParte && r.prezzo && r.quantita !== null);
+      const quotate = daFare.filter((r) => r.prezzo && r.quantita !== null);
       if (quotate.length) {
         if (y < M + 50) nuovaPagina("Lavorazioni e quantità (continua)", nomeAmbito);
-        const fuori = righe.length - quotate.length;
+        const fuori = daFare.length - quotate.length;
         testo(`Importo delle voci quotate: ${euro(quotate.reduce((s, r) => s + Math.round(r.quantita! * r.prezzo!.importo * 100) / 100, 0))}${fuori ? ` · ${fuori} ${fuori === 1 ? "voce" : "voci"} senza prezzo o senza quantità` : ""}`, 12, true);
+        if (opzioni.length) testo(`Opere a parte, fuori dal totale: ${euro(importiLavorazioni(opzioni).importo ?? 0)}`, 10);
         if (quotate.some((r) => r.prezzo!.fonte === FONTE_INDICATIVA)) testo("I prezzi indicativi sono ordini di grandezza (fornitura e posa, 2026): vanno confermati prima di un preventivo.", 9);
       }
       const previsione = d.fontiPrezzi ? previsioneLavori(righe) : null;
@@ -979,7 +985,7 @@ export async function esportaFascicolo(d: DatiFascicolo): Promise<{ dati: Uint8A
   const dalDocumento = controlliDalDocumento(d.documento);
   if (dalDocumento.length) { testo("Controlli dal documento originale", 12, true); for (const avviso of dalDocumento) testo(avviso); y -= 10; }
   for (const p of piani) {
-    testo(`${p.livello.nome}: ${p.stanze.length} ambienti, ${num(p.stato.locali.filter(eAmbienteInterno).reduce((n, s) => n + areaPoligono(s.contorno) / 10000, 0))} m² interni, ${p.serramenti.length} aperture.`, 11, true);
+    testo(`${p.livello.nome}: ${p.stanze.length} ambienti, ${num(p.stato.locali.filter(eAmbienteInterno).reduce((n, s) => n + areaPoligono(s.contorno) / 10000, 0))} m² interni, ${contaAperture(p.stato).frase}.`, 11, true);
     for (const a of p.stato.aree ?? []) testo(`Area esterna: ${a.nome || a.tipo.replace(/_/g, " ")}.`);
   }
   if (riscontri3D.length) {
