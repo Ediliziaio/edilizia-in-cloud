@@ -75976,5 +75976,7 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "اللون الثانوي {c}",
   "· copertina, fasce e titoli": "· الغلاف، الأشرطة والعناوين",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· الخطوط، أرقام الفصول، المجاميع والعنوان الفوقاني",
+  "Controllo merce non fatturata non disponibile": "التحقق من السلع غير المفوترة غير متاح",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "لم يتم إنشاء الحساب الاقتصادي: تعذرت قراءة بعض البيانات.",
 };
 export default dizionario;

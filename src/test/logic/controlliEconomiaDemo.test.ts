@@ -18,10 +18,18 @@ it("a chiusura conserva ordini, rettifiche manuali e voci ancora da stimare", ()
   expect(x.voci[1].libero).toBeNull();
 });
 it("008 a budget negativo conserva la perdita, senza ricontare gli impegni", () => {
-  const { voci } = vociDaConto([{ ...riga, preventivo: 15248, consuntivo: 15248 },
-    { ...riga, key: "altri", preventivo: 1131.33, consuntivo: 1131.33 }], { impegniInclusi: { materiali: 11748 } });
-  const p = previsioneAFinire({ voci, ricavi: { budget: 15800, maturati: null, finali: 15800 },
+  // I materiali sono coperti da ordini. La manodopera ha finito il budget al 25% dei lavori:
+  // serve una stima a mano, anche zero, per chiudere il finale.
+  const righe = [{ ...riga, preventivo: 15248, consuntivo: 15248 },
+    { ...riga, key: "manodopera", label: "Manodopera", preventivo: 341.33, consuntivo: 341.33 },
+    { ...riga, key: "provvigioni", label: "Provvigioni", gruppo: "commerciali" as const, preventivo: 790, consuntivo: 790 }];
+  const prevedi = (stime: Record<string, number>) => previsioneAFinire({ voci: vociDaConto(righe, { impegniInclusi: { materiali: 11748 }, stime }).voci, ricavi: { budget: 15800, maturati: null, finali: 15800 },
     struttura: { budget: null, maturata: null, futura: null } });
+  const aperta = prevedi({});
+  expect(aperta.vociDaStimare).toEqual(["Manodopera"]);
+  expect(aperta.margineDirettoMassimo).toBe(-579.33);
+  const p = prevedi({ manodopera: 0 });
+  expect(p.vociDaStimare).toEqual([]);
   expect(p.costiDiretti).toMatchObject({ consuntivo: 4631.33, aFinire: 11748, finale: 16379.33 });
   expect(p.margineDiretto).toMatchObject({ finale: -579.33, delta: 0 });
 });

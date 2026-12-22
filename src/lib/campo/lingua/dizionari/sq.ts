@@ -76253,5 +76253,7 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Ngjyra dytësore {c}",
   "· copertina, fasce e titoli": "· kopertinë, shirita dhe tituj",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· vija, numrat e kapitujve, totale dhe mbititulli",
+  "Controllo merce non fatturata non disponibile": "Kontrolli i mallit të pafaturuar nuk është i disponueshëm",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "Llogaria ekonomike nuk u krijua: disa të dhëna nuk u lexuan.",
 };
 export default dizionario;

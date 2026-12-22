@@ -75976,5 +75976,7 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Sekundärfarbe {c}",
   "· copertina, fasce e titoli": "· Deckblatt, Bänder und Titel",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· Linien, Kapitelnummern, Summen und Dachzeile",
+  "Controllo merce non fatturata non disponibile": "Prüfung nicht berechneter Ware nicht verfügbar",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "Erfolgsrechnung nicht erstellt: einige Daten konnten nicht gelesen werden.",
 };
 export default dizionario;

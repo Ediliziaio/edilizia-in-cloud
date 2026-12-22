@@ -27,7 +27,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 vi.mock("@/hooks/useStimeAFinire", () => ({
   useStimeAFinire: (id: string) => ({
     isSuccess: true,
-    data: { companyId: "A", stime: id === "008" ? {} : { materiali: 30000 }, quando: {} },
+    data: { companyId: "A", stime: id === "008" ? {} : id === "008-stimata" ? { altri: 0 } : { materiali: 30000 }, quando: {} },
   }),
   useSalvaStimeAFinire: () => ({ mutate: stato.mutate }),
 }));
@@ -168,8 +168,8 @@ it("mantiene la bozza passando fra contratto, SAL e lavorazioni senza salvare", 
 });
 
 it("008 distingue la perdita già a budget dallo scostamento, anche nella vista ad oggi", () => {
-  const renderizza = (visibile: boolean) => <PrevisioneFineLavori
-    orderId="008" mostraMargini={visibile} maturatoStimato={false} impegniOda={11748} subappaltiDaMaturare={0}
+  const renderizza = (visibile: boolean, orderId = "008-stimata") => <PrevisioneFineLavori key={orderId}
+    orderId={orderId} mostraMargini={visibile} maturatoStimato={false} impegniOda={11748} subappaltiDaMaturare={0}
     ricavi={{ budget: 15800, maturati: null, finali: 15800 }}
     struttura={{ budget: null, maturata: null, futura: null }}
     righe={[
@@ -184,6 +184,10 @@ it("008 distingue la perdita già a budget dallo scostamento, anche nella vista 
   vista.rerender(renderizza(false));
   expect(vista.container.textContent).not.toContain("Perdita diretta prevista");
   expect(vista.container.textContent).not.toContain("Perdita a budget");
+  // Senza la stima, la voce che ha finito il budget a lavori in corso tiene aperto il finale.
+  vista.rerender(renderizza(true, "008"));
+  expect(vista.container.textContent).toContain("Perdita minima sui costi noti · 579,33");
+  expect(vista.container.textContent).toContain("Per chiudere il finale manca la stima di: Altro.");
 });
 
 it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare", () => {

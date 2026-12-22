@@ -216,6 +216,8 @@ export function simulaRitardo(input: InputPrevisione, mesi: number, quotaMensile
  * - `stime`: fabbisogno libero indicato a mano, per voce.
  * Senza stima: le voci commerciali non hanno residuo; le altre prendono il
  * residuo del budget, segnalato come approssimato; senza budget restano da stimare.
+ * Anche con il budget già raggiunto, i lavori in corso e nessun ordine aperto sulla
+ * voce: il residuo zero direbbe «finito» proprio dove si sta sforando.
  */
 export function vociDaConto(
   righe: Array<{ key: string; label: string; gruppo: "diretti" | "commerciali"; preventivo: number | null; consuntivo: number }>,
@@ -244,6 +246,8 @@ export function vociDaConto(
     // A chiusura il risparmio non è spesa futura. Restano impegni, stime esplicite
     // e voci senza budget per le quali manca ancora una valutazione.
     else if (r.gruppo === "commerciali" || (opzioni.lavoriTerminati && b != null)) l = 0;
+    // Una voce a zero mai usata (b e c a zero) non ha niente da stimare.
+    else if (b != null && c > 0 && c >= b && i === 0) l = null;
     else if (b != null) { l = Math.max(0, b - c - i); approssimate.push(r.key); }
     else l = null;
     return { key: r.key, label: r.label, budget: b == null ? null : euro(b), maturato: euro(c), coperto: euro(i), libero: l == null ? null : euro(l) };

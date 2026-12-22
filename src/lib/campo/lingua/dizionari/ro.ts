@@ -76273,5 +76273,7 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Culoare secundară {c}",
   "· copertina, fasce e titoli": "· copertă, benzi și titluri",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· linii, numerele capitolelor, totaluri și supratitlu",
+  "Controllo merce non fatturata non disponibile": "Verificarea mărfii nefacturate nu este disponibilă",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "Contul de profit și pierdere nu a fost generat: unele date nu au putut fi citite.",
 };
 export default dizionario;

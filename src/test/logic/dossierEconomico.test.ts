@@ -161,3 +161,81 @@ it("stampa usando il consuntivo e il quadro già caricati, rispettando la visibi
   const ridotto = await caricaDossierEconomico(controllato, "o", {...opzioni, conUscite:false});
   expect(ridotto.quadro).toBeNull();
 });
+
+describe("fonti in errore e budget assenti nel documento", () => {
+  /** Il database finto, con le tabelle indicate in errore. */
+  const conErrore = (guaste: string[], dati = tabelle, uscite: unknown = quadro) => {
+    const db = dbFinto(dati, uscite);
+    const errore = { data: null as null, error: { message: "errore 500" } };
+    return { ...db, from: (t: string) => {
+      const q = db.from(t);
+      if (guaste.includes(t)) q.then = (ok: (v: unknown) => unknown) => Promise.resolve(errore).then(ok);
+      return q;
+    } };
+  };
+  const stampa = (d: Awaited<ReturnType<typeof caricaDossierEconomico>>) =>
+    htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: true, mostraIncassi: true });
+  const subPagato = { ...quadro, uscite: [{ ...quadro.uscite[0], chiave: "sub:1", origine_tipo: "subappalto" as const, origine_id: "k1",
+    stato: "pagato" as const, pagato: 500, importo: 500, residuo: 0, pagato_il: "2026-04-10" }] };
+  const conFatture = { ...tabelle, orders: { ...(tabelle.orders as object), company_id: "A" },
+    prima_nota_entries: [{ cost_id: "c9", entry_date: "2026-04-10", amount: 500 }],
+    fatture_ricevute: [{ company_cost_id: "c9", contratto_subappalto_id: "k1" }] };
+
+  it("voci di fase in errore: il documento non si genera", async () => {
+    await expect(caricaDossierEconomico(conErrore(["order_work_phase_voci"]), "o")).rejects.toMatchObject({ message: "errore 500" });
+  });
+  it.each([["order_employees", "manodopera"], ["order_salespeople", "provvigioni"]])("%s in errore: il documento dichiara la parte mancante", async (tabella, parte) => {
+    const d = await caricaDossierEconomico(conErrore([tabella]), "o");
+    expect(d.nonDisponibili).toEqual([parte]);
+    const html = stampa(d);
+    expect(html).toContain(`Dati non disponibili · pagamenti ${parte === "manodopera" ? "della manodopera" : "delle provvigioni"}`);
+    expect(html).toContain("Pagato (parziale)");
+    // Il saldo e i flussi senza quelle uscite sarebbero falsi.
+    expect(html).toMatch(/Saldo di cassa<\/small><b class="">—/);
+    expect(html).not.toContain("<h2>Flussi mensili</h2>");
+  });
+  it.each(["prima_nota_entries", "fatture_ricevute"])("%s in errore: niente flussi con date incerte", async (tabella) => {
+    const d = await caricaDossierEconomico(conErrore([tabella], conFatture, subPagato), "o");
+    expect(d.nonDisponibili).toEqual(["datePagamenti"]);
+    expect(d.dateSub).toBeUndefined();
+    const html = stampa(d);
+    expect(html).toContain("Dati non disponibili · date dei pagamenti ai subappaltatori");
+    expect(html).not.toContain("<h2>Flussi mensili</h2>");
+    // Gli importi pagati non dipendono dalle date.
+    expect(html).not.toContain("Pagato (parziale)");
+  });
+  it("senza errori non dichiara niente e i flussi ci sono", async () => {
+    const d = await caricaDossierEconomico(dbFinto(conFatture, subPagato), "o");
+    expect(d.nonDisponibili).toEqual([]);
+    const html = stampa(d);
+    expect(html).not.toContain("Dati non disponibili");
+    expect(html).toContain("<h2>Flussi mensili</h2>");
+  });
+
+  /** Le celle della fase: nome, avanzamento, venduto, budget, sostenuto, scarto, margine. */
+  const celle = (html: string, nome: string) => {
+    const tabella = html.slice(html.indexOf("<h2>Fasi di lavorazione</h2>"));
+    const riga = tabella.slice(tabella.indexOf(`<tr><td>${nome}</td>`)).split("</tr>")[0];
+    return [...riga.matchAll(/<td>(.*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]+>/g, "").replace(/\u00a0/g, " "));
+  };
+  const conFase = (extra: Record<string, unknown>) => ({ ...tabelle,
+    order_work_phases: [...(tabelle.order_work_phases as object[]), { id: "f3", name: "Rifiniture", position: 3, status: "in_corso", percentuale: 10, importo_venduto: 1500 }], ...extra });
+  it("fase con costo e senza budget: trattino su budget e scarto", async () => {
+    const dati = conFase({ company_costs: [{ ...(tabelle.company_costs as object[])[0], order_work_phase_id: "f3", amount: 505.05 }],
+      v_ordine_marginalita: { ...(tabelle.v_ordine_marginalita as object), costo_diretto: 505.05, consuntivo: 39898.57 } });
+    const html = stampa(await caricaDossierEconomico(dbFinto(dati, quadro), "o"));
+    expect(celle(html, "Rifiniture").slice(3, 6)).toEqual(["—", "505,05 €", "—"]);
+    // Le fasi con un budget restano confrontate.
+    expect(celle(html, "Demolizioni").slice(3, 6)).toEqual(["5.000,00 €", "4.000,00 €", "-1.000,00 €"]);
+  });
+  it("lo zero salvato su un'assegnazione senza budget non è un budget", async () => {
+    const dati = conFase({ order_external_teams: [...(tabelle.order_external_teams as object[]), { phase_id: "f3", total_cost: 100, cost_preventivo: 0, vat_rate: 0 }] });
+    const html = stampa(await caricaDossierEconomico(dbFinto(dati, quadro), "o"));
+    expect(celle(html, "Rifiniture").slice(3, 6)).toEqual(["—", "100,00 €", "—"]);
+  });
+  it("uno zero vero resta zero: sostenuto nullo e previsto a zero con una fonte", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    Object.assign(d.fasi[0].economia, { costoPrevisto: 0, costoConsuntivo: 0, scostamento: 0 });
+    expect(celle(stampa(d), "Demolizioni").slice(3, 6)).toEqual(["0,00 €", "0,00 €", "in linea"]);
+  });
+});

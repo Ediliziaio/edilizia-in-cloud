@@ -75976,5 +75976,7 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Secondary colour {c}",
   "· copertina, fasce e titoli": "· cover, bands and titles",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· rules, chapter numbers, totals and kicker",
+  "Controllo merce non fatturata non disponibile": "Check on uninvoiced goods not available",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "Profit and loss not generated: some data could not be read.",
 };
 export default dizionario;
