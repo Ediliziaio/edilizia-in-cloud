@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
 import { documentiDb as db } from '@/lib/ddt/documentiPersistenti';
 import { readAllOrderRows } from '@/lib/orders/listScope';
+import { NOTE_DI_CREDITO } from '@/lib/fatturazione/noteDiCredito';
 import { dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
 
 type QuotaDocumento = QuotaImpegno & {
@@ -22,7 +23,8 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
       const ordini = await readAllOrderRows<OrdineImpegno & { supplier_id:string|null; suppliers:{name:string|null}|null; issue_date: string | null; oda_number: string | null }>((from, to) => db.from('purchase_orders')
         .select('id,subtotal,issue_date,oda_number,supplier_id,suppliers(name)').eq('company_id', companyId).eq('order_id', orderId)
         .in('status', ['inviato', 'confermato', 'parziale', 'ricevuto']).order('id').range(from, to));
-      const costi: CostoImpegno[] = [], quote: QuotaDocumento[] = [], note: NotaImpegno[] = [];
+      const costi: CostoImpegno[] = [], quote: QuotaDocumento[] = [], note: NotaImpegno[] = [], quoteAltrove: QuotaImpegno[] = [];
+      const propri = new Set(ordini.map(o => o.id));
       for (let i = 0; i < ordini.length; i += 100) {
         const ids = ordini.slice(i, i + 100).map(o => o.id);
         const [c, q] = await Promise.all([
@@ -35,10 +37,20 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
         costi.push(...c); quote.push(...q);
       }
       for (let i = 0; i < costi.length; i += 100) {
-        note.push(...await readAllOrderRows<NotaImpegno>((from, to) => db.from('fatture_ricevute')
-          .select('company_cost_id,imponibile_totale').eq('company_id', companyId)
-          .in('company_cost_id', costi.slice(i, i + 100).map(c => c.id)).in('tipo_documento', ['TD04', 'passive_credit_note'])
-          .order('id').range(from, to)));
+        const ids = costi.slice(i, i + 100).map(c => c.id);
+        const [crediti, divise] = await Promise.all([
+          readAllOrderRows<NotaImpegno>((from, to) => db.from('fatture_ricevute')
+            .select('company_cost_id,imponibile_totale').eq('company_id', companyId)
+            .in('company_cost_id', ids).in('tipo_documento', [...NOTE_DI_CREDITO])
+            .order('id').range(from, to)),
+          // Un costo già su un ordine la cui fattura è anche divisa a quote: servono tutte, pure
+          // quelle di altre commesse, per non contare due volte lo stesso documento.
+          readAllOrderRows<QuotaImpegno>((from, to) => db.from('fattura_ricevuta_ordini')
+            .select('purchase_order_id,importo,fattura:fatture_ricevute!inner(stato,company_cost_id)')
+            .eq('company_id', companyId).in('fattura.company_cost_id', ids).order('id').range(from, to)),
+        ]);
+        note.push(...crediti);
+        quoteAltrove.push(...divise.filter(q => !propri.has(q.purchase_order_id)));
       }
       // Una fattura può coprire più ODA della stessa commessa. Conserva una sola
       // quota di commessa per documento, separata dai costi dei singoli ordini.
@@ -52,7 +64,7 @@ export function useImpegniAcquisti(orderId: string, enabled: boolean) {
         lista.push(f);
         perOrdine.set(q.purchase_order_id, lista);
       }
-      const dettaglio = dettaglioAcquisti(ordini, costi, quote, note).map(o => ({
+      const dettaglio = dettaglioAcquisti(ordini, costi, [...quote, ...quoteAltrove], note).map(o => ({
         ...o,
         fatture: (perOrdine.get(o.id) ?? []).map(f => ({
           id: f.id, numero: f.numero_fattura, data: f.data_fattura, tipo: f.tipo_documento,

@@ -25,6 +25,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { protectedPhaseUrl } from "@/lib/orders/protectedPhaseRequests";
 
 const MIGRAZIONE = resolve(process.cwd(), "supabase/migrations/20281006130000_fasi_venduto_solo_con_importi.sql");
 const sql = readFileSync(MIGRAZIONE, "utf8");
@@ -117,6 +118,8 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
       "src/lib/orders/leggiFasiPerSal.ts", // le fasi per il verbale SAL: solo lettura (11/11/2026)
       "src/lib/orders/registroCommessa.ts", // solo dizionario etichette
       "src/lib/orders/salDaFasi.ts",
+      "src/lib/orders/verificheMargine.ts", // solo conti sulle fasi già lette, nessun accesso ai dati
+      "src/lib/rendiconti/avanzamentoDelGiorno.ts", // legge dalla vista che dà l'importo solo a chi ha «Venduto e importi»
     ]);
   });
 
@@ -132,6 +135,24 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
       expect(letture, `${percorso} usa importo_venduto in un modo che non è una lettura`).toHaveLength(tutte.length);
       expect(tutte.length, `${percorso} non nomina più il venduto: togli il file dall'elenco qui sopra`).toBeGreaterThan(0);
     }
+  });
+
+  it("i controlli del margine e l'avanzamento del giorno leggono il venduto e non lo scrivono", () => {
+    const senzaCommenti = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/^\s*\/\/.*$/gm, "");
+    const margine = senzaCommenti("src/lib/orders/verificheMargine.ts");
+    expect(margine).not.toMatch(/supabase|\.from\(|\.rpc\(|^import /m);
+
+    const avanzamento = senzaCommenti("src/lib/rendiconti/avanzamentoDelGiorno.ts");
+    const tutte = avanzamento.match(/importo_venduto/g) ?? [];
+    const letture = avanzamento.match(/\.select\("id, importo_venduto"\)|importo_venduto: number \| null|\bf\.importo_venduto\b/g) ?? [];
+    expect(letture).toHaveLength(tutte.length);
+    expect(tutte.length).toBeGreaterThan(0);
+    expect(avanzamento).not.toMatch(/from\("order_work_phases"\)\s*\.(?:insert|update|upsert|delete)\(/);
+    // La lettura passa dalla vista che nasconde l'importo a chi non ha il permesso.
+    expect(protectedPhaseUrl("https://x.test/rest/v1/order_work_phases?select=id%2Cimporto_venduto", "GET"))
+      .toContain("/rest/v1/order_work_phases_visibili?");
   });
 
   it("la pagina delle lavorazioni salva il venduto solo con i due permessi", () => {
