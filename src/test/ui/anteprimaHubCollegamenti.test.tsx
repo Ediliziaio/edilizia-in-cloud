@@ -1,12 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AnteprimaHub } from "@/components/marketing/preventivi/AnteprimaHub";
 import type { UnifiedRow } from "@/components/marketing/preventivi/UnifiedPreventiviList";
 
-const finti = vi.hoisted(() => ({ righe: {} as Record<string, unknown>, permessi: {} as Record<string, boolean>, genera: vi.fn(), apri: vi.fn() }));
+const finti = vi.hoisted(() => ({ righe: {} as Record<string, unknown>, permessi: {} as Record<string, boolean>, genera: vi.fn(), apri: vi.fn(), lette: [] as string[] }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ intlCampo: () => "it-IT", useT: () => (s: string, v?: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v?.[k] ?? "") }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => finti.permessi }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, effectiveCompany: { id: "a" } }) }));
@@ -16,7 +17,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: s
   const riga = finti.righe[tabella] ?? null;
   const lista = { data: riga ? [riga] : [], error: null as null };
   const q: Record<string, unknown> = { maybeSingle: () => Promise.resolve({ data: riga, error: null }), then: (f: (v: unknown) => unknown) => Promise.resolve(lista).then(f) };
-  for (const m of ["select", "eq", "is", "in", "or", "order", "limit", "range"]) q[m] = () => q;
+  for (const m of ["select", "eq", "is", "in", "or", "order", "limit", "range"]) q[m] = (c?: unknown) => { if (m === "select") finti.lette.push(`${tabella}: ${String(c)}`); return q; };
   return q;
 } } }));
 
@@ -34,6 +35,7 @@ const monta = (r: UnifiedRow) => render(<QueryClientProvider client={new QueryCl
 
 beforeEach(() => {
   vi.clearAllMocks();
+  finti.lette = [];
   finti.permessi = { canEditPreventivi: true, canViewMarketingContacts: true, canViewMarketingOpportunities: true, canViewCustomers: true, canViewOrders: true };
   finti.righe = {
     computo_preventivo_drafts: { contatto: "c1", cliente: "", opportunita: "o1", indirizzo: "Via Roma 1" },
@@ -56,6 +58,37 @@ it("chi non può aprire le schede vede il nome, senza un collegamento morto", as
   monta(computo);
   expect(await screen.findByText(/Mario Rossi · Rossi Srl/)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Mario Rossi|Tetto Rossi/ })).toBeNull();
+});
+
+it("venditore senza costi, margini e commesse: non li riceve e il popup non dice che non esistono", async () => {
+  finti.permessi = { canEditPreventivi: true, canViewMarketingContacts: true };
+  finti.righe = { fv_progetti: { id: "f", cliente_id: "c9", opportunita_crm_id: "o9", ordine_id: null } };
+  monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "emesso", stato_unif: "in_corso", firmaIgnota: true });
+  expect(await screen.findByText("Contatto collegato, ma non visibile da qui")).toBeInTheDocument();
+  expect(screen.getByText("Opportunità collegata, ma non visibile da qui")).toBeInTheDocument();
+  expect(screen.getByText("Non visibile per il tuo ruolo")).toBeInTheDocument();
+  expect(screen.queryByText("Nessuna commessa")).toBeNull();
+  expect(screen.queryByText(/Collega quello che manca/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Stato commerciale: In corso" })).toBeInTheDocument();
+  expect(finti.lette.join("\n")).toMatch(/fv_progetti/);
+  expect(finti.lette.join("\n")).not.toMatch(/costo|margine/);
+});
+
+it("amministratore con la scheda eliminata: lo dice, e propone di ricollegarla", async () => {
+  finti.permessi = { ...finti.permessi, isAdmin: true };
+  finti.righe = { sr_progetti: { id: "s", cliente_id: "c9", opportunita_id: "o9" } };
+  monta({ ...computo, id: "s", tipo: "serramenti" });
+  expect(await screen.findByText("La scheda del contatto non esiste più")).toBeInTheDocument();
+  expect(screen.getByText("L'opportunità collegata non esiste più")).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: /Collega quello che manca/ }).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/ma non visibile da qui/)).toBeNull();
+});
+
+it("fotovoltaico: con la firma chiesta è «Inviato al cliente», con la data", async () => {
+  finti.righe = { fv_progetti: { id: "f" } };
+  monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "emesso", stato_unif: "in_corso", inviatoIl: "2026-12-20T10:00:00Z" });
+  expect(await screen.findByText("Firma chiesta al cliente il 20/12/2026.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Stato commerciale: Inviato al cliente" })).toBeInTheDocument();
 });
 
 it("un computo vinto a mano si riapre dal popup, agendo sul documento del cliente", async () => {
@@ -105,4 +138,18 @@ it("«Stampa PDF» offre le versioni e mostra quella scelta", async () => {
   expect(await screen.findByTitle("Anteprima PDF")).toHaveAttribute("src", expect.stringMatching(/^blob:x/));
   expect(screen.getByRole("button", { name: "Stampa" })).toBeInTheDocument();
   expect(finti.genera).toHaveBeenCalledWith(expect.objectContaining({ tipo: "computo", id: "d", versione: "senza-prezzi" }));
+});
+
+it("chiuso con Esc, il cursore torna sul preventivo da cui si era aperto", async () => {
+  function Elenco() {
+    const [aperto, apri] = useState(false);
+    return <><button onClick={() => apri(true)}>OFF-1 riga</button>{aperto && <AnteprimaHub r={computo} company="a" chiudi={() => apri(false)} />}</>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Elenco /></MemoryRouter></QueryClientProvider>);
+  const riga = screen.getByRole("button", { name: "OFF-1 riga" });
+  riga.focus();
+  fireEvent.click(riga);
+  fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(riga).toHaveFocus());
 });

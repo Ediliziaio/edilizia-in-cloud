@@ -2030,6 +2030,11 @@ function FotovoltaicoWizard() {
         lastModified={lastSaveText}
         actions={
           <>
+            {/* Lo stesso menu di stato degli altri preventivatori, da ogni passo. Nell'ultimo c'è già il riquadro completo.
+                Anche a documento emesso: la fase della trattativa non tocca il preventivo. */}
+            {(step !== 8 || readOnlyMode) && effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && progettoEsistente &&
+              !["firmato", "annullato"].includes(progettoEsistente.stato ?? "") &&
+              <FaseCommerciale compatto companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
             {!readOnlyMode && progettoEsistente && (
               <ModelloDelPreventivo
                 tabella="fv_progetti"

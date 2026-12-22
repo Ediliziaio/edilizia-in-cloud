@@ -442,7 +442,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   });
 
   // Lo stato dei preventivi di modulo lo dice il loro documento di firma, come nella pagina del preventivo.
-  const { richieste: firmeFv, ignota: firmeFvIgnote } = useFirmeFvRichieste(companyId);
+  const { richieste: firmeFv, ignota: firmeFvIgnote, inCaricamento: loadingFirmeFv, errore: erroreFirmeFv } = useFirmeFvRichieste(companyId);
   const { data: firme = FIRME_VUOTE } = useQuery({
     queryKey: ["unified-prev-firme-moduli", companyId],
     enabled: !!companyId,
@@ -1272,7 +1272,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   };
 
   const erroreElenco=errloadingQuotes || errloadingComputi || errloadingSerramenti || errloadingFv || errloadingRistrutturazione || errloadingBagni || errloadingTetti || errloadingClimatizzazione || errloadingElettrico || errloadingTermoidraulico || errloadingPavimenti || errloadingPiscine;
-  const isLoading = loadingComputi || loadingQuotes || loadingSerramenti || loadingFv || loadingRistrutturazione || loadingBagni || loadingTetti || loadingClimatizzazione || loadingElettrico || loadingTermoidraulico || loadingPavimenti || loadingPiscine;
+  // Con le firme in arrivo, un fotovoltaico inviato mostrerebbe per un attimo lo stato sbagliato.
+  const isLoading = (fotovoltaicoEnabled && loadingFirmeFv) || loadingComputi || loadingQuotes || loadingSerramenti || loadingFv || loadingRistrutturazione || loadingBagni || loadingTetti || loadingClimatizzazione || loadingElettrico || loadingTermoidraulico || loadingPavimenti || loadingPiscine;
 
   const tabCounts = {
     all: allRows.length,
@@ -1322,7 +1323,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         {tr("Stato non disponibile.")}{" "}
         <button type="button" className="underline" onClick={() => void rileggiFasi()}>{tr("Riprova")}</button>
       </div>}
-      {erroreElenco&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}
+      {(erroreElenco||(fotovoltaicoEnabled&&erroreFirmeFv))&&<div role="alert" className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Dati incompleti")}<Button size="sm" variant="outline" onClick={()=>void queryClient.invalidateQueries({predicate:q=>q.queryKey[0]==="fv-firme-richieste"||String(q.queryKey[0]).startsWith("unified-prev")})}>{tr("Riprova")}</Button></div>}
       {/* ─── KPI Hero 4 cards — solo desktop: su mobile i conteggi sono già nei tab
           di stato qui sotto, e quattro card di numeri piccoli occupano mezzo schermo. ─── */}
       <div className="hidden lg:grid lg:grid-cols-4 gap-2 sm:gap-3">
@@ -1553,14 +1554,14 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
                         const values: Record<string, React.ReactNode> = {
-                          numero: <div className="max-w-[155px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="block truncate text-xs text-muted-foreground">{tr(tipo.label)}</span>}</div>,
-                          cliente: <div className="flex max-w-[240px] items-center gap-2"><div className="min-w-0"><span className="block truncate font-medium" title={r.cliente}>{r.cliente}</span>{noTitle&&r.titolo&&<span className="block truncate text-muted-foreground" title={r.titolo}>{r.titolo}</span>}</div>{nCorrelati > 1 && <button type="button" className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:underline" onClick={e => { e.stopPropagation(); setClienteCorrelato(r); }} aria-label={tr("{n} preventivi con il nome {nome}", { n: nCorrelati, nome: r.cliente })}>{nCorrelati}</button>}</div>,
-                          oggetto: <span className="block max-w-[240px] truncate" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
+                          numero: <div className="max-w-[155px] max-2xl:max-w-[120px]"><button type="button" className="block max-w-full truncate font-semibold hover:underline" onClick={e=>{e.stopPropagation();mostra(r)}} title={r.numero}>{r.numero}</button>{essentials&&<span className="block truncate text-xs text-muted-foreground">{tr(tipo.label)}</span>}</div>,
+                          cliente: <div className="flex max-w-[240px] items-center gap-2 max-2xl:max-w-[165px]"><div className="min-w-0"><span className="block truncate font-medium" title={r.cliente}>{r.cliente}</span>{noTitle&&r.titolo&&<span className="block truncate text-muted-foreground" title={r.titolo}>{r.titolo}</span>}</div>{nCorrelati > 1 && <button type="button" className="shrink-0 rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 hover:underline" onClick={e => { e.stopPropagation(); setClienteCorrelato(r); }} aria-label={tr("{n} preventivi con il nome {nome}", { n: nCorrelati, nome: r.cliente })}>{nCorrelati}</button>}</div>,
+                          oggetto: <span className="block max-w-[240px] truncate max-2xl:max-w-[125px]" title={r.titolo ?? undefined}>{r.titolo || "—"}</span>,
                           tipo: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", tipo.className)}>{tr(tipo.label)}</Badge>,
-                          modello: <span className="block max-w-[180px] truncate" title={r.modello ?? undefined}>{r.modello ? tr(r.modello) : "—"}</span>,
+                          modello: <span className="block max-w-[180px] truncate max-2xl:max-w-[95px]" title={r.modello ?? undefined}>{r.modello ? tr(r.modello) : "—"}</span>,
                           creato: formatDateSafe(r.creato),
-                          commerciale: <span className="block max-w-[150px] truncate" title={r.commerciale_nome ?? undefined}>{r.commerciale_nome ?? "—"}</span>,
-                          stato: <Badge variant="outline" className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
+                          commerciale: <span className="block max-w-[150px] truncate max-2xl:max-w-[110px]" title={r.commerciale_nome ?? undefined}>{r.commerciale_nome ?? "—"}</span>,
+                          stato: <Badge variant="outline" title={tr(stato.label)} className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
                           situazione: <span className={cn("block max-w-[180px] truncate", (eInScadenza(r,adessoElenco)||eDaSeguire(r,adessoElenco))&&"font-medium text-amber-800 dark:text-amber-300")} title={situazione}>{situazione}</span>,
                           totale: r.totale != null ? formatCurrency(r.totale) : "—",
                           scadenza: formatDateSafe(r.scadenza),

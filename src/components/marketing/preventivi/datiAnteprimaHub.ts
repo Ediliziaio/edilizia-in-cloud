@@ -76,7 +76,7 @@ export function useDatiProgetto(r: UnifiedRow, company: string, abilitato: boole
     queryFn: async (): Promise<DatiProgetto> => {
       const c = conf!;
       let vociSenzaCosto = 0;
-      const { data, error } = await db.from(c.tabella).select(c.colonne).eq("company_id", company).eq("id", r.id).maybeSingle();
+      const { data, error } = await db.from(c.tabella).select(conCosti ? c.colonne : c.colonne.replace(/,(costo_totale_netto|margine_eur|margine_pct)\b/g, "")).eq("company_id", company).eq("id", r.id).maybeSingle();
       if (error) throw error;
       const p = (data ?? {}) as Record<string, unknown>;
       const num = (v: unknown) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));

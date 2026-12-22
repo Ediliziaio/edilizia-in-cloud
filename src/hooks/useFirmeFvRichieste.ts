@@ -13,6 +13,7 @@ const LEGGONO_LE_FIRME = ["company_admin", "company_staff", "super_admin"];
  * I preventivi fotovoltaici mandati al cliente per la firma, con la data dell'ultima richiesta (22/12/2026).
  * Il fotovoltaico non ha un documento in «quotes»: «emesso» dice solo che il PDF è pronto, l'invio è questa richiesta.
  * `ignota`: non si sa (non ancora letta, errore, ruolo che non la vede): allora non si afferma né «pronto» né «inviato».
+ * `inCaricamento`: solo il primo tentativo. Se fallisce, chi aspetta va avanti senza le firme, e `errore` lo dice subito.
  */
 export function useFirmeFvRichieste(companyId: string | null | undefined, progettoId?: string | null) {
   const { userRoles } = useAuth();
@@ -30,7 +31,7 @@ export function useFirmeFvRichieste(companyId: string | null | undefined, proget
       return new Map((righe as Riga[]).map((r) => [r.fv_progetto_id!, r.created_at]));
     },
   });
-  return { richieste: lettura.data, ignota: !lettura.data };
+  return { richieste: lettura.data, ignota: !lettura.data, inCaricamento: lettura.isLoading && lettura.failureCount === 0, errore: lettura.isError || (!lettura.data && lettura.failureCount > 0) };
 }
 
 /** Lo stato da cui parte la fase di un fotovoltaico: uno solo per elenco, popup e pagina del preventivo. */

@@ -108,7 +108,7 @@ function Confronto({ company, id, total }: { company: string; id: string; total:
   });
   return (
     <div>
-      <Button variant="outline" aria-expanded={open} onClick={() => show(!open)}>
+      <Button variant="outline" size="sm" aria-expanded={open} onClick={() => show(!open)}>
         {t("Confronta versioni")}
       </Button>
       {open && (
@@ -173,11 +173,12 @@ function Sezione({ titolo, azione, children, className }: { titolo: string; azio
   );
 }
 
-function Numero({ label, valore, nota, tono }: { label: string; valore: ReactNode; nota?: ReactNode; tono?: "attenzione" }) {
+/** Sul telefono i numeri stanno su una riga sola; la versione (`soloLargo`) resta al computer. */
+function Numero({ label, valore, nota, tono, soloLargo }: { label: string; valore: ReactNode; nota?: ReactNode; tono?: "attenzione"; soloLargo?: boolean }) {
   return (
-    <div className={cn("min-w-0 bg-background px-4 py-3 max-sm:flex-[1_1_45%] max-sm:py-2", valore === "—" && "max-sm:hidden")}>
+    <div className={cn("min-w-0 bg-background px-4 py-3 max-sm:flex-[1_1_30%] max-sm:px-3 max-sm:py-2", (soloLargo || valore === "—") && "max-sm:hidden")}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums">{valore}</dd>
+      <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums max-sm:text-base">{valore}</dd>
       {nota && <dd className={cn("text-xs", tono === "attenzione" ? "text-amber-700" : "text-muted-foreground")}>{nota}</dd>}
     </div>
   );
@@ -295,6 +296,11 @@ function SegnaVinto({
   );
 }
 
+const COLONNE_DOCUMENTO =
+  "id,quote_number,status,created_at,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,signed_by_ip,contratto_firmato";
+/** Chi non vede costi né margini non li riceve nemmeno: nasconderli solo a schermo non basta. */
+const COLONNE_DOCUMENTO_SENZA_COSTI = COLONNE_DOCUMENTO.replace("totale_costo_interno,margine_totale_percentuale,", "") as typeof COLONNE_DOCUMENTO;
+
 /**
  * Riepilogo di un preventivo aperto dall'elenco. Dal 22/12/2026 è un popup largo al centro (richiesta del
  * founder): in alto chi e quanto, sotto una sola riga per lo stato, poi i dati a sinistra e le attività a destra.
@@ -323,20 +329,21 @@ export function AnteprimaHub({
   const { user } = useAuth();
   const client = useQueryClient();
   const [pdf, mostra] = useState(false);
+  // Il popup si apre dall'elenco, senza un suo bottone: chi l'ha aperto si ricorda qui, per ridargli il cursore alla chiusura.
+  const [apertoDa] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null));
   const [vinto, apriVinto] = useState(false);
   const [carta, apriCarta] = useState(false);
   const [mossa, scegliMossa] = useState<UnifiedStato | null>(null);
   const [spostando, avviaSpostamento] = useState(false);
   const modifica = perm.canEditPreventivi && !perm.solaLettura;
+  const vedeCosti = perm.canViewCosts || perm.canViewMargins;
   const { data: q, isError, isLoading: caricaQuote, refetch: rileggiQuote } = useQuery({
-    queryKey: ["hub-documento", company, r.tipo, r.id, user?.id],
+    queryKey: ["hub-documento", company, r.tipo, r.id, user?.id, vedeCosti],
     enabled: !!company && !!(r.tipo === "classico" || moduli[r.tipo]),
     queryFn: async () => {
       const base = supabase
         .from("quotes")
-        .select(
-          "id,quote_number,status,created_at,total,pdf_storage_path,internal_notes,sent_at,viewed_at,signed_at,refused_at,revision_number,totale_costo_interno,margine_totale_percentuale,opportunity_id,contact_id,customer_id,indirizzo_lavori,firma_modo,signed_by_name,signed_by_ip,contratto_firmato",
-        )
+        .select(vedeCosti ? COLONNE_DOCUMENTO : COLONNE_DOCUMENTO_SENZA_COSTI)
         .eq("company_id", company)
         .is("deleted_at", null);
       const { data, error } = await (
@@ -346,7 +353,7 @@ export function AnteprimaHub({
       return data;
     },
   });
-  const progetto = useDatiProgetto(r, company, r.tipo !== "classico", perm.canViewCosts || perm.canViewMargins);
+  const progetto = useDatiProgetto(r, company, r.tipo !== "classico", vedeCosti);
   const p = progetto.data;
   const commessaQuote = useCommessaDelPreventivo(company, q?.id);
   const commessa = p?.ordineId ?? commessaQuote.data ?? null;
@@ -354,11 +361,16 @@ export function AnteprimaHub({
   const opportunita = q?.opportunity_id || p?.opportunitaId || computo.data?.opportunita || null;
   // Le schede vere dietro al preventivo: contatto, cliente, opportunità, sopralluogo.
   const caricaIds = caricaQuote || progetto.isLoading || computo.isLoading;
+  const chi = [...new Set([q?.contact_id, q?.customer_id, p?.clienteId, computo.data?.contatto, computo.data?.cliente].filter((x): x is string => !!x))];
   const schede = useSchedeCollegate(company, {
-    chi: [...new Set([q?.contact_id, q?.customer_id, p?.clienteId, computo.data?.contatto, computo.data?.cliente].filter((x): x is string => !!x))],
-    opportunita, sopralluogo: p?.sopralluogoId ?? null,
+    chi, opportunita, sopralluogo: p?.sopralluogoId ?? null,
   }, !caricaIds);
   const { contatto, cliente: anagrafica, opportunita: trattativa, sopralluoghi = [] } = schede.data ?? {};
+  // Il collegamento c'è ma chi guarda non può leggerlo (o la scheda è nel cestino): non si dice «nessuno».
+  const contattoNascosto = chi.length > 0 && !contatto && !anagrafica;
+  const opportunitaNascosta = !!opportunita && !trattativa;
+  // Un amministratore vede tutto: se la scheda non si trova, non è un permesso che manca, è stata eliminata.
+  const eliminate = perm.isAdmin && !schede.isError;
   const linkContatto = contatto && perm.canViewMarketingContacts ? `/azienda/marketing/contatti/${contatto.id}` : null;
   const linkCliente = anagrafica && perm.canViewCustomers ? `/azienda/clienti/${anagrafica.id}` : null;
   const telefono = r.telefono || contatto?.telefono || anagrafica?.telefono;
@@ -567,7 +579,12 @@ export function AnteprimaHub({
         <DialogContent
           struttura="scorrevole"
           // Altezza fissa da tablet in su: mentre arrivano i dati i bottoni non si spostano.
-          className="sm:h-[min(44rem,92dvh)] sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0"
+          // Il fotovoltaico ha meno sezioni (niente nota interna né documento): più basso, senza mezzo popup vuoto.
+          className={cn(r.tipo === "fotovoltaico" ? "sm:h-[min(35rem,92dvh)]" : "sm:h-[min(44rem,92dvh)]", "sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0")}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (apertoDa?.isConnected) apertoDa.focus();
+          }}
           // Esc mentre si corregge un appunto annulla la correzione, non chiude il popup.
           onEscapeKeyDown={(e) => {
             if (e.target instanceof Element && e.target.closest("[data-nota-in-modifica]")) e.preventDefault();
@@ -612,7 +629,7 @@ export function AnteprimaHub({
             </div>
           </DialogHeader>
 
-          <div className="space-y-6 text-sm [overflow-wrap:anywhere]">
+          <div className="space-y-6 text-sm [overflow-wrap:anywhere] max-sm:space-y-4">
             {mossaScelta && (
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-muted/30 px-3 py-2">
                 <span className="mr-auto">{t("Confermi «{azione}»?", { azione: t(mossaScelta.piano.descrizione) })}</span>
@@ -625,11 +642,11 @@ export function AnteprimaHub({
               </div>
             )}
 
-            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-              <div className="min-w-0 space-y-6">
+            <div className="grid gap-6 max-sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+              <div className="min-w-0 space-y-6 max-sm:space-y-4">
                 {/* Sul telefono si vedono solo i numeri che ci sono: gli appunti restano più vicini. */}
                 <dl className={cn("gap-px overflow-hidden rounded-lg border bg-border max-sm:flex max-sm:flex-wrap sm:grid sm:grid-cols-4",
-                  !caricaCosti && (costo == null || !perm.canViewCosts) && (marginePct == null || !perm.canViewMargins) && q?.revision_number == null && !r.scadenza && "max-sm:hidden")}>
+                  !caricaCosti && (costo == null || !perm.canViewCosts) && (marginePct == null || !perm.canViewMargins) && !r.scadenza && "max-sm:hidden")}>
                   <Numero
                     label={t("Costo")}
                     valore={!perm.canViewCosts || caricaCosti ? "—" : costo == null ? "—" : eur(costo)}
@@ -653,11 +670,11 @@ export function AnteprimaHub({
                     valore={!perm.canViewMargins || marginePct == null ? "—" : marginePct.toLocaleString("it-IT") + "%"}
                     nota={p?.imponibile != null && perm.canViewMargins && marginePct != null ? t("sull'imponibile") : undefined}
                   />
-                  <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} />
+                  <Numero label={t("Versione")} valore={q?.revision_number ?? "—"} soloLargo />
                   <Numero label={t("Scadenza")} valore={giorno(r.scadenza) ?? "—"} nota={notaScadenza} />
                 </dl>
 
-                <div className="grid gap-6 sm:grid-cols-2">
+                <div className="grid gap-6 max-sm:gap-4 sm:grid-cols-2">
                   <Sezione titolo={t("Cliente")}>
                     <div className="space-y-1.5">
                       {linkContatto || linkCliente ? (
@@ -695,7 +712,7 @@ export function AnteprimaHub({
                         </div>
                       ) : (
                         <>
-                          <Collegamento icona={UserRound} etichetta={t("Contatto")} nome={contatto?.nome || (contatto ? r.cliente : null)} vai={linkContatto} vuoto={t("Nessun contatto collegato")} />
+                          <Collegamento icona={UserRound} etichetta={t("Contatto")} nome={contatto?.nome || (contatto ? r.cliente : null)} vai={linkContatto} vuoto={contattoNascosto ? t(eliminate ? "La scheda del contatto non esiste più" : "Contatto collegato, ma non visibile da qui") : t("Nessun contatto collegato")} />
                           {anagrafica && <Collegamento icona={Building2} etichetta={t("Cliente")} nome={anagrafica.nome || r.cliente} vai={linkCliente} />}
                           <Collegamento
                             icona={Target}
@@ -703,15 +720,15 @@ export function AnteprimaHub({
                             nome={trattativa ? trattativa.nome || t("Apri l'opportunità") : null}
                             vai={trattativa && perm.canViewMarketingOpportunities ? `/azienda/marketing/opportunita?apri=${encodeURIComponent(trattativa.id)}` : null}
                             nota={trattativa ? [trattativa.fase, trattativa.valore ? eur(trattativa.valore) : null, trattativa.prossima].filter(Boolean).join(" · ") : undefined}
-                            vuoto={t("Nessuna opportunità collegata")}
+                            vuoto={opportunitaNascosta ? t(eliminate ? "L'opportunità collegata non esiste più" : "Opportunità collegata, ma non visibile da qui") : t("Nessuna opportunità collegata")}
                           />
                           {perm.canViewSopralluoghi && sopralluoghi.map((x) => (
                             <Collegamento key={x.id} icona={ClipboardList} etichetta={t("Sopralluogo")} nome={x.codice || t("Sopralluogo")} vai={`/azienda/sopralluoghi/${x.id}`} />
                           ))}
                           {!commessaQuote.isLoading && (
-                            <Collegamento icona={Briefcase} etichetta={t("Commessa")} nome={commessa ? t("Apri la commessa") : null} vai={commessa && perm.canViewOrders ? `/azienda/ordini/${commessa}` : null} vuoto={t("Nessuna commessa")} />
+                            <Collegamento icona={Briefcase} etichetta={t("Commessa")} nome={commessa ? t("Apri la commessa") : null} vai={commessa && perm.canViewOrders ? `/azienda/ordini/${commessa}` : null} vuoto={perm.canViewOrders ? t("Nessuna commessa") : undefined} />
                           )}
-                          {modifica && !firmato && !schede.isError && (!contatto && !anagrafica || !trattativa) && (
+                          {modifica && !firmato && !schede.isError && (!chi.length || !opportunita || (eliminate && (contattoNascosto || opportunitaNascosta))) && (
                             <Link className="inline-block text-xs text-muted-foreground underline hover:text-foreground" to={r.href}>
                               {t("Collega quello che manca dal preventivo")}
                             </Link>
@@ -880,8 +897,9 @@ export function AnteprimaHub({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 max-sm:!flex max-sm:!flex-col-reverse sm:justify-between">
-            <div className="flex flex-wrap gap-2 max-sm:w-full [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto">
+          {/* Sul telefono i bottoni stanno in fila e vanno a capo solo se non ci stanno: più spazio al contenuto. */}
+          <DialogFooter className="gap-2 max-sm:!flex max-sm:!flex-row max-sm:flex-wrap max-sm:!gap-1.5 max-sm:space-x-0 sm:justify-between">
+            <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
               <StampaPdf r={r} firmati={firmati} />
               {duplica && (
                 <Button variant="outline" onClick={() => possoUscire() && duplica()}>
@@ -890,11 +908,11 @@ export function AnteprimaHub({
               )}
               {correlati && (
                 <Button variant="outline" onClick={() => possoUscire() && correlati()}>
-                  {t("Altri preventivi del cliente")}
+                  {t(telefonino ? "Altri preventivi" : "Altri preventivi del cliente")}
                 </Button>
               )}
             </div>
-            <div className="flex flex-wrap gap-2 max-sm:w-full [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto">
+            <div className="flex flex-wrap gap-2 max-sm:contents [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto [&>*]:max-sm:px-2">
               {perm.canEditPreventivi && r.tipo === "classico" && q && ["bozza", "inviata"].includes(q.status ?? "") && (
                 <Button asChild variant="outline">
                   <Link to={r.href} state={{ apriInvioFirma: true }}>
@@ -903,7 +921,7 @@ export function AnteprimaHub({
                 </Button>
               )}
               <Button asChild>
-                <Link to={r.href}>{t("Apri preventivo")}</Link>
+                <Link to={r.href} aria-label={t("Apri preventivo")}>{t(telefonino ? "Apri" : "Apri preventivo")}</Link>
               </Button>
             </div>
           </DialogFooter>

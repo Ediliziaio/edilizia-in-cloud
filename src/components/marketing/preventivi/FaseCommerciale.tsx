@@ -6,7 +6,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { pagineArchivio } from "@/lib/computo/pagineArchivio";
-import { faseAutomatica, fasi, situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCommerciale";
+import { MenuStatoCommerciale } from "@/components/moduli/MenuStatoCommerciale";
+import { situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCommerciale";
 
 type Riga = { company_id: string; documento_id: string; computo_id: string | null; quote_id: string | null; fase: Fase };
 type Db = { public: { Tables: { preventivi_fasi: {
@@ -53,25 +54,20 @@ export function useSalvaFaseCommerciale({ companyId, id, computo = false, modulo
   });
 }
 
-export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato }: {
+export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato, compatto }: {
   companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa; status: string; disabilitato?: boolean;
+  /** Solo il menu, per la testata: senza riquadro né spiegazione. */
+  compatto?: boolean;
 }) {
   const t = useT();
   const query = useFasiCommerciali(companyId,id);
-  const corrente = query.data?.get(id);
   const salva = useSalvaFaseCommerciale({ companyId, id, computo, modulo });
-  const automatico = faseAutomatica(status);
-  if (!["bozza","in_corso"].includes(situazioneCommerciale(status).stato_unif)) return null;
+  const stato = situazioneCommerciale(status).stato_unif;
+  if (!["bozza","in_corso"].includes(stato)) return null;
   const scelta = query.isError ? <button type="button" className="text-sm underline" onClick={() => void query.refetch()}>{t("Stato non disponibile. Riprova")}</button> :
-      <select aria-label={t("Stato commerciale")}
-        className="min-h-11 max-w-full rounded-md border bg-background px-3 text-sm"
-        disabled={!query.data || salva.isPending || disabilitato}
-        value={automatico.superata(corrente) ? "automatico" : corrente ?? "automatico"}
-        onChange={e => salva.mutate(e.target.value as Fase)}>
-        <option value="automatico">{t(`${automatico.nome} (automatico)`)}</option>
-        {Object.entries(fasi).map(([k,label]) => automatico.superata(k as Fase) ? null :
-          <option key={k} value={k}>{t(label)}</option>)}
-      </select>;
+      <MenuStatoCommerciale stato={stato} statoDocumento={status} fase={query.data?.get(id)} caricamento={!query.data || disabilitato}
+        occupato={salva.isPending} onFase={(f) => salva.mutate(f)} className={compatto ? "max-md:hidden" : "max-md:h-11"} />;
+  if (compatto) return scelta;
   return <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
     <div><h3 className="text-sm font-semibold">{t("Stato commerciale")}</h3>
       <p className="text-xs text-muted-foreground">{t("Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.")}</p>
