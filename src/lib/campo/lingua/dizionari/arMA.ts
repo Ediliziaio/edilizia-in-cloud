@@ -76015,5 +76015,9 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "كيرجع الألوان والسمية و«Powered by» للأصل. اللوغو والأيقونة والعناوين كيبقاو.",
   "Si aggiorna mentre scegli.": "كتبدل وانت كتختار.",
   "Colori dell’azienda": "ألوان الشركة",
+  "Controllo merce non fatturata non disponibile": "التحقق من السلع غير المفوترة غير متاح",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "لم يتم إنشاء الحساب الاقتصادي: تعذرت قراءة بعض البيانات.",
+  "Perdita minima dopo struttura": "الخسارة الدنيا بعد مصاريف الهيكلة",
+  "Perdita già certa: almeno {importo}.": "خسارة مؤكدة: على الأقل {importo}.",
 };
 export default dizionario;

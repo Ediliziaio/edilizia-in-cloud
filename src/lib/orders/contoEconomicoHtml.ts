@@ -1,6 +1,6 @@
 import { graficoRisultato } from "./graficoRisultato";
 import { verificaRipartoFasi } from "./verificheMargine";
-import type { DossierEconomico } from "@/lib/orders/dossierEconomico";
+import type { DossierEconomico, ParteNonDisponibile } from "@/lib/orders/dossierEconomico";
 import { CATEGORIE, STATO_USCITA, documentoUscita, statoRata } from "@/lib/orders/quadroPagamenti";
 import { cashFlowMensileQuadro } from "@/lib/orders/cashFlowQuadro";
 
@@ -24,6 +24,12 @@ const data = (iso: string | null | undefined) =>
   iso ? esc(iso.slice(0, 10).split("-").reverse().join("/")) : "—";
 const su = (v: number | null, base: number) =>
   v == null || base <= 0 ? null : Math.round((v / base) * 10000) / 100;
+
+const NON_DISPONIBILE: Record<ParteNonDisponibile, string> = {
+  manodopera: "pagamenti della manodopera",
+  provvigioni: "pagamenti delle provvigioni",
+  datePagamenti: "date dei pagamenti ai subappaltatori",
+};
 
 export interface AziendaDocumento {
   ragione_sociale: string;
@@ -190,9 +196,14 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
       nome,
       percentuale,
       economia: e,
-    }) => `<tr><td>${esc(nome)}</td><td>${pct(percentuale)}</td><td>${eur(e.venduto)}</td>
- <td>${eur(e.costoIncompleto ? null : e.costoPrevisto)}</td><td><b>${eur(e.costoConsuntivo)}</b></td>
- <td>${scarto(e.costoIncompleto ? null : e.scostamento)}</td>${marginiFasi ? `<td>${pct(e.margineConsuntivoPct)}</td>` : ""}</tr>`,
+    }) => {
+      // Budget parziale o senza nessuna fonte: trattino anche nello scarto. Un previsto che ha
+      // una fonte e vale zero resta zero. L'app salva 0 sulle assegnazioni senza budget: da solo non è una fonte.
+      const senzaBudget = e.costoIncompleto || (!e.fontePrevisto.lavoro && !e.fontePrevisto.materiali);
+      return `<tr><td>${esc(nome)}</td><td>${pct(percentuale)}</td><td>${eur(e.venduto)}</td>
+ <td>${eur(senzaBudget ? null : e.costoPrevisto)}</td><td><b>${eur(e.costoConsuntivo)}</b></td>
+ <td>${scarto(senzaBudget ? null : e.scostamento)}</td>${marginiFasi ? `<td>${pct(e.margineConsuntivoPct)}</td>` : ""}</tr>`;
+    },
   );
   const costoConImpegni = c.costiConsuntivo + (opzioni.impegnoAcquisti ?? 0);
   const fuori =
@@ -222,8 +233,11 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
     .join(" · ");
   const extra = d.cassaSenzaFattura ?? [];
   const pagatiExtra = extra.reduce((s, r) => s + r.importo, 0);
+  const mancanti = d.nonDisponibili;
+  // Senza le uscite di manodopera o provvigioni il pagato è un minimo e il saldo non si può dire.
+  const pagatoParziale = mancanti.includes("manodopera") || mancanti.includes("provvigioni");
   const movimenti =
-    incassi && q && !q.crediti_misura && !q.incassi_unita
+    incassi && q && !mancanti.length && !q.crediti_misura && !q.incassi_unita
       ? cashFlowMensileQuadro(q.rate, [
           ...q.uscite.flatMap<{ pagato_il: string | null; pagato: number }>(
             (u) => d.dateSub?.get(u.chiave) ?? [u],
@@ -268,8 +282,8 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
        : data(u.scadenza)
    }</small></td></tr>`;
     }) ?? [];
-  const kpi = (nome: string, v: number) =>
-    `<div><small>${nome}</small><b class="${v < 0 ? "bad" : ""}">${eur(v)}</b></div>`;
+  const kpi = (nome: string, v: number | null) =>
+    `<div><small>${nome}</small><b class="${v != null && v < 0 ? "bad" : ""}">${eur(v)}</b></div>`;
   return `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Conto economico ${esc(d.ordine.codice)}</title>
  <style>:root{--blu:${colore}}${stile}</style></head><body><main>
  ${intestazione("Conto economico")}
@@ -303,7 +317,8 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
    q && t
      ? `<section class="cash">${intestazione("Cassa della commessa · IVA inclusa")}
  <div class="cifre">${incassi ? kpi("Incassato", t.incassato) + kpi("Da incassare", t.daIncassare) : ""}
- ${kpi("Pagato", t.pagato + pagatiExtra)}${kpi("Da pagare", t.daPagare)}${incassi ? kpi("Saldo di cassa", t.cassa - pagatiExtra) : ""}</div>
+ ${kpi(pagatoParziale ? "Pagato (parziale)" : "Pagato", t.pagato + pagatiExtra)}${kpi("Da pagare", t.daPagare)}${incassi ? kpi("Saldo di cassa", pagatoParziale ? null : t.cassa - pagatiExtra) : ""}</div>
+ ${mancanti.length ? `<p class="bad"><b>Dati non disponibili · ${mancanti.map((p) => NON_DISPONIBILE[p]).join(", ")}.</b> Lettura non riuscita. ${pagatoParziale ? "Il pagato non li comprende e il saldo non è calcolato. " : ""}Riscarica il documento per completarlo.</p>` : ""}
  ${
    movimenti.length && quadra
      ? `<h2>Flussi mensili</h2>${tabella(
@@ -313,7 +328,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
              `<tr><td>${esc(m.label)}</td><td>${eur(m.entrate)}</td><td>${eur(m.uscite)}</td><td class="${segno(m.saldo)}"><b>${eur(m.saldo)}</b></td></tr>`,
          ),
        )}`
-     : incassi && !quadra
+     : incassi && !quadra && !mancanti.length
        ? "<p>Flussi mensili non disponibili. Verificare date e copertura dei movimenti.</p>"
        : ""
  }

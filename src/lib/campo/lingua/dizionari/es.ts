@@ -76015,5 +76015,9 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Devuelve colores, nombre y «Powered by» al original. Logo, icono y direcciones se mantienen.",
   "Si aggiorna mentre scegli.": "Se actualiza mientras eliges.",
   "Colori dell’azienda": "Colores de la empresa",
+  "Controllo merce non fatturata non disponibile": "Control de mercancía no facturada no disponible",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "Cuenta de resultados no generada: algunos datos no se han podido leer.",
+  "Perdita minima dopo struttura": "Pérdida mínima después de estructura",
+  "Perdita già certa: almeno {importo}.": "Pérdida ya segura: al menos {importo}.",
 };
 export default dizionario;

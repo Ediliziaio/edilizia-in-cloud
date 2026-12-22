@@ -146,4 +146,36 @@ describe("dalle righe del conto ai tre insiemi", () => {
     expect(p.costiDiretti.finale).toBeNull();
     expect(p.margineDirettoMassimo).toBe(60_000 - (50_000 + 896 + 1_400));
   });
+  describe("budget già raggiunto (A05)", () => {
+    const voce = (preventivo: number | null, consuntivo: number) => ({ key: "materiali", label: "Materiali", gruppo: "diretti" as const, preventivo, consuntivo });
+    const finale = (voci: ReturnType<typeof vociDaConto>["voci"]) => previsioneAFinire({
+      ricavi: { budget: 100_000, maturati: 20_000, finali: 100_000 }, voci, struttura: { budget: 0, maturata: 0, futura: 0 } });
+    it.each([[10_000, 10_000], [10_000, 12_000], [0, 500]])("budget %d, spesi %d, lavori in corso: da stimare", (b, c) => {
+      const { voci, approssimate } = vociDaConto([voce(b, c)]);
+      expect(voci[0].libero).toBeNull();
+      expect(approssimate).toEqual([]);
+      const p = finale(voci);
+      expect(p.stimaCompleta).toBe(false);
+      expect(p.costiDiretti.finale).toBeNull();
+      expect(p.margineDiretto.finale).toBeNull();
+      expect(p.vociDaStimare).toEqual(["Materiali"]);
+      expect(p.costiFinaliNoti).toBe(c);
+    });
+    it("gli ordini aperti sulla voce tengono il residuo a zero", () => {
+      expect(vociDaConto([voce(15_248, 15_248)], { impegniInclusi: { materiali: 11_748 } }).voci[0])
+        .toMatchObject({ maturato: 3_500, coperto: 11_748, libero: 0 });
+    });
+    it("la stima a mano vince, anche zero", () => {
+      for (const stima of [0, 750]) {
+        const p = finale(vociDaConto([voce(10_000, 10_000)], { stime: { materiali: stima } }).voci);
+        expect(p.stimaCompleta).toBe(true);
+        expect(p.costiDiretti.finale).toBe(10_000 + stima);
+      }
+    });
+    it("lavori terminati, voci commerciali e voci a zero mai usate restano senza residuo", () => {
+      expect(vociDaConto([voce(10_000, 10_000)], { lavoriTerminati: true }).voci[0].libero).toBe(0);
+      expect(vociDaConto([{ ...voce(790, 790), gruppo: "commerciali" }]).voci[0].libero).toBe(0);
+      expect(vociDaConto([voce(0, 0)]).voci[0].libero).toBe(0);
+    });
+  });
 });

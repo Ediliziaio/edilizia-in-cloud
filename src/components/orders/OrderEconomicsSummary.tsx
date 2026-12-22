@@ -137,7 +137,7 @@ export function OrderEconomicsSummary({
     queryFn: () => leggiSalIncluso(orderId, scarto),
   });
   const salIncluso = maturato.isEnabled ? maturato.data ?? 0 : 0;
-  const { data: daFatturare } = useMerceDaFatturare(orderId);
+  const { data: daFatturare, isError: merceNonLetta, refetch: rileggiMerce } = useMerceDaFatturare(orderId);
   const { effectiveCompany, user } = useAuth();
   const aziendaId = effectiveCompany?.id;
   const puoLeggereBudget = !permessi.isLoading && permessi.canViewMargins && permessi.canViewCosts &&
@@ -301,7 +301,9 @@ export function OrderEconomicsSummary({
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
-      toast.error(t("Non riesco a preparare il conto economico. Riprova."));
+      toast.error(t("Conto economico non generato: alcuni dati non sono stati letti."), {
+        action: { label: t("Riprova"), onClick: () => void scaricaConto() },
+      });
     } finally {
       setPreparando(false);
     }
@@ -473,6 +475,7 @@ export function OrderEconomicsSummary({
           const verificheAperte = [
             permessi.canViewOrderAmounts && esito.eccessoFasi > 0 &&
               t("Venduto delle fasi superiore al contratto di {importo}", { importo: formatCurrency(esito.eccessoFasi) }),
+            merceNonLetta && t("Controllo merce non fatturata non disponibile"),
             permessi.canViewCosts && impegniOda.isError && "Impegni di acquisto non disponibili",
             permessi.canViewMargins && permessi.canViewCosts && permessi.canViewOrderAmounts && esito.rischioDaImpegni > 0 &&
               t("Rischio a finire · {importo} di impegni di acquisto inclusi nei costi", { importo: formatCurrency(esito.rischioDaImpegni) }),
@@ -619,6 +622,12 @@ export function OrderEconomicsSummary({
               costi: <>
                     {/* Merce consegnata e non ancora fatturata: fuori dal margine di proposito.
                         È una spesa già certa che il consuntivo non conosce finché la fattura non arriva. */}
+                    {merceNonLetta && (
+                      <p role="alert" className="text-xs text-amber-700 dark:text-amber-400">
+                        {t("Controllo merce non fatturata non disponibile")}{" · "}
+                        <button type="button" className="underline" onClick={() => void rileggiMerce()}>{t("Riprova")}</button>
+                      </p>
+                    )}
                     {!!daFatturare && (daFatturare.importo > 0 || daFatturare.righeSenzaValore > 0) && (
                       <p className="text-xs text-muted-foreground">
                         {t("Consegnato in cantiere, fattura non ancora arrivata:")}{" "}

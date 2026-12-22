@@ -76312,5 +76312,9 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Readuce culorile, numele și „Powered by” la original. Logoul, pictograma și adresele rămân.",
   "Si aggiorna mentre scegli.": "Se actualizează pe măsură ce alegi.",
   "Colori dell’azienda": "Culorile companiei",
+  "Controllo merce non fatturata non disponibile": "Verificarea mărfii nefacturate nu este disponibilă",
+  "Conto economico non generato: alcuni dati non sono stati letti.": "Contul de profit și pierdere nu a fost generat: unele date nu au putut fi citite.",
+  "Perdita minima dopo struttura": "Pierdere minimă după cheltuielile de structură",
+  "Perdita già certa: almeno {importo}.": "Pierdere deja sigură: cel puțin {importo}.",
 };
 export default dizionario;
