@@ -2,12 +2,12 @@
  * ExportButton — bottone universale "Esporta Excel" con loader.
  */
 
-import { Button } from "@/components/ui/button";
 import { Download, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   /** Async function che esegue l'export e ritorna quando il download è partito */
@@ -50,9 +50,9 @@ export function ExportButton({
   return (
     <Button onClick={handle} disabled={loading} size={size} variant={variant}>
       {loading ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        <Loader2 className="h-4 w-4 animate-spin" />
       ) : (
-        <Download className="mr-2 h-4 w-4" />
+        <Download className="h-4 w-4" />
       )}
       {t(label)}
     </Button>

@@ -12,9 +12,7 @@
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,19 +30,20 @@ import { formatEuro, formatNumero, formatValoreCheck, parseImportoIt } from "@/l
 import { cn } from "@/lib/utils";
 import {
   HeartPulse, CheckCircle2, AlertCircle, XCircle,
-  ArrowRight, Sparkles,
+  ArrowRight,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   anno: number;
 }
 
 const STATUS_BADGE: Record<HealthStatus, { color: string; icon: React.ReactNode; label: string }> = {
-  ok:       { color: "text-emerald-700 bg-emerald-50", icon: <CheckCircle2 className="h-4 w-4" />, label: "A posto" },
-  warn:     { color: "text-amber-700 bg-amber-50",     icon: <AlertCircle className="h-4 w-4" />,  label: "Da migliorare" },
-  critical: { color: "text-rose-700 bg-rose-50",       icon: <XCircle className="h-4 w-4" />,      label: "Da sistemare" },
+  ok:       { color: "text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-4 w-4" />, label: "A posto" },
+  warn:     { color: "text-amber-600",     icon: <AlertCircle className="h-4 w-4" />,  label: "Da migliorare" },
+  critical: { color: "text-red-700 dark:text-red-400",       icon: <XCircle className="h-4 w-4" />,      label: "Da sistemare" },
 };
 
 // Link che il database (versioni precedenti) mandava a pagine inesistenti.
@@ -113,15 +112,15 @@ export function TabHealthCheck({ anno }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <EsportaMenu anno={anno} sezioni={["controllo_dati", "versamenti", "riconciliazione"]} titolo="Controllo dei dati" />
-      </div>
       {/* A. Punteggio */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <HeartPulse className="h-4 w-4" /> {t("Salute dei dati del {anno}", { anno })}
-          </CardTitle>
+      <Card>
+        <CardHeader>
+          <div className="flex items-start justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 py-1.5">
+              <HeartPulse className="h-4 w-4" /> {t("Salute dei dati del {anno}", { anno })}
+            </CardTitle>
+            <EsportaMenu anno={anno} sezioni={["controllo_dati", "versamenti", "riconciliazione"]} titolo="Controllo dei dati" />
+          </div>
           <p className="text-xs text-muted-foreground">
             {t("Controlla che ci siano tutti i dati per avere numeri affidabili in questa pagina.")}
           </p>
@@ -133,24 +132,21 @@ export function TabHealthCheck({ anno }: Props) {
             <>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 <div
-                  className={cn(
-                    "rounded-2xl p-6",
-                    h.data.percentuale >= 80 ? "bg-emerald-50" : h.data.percentuale >= 50 ? "bg-amber-50" : "bg-rose-50",
-                  )}
+                  className="rounded-lg border p-4"
                 >
                   <p className="text-xs text-muted-foreground">{t("Punteggio")}</p>
                   <p
                     className={cn(
-                      "mt-1 text-4xl font-bold tabular-nums",
+                      "mt-1 text-3xl font-semibold tabular-nums",
                       nCrit > 0 ? "text-rose-700" : h.data.report_ready === true ? "text-emerald-700" : "text-amber-700",
                     )}
                   >
                     {formatNumero(h.data.score, Number.isInteger(h.data.score) ? 0 : 1)}/{h.data.max_score}
                   </p>
                   <p className="mt-2 text-sm font-medium">{formatNumero(h.data.percentuale, 0)}%</p>
-                  <Progress value={h.data.percentuale} className="mt-2 h-2" />
+                  <Progress value={h.data.percentuale} className="mt-2 h-1.5 bg-muted" />
                 </div>
-                <div className="rounded-2xl border bg-card p-4 lg:col-span-2">
+                <div className="rounded-lg border p-4 lg:col-span-2">
                   <p className="text-xs font-medium text-muted-foreground">{t("In breve")}</p>
                   <ul className="mt-2 space-y-1 text-sm">
                     <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> {t("{n} controlli a posto", { n: nOk })}</li>
@@ -158,42 +154,42 @@ export function TabHealthCheck({ anno }: Props) {
                     <li className="flex items-center gap-2"><XCircle className="h-4 w-4 text-rose-600" /> {t("{n} da sistemare", { n: nCrit })}</li>
                   </ul>
                   {h.data.report_ready === true ? (
-                    <p className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700">
+                    <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
                       {t("Tutti i controlli necessari sono superati: rating e pacchetto banca sono utilizzabili.")}
                     </p>
                   ) : (
-                    <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+                    <p role="alert" className="mt-3 border-t pt-3 text-xs text-muted-foreground">
                       {t("Finché i controlli in rosso non sono a posto, rating, Z-score e pacchetto banca restano provvisori.")}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="mt-4 space-y-2">
+              <div className="mt-3 divide-y rounded-lg border">
                 {checks.map((c) => {
                   const cfg = STATUS_BADGE[c.status];
                   const href = linkCheck(c);
                   return (
-                    <div key={c.codice} className="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-start sm:gap-3">
+                    <div key={c.codice} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-start sm:gap-3">
                       <div className="flex flex-1 items-start gap-3">
-                        <span className={cn("rounded-md p-1.5", cfg.color)} title={t(cfg.label)}>{cfg.icon}</span>
+                        <span className={cn("mt-0.5", cfg.color)} title={t(cfg.label)}>{cfg.icon}</span>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium">{c.label}</p>
                           <p className="text-xs text-muted-foreground">{c.descrizione}</p>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between gap-3 pl-10 sm:block sm:pl-0 sm:text-right">
+                      <div className="flex items-center justify-between gap-3 pl-7 sm:block sm:pl-0 sm:text-right">
                         <p className="text-sm font-semibold tabular-nums">{formatValoreCheck(c.codice, c.valore, c.unita)}</p>
                         <p className="text-[11px] text-muted-foreground">{t("obiettivo: {target}", { target: String(c.target ?? "") })}</p>
                       </div>
                       {href && c.status !== "ok" && (
                         href.startsWith("#") ? (
                           <Button variant="ghost" size="sm" className="h-7 shrink-0 self-end sm:self-start" onClick={() => scrollAncora(href)}>
-                            {t("Sistema")} <ArrowRight className="ml-1 h-3 w-3" />
+                            {t("Sistema")} <ArrowRight className="h-3 w-3" />
                           </Button>
                         ) : (
                           <Button asChild variant="ghost" size="sm" className="h-7 shrink-0 self-end sm:self-start">
-                            <Link to={href}>{t("Vai")} <ArrowRight className="ml-1 h-3 w-3" /></Link>
+                            <Link to={href}>{t("Vai")} <ArrowRight className="h-3 w-3" /></Link>
                           </Button>
                         )
                       )}
@@ -208,10 +204,10 @@ export function TabHealthCheck({ anno }: Props) {
 
       {/* B. Primi passi */}
       {h.data && h.data.percentuale < 80 && (
-        <Card className="rounded-2xl border-amber-200 bg-amber-50">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4" /> {t("Primi passi")}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              {t("Primi passi")}
             </CardTitle>
             <p className="text-xs text-muted-foreground">{t("Quattro passi, in quest'ordine, per avere numeri affidabili:")}</p>
           </CardHeader>
@@ -238,9 +234,9 @@ export function TabHealthCheck({ anno }: Props) {
       <CespitiEditor />
 
       {/* D. Riconciliazione */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("Confronto con il bilancio del commercialista · {anno}", { anno: String(anno ?? "") })}</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("Confronto con il bilancio del commercialista · {anno}", { anno: String(anno ?? "") })}</CardTitle>
           <p className="text-xs text-muted-foreground">
             {t("Copia qui i numeri del bilancio depositato (o della situazione contabile del commercialista). Importi in euro, per esempio 1.234.567 oppure 1234567,50. Puoi lasciare vuoti quelli che non hai: vedrai quanto e dove i numeri del gestionale si discostano.")}
           </p>
@@ -380,11 +376,11 @@ function PassoGuida({ done, label, href, ancora }: { done: boolean; label: strin
       <span className={cn("flex-1", done && "text-muted-foreground line-through")}>{label}</span>
       {!done && (ancora ? (
         <Button size="sm" variant="outline" onClick={() => scrollAncora(ancora)}>
-          {t("Vai")} <ArrowRight className="ml-1 h-3 w-3" />
+          {t("Vai")} <ArrowRight className="h-3 w-3" />
         </Button>
       ) : href ? (
         <Button asChild size="sm" variant="outline">
-          <Link to={href}>{t("Vai")} <ArrowRight className="ml-1 h-3 w-3" /></Link>
+          <Link to={href}>{t("Vai")} <ArrowRight className="h-3 w-3" /></Link>
         </Button>
       ) : null)}
     </li>

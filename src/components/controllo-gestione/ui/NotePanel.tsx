@@ -4,9 +4,7 @@
  */
 
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { messaggioErrore } from "@/lib/controlloGestione/formatCG";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDate } from "@/lib/formatters";
 import { Plus, Trash2, FileText } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 const SCOPES: { value: NoteScope; label: string }[] = [
   { value: "CE",       label: "Conto Economico" },
@@ -66,9 +65,9 @@ export function NotePanel({ anno }: Props) {
   };
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
           <FileText className="h-4 w-4" /> {tr("Note esplicative")}
         </CardTitle>
         <p className="text-xs text-muted-foreground">
@@ -116,7 +115,7 @@ export function NotePanel({ anno }: Props) {
 
         {/* Lista note esistenti */}
         <div className="border-t pt-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{tr("Note esistenti per {label} · {anno}", { label: tr(SCOPES.find((s) => s.value === scope)?.label ?? ""), anno })}</p>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">{tr("Note esistenti per {label} · {anno}", { label: tr(SCOPES.find((s) => s.value === scope)?.label ?? ""), anno })}</p>
           {q.isLoading && <Skeleton className="h-20 w-full" />}
           {q.data && q.data.length === 0 && (
             <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
