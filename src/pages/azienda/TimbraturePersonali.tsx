@@ -26,6 +26,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { RichiesteHrPersonali } from "@/components/hr/RichiesteHrPersonali";
 import type { HrTimbratura, TimbraturaTipo } from "@/types/hr";
+import { apreDatiPersonali } from "@/lib/personale/ruoliPersonali";
 import { cn } from "@/lib/utils";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -94,8 +95,8 @@ export default function TimbraturePersonali() {
   // Storico mese (hook condiviso con «Il mio stato»: stessa chiave di cache)
   const { data: storicoMese = [], isLoading: loadingStorico } = useMyTimbratureMese(profilo?.id, meseSelezionato);
 
-  // ── Guard ruolo: solo company_staff e company_admin ───────────────────
-  if (role && !["company_staff", "company_admin"].includes(role)) {
+  // ── Guard ruolo: chi lavora in ufficio, venditori e call center ───────────────────
+  if (role && !apreDatiPersonali(role)) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center px-4">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />

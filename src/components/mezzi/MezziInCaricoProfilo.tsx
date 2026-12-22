@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMezziInCaricoA } from "@/hooks/useMezzi";
 import { tipoMezzoLabel } from "@/types/mezzi";
+import { SezioneScheda } from "@/components/hr/scheda/CampiScheda";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function MezziInCaricoProfilo({ hrProfiloId }: { hrProfiloId: string }) {
@@ -17,8 +18,7 @@ export function MezziInCaricoProfilo({ hrProfiloId }: { hrProfiloId: string }) {
   const { data: mezzi = [] } = useMezziInCaricoA(vede ? hrProfiloId : undefined);
   if (!vede || mezzi.length === 0) return null;
   return (
-    <div>
-      <h4 className="mb-2 text-sm font-semibold text-muted-foreground">{t("MEZZI E ATTREZZI IN CARICO")}</h4>
+    <SezioneScheda titolo={t("Mezzi e attrezzi in carico")}>
       <ul className="divide-y rounded-lg border">
         {mezzi.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
@@ -31,6 +31,6 @@ export function MezziInCaricoProfilo({ hrProfiloId }: { hrProfiloId: string }) {
           </li>
         ))}
       </ul>
-    </div>
+    </SezioneScheda>
   );
 }

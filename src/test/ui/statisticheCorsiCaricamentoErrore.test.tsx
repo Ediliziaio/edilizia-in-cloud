@@ -19,7 +19,7 @@ describe("stati delle statistiche formazione", () => {
     const { result } = setup();
     expect(result.current.metrics).toBeNull();
     await act(async () => resolve([]));
-    await waitFor(() => expect(result.current.metrics?.get("corso")).toEqual({ enrolled: 0, completion: 0 }));
+    await waitFor(() => expect(result.current.metrics?.get("corso")).toEqual({ assegnati: 0, finiti: 0, inRitardo: 0 }));
     expect(api.list).toHaveBeenCalledWith("azienda-demo");
   });
   it("nasconde il totale se la lettura fallisce e lo recupera con un nuovo tentativo", async () => {
@@ -29,14 +29,14 @@ describe("stati delle statistiche formazione", () => {
     await waitFor(() => expect(result.current.query.isError).toBe(true));
     expect(result.current.metrics).toBeNull();
     await act(async () => { await result.current.query.refetch(); });
-    await waitFor(() => expect(result.current.metrics?.get("corso")).toEqual({ enrolled: 1, completion: 50 }));
+    await waitFor(() => expect(result.current.metrics?.get("corso")).toEqual({ assegnati: 1, finiti: 0, inRitardo: 0 }));
     expect(api.list).toHaveBeenCalledTimes(2);
   });
   it("non mantiene un totale apparentemente valido se l’aggiornamento successivo fallisce", async () => {
     api.list.mockResolvedValueOnce([{ courseId: "corso", progressPercent: 100 }]);
     api.list.mockRejectedValueOnce(new Error("pagina successiva non disponibile"));
     const { result } = setup();
-    await waitFor(() => expect(result.current.metrics?.get("corso")).toEqual({ enrolled: 1, completion: 100 }));
+    await waitFor(() => expect(result.current.metrics?.get("corso")).toEqual({ assegnati: 1, finiti: 1, inRitardo: 0 }));
     await act(async () => { await result.current.query.refetch(); });
     await waitFor(() => expect(result.current.query.isError).toBe(true));
     expect(result.current.metrics).toBeNull();

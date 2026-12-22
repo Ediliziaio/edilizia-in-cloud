@@ -100,7 +100,7 @@ it("aggiorna rendiconti e autonomia alla ricezione del rapportino nella sola azi
 it("il rapporto aggiorna calendario, registro aziendale e singola commessa una volta senza cambiare azienda", () => {
   const qc = new QueryClient();
   const interne = [["commesse-rapportini","c"],["campo-mie-ore","c","u","2026-12"],["daily-hours","c",undefined],["daily-hours","c","o"],
-    ["hr-labor-reconciliation","c"],["hr-month-closure","c"],["campo-presenze-rapportini","c","u"]];
+    ["hr-labor-reconciliation","c"],["hr-month-closure","c"],["hr-giornate","c","2026-12-01"],["regia-rapportini","c"],["rapportini-da-approvare","c",true],["campo-presenze-rapportini","c","u"]];
   const esterne = [...interne.map(k=>[k[0],"altra",...k.slice(2)]),["daily-hours","c","altro"]];
   [...interne,...esterne].forEach(k=>qc.setQueryData(k,[]));
   refreshWorkQueries(qc,"o","c");

@@ -1,6 +1,6 @@
 import { exportToCSV, type CsvColumn } from "@/lib/csvExport";
 import { statoPresenzaHr } from "@/lib/personale/presenze";
-import { anomalieCella, type RigaMensile } from "@/lib/personale/hrMensile";
+import { anomalieCella, causaleGiornata, type RigaMensile } from "@/lib/personale/hrMensile";
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 
 export type DestinatarioMensile = "consulente" | "cantiere" | "titolare" | "dipendente";
@@ -48,7 +48,7 @@ export function preparaConsulente(righe: RigaMensile[], oggi: string) {
         persona: `${persona.nome} ${persona.cognome}`, data,
         ordinarie: coerente ? numero(Number(totale) - Number(extra)) : "",
         straordinarie: numero(extra), totale: numero(totale),
-        causale: g?.stato ? statoPresenzaHr(g.stato).label : richieste.map(r => statoPresenzaHr(r.tipo).label).join(", "),
+        causale: g?.stato ? statoPresenzaHr(causaleGiornata(cella) ?? g.stato).label : richieste.map(r => statoPresenzaHr(r.tipo).label).join(", "),
         oreCausale: numero(oreCausale),
         cantiere: cella.oreCantiere.length ? numero(cella.oreCantiere.reduce((n, r) => r.pending ? n : n + r.hours, 0)) : "",
         attesa: cella.oreCantiere.length ? numero(cella.oreCantiere.reduce((n, r) => r.pending ? n + r.hours : n, 0)) : "",
