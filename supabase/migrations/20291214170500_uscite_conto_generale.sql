@@ -58,7 +58,7 @@ declare
   ramo constant text := E'ELSE\n          v_contro := coalesce(r.costo_nome, r.description);';
 begin
   for f in select p.oid from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-    where ((n.nspname='private' and p.proname in ('fattura_conto_generale_genera','commercial_raw_rpc_1159044','commercial_rls_rpc_1159044'))
+    where ((n.nspname='private' and p.proname in ('fattura_conto_generale_genera',format('commercial_raw_rpc_%s', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),format('commercial_rls_rpc_%s', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid)))
       or (n.nspname='public' and p.proname='contabilita_genera_da_documenti'))
       and p.prosrc like '%c.category AS costo_categoria%'
       and oidvectortypes(p.proargtypes)='uuid, integer, uuid'

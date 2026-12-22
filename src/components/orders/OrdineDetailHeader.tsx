@@ -14,7 +14,7 @@ interface OrdineDetailHeaderProps {
   nomeCliente: string;
   referente?: string;
   /** Tipo ordine: 'appaltatore_lavoro' mostra badge dedicato. */
-  orderType?: "cliente" | "appaltatore_lavoro" | null;
+  orderType?: "cliente" | "appaltatore_lavoro" | "interna" | null;
   onModifica: () => void;
   /** Le altre voci (registro, PDF, duplica, elimina) stanno in «Altre azioni». */
   canEdit?: boolean;

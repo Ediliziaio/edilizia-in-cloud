@@ -439,11 +439,44 @@ describe("fv-calcolo-finanziario — detrazione, cassa, payback", () => {
     expect(banca.tabelle.fv_calcolo_finanziario.at(-1)!.aliquota_irpef).toBe(0.36);
   });
 
+  it("prima o seconda casa si chiede una volta sola: a parità di risposta il profilo del privato non cambia nessun numero", async () => {
+    for (const extra of [{}, { isee: 12000 }, { reddito_annuo_dichiarato: 30000 }]) {
+      for (const prima_casa of [true, false]) {
+        const esiti = [];
+        for (const archetipo of ["privato_prima", "privato_seconda", "privato_isee"]) {
+          prepara(progetto({ archetipo, prima_casa, ...extra }));
+          const risposta = await calcola();
+          const { id: _id, created_at: _c, ...salvato } = banca.tabelle.fv_calcolo_finanziario.at(-1)!;
+          esiti.push({ incentivi: risposta.incentivi, detrazione: risposta.detrazione_anno_eur, payback: risposta.payback_anni, salvato });
+        }
+        expect(esiti[1]).toEqual(esiti[0]);
+        expect(esiti[2]).toEqual(esiti[0]);
+      }
+    }
+  });
+
   it("un'azienda (PMI) non ha la detrazione del 50/36% sulla casa", async () => {
     prepara(progetto({ archetipo: "pmi", prima_casa: false }));
     const r = await calcola();
     expect(r.detrazione_anno_eur).toBe(0);
     expect(r.incentivi.some((i: Riga) => i.codice === "DETR_50_PRIMA" || i.codice === "DETR_36_SECONDA")).toBe(false);
+  });
+
+  it("la detrazione casa vuole un privato E un'abitazione: capannone o cliente azienda restano senza, e senza avvisi di capienza", async () => {
+    for (const extra of [{ tipologia_immobile: "capannone", iva_aliquota: 0.22 }, { tipologia_immobile: "ufficio", iva_aliquota: 0.22, isee: 9000 }, { cliente_tipo: "azienda", tipologia_immobile: "residenziale" }]) {
+      prepara(progetto(extra));
+      const r = await calcola();
+      const codici = r.incentivi.map((i: Riga) => i.codice);
+      expect(r.detrazione_anno_eur).toBe(0);
+      expect(codici.filter((c: string) => c.startsWith("DETR_") || c === "REDDITO_ENERGETICO")).toEqual([]);
+      if (extra.iva_aliquota === 0.22) expect(codici).not.toContain("IVA_10");
+      expect(r.capienza_irpef_warning).toBeNull();
+      expect(banca.tabelle.fv_calcolo_finanziario.at(-1)!.aliquota_irpef).toBeNull();
+    }
+    for (const tipologia_immobile of ["residenziale", null]) {
+      prepara(progetto({ tipologia_immobile, cliente_tipo: "privato" }));
+      expect((await calcola()).detrazione_anno_eur).toBeCloseTo(240.9, 2);
+    }
   });
 
   it("la cassa a 25 anni, il payback e il valore attuale tornano col calcolo fatto a mano (4.818 €, detrazione 240,90)", async () => {

@@ -51,6 +51,10 @@ export interface ModuleQuoteRow {
   viewed_at: string | null;
   signed_at: string | null;
   expires_at: string | null;
+  /** Quando l'ha rifiutato il cliente; vuoto se il «perso» è stato segnato a mano. */
+  refused_at?: string | null;
+  /** Come è stato firmato: digitale, online, su carta. */
+  firma_modo?: string | null;
 }
 
 export function moduleSourceTag(moduleKey: string, progettoId: string): string {
@@ -94,7 +98,7 @@ export async function getModuleQuote(
 ): Promise<ModuleQuoteRow | null> {
   const { data, error } = await supabase
     .from("quotes")
-    .select("id, quote_number, status, signature_token, sent_at, viewed_at, signed_at, expires_at")
+    .select("id, quote_number, status, signature_token, sent_at, viewed_at, signed_at, expires_at, refused_at, firma_modo")
     .eq("company_id", companyId)
     .eq("source", moduleSourceTag(moduleKey, progettoId))
     .maybeSingle();

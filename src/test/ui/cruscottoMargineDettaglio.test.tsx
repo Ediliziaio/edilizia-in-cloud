@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
       const q = {
-        select: () => q, eq: () => q, or: () => q, is: () => q, gte: () => q, lte: () => q, order: () => q,
+        select: () => q, eq: () => q, neq: () => q, or: () => q, is: () => q, gte: () => q, lte: () => q, order: () => q,
         limit: () => q,
         abortSignal: () => Promise.resolve({ data: COMMESSE, error: null }),
       };

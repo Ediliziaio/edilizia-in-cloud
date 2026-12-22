@@ -44,6 +44,13 @@ describe("Assistenza collegata: letture e avvisi affidabili", () => {
     expect(screen.queryByRole("link", {name: "Nuova assistenza"})).not.toBeInTheDocument();
     expect(screen.queryByText(/120/)).not.toBeInTheDocument();
   });
+  it("dice quanto è costata la garanzia solo a chi vede i costi", async () => {
+    state.rows = [{...ticket, a_pagamento: false, motivo_gratuito: "garanzia", ore_effettive: 2, costo_orario_applicato: 30, costo_trasferta: 15, costo_materiale: 40}];
+    draw(); await screen.findByText("Intervento demo");
+    expect(screen.queryByText(/Quanto ci è costata/)).not.toBeInTheDocument();
+    cleanup(); Object.assign(state.permissions, {canViewCosts: true}); draw();
+    expect(await screen.findByText(/Quanto ci è costata/)).toHaveTextContent("115,00");
+  });
   it("mostra nella panoramica soltanto un avviso con accesso al pannello", async () => {
     state.rows = [ticket]; const {open} = draw(true);
     await screen.findByText("1 assistenza aperta"); fireEvent.click(screen.getByRole("button", {name: "Apri assistenza"}));

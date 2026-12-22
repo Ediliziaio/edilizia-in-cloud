@@ -56,6 +56,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrder
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: () => ({ data: {} }) }));
+vi.mock("@/hooks/useAppaltatoreModule", () => ({ useAppaltatoreModuleEnabled: () => false }));
 vi.mock("@/components/orders/generali/CollegaCommesseDialog", () => ({ CollegaCommesseDialog: (): null => null }));
 vi.mock("@/components/orders/generali/ModificaGeneraleDialog", () => ({ ModificaGeneraleDialog: (): null => null }));
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -86,7 +87,7 @@ vi.mock("@/hooks/useCommesseGenerali", () => ({
   useRiepilogoGenerale: () => ({ data: m.riepilogo, isLoading: false, isError: false, refetch: vi.fn() }),
   useScollegaCommessa: () => ({ mutate: vi.fn(), isPending: false }),
   messaggioGenerale: (_e: unknown, cosa: string) => `errore ${cosa}`,
-  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, salvaCommessaCliente: { mutate: m.salvaCliente, isPending: false } }),
+  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: m.salvaCliente, isPending: false } }),
   // Usato da PerLavorare: senza questo export il mock fa fallire l'intero file.
   usePrerequisitiGenerale: () => ({ data: undefined as unknown, isLoading: false, isError: false }),
   // La superficie si scrive dal quadro previsionale (SuperficieAMano, 16/11/2026).
@@ -290,10 +291,10 @@ describe("la pagina della commessa generale", () => {
   });
 });
 
-describe("Impostazioni → Commesse generali", () => {
+describe("Impostazioni → Tipi di commessa", () => {
   it("un interruttore per tipo; accenderne uno salva l'elenco nell'ordine giusto", () => {
     m.modelli = ["compravendita"];
-    render(<CommesseGeneraliConfig puoModificare />);
+    render(<MemoryRouter><CommesseGeneraliConfig puoModificare /></MemoryRouter>);
     const appalto = screen.getByRole("switch", { name: "Appalto a contratto" });
     expect(appalto).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Compra, ristruttura, vendi" })).toBeChecked();
@@ -302,7 +303,7 @@ describe("Impostazioni → Commesse generali", () => {
   });
 
   it("senza il permesso gli interruttori si vedono ma non si toccano", () => {
-    render(<CommesseGeneraliConfig puoModificare={false} />);
+    render(<MemoryRouter><CommesseGeneraliConfig puoModificare={false} /></MemoryRouter>);
     for (const s of screen.getAllByRole("switch")) expect(s).toBeDisabled();
   });
 });

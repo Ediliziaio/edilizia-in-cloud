@@ -208,6 +208,25 @@ export type AnalisiEconomia = {
   rischi: { livello: "alto" | "medio"; testo: string }[];
 };
 
+/**
+ * Il piano con l'acconto alla firma portato alla percentuale data: le altre rate in percentuale si riproporzionano,
+ * quelle a misura restano com'erano. L'acconto già scritto tiene nome e termine di pagamento.
+ */
+export function pianoConAcconto(rate: readonly Rata[], acconto: number, quotaAMisura = 0): Rata[] {
+  const firma = rate.find(r => r.evento === "firma_contratto" && r.base === "percentuale");
+  const altre = rate.filter(r => r !== firma && r.base === "percentuale");
+  const resto = altre.reduce((t, r) => t + (perc(r.percentuale) ?? 0), 0);
+  const daDividere = Math.max(0, 100 - acconto - quotaAMisura);
+  // I centesimi di arrotondamento vanno all'ultima rata che ha una quota: una rata a zero resta a zero.
+  const ultimaConQuota = altre.reduce((k, r, i) => (perc(r.percentuale) ?? 0) > 0 ? i : k, altre.length - 1);
+  const scrivi = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+  const quote = altre.map(r => resto > 0 ? Math.round((perc(r.percentuale) ?? 0) * daDividere / resto * 100) / 100 : 0);
+  if (altre.length) quote[ultimaConQuota] = daDividere - quote.reduce((t, q, k) => k === ultimaConQuota ? t : t + q, 0);
+  const nuove = new Map(altre.map((r, k) => [r.id, scrivi(quote[k])] as const));
+  const scritte = rate.map(r => r === firma ? { ...r, percentuale: scrivi(acconto) } : nuove.has(r.id) ? { ...r, percentuale: nuove.get(r.id)! } : r);
+  return firma ? scritte : [{ ...rataVuota("Acconto"), percentuale: scrivi(acconto), evento: "firma_contratto" }, ...scritte];
+}
+
 export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti = analisiVuota()): AnalisiEconomia {
   // Il passo Economia mantiene il computo intero; l’esclusione di capitoli riguarda il documento cliente.
   const economia = economiaAnalisiComputo({ ...bozza, capitoliEsclusiPdf: [] });
@@ -364,7 +383,32 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
       cassa.push({ giorno: g, saldo: arrotondaDecimale(saldo) || 0 });
       if (saldo < esposizioneMassima) { esposizioneMassima = arrotondaDecimale(saldo); giornoEsposizione = g; }
     }
-    if (esposizioneMassima < 0 && netto > 0) accontoConsigliato = Math.min(100, Math.ceil(-esposizioneMassima / netto * 100 / 5) * 5);
+    // L'acconto più basso (a passi del 5%) con cui la cassa non va mai sotto zero, partendo da quello già scritto.
+    // Si rifà il conto della cassa, perché alzare l'acconto abbassa le rate dopo. Con rate a importo concordato non si tocca niente.
+    if (esposizioneMassima < 0 && netto > 0 && !rate.some(r => r.rata.base === "importo")) {
+      const firma = rate.find(r => r.rata.evento === "firma_contratto" && r.rata.base === "percentuale");
+      const attuale = firma?.percentuale ?? 0;
+      const resto = rate.reduce((t, r) => t + (r !== firma && r.rata.base === "percentuale" ? r.percentuale ?? 0 : 0), 0);
+      const tetto = resto > 0 ? 100 - quotaAMisura : 100;
+      for (let prova = Math.floor(attuale / 5) * 5 + 5; prova <= tetto; prova += 5) {
+        const scalaPerc = resto > 0 ? (tetto - prova) / resto : 1;
+        const scalaMisura = resto > 0 || !quotaAMisura ? 1 : (100 - prova) / quotaAMisura;
+        const incassi = new Array(ultimo + 1).fill(0);
+        const incassa = (giorno: number, lordo: number, trattenuta: number) => {
+          incassi[giorno] += lordo - trattenuta;
+          if (ritenuta) incassi[ritenuta.giornoSvincolo] += trattenuta;
+        };
+        incassa(firma?.giorno ?? 0, netto * prova / 100, ritenutaPiano.su === "tutte" ? netto * prova / 100 * ritenutaPerc / 100 : 0);
+        for (const r of rate) {
+          if (r === firma) continue;
+          if (r.rata.base === "avanzamento") incassa(r.giorno, nettoAMisura.get(r)! * scalaMisura, trattenuteAMisura.get(r)! * scalaMisura);
+          else incassa(r.giorno, r.importoNetto * scalaPerc, r.trattenuta * scalaPerc);
+        }
+        let cassaProva = 0, minimo = 0;
+        for (let g = 0; g <= ultimo; g++) { cassaProva += incassi[g] - (spesaGiorno[g] ?? 0); minimo = Math.min(minimo, cassaProva); }
+        if (minimo > -0.01) { accontoConsigliato = prova; break; }
+      }
+    }
   }
 
   const rischi: AnalisiEconomia["rischi"] = [];

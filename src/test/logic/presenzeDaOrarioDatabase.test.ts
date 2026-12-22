@@ -36,3 +36,28 @@ it('uses personal contract hours and working days, preserves manual work and clo
  await db.exec("set test.readonly='true'");await expect(db.query('select hr_imposta_presenze_orario($1,$2,null)',[company,profile])).rejects.toThrow('non autorizzata');
  }finally{await db.close();}
 },30000);
+
+it('le malattie della scheda tolgono la presenza, tornano indietro se eliminate e non si sommano alle richieste',async()=>{
+ const db=await setup();try {
+ await db.exec(`delete from hr_richieste;
+ alter table hr_profili add column attivo boolean default true,add column data_assunzione date,add column data_cessazione date;
+ alter table hr_giornate add unique(profilo_id,data);alter table hr_richieste add column motivo text;
+ create schema if not exists private;
+ create table hr_chiusure_mensili(company_id uuid,mese date,stato text);
+ create table hr_timbrature(company_id uuid,profilo_id uuid,data_evento date);
+ create table hr_assenze_eventi(id uuid primary key default gen_random_uuid(),company_id uuid,hr_profilo_id uuid,tipo text,data_inizio date,data_fine date,giorni numeric);`);
+ for(const f of ['20290901462000_hr_assenze_da_presenze.sql','20290901463000_hr_presenze_da_orario.sql','20291228090000_presenze_leggono_assenze_scheda.sql']) await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ await db.query('select hr_imposta_presenze_orario($1,$2,$3)',[company,profile,'2026-04-01']);
+ const fill=async()=>{await db.query('select hr_completa_presenze_orario($1,$2,$3)',[company,'2026-04-07','2026-04-10']);
+  return (await db.query<{g:string;stato:string;ore:number}>("select to_char(data,'DD') g,stato,ore_lavorate::float ore from hr_giornate order by data")).rows.map(r=>`${r.g} ${r.stato} ${r.ore}`);};
+ expect(await fill()).toEqual(['07 presente 8','08 presente 8','09 presente 8','10 presente 8']);
+ const evento=(tipo:string,dal:string,al:string|null,giorni:number|null)=>db.query('insert into hr_assenze_eventi(company_id,hr_profilo_id,tipo,data_inizio,data_fine,giorni) values($1,$2,$3,$4,$5,$6)',[company,profile,tipo,dal,al,giorni]);
+ await evento('malattia','2026-04-07','2026-04-08',2);await evento('congedo','2026-04-09',null,null);await evento('malattia','2026-04-10','2026-04-10',0.5);
+ expect(await fill()).toEqual(['07 malattia 0','08 malattia 0','09 assente 0','10 malattia 4']);
+ const id=crypto.randomUUID();await db.query(`insert into hr_richieste(id,company_id,profilo_id,tipo,data_inizio,data_fine,ore_richieste,stato) values($1,$2,$3,'permesso','2026-04-07','2026-04-07',2,'in_attesa')`,[id,company,profile]);
+ await db.query(`select hr_update_richiesta_stato($1,'approvata')`,[id]);
+ expect((await fill())[0]).toBe('07 permesso 6');
+ await db.query(`select hr_update_richiesta_stato($1,'revocata')`,[id]);await db.exec('delete from hr_assenze_eventi');
+ expect(await fill()).toEqual(['07 presente 8','08 presente 8','09 presente 8','10 presente 8']);
+ }finally{await db.close();}
+},30000);

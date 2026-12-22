@@ -7,7 +7,7 @@
  */
 import type { ModelloGenerale } from "../commesseGenerali.ts";
 
-export type TipoCampo = "testo" | "data" | "importo" | "numero" | "scelta";
+export type TipoCampo = "testo" | "data" | "importo" | "numero" | "scelta" | "imprese";
 
 export interface CampoDati {
   chiave: string;
@@ -46,6 +46,8 @@ const APPALTO: SezioneDati = {
     { chiave: "cig_accordo", etichetta: "CIG dell'accordo quadro", tipo: "testo" },
     { chiave: "esecutore", etichetta: "Esecutore", tipo: "testo", esempio: "impresa singola, RTI con…" },
     { chiave: "quota_pct", etichetta: "Quota nel raggruppamento", tipo: "numero", unita: "%" },
+    // Si vede solo se la quota nostra non è tutto l'appalto (vedi imprese.ts).
+    { chiave: "altre_imprese", etichetta: "Le altre imprese", tipo: "imprese" },
   ],
 };
 
@@ -158,6 +160,8 @@ export const SEZIONI_PER_MODELLO: Record<ModelloGenerale, readonly SezioneDati[]
   appalto: [APPALTO],
   sviluppo: [AREA, ACQUISTO_SVILUPPO, TITOLO, TECNICI],
   compravendita: [IMMOBILE, RISTRUTTURAZIONE, RIVENDITA],
+  manutenzione: [],
+  condominio: [],
 };
 
 /**
@@ -169,6 +173,8 @@ export const SEZIONI_ACCANTO: Record<ModelloGenerale, readonly SezioneId[]> = {
   appalto: ["appalto"],
   sviluppo: ["area", "immobile"],
   compravendita: ["immobile"],
+  manutenzione: [],
+  condominio: [],
 };
 
 export type DatiSezioni = Partial<Record<SezioneId, Record<string, string | number | boolean | null>>> & {

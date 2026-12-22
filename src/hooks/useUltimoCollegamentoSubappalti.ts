@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
 import { testoUltimoCollegamento } from "@/hooks/useUltimoCollegamento";
+import { esitoDellaLettura, senzaPermesso } from "@/components/settings/automazioni/esito";
 
 export const REGOLA_SUBAPPALTI = "subappalto_controllo_fattura";
 
@@ -16,7 +17,7 @@ type Db = { public: { Tables: { acquisti_collegamenti: { Row: Riga; Insert: neve
 const db = supabase as unknown as SupabaseClient<Db>;
 
 export function useUltimoCollegamentoSubappalti(companyId: string): UltimoEsito | null | undefined {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["ultimo-collegamento-subappalti", companyId],
     enabled: !!companyId,
     staleTime: 60 * 1000,
@@ -27,9 +28,11 @@ export function useUltimoCollegamentoSubappalti(companyId: string): UltimoEsito 
         db.from("acquisti_collegamenti").select("stato, esito, updated_at")
           .eq("company_id", companyId).eq("regola", REGOLA_SUBAPPALTI).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
-      if (attesa.error || ultimo.error) return null;
+      const guasto = attesa.error ?? ultimo.error;
+      if (senzaPermesso(guasto)) return null;
+      if (guasto) throw guasto;
       return testoUltimoCollegamento(attesa.count ?? 0, (ultimo.data as Riga | null) ?? null);
     },
   });
-  return data;
+  return esitoDellaLettura({ data, isError });
 }

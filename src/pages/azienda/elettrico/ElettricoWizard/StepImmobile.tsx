@@ -3,13 +3,14 @@
  * L'indirizzo dei lavori (via, città, CAP, provincia) sta nel passo Cliente.
  *
  * Campi: tipo immobile, superficie mq,
- * anno e piani, tipo intervento, numero punti (luce/presa) e livello impianto
+ * anno e piani dove servono (`passoDati.ts`), tipo intervento, numero punti (luce/presa) e livello impianto
  * (CEI 64-8: liv. 1 base / 2 standard / 3 domotico). Tutti controllati,
  * salvano sul progetto via `onChange`.
  *
  * NB: la tabella `ele_progetti` non ha una colonna dedicata "vincoli": usiamo
  * il campo generale `note` del progetto per annotare vincoli edilizi/condominiali.
  */
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
@@ -24,6 +25,8 @@ import type { EleProgetto } from "@/types/elettrico";
 import type { EleFormPatch } from "./types";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { InterventoScelto } from "@/components/moduli/InterventoScelto";
+import { CampiAnnoPiani } from "@/components/moduli/CampiAnnoPiani";
+import { chiedeAnnoEPiani } from "@/lib/moduli/passoDati";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -95,6 +98,8 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </p>
           </div>
         </div>
+
+        <PassoFacoltativo />
 
         {/* Tipo intervento + livello impianto */}
         <div className="grid grid-cols-12 gap-3">
@@ -172,31 +177,11 @@ export default function StepImmobile({ form, onChange, model }: Props) {
               className="h-9 tabular-nums"
             />
           </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Anno immobile")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              value={form.immobile_anno ?? ""}
-              onChange={(e) => onChange("immobile_anno", toInt(e.target.value))}
-              placeholder="1995"
-              className="h-9 tabular-nums"
-            />
-          </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Piani")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              min={0}
-              value={form.immobile_piani ?? ""}
-              onChange={(e) => onChange("immobile_piani", toInt(e.target.value))}
-              placeholder="1"
-              className="h-9 tabular-nums"
-            />
-          </div>
+          <CampiAnnoPiani
+            chiede={chiedeAnnoEPiani("elettrico", model?.id, form.tipo_intervento)}
+            anno={form.immobile_anno} onAnno={(v) => onChange("immobile_anno", v)}
+            piani={form.immobile_piani} onPiani={(v) => onChange("immobile_piani", v)}
+          />
         </div>
 
         {/* Vincoli / note */}

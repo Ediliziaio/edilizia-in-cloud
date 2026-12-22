@@ -88,8 +88,13 @@ export async function commesseAperte(ctx: ToolCtx, adesso = new Date()): Promise
       righe.push(...((data ?? []) as CommessaAperta[]));
     }
   } else {
-    const { data, error } = await ctx.supabase.from("orders").select(COLONNE)
-      .eq("company_id", ctx.company_id).is("deleted_at", null)
+    // Le schede di manutenzione non sono cantieri. La colonna c'è solo dove esiste una commessa «Manutenzioni».
+    const macro = await ctx.supabase.from("commesse_generali").select("order_id")
+      .eq("company_id", ctx.company_id).eq("modello", "manutenzione").limit(1);
+    let lettura = ctx.supabase.from("orders").select(COLONNE)
+      .eq("company_id", ctx.company_id).is("deleted_at", null);
+    if (!macro.error && macro.data?.length) lettura = lettura.eq("di_manutenzione", false);
+    const { data, error } = await lettura
       .order("updated_at", { ascending: false }).limit(200);
     if (error) throw new Error("site_list_unavailable");
     righe.push(...((data ?? []) as CommessaAperta[]));

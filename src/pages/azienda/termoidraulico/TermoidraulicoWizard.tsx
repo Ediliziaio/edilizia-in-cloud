@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
@@ -71,6 +72,7 @@ import StepPdf from "./TermoidraulicoWizard/StepPdf";
 import { EsigenzeCliente } from "@/components/preventivatore/EsigenzeCliente";
 import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esigenze";
 import { ESIGENZE_DI_SERIE } from "@/lib/preventivatore/esigenzeDiSerie";
+import { misurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -356,6 +358,8 @@ export default function TermoidraulicoWizard() {
     }),
     [vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
   );
+  // Le misure del passo 2, come sono a video adesso: il computo le propone alle voci.
+  const misure = useMemo(() => misurePasso2("termoidraulico", form), [form]);
   const statoSalvataggio: StatoSalvataggio = isNew
     ? "nuovo"
     : (upsertMut.isPending || statoComputo === "salvando") ? "salvando"
@@ -533,6 +537,7 @@ export default function TermoidraulicoWizard() {
           intervento: isNew ? null : model?.title,
           azioni: !isNew && detail && (
             <>
+              <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="idr" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />
               <ModelloDelPreventivo modulo="termoidraulico" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} onAggiornato={refetch} />
               <CopiaConAltroModello modulo="termoidraulico" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} />
             </>
@@ -604,6 +609,7 @@ export default function TermoidraulicoWizard() {
             aiContext={{ module: "termoidraulico", title: model?.title ?? "Termoidraulico", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
             media={detail.media}
+            misure={misure}
           />
         )}
         {currentStep === "media" && id && detail && (

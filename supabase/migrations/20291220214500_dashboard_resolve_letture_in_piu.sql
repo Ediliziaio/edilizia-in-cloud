@@ -8,8 +8,8 @@
 DO $tappa8$
 DECLARE
   c_attese CONSTANT jsonb := jsonb_build_object(
-    'commercial_raw_rpc_64981', 'fac792ce97fc2fd0cc76212a8d10b902',
-    'commercial_rls_rpc_64981', 'a21ec41d50d733b0e5c13beddec685d1'
+    format('commercial_raw_rpc_%s', to_regprocedure('public.resolve_dashboard(uuid,jsonb)')::oid), 'fac792ce97fc2fd0cc76212a8d10b902',
+    format('commercial_rls_rpc_%s', to_regprocedure('public.resolve_dashboard(uuid,jsonb)')::oid), 'a21ec41d50d733b0e5c13beddec685d1'
   );
   c_pezzi CONSTANT text[] := ARRAY[
     '421cca686de55fafb9f526d7c4882c2f', '22eb00ac44e46b37d060d50caab70acb',
@@ -175,7 +175,7 @@ END $function$$b$)
 
   -- I due corpi devono restare identici fra loro.
   IF (SELECT count(DISTINCT md5(p.prosrc)) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-       WHERE n.nspname = 'private' AND p.proname IN ('commercial_raw_rpc_64981', 'commercial_rls_rpc_64981')) <> 1 THEN
+       WHERE n.nspname = 'private' AND p.proname IN (format('commercial_raw_rpc_%s', to_regprocedure('public.resolve_dashboard(uuid,jsonb)')::oid), format('commercial_rls_rpc_%s', to_regprocedure('public.resolve_dashboard(uuid,jsonb)')::oid))) <> 1 THEN
     RAISE NOTICE 'tappa 8: i corpi di raw e rls non sono identici (in produzione lo sono)';
   END IF;
 END

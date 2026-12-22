@@ -10,8 +10,9 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tickets";
+import { TICKET_MOTIVI_GRATUITO, TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tickets";
 import { EmptyRow } from "./EmptyRow";
+import { costoGaranzia } from "@/lib/manutenzione/costoIntervento";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -28,7 +29,9 @@ interface TicketRiga {
   created_at: string; data_intervento_prevista: string | null;
   a_pagamento: boolean | null; pagato: boolean | null;
   importo_finale: number | null; importo_preventivato: number | null;
-  merce_richiesta: boolean | null;
+  merce_richiesta: boolean | null; motivo_gratuito: string | null;
+  ore_effettive?: number | null; durata_ore?: number | null; costo_orario_applicato?: number | null;
+  costo_trasferta?: number | null; costo_materiale?: number | null;
 }
 
 function useAssistenzeCommessa(orderId: string) {
@@ -36,13 +39,13 @@ function useAssistenzeCommessa(orderId: string) {
   const companyId = useEffectiveCompanyId();
   const permissions = usePermissions();
   return useQuery({
-    queryKey: ["order-tickets", orderId, companyId],
+    queryKey: ["order-tickets", orderId, companyId, permissions.canViewCosts],
     enabled: !!companyId && !!orderId && permissions.canViewTickets && !permissions.isLoading,
     staleTime: 60_000,
     queryFn: async (): Promise<TicketRiga[]> => {
       const { data, error } = await supabase
         .from("tickets")
-        .select("id, subject, status, priority, tipo, created_at, data_intervento_prevista, a_pagamento, pagato, importo_finale, importo_preventivato, merce_richiesta")
+        .select(`id, subject, status, priority, tipo, created_at, data_intervento_prevista, a_pagamento, pagato, importo_finale, importo_preventivato, merce_richiesta, motivo_gratuito${permissions.canViewCosts ? ", ore_effettive, durata_ore, costo_orario_applicato, costo_trasferta, costo_materiale" : ""}`)
         .eq("order_id", orderId)
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false });
@@ -83,6 +86,8 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
     .filter(t => t.a_pagamento && !t.pagato)
     .reduce((s, t) => s + Number(t.importo_finale ?? t.importo_preventivato ?? 0), 0);
 
+  const garanzia = permissions.canViewCosts ? costoGaranzia(tickets) : 0;
+
   if (!permissions.canViewTickets || permissions.isLoading) return <p className="text-sm text-muted-foreground">{tr("L'assistenza è disponibile ai ruoli autorizzati.")}</p>;
   if (isLoading) {
     return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
@@ -114,6 +119,14 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
             <strong>{daIncassare.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}</strong>
           </span>
         </div>
+      )}
+
+      {garanzia > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {tr("Quanto ci è costata la garanzia:")}{" "}
+          <strong className="font-semibold tabular-nums text-foreground">{garanzia.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}</strong>
+          {" "}{tr("fra ore, trasferte e materiale")}
+        </p>
       )}
 
       {tickets.length === 0 ? (
@@ -149,9 +162,9 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
                         ? ` ${Number(t.importo_finale ?? t.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}`
                         : ""}
                     </span>
-                  ) : (
-                    <span>· {tr("in garanzia")}</span>
-                  ))}
+                  ) : t.motivo_gratuito ? (
+                    <span>· {tr(TICKET_MOTIVI_GRATUITO.find((m) => m.value === t.motivo_gratuito)?.label ?? "Gratuito")}</span>
+                  ) : null)}
                 </div>
               </Link>
             );

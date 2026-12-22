@@ -148,7 +148,8 @@ begin
     n:=n+1;
     if position('sincronizza_prelievi_rendiconto' in f.prosrc)>0 then continue; end if;
     -- 20290810110200 aggiunge richiesta_id e la risoluzione del trasporto sul core 20290703200000.
-    if md5(f.prosrc) not in ('a27b822961d9967cecd8134e50804ba1','984ddf814f9b573d2ee4aaa402982620','d4e28953dc63fa0e89b37f034e6e3bd4')
+    -- La quarta è quella di 20290810110200 corretta da 20290901340000 su un database ricostruito.
+    if md5(f.prosrc) not in ('a27b822961d9967cecd8134e50804ba1','984ddf814f9b573d2ee4aaa402982620','d4e28953dc63fa0e89b37f034e6e3bd4','ff43f464f5ea2d5e6118d6826ed17db7')
       or position(cancella in f.prosrc)=0 or position('voce_computo_id)' in f.prosrc)=0
       or position('v_voce);' in f.prosrc)=0 or position('if v_era_confermato then' in f.prosrc)=0
       then raise exception 'Versione salvataggio rendiconto inattesa %',md5(f.prosrc); end if;

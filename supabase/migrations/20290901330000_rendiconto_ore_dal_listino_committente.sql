@@ -40,7 +40,7 @@ DECLARE
 
 ';
 BEGIN
-  FOREACH v_firma IN ARRAY ARRAY['private.commercial_rls_rpc_1438804(uuid,date)', 'private.commercial_raw_rpc_1438804(uuid,date)'] LOOP
+  FOREACH v_firma IN ARRAY ARRAY[format('private.commercial_rls_rpc_%s(uuid,date)', to_regprocedure('public.rendiconto_voci_predefinite(uuid,date)')::oid), format('private.commercial_raw_rpc_%s(uuid,date)', to_regprocedure('public.rendiconto_voci_predefinite(uuid,date)')::oid)] LOOP
     -- Le copie nascono nel database di produzione, non dalle migrazioni: su un database nuovo non ci sono.
     IF to_regprocedure(v_firma) IS NULL THEN RAISE NOTICE '% non esiste: niente da correggere', v_firma; CONTINUE; END IF;
     SELECT pg_get_functiondef(v_firma::regprocedure) INTO v_def;

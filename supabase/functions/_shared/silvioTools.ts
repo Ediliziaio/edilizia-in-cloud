@@ -7801,7 +7801,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "registra_assenza",
-        description: "Registra assenza dipendente (ferie/malattia/infortunio/permesso/legge 104/maternità/sciopero). Status iniziale 'pending', richiede approvazione admin.",
+        description: "Registra assenza dipendente (ferie/malattia/infortunio/permesso/legge 104/maternità/sciopero). Crea una richiesta in attesa in Personale > Richieste: vale solo dopo l'approvazione. Per poche ore usa un solo giorno e ore_giorno.",
         parameters: {
           type: "object",
           properties: {

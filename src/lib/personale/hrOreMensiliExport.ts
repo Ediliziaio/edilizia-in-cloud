@@ -1,7 +1,7 @@
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import { etichetteAnagraficheHr } from "./hrAnagraficheControllo";
 import type { HrExportColumn, HrExportPackage, HrExportTable } from "./hrExportDocuments";
-import { periodoMensile, type RigaMensile } from "./hrMensile";
+import { causaleGiornata, periodoMensile, type RigaMensile } from "./hrMensile";
 import { meseValido, statoPresenzaHr } from "./presenze";
 
 export type MetadatiOreMensili = Pick<HrExportPackage, "companyName" | "month" | "state" | "revision" | "generatedAt"> & {
@@ -119,7 +119,7 @@ export function preparaOreMensiliHr(meta: MetadatiOreMensili, righe: readonly Ri
       const nonConsolidata = !g && (richieste.length > 0 || cella.timbrature.length > 0 || cella.oreCantiere.length > 0);
       const oreMancanti = g && (g.ore_lavorate == null || g.ore_straordinario == null);
       if ((g && g.stato !== "presente") || richieste.length || nonConsolidata || g?.anomalia || oreMancanti) {
-        causali.push({ persona: nome, data, causale: g?.stato ? statoPresenzaHr(g.stato).label : null,
+        causali.push({ persona: nome, data, causale: g?.stato ? statoPresenzaHr(causaleGiornata(cella) ?? g.stato).label : null,
           richieste: richieste.map(r => `${statoPresenzaHr(r.tipo).label} (${r.stato === "approvata" ? "approvata" : "in attesa"})`).join(", ") || null,
           verifica: nonConsolidata ? "Giornata da consolidare" : g?.anomalia || oreMancanti ? "Da verificare" : null });
       }

@@ -27,31 +27,23 @@ import {
   schedaDi,
   type RigaCollegamento,
   type Scheda,
+  ETICHETTA_STATO,
   type StatoCollegamento,
 } from "@/lib/acquisti/verificaCollegamenti";
-import { useCambiaStatoCollegamenti, useVerificaCollegamenti } from "@/hooks/useVerificaCollegamenti";
+import { useCambiaStatoCollegamenti, useVerificaCollegamenti, type FiltroVerifica } from "@/hooks/useVerificaCollegamenti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const NOME_STATO: Record<StatoCollegamento, string> = {
-  proposto: "Da confermare",
-  collegato: "Collegato",
-  verificato: "Verificato",
-  approvato_pagamento: "Approvato per il pagamento",
-  pagato: "Pagato",
-  rifiutato: "Rifiutato",
-  annullato: "Annullato",
-};
 
 const TONO_PROVA = { uguale: "text-emerald-700 dark:text-emerald-400", diverso: "text-destructive", mancante: "text-amber-700 dark:text-amber-400" };
 
-function Motivo({ etichetta, onConferma, disabilitato }: { etichetta: string; onConferma: (motivo: string) => void; disabilitato: boolean }) {
+export function MotivoPopover({ etichetta, descrizione, onConferma, disabilitato }: { etichetta: string; descrizione?: string; onConferma: (motivo: string) => void; disabilitato: boolean }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   const [testo, setTesto] = useState("");
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" disabled={disabilitato}>{etichetta}</Button>
+        <Button size="sm" variant="outline" disabled={disabilitato} aria-label={descrizione && `${etichetta}: ${descrizione}`}>{etichetta}</Button>
       </PopoverTrigger>
       <PopoverContent className="w-72 space-y-2">
         <p className="text-sm font-medium">{t("Perché? Resta nello storico.")}</p>
@@ -111,7 +103,7 @@ function Riga({
           </p>
           <p className="text-xs text-muted-foreground">
             {t(etichettaRegola(r.regola))} · {r.esito === "automatico" ? t("fatto da solo") : r.esito === "manuale" ? t("fatto a mano") : t("proposto")}
-            {r.con_ai ? ` ${t("· un dato letto dall'AI")}` : ""} · {t("{stato} dal {data}", { stato: t(NOME_STATO[r.stato]), data: formatDateShort(r.updated_at) })}
+            {r.con_ai ? ` ${t("· un dato letto dall'AI")}` : ""} · {t("{stato} dal {data}", { stato: t(ETICHETTA_STATO[r.stato]), data: formatDateShort(r.updated_at) })}
           </p>
           {!!r.prove?.length && (
             <ul className="space-y-0.5 text-xs" aria-label={t("Prove")}>
@@ -130,7 +122,7 @@ function Riga({
           <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
             {azioniPossibili(r.stato).map((a) =>
               a.chiedeMotivo ? (
-                <Motivo key={a.verso} etichetta={a.etichetta} disabilitato={occupato} onConferma={(m) => cambia(a.verso, m)} />
+                <MotivoPopover key={a.verso} etichetta={a.etichetta} disabilitato={occupato} onConferma={(m) => cambia(a.verso, m)} />
               ) : (
                 <Button key={a.verso} size="sm" variant={a.verso === "collegato" ? "default" : "outline"} disabled={occupato} onClick={() => cambia(a.verso)}>
                   {a.etichetta}
@@ -158,18 +150,24 @@ export function VerificaCollegamentiDialog({
   fatturaId,
   puoModificare,
   trigger,
+  filtro,
+  onAperto,
 }: {
   companyId: string;
   /** Solo i collegamenti di questa fattura; senza, tutti quelli dell'azienda. */
   fatturaId?: string | null;
   puoModificare: boolean;
   trigger?: ReactNode;
+  /** Aperto da una voce di «Da fare»: solo quelle righe, senza le altre schede. */
+  filtro?: FiltroVerifica;
+  /** Avvisa chi la contiene: «Da fare» tiene la riga finché la finestra è aperta, anche se il numero arriva a zero. */
+  onAperto?: (aperto: boolean) => void;
 }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
-  const [scheda, setScheda] = useState<Scheda>("da_confermare");
+  const [scheda, setScheda] = useState<Scheda>(filtro === "da_ricontrollare" ? "collegati" : "da_confermare");
   const [selezione, setSelezione] = useState<Set<string>>(new Set());
-  const { data, isLoading, error } = useVerificaCollegamenti(aperto ? companyId : undefined, fatturaId);
+  const { data, isLoading, error } = useVerificaCollegamenti(aperto ? companyId : undefined, fatturaId, filtro);
   const cambia = useCambiaStatoCollegamenti(companyId);
 
   const righe = useMemo(() => data?.righe ?? [], [data]);
@@ -197,7 +195,7 @@ export function VerificaCollegamentiDialog({
   );
 
   return (
-    <Dialog open={aperto} onOpenChange={setAperto}>
+    <Dialog open={aperto} onOpenChange={(v) => { setAperto(v); onAperto?.(v); }}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="link" size="sm" className="h-auto min-h-0 p-0 text-xs">
@@ -216,11 +214,11 @@ export function VerificaCollegamentiDialog({
         {error && <p className="text-sm text-destructive">{t("Non riesco a leggere i collegamenti.")}</p>}
         {data && (
           <Tabs value={scheda} onValueChange={(v) => { setScheda(v as Scheda); setSelezione(new Set()); }}>
-            <TabsList>
+            {!filtro && <TabsList>
               <TabsTrigger value="da_confermare">{t("Da confermare ({n})", { n: proposte.length })}</TabsTrigger>
               <TabsTrigger value="collegati">{t("Collegati ({n})", { n: perScheda("collegati").length })}</TabsTrigger>
               <TabsTrigger value="annullati">{t("Annullati ({n})", { n: perScheda("annullati").length })}</TabsTrigger>
-            </TabsList>
+            </TabsList>}
             <TabsContent value="da_confermare" className="space-y-4">
               <Elenco
                 vuoto={t("Nessuna proposta certa.")}
@@ -263,7 +261,8 @@ export function VerificaCollegamentiDialog({
                   {perScheda("collegati").filter(daRicontrollare).map((r) => riga(r))}
                 </Elenco>
               )}
-              <Elenco vuoto={t("Nessun collegamento ancora.")}>{perScheda("collegati").filter((r) => !daRicontrollare(r)).map((r) => riga(r))}</Elenco>
+              {!filtro && <Elenco vuoto={t("Nessun collegamento ancora.")}>{perScheda("collegati").filter((r) => !daRicontrollare(r)).map((r) => riga(r))}</Elenco>}
+              {filtro && !righe.length && <p className="text-sm text-muted-foreground">{t("Niente da guardare.")}</p>}
             </TabsContent>
             <TabsContent value="annullati">
               <Elenco vuoto={t("Nessun collegamento annullato o rifiutato.")}>{perScheda("annullati").map((r) => riga(r))}</Elenco>

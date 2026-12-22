@@ -8,6 +8,7 @@ import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { createPortal } from "react-dom";
 import { TICKET_STATI, TICKET_STATI_CHIUSI, TICKET_FASI } from "@/types/tickets";
+import { chiudeUnaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
 import { AssistenzaPipeline } from "@/components/tickets/AssistenzaPipeline";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -463,7 +464,10 @@ const TicketsList = React.forwardRef<HTMLDivElement, { incorporata?: boolean; ac
       }
     },
     onSuccess: async (_data, variables) => {
+      // Lo stato di prima si legge qui: dopo l'aggiornamento l'elenco ha già quello nuovo.
+      const chiusi = tickets.filter((r) => variables.ids.includes(r.id) && chiudeUnaVisita(r.status, variables.updates.status)).map((r) => r.id);
       await invalidateTickets();
+      if (effectiveCompany?.id) void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: chiusi, t: tr, queryClient });
       toast.success(variables.ids.length === 1 ? tr("Ticket aggiornato") : tr("{n} ticket aggiornati", { n: variables.ids.length }));
     },
     onError: (error: Error) => toast.error(error.message || tr("Aggiornamento non riuscito")),

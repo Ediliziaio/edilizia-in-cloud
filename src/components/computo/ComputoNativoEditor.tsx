@@ -1,3 +1,5 @@
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
+import { CommessaDelComputo } from "./CommessaDelComputo";
 import {richiestaChiarimentoPrezzi} from '@/lib/computo/riscontroPrezzo';
 import {QUOTE_LISTINO_SOURCES} from '../../../supabase/functions/_shared/quoteListinoSource';
 import AbbinaPrezziComputo, {type SceltaAbbinamentoPrezzi} from './AbbinaPrezziComputo';
@@ -25,10 +27,10 @@ import type { PropostaPdfComputo } from "./AnteprimaComputoSilvio";
 import ComputoDati, { indirizzoDaCantiere } from "./ComputoDati";
 import ComputoEconomia from "./ComputoEconomia";
 import ComputoDocumento from "./ComputoDocumento";
+import { valoriCampiComputo } from "@/lib/computo/testiDocumentoComputo";
 import ComputoRevisioni from "./ComputoRevisioni";
 import { InviaFirmaCard } from "@/components/moduli/InviaFirmaCard";
 import type { ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
-const FirmatoSuCartaDialog = lazy(() => import("@/components/marketing/preventivi/FirmatoSuCarta").then(m => ({ default: m.FirmatoSuCartaDialog })));
 import { calcolaDetrazione } from "@/lib/computo/detrazioneComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
 import { intestazioneDocumentoComputo, opzionaliDelDocumento, pianoDelDocumento, vociDelDocumento } from "@/lib/computo/documentoComputo";
@@ -382,7 +384,6 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     return createPdfPreviewUrl(blob);
   }, [bozza, bozzaPdf, senzaPrezzi, storageKey, allegatiDocumento, intestazionePdf]);
   /** Dal preventivo alla commessa: righe e rate sul preventivo, poi la commessa nuova precompilata (`commessaDaComputo`). */
-  const [daFirmare, setDaFirmare] = useState<{ id: string; company_id: string; client_name: string | null; quote_number: string | null } | null>(null);
   const preparaPreventivoComputo = async (invio?: ModuleQuoteInput) => {
     const companyId = invio?.companyId ?? firmaOnline?.companyId;
     const userId = invio?.userId ?? firmaOnline?.userId;
@@ -413,17 +414,6 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         clientCompany: invio.clientCompany, clientVat: invio.clientVat,
       } : undefined,
     });
-  };
-  const creaCommessa = async () => {
-    if (!firmaOnline?.userId || !firmaOnline.onApriCommessa) return;
-    const quoteId = await preparaPreventivoComputo();
-    // La commessa nasce dal preventivo firmato (il firmato è il contratto): se non lo è ancora,
-    // prima la firma su carta, poi la commessa. Senza, il modulo della commessa rifiutava il salvataggio (17/11/2026).
-    const { supabase } = await import("@/integrations/supabase/client");
-    const { data: q, error } = await supabase.from("quotes").select("id, company_id, status, signed_at, client_name, quote_number").eq("id", quoteId).maybeSingle();
-    if (error || !q) throw new Error("Non riesco a leggere il preventivo: riprova.");
-    if (q.signed_at || ["accettata", "convertita"].includes(String(q.status))) { firmaOnline.onApriCommessa(quoteId); return; }
-    setDaFirmare({ id: q.id, company_id: q.company_id, client_name: q.client_name, quote_number: q.quote_number });
   };
   /** I costi delle voci senza costo dal listino aziendale, col codice della voce (31/10/2026). */
   const costiDalListino = async (): Promise<number> => {
@@ -722,19 +712,26 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
       title={<span title={titoloPreventivo}>{titoloPreventivo}</span>}
       subtitle={<span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {bozza.committente.trim() && <span className="max-w-full truncate font-medium text-slate-700">{bozza.committente.trim()}</span>}
-        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">{bozza.numero.trim() || tr("Bozza")}</span>
+        {/* Senza numero lo stato lo dice il menu accanto: «Bozza» qui restava scritto anche su un vinto. */}
+        {(bozza.numero.trim() || !firmaOnline) && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700">{bozza.numero.trim() || tr("Bozza")}</span>}
         <span role="status" aria-label={tr("Salvataggio bozza")} className="text-muted-foreground">{statoSalvataggio}</span>
       </span>}
       actions={<>
+        {firmaOnline && <StatoCommercialeModulo companyId={firmaOnline.companyId} modulo="computo" progettoId={firmaOnline.draftId} cliente={bozza.committente} prepara={() => preparaPreventivoComputo()} />}
+        {firmaOnline?.userId && firmaOnline.onApriCommessa && <CommessaDelComputo companyId={firmaOnline.companyId} draftId={firmaOnline.draftId} vuoto={!bozza.voci.length}
+          disabilitato={conflitto || erroreLettura || esportando || caricando} totale={importiParziali || sconto.errore ? null : fiscaleDocumento.totale ?? fiscaleDocumento.imponibile ?? null}
+          prepara={() => preparaPreventivoComputo()} onApriCommessa={firmaOnline.onApriCommessa} />}
         {azioniCollegate}
-        {onComputoDaPlanimetria && <Button type="button" variant="outline" size="sm" disabled={caricando || esportando}
-          onClick={onComputoDaPlanimetria}><LayoutPanelTop className="mr-1 h-4 w-4" />{tr("Da planimetria")}</Button>}
         {/* Le copie di sicurezza servono di rado: stanno qui. Quando c'è un problema compaiono nell'avviso. */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="outline" size="sm" aria-label={tr("Altro")} className="max-sm:w-9 max-sm:px-0" disabled={caricando || esportando}>
             <MoreHorizontal className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">{tr("Altro")}</span>
           </Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {onComputoDaPlanimetria && <>
+              <DropdownMenuItem onSelect={onComputoDaPlanimetria}><LayoutPanelTop className="mr-2 h-4 w-4" />{tr("Da planimetria")}</DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>}
             {vediMargini && <>
               {puoUsareAnalisi && <DropdownMenuItem onSelect={() => apriAnalisi({})}><Calculator className="mr-2 h-4 w-4" />{tr("Analisi costi")}</DropdownMenuItem>}
               <DropdownMenuCheckboxItem checked={mostraDatiInterni} onCheckedChange={setDettagliEconomici} className="max-md:min-h-11">
@@ -763,7 +760,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     <BarraFasi compatta passi={[{ key: "0", label: "Dati" }, { key: "1", label: "Progetto" }, { key: "2", label: "Computo" }, { key: "3", label: "Economia" }, { key: "4", label: "Documento" }]}
       corrente={String(step)} completati={new Set([!!bozza.titolo.trim() && !!bozza.committente.trim(), true, !!bozza.voci.length && !invalide, !!bozza.voci.length && !invalide && !erroreIva && !sconto.errore, documentoPronto].flatMap((ok, n) => ok ? [String(n)] : []))}
       onSelect={n => cambiaFase(Number(n))} className="min-w-0 flex-1 border-0 shadow-none" ariaLabel={tr("Fasi del preventivo / computo metrico")} />
-      {importiVisibili && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 xl:shrink-0 xl:border-l xl:border-t-0 xl:bg-transparent">
+      {/* Nel passo Economia i totali stanno nel conto; restano qui solo se il PDF ne porta altri (capitoli esclusi). */}
+      {importiVisibili && (step !== 3 || !!bozza.capitoliEsclusiPdf.length) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 xl:shrink-0 xl:border-l xl:border-t-0 xl:bg-transparent">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           {sconto.errore ? <span className="text-amber-800">{tr("Da correggere")}</span> : importiParziali && <span className="text-amber-800">{tr("Parziale")}</span>}
           {!!bozza.capitoliEsclusiPdf.length && <span className="text-muted-foreground">{tr("Capitoli inclusi nel PDF")}</span>}
@@ -803,11 +801,12 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
       </span>
     </div>}
     <CorpoPreventivatore anteprimaCompatta className="gap-3 px-0 py-0 sm:px-0" anteprimaNascosta={!anteprimaVisibile} anteprima={<div className="flex h-[65dvh] min-h-[420px] flex-col gap-2">
-      <div className="flex items-center gap-2">
+      {/* Nel passo Documento il formato si sceglie a sinistra: qui sarebbe un doppione. */}
+      {step !== 4 && <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1"><ComputoFormatoSelect label={tr("Variante anteprima PDF")} value={bozza.formatoPdf} disabled={esportando || caricando || conflitto || erroreLettura} onChange={value => cambia(applicaVarianteComputo(bozza, value))} /></div>
         <Button type="button" variant="outline" size="icon" aria-label={tr("Ingrandisci anteprima")} title={tr("Ingrandisci anteprima")}
           disabled={!anteprimaDisponibile || caricando || esportando} onClick={() => void esporta(true)}><Maximize2 className="h-4 w-4" /></Button>
-      </div>
+      </div>}
       <div className="min-h-0 flex-1"><PdfBlobLivePreviewPanel renderBlobUrl={renderLive} depsKey={liveKey} debounceMs={900} enabled={desktop && anteprimaVisibile} downloadFileName="preventivo-computo.pdf"
         activeDestination={step === 2 && vocePdf ? destinazioneVoceComputo(vocePdf.id) : null} destinationRequest={vocePdf?.richiesta}
         destinationLabel={`Voce ${bozza.voci.find(r => r.id === vocePdf?.id)?.numero || bozza.voci.findIndex(r => r.id === vocePdf?.id) + 1}`} /></div>
@@ -899,7 +898,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         renderDettaglio={() => dettaglioVoce} />
       </div>}
       {step === 3 && <>
-      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onCronoprogramma={() => cambiaFase(4)}
+      <ComputoEconomia onCompletaPrezzi={() => cambiaFase(2)} onApriAnalisi={puoUsareAnalisi ? () => apriAnalisi({}) : undefined} ambitoAnalisi={puoUsareAnalisi && companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} bozza={bozza} totale={totale} onChange={cambiaParte} vediMargini={mostraDatiInterni} onMostraMargini={vediMargini ? setDettagliEconomici : undefined} onCronoprogramma={() => cambiaFase(4)}
         onCostiDalListino={firmaOnline?.companyId ? costiDalListino : undefined} conModelliAzienda={!!firmaOnline?.companyId} /></>}
       {step === 4 && <ComputoDocumento bozza={bozza} onChange={cambiaParte} onSostituisci={cambia} spesaCliente={spesaCliente} ivaInclusa={fiscaleDocumento.totale != null}
         controlli={(!bozza.titolo.trim() || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !!pianoErrore || !!daQuantificare ||
@@ -930,7 +929,9 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
               onClick={() => { apriVoce(voce.id); cambiaFase(2); }}>{voce.descrizione.split("\n")[0]}</Button>
           </div>)}
         </div>} onVaiA={cambiaFase} companyId={ai?.companyId ?? firmaOnline?.companyId} disabilitato={conflitto || erroreLettura || esportando || caricando}
-        condizioniDelModello={modello?.condizioniContrattuali}
+        condizioniDelModello={modello?.condizioniContrattuali} premessaDelModello={modello?.premessa} campiPersonali={modello?.campiPersonalizzati}
+        leggiCampiContratto={chiavi => valoriCampiComputo(intestazione, vociDaBozza(bozzaPdf, senzaPrezzi), chiavi)}
+        sezioniDelModello={modello && { ...modello.sezioni, firme: modello.sezioni.firme && modello.mostraFirma }}
         puoRiscrivereCondizioni={puoRiscrivereCondizioni}
         invioFirma={firmaOnline && <InviaFirmaCard nomeModello={modello?.sopratitolo || "Computo metrico"} companyId={firmaOnline.companyId} moduleKey="computo" progettoId={firmaOnline.draftId}
           titolo={bozza.titolo.trim() || tr("Preventivo con computo")} clientName={bozza.committente.trim() || "Cliente"} clientEmail={bozza.clienteEmail || null} clientPhone={bozza.clienteTelefono || null}
@@ -941,10 +942,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           disabled={!bozza.voci.length || importiParziali || !!erroreIva || !!sconto.errore || !!pianoErrore || !bozza.titolo.trim()}
           disabledReason={tr("Completa il preventivo (voci, IVA, sconto e rate) prima di mandarlo in firma.")}
           generaPdfBlob={generaPdfDefinitivo}
-          preparaPreventivo={async (input) => ({ id: await preparaPreventivoComputo(input) })} />}
-        creaCommessa={firmaOnline?.userId && firmaOnline.onApriCommessa ? creaCommessa : undefined} />}
-      {daFirmare && <Suspense fallback={null}><FirmatoSuCartaDialog open onOpenChange={(o) => { if (!o) setDaFirmare(null); }} quote={daFirmare}
-        onFirmato={() => { const id = daFirmare.id; setDaFirmare(null); firmaOnline?.onApriCommessa?.(id); }} /></Suspense>}
+          preparaPreventivo={async (input) => ({ id: await preparaPreventivoComputo(input) })} />} />}
     </fieldset>
     </CorpoPreventivatore>
     <nav aria-label={tr("Navigazione fasi")} className={`flex items-center justify-between gap-2 border-t pt-2 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>

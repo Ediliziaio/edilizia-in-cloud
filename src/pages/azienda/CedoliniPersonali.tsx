@@ -17,6 +17,7 @@ import { useMyHrProfilo } from "@/hooks/useTimbratura";
 import { useMieiDocumentiPaghe, useMyCedolini, type Cedolino } from "@/hooks/useMyCedolini";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { useAuth } from "@/contexts/AuthContext";
+import { apreDatiPersonali } from "@/lib/personale/ruoliPersonali";
 import { etichettaMensilita } from "@/lib/paghe/mensilita";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -81,8 +82,8 @@ export default function CedoliniPersonali() {
     }
   };
 
-  // ── Guard ruolo: solo company_staff e company_admin ───────────────────
-  if (role && !["company_staff", "company_admin"].includes(role)) {
+  // ── Guard ruolo: chi lavora in ufficio, venditori e call center ───────────────────
+  if (role && !apreDatiPersonali(role)) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center px-4">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />

@@ -3,11 +3,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ChiSpuntaConfig from "@/components/settings/ChiSpuntaConfig";
 
-const state = vi.hoisted(() => ({ regola: "tutti", salva: vi.fn() }));
+const state = vi.hoisted(() => ({ regola: "tutti", salva: vi.fn(), errore: false, riprova: vi.fn() }));
 vi.mock("@/hooks/useChiSpunta", () => ({
-  useChiSpunta: () => ({ chiSpunta: state.regola, isLoading: false, salva: { mutate: state.salva, isPending: false } }),
+  useChiSpunta: () => ({ chiSpunta: state.regola, isLoading: false, erroreLettura: state.errore, riprovaLettura: state.riprova, salva: { mutate: state.salva, isPending: false } }),
 }));
-beforeEach(() => { vi.clearAllMocks(); state.regola = "tutti"; });
+beforeEach(() => { vi.clearAllMocks(); state.errore = false; state.regola = "tutti"; });
 afterEach(cleanup);
 
 describe("ChiSpuntaConfig", () => {
@@ -30,5 +30,12 @@ describe("ChiSpuntaConfig", () => {
   it("dice che l'ufficio spunta sempre e che la regola vale anche nell'app vecchia", () => {
     render(<ChiSpuntaConfig puoModificare />);
     expect(screen.getByText(/L'ufficio spunta sempre/)).toBeInTheDocument();
+  });
+  it("se la scelta non si legge non mostra quella di partenza come se fosse la vostra", () => {
+    state.errore = true;
+    render(<ChiSpuntaConfig puoModificare />);
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(state.riprova).toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@ import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazio
 import { chiFaCosa, type RuoloChiFaCosa } from "@/lib/campo/chiFaCosa";
 import type { RegoleCampo } from "@/lib/campo/regoleCampo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { traduciMessaggio } from "@/lib/campo/lingua/traduciMessaggio";
 
 const ICONE: Record<RuoloChiFaCosa, typeof UserRound> = {
   operaio: UserRound,
@@ -34,22 +35,22 @@ export function ChiFaCosaRiquadro({
       titolo={t("Chi fa cosa")}
       descrizione={modificato
         ? t("Con le scelte non ancora salvate: diventa vero quando salvi.")
-        : t("Con le regole attuali dell’azienda. Cambia se cambi le scelte qui sotto.")}
+        : undefined}
     >
-      <div className="grid gap-3 p-4 sm:grid-cols-2" data-testid="chi-fa-cosa">
+      <div className="grid gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-2" data-testid="chi-fa-cosa">
         {chiFaCosa(regole, { bozzaSerale }).map(({ ruolo, titolo, righe, link }) => {
           const Icona = ICONE[ruolo];
           return (
-            <div key={ruolo} className="min-w-0 rounded-lg border bg-muted/20 p-3" aria-label={titolo} role="group">
+            <div key={ruolo} className="min-w-0" aria-label={t(titolo)} role="group">
               <p className="flex items-center gap-2 text-sm font-semibold">
-                <Icona className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{titolo}
+                <Icona className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />{t(titolo)}
               </p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-                {righe.map((r) => <li key={r}>{r}</li>)}
+              <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+                {righe.map((r) => <li key={r}>{traduciMessaggio(r, t)}</li>)}
               </ul>
               {linkVisibili[ruolo] && link && (
                 <Link to={link.to} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline">
-                  {link.testo}<ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                  {t(link.testo)}<ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                 </Link>
               )}
             </div>

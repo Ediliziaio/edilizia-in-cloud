@@ -105,13 +105,10 @@ export interface Permissions {
   canEditPersone: boolean;
   /** Fruizione area Formazione (/azienda/formazione) */
   canViewFormazione: boolean;
-  /** Gestione Portale corsi (/azienda/personale/portale) */
+  /** Gestisce i corsi: li crea, li assegna e vede a che punto sono (/azienda/corsi) */
   canManagePortal: boolean;
-  /** Creazione/editing corsi nel builder (/azienda/corsi). Distinto da
-   *  canManagePortal: si può gestire il Portale (libreria + assegnazioni)
-   *  senza poter creare/modificare corsi. Transitorio: finché la colonna DB
-   *  `can_create_courses` non è applicata è derivato da canManagePortal
-   *  (vedi mapDbRowToPermissions). */
+  /** Crea e modifica i corsi (/azienda/corsi). Finché la colonna `can_create_courses`
+   *  non c'è, segue canManagePortal (vedi mapDbRowToPermissions). */
   canCreateCourses: boolean;
   // Granular marketing permissions
   canViewMarketingDashboard: boolean;
@@ -601,8 +598,8 @@ export function mapDbRowToPermissions(row: Record<string, unknown> | null | unde
     canManagePortal:    g("can_manage_portal"),
     // La colonna `can_create_courses` non c'è in staff_permissions (verificato il
     // 09/10/2026: la migrazione 20271230000000 che la prevede risulta nel registro
-    // ma la colonna manca). Finché non c'è, la creazione dei corsi segue chi
-    // gestisce il Portale. Con la colonna diventerà `g("can_create_courses")` puro:
+    // ma la colonna manca). Finché non c'è, la creazione dei corsi segue
+    // «Crea corsi» (can_manage_portal). Con la colonna diventerà `g("can_create_courses")` puro:
     // i passi sono scritti in testa a quella migrazione.
     canCreateCourses:   g("can_create_courses") || g("can_manage_portal"),
     canViewMarketingDashboard:     g("can_view_marketing_dashboard"),

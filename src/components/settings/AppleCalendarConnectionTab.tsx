@@ -4,17 +4,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { AvvisoDaSistemare, EtichettaStato, SchedaCollegamento } from "./SchedaCollegamento";
+import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
@@ -34,14 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  CheckCircle2,
-  AlertTriangle,
-  CalendarDays,
-  Trash2,
-  RefreshCw,
-  ExternalLink,
-} from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type AppleCalendar = {
@@ -80,7 +67,7 @@ export default function AppleCalendarConnectionTab() {
   const [appPassword, setAppPassword] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [editingPrimary, setEditingPrimary] = useState(false);
+  const [moduloRichiesto, setModuloRichiesto] = useState(false);
 
   const getAccessToken = async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -89,7 +76,7 @@ export default function AppleCalendarConnectionTab() {
   };
 
   // Connection status
-  const { data: connection, isLoading: loadingConn, isError: connectionError, error: connectionLoadError, refetch: refetchConnection, isFetching: connectionFetching } = useQuery({
+  const { data: connection, isLoading: loadingConn, isError: connectionError, refetch: refetchConnection, isFetching: connectionFetching } = useQuery({
     queryKey: ["apple-calendar-connection", companyId, userId],
     queryFn: async () => {
       if (!companyId || !userId) return null;
@@ -147,11 +134,11 @@ export default function AppleCalendarConnectionTab() {
   // Connect
   const handleConnect = async () => {
     if (!appleId || !appPassword) {
-      toast.error(t("Inserisci Apple ID e App-Specific Password"));
+      toast.error(t("Scrivi l'email e la password dedicata."));
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(appleId.trim())) {
-      toast.error(t("Inserisci un Apple ID email valido"));
+      toast.error(t("L'indirizzo email non è valido."));
       return;
     }
     setConnecting(true);
@@ -162,18 +149,19 @@ export default function AppleCalendarConnectionTab() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.error || res.data?.error) {
-        toast.error(res.data?.error || t("Connessione fallita"));
+        toast.error(t("Collegamento non completato"), { description: t("Controlla l'email e la password dedicata, poi riprova.") });
         return;
       }
-      toast.success(t("Apple Calendar collegato con successo!"));
+      toast.success(t("Apple Calendar collegato"));
       setAppleId("");
       setAppPassword("");
+      setModuloRichiesto(false);
       void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendars-list"] });
-    } catch (e: any) {
-      toast.error(e.message || t("Errore di connessione"));
+    } catch (e: unknown) {
+      toast.error(t("Collegamento non completato"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) });
     } finally {
       setConnecting(false);
     }
@@ -190,13 +178,13 @@ export default function AppleCalendarConnectionTab() {
       if (res.error) throw new Error(res.error.message);
     },
     onSuccess: () => {
-      toast.success(t("Apple Calendar disconnesso"));
+      toast.success(t("Apple Calendar scollegato"));
       void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-connection"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendars-list"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(t("Scollegamento non riuscito"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) }),
   });
 
   // Update settings
@@ -215,7 +203,7 @@ export default function AppleCalendarConnectionTab() {
       void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["apple-calendar-settings"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(t("Preferenze non salvate"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) }),
   });
 
   // Manual sync
@@ -229,283 +217,175 @@ export default function AppleCalendarConnectionTab() {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.error || res.data?.error) {
-        toast.error(res.data?.error || t("Errore durante la sincronizzazione"));
+        toast.error(t("Calendario non aggiornato"), { description: t("Riprova tra qualche secondo.") });
         return;
       }
-      toast.success(t("Sincronizzazione completata"), {
-        description: `${res.data?.pulled ?? 0} eventi importati`,
-      });
+      toast.success(t("Calendario aggiornato"));
       queryClient.invalidateQueries({ queryKey: ["apple-busy-slots"] });
-    } catch (e: any) {
-      toast.error(e.message || t("Errore sincronizzazione"));
+    } catch (e: unknown) {
+      toast.error(t("Calendario non aggiornato"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) });
     } finally {
       setSyncing(false);
     }
   };
 
-  if (loadingConn) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
-          <CardDescription>{t("Controllo lo stato del collegamento Apple Calendar...")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-20 w-full" />
-        </CardContent>
-      </Card>
-    );
-  }
+  if (!companyId || !userId) return null;
 
-  if (connectionError) {
-    return (
-      <Card className="border-destructive/30">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
-          <CardDescription>{t("Non riesco a controllare Apple Calendar in questo momento.")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex gap-2 rounded-lg bg-destructive/5 p-3 text-sm text-destructive">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{connectionLoadError instanceof Error ? connectionLoadError.message : t("Controllo collegamento non riuscito.")}</span>
-          </div>
+  const daRicollegare = !!connection && !isConnected;
+  const moduloAperto = moduloRichiesto && !isConnected;
+  const primaryCal = appleCalendars.find((c) => c.url === settings?.primary_calendar_url);
+
+  return (
+    <SchedaCollegamento
+      icona={<CalendarBrand provider="apple" />}
+      titolo="Apple Calendar"
+      descrizione={connection?.apple_id_email || t("Per chi usa il calendario di iPhone, iPad o Mac.")}
+      caricamento={loadingConn}
+      stato={connectionError
+        ? <EtichettaStato tono="attenzione">{t("Stato non disponibile")}</EtichettaStato>
+        : isConnected
+          ? <EtichettaStato tono="attivo">{t("Collegato")}</EtichettaStato>
+          : daRicollegare
+            ? <EtichettaStato tono="attenzione">{t("Da ricollegare")}</EtichettaStato>
+            : <EtichettaStato tono="spento">{t("Non collegato")}</EtichettaStato>}
+      azione={connectionError
+        ? (
           <Button variant="outline" onClick={() => refetchConnection()} disabled={connectionFetching}>
-            {connectionFetching ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {connectionFetching && <RefreshCw className="mr-2 h-4 w-4 animate-spin" />}
             {t("Riprova")}
           </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // NOT CONNECTED
-  if (!isConnected) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
-          <CardDescription>
-            {t("Collega Apple Calendar tramite CalDAV per sincronizzare gli appuntamenti e bloccare gli slot occupati.")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
-            <p className="font-medium">{t("Come ottenere una App-Specific Password:")}</p>
-            <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+        )
+        : isConnected
+          ? (
+            <>
+              <Button variant="outline" onClick={handleSync} disabled={syncing}>
+                <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+                {t("Aggiorna ora")}
+              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" className="text-muted-foreground" disabled={disconnectMut.isPending}>{t("Scollega")}</Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t("Scollegare Apple Calendar?")}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t("Gli impegni di Apple non bloccheranno più i tuoi orari. Gli appuntamenti su iPhone e Mac restano dove sono.")}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => disconnectMut.mutate()}>{t("Scollega")}</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </>
+          )
+          : !moduloAperto && (
+            <Button onClick={() => setModuloRichiesto(true)}>{daRicollegare ? t("Ricollega") : t("Collega")}</Button>
+          )}
+    >
+      {moduloAperto && !connectionError && (
+        <form
+          className="grid gap-6 lg:grid-cols-2"
+          onSubmit={(e) => { e.preventDefault(); void handleConnect(); }}
+        >
+          <div className="text-sm">
+            <p className="font-medium">{t("Prima crea una password dedicata")}</p>
+            <p className="mt-1 text-muted-foreground">{t("Apple non accetta la tua password normale: ne serve una solo per Edilizia in Cloud.")}</p>
+            <ol className="mt-3 list-inside list-decimal space-y-1.5 text-muted-foreground">
               <li>
                 {t("Vai su")}{" "}
                 <a
-                  href="https://appleid.apple.com/account/manage"
+                  href="https://account.apple.com/account/manage"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-primary underline inline-flex items-center gap-1"
+                  className="inline-flex items-center gap-1 text-primary underline underline-offset-2"
                 >
-                  appleid.apple.com <ExternalLink className="h-3 w-3" />
+                  account.apple.com <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </li>
-              <li>{t("Accedi e vai su \"Sicurezza dell'account\"")}</li>
-              <li>{t("Clicca \"Genera password\" sotto \"Password specifiche per app\"")}</li>
-              <li>{t("Dai un nome (es. \"Edilizia in Cloud\") e copia la password generata")}</li>
+              <li>{t("Apri «Password specifiche per le app» e creane una nuova.")}</li>
+              <li>{t("Copiala e incollala qui.")}</li>
             </ol>
           </div>
-
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="apple-id">{t("Apple ID (email)")}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="apple-id">{t("Email del tuo account Apple")}</Label>
               <Input
                 id="apple-id"
                 type="email"
-                placeholder="tuoemail@icloud.com"
+                placeholder="nome@icloud.com"
                 value={appleId}
                 onChange={(e) => setAppleId(e.target.value)}
-                autoComplete="username"
+                autoComplete="off"
+                autoFocus
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="app-password">{t("App-Specific Password")}</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="app-password">{t("Password dedicata")}</Label>
               <Input
                 id="app-password"
                 type="password"
                 placeholder="xxxx-xxxx-xxxx-xxxx"
                 value={appPassword}
                 onChange={(e) => setAppPassword(e.target.value)}
-                autoComplete="current-password"
+                autoComplete="off"
               />
             </div>
-            <Button
-              onClick={handleConnect}
-              disabled={connecting || !appleId || !appPassword}
-              className="w-full"
-            >
-              {connecting ? (
-                <>
-                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                  {t("Connessione in corso...")}
-                </>
-              ) : (
-                <>
-                  <CalendarDays className="h-4 w-4 mr-2" />
-                  {t("Connetti Apple Calendar")}
-                </>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  // CONNECTED
-  const primaryCal = appleCalendars.find((c) => c.url === settings?.primary_calendar_url);
-  const statusBadge =
-    connection?.status === "connected" ? (
-      <Badge variant="default" className="bg-green-500 hover:bg-green-600 text-white gap-1">
-        <CheckCircle2 className="h-3 w-3" />
-        {t("Connesso")}
-      </Badge>
-    ) : connection?.status === "auth_failed" ? (
-      <Badge variant="destructive" className="gap-1">
-        <AlertTriangle className="h-3 w-3" />
-        {t("Errore autenticazione")}
-      </Badge>
-    ) : (
-      <Badge variant="secondary" className="gap-1">{t("Disconnesso")}</Badge>
-    );
-
-  return (
-    <div className="space-y-4">
-      {/* Connected account card */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-3 text-base"><CalendarBrand provider="apple"/>{t("Apple Calendar (iCloud)")}</CardTitle>
-          <CardDescription>{t("Il tuo account Apple Calendar è collegato via CalDAV.")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between p-3 rounded-lg border bg-muted/30">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                <CalendarDays className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-medium text-sm">{t("Apple Calendar")}</span>
-                  {statusBadge}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {connection?.apple_id_email || t("Account collegato")}
-                </p>
-                {connection?.last_sync_at && (
-                  <p className="text-xs text-muted-foreground">{t("Ultima sync: {valore}", { valore: new Date(connection.last_sync_at).toLocaleString(intlCampo()) })}</p>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button
-                variant="outline"
-                size="sm"
-                onClick={handleSync}
-                disabled={syncing}
-                className="gap-1.5"
+                type="button"
+                variant="ghost"
+                disabled={connecting}
+                onClick={() => { setModuloRichiesto(false); setAppleId(""); setAppPassword(""); }}
               >
-                <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-                <span className="hidden sm:inline">{t("Sincronizza")}</span>
+                {t("Annulla")}
               </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive hover:text-destructive"
-                    disabled={disconnectMut.isPending}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t("Disconnetti Apple Calendar?")}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t("Questa azione rimuoverà tutte le sincronizzazioni e gli slot occupati di Apple Calendar dal CRM. Gli appuntamenti originali in Apple Calendar non verranno eliminati.")}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() => disconnectMut.mutate()}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    >
-                      {t("Disconnetti")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <Button type="submit" disabled={connecting || !appleId || !appPassword}>
+                {connecting && <RefreshCw className="mr-2 h-4 w-4 animate-spin" />}
+                {connecting ? t("Connessione in corso...") : t("Collega")}
+              </Button>
             </div>
           </div>
+        </form>
+      )}
 
+      {isConnected && (
+        <>
           {connection?.last_error && (
-            <div className="flex items-center gap-2 mt-3 p-2 rounded bg-destructive/10 text-destructive text-xs">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{connection.last_error}</span>
-            </div>
+            <AvvisoDaSistemare titolo={t("L'ultimo aggiornamento non è riuscito.")}>
+              {t("Premi «Aggiorna ora»; se succede ancora, ricollega il calendario.")}
+            </AvvisoDaSistemare>
           )}
-        </CardContent>
-      </Card>
-
-      {/* Calendar configuration */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("Configurazione del calendario")}</CardTitle>
-          <CardDescription>{t("Seleziona il calendario principale su cui sincronizzare gli appuntamenti CRM")}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center justify-between py-2">
-            <div className="flex-1">
-              <p className="font-medium text-sm">{t("Calendario principale")}</p>
-              <p className="text-sm text-muted-foreground">
-                {primaryCal ? primaryCal.name : t("Nessun calendario selezionato")}
-              </p>
+          <div className="grid items-end gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="apple-calendario">{t("Calendario principale")}</Label>
+              {loadingCals ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select
+                  value={primaryCal?.url ?? ""}
+                  onValueChange={(val) => updateSettings.mutate({
+                    primary_calendar_url: val,
+                    primary_calendar_name: appleCalendars.find((c) => c.url === val)?.name || null,
+                  })}
+                >
+                  <SelectTrigger id="apple-calendario"><SelectValue placeholder={t("Seleziona calendario")} /></SelectTrigger>
+                  <SelectContent>
+                    {appleCalendars.map((c) => <SelectItem key={c.url} value={c.url}>{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
-            {editingPrimary ? (
-              <div className="flex items-center gap-2">
-                {loadingCals ? (
-                  <Skeleton className="h-9 w-[220px]" />
-                ) : (
-                  <Select
-                    value={settings?.primary_calendar_url || ""}
-                    onValueChange={(val) => {
-                      const cal = appleCalendars.find((c) => c.url === val);
-                      updateSettings.mutate({
-                        primary_calendar_url: val,
-                        primary_calendar_name: cal?.name || null,
-                      });
-                      setEditingPrimary(false);
-                    }}
-                  >
-                    <SelectTrigger className="w-[220px]">
-                      <SelectValue placeholder={t("Seleziona calendario")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {appleCalendars.map((c) => (
-                        <SelectItem key={c.url} value={c.url}>
-                          {c.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-                <Button variant="ghost" size="sm" onClick={() => setEditingPrimary(false)}>
-                  {t("Annulla")}
-                </Button>
-              </div>
-            ) : (
-              <Button variant="outline" size="sm" onClick={() => setEditingPrimary(true)}>
-                {primaryCal ? t("Modifica") : t("Seleziona")}
-              </Button>
+            {connection?.last_sync_at && (
+              <p className="text-sm text-muted-foreground sm:pb-2.5">
+                {t("Ultimo aggiornamento: {data}", { data: new Date(connection.last_sync_at).toLocaleString(intlCampo(), { dateStyle: "short", timeStyle: "short" }) })}
+              </p>
             )}
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        </>
+      )}
+    </SchedaCollegamento>
   );
 }

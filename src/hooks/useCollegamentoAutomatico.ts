@@ -34,7 +34,8 @@ export function useCollegamentoAutomatico(companyId: string | undefined) {
     queryFn: async (): Promise<boolean> => {
       if (!companyId) return false;
       const { data, error } = await db.rpc("azienda_collegamento_automatico", { p_company: companyId });
-      if (error) return false;
+      // Chi legge `data` senza valore lo tratta come spento; la pagina delle impostazioni dice che non lo sa.
+      if (error) throw error;
       return data === true;
     },
   });

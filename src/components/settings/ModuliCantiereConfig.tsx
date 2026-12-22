@@ -578,7 +578,7 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
             {aperto && <AssegnazioniModulo companyId={companyId} modulo={aperto} assegnazioni={assegnazioni} bloccato={bloccato} />}
             {puoModificare && <div className="flex flex-wrap items-center gap-2">
               <details className="min-w-0 flex-1" open={!onStato}>
-                <summary className="cursor-pointer py-2 text-sm font-medium">{t("Parti da un modello")} ({modelli.length})</summary>
+                <summary className="cursor-pointer py-2 text-sm font-medium">{t("Sostituisci i campi con un modello pronto")}</summary>
                 <div className="flex flex-wrap gap-2 pb-2">
               {modelli.map(p => <Button key={p.id} type="button" variant="outline" size="sm" className="h-8"
                 title={p.descrizione} aria-label={t("Parti dal modello {nome}", { nome: t(p.nome) })} disabled={bloccato} onClick={() => prendiPreset(p)}>{t(p.nome)}</Button>)}
@@ -623,8 +623,8 @@ export function ModuliCantiereConfig({ tipo, regole, evidenziate, onStato, blocc
             {corrente.schema.blocchi.mezzi && <fieldset className="grid gap-x-6 gap-y-2 rounded-lg border px-3 pb-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
               <legend className="px-1 text-sm font-medium">{t("Rilevazioni dei mezzi da cantiere")}</legend>
               {RILEVAZIONI_MEZZI.map(campo => <label key={campo.chiave} className="flex min-h-10 items-center justify-between gap-3 text-sm">
-                {campo.etichetta}
-                <Switch aria-label={campo.etichetta} disabled={bloccato} checked={corrente.schema.rilevazioni_mezzi?.[campo.chiave] === true}
+                {t(campo.etichetta)}
+                <Switch aria-label={t(campo.etichetta)} disabled={bloccato} checked={corrente.schema.rilevazioni_mezzi?.[campo.chiave] === true}
                   onCheckedChange={v => cambiaSchema({ rilevazioni_mezzi: { ...corrente.schema.rilevazioni_mezzi, [campo.chiave]: v } })} />
               </label>)}
             </fieldset>}

@@ -6,8 +6,8 @@
  * leggeva solo passando il mouse (title del menu); «Alert ferma (gg)» era gergo; le frecce per riordinare erano da 16×24 px e
  * si chiamavano tutte «Sposta su»; il pulsante «Salva» stava in cima alla scheda e con dieci fasi usciva dallo schermo; e se il
  * salvataggio falliva a metà (cancella, poi aggiorna una per una, poi inserisce) il database restava cambiato a metà senza
- * che la pagina lo dicesse. «Prob. vittoria %» NON si è tolta (decisione di Florin) ma la pagina dice che non entra nelle
- * statistiche. Qui si tiene fermo tutto questo.
+ * che la pagina lo dicesse. «Prob. vittoria %» NON si è tolta (decisione di Florin); dal 22/12/2026 la pagina dice a cosa serve:
+ * la previsione delle vendite la usa quando l'opportunità non ha una probabilità sua (`forecastProbability`). Qui si tiene fermo tutto questo.
  *
  * 13/10/2026: con dieci fasi l'editor era lunghissimo (ogni fase una scheda alta con le sue frasi). Ora ogni fase è una riga
  * (maniglia, frecce, nome, esito, prob., ferma, cestino); le spiegazioni stanno una volta sola nella «Guida alle colonne» e,
@@ -27,6 +27,7 @@ const db = vi.hoisted(() => {
     pipeline: [] as Array<Record<string, unknown>>,
     fasi: [] as Array<Record<string, unknown>>,
     opportunita: 0,
+    calendari: [] as Array<{ name: string }>,
     /** Quante scritture riescono prima che una fallisca. */
     scrittureOk: Number.POSITIVE_INFINITY,
     scritture: 0,
@@ -58,6 +59,7 @@ const db = vi.hoisted(() => {
       return { data: stato.fasi.filter((f) => f.pipeline_id === (filtri.find(([k]) => k === "pipeline_id")?.[1] ?? f.pipeline_id)).map((f) => ({ ...f })), error: null };
     }
     if (tabella === "marketing_opportunities") return { data: null, count: stato.opportunita, error: null };
+    if (tabella === "marketing_calendars") return { data: stato.calendari, error: null };
     return { data: null, error: null };
   };
   const catena = (tabella: string): unknown => {
@@ -82,13 +84,14 @@ const db = vi.hoisted(() => {
   return { stato, catena };
 });
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
-const permessi = vi.hoisted(() => ({ modifica: true }));
+const permessi = vi.hoisted(() => ({ modifica: true, amministratore: true, soloAssegnate: false }));
 
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ canEditSettingsCustomization: permessi.modifica, isLoading: false }),
+  usePermissions: () => ({ canEditSettingsCustomization: permessi.modifica, isLoading: false, isAdmin: permessi.amministratore, canViewMarketingOpportunities: true, onlyAssigned: permessi.soloAssegnate }),
 }));
+vi.mock("@/hooks/useFeatureFlags", () => ({ useFeatureFlags: () => ({ isFeatureEnabled: () => false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => db.catena(tabella) } }));
 
 import { PipelineStagesConfig } from "@/components/settings/PipelineStagesConfig";
@@ -156,9 +159,10 @@ beforeEach(() => {
   db.stato.pipeline = [];
   db.stato.fasi = [];
   db.stato.opportunita = 0;
+  db.stato.calendari = [];
   db.stato.scrittureOk = Number.POSITIVE_INFINITY;
   db.stato.scritture = 0;
-  permessi.modifica = true;
+  Object.assign(permessi, { modifica: true, amministratore: true, soloAssegnate: false });
   Object.values(toast).forEach((f) => f.mockReset());
 });
 afterEach(() => cleanup());
@@ -199,9 +203,9 @@ describe("le fasi di una pipeline", () => {
     for (const opt of AUTO_STATUS_OPTIONS) {
       expect(within(pannello).getAllByText(opt.hint, { exact: false })).toHaveLength(1);
     }
-    expect(within(pannello).getAllByText(/si salva, ma oggi non entra nelle statistiche/)).toHaveLength(1);
+    expect(within(pannello).getAllByText(/serve alla previsione delle vendite/)).toHaveLength(1);
     expect(within(pannello).getAllByText("Dopo quanti giorni nella fase una trattativa risulta ferma.")).toHaveLength(1);
-    expect(screen.getAllByText(/si salva, ma oggi non entra nelle statistiche/)).toHaveLength(1);
+    expect(screen.getAllByText(/serve alla previsione delle vendite/)).toHaveLength(1);
   });
 
   it("l'esito: nella riga il nome corto, la frase per il lettore di schermo e nel menu sotto ogni voce (non solo nel title)", async () => {
@@ -282,7 +286,7 @@ describe("le fasi di una pipeline", () => {
     fireEvent.change(screen.getByLabelText("Nome della fase 1"), { target: { value: "Primo contatto" } });
     // (il trascinamento ha una sua zona «status» per i lettori di schermo: si cerca per testo.)
     expect(screen.getByText("Modifiche non salvate").getAttribute("role")).toBe("status");
-    const barra = screen.getByRole("button", { name: "Salva le fasi" }).parentElement as HTMLElement;
+    const barra = screen.getByRole("button", { name: "Salva le fasi" }).closest("div.border-t") as HTMLElement;
     // Resta in vista nello scorrimento: è «sticky» in fondo alla scheda.
     expect(barra.className).toMatch(/sticky/);
     expect(barra.className).toMatch(/bottom-0/);
@@ -303,7 +307,7 @@ describe("le fasi di una pipeline", () => {
     const lettureAllaPartenza = letture("marketing_pipeline_stages").length;
 
     fireEvent.click(screen.getByRole("button", { name: "Salva le fasi" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Scrittura negata"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Operazione non riuscita. Riprova."));
     expect(toast.warning).toHaveBeenCalledWith(
       "Una parte delle modifiche era già stata salvata. Ho riletto le fasi: controlla e premi «Salva le fasi» di nuovo.",
     );
@@ -326,8 +330,16 @@ describe("le fasi di una pipeline", () => {
     fireEvent.change(screen.getByLabelText("Nome della fase 1"), { target: { value: "Primo contatto" } });
     db.stato.scrittureOk = 0;
     fireEvent.click(screen.getByRole("button", { name: "Salva le fasi" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Scrittura negata"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Operazione non riuscita. Riprova."));
     expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("una fase usata dalle prenotazioni non si toglie, e dice da quale calendario", async () => {
+    db.stato.calendari = [{ name: "Showroom" }];
+    await apri();
+    fireEvent.click(screen.getByRole("button", { name: "Elimina la fase «Fuori zona»" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Le prenotazioni di «Showroom» arrivano in questa fase")));
+    expect(screen.getByDisplayValue("Fuori zona")).toBeTruthy();
   });
 
   it("una fase nuova entra con «Aggiungi una fase» e si salva con il suo esito", async () => {
@@ -517,6 +529,45 @@ describe("l'elenco delle pipeline", () => {
       "Questa pipeline ha 3 opportunità collegate. Spostale in un'altra pipeline o eliminale: archiviarle non basta, restano collegate.",
     );
     expect(scritture("delete", "marketing_pipelines")).toHaveLength(0);
+  });
+
+  const elimina = async () => {
+    await apri();
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Azioni Vendita edile" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Elimina" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Elimina" }));
+  };
+
+  it("chi vede solo le sue opportunità non elimina: il database cancellerebbe anche quelle degli altri", async () => {
+    Object.assign(permessi, { amministratore: false, soloAssegnate: true });
+    await elimina();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Non vedi tutte le opportunità dell'azienda")));
+    expect(scritture("delete", "marketing_pipelines")).toHaveLength(0);
+  });
+
+  it("se un calendario di prenotazione la usa dice quale, invece di un errore del database", async () => {
+    db.stato.calendari = [{ name: "Showroom" }];
+    await elimina();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Le prenotazioni di «Showroom» arrivano in questa pipeline")));
+    expect(scritture("delete", "marketing_pipelines")).toHaveLength(0);
+  });
+
+  it("senza niente di collegato si elimina", async () => {
+    await elimina();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Pipeline eliminata"));
+    expect(scritture("delete", "marketing_pipelines")).toHaveLength(1);
+  });
+
+  it("se le fasi non entrano, la pipeline vuota non resta nell'elenco", async () => {
+    await apri();
+    fireEvent.click(screen.getByRole("button", { name: "Nuova pipeline" }));
+    const finestra = await screen.findByRole("dialog");
+    fireEvent.change(within(finestra).getByLabelText("Nome della pipeline"), { target: { value: "Consulenze" } });
+    db.stato.scrittureOk = 1; // entra la pipeline, non le fasi
+    fireEvent.click(within(finestra).getByRole("button", { name: "Crea" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(scritture("delete", "marketing_pipelines")).toHaveLength(1);
   });
 
   it("«Rinomina pipeline» ha il suo titolo e il campo col nome giusto", async () => {

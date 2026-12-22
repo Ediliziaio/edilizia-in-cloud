@@ -1,6 +1,7 @@
 import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { Building2, CreditCard, MapPin, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { etichettaPagamentoFornitore } from "@/lib/impostazioni/pagamentiFornitori";
 import { formatCurrency } from "@/lib/formatters";
 import { categorieFornitore } from "@/lib/fornitori/categorieFornitore";
@@ -270,6 +271,7 @@ export function SchedaFornitore({
           {s.notes || t("Nessuna nota")}
         </p>
       </Pannello>
+      <EntityCustomFieldsSection entityType="supplier" entityId={s.id} disabled={!onModifica} soloSeConfigurati className="rounded-xl border bg-card p-5" />
     </div>
   );
 }

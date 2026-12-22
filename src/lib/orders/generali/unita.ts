@@ -89,6 +89,8 @@ export interface UnitaGenerale {
   variantiAccettate?: number;
   /** Posizione scelta a mano nella tabella (unita_immobiliari.posizione); assente = per sigla. */
   posizione?: number | null;
+  /** L'affitto dell'unità (affitti.ts); assente = non è affittata. */
+  affitto?: import("./affitti.ts").AffittoUnita;
 }
 
 export interface PermessiUnita { importi: boolean; costi: boolean; margini: boolean; modifica: boolean }
@@ -98,6 +100,8 @@ export interface ElencoUnita {
   /** Costi registrati sulla generale stessa (null = non visibili). Le permute si aggiungono nei conti. */
   costiGenerale: number | null;
   unita: UnitaGenerale[];
+  /** Si possono mettere in affitto (affitti.ts): la funzione c'è sul database. */
+  affitti?: boolean;
   permessi: PermessiUnita;
   /** Le varianti chieste dagli acquirenti (varianti.ts); null = non lette. */
   varianti?: DatiVarianti | null;

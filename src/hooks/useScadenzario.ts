@@ -35,6 +35,8 @@ export interface Scadenza {
   cost_id: string | null;
   /** La fattura ricevuta da cui viene la riga, quando non è ancora registrata a costo (auto_source = fonte_fattura). */
   fattura_ricevuta_id?: string | null;
+  /** Quale rata del piano della fattura, per le righe fonte_fattura. */
+  rata_numero?: number | null;
   contact_id: string | null;
   order_item_id: string | null;
   prima_nota_entry_id: string | null;

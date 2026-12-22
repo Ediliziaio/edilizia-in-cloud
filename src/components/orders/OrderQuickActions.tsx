@@ -43,6 +43,8 @@ interface Props {
   orderCode: string | null;
   companyId: string;
   customer: Customer | null;
+  /** Commessa interna: un cliente non c'è per scelta, non manca il recapito. */
+  senzaCliente?: boolean;
   workAddress?: string | null;
   workCity?: string | null;
   workProvince?: string | null;
@@ -107,7 +109,7 @@ type QuickAction = {
 };
 
 export function OrderQuickActions({
-  orderId, orderCode, companyId, customer, workAddress, workCity, workProvince, canSharePdf = true, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, sollecitoRef,
+  orderId, orderCode, companyId, customer, senzaCliente = false, workAddress, workCity, workProvince, canSharePdf = true, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, sollecitoRef,
   onCreateTask, onApplyPlaybook, applyingPlaybook = false, playbookLabel,
   onCreateInvoice, invoiceDisabled = false, invoiceHint, inline = false,
   onModifica, onOpenRegistro, onScaricaPdf, scaricaPdfBusy = false, onDuplica, onElimina, onAffidaDitte,
@@ -211,7 +213,8 @@ export function OrderQuickActions({
     ...(onCreateTask ? [{ id: "task", label: t("Nuova attività"), icon: ListPlus, iconClass: "text-primary", onClick: onCreateTask, group: "pianifica" as const }] : []),
     ...(onApplyPlaybook ? [{ id: "playbook", label: applyingPlaybook ? t("Applico…") : t("Applica flusso"), icon: Sparkles, iconClass: "text-primary", onClick: onApplyPlaybook, group: "pianifica" as const, disabled: applyingPlaybook, busy: applyingPlaybook, hint: playbookLabel ? t("Crea le attività del flusso {flusso}", { flusso: playbookLabel }) : t("Crea le attività del flusso della commessa") }] : []),
     // Comunica col cliente: email, WhatsApp, SMS, chiamata e PDF stanno nel popup.
-    { id: "contatta", label: t("Contatta"), icon: Mail, iconClass: "text-violet-600", onClick: openContact, group: "comunica", disabled: !hasPhone && !hasEmail, hint: hasPhone || hasEmail ? t("Email, WhatsApp, SMS, chiamata o invio del PDF") : t("Telefono ed email del cliente mancanti") },
+    // Senza un cliente (commessa interna) non c'è nessuno da contattare.
+    ...(!senzaCliente ? [{ id: "contatta", label: t("Contatta"), icon: Mail, iconClass: "text-violet-600", onClick: openContact, group: "comunica" as const, disabled: !hasPhone && !hasEmail, hint: hasPhone || hasEmail ? t("Email, WhatsApp, SMS, chiamata o invio del PDF") : t("Telefono ed email del cliente mancanti") }] : []),
     ...(paymentDue && paymentDue.amount > 0 && (hasPhone || hasEmail)
       ? [{ id: "sollecito", label: t("Sollecita pagamento"), icon: BellRing, iconClass: "text-amber-600", onClick: openSollecito, group: "comunica" as const, tone: "warning" as const, hint: t("Sollecita il pagamento di {importo}", { importo: fmtEur(paymentDue.amount) }) }]
       : []),

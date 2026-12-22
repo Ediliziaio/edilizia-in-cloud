@@ -34,8 +34,6 @@ export const COMMERCIALISTA_ALLOWED_URLS = new Set([
   "/azienda/previsionale",
   // Persone & HR
   "/azienda/personale",
-  // NB: "/azienda/personale/portale" rimosso — la gestione Portale corsi richiede
-  // ora canManagePortal (il commercialista esterno non deve gestirla).
 ]);
 
 /**
