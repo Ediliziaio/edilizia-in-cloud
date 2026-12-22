@@ -17,7 +17,6 @@ const DICHIARATE = {
   "STR-singola-spesa": { anomalia: "A09", lotto: 5, oggi: 3 },
   // Segnalato a schermo, non sottratto: va registrato come nota di credito.
   "STR-storno": { anomalia: "A08", lotto: 5, oggi: 0 },
-  "FASI-contratto-zero": { anomalia: "A11", lotto: 2, oggi: false },
   // Il database rifiuta la riga (trigger costo_ripartizione_valida): resta un limite della sola formula.
   "QUOTE-oltre-100": { anomalia: "impedito dal database", lotto: null, oggi: 12000 },
 };

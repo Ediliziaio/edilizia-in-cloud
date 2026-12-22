@@ -111,6 +111,7 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     expect(conVenduto).toEqual([
       "src/components/orders/CreaFatturaDialog.tsx", // legge le fasi vendute per preparare le righe fattura
       "src/components/orders/OrderWorkPhases.tsx",
+      "src/components/orders/VendutoOltreContratto.tsx", // somma le fasi già lette; scrive solo la funzione con conferma e motivo
       "src/components/silvio-commessa/presentazione.ts", // solo dizionario etichette
       "src/hooks/useOrderWorkPhases.ts",
       "src/lib/orders/dossierEconomico.ts", // lettura del dossier, non aggiorna il venduto
