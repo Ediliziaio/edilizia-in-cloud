@@ -6,7 +6,8 @@
  * I colori brand sono salvati in HEX su companies.brand_* — qui avviene
  * la conversione e l'override runtime quando il white-label è attivo.
  *
- * Punto di applicazione UNICO: i layout (CompanyLayout / CustomerLayout).
+ * Punto di applicazione: i layout (CompanyLayout / CustomerLayout) e, prima dell'accesso,
+ * LoginForm sugli indirizzi web delle aziende.
  * Nessun altro hook deve scrivere queste variabili.
  *
  * Due colori, due ruoli (piano docs/piano-colori-azienda-20261221.md):

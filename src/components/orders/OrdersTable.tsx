@@ -366,7 +366,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                 )}
                 {generale && listinoInVendita > 0 && <p className="text-[11px] text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrencyCompact(listinoInVendita) })}</p>}
                 {due > 0 ? (
-                  <p className="text-[11px] font-medium text-orange-600 dark:text-orange-400">{t("da ricevere {importo}", { importo: formatCurrencyCompact(due) })}</p>
+                  <p className="text-[11px] font-medium text-allerta-600 dark:text-allerta-400">{t("da ricevere {importo}", { importo: formatCurrencyCompact(due) })}</p>
                 ) : libera ? null : collected > 0 ? (
                   <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">✓ {t("Saldato")}</p>
                 ) : null}
@@ -655,7 +655,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {(libera && due <= 0.01) || nienteVenduto ? (
                         <span className="text-muted-foreground">—<span className="block text-xs">{libera ? t("Non venduta") : t("Niente di venduto")}</span></span>
                       ) : (
-                      <span className={due > 0 ? "text-orange-600 dark:text-orange-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
+                      <span className={due > 0 ? "text-allerta-600 dark:text-allerta-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
                         {formatCurrency(due)}
                       </span>
                       )}

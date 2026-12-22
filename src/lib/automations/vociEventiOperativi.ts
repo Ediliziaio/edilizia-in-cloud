@@ -1,23 +1,16 @@
-// BOZZA — voci di catalogo da accendere SOLO insieme alla migrazione
-// 20291219100000_automazioni_eventi_operativi.sql.
-//
-// Perché non stanno già nel catalogo: il test `automationCatalog` vieta i
-// «trigger di cartone», cioè voci offerte nell'editor il cui evento non è emesso
-// da nessuna migrazione applicata. Finché la migrazione è una bozza, queste voci
-// farebbero costruire flussi che non partono mai.
-//
-// Quando la migrazione è applicata e copiata in supabase/migrations:
-//   1. copiare VOCI_DOPO_MIGRAZIONE in TRIGGER_CATALOG (src/lib/flow-node-catalog.ts);
-//   2. copiare MAPPA_DOPO_MIGRAZIONE in TRIGGER_EVENT_MAP (process-automation/index.ts);
-//   3. dare un'icona in src/components/flow-builder/nodes/nodeIcons.ts;
-//   4. cancellare questo file (il test automationEventiOperativi lo ricorda).
-import type { TriggerDefinition } from "../../../src/lib/flow-node-catalog";
+/**
+ * Voci di catalogo dei segnali dal lavoro di ogni giorno (ferie, rapportini, varianti, misure,
+ * collaudo, mezzi, lavorazioni in ritardo). Gli eventi li emette la migrazione
+ * 20291222110000_automazioni_eventi_operativi (applicata il 22/12/2026); il motore li conosce in
+ * TRIGGER_EVENT_MAP di process-automation, le icone stanno in nodeIcons.ts.
+ */
+import type { TriggerDefinition } from "../flow-node-catalog";
 
 const cantiere = [
   { id: "cantiere.id", label: "ID Cantiere", type: "uuid" as const },
 ];
 
-export const MAPPA_DOPO_MIGRAZIONE: Record<string, string> = {
+export const MAPPA_EVENTI_OPERATIVI: Record<string, string> = {
   ferie_decisa: "leave_request_decided",
   assenza_registrata: "absence_registered",
   rapportino_inviato: "report_submitted",
@@ -29,7 +22,7 @@ export const MAPPA_DOPO_MIGRAZIONE: Record<string, string> = {
   collaudo_chiuso: "acceptance_report_finalized",
   collaudo_firmato: "acceptance_report_signed",
   mezzo_guasto: "vehicle_fault_reported",
-  mezzo_scadenza: "vehicle_deadline_expiring", // emesso da hr-check-scadenze; serve il tipo «mezzo» nelle iscrizioni
+  mezzo_scadenza: "vehicle_deadline_expiring", // emesso da hr-check-scadenze
   lavorazione_in_ritardo: "site_subphase_overdue",
 };
 
@@ -191,4 +184,4 @@ const VOCI: TriggerDefinition[] = [
 // Rientro per evento: questi segnali partono sulla commessa, sulla persona o sul mezzo, e lo stesso
 // elemento ne riceve più d'uno (il secondo rapportino della stessa commessa). Con `perEvento` il
 // punto di partenza nasce con «riparte a ogni evento» e un'automazione già conclusa riparte.
-export const VOCI_DOPO_MIGRAZIONE: TriggerDefinition[] = VOCI.map((v) => ({ ...v, perEvento: true }));
+export const VOCI_EVENTI_OPERATIVI: TriggerDefinition[] = VOCI.map((v) => ({ ...v, perEvento: true }));

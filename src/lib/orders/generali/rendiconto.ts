@@ -163,6 +163,9 @@ export interface AziendaDossier {
   email: string | null;
   telefono: string | null;
   logo: string | null;
+  /** I due colori di «Marchio e colori», per i PDF (pdf/tavolozza.ts). */
+  colore?: string | null;
+  coloreSecondario?: string | null;
 }
 
 export type Tono = "verde" | "giallo" | "rosso";

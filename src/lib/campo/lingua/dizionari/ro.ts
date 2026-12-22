@@ -76274,5 +76274,14 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Culoare secundară {c}",
   "· copertina, fasce e titoli": "· copertă, benzi și titluri",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· linii, numerele capitolelor, totaluri și supratitlu",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "Culoarea butoanelor este prea deschisă pentru textul alb: ca să rămână lizibilă, se folosește un ton mai închis al aceleiași nuanțe ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "Se folosește peste tot: platformă, e-mailuri, PDF-uri și portalul clienților. Îl schimbi aici sau în",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "Două culori, pentru platformă și documente: nuanțele se adaptează singure.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "Bara laterală și antetele; în PDF-uri, coperta și titlurile.",
+  "Vuoto: si usa il colore del marchio.": "Gol: se folosește culoarea mărcii.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "Imaginile se salvează imediat ce le încarci, restul cu „Salvează marca”.",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Readuce culorile, numele și „Powered by” la original. Logoul, pictograma și adresele rămân.",
+  "Si aggiorna mentre scegli.": "Se actualizează pe măsură ce alegi.",
+  "Colori dell’azienda": "Culorile companiei",
 };
 export default dizionario;

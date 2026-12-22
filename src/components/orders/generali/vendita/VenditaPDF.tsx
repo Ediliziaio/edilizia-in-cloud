@@ -9,14 +9,12 @@ import {
   NOMI_STATO_LISTINO, contattiAzienda, descrizioneUnita,
   type AziendaVendita, type DatiListino, type DatiSchedaVendita, type StatoListino,
 } from "@/lib/orders/generali/vendita";
+import { ColoriPdf, stiliPdf, tavolozzaPdf, type TavolozzaPdf } from "@/components/orders/generali/pdf/tavolozza";
 
 // Le parole non si spezzano col trattino («giardi-no»): vanno a capo intere.
 Font.registerHyphenationCallback((word) => [word]);
 
-const C = {
-  navy: "#1E3A5F",
-  navyChiaro: "#dbe4ef",
-  orange: "#F97316",
+const BASE = {
   gray50: "#f9fafb",
   gray200: "#e5e7eb",
   gray500: "#6b7280",
@@ -32,12 +30,12 @@ const C = {
 };
 
 const TONO_STATO: Record<StatoListino, { fondo: string; testo: string }> = {
-  libera: { fondo: C.greenChiaro, testo: C.green },
-  prenotata: { fondo: C.amberChiaro, testo: C.amber },
-  venduta: { fondo: C.redChiaro, testo: C.red },
+  libera: { fondo: BASE.greenChiaro, testo: BASE.green },
+  prenotata: { fondo: BASE.amberChiaro, testo: BASE.amber },
+  venduta: { fondo: BASE.redChiaro, testo: BASE.red },
 };
 
-const s = StyleSheet.create({
+const creaStili = (C: typeof BASE & TavolozzaPdf) => StyleSheet.create({
   page: { fontFamily: "Helvetica", fontSize: 9, color: C.gray900, padding: 40, paddingBottom: 64 },
   banda: { backgroundColor: C.navy, marginHorizontal: -40, marginTop: -40, paddingHorizontal: 40, paddingTop: 28, paddingBottom: 22, marginBottom: 18 },
   azienda: { flexDirection: "row", gap: 10, alignItems: "center", marginBottom: 18 },
@@ -45,7 +43,7 @@ const s = StyleSheet.create({
   aziendaNome: { fontSize: 12, fontFamily: "Helvetica-Bold", color: C.white },
   aziendaMeta: { fontSize: 7.5, color: C.navyChiaro, marginTop: 2 },
   // Senza spaziatura tra le lettere: il testo del PDF resta copiabile e cercabile.
-  kicker: { fontSize: 9, color: C.orange, fontFamily: "Helvetica-Bold", marginBottom: 5 },
+  kicker: { fontSize: 9, color: C.orangeSuFascia, fontFamily: "Helvetica-Bold", marginBottom: 5 },
   titolo: { fontSize: 24, fontFamily: "Helvetica-Bold", color: C.white, lineHeight: 1.2 },
   sotto: { fontSize: 10.5, color: C.navyChiaro, marginTop: 5 },
   dati: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 14 },
@@ -78,6 +76,7 @@ const s = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderTop: `0.5pt solid ${C.gray200}`, paddingTop: 6 },
   footerText: { fontSize: 7, color: C.gray500 },
 });
+const { stile, useStile } = stiliPdf(BASE, creaStili);
 
 // «always»: in italiano Intl non mette il punto nelle cifre a quattro (3000 invece di 3.000).
 const EURO = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
@@ -85,6 +84,7 @@ const soldi = (n: number | null) => (n === null || !Number.isFinite(n) ? "—" :
 const metri = (n: number | null) => (n === null ? "—" : `${n.toLocaleString("it-IT", { maximumFractionDigits: 2 })} m²`);
 
 function Testata({ azienda, kicker, titolo, sotto }: { azienda: AziendaVendita; kicker: string; titolo: string; sotto?: string }) {
+  const { s } = useStile();
   return (
     <View style={s.banda}>
       <View style={s.azienda}>
@@ -102,6 +102,7 @@ function Testata({ azienda, kicker, titolo, sotto }: { azienda: AziendaVendita; 
 }
 
 function Piede({ azienda, sinistra }: { azienda: AziendaVendita; sinistra: string }) {
+  const { s } = useStile();
   return (
     <View style={s.footer} fixed>
       <Text style={s.footerText}>{sinistra}</Text>
@@ -112,6 +113,7 @@ function Piede({ azienda, sinistra }: { azienda: AziendaVendita; sinistra: strin
 }
 
 function Contatti({ azienda }: { azienda: AziendaVendita }) {
+  const { s } = useStile();
   const riga = contattiAzienda(azienda);
   return (
     <View style={s.contatti} wrap={false}>
@@ -123,6 +125,7 @@ function Contatti({ azienda }: { azienda: AziendaVendita }) {
 }
 
 function Badge({ stato }: { stato: StatoListino }) {
+  const { s } = useStile();
   return (
     <Text style={[s.badge, { backgroundColor: TONO_STATO[stato].fondo, color: TONO_STATO[stato].testo }]}>
       {NOMI_STATO_LISTINO[stato]}
@@ -131,6 +134,8 @@ function Badge({ stato }: { stato: StatoListino }) {
 }
 
 export function SchedaVenditaPDF({ d }: { d: DatiSchedaVendita }) {
+  const tinte = tavolozzaPdf(d.azienda);
+  const { s } = stile(tinte);
   const u = d.unita;
   const descrizione = descrizioneUnita(u);
   const dati: [string, string][] = [
@@ -141,6 +146,7 @@ export function SchedaVenditaPDF({ d }: { d: DatiSchedaVendita }) {
   ];
   return (
     <Document title={`Scheda ${u.sigla} · ${d.operazione}`} author={d.azienda.nome} subject={`Scheda vendita ${u.sigla}`}>
+      <ColoriPdf.Provider value={tinte}>
       <Page size="A4" style={s.page}>
         <Testata azienda={d.azienda} kicker={d.operazione} titolo={`Unità ${u.sigla}`} sotto={descrizione || undefined} />
         <View style={s.dati}>
@@ -191,11 +197,14 @@ export function SchedaVenditaPDF({ d }: { d: DatiSchedaVendita }) {
         </Text>
         <Piede azienda={d.azienda} sinistra={`${d.azienda.nome} · ${d.operazione} · ${u.sigla}`} />
       </Page>
+      </ColoriPdf.Provider>
     </Document>
   );
 }
 
 export function ListinoPDF({ d }: { d: DatiListino }) {
+  const tinte = tavolozzaPdf(d.azienda);
+  const { s } = stile(tinte);
   const col: { titolo: string; w: string; destra?: boolean }[] = [
     ...(d.conEdifici ? [{ titolo: "Edificio", w: "14%" }] : []),
     { titolo: "Piano", w: d.conEdifici ? "14%" : "18%" },
@@ -216,6 +225,7 @@ export function ListinoPDF({ d }: { d: DatiListino }) {
   ];
   return (
     <Document title={`Listino ${d.operazione} ${d.data}`} author={d.azienda.nome} subject="Listino disponibilità">
+      <ColoriPdf.Provider value={tinte}>
       <Page size="A4" style={s.page}>
         <Testata azienda={d.azienda} kicker="Listino disponibilità" titolo={d.operazione} sotto={`Aggiornato al ${giornoIt(d.data)}`} />
         <View style={s.conteggi}>
@@ -248,6 +258,7 @@ export function ListinoPDF({ d }: { d: DatiListino }) {
         </View>
         <Piede azienda={d.azienda} sinistra={`${d.azienda.nome} · ${d.operazione}`} />
       </Page>
+      </ColoriPdf.Provider>
     </Document>
   );
 }

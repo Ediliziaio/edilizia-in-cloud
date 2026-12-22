@@ -106,7 +106,8 @@ export function formatRelativeTime(date: string | Date): string {
  * tutti gli altri stati finivano grigi con il nome tecnico a vista.
  */
 const TONI: Record<string, { bg: string; text: string; border: string }> = {
-  blue:   { bg: "hsl(var(--primary) / 0.1)", text: "hsl(var(--primary))", border: "hsl(var(--primary) / 0.3)" },
+  // Blu fisso (lo stesso di fabbrica), non --primary: con i bottoni verdi «Aperto» sembrava «Risolto».
+  blue:   { bg: "hsl(214 80% 50% / 0.1)", text: "hsl(214 80% 50%)", border: "hsl(214 80% 50% / 0.3)" },
   amber:  { bg: "hsl(45 93% 47% / 0.1)",  text: "hsl(45 93% 40%)",  border: "hsl(45 93% 47% / 0.3)" },
   orange: { bg: "hsl(25 95% 53% / 0.1)",  text: "hsl(25 95% 45%)",  border: "hsl(25 95% 53% / 0.3)" },
   purple: { bg: "hsl(271 81% 56% / 0.1)", text: "hsl(271 81% 48%)", border: "hsl(271 81% 56% / 0.3)" },

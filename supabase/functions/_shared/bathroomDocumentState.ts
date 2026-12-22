@@ -21,7 +21,7 @@ export async function readBathroomDocumentState(db: any, companyId: string, proj
     db.from("bgn_progetti").select("*").eq("company_id", companyId).eq("id", projectId).is("deleted_at", null).maybeSingle(),
     db.from("bgn_computo_voci").select("*").eq("company_id", companyId).eq("progetto_id", projectId).order("ordine").order("id").limit(201),
     db.from("bgn_progetti_media").select("*").eq("company_id", companyId).eq("progetto_id", projectId).order("ordine").order("id").limit(101),
-    db.from("companies").select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, website, logo_url, brand_primary_color, brand_logo_dark_url").eq("id", companyId).maybeSingle(),
+    db.from("companies").select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, website, logo_url, brand_primary_color, brand_secondary_color, brand_logo_dark_url").eq("id", companyId).maybeSingle(),
   ]);
   if (results.some(r => r.error) || !results[0].data || !results[3].data || results[2].data?.length > 100) {
     throw new Error("Dati del progetto non leggibili integralmente.");
@@ -41,7 +41,7 @@ export async function readBathroomDocumentState(db: any, companyId: string, proj
     name: company.name, ragione_sociale: company.business_name ?? company.name,
     indirizzo: [company.legal_address, company.legal_postal_code, company.legal_city, company.legal_province].filter(Boolean).join(", "),
     telefono: company.phone, email: company.email, partita_iva: company.vat_number, website: company.website,
-    logo_url: company.logo_url, colore_marca: company.brand_primary_color, logo_chiaro_url: company.brand_logo_dark_url,
+    logo_url: company.logo_url, colore_marca: company.brand_primary_color, colore_secondario: company.brand_secondary_color, logo_chiaro_url: company.brand_logo_dark_url,
   } };
   validateBathroomRenderInput(payload);
   return payload;

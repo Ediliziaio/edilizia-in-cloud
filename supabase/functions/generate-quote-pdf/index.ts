@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
         supabaseAdmin.from("preventivo_impostazioni").select("pdf_mostra_sconti, pdf_mostra_solo_totale").eq("company_id", quote.company_id).maybeSingle(),
         supabaseAdmin
           .from("companies")
-          .select("name, business_name, email, phone, legal_address, legal_city, legal_province, legal_postal_code, logo_url, brand_logo_dark_url, vat_number, brand_primary_color")
+          .select("name, business_name, email, phone, legal_address, legal_city, legal_province, legal_postal_code, logo_url, brand_logo_dark_url, vat_number, brand_primary_color, brand_secondary_color")
           .eq("id", quote.company_id)
           .single(),
         quote.contact_id

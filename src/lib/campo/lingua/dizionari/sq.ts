@@ -76254,5 +76254,14 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "Ngjyra dytësore {c}",
   "· copertina, fasce e titoli": "· kopertinë, shirita dhe tituj",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· vija, numrat e kapitujve, totale dhe mbititulli",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "Ngjyra e butonave është shumë e çelët për tekstin e bardhë: që të lexohet, përdoret një ton më i errët i së njëjtës ngjyrë ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "Përdoret kudo: platformë, email, PDF dhe portali i klientëve. E ndryshon këtu ose te",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "Dy ngjyra, për platformën dhe dokumentet: nuancat përshtaten vetë.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "Shiriti anësor dhe kokat; në PDF, kopertina dhe titujt.",
+  "Vuoto: si usa il colore del marchio.": "Bosh: përdoret ngjyra e markës.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "Imazhet ruhen sapo i ngarkon, pjesa tjetër me «Ruaj markën».",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Kthen ngjyrat, emrin dhe «Powered by» në origjinal. Logoja, ikona dhe adresat mbeten.",
+  "Si aggiorna mentre scegli.": "Përditësohet ndërsa zgjedh.",
+  "Colori dell’azienda": "Ngjyrat e kompanisë",
 };
 export default dizionario;

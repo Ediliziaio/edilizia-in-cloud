@@ -186,7 +186,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
       hint: t("Scadenze, pianificazione o informazioni da verificare"),
       filter: "attenzione" as OggiFilter,
       icon: AlertTriangle,
-      color: "text-orange-600 bg-orange-50",
+      color: "text-allerta-600 bg-allerta-50",
     },
     {
       label: t("Da approvare"),
@@ -194,7 +194,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
       hint: t("Elementi nei cantieri monitorati, non numero di cantieri"),
       filter: "approvare" as OggiFilter,
       icon: ClipboardCheck,
-      color: "text-orange-600 bg-orange-50",
+      color: "text-allerta-600 bg-allerta-50",
     },
     {
       label: t("Squadre previste"),
@@ -520,7 +520,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
                             className={cn(
                               "inline-flex rounded-full px-2 py-1 text-xs font-medium",
                               item.attention
-                                ? "bg-orange-50 text-orange-800"
+                                ? "bg-allerta-50 text-allerta-800"
                                 : item.operational
                                   ? "bg-blue-50 text-blue-800"
                                   : "bg-muted text-muted-foreground",

@@ -123,7 +123,7 @@ export interface FatturaPdfDati {
   /** «Copia di cortesia…» oppure «Bozza da verificare». */
   avviso: string;
   piede: string;
-  tema: { accento: string; accentoTesto: string; tinta: string; tintaBordo: string };
+  tema: { accento: string; accentoTesto: string; evidenza: string; evidenzaTesto: string; tinta: string; tintaBordo: string };
   logoScala: number;
   logoAllineamento: "left" | "center" | "right";
   nomeFile: string;
@@ -305,7 +305,7 @@ export function datiPdfDaDocumento(documento: Record<string, any>, azienda: Reco
           privato ? " L'originale è disponibile nella tua area riservata del sito dell'Agenzia delle Entrate (Fatture e Corrispettivi)." : ""
         }`,
     piede: `${emittente.nome}${piva ? ` — P.IVA ${piva}` : ""}`,
-    tema: temaFattura(azienda.colore_primario),
+    tema: temaFattura(azienda.colore_primario, azienda),
     logoScala: normalizzaScalaLogo(azienda.scala_logo),
     logoAllineamento: normalizzaAllineamentoLogo(azienda.allineamento_logo),
     nomeFile: nomeFileDa(titolo, numero),
@@ -391,7 +391,7 @@ export function datiPdfDaFatturaImportata(
     noteFiscali: righe.length === 0 ? [AVVISO_STORICO] : [],
     avviso: "",
     piede: `${nomeAzienda}${piva ? ` — P.IVA ${piva}` : ""}`,
-    tema: temaFattura(azienda.colore_primario),
+    tema: temaFattura(azienda.colore_primario, azienda),
     logoScala: normalizzaScalaLogo(azienda.scala_logo),
     logoAllineamento: normalizzaAllineamentoLogo(azienda.allineamento_logo),
     nomeFile: nomeFileDa(titolo, numero),
@@ -469,7 +469,8 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
   const grigio = daHex("#475569");
   const tenue = daHex("#64748B");
   const linea = daHex("#E2E8F0");
-  const accento = daHex(d.tema.accento);
+  const evidenza = daHex(d.tema.evidenza);
+  const evidenzaTesto = daHex(d.tema.evidenzaTesto);
   const accentoTesto = daHex(d.tema.accentoTesto);
   const tinta = daHex(d.tema.tinta);
   const tintaBordo = daHex(d.tema.tintaBordo);
@@ -548,10 +549,10 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
   estremo("Numero", d.numero || "BOZZA");
   estremo("Data", d.data);
   if (d.scadenza) estremo("Scadenza", d.scadenza);
-  if (!d.senzaPrezzi) estremo(d.evidenza.etichetta, d.evidenza.importo, 13, accentoTesto);
+  if (!d.senzaPrezzi) estremo(d.evidenza.etichetta, d.evidenza.importo, 13, evidenzaTesto);
 
   y = Math.min(ys, yd) - 8;
-  pagina.drawRectangle({ x: M, y, width: CW, height: 1.5, color: accento });
+  pagina.drawRectangle({ x: M, y, width: CW, height: 1.5, color: evidenza });
   y -= 16;
 
   // ── Destinatario e riferimenti, affiancati ──
@@ -684,8 +685,8 @@ export async function rendiFatturaPdf(d: FatturaPdfDati, logo?: Uint8Array | nul
   for (const v of d.totali) {
     if (v.tipo === "finale") {
       pagina.drawRectangle({ x: xDx, y: yDx - 26, width: larghezzaDx, height: 28, color: tinta });
-      scrivi(v.voce, xDx + 10, yDx - 18, 12, forte, accentoTesto);
-      scriviADestra(euroConSegno(v.importo), xDx + larghezzaDx - 10, yDx - 18, 13, forte, accentoTesto);
+      scrivi(v.voce, xDx + 10, yDx - 18, 12, forte, evidenzaTesto);
+      scriviADestra(euroConSegno(v.importo), xDx + larghezzaDx - 10, yDx - 18, 13, forte, evidenzaTesto);
       yDx -= 34;
       continue;
     }

@@ -23,7 +23,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const SEV_COLORS: Record<SeveritaScadenza, string> = {
   scaduto:    "bg-rose-100 text-rose-800 border-rose-300",
-  urgente:    "bg-amber-50 text-amber-800 border-amber-200",
+  urgente:    "bg-allerta-50 text-allerta-800 border-allerta-200",
   attenzione: "bg-amber-50 text-amber-800 border-amber-200",
   ok:         "bg-muted/30 text-muted-foreground",
 };
@@ -198,7 +198,7 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
                         className={cn(
                           "px-3 py-2 text-right tabular-nums font-semibold",
                           l.giorni_residui < 0 && "text-rose-700",
-                          l.giorni_residui >= 0 && l.giorni_residui <= 7 && "text-orange-700",
+                          l.giorni_residui >= 0 && l.giorni_residui <= 7 && "text-allerta-700",
                           l.giorni_residui > 7 && l.giorni_residui <= 30 && "text-amber-700",
                         )}
                       >

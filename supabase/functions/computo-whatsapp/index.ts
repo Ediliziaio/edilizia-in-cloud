@@ -111,7 +111,7 @@ async function pdf(db: Db, azienda: string, utente: string, id: string, revision
 
   const [impostazioni, archivio, aziendaRiga] = await Promise.all([
     modelloAzienda(db, azienda), archivioCondizioni(db, azienda),
-    db.from("companies").select("name, business_name, legal_address, legal_city, vat_number, email, phone, brand_primary_color, logo_url").eq("id", azienda).maybeSingle(),
+    db.from("companies").select("name, business_name, legal_address, legal_city, vat_number, email, phone, brand_primary_color, brand_secondary_color, logo_url").eq("id", azienda).maybeSingle(),
   ]);
   const c = aziendaRiga.data;
   if (aziendaRiga.error || !c) return json({ success: false, error: "azienda_non_leggibile" }, 422);
@@ -140,6 +140,7 @@ async function pdf(db: Db, azienda: string, utente: string, id: string, revision
     companyId: azienda, azienda: nome, dettagliAzienda: dettagli,
     datiAzienda: { partitaIva: c.vat_number, indirizzo: [c.legal_address, c.legal_city].filter(Boolean).join(", "), email: c.email, telefono: c.phone },
     colore: modello.colorePrimario || c.brand_primary_color || undefined,
+    coloreSecondario: modello.coloreSecondario || c.brand_secondary_color || undefined,
     // Gli asset sono già letti: la stampa non deve cercarli (niente client né canvas qui).
     veste: { ...veste, logo, logoPersonalizzato: "", immagineCopertina: "", fontSistemaCaricati, ...(fontCaricato ? { fontCaricato } : {}) },
     fotoCopertina: copertina ? { dati: copertina.dati, larghezza: copertina.larghezza, altezza: copertina.altezza } : null,

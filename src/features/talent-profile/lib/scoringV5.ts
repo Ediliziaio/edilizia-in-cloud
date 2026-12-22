@@ -487,7 +487,7 @@ export function getScoreColorV5(score: number): string {
  */
 export function getScoreClassV5(score: number): string {
   if (score < -30) return 'text-red-600 bg-red-50';
-  if (score < 0) return 'text-orange-600 bg-orange-50';
+  if (score < 0) return 'text-allerta-600 bg-allerta-50';
   if (score < 30) return 'text-yellow-600 bg-yellow-50';
   return 'text-green-600 bg-green-50';
 }

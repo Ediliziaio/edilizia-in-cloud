@@ -180,6 +180,8 @@ export function useShipmentDDTPDF() {
         email: az.email,
         pec: az.pec,
         logo_url: az.logo,
+        colore: az.colore,
+        coloreSecondario: az.coloreSecondario,
         company_id: ddtRec.company_id,
       };
 

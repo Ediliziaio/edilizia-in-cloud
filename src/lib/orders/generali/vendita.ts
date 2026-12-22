@@ -116,10 +116,13 @@ export interface AziendaVendita {
   email: string | null;
   partitaIva: string | null;
   logo: string | null;
+  colore?: string | null;
+  coloreSecondario?: string | null;
 }
 
 export const aziendaVendita = (a: AziendaDossier): AziendaVendita => ({
   nome: a.nome, indirizzo: a.indirizzo, telefono: a.telefono, email: a.email, partitaIva: a.partitaIva, logo: a.logo,
+  colore: a.colore, coloreSecondario: a.coloreSecondario,
 });
 
 export interface DatiSchedaVendita {

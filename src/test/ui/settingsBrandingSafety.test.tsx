@@ -131,7 +131,7 @@ describe("Branding: salvataggio e sincronizzazione", () => {
   it("il comando dei colori standard ripristina la palette precompilata senza generare un tema blu", async () => {
     state.brand = { ...state.brand, brand_primary_color: "#0F766E", brand_secondary_color: "#0F766E", brand_accent_color: "#EEFAF9" };
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Colori di EdiliziaInCloud" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Colori standard/ }));
     fireEvent.click(screen.getByRole("button", { name: "Salva marchio" }));
     await waitFor(() => expect(state.success).toHaveBeenCalledOnce());
     expect(state.brand).toMatchObject({ white_label_enabled: true, brand_primary_color: "#1E40AF", brand_secondary_color: null, brand_accent_color: "#DBEAFE", brand_text_on_primary: "#FFFFFF" });
