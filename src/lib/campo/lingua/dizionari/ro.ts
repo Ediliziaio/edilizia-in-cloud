@@ -76441,7 +76441,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Readuce culorile, numele și „Powered by” la original. Logoul, pictograma și adresele rămân.",
   "Si aggiorna mentre scegli.": "Se actualizează pe măsură ce alegi.",
   "Colori dell’azienda": "Culorile companiei",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "Fluturași fără înregistrarea contabilă a salariilor: exercițiul nu se închide cât timp lipsesc. Înregistrează-i din Personal → Salarii sau marchează lunile al căror cost este deja scris în altă parte.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "Fluturași fără înregistrarea contabilă a salariilor: exercițiul nu se închide cât timp lipsesc. Înregistrează-i din Personal → Salarii sau marchează lunile al căror cost este deja scris în altă parte.",
   "Costo registrato altrove: {motivo}": "Cost înregistrat în altă parte: {motivo}",
   "Dove è registrato il costo del personale": "Unde este înregistrat costul personalului",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "Doi fluturași ai aceleiași persoane în aceeași lună: indică pe cel cu al treisprezecelea salariu sau cu salariul suplimentar.",

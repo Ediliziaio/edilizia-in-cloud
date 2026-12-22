@@ -76421,7 +76421,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Kthen ngjyrat, emrin dhe «Powered by» në origjinal. Logoja, ikona dhe adresat mbeten.",
   "Si aggiorna mentre scegli.": "Përditësohet ndërsa zgjedh.",
   "Colori dell’azienda": "Ngjyrat e kompanisë",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "Fletëpagesa pa regjistrimin kontabël të pagave: ushtrimi nuk mbyllet derisa mungojnë. Regjistroji te Personeli → Pagat, ose shëno muajt kostoja e të cilëve është shkruar tashmë diku tjetër.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "Fletëpagesa pa regjistrimin kontabël të pagave: ushtrimi nuk mbyllet derisa mungojnë. Regjistroji te Personeli → Pagat, ose shëno muajt kostoja e të cilëve është shkruar tashmë diku tjetër.",
   "Costo registrato altrove: {motivo}": "Kosto e regjistruar diku tjetër: {motivo}",
   "Dove è registrato il costo del personale": "Ku është regjistruar kostoja e personelit",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "Dy fletëpagesa të së njëjtit person në të njëjtin muaj: trego cila është paga e trembëdhjetë ose paga shtesë.",

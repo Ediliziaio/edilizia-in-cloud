@@ -19,7 +19,7 @@ export function PagheScoperte({ companyId, anno }: { companyId: string; anno: nu
     <div className="space-y-2 rounded-lg border px-3 py-2 text-sm">
       {mesi.length > 0 && (
         <>
-          <p>{t("Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.")}</p>
+          <p>{t("Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.")}</p>
           <div className="flex flex-wrap items-center gap-1.5">
             {mesi.map((m) => {
               const scelto = daSegnare.includes(m);

@@ -76144,7 +76144,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "يرجّع الألوان والاسم و«Powered by» للأصل. اللوجو والأيقونة والعناوين تفضل.",
   "Si aggiorna mentre scegli.": "بتتحدّث وأنت بتختار.",
   "Colori dell’azienda": "ألوان الشركة",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "فيه قسائم مرتبات من غير قيد محاسبي للأجور: السنة المالية مش هتتقفل طول ما هي ناقصة. سجلها من الموظفين ← المرتبات، أو علّم الشهور اللي تكلفتها مكتوبة بالفعل في مكان تاني.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "فيه قسائم مرتبات من غير قيد محاسبي للأجور: السنة المالية مش هتتقفل طول ما هي ناقصة. سجلها من الموظفين ← المرتبات، أو علّم الشهور اللي تكلفتها مكتوبة بالفعل في مكان تاني.",
   "Costo registrato altrove: {motivo}": "التكلفة متسجلة في مكان تاني: {motivo}",
   "Dove è registrato il costo del personale": "تكلفة الموظفين متسجلة فين",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "قسيمتين مرتب لنفس الشخص في نفس الشهر: حدد أنهي واحدة الشهر التالت عشر أو الشهر الإضافي.",

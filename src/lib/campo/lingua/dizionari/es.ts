@@ -76144,7 +76144,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Devuelve colores, nombre y «Powered by» al original. Logo, icono y direcciones se mantienen.",
   "Si aggiorna mentre scegli.": "Se actualiza mientras eliges.",
   "Colori dell’azienda": "Colores de la empresa",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "Nóminas sin asiento contable: el ejercicio no se cierra mientras falten. Regístralas en Personal → Nóminas, o marca los meses cuyo coste ya está anotado en otro sitio.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "Nóminas sin asiento contable: el ejercicio no se cierra mientras falten. Regístralas en Personal → Nóminas, o marca los meses cuyo coste ya está anotado en otro sitio.",
   "Costo registrato altrove: {motivo}": "Coste registrado en otro sitio: {motivo}",
   "Dove è registrato il costo del personale": "Dónde está registrado el coste de personal",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "Dos nóminas de la misma persona en el mismo mes: indica cuál es la paga decimotercera o la adicional.",

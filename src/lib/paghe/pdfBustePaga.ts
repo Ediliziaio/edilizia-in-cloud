@@ -91,6 +91,7 @@ async function ridisegnaPagine(file: FilePaghe, pagine: number[]): Promise<Uint8
   const doc = await caricamento.promise;
   const nuovo = await PDFDocument.create();
   try {
+    if (pagine.length === doc.numPages) return file.byte;
     for (const indice of pagine) {
       const pagina = await doc.getPage(indice + 1);
       const misura = pagina.getViewport({ scale: 1 });
@@ -115,8 +116,9 @@ async function ridisegnaPagine(file: FilePaghe, pagine: number[]): Promise<Uint8
 export async function ritagliaPdf(file: FilePaghe, pagine: number[]): Promise<Uint8Array> {
   const { PDFDocument } = await import("pdf-lib");
   const sorgente = await PDFDocument.load(file.byte, { ignoreEncryption: true });
-  if (pagine.length === sorgente.getPageCount()) return file.byte;
+  // Prima di contare le pagine: in un file protetto anche l'indice può essere cifrato, e contarle dà errore.
   if (sorgente.isEncrypted) return ridisegnaPagine(file, pagine);
+  if (pagine.length === sorgente.getPageCount()) return file.byte;
   const nuovo = await PDFDocument.create();
   for (const pagina of await nuovo.copyPages(sorgente, pagine)) nuovo.addPage(pagina);
   return nuovo.save();

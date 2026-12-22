@@ -76144,7 +76144,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Restores the original colours, name and “Powered by”. Logo, icon and addresses stay.",
   "Si aggiorna mentre scegli.": "Updates as you choose.",
   "Colori dell’azienda": "Company colours",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "Payslips without a payroll entry: the financial year can't be closed until they are recorded. Record them in Staff → Payroll, or mark the months whose cost is already booked elsewhere.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "Payslips without a payroll entry: the financial year can't be closed until they are recorded. Record them in Staff → Payroll, or mark the months whose cost is already booked elsewhere.",
   "Costo registrato altrove: {motivo}": "Cost recorded elsewhere: {motivo}",
   "Dove è registrato il costo del personale": "Where the staff cost is recorded",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "Two payslips for the same person in the same month: say which one is the thirteenth-month or extra-month pay.",

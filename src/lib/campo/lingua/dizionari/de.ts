@@ -76144,7 +76144,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Setzt Farben, Name und „Powered by“ auf das Original zurück. Logo, Symbol und Adressen bleiben.",
   "Si aggiorna mentre scegli.": "Aktualisiert sich bei der Auswahl.",
   "Colori dell’azienda": "Unternehmensfarben",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "Lohnabrechnungen ohne Lohnbuchung: Das Geschäftsjahr lässt sich nicht abschließen, solange sie fehlen. Buche sie unter Personal → Löhne oder markiere die Monate, deren Kosten schon anderswo gebucht sind.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "Lohnabrechnungen ohne Lohnbuchung: Das Geschäftsjahr lässt sich nicht abschließen, solange sie fehlen. Buche sie unter Personal → Löhne oder markiere die Monate, deren Kosten schon anderswo gebucht sind.",
   "Costo registrato altrove: {motivo}": "Kosten anderswo gebucht: {motivo}",
   "Dove è registrato il costo del personale": "Wo die Personalkosten gebucht sind",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "Zwei Abrechnungen derselben Person im selben Monat: Gib an, welche das 13. Monatsgehalt oder das Zusatzgehalt ist.",

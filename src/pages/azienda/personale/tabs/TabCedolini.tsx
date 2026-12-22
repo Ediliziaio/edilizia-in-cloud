@@ -464,11 +464,11 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       // il pagamento si registra nello Scadenzario, con data e conto, e il cedolino lo segue da solo.
       if (stato === "pagato") {
         const { data: riga, error: errScadenza } = await supabase.from("hr_cedolini")
-          .select("scadenza:scadenze(due_date, status)" as "id").eq("company_id", companyId).eq("id", id).maybeSingle();
+          .select("scadenza:scadenze(due_date, status, description)" as "id").eq("company_id", companyId).eq("id", id).maybeSingle();
         if (errScadenza) throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
-        const scadenza = (riga as unknown as { scadenza: { due_date: string | null; status: string } | null } | null)?.scadenza;
+        const scadenza = (riga as unknown as { scadenza: { due_date: string | null; status: string; description: string | null } | null } | null)?.scadenza;
         if (scadenza && !["pagata", "annullata"].includes(scadenza.status)) {
-          return { nome: current.employee_name ?? "", anno: (scadenza.due_date ?? `${current.anno}`).slice(0, 4) };
+          return { cerca: scadenza.description ?? "", anno: (scadenza.due_date ?? `${current.anno}`).slice(0, 4) };
         }
       }
       const { data, error } = await supabase.from("hr_cedolini").update({ stato })
@@ -483,7 +483,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     onSuccess: (daPagare) => {
       if (!daPagare) return;
       toast.info(t("Registra qui il pagamento dello stipendio: il cedolino diventa «Pagato» da solo."), { duration: 10000 });
-      navigate(`/azienda/scadenzario?${new URLSearchParams({ periodo: "anno", anno: daPagare.anno, cerca: daPagare.nome })}`);
+      navigate(`/azienda/scadenzario?${new URLSearchParams({ periodo: "anno", anno: daPagare.anno, cerca: daPagare.cerca })}`);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });

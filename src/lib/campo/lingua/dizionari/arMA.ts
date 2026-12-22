@@ -76144,7 +76144,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "كيرجع الألوان والسمية و«Powered by» للأصل. اللوغو والأيقونة والعناوين كيبقاو.",
   "Si aggiorna mentre scegli.": "كتبدل وانت كتختار.",
   "Colori dell’azienda": "ألوان الشركة",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "كاينين ورقات الخلاص بلا قيد محاسبي ديال الأجور: السنة المالية ما كتسدش حتى يتسجلو. سجلهم من المستخدمين ← الأجور، ولا علّم الشهور اللي التكلفة ديالها مكتوبة ديجا فبلاصة أخرى.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "كاينين ورقات الخلاص بلا قيد محاسبي ديال الأجور: السنة المالية ما كتسدش حتى يتسجلو. سجلهم من المستخدمين ← الأجور، ولا علّم الشهور اللي التكلفة ديالها مكتوبة ديجا فبلاصة أخرى.",
   "Costo registrato altrove: {motivo}": "التكلفة مسجلة فبلاصة أخرى: {motivo}",
   "Dove è registrato il costo del personale": "فين مسجلة تكلفة المستخدمين",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "جوج ورقات خلاص ديال نفس الشخص فنفس الشهر: بيّن شكون هي ديال الشهر الثالث عشر ولا الشهر الإضافي.",

@@ -76144,7 +76144,7 @@ const dizionario: Dizionario = {
   "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Rétablit les couleurs, le nom et « Powered by » d'origine. Logo, icône et adresses restent.",
   "Si aggiorna mentre scegli.": "Se met à jour pendant que vous choisissez.",
   "Colori dell’azienda": "Couleurs de l'entreprise",
-  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Personale → Paghe, oppure segna i mesi il cui costo è già scritto altrove.": "Bulletins sans écriture de paie : l'exercice ne se clôture pas tant qu'elles manquent. Enregistre-les depuis Personnel → Paie, ou marque les mois dont le coût est déjà inscrit ailleurs.",
+  "Cedolini senza prima nota paghe: l'esercizio non si chiude finché mancano. Registrali da Gestione del Personale → Cedolini, oppure segna i mesi il cui costo è già scritto altrove.": "Bulletins sans écriture de paie : l'exercice ne se clôture pas tant qu'elles manquent. Enregistre-les depuis Personnel → Paie, ou marque les mois dont le coût est déjà inscrit ailleurs.",
   "Costo registrato altrove: {motivo}": "Coût enregistré ailleurs : {motivo}",
   "Dove è registrato il costo del personale": "Où est enregistré le coût du personnel",
   "Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.": "Deux bulletins de la même personne le même mois : indique lequel est le treizième mois ou le mois supplémentaire.",
