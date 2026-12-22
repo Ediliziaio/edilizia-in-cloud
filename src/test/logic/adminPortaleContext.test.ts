@@ -28,16 +28,18 @@ describe("AdminPortalePage / PortalePage admin context", () => {
   });
 
   describe("seed cantiere disabilitato in admin", () => {
-    it("useState courses parte da [] in admin (no defaultCourses)", () => {
+    it("useState courses parte da [] in admin", () => {
       expect(portalPageSource).toMatch(
         /useState<PortalCourse\[\]>\([\s\S]+?isAdminContext \? \[\] : loadCourses/,
       );
     });
 
-    it("effetto fetch remote skippa seed quando DB vuoto in admin", () => {
-      expect(portalPageSource).toContain("if (isAdminContext) return;");
-      // Il commento spiega esplicitamente il bug fix
-      expect(portalPageSource).toContain("NON seediamo i corsi cantiere");
+    // Fino al 22/12/2026 il blocco valeva solo per l'admin: in ogni azienda senza corsi, aprire la pagina ne salvava tre
+    // finti, due già pubblicati. Ora nessuno, in nessun contesto.
+    it("nessun corso di esempio, né in admin né in azienda", () => {
+      expect(portalPageSource).not.toContain("defaultCourses");
+      expect(portalPageSource).not.toContain("sicurezza-base");
+      expect(portalPageSource.match(/savePortalCourse\(/g)).toHaveLength(1);
     });
 
     it("effetto localStorage skippa scrittura in admin", () => {
@@ -49,50 +51,28 @@ describe("AdminPortalePage / PortalePage admin context", () => {
     });
   });
 
-  describe("hero header non duplicato", () => {
-    it("hero PortalePage condizionale via !isAdminContext", () => {
-      // Il blocco hero "Portale · Beta operativa" è wrapped in
-      // {!isAdminContext && (...)}. (Il bollino «Sync Supabase» non c'è più:
-      // lo stato si mostra solo quando non è sincronizzato.)
-      expect(portalPageSource).toContain("{!isAdminContext && (");
-      // Sotto deve esserci il GraduationCap dell'hero
-      const heroBlock =
-        portalPageSource.match(/\{!isAdminContext && \(\s*<div className="flex items-start gap-4">[\s\S]+?Beta operativa/)?.[0] ?? "";
-      expect(heroBlock).toContain("Beta operativa");
-    });
-  });
-
-  describe("tab azienda-edile nascoste in admin", () => {
-    // 2026-08: la condizione inline {!isAdminContext && (...)} e' diventata la
-    // variabile showAuthoringMgmt (commit "Formazione: ri-allocazione tab").
-    // La protezione non e' sparita, si e' spostata — ed e' anche piu' stretta,
-    // perche' ora richiede pure mode === "builder". Il test verifica la
-    // sostanza (i tab d'azienda restano fuori dall'admin) invece della forma.
-    it("showAuthoringMgmt esclude l'admin", () => {
-      expect(portalPageSource).toContain("showAuthoringMgmt = !isAdminContext");
+  describe("gestione solo nel Superadmin", () => {
+    it("il Portale dell'azienda mostra la sola pagina utente", () => {
+      expect(portalPageSource).toContain('const showBuilder = mode === "full"');
+      expect(portalPageSource).toContain('mode?: "full" | "library"');
+      expect(portalPageSource).not.toContain("Beta operativa");
     });
 
-    it("tab Procedure/Accessi/Persone gated da showAuthoringMgmt", () => {
-      const tabsBlock =
-        portalPageSource.match(/\{showAuthoringMgmt && \(\s*<>\s*<TabsTrigger value="procedure"[\s\S]+?Persone[\s\S]+?<\/>\s*\)\}/)?.[0] ?? "";
-      expect(tabsBlock).not.toBe("");
-      expect(tabsBlock).toContain('value="procedure"');
-      expect(tabsBlock).toContain('value="accessi"');
-      expect(tabsBlock).toContain('value="persone"');
-    });
-
-    it("tab Corsi / Builder / Pagina utente restano sempre visibili", () => {
-      // Questi 3 tab vengono renderizzati fuori dal blocco condizionale
-      // {!isAdminContext && (...)} dei tab azienda-edile.
-      // Il TabsList contiene tutti i tab in ordine: corsi → builder →
-      // (cond: procedure, accessi, persone) → preview.
+    it("la gestione tiene Corsi / Builder / Pagina utente, senza le schede dell'azienda", () => {
       const tabsListBlock =
         portalPageSource.match(/<TabsList[\s\S]+?<\/TabsList>/)?.[0] ?? "";
       expect(tabsListBlock).toContain('value="corsi"');
       expect(tabsListBlock).toContain('value="builder"');
       expect(tabsListBlock).toContain('value="preview"');
-      // I tab condizionali sono dentro la TabsList, dietro showAuthoringMgmt
-      expect(tabsListBlock).toContain("{showAuthoringMgmt && (");
+      for (const scheda of ["procedure", "accessi", "persone", "riepilogo"]) {
+        expect(portalPageSource).not.toContain(`value="${scheda}"`);
+      }
+    });
+
+    it("«Crea corsi» dell'azienda è una pagina sua", () => {
+      const rotte = readFileSync(resolve(process.cwd(), "src/routes/companyRoutes.tsx"), "utf8");
+      expect(rotte).toMatch(/path="corsi" element=\{withCompanyPermission\("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage \/>/);
+      expect(rotte).toMatch(/path="personale\/portale"[^\n]+<PortalePage mode="library" \/>/);
     });
   });
 

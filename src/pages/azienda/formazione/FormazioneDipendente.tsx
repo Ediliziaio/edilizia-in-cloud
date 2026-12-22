@@ -71,6 +71,10 @@ import {
   type PortalLearningEnrollment,
 } from "@/lib/portalLearningApi";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { VisoreContenuto } from "@/components/formazione/VisoreContenuto";
+import { usePermissions } from "@/hooks/usePermissions";
+import { supabase } from "@/integrations/supabase/client";
+import { TIPI_CONTENUTO, contenutiGenerali, corsoVisibile, gruppoPersona, haFile, siApre, tipoVero } from "@/lib/formazione/corsi";
 
 // ─── Helpers locali ──────────────────────────────────────────────────────────
 
@@ -78,7 +82,7 @@ const AREA_META: Record<PortalArea, { label: string; className: string }> = {
   sicurezza: { label: "Sicurezza", className: "border-red-200 bg-red-50 text-red-700" },
   procedure: { label: "Procedure", className: "border-amber-200 bg-amber-50 text-amber-700" },
   commerciale: { label: "Commerciale", className: "border-violet-200 bg-violet-50 text-violet-700" },
-  onboarding: { label: "Onboarding", className: "border-blue-200 bg-blue-50 text-blue-700" },
+  onboarding: { label: "Nuovi assunti", className: "border-blue-200 bg-blue-50 text-blue-700" },
   tecnica: { label: "Tecnica", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
 };
 
@@ -87,17 +91,6 @@ const AREA_META: Record<PortalArea, { label: string; className: string }> = {
 function isMandatoryArea(area: PortalArea): boolean {
   return area === "sicurezza" || area === "procedure";
 }
-
-const ASSET_TYPE_LABEL: Record<PortalAssetType, string> = {
-  video: "Video",
-  pdf: "PDF",
-  procedura: "Procedura",
-  quiz: "Quiz",
-  link: "Link",
-  testo: "Testo",
-  immagine: "Immagine",
-  documento: "Documento",
-};
 
 function AssetTypeIcon({ type, className }: { type: PortalAssetType; className?: string }) {
   switch (type) {
@@ -187,16 +180,39 @@ export default function FormazioneDipendente() {
     staleTime: 30_000,
   });
 
-  const published = useMemo(
-    () => (coursesQuery.data ?? []).filter((c) => c.status === "pubblicato"),
-    [coursesQuery.data],
-  );
-
   const enrollmentByCourse = useMemo(() => {
     const map = new Map<string, PortalLearningEnrollment>();
     for (const e of enrollmentsQuery.data ?? []) map.set(e.courseId, e);
     return map;
   }, [enrollmentsQuery.data]);
+
+  // «Per chi» di un corso (operai, ufficio…) prima si sceglieva ma non cambiava niente: ognuno vedeva tutto. La propria
+  // mansione ognuno la può leggere; se manca, o se la lettura fallisce, non si nasconde nulla.
+  const { canManagePortal, canCreateCourses } = usePermissions();
+  const gestisce = canManagePortal || canCreateCourses;
+  const gruppoQuery = useQuery({
+    queryKey: ["formazione-gruppo", companyId, userId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hr_profili")
+        .select("mansione, reparto")
+        .eq("company_id", companyId as string)
+        .eq("user_id", userId as string)
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data ? gruppoPersona(data) : null;
+    },
+    enabled: !!companyId && !!userId && !gestisce,
+    staleTime: 5 * 60_000,
+  });
+  const gruppo = gruppoQuery.data ?? null;
+
+  const published = useMemo(
+    () => (coursesQuery.data ?? []).filter((c) =>
+      c.status === "pubblicato" && corsoVisibile(c, { gruppo, iscritto: enrollmentByCourse.has(c.id), gestisce })),
+    [coursesQuery.data, enrollmentByCourse, gruppo, gestisce],
+  );
 
   // Stessa regola del Portale (lib/formazione/avanzamentoCorsi): il massimo tra
   // i moduli spuntati su questo dispositivo e l'avanzamento salvato. `selectedId`
@@ -259,7 +275,7 @@ export default function FormazioneDipendente() {
     );
   }
 
-  const loading = coursesQuery.isLoading || (!!userId && enrollmentsQuery.isLoading);
+  const loading = coursesQuery.isLoading || (!!userId && enrollmentsQuery.isLoading) || gruppoQuery.isLoading;
 
   // "Assegnati a te": corsi che un admin ti ha assegnato (enrollment.assignedBy)
   // e non ancora completati → priorità massima, ordinati per scadenza.
@@ -542,7 +558,7 @@ function CourseCard({
           <span>{progress}%</span>
           <span className="font-medium text-blue-700">{t(ctaLabel(progress))} →</span>
         </div>
-        <Progress value={progress} className="h-2" />
+        <Progress value={progress} className="h-2 bg-slate-200" />
       </div>
     </button>
   );
@@ -620,7 +636,7 @@ function CoursePlayer({
   const progress = avanzamentoCorso(totalModules, completed.length, avanzamentoSalvato);
 
   const area = AREA_META[course.area];
-  const courseAssets = course.assets.filter((a) => !a.moduleId);
+  const courseAssets = contenutiGenerali(course);
 
   const persist = async (ids: string[]) => {
     salvaModuliSpuntati(companyId, userId, course.id, ids);
@@ -675,18 +691,18 @@ function CoursePlayer({
 
   const openAsset = async (asset: PortalLearningAsset, siblings: PortalLearningAsset[] = [asset]) => {
     const index = Math.max(0, siblings.findIndex((a) => a.id === asset.id));
-    // Testo/procedura: nessun file, mostra il contenuto direttamente nel visore.
-    if (asset.type === "testo") {
+    const raw = haFile(asset) ? asset.downloadUrl || asset.source || "" : "";
+    // Nessun file: si legge il testo scritto nel corso, qualunque sia il tipo (procedura, domande, testo).
+    if (!raw) {
+      if (!siApre(asset)) {
+        toast.error(t("Materiale non ancora disponibile."));
+        return;
+      }
       markViewed(asset);
       setViewer({ asset, url: null, siblings, index });
       if (companyId) {
         void logPortalCourseActivity(companyId, course.id, "asset_open", { assetId: asset.id, title: asset.title });
       }
-      return;
-    }
-    const raw = asset.downloadUrl || asset.source || "";
-    if (!raw || raw.startsWith("locale/")) {
-      toast.error(t("Materiale non ancora disponibile."));
       return;
     }
     let url: string | null = raw;
@@ -748,7 +764,7 @@ function CoursePlayer({
               {progress}%
             </span>
           </div>
-          <Progress value={progress} className="h-2.5" />
+          <Progress value={progress} className="h-2.5 bg-slate-200" />
         </div>
       </header>
 
@@ -835,6 +851,17 @@ function CoursePlayer({
               </section>
             );
           })}
+          {/* I materiali fuori dai moduli: prima si vedevano solo nei corsi senza moduli, cioè mai. */}
+          {courseAssets.length > 0 && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm max-sm:rounded-xl max-sm:p-3">
+              <h3 className="font-bold text-slate-950 max-sm:text-sm">{t("Materiali del corso")}</h3>
+              <div className="mt-3 space-y-2 max-sm:mt-2 max-sm:space-y-1.5">
+                {courseAssets.map((asset) => (
+                  <AssetRow key={asset.id} asset={asset} viewed={viewed.includes(asset.id)} onOpen={() => openAsset(asset, courseAssets)} />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -860,7 +887,7 @@ function CoursePlayer({
                   <span className="truncate">{viewer.asset.title}</span>
                 </DialogTitle>
               </DialogHeader>
-              <MaterialViewer asset={viewer.asset} url={viewer.url} />
+              <VisoreContenuto asset={viewer.asset} url={viewer.url} />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {viewer.siblings.length > 1 && (
@@ -920,100 +947,6 @@ function CoursePlayer({
   );
 }
 
-// ─── Visore materiali IN-PLACE (video / PDF / immagine / testo) ──────────────
-function youTubeId(url: string): string | null {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{11})/);
-  return m ? m[1] : null;
-}
-function vimeoId(url: string): string | null {
-  const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
-  return m ? m[1] : null;
-}
-
-// iOS (Safari/WKWebView) renderizza i PDF in iframe mostrando SOLO la prima pagina,
-// senza scroll (limite WebKit) → su iPhone/iPad i materiali multi-pagina vanno aperti
-// esternamente. Guard typeof per il prerender Node; Macintosh+maxTouchPoints = iPadOS 13+.
-const IS_IOS =
-  typeof navigator !== "undefined" &&
-  (/iP(hone|ad|od)/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1));
-
-function MaterialViewer({ asset, url }: { asset: PortalLearningAsset; url: string | null }) {
-  const t = useT();
-  if (asset.type === "testo") {
-    return (
-      <div className="max-h-[55dvh] overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700 sm:max-h-[70dvh]">
-        {asset.content || t("Nessun contenuto.")}
-      </div>
-    );
-  }
-  if (!url) return <p className="py-8 text-center text-sm text-slate-500">{t("Materiale non disponibile.")}</p>;
-
-  if (asset.type === "immagine") {
-    return <img src={url} alt={asset.title} className="mx-auto max-h-[72vh] rounded-lg object-contain" />;
-  }
-
-  if (asset.type === "video") {
-    const yt = youTubeId(url);
-    const vm = vimeoId(url);
-    if (yt) {
-      return (
-        <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
-          <iframe
-            className="h-full w-full"
-            src={`https://www.youtube.com/embed/${yt}`}
-            title={asset.title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      );
-    }
-    if (vm) {
-      return (
-        <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
-          <iframe
-            className="h-full w-full"
-            src={`https://player.vimeo.com/video/${vm}`}
-            title={asset.title}
-            allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-      );
-    }
-    return <video src={url} controls playsInline className="max-h-[60dvh] w-full rounded-lg bg-black sm:max-h-[72dvh]" />;
-  }
-
-  if (asset.type === "pdf" || asset.type === "documento" || asset.type === "procedura") {
-    if (IS_IOS) {
-      return (
-        <div className="rounded-lg bg-slate-50 p-8 text-center">
-          <p className="text-sm text-slate-600">{t("Su iPhone e iPad il documento si apre a schermo intero.")}</p>
-          <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block">
-            <Button className="gap-2">
-              <ExternalLink className="h-4 w-4" /> {t("Apri il documento")}
-            </Button>
-          </a>
-        </div>
-      );
-    }
-    return <iframe src={url} title={asset.title} className="h-[60dvh] w-full rounded-lg border border-slate-200 sm:h-[72dvh]" />;
-  }
-
-  // link / quiz / altro non embeddabile → apri esterno
-  return (
-    <div className="rounded-lg bg-slate-50 p-8 text-center">
-      <p className="text-sm text-slate-600">{t("Questo materiale si apre in una nuova scheda.")}</p>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block">
-        <Button className="gap-2">
-          <ExternalLink className="h-4 w-4" /> {t("Apri il materiale")}
-        </Button>
-      </a>
-    </div>
-  );
-}
-
 function AssetRow({
   asset,
   viewed,
@@ -1024,9 +957,7 @@ function AssetRow({
   onOpen: () => void;
 }) {
   const t = useT();
-  const hasContent = asset.type === "testo" && !!asset.content;
-  const hasFile = !!(asset.downloadUrl || asset.source) && !(asset.source ?? "").startsWith("locale/");
-  const canOpen = hasFile || hasContent;
+  const canOpen = siApre(asset), type = tipoVero(asset);
   return (
     <button
       type="button"
@@ -1041,20 +972,21 @@ function AssetRow({
       {viewed ? (
         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
       ) : (
-        <AssetTypeIcon type={asset.type} className="h-4 w-4 shrink-0 text-blue-600" />
+        <AssetTypeIcon type={type} className="h-4 w-4 shrink-0 text-blue-600" />
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-900">{asset.title}</p>
         <p className="text-xs text-slate-500">
-          {t(ASSET_TYPE_LABEL[asset.type])}
-          {asset.duration ? ` · ${asset.duration}` : ""}
+          {t(TIPI_CONTENUTO[type])}
+          {/* «12 pagine» o «18 min» su un contenuto che ha solo un testo non è vero. */}
+          {asset.duration && type === asset.type ? ` · ${asset.duration}` : ""}
           {viewed ? ` ${t("· visto")}` : ""}
         </p>
       </div>
       {canOpen && (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-blue-700">
-          {asset.type === "video" ? <PlayCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          {viewed ? t("Rivedi") : asset.type === "video" ? t("Guarda") : t("Apri")}
+          {type === "video" ? <PlayCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {viewed ? t("Rivedi") : type === "video" ? t("Guarda") : t("Apri")}
         </span>
       )}
     </button>

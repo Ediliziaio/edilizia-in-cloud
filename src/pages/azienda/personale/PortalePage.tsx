@@ -1,5 +1,4 @@
-import { useStatisticheIscrizioniCorsi } from "@/hooks/useStatisticheIscrizioniCorsi";
-import { type StatisticheIscrizioniCorso } from "@/lib/formazione/statisticheIscrizioni";
+import { MODELLI_CORSO } from "@/lib/formazione/modelliCorso";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useSearchParams } from "react-router-dom";
@@ -8,7 +7,6 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  BarChart3,
   BookMarked,
   BookOpenCheck,
   BriefcaseBusiness,
@@ -74,24 +72,15 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePermissions } from "@/hooks/usePermissions";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import {
   PORTAL_ALLOWED_MATERIAL_MIME_TYPES,
   PORTAL_MAX_MATERIAL_SIZE_BYTES,
   PORTAL_MATERIAL_ACCEPT,
   createPortalMaterialSignedUrl,
-  getPortalAudienceCounts,
   isPortalLearningUnavailable,
-  listAllPortalCourseEnrollments,
   listPortalCourseEnrollments,
-  listPortalCourseProgress,
   listPortalCourses,
   logPortalCourseActivity,
-  assignPortalCourseToUsers,
   savePortalCourseEnrollment,
   savePortalCourse,
   uploadPortalMaterial,
@@ -104,14 +93,13 @@ import {
   moduliDaMostrare,
   salvaModuliSpuntati,
 } from "@/lib/formazione/avanzamentoCorsi";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type PortalCourseStatus = "bozza" | "pubblicato" | "revisione";
 type PortalArea = "sicurezza" | "procedure" | "commerciale" | "onboarding" | "tecnica";
 type PortalAudience = "tutti" | "operai" | "ufficio" | "commerciali" | "capicantiere";
 type PortalAssetType = "video" | "pdf" | "procedura" | "quiz" | "link" | "testo" | "immagine" | "documento";
 type LearnerCourseFilter = "tutti" | "in_corso" | "da_iniziare" | "completati";
-type PortalKnowledgeFilter = "tutti" | "procedure" | "manuali" | "regolamenti" | "quiz";
 type PortalLessonBlockType =
   | "video"
   | "testo"
@@ -204,22 +192,6 @@ interface PortalTemplate {
   assets: PortalAsset[];
 }
 
-interface PortalKnowledgeItem {
-  id: string;
-  title: string;
-  category: Exclude<PortalKnowledgeFilter, "tutti">;
-  asset: PortalAsset;
-  course: PortalCourse;
-  moduleTitle: string;
-  hasResource: boolean;
-  requiresAcknowledgement: boolean;
-  version: string;
-  responsible: string;
-  reviewDue: string;
-  visibility: string;
-  governanceStatus: "ok" | "revisione" | "incompleto";
-}
-
 const STORAGE_KEY = "eic-personale-portale-courses-v1";
 const LEARNER_STATE_KEY = "eic-personale-portale-learner-state-v1";
 
@@ -257,7 +229,7 @@ const areaLabels: Record<PortalArea, string> = {
   sicurezza: "Sicurezza",
   procedure: "Procedure",
   commerciale: "Commerciale",
-  onboarding: "Onboarding",
+  onboarding: "Nuovi assunti",
   tecnica: "Tecnica",
 };
 
@@ -269,368 +241,11 @@ const audienceLabels: Record<PortalAudience, string> = {
   capicantiere: "Capicantiere",
 };
 
-const knowledgeCategoryLabels: Record<PortalKnowledgeFilter, string> = {
-  tutti: "Tutti",
-  procedure: "Procedure",
-  manuali: "Manuali",
-  regolamenti: "Regolamenti",
-  quiz: "Quiz",
-};
-
 const statusClasses: Record<PortalCourseStatus, string> = {
   bozza: "border-slate-200 bg-slate-50 text-slate-700",
   pubblicato: "border-emerald-200 bg-emerald-50 text-emerald-700",
   revisione: "border-amber-200 bg-amber-50 text-amber-700",
 };
-
-const defaultCourses: PortalCourse[] = [
-  {
-    id: "sicurezza-base",
-    title: "Sicurezza base in cantiere",
-    description: "Percorso obbligatorio per DPI, accesso cantiere, segnaletica e comportamento operativo.",
-    area: "sicurezza",
-    audience: "operai",
-    status: "pubblicato",
-    owner: "HR",
-    updatedAt: "Aggiornato oggi",
-    enrolled: 38,
-    completion: 76,
-    modules: [
-      { id: "m1", title: "Accesso e DPI", description: "Regole minime prima di entrare in cantiere.", lessons: 2, duration: "28 min", completedRate: 82 },
-      { id: "m2", title: "Rischi operativi", description: "Cadute, movimentazione carichi e procedure di emergenza.", lessons: 2, duration: "42 min", completedRate: 71 },
-      { id: "m3", title: "Quiz finale", description: "Verifica interna con esito tracciabile.", lessons: 1, duration: "8 min", completedRate: 64 },
-    ],
-    assets: [
-      {
-        id: "a1",
-        title: "Manuale DPI aziendale",
-        type: "pdf",
-        duration: "12 pagine",
-        moduleId: "m1",
-        content:
-          "Manuale operativo sintetico: controllo casco, scarpe antinfortunistiche, guanti, occhiali, gilet alta visibilita e verifica autorizzazioni prima dell'accesso.",
-      },
-      {
-        id: "a2",
-        title: "Video accesso cantiere",
-        type: "video",
-        duration: "6 min",
-        moduleId: "m1",
-        downloadable: false,
-        content:
-          "Storyboard video demo: ingresso in cantiere, check DPI, firma presenza, identificazione area di lavoro e comunicazione al capocantiere.",
-      },
-      {
-        id: "a3",
-        title: "Video: cadute e movimentazione carichi",
-        type: "video",
-        duration: "8 min",
-        moduleId: "m2",
-        downloadable: false,
-        content:
-          "Storyboard video demo: rischio caduta dall'alto, uso imbracatura, movimentazione manuale e meccanica dei carichi, aree di manovra e segnalazione.",
-      },
-      {
-        id: "a4",
-        title: "Procedure di emergenza",
-        type: "procedura",
-        duration: "6 step",
-        moduleId: "m2",
-        content:
-          "1. Riconosci l'emergenza.\n2. Metti in sicurezza te stesso.\n3. Dai l'allarme.\n4. Segui le vie di fuga.\n5. Raggiungi il punto di raccolta.\n6. Segnala al preposto.",
-      },
-      {
-        id: "a5",
-        title: "Quiz presa visione sicurezza",
-        type: "quiz",
-        duration: "8 domande",
-        moduleId: "m3",
-        content:
-          "Verifica finale a risposta multipla su DPI, accesso cantiere, rischi operativi ed emergenze. Esito tracciabile per l'abilitazione.",
-      },
-    ],
-  },
-  {
-    id: "procedure-oda-ddt",
-    title: "Procedure acquisti, ODA e DDT",
-    description: "Come richiedere materiale, confermare ricezioni, allegare DDT e gestire anomalie fornitore.",
-    area: "procedure",
-    audience: "ufficio",
-    status: "pubblicato",
-    owner: "Operations",
-    updatedAt: "Aggiornato 2 giorni fa",
-    enrolled: 12,
-    completion: 58,
-    modules: [
-      { id: "m1", title: "Richiesta materiale", description: "Dal bisogno di cantiere alla richiesta interna.", lessons: 2, duration: "18 min", completedRate: 74 },
-      { id: "m2", title: "Ricezione DDT", description: "Controlli, foto colli, seriali e carico magazzino.", lessons: 2, duration: "36 min", completedRate: 48 },
-    ],
-    assets: [
-      {
-        id: "a3",
-        title: "Video: dalla richiesta all'ODA",
-        type: "video",
-        duration: "5 min",
-        moduleId: "m1",
-        downloadable: false,
-        content:
-          "Storyboard video demo: come nasce il bisogno in cantiere, compilazione richiesta interna, approvazione e trasformazione in ordine di acquisto (ODA).",
-      },
-      {
-        id: "a4",
-        title: "Modulo richiesta materiale",
-        type: "pdf",
-        duration: "1 pagina",
-        moduleId: "m1",
-        content:
-          "Campi minimi della richiesta: cantiere, referente, materiale, quantita, data richiesta, urgenza e note per l'ufficio acquisti.",
-      },
-      {
-        id: "a1",
-        title: "Checklist ricezione merce",
-        type: "procedura",
-        duration: "7 step",
-        moduleId: "m2",
-        content:
-          "1. Verifica fornitore e ODA.\n2. Conta colli e bancali.\n3. Controlla danni visibili.\n4. Fotografa anomalie.\n5. Abbina DDT all'ordine.\n6. Carica magazzino.\n7. Segnala extra o mancanze.",
-      },
-      {
-        id: "a2",
-        title: "Template contestazione fornitore",
-        type: "pdf",
-        duration: "1 pagina",
-        moduleId: "m2",
-        content:
-          "Oggetto: contestazione consegna ODA [numero]. Indicare DDT, materiale mancante/danneggiato, foto allegate, richiesta di reintegro e nuova data confermata.",
-      },
-    ],
-  },
-  {
-    id: "vendita-serramenti",
-    title: "Formazione commerciale serramenti",
-    description: "Script, obiezioni, sopralluogo consultivo e presentazione preventivo ad alto valore.",
-    area: "commerciale",
-    audience: "commerciali",
-    status: "revisione",
-    owner: "Sales",
-    updatedAt: "Aggiornato ieri",
-    enrolled: 6,
-    completion: 31,
-    modules: [
-      { id: "m1", title: "Diagnosi del cliente", description: "Domande guida per capire urgenza, budget e motivazione.", lessons: 4, duration: "25 min", completedRate: 38 },
-      { id: "m2", title: "Presentazione offerta", description: "Come raccontare investimento, garanzie e differenziatori.", lessons: 3, duration: "22 min", completedRate: 24 },
-    ],
-    assets: [
-      {
-        id: "a1",
-        title: "Script chiamata lead caldo",
-        type: "pdf",
-        duration: "3 pagine",
-        content:
-          "Apertura: conferma richiesta e contesto. Diagnosi: urgenza, budget, decision maker, motivazione. Chiusura: prossimo passo chiaro con sopralluogo o raccolta misure.",
-      },
-      {
-        id: "a2",
-        title: "Roleplay obiezioni prezzo",
-        type: "video",
-        duration: "14 min",
-        downloadable: false,
-        content:
-          "Scenario demo: cliente orientato al prezzo. Obiettivo: riportare la conversazione su sicurezza, isolamento, garanzie, posa certificata e costo nel tempo.",
-      },
-    ],
-  },
-];
-
-const courseTemplates: PortalTemplate[] = [
-  {
-    id: "tpl-onboarding",
-    title: "Onboarding nuovo assunto",
-    description: "Accoglienza, strumenti EiC, regole interne e primo percorso operativo.",
-    area: "onboarding",
-    audience: "tutti",
-    modules: [
-      { id: "tpl-onboarding-m1", title: "Benvenuto e strumenti", description: "Account, app, comunicazioni e prime attività.", lessons: 3, duration: "22 min", completedRate: 0 },
-      { id: "tpl-onboarding-m2", title: "Procedure aziendali", description: "Come leggere procedure, manuali e responsabilità.", lessons: 4, duration: "35 min", completedRate: 0 },
-    ],
-    assets: [
-      {
-        id: "tpl-onboarding-a1",
-        title: "Checklist primo giorno",
-        type: "procedura",
-        duration: "9 step",
-        content:
-          "Account, accessi app, firma documenti, tour strumenti, responsabile assegnato, primo task, canali comunicazione, materiali obbligatori, feedback fine giornata.",
-      },
-      {
-        id: "tpl-onboarding-a2",
-        title: "Manuale strumenti interni",
-        type: "pdf",
-        duration: "8 pagine",
-        content:
-          "Guida sintetica agli strumenti aziendali: login, calendario, chat, documenti, ticket, procedure, magazzino e canali di supporto.",
-      },
-    ],
-  },
-  {
-    id: "tpl-sicurezza",
-    title: "Sicurezza obbligatoria",
-    description: "Percorso pronto per DPI, accessi, rischi e conferma presa visione.",
-    area: "sicurezza",
-    audience: "operai",
-    modules: [
-      { id: "tpl-sicurezza-m1", title: "Regole prima dell'accesso", description: "Documenti, DPI e autorizzazioni minime.", lessons: 4, duration: "30 min", completedRate: 0 },
-      { id: "tpl-sicurezza-m2", title: "Emergenze e segnalazioni", description: "Cosa fare in caso di rischio, incidente o anomalia.", lessons: 3, duration: "24 min", completedRate: 0 },
-      { id: "tpl-sicurezza-m3", title: "Quiz presa visione", description: "Verifica tracciabile prima dell'abilitazione.", lessons: 1, duration: "7 min", completedRate: 0 },
-    ],
-    assets: [
-      {
-        id: "tpl-sicurezza-a1",
-        title: "Registro presa visione",
-        type: "quiz",
-        duration: "5 domande",
-        content:
-          "Quiz: DPI obbligatori, accesso area lavoro, segnalazione anomalia, procedura emergenza, conferma presa visione del regolamento.",
-      },
-      {
-        id: "tpl-sicurezza-a2",
-        title: "Manuale sicurezza sintetico",
-        type: "pdf",
-        duration: "10 pagine",
-        content:
-          "Manuale base per rischi comuni, DPI, movimentazione carichi, lavori in quota, emergenze, segnalazioni e comportamento in cantiere.",
-      },
-    ],
-  },
-  {
-    id: "tpl-vendita",
-    title: "Training commerciale",
-    description: "Script, obiezioni, sopralluogo e follow-up per aumentare conversione.",
-    area: "commerciale",
-    audience: "commerciali",
-    modules: [
-      { id: "tpl-vendita-m1", title: "Qualifica lead", description: "Domande su urgenza, budget, contesto e decision maker.", lessons: 4, duration: "28 min", completedRate: 0 },
-      { id: "tpl-vendita-m2", title: "Preventivo ad alto valore", description: "Come presentare investimento, garanzie e differenziatori.", lessons: 5, duration: "40 min", completedRate: 0 },
-    ],
-    assets: [
-      {
-        id: "tpl-vendita-a1",
-        title: "Script telefonata lead caldo",
-        type: "pdf",
-        duration: "3 pagine",
-        content:
-          "Script: qualifica bisogno, urgenza, budget, area intervento, decision maker e proposta del prossimo step con appuntamento o sopralluogo.",
-      },
-      {
-        id: "tpl-vendita-a2",
-        title: "Roleplay obiezioni prezzo",
-        type: "video",
-        duration: "12 min",
-        downloadable: false,
-        content:
-          "Roleplay demo: gestione obiezione prezzo con confronto valore, garanzia, risultato atteso e rischio di scegliere solo il preventivo piu basso.",
-      },
-    ],
-  },
-  {
-    id: "tpl-procedure-operative",
-    title: "Manuale procedure operative",
-    description: "SOP aziendali con versioni, responsabili, checklist e presa visione.",
-    area: "procedure",
-    audience: "tutti",
-    modules: [
-      {
-        id: "tpl-procedure-m1",
-        title: "Come leggere una procedura",
-        description: "Responsabile, campo di applicazione, step operativi e conferma lettura.",
-        lessons: 2,
-        duration: "15 min",
-        completedRate: 0,
-      },
-      {
-        id: "tpl-procedure-m2",
-        title: "Procedure di reparto",
-        description: "Acquisti, logistica, cantiere, amministrazione e commerciale.",
-        lessons: 5,
-        duration: "45 min",
-        completedRate: 0,
-      },
-    ],
-    assets: [
-      {
-        id: "tpl-procedure-a1",
-        title: "SOP ricezione DDT e carico magazzino",
-        type: "procedura",
-        duration: "12 step",
-        moduleId: "tpl-procedure-m2",
-        content:
-          "Scopo: evitare errori tra DDT, ODA e magazzino.\nResponsabile: ufficio acquisti.\nStep: verifica fornitore, abbina ODA, controlla colli, fotografa anomalie, registra quantità, segnala differenze, archivia DDT.",
-      },
-      {
-        id: "tpl-procedure-a2",
-        title: "Indice manuale operativo aziendale",
-        type: "documento",
-        duration: "6 sezioni",
-        moduleId: "tpl-procedure-m1",
-        content:
-          "Struttura consigliata: ruoli, sicurezza, vendite, produzione, logistica, amministrazione, sistemi digitali, revisioni e conferme lettura.",
-      },
-    ],
-  },
-  {
-    id: "tpl-regolamento-interno",
-    title: "Regolamento interno",
-    description: "Regole aziendali, policy operative e conferma obbligatoria per il team.",
-    area: "procedure",
-    audience: "tutti",
-    modules: [
-      {
-        id: "tpl-regolamento-m1",
-        title: "Regole generali",
-        description: "Comportamento, strumenti, comunicazioni interne e responsabilità.",
-        lessons: 3,
-        duration: "24 min",
-        completedRate: 0,
-      },
-      {
-        id: "tpl-regolamento-m2",
-        title: "Presa visione",
-        description: "Quiz e conferma lettura tracciabile per ogni collaboratore.",
-        lessons: 1,
-        duration: "8 min",
-        completedRate: 0,
-      },
-    ],
-    assets: [
-      {
-        id: "tpl-regolamento-a1",
-        title: "Regolamento uso strumenti aziendali",
-        type: "testo",
-        duration: "Policy",
-        moduleId: "tpl-regolamento-m1",
-        content:
-          "Linee guida: account personali, uso dispositivi, documenti condivisi, privacy clienti, gestione password, canali ufficiali e responsabilità di aggiornamento dati.",
-      },
-      {
-        id: "tpl-regolamento-a2",
-        title: "Quiz presa visione regolamento",
-        type: "quiz",
-        duration: "6 domande",
-        moduleId: "tpl-regolamento-m2",
-        content:
-          "Domande suggerite: quali canali usare, come segnalare problemi, dove archiviare documenti, chi approva deroghe e cosa conferma la presa visione.",
-      },
-    ],
-  },
-];
-
-const demoAssetDefaults: Record<string, Pick<PortalAsset, "content" | "downloadable">> = Object.fromEntries(
-  defaultCourses.flatMap((course) =>
-    course.assets
-      .filter((asset) => asset.content || asset.downloadable === false)
-      .map((asset) => [`${course.id}:${asset.id}`, { content: asset.content, downloadable: asset.downloadable }]),
-  ),
-);
 
 const assetIcon: Record<PortalAssetType, typeof Video> = {
   video: Video,
@@ -687,34 +302,19 @@ const lessonBlockIcon: Record<PortalLessonBlockType, typeof Video> = {
   presa_visione: ShieldCheck,
 };
 
+/** La copia tenuta nel browser: serve se la rete non risponde. Senza copia si parte vuoti, mai da corsi inventati. */
 function loadCourses(companyId?: string | null): PortalCourse[] {
-  if (typeof window === "undefined") return defaultCourses;
+  if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(getPortalStorageKey(companyId));
-    if (!raw) return defaultCourses;
-    const parsed = JSON.parse(raw) as PortalCourse[];
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed.map(normalizePortalCourse) : defaultCourses;
+    const parsed = JSON.parse(window.localStorage.getItem(getPortalStorageKey(companyId)) ?? "[]") as PortalCourse[];
+    return Array.isArray(parsed) ? parsed.map(normalizePortalCourse) : [];
   } catch {
-    return defaultCourses;
+    return [];
   }
 }
 
 function normalizePortalCourse(course: PortalCourse): PortalCourse {
-  return {
-    ...course,
-    modules: Array.isArray(course.modules) ? course.modules : [],
-    assets: Array.isArray(course.assets)
-      ? course.assets.map((asset) => {
-          const demoDefaults = demoAssetDefaults[`${course.id}:${asset.id}`];
-          if (!demoDefaults) return asset;
-          return {
-            ...asset,
-            content: asset.content ?? demoDefaults.content,
-            downloadable: asset.downloadable ?? demoDefaults.downloadable,
-          };
-        })
-      : [],
-  };
+  return { ...course, modules: Array.isArray(course.modules) ? course.modules : [], assets: Array.isArray(course.assets) ? course.assets : [] };
 }
 
 function createId(prefix: string) {
@@ -931,52 +531,6 @@ function getAssetStorageHint(asset: PortalAsset) {
   return "Da collegare in gestione";
 }
 
-function getKnowledgeCategory(asset: PortalAsset, course: PortalCourse): Exclude<PortalKnowledgeFilter, "tutti"> {
-  const searchableText = `${asset.title} ${course.title} ${course.description}`.toLowerCase();
-
-  if (asset.type === "quiz" || /quiz|verifica|test/.test(searchableText)) return "quiz";
-  if (/regolamento|policy|presa visione|privacy|sicurezza aziendale/.test(searchableText)) return "regolamenti";
-  if (asset.type === "procedura" || course.area === "procedure" || /sop|procedura|processo|checklist/.test(searchableText)) {
-    return "procedure";
-  }
-  return "manuali";
-}
-
-function getKnowledgeItems(courses: PortalCourse[]): PortalKnowledgeItem[] {
-  return courses.flatMap((course) =>
-    course.assets.map((asset, assetIndex) => {
-      const category = getKnowledgeCategory(asset, course);
-      const hasResource = hasAssetResource(asset);
-      const requiresAcknowledgement =
-        category === "regolamenti" ||
-        category === "quiz" ||
-        course.area === "sicurezza" ||
-        /presa visione|obbligatorio|regolamento/i.test(asset.title);
-      const governanceStatus: PortalKnowledgeItem["governanceStatus"] = !hasResource
-        ? "incompleto"
-        : course.status === "revisione"
-          ? "revisione"
-          : "ok";
-
-      return {
-        id: `${course.id}:${asset.id}`,
-        title: asset.title,
-        category,
-        asset,
-        course,
-        moduleTitle: getAssetModuleTitle(course, asset),
-        hasResource,
-        requiresAcknowledgement,
-        version: `v1.${assetIndex + 1}`,
-        responsible: course.owner,
-        reviewDue: category === "regolamenti" || category === "procedure" ? "Revisione 90 giorni" : "Revisione annuale",
-        visibility: audienceLabels[course.audience],
-        governanceStatus,
-      };
-    }),
-  );
-}
-
 function validateMaterialFile(file: File) {
   if (file.size > PORTAL_MAX_MATERIAL_SIZE_BYTES) {
     return `File troppo grande: massimo ${formatFileSize(PORTAL_MAX_MATERIAL_SIZE_BYTES)}.`;
@@ -1050,66 +604,45 @@ function cloneTemplateCourse(template: PortalTemplate): PortalCourse {
 }
 
 /**
- * Contesto applicativo del portale:
- *   - "azienda" (default): use case originale aziende edili. Default seed
- *     "cantiere", audience operai/capicantiere, templates sicurezza, tab Persone
- *     con stats edili.
- *   - "admin": riuso scoped sulla PLATFORM_ADMIN_COMPANY_ID per il team
- *     Superadmin. Niente seed cantiere, niente audience operai, niente tab
- *     "Accessi" / "Persone" / "Procedure" (gestiti da AdminPortaleDistributionBar
- *     a monte). Hero ridondante nascosto.
+ * Contesto del portale:
+ *   - "azienda" (default): la pagina utente con i corsi dell'azienda;
+ *   - "admin": la stessa pagina sulla PLATFORM_ADMIN_COMPANY_ID, con la gestione, per il team Superadmin. Chi li riceve si
+ *     decide in AdminPortaleDistributionBar, quindi qui non si parla di operai o capicantiere.
  */
 export interface PortalePageProps {
   portalContext?: "azienda" | "admin";
-  /** Modalità della shell di gestione (azienda):
-   *  - "builder"  → voce "Crea corsi": authoring (Corsi + Builder + Anteprima)
-   *  - "library"  → voce "Portale": libreria/gestione (Corsi + Procedure/Accessi/
-   *    Persone/Riepilogo + Anteprima), SENZA Builder né azioni di creazione
-   *  - "full"     → tutto insieme (superadmin /admin/portale-formazione) */
-  mode?: "full" | "builder" | "library";
+  /** - "full" → la gestione del Superadmin (/admin/portale-formazione): corsi, costruzione e pagina utente
+   *  - "library" → voce «Portale» dell'azienda: solo la pagina utente. I corsi dell'azienda si fanno in «Crea corsi»
+   *    (CreaCorsiPage), che dal 22/12/2026 non passa più da qui. */
+  mode?: "full" | "library";
 }
 
 export default function PortalePage({ portalContext = "azienda", mode = "full" }: PortalePageProps = {}) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
-  const permissions = usePermissions();
-  const isMobile = useIsMobile();
   const companyId = effectiveCompany?.id ?? null;
   const userId = user?.id ?? null;
   const isAdminContext = portalContext === "admin";
-  // Corsi + Builder: in "builder" (Crea corsi) e "full" (admin); nascosti in
-  // "library" (il Portale È la Pagina utente, senza gestione/catalogo).
-  const showBuilder = mode !== "library";
-  // Authoring + distribuzione — SOLO azienda in "Crea corsi": procedure/manuali,
-  // Accessi (chi può accedere), Persone (assegnazioni) e Riepilogo (panoramica).
-  const showAuthoringMgmt = !isAdminContext && mode === "builder";
-  // Anteprima "Pagina utente": nel Portale (library, è l'UNICA vista) e in admin
-  // (full); NON nell'authoring puro di "Crea corsi".
-  const showPreview = mode !== "builder";
+  // I corsi e la loro costruzione stanno solo nella gestione del Superadmin; nel Portale c'è la sola pagina utente.
+  const showBuilder = mode === "full";
   const [courses, setCourses] = useState<PortalCourse[]>(() =>
     isAdminContext ? [] : loadCourses(companyId),
   );
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? "");
   const [remoteEnabled, setRemoteEnabled] = useState(false);
-  const [syncStatus, setSyncStatus] = useState<"locale" | "caricamento" | "sincronizzato">("locale");
-  const [activeTab, setActiveTab] = useState(
-    mode === "builder" ? "builder" : "preview",
-  );
+  const [activeTab, setActiveTab] = useState("preview");
   // Tab visibili nella modalità corrente + clamp di sicurezza: se activeTab non
   // è tra questi (es. un setActiveTab verso un tab nascosto in questa modalità),
   // mostra un tab valido invece di un'area contenuto vuota.
   const visibleTabs = [
     ...(showBuilder ? ["corsi", "builder"] : []),
-    ...(showAuthoringMgmt ? ["procedure", "accessi", "persone", "riepilogo"] : []),
-    ...(showPreview ? ["preview"] : []),
+    "preview",
   ];
   const effectiveTab = visibleTabs.includes(activeTab)
     ? activeTab
     : (visibleTabs[0] ?? "preview");
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState<PortalArea | "tutte">("tutte");
-  const [knowledgeSearch, setKnowledgeSearch] = useState("");
-  const [knowledgeFilter, setKnowledgeFilter] = useState<PortalKnowledgeFilter>("tutti");
   const [courseDialogOpen, setCourseDialogOpen] = useState(false);
   const [assetDialogOpen, setAssetDialogOpen] = useState(false);
   const [accessDialogOpen, setAccessDialogOpen] = useState(false);
@@ -1136,12 +669,10 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     timer: ReturnType<typeof setTimeout> | null;
     saving: boolean;
     pending: PortalCourse | null;
-    sequence: number;
   }>({
     timer: null,
     saving: false,
     pending: null,
-    sequence: 0,
   });
 
   const flushPortalSave = () => {
@@ -1150,18 +681,10 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     const courseToSave = saveStateRef.current.pending;
     saveStateRef.current.pending = null;
     saveStateRef.current.saving = true;
-    const sequence = ++saveStateRef.current.sequence;
-    setSyncStatus("caricamento");
 
     withPortalTimeout(savePortalCourse(companyId, courseToSave), 10_000, "Salvataggio remoto del Portale troppo lento.")
-      .then(() => {
-        if (mountedRef.current && sequence === saveStateRef.current.sequence && !saveStateRef.current.pending) {
-          setSyncStatus("sincronizzato");
-        }
-      })
       .catch((error) => {
         if (!mountedRef.current) return;
-        setSyncStatus("locale");
         if (!isPortalLearningUnavailable(error)) {
           toast.error(t("Salvataggio remoto non riuscito"), {
             description: t("La modifica resta salvata localmente. Riprova quando la sincronizzazione è disponibile."),
@@ -1187,8 +710,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
   }, []);
 
   useEffect(() => {
-    // In admin context NON ripopoliamo da localStorage al mount (sarebbero
-    // i corsi cantiere defaultCourses) — partiamo vuoti e attendiamo il remote.
+    // In admin NON si riparte dalla copia nel browser: si parte vuoti e si aspetta il database.
     setCourses(isAdminContext ? [] : loadCourses(companyId));
   }, [companyId, isAdminContext]);
 
@@ -1210,13 +732,11 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     let active = true;
     if (!companyId) {
       setRemoteEnabled(false);
-      setSyncStatus("locale");
       return () => {
         active = false;
       };
     }
 
-    setSyncStatus("caricamento");
     // Sync resiliente: la prima query può scadere se il mount scatena molte
     // richieste supabase in parallelo (badge sidebar, dashboard, audience,
     // enrollments…) e il pooler è momentaneamente sotto carico. Invece di
@@ -1246,53 +766,16 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
       .then((remoteCourses) => {
         if (!active) return;
         setRemoteEnabled(true);
-        setSyncStatus("sincronizzato");
-        if (remoteCourses.length > 0) {
-          setCourses(remoteCourses.map(normalizePortalCourse));
-          setSelectedCourseId((current) =>
-            remoteCourses.some((course) => course.id === current) ? current : remoteCourses[0]?.id ?? "",
-          );
-          return;
-        }
-
-        // ⛔ In admin context NON seediamo i corsi cantiere. Il team Superadmin
-        // crea i propri corsi da zero (onboarding team interno, corsi marketing
-        // per aziende clienti, ecc.). Mostrare "Sicurezza in cantiere" sarebbe
-        // un bug semantico.
-        if (isAdminContext) return;
-
-        const seedCourses = loadCourses(companyId).map(normalizePortalCourse);
-        if (seedCourses.length === 0) return;
-
-        setCourses(seedCourses);
+        // Un'azienda senza corsi vede che non ne ha. Fino al 22/12/2026 qui se ne salvavano tre di esempio, due già
+        // pubblicati e segnati «obbligatori», in ogni azienda che apriva la pagina.
+        setCourses(remoteCourses.map(normalizePortalCourse));
         setSelectedCourseId((current) =>
-          seedCourses.some((course) => course.id === current) ? current : seedCourses[0]?.id ?? "",
+          remoteCourses.some((course) => course.id === current) ? current : remoteCourses[0]?.id ?? "",
         );
-        setSyncStatus("caricamento");
-
-        Promise.all(
-          seedCourses.map((seedCourse) =>
-            withPortalTimeout(savePortalCourse(companyId, seedCourse), 10_000, "Seed iniziale Portale troppo lento."),
-          ),
-        )
-          .then(() => {
-            if (!active) return;
-            setSyncStatus("sincronizzato");
-          })
-          .catch((error) => {
-            if (!active) return;
-            setSyncStatus("locale");
-            if (!isPortalLearningUnavailable(error)) {
-              toast.warning(t("Corsi pronti in locale"), {
-                description: t("Il seed iniziale remoto non e riuscito. Puoi continuare e riproveremo al prossimo salvataggio."),
-              });
-            }
-          });
       })
       .catch((error) => {
         if (!active) return;
         setRemoteEnabled(false);
-        setSyncStatus("locale");
         if (!isPortalLearningUnavailable(error)) {
           toast.error(t("Portale in modalità locale"), {
             description: t("Non riesco a sincronizzare i corsi ora, ma puoi continuare a lavorare."),
@@ -1328,7 +811,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     if (course.sourceType === "platform") return;
     if (!remoteEnabled || !companyId) return;
     saveStateRef.current.pending = course;
-    setSyncStatus("caricamento");
     if (saveStateRef.current.timer) {
       clearTimeout(saveStateRef.current.timer);
     }
@@ -1348,16 +830,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     });
   }, [areaFilter, courses, search]);
 
-  const { query: iscrizioniQuery, metrics: metricheCorsi } = useStatisticheIscrizioniCorsi(
-    companyId, courses.map((course) => course.id), !isAdminContext,
-  );
-  const usaIscrizioniReali = !!companyId && !isAdminContext;
-  const metricheCorso = (id: string) => usaIscrizioniReali ? metricheCorsi?.get(id) ?? null : undefined;
-  const totaliIscrizioni = metricheCorsi ? {
-    enrolled: [...metricheCorsi.values()].reduce((sum, metriche) => sum + metriche.enrolled, 0),
-    completion: metricheCorsi.size ? Math.round([...metricheCorsi.values()].reduce((sum, metriche) => sum + metriche.completion, 0) / metricheCorsi.size) : 0,
-  } : null;
-
   const stats = useMemo(() => {
     const published = courses.filter((course) => course.status === "pubblicato").length;
     const totalEnrolled = courses.reduce((sum, course) => sum + course.enrolled, 0);
@@ -1368,45 +840,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     const inReview = courses.filter((course) => course.status === "revisione").length;
     return { published, totalEnrolled, avgCompletion, assets, inReview };
   }, [courses]);
-
-  const knowledgeItems = useMemo(() => getKnowledgeItems(courses), [courses]);
-
-  const filteredKnowledgeItems = useMemo(() => {
-    const normalized = knowledgeSearch.trim().toLowerCase();
-    return knowledgeItems.filter((item) => {
-      const matchesFilter = knowledgeFilter === "tutti" || item.category === knowledgeFilter;
-      const matchesSearch =
-        !normalized ||
-        item.title.toLowerCase().includes(normalized) ||
-        item.course.title.toLowerCase().includes(normalized) ||
-        item.moduleTitle.toLowerCase().includes(normalized) ||
-        areaLabels[item.course.area].toLowerCase().includes(normalized) ||
-        assetTypeLabels[item.asset.type].toLowerCase().includes(normalized);
-      return matchesFilter && matchesSearch;
-    });
-  }, [knowledgeFilter, knowledgeItems, knowledgeSearch]);
-
-  const knowledgeStats = useMemo(() => {
-    const procedures = knowledgeItems.filter((item) => item.category === "procedure").length;
-    const manuals = knowledgeItems.filter((item) => item.category === "manuali").length;
-    const acknowledgements = knowledgeItems.filter((item) => item.requiresAcknowledgement).length;
-    const missingResources = knowledgeItems.filter((item) => !item.hasResource).length;
-    const inReview = knowledgeItems.filter((item) => item.governanceStatus === "revisione").length;
-    const compliant = knowledgeItems.length
-      ? Math.round(
-          (knowledgeItems.filter((item) => item.governanceStatus === "ok").length / knowledgeItems.length) * 100,
-        )
-      : 0;
-    return {
-      total: knowledgeItems.length,
-      procedures,
-      manuals,
-      acknowledgements,
-      missingResources,
-      inReview,
-      compliant,
-    };
-  }, [knowledgeItems]);
 
   const quality = useMemo(() => getCourseQuality(selectedCourse), [selectedCourse]);
 
@@ -1773,29 +1206,13 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     }
   };
 
-  // Dal telefono i corsi si guardano, non si creano (regola dell'utente,
-  // 25/09/2026): «Crea corsi» mostra solo dove guardarli. Il tablet no.
-  if (mode === "builder" && isMobile) {
-    const doveGuardarli = permissions.canManagePortal
-      ? "/azienda/personale/portale"
-      : permissions.canViewFormazione
-        ? "/azienda/formazione"
-        : null;
-    return (
-      <AvvisoSoloDaComputer
-        titolo={t("I corsi si creano da computer o tablet")}
-        azione={doveGuardarli ? { etichetta: "Vedi i corsi", to: doveGuardarli } : undefined}
-      />
-    );
-  }
-
   return (
     <div className="space-y-6">
       {/* Hero header + stat cards + azioni authoring — SOLO gestione (Crea corsi
           / admin). Nel Portale (library) NON si mostra: il Portale È la Pagina
           utente e le metriche di gestione (corsi pubblicati, iscrizioni team…)
           non c'entrano con l'esperienza di fruizione. */}
-      {mode !== "library" && (
+      {showBuilder && (
       // Da 640: titolo e azioni su una riga, i quattro numeri in fila sotto.
       // Prima i numeri erano un 2×2 a destra e tra titolo e bottoni restava
       // un vuoto alto quanto loro (testata di 260px).
@@ -1804,34 +1221,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
       <section>
         <div className="grid gap-2">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:flex-wrap sm:items-center">
-            {!isAdminContext && (
-              <div className="flex items-start gap-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/* Il titolo segue la voce di menu: in «Crea corsi» diceva «Portale». */}
-                    <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-950">{mode === "builder" ? t("Crea corsi") : t("Portale")}</h1>
-                    <Badge variant="outline" className="border-slate-200 bg-slate-50 font-medium text-slate-600">{t("Beta operativa")}</Badge>
-                    {/* Lo stato si vede solo quando c'è qualcosa da sapere (caricamento,
-                        salvataggio locale…): da sincronizzato mostrava «Sync Supabase»,
-                        il nome del nostro fornitore, che al cliente non dice nulla. */}
-                    {syncStatus !== "sincronizzato" && (
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "capitalize",
-                          syncStatus === "caricamento"
-                            ? "border-blue-200 bg-blue-50 text-blue-700"
-                            : "border-slate-200 bg-slate-50 text-slate-600",
-                        )}
-                      >
-                        {syncStatus}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="flex flex-col gap-2 sm:flex-row">
               {/* Creazione a 1 clic: crea subito la bozza e apre il Builder.
                   Solo dove il Builder è disponibile ("Crea corsi"): nel "Portale"
@@ -2117,7 +1506,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
                 </DialogContent>
               </Dialog>
 
-              {mode === "full" && (
+              {showBuilder && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -2136,23 +1525,16 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
 
           <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             <StatCard label={t("Corsi pubblicati")} value={String(stats.published)} icon={BookMarked} tone="blue" />
-            <StatCard label={t("Iscrizioni team")} value={usaIscrizioniReali ? totaliIscrizioni ? String(totaliIscrizioni.enrolled) : "—" : String(stats.totalEnrolled)} icon={Users} tone="orange" />
-            <StatCard label={t("Completamento")} value={usaIscrizioniReali ? totaliIscrizioni ? `${totaliIscrizioni.completion}%` : "—" : `${stats.avgCompletion}%`} icon={CheckCircle2} tone="green" />
+            <StatCard label={t("Iscrizioni team")} value={String(stats.totalEnrolled)} icon={Users} tone="orange" />
+            <StatCard label={t("Completamento")} value={`${stats.avgCompletion}%`} icon={CheckCircle2} tone="green" />
             <StatCard label={t("Materiali")} value={String(stats.assets)} icon={FileArchive} tone="slate" />
           </div>
         </div>
       </section>
       )}
 
-      {usaIscrizioniReali && iscrizioniQuery.isError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          {t("Iscrizioni e avanzamento non disponibili. I valori dei corsi non sostituiscono i dati delle persone.")}
-          <Button variant="outline" size="sm" className="ml-2" onClick={() => void iscrizioniQuery.refetch()}>{t("Riprova dati formazione")}</Button>
-        </div>
-      )}
-
       <Tabs value={effectiveTab} onValueChange={setActiveTab} className="space-y-5">
-        {mode !== "library" && (
+        {showBuilder && (
         <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
           <TabsTrigger value="corsi" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
             <Library className="h-4 w-4" />
@@ -2164,35 +1546,10 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
               {t("Builder")}
             </TabsTrigger>
           )}
-          {/* "Crea corsi" (authoring + distribuzione): procedure/manuali, Accessi
-              (chi può accedere), Persone (assegnazioni). Solo azienda in builder;
-              in admin la distribuzione cross-company è nella DistributionBar. */}
-          {showAuthoringMgmt && (
-            <>
-              <TabsTrigger value="procedure" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
-                <ClipboardCheck className="h-4 w-4" />
-                {t("Procedure")}
-              </TabsTrigger>
-              <TabsTrigger value="accessi" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
-                <LockKeyhole className="h-4 w-4" />
-                {t("Accessi")}
-              </TabsTrigger>
-              <TabsTrigger value="persone" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
-                <Users className="h-4 w-4" />
-                {t("Persone")}
-              </TabsTrigger>
-              <TabsTrigger value="riepilogo" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
-                <BarChart3 className="h-4 w-4" />
-                {t("Riepilogo")}
-              </TabsTrigger>
-            </>
-          )}
-          {showPreview && (
-            <TabsTrigger value="preview" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
-              <UserRoundCheck className="h-4 w-4" />
-              {t("Pagina utente")}
-            </TabsTrigger>
-          )}
+          <TabsTrigger value="preview" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
+            <UserRoundCheck className="h-4 w-4" />
+            {t("Pagina utente")}
+          </TabsTrigger>
         </TabsList>
         )}
 
@@ -2200,7 +1557,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
           <PortalCommandCenter
             course={selectedCourse}
             quality={quality}
-            templates={courseTemplates}
+            templates={MODELLI_CORSO}
             stats={stats}
             onCreateFromTemplate={createFromTemplate}
             onOpenModule={() => { addModule(); if (showBuilder) setActiveTab("builder"); }}
@@ -2245,7 +1602,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
                   <CourseCard
                     key={course.id}
                     course={course}
-                    metriche={metricheCorso(course.id)}
                     active={course.id === selectedCourse?.id}
                     onSelect={() => setSelectedCourseId(course.id)}
                   />
@@ -2263,7 +1619,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
 
             <CourseDetailPanel
               course={selectedCourse}
-              metriche={selectedCourse ? metricheCorso(selectedCourse.id) : null}
               onPublish={togglePublish}
               onDuplicate={duplicateCourse}
               onOpenAccess={() => setAccessDialogOpen(true)}
@@ -2290,41 +1645,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
           />
         </TabsContent>
         )}
-
-        {showAuthoringMgmt && (<>
-        <TabsContent value="procedure">
-          <KnowledgeBasePanel
-            items={filteredKnowledgeItems}
-            allItems={knowledgeItems}
-            stats={knowledgeStats}
-            templates={courseTemplates.filter((template) => template.area === "procedure")}
-            search={knowledgeSearch}
-            filter={knowledgeFilter}
-            onSearchChange={setKnowledgeSearch}
-            onFilterChange={setKnowledgeFilter}
-            onOpenAsset={openAssetAction}
-            onAddAsset={() => setAssetDialogOpen(true)}
-            onCreateFromTemplate={createFromTemplate}
-          />
-        </TabsContent>
-
-        <TabsContent value="accessi">
-          <AccessPanel
-            course={selectedCourse}
-            companyId={companyId}
-            onAudienceChange={(audience) => updateSelectedCourse({ audience })}
-            onOpenAccess={() => setAccessDialogOpen(true)}
-          />
-        </TabsContent>
-
-        <TabsContent value="persone">
-          <PeopleProgressPanel course={selectedCourse} courses={courses} companyId={companyId} userId={userId} metriche={usaIscrizioniReali ? metricheCorsi : undefined} />
-        </TabsContent>
-
-        <TabsContent value="riepilogo">
-          <PortalRiepilogoPanel courses={courses} companyId={companyId} />
-        </TabsContent>
-        </>)}
 
         <TabsContent value="preview">
           <PortalPreview
@@ -2579,7 +1899,7 @@ function PortalCommandCenter({
                   <Target className="h-5 w-5" />
                 </div>
               </div>
-              <Progress value={quality.score} className="mt-4 h-2" />
+              <Progress value={quality.score} className="mt-4 h-2 bg-slate-200" />
               <div className="mt-4 space-y-2">
                 {quality.checks.map((check) => (
                   <div key={check.label} className="flex items-center gap-2 text-sm">
@@ -2630,10 +1950,9 @@ function PortalCommandCenter({
   );
 }
 
-function CourseCard({ course, active, onSelect, metriche }: { course: PortalCourse; active: boolean; onSelect: () => void; metriche?: StatisticheIscrizioniCorso | null }) {
+function CourseCard({ course, active, onSelect }: { course: PortalCourse; active: boolean; onSelect: () => void }) {
   const t = useT();
-  const enrolled = metriche === undefined ? course.enrolled : metriche?.enrolled;
-  const completion = metriche === undefined ? course.completion : metriche?.completion;
+  const { enrolled, completion } = course;
   return (
     <button
       type="button"
@@ -2683,21 +2002,19 @@ function CourseCard({ course, active, onSelect, metriche }: { course: PortalCour
           <p>{t("completato")}</p>
         </div>
       </div>
-      {completion != null && <Progress value={completion} className="mt-4 h-2" />}
+      {completion != null && <Progress value={completion} className="mt-4 h-2 bg-slate-200" />}
     </button>
   );
 }
 
 function CourseDetailPanel({
   course,
-  metriche,
   onPublish,
   onDuplicate,
   onOpenAccess,
   hideAudienceUi = false,
 }: {
   course?: PortalCourse;
-  metriche?: StatisticheIscrizioniCorso | null;
   onPublish: () => void;
   onDuplicate: () => void;
   onOpenAccess: () => void;
@@ -2710,7 +2027,7 @@ function CourseDetailPanel({
   hideAudienceUi?: boolean;
 }) {
   const t = useT();
-  const completion = metriche === undefined ? course?.completion : metriche?.completion;
+  const completion = course?.completion;
   const isPlatform = course?.sourceType === "platform";
   if (!course) {
     return (
@@ -2764,7 +2081,7 @@ function CourseDetailPanel({
             <span className="font-medium text-slate-700">{t("Completamento medio")}</span>
             <span className="font-bold text-slate-950">{completion == null ? "—" : `${completion}%`}</span>
           </div>
-          {completion != null && <Progress value={completion} className="h-2" />}
+          {completion != null && <Progress value={completion} className="h-2 bg-slate-200" />}
         </div>
 
         <div className="mt-5 grid gap-2 sm:grid-cols-3">
@@ -2834,7 +2151,7 @@ function ModuleRow({ module, index }: { module: PortalModule; index: number }) {
           </div>
           <p className="mt-1 text-sm text-slate-600">{module.description}</p>
           <div className="mt-3 flex items-center gap-3">
-            <Progress value={module.completedRate} className="h-2 flex-1" />
+            <Progress value={module.completedRate} className="h-2 flex-1 bg-slate-200" />
             <span className="w-10 text-right text-xs font-semibold text-slate-700">{module.completedRate}%</span>
           </div>
         </div>
@@ -3319,922 +2636,6 @@ function LessonBlockStrip({
   );
 }
 
-function KnowledgeBasePanel({
-  items,
-  allItems,
-  stats,
-  templates,
-  search,
-  filter,
-  onSearchChange,
-  onFilterChange,
-  onOpenAsset,
-  onAddAsset,
-  onCreateFromTemplate,
-}: {
-  items: PortalKnowledgeItem[];
-  allItems: PortalKnowledgeItem[];
-  stats: {
-    total: number;
-    procedures: number;
-    manuals: number;
-    acknowledgements: number;
-    missingResources: number;
-    inReview: number;
-    compliant: number;
-  };
-  templates: PortalTemplate[];
-  search: string;
-  filter: PortalKnowledgeFilter;
-  onSearchChange: (value: string) => void;
-  onFilterChange: (value: PortalKnowledgeFilter) => void;
-  onOpenAsset: (asset: PortalAsset) => void;
-  onAddAsset: () => void;
-  onCreateFromTemplate: (template: PortalTemplate) => void;
-}) {
-  const t = useT();
-  const categoryCounts = allItems.reduce<Record<PortalKnowledgeFilter, number>>(
-    (acc, item) => {
-      acc.tutti += 1;
-      acc[item.category] += 1;
-      return acc;
-    },
-    { tutti: 0, procedure: 0, manuali: 0, regolamenti: 0, quiz: 0 },
-  );
-  const acknowledgementItems = allItems.filter((item) => item.requiresAcknowledgement);
-  const urgentItems = allItems.filter((item) => item.governanceStatus !== "ok").slice(0, 4);
-
-  return (
-    <div className="space-y-5">
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-        <div className="grid gap-5 bg-gradient-to-br from-white via-blue-50 to-orange-50 p-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:p-6">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
-                {t("Manuali aziendali")}
-              </Badge>
-              <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{t("{acknowledgements} prese visione", { acknowledgements: String(stats.acknowledgements ?? "") })}</Badge>
-            </div>
-            <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
-              {t("Procedure, manuali e regolamenti")}
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
-              {t("Organizza il know-how aziendale come una libreria operativa: SOP, manuali, policy, quiz e documenti con responsabile, corso collegato e stato risorsa.")}
-            </p>
-            <div className="mt-5 grid gap-2 sm:grid-cols-4">
-              <KnowledgeMetric label={t("Documenti")} value={stats.total} icon={FileArchive} tone="blue" />
-              <KnowledgeMetric label={t("Procedure")} value={stats.procedures} icon={ClipboardCheck} tone="emerald" />
-              <KnowledgeMetric label={t("Manuali")} value={stats.manuals} icon={BookOpenCheck} tone="slate" />
-              <KnowledgeMetric label={t("Da collegare")} value={stats.missingResources} icon={AlertCircle} tone="orange" />
-            </div>
-          </div>
-
-          <div className="rounded-3xl border border-white/70 bg-white/85 p-4 shadow-sm">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-blue-600" />
-              <h3 className="font-bold text-slate-950">{t("Governance consigliata")}</h3>
-            </div>
-            <div className="mt-4 space-y-3 text-sm text-slate-600">
-              <p className="rounded-2xl bg-slate-50 p-3">
-                {t("Ogni procedura dovrebbe avere versione, responsabile, data revisione e presa visione per i ruoli interessati.")}
-              </p>
-              <p className="rounded-2xl bg-orange-50 p-3 text-orange-900">
-                {t("I documenti senza file, link o testo restano visibili nel builder ma non sono ancora fruibili dall'utente.")}
-              </p>
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-semibold text-emerald-950">{t("Copertura qualità")}</span>
-                  <span className="text-lg font-bold text-emerald-700">{stats.compliant}%</span>
-                </div>
-                <Progress value={stats.compliant} className="mt-2 h-2" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(event) => onSearchChange(event.target.value)}
-                className="h-11 rounded-2xl border-slate-200 pl-9 text-sm"
-                placeholder={t("Cerca SOP, manuale, regolamento, quiz o corso collegato")}
-              />
-            </div>
-            <Button className="h-11 gap-2 bg-blue-600 hover:bg-blue-700" onClick={onAddAsset}>
-              <UploadCloud className="h-4 w-4" />
-              {t("Carica documento")}
-            </Button>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(Object.keys(knowledgeCategoryLabels) as PortalKnowledgeFilter[]).map((category) => (
-              <button
-                key={category}
-                type="button"
-                onClick={() => onFilterChange(category)}
-                className={cn(
-                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700",
-                  filter === category
-                    ? "border-blue-200 bg-blue-50 text-blue-700"
-                    : "border-slate-200 bg-white text-slate-600",
-                )}
-              >
-                {t(knowledgeCategoryLabels[category])}
-                <span className="ml-1 text-slate-400">{categoryCounts[category]}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200">
-            <div className="hidden grid-cols-[1.05fr_0.7fr_0.58fr_0.62fr_0.5fr] gap-4 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 xl:grid">
-              <span>{t("Documento")}</span>
-              <span>{t("Corso / modulo")}</span>
-              <span>{t("Categoria")}</span>
-              <span>{t("Governance")}</span>
-              <span>{t("Stato")}</span>
-            </div>
-            <div className="divide-y divide-slate-100">
-              {items.map((item) => {
-                const Icon = assetIcon[item.asset.type];
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      if (item.hasResource) {
-                        onOpenAsset(item.asset);
-                        return;
-                      }
-                      onAddAsset();
-                      toast.info(t("Collega un file, un link o un testo per rendere apribile questo documento."));
-                    }}
-                    className="grid w-full gap-3 px-4 py-4 text-left transition hover:bg-blue-50/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 xl:grid-cols-[1.05fr_0.7fr_0.58fr_0.62fr_0.5fr] xl:items-center xl:gap-4"
-                  >
-                    <span className="flex min-w-0 items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate font-semibold text-slate-950">{item.title}</span>
-                        <span className="mt-1 block truncate text-xs text-slate-500">
-                          {t(assetTypeLabels[item.asset.type])} · {item.asset.duration}
-                        </span>
-                      </span>
-                    </span>
-
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-slate-900">{item.course.title}</span>
-                      <span className="mt-1 block truncate text-xs text-slate-500">{item.moduleTitle}</span>
-                    </span>
-
-                    <span className="flex flex-wrap gap-2">
-                      <Badge variant="outline" className="w-fit bg-white capitalize">
-                        {t(knowledgeCategoryLabels[item.category])}
-                      </Badge>
-                      {item.requiresAcknowledgement && (
-                        <Badge variant="outline" className="w-fit border-emerald-200 bg-emerald-50 text-emerald-700">
-                          {t("Presa visione")}
-                        </Badge>
-                      )}
-                    </span>
-
-                    <span className="min-w-0 text-sm text-slate-600">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className="w-fit bg-white text-xs">
-                          {item.version}
-                        </Badge>
-                        <span className="truncate">{item.responsible}</span>
-                      </span>
-                      <span className="mt-1 block truncate text-xs text-slate-500">{item.reviewDue}</span>
-                    </span>
-
-                    <span className="flex items-center justify-between gap-2 lg:justify-start">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "w-fit",
-                          item.hasResource
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-orange-200 bg-orange-50 text-orange-700",
-                        )}
-                      >
-                        {item.hasResource ? t("Apribile") : t("Da collegare")}
-                      </Badge>
-                      <ChevronRight className="h-4 w-4 text-slate-300" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {items.length === 0 && (
-            <div className="mt-5 rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-              <ClipboardCheck className="mx-auto h-9 w-9 text-slate-400" />
-              <h3 className="mt-3 font-bold text-slate-950">{t("Nessun documento trovato")}</h3>
-              <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-slate-500">
-                {t("Modifica filtri o carica una procedura, un manuale, un regolamento o un quiz nel corso selezionato.")}
-              </p>
-            </div>
-          )}
-        </section>
-
-        <aside className="space-y-4">
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <CalendarClock className="h-5 w-5 text-orange-600" />
-                <h3 className="font-bold text-slate-950">{t("Coda operativa")}</h3>
-              </div>
-              <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("{inReview} aperti", { inReview: stats.inReview + stats.missingResources })}</Badge>
-            </div>
-            <div className="mt-4 space-y-3">
-              {urgentItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => (item.hasResource ? onOpenAsset(item.asset) : onAddAsset())}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-blue-300 hover:bg-blue-50"
-                >
-                  <span className="block truncate text-sm font-semibold text-slate-950">{item.title}</span>
-                  <span className="mt-1 block text-xs text-slate-500">
-                    {item.governanceStatus === "incompleto" ? t("Da collegare") : t("In revisione")} · {item.course.title}
-                  </span>
-                </button>
-              ))}
-              {urgentItems.length === 0 && (
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
-                  {t("Nessuna criticità documentale evidente.")}
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <WandSparkles className="h-5 w-5 text-blue-600" />
-              <h3 className="font-bold text-slate-950">{t("Template rapidi")}</h3>
-            </div>
-            <p className="mt-1 text-sm leading-6 text-slate-500">
-              {t("Parti da strutture pensate per processi aziendali, manuali interni e regolamenti.")}
-            </p>
-            <div className="mt-4 space-y-3">
-              {templates.map((template) => (
-                <button
-                  key={template.id}
-                  type="button"
-                  onClick={() => onCreateFromTemplate(template)}
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                >
-                  <span className="block font-semibold text-slate-950">{template.title}</span>
-                  <span className="mt-1 block text-xs leading-5 text-slate-500">{template.description}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-emerald-600" />
-              <h3 className="font-bold text-slate-950">{t("Qualità documentale")}</h3>
-            </div>
-            <div className="mt-4 space-y-3">
-              <QualityLine done={stats.total > 0} label={t("Libreria non vuota")} />
-              <QualityLine done={stats.procedures > 0} label={t("Procedure operative presenti")} />
-              <QualityLine done={stats.acknowledgements > 0} label={t("Presa visione tracciabile")} />
-              <QualityLine done={stats.missingResources === 0} label={t("Tutti i documenti apribili")} />
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-blue-100 bg-blue-50 p-5 shadow-sm">
-            <div className="flex items-center gap-2">
-              <UserRoundCheck className="h-5 w-5 text-blue-700" />
-              <h3 className="font-bold text-blue-950">{t("Prese visione")}</h3>
-            </div>
-            <p className="mt-2 text-sm leading-6 text-blue-900">{t("{n} documenti richiedono conferma lettura. Nella fase successiva possono generare reminder, storico e attestato interno.", { n: acknowledgementItems.length })}</p>
-          </section>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
-function KnowledgeMetric({
-  label,
-  value,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: number;
-  icon: typeof Video;
-  tone: "blue" | "emerald" | "orange" | "slate";
-}) {
-  const toneClass = {
-    blue: "bg-blue-50 text-blue-700",
-    emerald: "bg-emerald-50 text-emerald-700",
-    orange: "bg-orange-50 text-orange-700",
-    slate: "bg-slate-50 text-slate-700",
-  }[tone];
-
-  return (
-    <div className="rounded-2xl border border-white/70 bg-white/85 p-3 shadow-sm">
-      <div className={cn("mb-2 flex h-9 w-9 items-center justify-center rounded-xl", toneClass)}>
-        <Icon className="h-4 w-4" />
-      </div>
-      <p className="text-2xl font-bold text-slate-950">{value}</p>
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-    </div>
-  );
-}
-
-function QualityLine({ done, label }: { done: boolean; label: string }) {
-  return (
-    <div className="flex items-center gap-2 text-sm">
-      {done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
-      <span className={cn(done ? "text-slate-700" : "font-medium text-slate-950")}>{label}</span>
-    </div>
-  );
-}
-
-function AccessPanel({
-  course,
-  companyId,
-  onAudienceChange,
-  onOpenAccess,
-}: {
-  course?: PortalCourse;
-  companyId: string | null;
-  onAudienceChange: (audience: PortalAudience) => void;
-  onOpenAccess: () => void;
-}) {
-  const t = useT();
-  // Conteggi reali dal personale (hr_profili). Hook prima di ogni early-return.
-  const { data: counts } = useQuery({
-    queryKey: ["portal-audience-counts", companyId],
-    queryFn: () => getPortalAudienceCounts(companyId as string),
-    enabled: !!companyId,
-    staleTime: 60_000,
-  });
-
-  if (!course) return null;
-
-  const groups: Array<{ key: PortalAudience; label: string; people: number | null; note: string }> = [
-    { key: "tutti", label: t("Tutta azienda"), people: counts?.total ?? null, note: t("Dipendenti attivi in anagrafica") },
-    { key: "operai", label: t("Operai"), people: counts?.operai ?? null, note: t("Accesso mobile cantiere") },
-    { key: "ufficio", label: t("Ufficio"), people: counts?.ufficio ?? null, note: t("Amministrazione e back office") },
-    { key: "commerciali", label: t("Commerciali"), people: counts?.commerciali ?? null, note: t("Vendita e sopralluoghi") },
-    { key: "capicantiere", label: t("Capicantiere"), people: counts?.capicantiere ?? null, note: t("Responsabili operativi") },
-  ];
-
-  return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">{t("Accessi Portale")}</h2>
-            <p className="text-sm text-slate-500">{t("Controlla visibilità, ruoli e pubblico del corso.")}</p>
-          </div>
-          <Button onClick={onOpenAccess} className="gap-2 bg-blue-600 hover:bg-blue-700">
-            <LockKeyhole className="h-4 w-4" />
-            {t("Modifica regole")}
-          </Button>
-        </div>
-
-        <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {groups.map((group) => {
-            const active = course.audience === group.key;
-            return (
-              <button
-                key={group.key}
-                type="button"
-                onClick={() => onAudienceChange(group.key)}
-                className={cn(
-                  "rounded-2xl border p-4 text-left transition hover:border-blue-300 hover:bg-blue-50",
-                  active ? "border-blue-300 bg-blue-50 ring-1 ring-blue-100" : "border-slate-200 bg-white",
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-blue-700 shadow-sm">
-                    <Users className="h-4 w-4" />
-                  </div>
-                  {active && <CheckCircle2 className="h-5 w-5 text-blue-600" />}
-                </div>
-                <h3 className="mt-3 font-bold text-slate-950">{t(group.label)}</h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  {group.people == null ? "—" : group.people === 1 ? t("1 persona") : t("{n} persone", { n: group.people })} · {group.note}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-          <ShieldCheck className="h-5 w-5" />
-        </div>
-        <h3 className="mt-4 text-lg font-bold text-slate-950">{t("Regole consigliate")}</h3>
-        <div className="mt-4 space-y-3 text-sm text-slate-600">
-          <p className="rounded-xl bg-slate-50 p-3">{t("Onboarding: automatico a ogni nuovo utente.")}</p>
-          <p className="rounded-xl bg-slate-50 p-3">{t("Sicurezza: obbligatorio prima dell'accesso al cantiere.")}</p>
-          <p className="rounded-xl bg-slate-50 p-3">{t("Commerciale: visibile solo a venditori e titolari.")}</p>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function PortalRiepilogoPanel({ courses, companyId }: { courses: PortalCourse[]; companyId: string | null }) {
-  const t = useT();
-  const { data: enrollments = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["portal-all-enrollments", companyId],
-    queryFn: () => listAllPortalCourseEnrollments(companyId as string),
-    enabled: !!companyId,
-    staleTime: 30_000,
-  });
-
-  if (isLoading) return <p role="status" className="p-4 text-sm text-slate-500">{t("Caricamento dati formazione…")}</p>;
-  if (isError) return <div role="alert" className="rounded-xl border border-red-200 p-4 text-sm text-red-800">{t("Riepilogo formazione non disponibile.")} <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova riepilogo")}</Button></div>;
-
-  const published = courses.filter((c) => c.status === "pubblicato");
-
-  const byCourse = new Map<string, { iscritti: number; completati: number; somma: number }>();
-  for (const e of enrollments) {
-    const agg = byCourse.get(e.courseId) ?? { iscritti: 0, completati: 0, somma: 0 };
-    agg.iscritti += 1;
-    if (e.progressPercent >= 100 || e.status === "completato") agg.completati += 1;
-    agg.somma += e.progressPercent || 0;
-    byCourse.set(e.courseId, agg);
-  }
-
-  const rows = published
-    .map((c) => {
-      const agg = byCourse.get(c.id) ?? { iscritti: 0, completati: 0, somma: 0 };
-      const medio = agg.iscritti ? Math.round(agg.somma / agg.iscritti) : 0;
-      const mandatory = c.area === "sicurezza" || c.area === "procedure";
-      return { course: c, iscritti: agg.iscritti, completati: agg.completati, medio, mandatory };
-    })
-    .sort((a, b) => {
-      if (a.mandatory !== b.mandatory) return a.mandatory ? -1 : 1;
-      return a.medio - b.medio;
-    });
-
-  const totals = {
-    corsi: published.length,
-    iscrizioni: rows.reduce((acc, r) => acc + r.iscritti, 0),
-    completamenti: rows.reduce((acc, r) => acc + r.completati, 0),
-    medio: rows.length ? Math.round(rows.reduce((acc, r) => acc + r.medio, 0) / rows.length) : 0,
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-2xl font-bold leading-none text-slate-950">{totals.corsi}</p>
-          <p className="mt-1 text-xs text-slate-500">{t("Corsi pubblicati")}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-2xl font-bold leading-none text-slate-950">{totals.iscrizioni}</p>
-          <p className="mt-1 text-xs text-slate-500">{t("Iscrizioni totali")}</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
-          <p className="text-2xl font-bold leading-none text-emerald-700">{totals.completamenti}</p>
-          <p className="mt-1 text-xs text-emerald-700/80">{t("Completamenti")}</p>
-        </div>
-        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm">
-          <p className="text-2xl font-bold leading-none text-blue-700">{totals.medio}%</p>
-          <p className="mt-1 text-xs text-blue-700/80">{t("Avanzamento medio")}</p>
-        </div>
-      </div>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-950">{t("Riepilogo per corso")}</h2>
-        <p className="text-sm text-slate-500">
-          {t("Completamento reale di tutti i corsi pubblicati (obbligatori in cima, meno avanzati prima).")}
-        </p>
-
-        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200">
-          <div className="hidden grid-cols-[1.4fr_0.7fr_0.7fr_1fr] gap-4 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid">
-            <span>{t("Corso")}</span>
-            <span>{t("Iscritti")}</span>
-            <span>{t("Completati")}</span>
-            <span>{t("Avanzamento")}</span>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {isLoading ? (
-              <div className="px-4 py-10 text-center text-sm text-slate-500">{t("Caricamento dati…")}</div>
-            ) : rows.length === 0 ? (
-              <div className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun corso pubblicato.")}</div>
-            ) : (
-              rows.map(({ course, iscritti, completati, medio, mandatory }) => (
-                <div
-                  key={course.id}
-                  className="grid gap-3 px-4 py-4 md:grid-cols-[1.4fr_0.7fr_0.7fr_1fr] md:items-center md:gap-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-950">{course.title}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline" className="bg-white">
-                        {t(areaLabels[course.area])}
-                      </Badge>
-                      {mandatory && (
-                        <Badge variant="outline" className="border-red-200 bg-red-50 text-red-700">
-                          {t("Obbligatorio")}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <span className="text-sm text-slate-700">
-                    <span className="mr-1 font-medium md:hidden">{t("Iscritti:")}</span>
-                    {iscritti}
-                  </span>
-                  <span className="text-sm text-slate-700">
-                    <span className="mr-1 font-medium md:hidden">{t("Completati:")}</span>
-                    {completati}
-                  </span>
-                  <div>
-                    <div className="mb-1 text-xs text-slate-500">{medio}%</div>
-                    <Progress value={medio} className="h-2" />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-/** Deriva etichetta stato + colore + testo scadenza da un'iscrizione reale. */
-function describeEnrollment(p: { status: string; dueAt: string | null; completedAt: string | null }): {
-  statusLabel: string;
-  tone: "red" | "emerald" | "blue";
-  due: string;
-} {
-  // due_at è salvato come data (mezzanotte UTC): la scadenza è il GIORNO di
-  // calendario, non l'istante. Confrontiamo per data locale — altrimenti in
-  // Italia la persona risultava "in ritardo" già dalle 02:00 del giorno stesso.
-  let dueDays: number | null = null;
-  if (p.dueAt) {
-    const [y, m, d] = p.dueAt.slice(0, 10).split("-").map(Number);
-    if (y && m && d) {
-      const dueStart = new Date(y, m - 1, d).getTime();
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      dueDays = Math.round((dueStart - todayStart.getTime()) / 86_400_000);
-    }
-  }
-  const hasDue = dueDays != null;
-  const overdue = hasDue && (dueDays as number) < 0 && p.status !== "completato";
-
-  let due = "Nessuna scadenza";
-  if (p.completedAt) {
-    due = "Completato";
-  } else if (hasDue) {
-    const days = dueDays as number;
-    if (days > 1) due = `Scade tra ${days} giorni`;
-    else if (days === 1) due = "Scade domani";
-    else if (days === 0) due = "Scade oggi";
-    else if (days === -1) due = "Scaduto ieri";
-    else due = `Scaduto da ${Math.abs(days)} giorni`;
-  }
-
-  if (p.status === "completato") return { statusLabel: "Completato", tone: "emerald", due };
-  if (overdue || p.status === "in_ritardo") return { statusLabel: "In ritardo", tone: "red", due };
-  if (p.status === "in_corso") return { statusLabel: "In corso", tone: "blue", due };
-  return { statusLabel: "Da iniziare", tone: "blue", due };
-}
-
-function PeopleProgressPanel({
-  course,
-  courses,
-  companyId,
-  userId,
-  metriche,
-}: {
-  course?: PortalCourse;
-  courses: PortalCourse[];
-  companyId: string | null;
-  userId: string | null;
-  metriche?: Map<string, StatisticheIscrizioniCorso> | null;
-}) {
-  const t = useT();
-  // Avanzamento reale dalle iscrizioni. Hook prima di ogni early-return.
-  const { data: people = [], isLoading } = useQuery({
-    queryKey: ["portal-course-progress", companyId, course?.id ?? null],
-    queryFn: () => listPortalCourseProgress(companyId as string, course!.id),
-    enabled: !!companyId && !!course?.id,
-    staleTime: 30_000,
-  });
-  const qc = useQueryClient();
-  const [assignOpen, setAssignOpen] = useState(false);
-  const [assignSel, setAssignSel] = useState<Set<string>>(new Set());
-  const [assignDue, setAssignDue] = useState("");
-  const [assigning, setAssigning] = useState(false);
-  const { data: companyUsers = [] } = useQuery({
-    queryKey: ["portal-company-users", companyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, first_name, last_name, email")
-        .eq("company_id", companyId as string);
-      if (error) throw error;
-      return (data ?? []) as Array<{ id: string; first_name: string | null; last_name: string | null; email: string | null }>;
-    },
-    enabled: !!companyId && assignOpen,
-    staleTime: 60_000,
-  });
-
-  if (!course) return null;
-
-  // Crea un promemoria REALE (Silvio) assegnato all'admin per ricontrollare il corso.
-  const scheduleReminder = async () => {
-    if (!companyId || !userId) {
-      toast.error(t("Sessione non valida: impossibile creare il promemoria."));
-      return;
-    }
-    const behind = people.filter((p) => p.status !== "completato").length;
-    // toLocaleDateString("en-CA") = YYYY-MM-DD in fuso locale: con toISOString()
-    // tra mezzanotte e le 02:00 in Italia la data slittava al giorno prima.
-    const remindOn = new Date(Date.now() + 7 * 86_400_000).toLocaleDateString("en-CA");
-    const { error } = await supabase.rpc("silvio_tool_crea_promemoria" as never, {
-      p_company_id: companyId,
-      p_user_id: userId,
-      p_title: `Controlla avanzamento corso «${course.title}»`,
-      p_note:
-        people.length === 0
-          ? "Nessuna iscrizione ancora: verifica l'assegnazione del corso dalla scheda Accessi."
-          : behind > 0
-            ? `${behind} su ${people.length} non hanno ancora completato il corso.`
-            : "Tutte le persone iscritte hanno completato il corso.",
-      p_remind_on: remindOn,
-    } as never);
-    if (error) {
-      toast.error(t("Impossibile creare il promemoria."));
-      return;
-    }
-    qc.invalidateQueries({ queryKey: ["silvio-reminders-count"] });
-    toast.success(t("Promemoria creato per il {valore}.", { valore: new Date(remindOn).toLocaleDateString(intlCampo()) }));
-  };
-
-  const enrolledIds = new Set(people.map((p) => p.userId));
-  const handleAssignCourse = async () => {
-    if (!companyId || assignSel.size === 0) return;
-    setAssigning(true);
-    try {
-      const res = await assignPortalCourseToUsers(companyId, course.id, [...assignSel], userId ?? null, assignDue || null);
-      await qc.invalidateQueries({ queryKey: ["portal-course-progress", companyId, course.id] });
-      const tot = res.assigned + res.updated;
-      toast.success(`Corso assegnato a ${tot} ${tot === 1 ? "persona" : "persone"}.`);
-      setAssignOpen(false);
-      setAssignSel(new Set());
-      setAssignDue("");
-    } catch {
-      toast.error(t("Assegnazione non riuscita."));
-    } finally {
-      setAssigning(false);
-    }
-  };
-
-  const mandatoryCourses = courses.filter((item) => item.area === "sicurezza" || item.area === "procedure");
-  const audienceLabel: Record<PortalAudience, string> = {
-    tutti: "Tutta azienda",
-    operai: "Operai",
-    ufficio: "Ufficio",
-    commerciali: "Commerciali",
-    capicantiere: "Capicantiere",
-  };
-
-  // KPI compliance reali (dalle iscrizioni del corso selezionato).
-  const kpi = {
-    iscritti: people.length,
-    completati: people.filter((p) => p.progressPercent >= 100 || p.status === "completato").length,
-    inRitardo: people.filter((p) => describeEnrollment(p).tone === "red").length,
-    medio: people.length
-      ? Math.round(people.reduce((acc, p) => acc + (p.progressPercent || 0), 0) / people.length)
-      : 0,
-  };
-
-  return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">{t("Avanzamento persone")}</h2>
-            <p className="text-sm text-slate-500">
-              {t("Chi ha completato, chi è in ritardo e chi deve ancora finire il corso selezionato.")}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button className="gap-2" onClick={() => setAssignOpen(true)}>
-              <Users className="h-4 w-4" />
-              {t("Assegna corso")}
-            </Button>
-            <Button variant="outline" className="gap-2" onClick={scheduleReminder}>
-              <CalendarClock className="h-4 w-4" />
-              {t("Programma reminder")}
-            </Button>
-          </div>
-        </div>
-
-        <Dialog
-          open={assignOpen}
-          onOpenChange={(o) => {
-            setAssignOpen(o);
-            if (!o) setAssignSel(new Set());
-          }}
-        >
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{t("Assegna «{title}»", { title: String(course.title ?? "") })}</DialogTitle>
-              <DialogDescription>
-                {t("Le persone selezionate troveranno il corso in «Assegnati a te» nella loro Formazione. Chi ha già un avanzamento NON viene azzerato.")}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div>
-                <p className="mb-1 text-sm font-medium text-slate-700">{t("Scadenza (opzionale)")}</p>
-                <Input
-                  type="date"
-                  value={assignDue}
-                  onChange={(e) => setAssignDue(e.target.value)}
-                  className="w-fit"
-                />
-              </div>
-              <div className="max-h-[44vh] space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
-                {companyUsers.length === 0 ? (
-                  <p className="px-2 py-6 text-center text-sm text-slate-500">{t("Nessun utente azienda trovato.")}</p>
-                ) : (
-                  companyUsers.map((u) => {
-                    const name = [u.first_name, u.last_name].filter(Boolean).join(" ").trim() || u.email || "Utente";
-                    const already = enrolledIds.has(u.id);
-                    const checked = assignSel.has(u.id);
-                    return (
-                      <label
-                        key={u.id}
-                        className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 hover:bg-slate-50"
-                      >
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={(c) =>
-                            setAssignSel((prev) => {
-                              const n = new Set(prev);
-                              if (c) n.add(u.id);
-                              else n.delete(u.id);
-                              return n;
-                            })
-                          }
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-slate-900">{name}</span>
-                          {u.email && <span className="block truncate text-xs text-slate-500">{u.email}</span>}
-                        </span>
-                        {already && (
-                          <Badge variant="outline" className="shrink-0 border-slate-200 text-slate-500">
-                            {t("già iscritto")}
-                          </Badge>
-                        )}
-                      </label>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setAssignOpen(false)} disabled={assigning}>
-                {t("Annulla")}
-              </Button>
-              <Button onClick={handleAssignCourse} disabled={assigning || assignSel.size === 0}>
-                {assigning ? t("Assegnazione…") : t("Assegna ({size})", { size: String(assignSel.size ?? "") })}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-
-        {people.length > 0 && (
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="text-2xl font-bold leading-none text-slate-950">{kpi.iscritti}</p>
-              <p className="mt-1 text-xs text-slate-500">{t("Iscritti")}</p>
-            </div>
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-              <p className="text-2xl font-bold leading-none text-emerald-700">{kpi.completati}</p>
-              <p className="mt-1 text-xs text-emerald-700/80">{t("Completati")}</p>
-            </div>
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3">
-              <p className="text-2xl font-bold leading-none text-red-700">{kpi.inRitardo}</p>
-              <p className="mt-1 text-xs text-red-700/80">{t("In ritardo")}</p>
-            </div>
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3">
-              <p className="text-2xl font-bold leading-none text-blue-700">{kpi.medio}%</p>
-              <p className="mt-1 text-xs text-blue-700/80">{t("Avanzamento medio")}</p>
-            </div>
-          </div>
-        )}
-
-        <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200">
-          <div className="hidden grid-cols-[1.1fr_0.8fr_1fr_0.8fr] gap-4 bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid">
-            <span>{t("Persona")}</span>
-            <span>{t("Gruppo")}</span>
-            <span>{t("Avanzamento")}</span>
-            <span>{t("Stato")}</span>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {isLoading ? (
-              <div className="px-4 py-10 text-center text-sm text-slate-500">{t("Caricamento iscrizioni…")}</div>
-            ) : people.length === 0 ? (
-              <div className="px-4 py-10 text-center">
-                <p className="text-sm font-semibold text-slate-700">{t("Nessuna iscrizione a questo corso")}</p>
-                <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                  {t("L'avanzamento delle persone compare qui quando il corso viene assegnato o quando i dipendenti lo aprono dal portale. Definisci il pubblico dalla scheda")}{" "}
-                  <span className="font-medium">{t("Accessi")}</span>.
-                </p>
-              </div>
-            ) : (
-              people.map((person) => {
-                const info = describeEnrollment(person);
-                return (
-                  <div
-                    key={person.userId}
-                    className="grid gap-3 px-4 py-4 md:grid-cols-[1.1fr_0.8fr_1fr_0.8fr] md:items-center md:gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-950">{person.name}</p>
-                      {person.email && <p className="truncate text-sm text-slate-500">{person.email}</p>}
-                    </div>
-                    <Badge variant="outline" className="w-fit bg-white">
-                      {audienceLabel[course.audience]}
-                    </Badge>
-                    <div>
-                      <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-                        <span>{person.progressPercent}%</span>
-                        <span>{info.due}</span>
-                      </div>
-                      <Progress value={person.progressPercent} className="h-2" />
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "w-fit",
-                        info.tone === "red"
-                          ? "border-red-200 bg-red-50 text-red-700"
-                          : info.tone === "emerald"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-blue-200 bg-blue-50 text-blue-700",
-                      )}
-                    >
-                      {info.statusLabel}
-                    </Badge>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      </section>
-
-      <aside className="space-y-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-            <BookOpenCheck className="h-5 w-5" />
-          </div>
-          <h3 className="mt-4 text-lg font-bold text-slate-950">{t("Percorsi obbligatori")}</h3>
-          <p className="mt-1 text-sm text-slate-500">{t("Corsi da tenere sotto controllo per sicurezza e procedure.")}</p>
-          <div className="mt-4 space-y-3">
-            {mandatoryCourses.map((item) => (
-              <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="truncate text-sm font-semibold text-slate-950">{item.title}</p>
-                  <Badge variant="outline">{metriche === undefined ? `${item.completion}%` : metriche?.has(item.id) ? `${metriche.get(item.id)!.completion}%` : "—"}</Badge>
-                </div>
-                <Progress value={item.completion} className="mt-3 h-2" />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 text-amber-600" />
-            <h3 className="font-bold text-orange-950">{t("Automazioni consigliate")}</h3>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-orange-900">
-            {t("Collega scadenze, attestati, notifiche automatiche e tracciamento per singolo dipendente quando il portale passa da beta a rollout aziendale.")}
-          </p>
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-/** Le stesse parole di «La mia formazione»: a 0% si inizia, non si riprende. */
 function azioneCorso(avanzamento: number): string {
   if (avanzamento >= 100) return "Rivedi";
   if (avanzamento > 0) return "Riprendi";
@@ -4387,7 +2788,6 @@ function PortalPreview({
   const completedCourses = learnerCourses.filter((item) => {
     return getCourseCompletion(item) >= 100;
   }).length;
-  const learnerKnowledgeItems = useMemo(() => getKnowledgeItems(learnerCourses), [learnerCourses]);
   const currentModuleNumber = activeLearnerCourse?.modules.findIndex((module) => module.id === activeModule?.id) ?? 0;
   const readableModuleNumber = currentModuleNumber >= 0 ? currentModuleNumber + 1 : 1;
   const remainingModules = activeLearnerCourse?.modules.filter(
@@ -5108,7 +3508,7 @@ function PortalPreview({
                       <GraduationCap className="h-5 w-5" />
                     </div>
                   </div>
-                  <Progress value={previewCourseCompletion} className="mt-4 h-2 max-sm:mt-2" />
+                  <Progress value={previewCourseCompletion} className="mt-4 h-2 max-sm:mt-2 bg-slate-200" />
                   <Button
                     className="mt-4 h-11 w-full gap-2 bg-blue-600 hover:bg-blue-700 max-sm:mt-3 max-sm:h-10"
                     onClick={() => openLearnerLesson(activeModule?.id ?? activeLearnerCourse.modules[0]?.id ?? "")}
@@ -5185,7 +3585,7 @@ function PortalPreview({
                               </div>
                               <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{module.description}</p>
                               <div className="mt-2 flex items-center gap-2">
-                                <Progress value={previewRate} className="h-1.5 flex-1" />
+                                <Progress value={previewRate} className="h-1.5 flex-1 bg-slate-200" />
                                 <span className="w-8 text-right text-[11px] font-bold text-slate-500">{previewRate}%</span>
                                 <span className="shrink-0 text-[11px] font-medium text-slate-400">
                                   {moduleLessons.length === 1 ? t("1 lezione") : t("{n} lezioni", { n: moduleLessons.length })}
@@ -5255,7 +3655,7 @@ function PortalPreview({
                     <span className="text-4xl font-bold text-slate-950">{previewCourseCompletion}%</span>
                     <span className="pb-1 text-sm text-slate-500">{t("completato")}</span>
                   </div>
-                  <Progress value={previewCourseCompletion} className="mt-4 h-2" />
+                  <Progress value={previewCourseCompletion} className="mt-4 h-2 bg-slate-200" />
                   <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
                     <InfoTile label={t("Moduli")} value={String(activeLearnerCourse.modules.length)} icon={ListChecks} />
                     <InfoTile label={t("Materiali")} value={String(courseAssets.length)} icon={FileArchive} />
@@ -5587,7 +3987,7 @@ function LearnerCourseOverview({
                       </div>
                       <p className="mt-3 hidden line-clamp-2 text-sm leading-6 text-slate-600 sm:block">{module.description}</p>
                       <div className="mt-3 flex items-center gap-3 max-sm:hidden">
-                        <Progress value={moduleCompletion} className="h-1.5 flex-1 sm:h-2" />
+                        <Progress value={moduleCompletion} className="h-1.5 flex-1 sm:h-2 bg-slate-200" />
                         <span className="w-9 text-right text-xs font-bold text-slate-500">{moduleCompletion}%</span>
                       </div>
                     </div>
@@ -6025,7 +4425,7 @@ function LearnerCourseCard({
       <div className="p-4 max-sm:hidden">
         <p className="line-clamp-2 text-sm leading-6 text-slate-600">{course.description}</p>
         <div className="mt-4 flex items-center gap-3">
-          <Progress value={completion} className="h-2 flex-1" />
+          <Progress value={completion} className="h-2 flex-1 bg-slate-200" />
           <span className="text-xs font-bold text-slate-700">{completion}%</span>
         </div>
         <div className="mt-4 flex items-center justify-between gap-3">
