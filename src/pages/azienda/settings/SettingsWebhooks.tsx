@@ -604,7 +604,7 @@ function GuidaRicezione() {
           <li>{t("Se l'indirizzo continua a non rispondere il webhook si ferma, e chi gestisce le integrazioni riceve una notifica.")}</li>
           <li>{t("Lo stesso avviso può arrivare due volte: usa il campo «id» per scartare i doppioni.")}</li>
         </ul>
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="webhook-esempio">{t("Esempio per l'evento")}</Label>
           <select id="webhook-esempio" value={evento} onChange={(e) => setEvento(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:max-w-sm">
             {Object.entries(WEBHOOK_EVENTS).map(([gruppo, eventi]) => (
