@@ -1,6 +1,7 @@
 -- Le presenze da orario leggono anche le assenze registrate nella scheda della persona (hr_assenze_eventi).
 -- Prima chi era in malattia, registrata nella scheda, risultava presente per tutte le ore previste.
 -- Le giornate già compilate dall'orario si correggono alla prossima apertura di Presenze; i mesi chiusi non cambiano.
+set local lock_timeout = '3s';
 CREATE OR REPLACE FUNCTION public.hr_completa_presenze_orario(p_company uuid, p_dal date, p_al date)
  RETURNS integer
  LANGUAGE plpgsql

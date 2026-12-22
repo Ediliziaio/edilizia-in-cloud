@@ -1,5 +1,5 @@
 -- Chiusura del mese guidata: quante cose mancano e a chi, e le correzioni in blocco.
--- NON ancora applicata (22/12/2026). Va dopo 20291212100000, 20291228095000 e 20300101090000.
+-- Applicata il 22/12/2026. Va dopo 20291212100000, 20291228095000 e 20300101090000.
 -- A novembre 2026 nessuna azienda aveva mai chiuso un mese: le verifiche erano centinaia, da sistemare un giorno alla volta.
 set local lock_timeout = '3s';
 

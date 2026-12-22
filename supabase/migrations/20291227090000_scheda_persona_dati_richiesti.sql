@@ -1,5 +1,5 @@
 -- Scheda persona: i dati che ogni azienda vuole completi e la provincia di residenza.
--- NON ancora applicata (22/12/2026). L'app funziona anche senza: usa i dati consigliati e non mostra la provincia.
+-- Applicata il 22/12/2026. L'app funziona anche senza: usa i dati consigliati e non mostra la provincia.
 -- Tabella a sé: in hr_impostazioni_benefit una riga nuova nasce con i buoni pasto accesi.
 set local lock_timeout = '3s';
 create table if not exists public.hr_scheda_regole (

@@ -1,4 +1,4 @@
--- Le ore del rapportino approvato diventano presenza da sole (22/12/2026). NON ancora applicata: va dopo 20300101090000.
+-- Le ore del rapportino approvato diventano presenza da sole (22/12/2026), applicata lo stesso giorno: va dopo 20300101090000.
 -- Prima finivano solo nel costo della commessa: chi non timbrava restava senza presenza nel file per il consulente.
 -- Vince la timbratura, se sta in piedi: entrata e uscita a pochi secondi, uscita dimenticata o meno della metà delle ore
 -- del rapportino non sono una giornata, e allora valgono le ore del rapportino con la segnalazione. Quello che l'ufficio
@@ -148,7 +148,7 @@ begin
   if tg_op <> 'DELETE' and new.stato = 'approvato' then
     v_voci := v_voci || (select coalesce(jsonb_agg(jsonb_build_object('c', new.company_id, 'd', new.data_lavoro, 'e', x->>'employee_id')), '[]') from jsonb_array_elements(case when jsonb_typeof(new.presenze_registrate) = 'array' then new.presenze_registrate else public.campo_presenze_effettive(new) end) x);
   end if;
-  for v in select distinct (x->>'c')::uuid c, (x->>'d')::date d, (x->>'e')::uuid e from jsonb_array_elements(v_voci) x where x->>'e' is not null order by 1, 2, 3 loop
+  for v in select distinct (x->>'c')::uuid c, (x->>'d')::date d, (x->>'e')::uuid e from jsonb_array_elements(v_voci) x where x->>'e' ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$' order by 1, 2, 3 loop
     -- Una presenza che non si scrive non deve fermare l'approvazione: la chiusura del mese la segnala.
     begin
       perform private.hr_giornata_da_rapportini(v.c, v.e, v.d);
@@ -199,7 +199,7 @@ begin
   for v in select distinct r.company_id c, r.data_lavoro d, (x->>'employee_id')::uuid e
       from public.campo_rapportini r
       cross join lateral jsonb_array_elements(case when jsonb_typeof(r.presenze_registrate) = 'array' then r.presenze_registrate else public.campo_presenze_effettive(r) end) x
-     where r.stato = 'approvato' and r.annullato_at is null and r.data_lavoro >= p_dal and (p_company is null or r.company_id = p_company) and x->>'employee_id' is not null
+     where r.stato = 'approvato' and r.annullato_at is null and r.data_lavoro >= p_dal and (p_company is null or r.company_id = p_company) and x->>'employee_id' ~ '^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$'
      order by 1, 2, 3 loop
     begin
       perform private.hr_giornata_da_rapportini(v.c, v.e, v.d);

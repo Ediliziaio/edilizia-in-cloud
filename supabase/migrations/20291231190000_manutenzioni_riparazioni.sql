@@ -1,5 +1,5 @@
 -- Manutenzioni: riparazioni della tappa 1 (docs/piano-nuovi-tipi-di-commessa.md).
--- IN ATTESA: non applicata. Si applica con apply_migration e si riallinea la versione.
+-- Applicata il 22/12/2026.
 --
 -- 1. Il rinnovo non nasce più acceso da solo: era una scelta che nessuno aveva fatto.
 -- 2. «Prepara la visita da sola»: scelta su ogni ricorrenza, spenta di base. Ogni mattina

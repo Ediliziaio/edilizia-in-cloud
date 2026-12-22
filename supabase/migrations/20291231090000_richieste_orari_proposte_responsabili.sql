@@ -1,4 +1,4 @@
--- Richieste del personale, secondo passaggio. NON ancora applicata (22/12/2026): va dopo 20291230090000.
+-- Richieste del personale, secondo passaggio. Applicata il 22/12/2026: va dopo 20291230090000.
 -- 1) Rettifica timbratura con gli orari giusti: approvandola la timbratura si corregge da sola.
 -- 2) «Proponi altre date»: il dipendente accetta e la richiesta è approvata con le date nuove.
 -- 3) Per azienda possono decidere anche i responsabili (ufficio, squadra). Senza scelta resta tutto come oggi.

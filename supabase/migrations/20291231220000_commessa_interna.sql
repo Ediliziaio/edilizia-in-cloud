@@ -1,5 +1,5 @@
 -- Commessa interna: tappa 4 di docs/piano-nuovi-tipi-di-commessa.md.
--- IN ATTESA: non applicata. Va dopo 20291231200000 (usa orders.di_manutenzione e ridefinisce gli stessi trigger).
+-- Applicata il 22/12/2026. Va dopo 20291231200000 (usa orders.di_manutenzione e ridefinisce gli stessi trigger).
 --
 -- Un lavoro dell'azienda per sé (capannone, showroom): costi veri, nessun cliente, nessun prezzo.
 -- 1. Il tipo «interna» e la sua forma: senza cliente, importo zero, fuori da generali e preventivi.
@@ -206,6 +206,7 @@ begin
     || regexp_replace(v_def, 'WHERE \(?deleted_at IS NULL\)?;\s*$', 'WHERE deleted_at IS NULL AND order_type <> ''interna'';');
 end $$;
 
+-- Il numero nel nome delle funzioni interne è l'OID di quella pubblica: cambia da database a database, quindi si calcola.
 -- Le funzioni che contano leggendo orders. I corpi stanno in due versioni, con e senza limiti di visibilità.
 -- Restano dentro di proposito: programmazione dei cantieri, limite del piano, attività viste dalla piattaforma.
 do $$
@@ -224,15 +225,15 @@ begin
     ('public', 'bot_report_mattino_dati', 'o.status in (''active'',''in_corso'',''confermato'') and o.deleted_at is null',
                                           'o.status in (''active'',''in_corso'',''confermato'') and o.deleted_at is null and o.order_type <> ''interna'''),
     -- cruscotto_indicatori
-    ('private', 'commercial_raw_rpc_983292', 'and o.workflow_kind <> ''generale''', 'and o.workflow_kind <> ''generale'' and o.order_type <> ''interna'''),
-    ('private', 'commercial_rls_rpc_983292', 'and o.workflow_kind <> ''generale''', 'and o.workflow_kind <> ''generale'' and o.order_type <> ''interna'''),
+    ('private', 'commercial_raw_rpc_' || 'public.cruscotto_indicatori(uuid)'::regprocedure::oid, 'and o.workflow_kind <> ''generale''', 'and o.workflow_kind <> ''generale'' and o.order_type <> ''interna'''),
+    ('private', 'commercial_rls_rpc_' || 'public.cruscotto_indicatori(uuid)'::regprocedure::oid, 'and o.workflow_kind <> ''generale''', 'and o.workflow_kind <> ''generale'' and o.order_type <> ''interna'''),
     -- cg_get_marginalita_commesse: le interne hanno la loro riga, fuori da preventivato e margini
-    ('private', 'commercial_raw_rpc_95295', 'WHERE v.company_id = v_company_id', 'WHERE v.company_id = v_company_id AND o.order_type <> ''interna'''),
-    ('private', 'commercial_rls_rpc_95295', 'WHERE v.company_id = v_company_id', 'WHERE v.company_id = v_company_id AND o.order_type <> ''interna'''),
+    ('private', 'commercial_raw_rpc_' || 'public.cg_get_marginalita_commesse(uuid,integer,text)'::regprocedure::oid, 'WHERE v.company_id = v_company_id', 'WHERE v.company_id = v_company_id AND o.order_type <> ''interna'''),
+    ('private', 'commercial_rls_rpc_' || 'public.cg_get_marginalita_commesse(uuid,integer,text)'::regprocedure::oid, 'WHERE v.company_id = v_company_id', 'WHERE v.company_id = v_company_id AND o.order_type <> ''interna'''),
     -- commesse_da_completare: chiederebbe cliente, prezzo e rate che qui non esistono
-    ('private', 'commercial_raw_rpc_1070620', 'and coalesce(o.status, '''') not in (''completato'', ''annullato'')',
+    ('private', 'commercial_raw_rpc_' || 'public.commesse_da_completare(uuid,uuid,integer)'::regprocedure::oid, 'and coalesce(o.status, '''') not in (''completato'', ''annullato'')',
                                               'and o.order_type <> ''interna'' and coalesce(o.status, '''') not in (''completato'', ''annullato'')'),
-    ('private', 'commercial_rls_rpc_1070620', 'and coalesce(o.status, '''') not in (''completato'', ''annullato'')',
+    ('private', 'commercial_rls_rpc_' || 'public.commesse_da_completare(uuid,uuid,integer)'::regprocedure::oid, 'and coalesce(o.status, '''') not in (''completato'', ''annullato'')',
                                               'and o.order_type <> ''interna'' and coalesce(o.status, '''') not in (''completato'', ''annullato'')')
   ) x(schema, nome, cerca, metti)
   loop
@@ -252,3 +253,22 @@ begin
     if v_trovate = 0 then raise exception '%.% non esiste più.', r.schema, r.nome; end if;
   end loop;
 end $$;
+
+-- Due di quei corpi sono registrati con la loro impronta: cambiato il corpo, senza riallinearla ogni salvataggio
+-- dell'accesso commerciale e dei calendari verrebbe rifiutato con 42501 (stesso caso di 20291227150100).
+-- Il cambio aggiunge solo un filtro sul tipo di commessa: nessuna nuova lettura di importi.
+do $impronta$
+declare v_scoperte text;
+begin
+  if to_regclass('private.commessa_importi_lettori_verificati') is null then return; end if;
+  update private.commessa_importi_lettori_verificati v
+     set body_md5 = md5(p.prosrc), verificato_il = now()::date,
+         motivo = 'Riallineato con commessa_interna: aggiunto solo il filtro che lascia fuori le commesse interne.'
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'private' and v.funzione = 'private.' || p.proname and v.body_md5 is not null and v.body_md5 <> md5(p.prosrc)
+     and p.proname in ('commercial_rls_rpc_' || 'public.cruscotto_indicatori(uuid)'::regprocedure::oid,
+                       'commercial_rls_rpc_' || 'public.commesse_da_completare(uuid,uuid,integer)'::regprocedure::oid)
+     and p.prosrc like '%order_type <> ''interna''%';
+  select string_agg(funzione, ', ') into v_scoperte from private.commessa_importi_lettori_scoperti;
+  if v_scoperte is not null then raise exception 'commessa_interna: restano funzioni da verificare: %', v_scoperte; end if;
+end $impronta$;

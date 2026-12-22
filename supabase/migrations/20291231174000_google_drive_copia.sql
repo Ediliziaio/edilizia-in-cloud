@@ -76,6 +76,12 @@ language sql stable set search_path = '' as $$
     p.b, p.percorso, coalesce((s.metadata->>'size')::bigint, 0), coalesce(s.metadata->>'mimetype', 'application/octet-stream'),
     md5(p.percorso || '|' || coalesce(s.updated_at, s.created_at)::text)
   from p join storage.objects s on s.bucket_id = p.b and s.name = p.percorso
+  -- L'indirizzo dell'allegato è un testo che scrive il browser, e la copia legge con la chiave del server: un percorso
+  -- che porta il codice di un'altra azienda, o di una sua commessa, non si copia.
+  where not exists (
+    select 1 from regexp_matches(p.percorso, '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', 'g') m
+     where exists (select 1 from public.companies c where c.id = m[1]::uuid and c.id <> p_company)
+        or exists (select 1 from public.orders o where o.id = m[1]::uuid and o.company_id <> p_company))
 $$;
 revoke all on function private.google_drive_documenti(uuid) from public, anon, authenticated;
 

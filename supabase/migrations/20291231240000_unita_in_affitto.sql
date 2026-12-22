@@ -1,5 +1,5 @@
 -- Costruire per affittare (docs/piano-nuovi-tipi-di-commessa.md, tappa 7).
--- NON applicata: si applica con apply_migration e si riallinea la versione prima del push.
+-- Applicata il 22/12/2026.
 --
 -- Un'unità libera può essere in affitto invece che in vendita: chi c'è dentro, canone al mese e scadenza.
 -- Non è uno stato di vendita nuovo: chi compra può comprare anche un'unità affittata, e i conti delle vendite non cambiano.

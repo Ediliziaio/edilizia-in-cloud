@@ -1,4 +1,4 @@
--- DA APPLICARE SOLO CON L'OK DI FLORIN. Sta in migrations-pending: nessun push la porta in produzione.
+-- Applicata il 22/12/2026, con l'ok di Florin.
 --
 -- I dati per comprare un numero (`company_telephony_compliance`) si potevano scrivere da QUALUNQUE utente dell'azienda,
 -- compresa la colonna `stato`: bastava scriversi «approvato» da soli per superare il controllo che `telnyx-proxy` fa

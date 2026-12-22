@@ -4,6 +4,7 @@
 -- 2) Il dipendente può inserire solo richieste in attesa e solo a nome suo.
 -- 3) Il dipendente è avvisato anche quando un'approvazione viene annullata, con il nome giusto del tipo.
 -- Se il testo di una funzione non è quello atteso la migrazione si ferma senza cambiare nulla.
+set local lock_timeout = '3s';
 DO $migrazione$
 declare
   m record; v_def text; v_trovati integer;

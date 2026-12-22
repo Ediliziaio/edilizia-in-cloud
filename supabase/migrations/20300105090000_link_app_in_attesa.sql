@@ -1,4 +1,4 @@
--- Chi ha già un link d'accesso all'app non ancora aperto (22/12/2026). NON ancora applicata: va prima del codice che la usa.
+-- Chi ha già un link d'accesso all'app non ancora aperto (22/12/2026), applicata lo stesso giorno: va prima del codice che la usa.
 -- Preparare un link nuovo annulla quello di prima: su 158 link creati ne erano stati usati 3, perché ogni volta che
 -- l'ufficio riapriva la finestra si annullavano quelli già mandati su WhatsApp. Così la finestra lo sa e non li rifà.
 -- Restituisce solo chi e quando, mai il link. Solo a chi amministra l'azienda.

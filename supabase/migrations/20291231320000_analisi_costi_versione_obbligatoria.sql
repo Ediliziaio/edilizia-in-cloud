@@ -1,4 +1,4 @@
--- NON APPLICATA. Da applicare solo con l'ok di Florin (vedi CLAUDE.md, «Come applicare una migrazione»).
+-- Applicata il 22/12/2026, con l'ok di Florin.
 -- Oggi il controllo «nessuno ha salvato nel frattempo» lo fa solo la pagina. Qui lo pretende anche il
 -- database: chi riscrive i costi deve partire dall'ultima versione, qualunque programma usi.
 -- Le due strade esistenti (pagina e preventivo_salva_progressione_costi) aumentano già la versione di uno.

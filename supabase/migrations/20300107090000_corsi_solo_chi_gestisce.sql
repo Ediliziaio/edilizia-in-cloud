@@ -1,5 +1,5 @@
 -- I corsi li scrive solo chi ha il permesso di gestirli; ognuno vede e aggiorna solo il proprio avanzamento.
--- NON ancora applicata (22/12/2026).
+-- Applicata il 22/12/2026.
 -- Prima il permesso era solo nella pagina: chiunque avesse un accesso all'azienda poteva riscrivere o eliminare i corsi,
 -- vedere e cambiare le iscrizioni dei colleghi, caricare e togliere i file. I clienti esterni potevano leggere i file.
 -- Nel registro, al 22/12/2026, i 128 salvataggi sono tutti di amministratori o di persone con il permesso: nessuno perde qualcosa che usa.

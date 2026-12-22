@@ -1,7 +1,7 @@
 /**
  * Il preventivo Ristrutturazione collegato al sopralluogo da cui nasce (22/12/2026).
  *
- * La colonna `rst_progetti.survey_id` arriva con `supabase/migrations-pending/rst_progetti_sopralluogo.sql`.
+ * La colonna `rst_progetti.survey_id` è di `supabase/migrations/20291231330000_rst_progetti_sopralluogo.sql`.
  * Finché non c'è, il collegamento resta nel browser di chi ha creato il preventivo e si riprova a salvarlo a ogni
  * apertura: nessun salvataggio del preventivo dipende da quella colonna.
  */

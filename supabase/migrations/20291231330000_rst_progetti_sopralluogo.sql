@@ -1,8 +1,8 @@
--- NON APPLICATA. Il preventivo Ristrutturazione ricorda il sopralluogo da cui nasce, come bgn_progetti (20291220203100).
+-- Applicata il 22/12/2026. Il preventivo Ristrutturazione ricorda il sopralluogo da cui nasce, come bgn_progetti (20291220203100).
 -- Solo una colonna facoltativa: nessuna riga scritta, nessuna regola cambiata. Il collegamento non dà accesso al
 -- sopralluogo, che si legge sempre con le sue regole. Senza, il collegamento resta nel browser di chi ha creato il
 -- preventivo (src/lib/ristrutturazione/collegamentoSopralluogo.ts).
--- Per applicarla: apply_migration, riallineare la versione nel registro, poi spostare il file in supabase/migrations.
+set local lock_timeout = '3s';
 
 ALTER TABLE public.rst_progetti
   ADD COLUMN IF NOT EXISTS survey_id uuid REFERENCES public.surveys(id) ON DELETE SET NULL;

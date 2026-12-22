@@ -1,5 +1,5 @@
 -- Condominio: tappe 5 e 6 (docs/piano-nuovi-tipi-di-commessa.md).
--- IN ATTESA: non applicata. Va dopo 20291231200000. Si applica con apply_migration e si riallinea la versione.
+-- Applicata il 22/12/2026. Va dopo 20291231200000.
 --
 -- Il palazzo è una commessa generale di tipo «condominio». Dentro ci stanno commesse normali: quelle del
 -- condominio sono le parti comuni, quelle con un altro cliente sono i lavori privati.

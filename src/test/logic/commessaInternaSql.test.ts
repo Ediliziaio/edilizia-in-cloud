@@ -59,13 +59,24 @@ beforeAll(async () => {
       AND r.opportunity_id IS NULL AND r.quote_id IS NULL $f$;
     create function bot_report_mattino_dati(p uuid) returns bigint language sql as $f$ select count(*) from public.orders o where o.company_id = p
       and o.status in ('active','in_corso','confermato') and o.deleted_at is null and not o.di_manutenzione $f$;
-    ${["raw", "rls"].map((v) => `
-    create function private.commercial_${v}_rpc_983292(p uuid) returns bigint language sql as $f$ select count(*) from public.orders o where o.company_id = p and o.workflow_kind <> 'generale' $f$;
-    create function private.commercial_${v}_rpc_1070620(p uuid) returns bigint language sql as $f$ select count(*) from public.orders o where o.company_id = p
-      and coalesce(o.status, '') not in ('completato', 'annullato') $f$;
-    create function private.commercial_${v}_rpc_95295(v_company_id uuid) returns bigint language sql as $f$ select count(*) from public.orders v JOIN public.orders o ON o.id = v.id
+    -- Il numero nel nome delle versioni interne è l'OID della funzione pubblica, diverso in ogni database.
+    create function cruscotto_indicatori(p uuid) returns bigint language sql as $f$ select 0::bigint $f$;
+    create function commesse_da_completare(p uuid, o uuid, n integer) returns bigint language sql as $f$ select 0::bigint $f$;
+    create function cg_get_marginalita_commesse(p uuid, a integer, s text) returns bigint language sql as $f$ select 0::bigint $f$;
+    do $crea$ declare v text; begin foreach v in array array['raw','rls'] loop
+      execute format('create function private.commercial_%s_rpc_%s(p uuid) returns bigint language sql as $f$ select count(*) from public.orders o where o.company_id = p and o.workflow_kind <> ''generale'' $f$', v, 'public.cruscotto_indicatori(uuid)'::regprocedure::oid);
+      execute format('create function private.commercial_%s_rpc_%s(p uuid) returns bigint language sql as $f$ select count(*) from public.orders o where o.company_id = p
+      and coalesce(o.status, '''') not in (''completato'', ''annullato'') $f$', v, 'public.commesse_da_completare(uuid,uuid,integer)'::regprocedure::oid);
+      execute format('create function private.commercial_%s_rpc_%s(v_company_id uuid) returns bigint language sql as $f$ select count(*) from public.orders v JOIN public.orders o ON o.id = v.id
     WHERE v.company_id = v_company_id
-      AND o.deleted_at IS NULL $f$;`).join("\n")}
+      AND o.deleted_at IS NULL $f$', v, 'public.cg_get_marginalita_commesse(uuid,integer,text)'::regprocedure::oid);
+    end loop; end $crea$;
+    -- Il registro delle impronte: una funzione cambiata senza riallinearlo blocca l'accesso commerciale di tutti.
+    create table private.commessa_importi_lettori_verificati(funzione text primary key, body_md5 text, verificato_il date, motivo text);
+    insert into private.commessa_importi_lettori_verificati select 'private.' || proname, md5(prosrc), now()::date, 'prima' from pg_proc
+      where proname in ('commercial_rls_rpc_' || 'public.cruscotto_indicatori(uuid)'::regprocedure::oid, 'commercial_rls_rpc_' || 'public.commesse_da_completare(uuid,uuid,integer)'::regprocedure::oid);
+    create view private.commessa_importi_lettori_scoperti as select v.funzione from private.commessa_importi_lettori_verificati v
+      join pg_proc p on v.funzione = 'private.' || p.proname where v.body_md5 <> md5(p.prosrc);
     insert into companies values('${AZIENDA}'), ('${ALTRA}');
     insert into order_statuses values('${u(61)}','${AZIENDA}',2), ('${STATO}','${AZIENDA}',1);
     insert into orders(id,company_id,description,customer_id,total_amount) values('${VENDUTA}','${AZIENDA}','Bagno Rossi','${CLIENTE}',10000);`);
@@ -90,11 +101,13 @@ it("spenta finché non la si accende, e da sola non basta a togliere la commessa
 });
 
 it("50.000 € di lavoro interno non spostano di un euro venduto, media e conteggi", async () => {
+  const oid = async (f: string) => (await righe<{ o: number }>(`select '${f}'::regprocedure::oid::int o`))[0].o;
+  const margini = await oid("public.cg_get_marginalita_commesse(uuid,integer,text)"), indicatori = await oid("public.cruscotto_indicatori(uuid)"), incomplete = await oid("public.commesse_da_completare(uuid,uuid,integer)");
   const numeri = async () => (await righe(`select (select sum(total_amount) from commesse_valore_pattuito) venduto, (select avg(total_amount) from commesse_valore_pattuito) media,
     get_metric('${AZIENDA}') metrica, agenzia_percorso('${AZIENDA}') senza_origine, bot_report_mattino_dati('${AZIENDA}') mattino,
-    private.commercial_raw_rpc_95295('${AZIENDA}') ma, private.commercial_rls_rpc_95295('${AZIENDA}') mb,
-    private.commercial_raw_rpc_983292('${AZIENDA}') a, private.commercial_rls_rpc_983292('${AZIENDA}') b,
-    private.commercial_raw_rpc_1070620('${AZIENDA}') c, private.commercial_rls_rpc_1070620('${AZIENDA}') d`))[0];
+    private.commercial_raw_rpc_${margini}('${AZIENDA}') ma, private.commercial_rls_rpc_${margini}('${AZIENDA}') mb,
+    private.commercial_raw_rpc_${indicatori}('${AZIENDA}') a, private.commercial_rls_rpc_${indicatori}('${AZIENDA}') b,
+    private.commercial_raw_rpc_${incomplete}('${AZIENDA}') c, private.commercial_rls_rpc_${incomplete}('${AZIENDA}') d`))[0];
   const prima = await numeri();
   const id = await salva("'  Rifacimento capannone ', null, 50000, true");
   expect(await numeri()).toEqual(prima);
@@ -151,4 +164,9 @@ it("rifiuta nome vuoto, budget negativo, commesse di altri e chi non può modifi
   await expect(righe(`select commessa_interna_salva('${ALTRA}', 'x')`)).rejects.toThrow("permesso");
   await db.exec("delete from permessi where permesso = 'can_edit_orders'");
   await expect(salva("'x'")).rejects.toThrow("permesso");
+});
+
+it("le impronte delle funzioni cambiate restano allineate", async () => {
+  expect(await righe("select * from private.commessa_importi_lettori_scoperti")).toEqual([]);
+  expect((await righe<{ n: number }>("select count(*)::int n from private.commessa_importi_lettori_verificati where motivo like 'Riallineato%'"))[0].n).toBe(2);
 });

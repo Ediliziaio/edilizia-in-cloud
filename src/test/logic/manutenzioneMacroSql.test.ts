@@ -49,8 +49,13 @@ beforeAll(async () => {
     create table internal_automation_enrollments(entity_id uuid, entity_type text, created_at timestamptz default now());
     alter table orders add column status text default 'confermato', add column assigned_to uuid, add column destination_warehouse_id uuid;
     create function can_see_order(uuid, uuid, uuid) returns boolean language sql as $f$ select true $f$;
-    ${["raw", "rls"].map((v) => `create function private.commercial_${v}_rpc_1047079(p uuid) returns bigint language sql as $f$ select count(*) from public.commesse_generali cg join public.orders o on o.id = cg.order_id where o.company_id = p
-       and public.can_see_order(o.id, o.assigned_to, o.destination_warehouse_id) $f$;`).join("\n")}
+    -- Il numero nel nome delle due versioni interne è l'OID della funzione pubblica, diverso in ogni database.
+    create function cruscotto_commesse_generali(p uuid) returns bigint language sql as $f$ select 0::bigint $f$;
+    do $crea$ declare v text; begin foreach v in array array['raw','rls'] loop
+      execute format('create function private.commercial_%s_rpc_%s(p uuid) returns bigint language sql as $f$ select count(*) from public.commesse_generali cg join public.orders o on o.id = cg.order_id where o.company_id = p
+       and public.can_see_order(o.id, o.assigned_to, o.destination_warehouse_id) $f$', v, 'public.cruscotto_commesse_generali(uuid)'::regprocedure::oid); end loop; end $crea$;
+    -- Il browser legge da qui, colonna per colonna.
+    create view orders_visibili with (security_invoker = true, security_barrier = true) as select o.id, o.company_id, p.total_amount from orders o left join lateral (select x.total_amount from orders x where x.id = o.id) p on true where o.id is not null;
     create function bot_report_mattino_dati(p uuid) returns bigint language sql as $f$ select count(*) from public.orders o where o.company_id = p and o.status in ('active','in_corso','confermato') and o.deleted_at is null $f$;
     create table order_statuses(id uuid, company_id uuid, is_support_phase boolean);
     -- Tutto ciò che «parte» quando nasce o cambia una commessa scrive qui.
@@ -190,7 +195,8 @@ it("un contratto attivo porta il cliente dalla macro comune alla sua", async () 
 
 it("le schede non si contano tra i cantieri e dal browser non si possono marcare", async () => {
   const cantieri = (await righe<{ n: number }>(`select count(*)::int n from orders where company_id='${AZIENDA}' and not di_manutenzione and deleted_at is null`))[0].n;
-  expect(await righe(`select bot_report_mattino_dati('${AZIENDA}')::int b, private.commercial_raw_rpc_1047079('${AZIENDA}')::int r, private.commercial_rls_rpc_1047079('${AZIENDA}')::int l`))
+  const oid = (await righe<{ o: number }>("select 'public.cruscotto_commesse_generali(uuid)'::regprocedure::oid::int o"))[0].o;
+  expect(await righe(`select bot_report_mattino_dati('${AZIENDA}')::int b, private.commercial_raw_rpc_${oid}('${AZIENDA}')::int r, private.commercial_rls_rpc_${oid}('${AZIENDA}')::int l`))
     .toEqual([{ b: cantieri, r: 0, l: 0 }]);
   await db.exec("set role authenticated");
   try {
@@ -233,4 +239,18 @@ it("senza permesso, o per un'altra azienda, si rifiuta", async () => {
   await db.exec("select set_config('test.uid','',false)");
   await expect(porta([CLIMA])).rejects.toThrow("Non hai il permesso");
   await expect(db.exec(`select public.manutenzione_togli_dalle_commesse('${AZIENDA}', ${lista([CLIMA])})`)).rejects.toThrow("Non hai il permesso");
+});
+
+it("il browser può leggere il segno dalla vista, e la vista resta com'era protetta", async () => {
+  expect(await righe("select has_column_privilege('authenticated','orders_visibili','di_manutenzione','SELECT') ok, (select reloptions::text from pg_class where relname='orders_visibili') opzioni"))
+    .toEqual([{ ok: true, opzioni: "{security_invoker=true,security_barrier=true}" }]);
+});
+
+it("un solo legame fra impianti e commesse (l'API non deve scegliere), e chi cancella la commessa scioglie il collegamento", async () => {
+  expect(await righe("select 1 from pg_constraint where conrelid='impianti_cliente'::regclass and contype='f' and pg_get_constraintdef(oid) like '%commessa_manutenzione_id%'")).toEqual([]);
+  await db.exec(`select set_config('test.uid','${UTENTE}',false); insert into impianti_cliente(id,company_id,customer_id,tipo_impianto,codice) values('${u(77)}','${AZIENDA}','${ROSSI}','caldaia','MAN-0077')`);
+  await porta([u(77)]);
+  const { id } = await sottoDi(u(77));
+  await db.exec(`delete from orders where id='${id}'`);
+  expect(await righe(`select commessa_manutenzione_id from impianti_cliente where id='${u(77)}'`)).toEqual([{ commessa_manutenzione_id: null }]);
 });

@@ -134,7 +134,7 @@ beforeAll(async () => {
   vi.stubGlobal("fetch", rete);
   vi.spyOn(console, "error").mockImplementation(() => undefined);
   m.db = new PGlite();
-  const nome = "20291231170000_google_drive_copia.sql";
+  const nome = "20291231174000_google_drive_copia.sql";
   await m.db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema private; create schema storage;
     create function auth.uid() returns uuid language sql stable as $$ select '${CAPO}'::uuid $$;
     create function get_effective_company_id() returns uuid language sql stable as $$ select '${AZ}'::uuid $$;

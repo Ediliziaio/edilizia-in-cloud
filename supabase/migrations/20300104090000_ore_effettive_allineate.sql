@@ -1,4 +1,4 @@
--- Più o meno ore del previsto, corrette in un punto solo (22/12/2026). NON ancora applicata: va dopo 20300103090000.
+-- Più o meno ore del previsto, corrette in un punto solo (22/12/2026), applicata lo stesso giorno: va dopo 20300103090000.
 -- Prima la correzione fatta in Presenze non arrivava al rapportino né al costo del cantiere, e chi lavorava il sabato
 -- risultava con «ore mancanti» invece che con lo straordinario.
 set local lock_timeout = '3s';

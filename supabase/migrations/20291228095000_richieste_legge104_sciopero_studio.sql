@@ -3,6 +3,7 @@
 -- Non scalano ferie, permessi o ROL. In Presenze: giornata intera = «assente», poche ore = «permesso»;
 -- il nome esatto resta nella richiesta e le pagine lo mostrano da lì.
 -- Le funzioni si modificano dove serve; se un frammento non è quello atteso la migrazione si ferma senza cambiare nulla.
+set local lock_timeout = '3s';
 ALTER TABLE public.hr_richieste DROP CONSTRAINT IF EXISTS hr_richieste_tipo_check;
 ALTER TABLE public.hr_richieste ADD CONSTRAINT hr_richieste_tipo_check CHECK (tipo = ANY (ARRAY[
   'ferie','permesso','malattia','straordinario','cambio_turno','rimborso','altro','rol','infortunio','maternita','paternita',

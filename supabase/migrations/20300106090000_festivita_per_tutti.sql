@@ -1,5 +1,5 @@
 -- Le feste nazionali ci sono per ogni azienda che ha personale, quest'anno e il prossimo, senza premere niente.
--- NON ancora applicata (22/12/2026). Va dopo 20300101090000, che crea hr_personale_regole e hr_assicura_festivita.
+-- Applicata il 22/12/2026. Va dopo 20300101090000, che crea hr_personale_regole e hr_assicura_festivita.
 -- Il 22/12/2026 19 aziende su 27 avevano il calendario vuoto: per ferie e presenze il 25 dicembre era un giorno di lavoro.
 -- L'azienda può togliere una festa: resta tolta. Patrono e chiusure li mette lei.
 set local lock_timeout = '3s';

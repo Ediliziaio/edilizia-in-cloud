@@ -1,5 +1,5 @@
 -- Regole del personale scelte dall'azienda: presenze automatiche per chi non timbra e avviso dei contratti in scadenza.
--- NON ancora applicata (22/12/2026). Va dopo 20291228090000 e 20291228095000. Presenze automatiche spente finché l'azienda non le accende.
+-- Applicata il 22/12/2026. Va dopo 20291228090000 e 20291228095000. Presenze automatiche spente finché l'azienda non le accende.
 set local lock_timeout = '3s';
 
 create table if not exists public.hr_personale_regole (

@@ -1,5 +1,5 @@
 -- Manutenzioni nelle commesse: tappa 3b (docs/piano-nuovi-tipi-di-commessa.md).
--- IN ATTESA: non applicata. Va dopo 20291231200000. Si applica con apply_migration e si riallinea la versione.
+-- Applicata il 22/12/2026. Va dopo 20291231200000.
 --
 -- 1. Un contratto può valere per tutta la commessa del cliente, non solo per una cosa.
 -- 2. Compreso o extra: quante visite all'anno copre, quante se ne sono usate.

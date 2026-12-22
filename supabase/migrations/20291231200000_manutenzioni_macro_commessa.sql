@@ -1,5 +1,5 @@
 -- Manutenzioni nelle commesse: tappa 3a (docs/piano-nuovi-tipi-di-commessa.md).
--- IN ATTESA: non applicata. Va dopo 20291231190000. Si applica con apply_migration e si riallinea la versione.
+-- Applicata il 22/12/2026. Va dopo 20291231190000.
 --
 -- Macro  = commessa generale di tipo «manutenzione», una per cliente (più quella «senza contratto»).
 -- Sotto  = una commessa per ogni cosa da curare; la scheda resta impianti_cliente, niente si copia.
@@ -52,6 +52,28 @@ comment on column public.orders.di_manutenzione is
 -- Su orders il browser legge per colonna: serve a non contare le manutenzioni tra i cantieri.
 grant select (di_manutenzione) on public.orders to authenticated;
 
+-- Il browser però non legge mai `orders`: ogni lettura passa da `orders_visibili`, che elenca le colonne una per una
+-- (stesso caso e stesso metodo di 20290827130000). Senza, Cruscotto e Regia risponderebbero 42703.
+do $vista$
+declare d text; n int;
+begin
+  if to_regclass('public.orders_visibili') is null then return; end if;
+  d := pg_get_viewdef('public.orders_visibili'::regclass, true);
+  if position('di_manutenzione' in d) = 0 then
+    if d !~* '\mFROM\M\s*\(?\s*(public\.)?orders\s+o\M' then
+      raise exception 'Vista delle commesse non riconosciuta: non trovo «FROM orders o». Non la tocco.';
+    end if;
+    select count(*) into n from regexp_matches(d, E'\n   FROM\\M', 'g');
+    if n <> 1 then raise exception 'Nella vista delle commesse trovo % punti dove finirebbe l''elenco delle colonne: non la tocco.', n; end if;
+    execute 'create or replace view public.orders_visibili with (security_invoker = true, security_barrier = true) as '
+      || regexp_replace(d, E'\n   FROM\\M', E',\n    o.di_manutenzione\n   FROM');
+  end if;
+  grant select (di_manutenzione) on public.orders_visibili to authenticated, service_role;
+  if not has_column_privilege('authenticated', 'public.orders_visibili', 'di_manutenzione', 'SELECT') then
+    raise exception 'orders_visibili.di_manutenzione c''è ma il browser non la può leggere.';
+  end if;
+end $vista$;
+
 -- Dal browser non si marca niente: un cantiere vero segnato così smetterebbe di avvisare e sparirebbe
 -- dal portale del cliente. Le funzioni manutenzione_* girano da proprietario e passano.
 create or replace function private.manutenzione_segno_protetto() returns trigger
@@ -86,7 +108,10 @@ begin
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where (n.nspname = 'public' and p.proname = 'bot_report_mattino_dati')
         -- cruscotto_commesse_generali: il corpo sta nelle due versioni, con e senza limiti di visibilità
-        or (n.nspname = 'private' and p.proname in ('commercial_raw_rpc_1047079', 'commercial_rls_rpc_1047079'))
+        -- (il numero nel nome è l'OID della funzione pubblica: cambia da database a database, quindi si calcola)
+        or (n.nspname = 'private' and p.proname in (
+             'commercial_raw_rpc_' || 'public.cruscotto_commesse_generali(uuid)'::regprocedure::oid,
+             'commercial_rls_rpc_' || 'public.cruscotto_commesse_generali(uuid)'::regprocedure::oid))
   loop
     v_prima := pg_get_functiondef(f.oid);
     continue when v_prima like '%di_manutenzione%';
@@ -148,8 +173,19 @@ alter table public.impianti_cliente add column if not exists commessa_manutenzio
 comment on column public.impianti_cliente.commessa_manutenzione_id is
   'La sottocommessa di questa cosa da curare. order_id è un''altra cosa: la commessa che l''ha installata.';
 alter table public.impianti_cliente drop constraint if exists impianti_cliente_commessa_manutenzione_fkey;
-alter table public.impianti_cliente add constraint impianti_cliente_commessa_manutenzione_fkey
-  foreign key (commessa_manutenzione_id) references public.orders(id) on delete set null;
+-- Niente chiave esterna di proposito: con due legami fra impianti_cliente e orders l'API non sa più quale usare e il
+-- calendario, che legge «commessa:orders(…)», perderebbe le manutenzioni di tutte le aziende. Il legame lo tengono i
+-- due trigger: qui sotto chi scrive, e questo quando la commessa viene cancellata davvero.
+create or replace function private.manutenzione_commessa_cancellata() returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  update public.impianti_cliente set commessa_manutenzione_id = null where commessa_manutenzione_id = old.id;
+  return old;
+end $$;
+revoke all on function private.manutenzione_commessa_cancellata() from public, anon, authenticated;
+drop trigger if exists manutenzione_commessa_cancellata on public.orders;
+create trigger manutenzione_commessa_cancellata after delete on public.orders
+  for each row when (old.di_manutenzione) execute function private.manutenzione_commessa_cancellata();
 create unique index if not exists impianti_cliente_commessa_manutenzione_uidx
   on public.impianti_cliente (commessa_manutenzione_id) where commessa_manutenzione_id is not null;
 
