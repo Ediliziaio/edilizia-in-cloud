@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261221-scelte-cliente-finiture",
+    "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
+    "title": "Scelte del cliente in cantiere: quando confermare le finiture",
+    "excerpt": "Calcola a ritroso la data utile per approvare una finitura: dalla posa al controllo della consegna e all’ordine, con un esempio in giorni di lavoro.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "scelte del cliente",
+      "finiture cantiere",
+      "pianificazione commessa"
+    ],
+    "publishedAt": "2026-12-22",
+    "readTime": 11,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/scadenze-scelte-cliente-finiture-ordine-cantiere.jpg"
+  },
+  {
     "id": "eic-20261220-fatture-rate-xml",
     "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
     "publishedAt": "2026-12-20",
