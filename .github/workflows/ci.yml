@@ -1103,6 +1103,7 @@ jobs:
           src/test/ui/contractCosts.test.tsx
           src/test/ui/contractCostsQueries.test.tsx
           src/test/ui/linkedTasksLoading.test.tsx
+          src/test/logic/ricercaNegliElenchiJson.test.ts
           src/test/ui/modelliFasiPicker.test.tsx
           src/test/logic/creaCommessaFasi.test.ts
           src/test/logic/creaCommessaPagamenti.test.ts

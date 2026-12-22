@@ -55,7 +55,7 @@ export async function riceviWebhookCassa(admin: SupabaseClient, req: Request, ur
   if (entita === "INVOICE") {
     const r = await admin.from("cassa_in_cloud_scontrini").select("data")
       .eq("company_id", webhook.company_id).eq("punto_vendita_id", webhook.punto_vendita_id)
-      .contains("fatture", [{ id: documento.id }]).limit(1000);
+      .contains("fatture", JSON.stringify([{ id: documento.id }])).limit(1000);
     if (r.error) throw r.error;
     const date = (r.data ?? []).map((s) => s.data as string);
     const linked: unknown[] = [documento.document?.documentConnectionSources, documento.document?.documentConnectionDestinations]
