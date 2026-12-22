@@ -9,13 +9,14 @@ const state = vi.hoisted(() => ({
   requests: [] as { table: string; filters: [string, unknown][]; from?: number; order: string[]; select: string; patch?: unknown }[],
   errorePagina: false, conteggioNullo: false, updateNegato: false,
   pendingCount: null as null | Promise<void>,
+  setQueryData: vi.fn(),
   invalidate: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: (options: Query) => { state.queries.push(options); return { data: state.data, isLoading: false, isError: false }; },
   useMutation: (options: Mutation) => { state.mutations.push(options); return {}; },
-  useQueryClient: () => ({ getQueryData: () => state.cached, invalidateQueries: state.invalidate }),
+  useQueryClient: () => ({ getQueryData: () => state.cached, setQueryData: state.setQueryData, invalidateQueries: state.invalidate }),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
   const filters: [string, unknown][] = [];
@@ -49,7 +50,7 @@ const folder = (id: string, extra: Partial<CartellaDocumenti> = {}): CartellaDoc
 });
 beforeEach(() => {
   state.queries = []; state.mutations = []; state.folders = []; state.cached = []; state.data = []; state.requests = [];
-  state.pendingCount = null; state.errorePagina = false; state.conteggioNullo = false; state.updateNegato = false; state.invalidate.mockClear();
+  state.pendingCount = null; state.errorePagina = false; state.conteggioNullo = false; state.updateNegato = false; state.invalidate.mockClear(); state.setQueryData.mockClear();
 });
 
 describe("Un solo elenco completo per impostazioni e commesse", () => {
@@ -152,4 +153,15 @@ it("non continua i conteggi dopo l’abbandono della pagina", async () => {
   controller.abort(); termina();
   await expect(lavoro).rejects.toMatchObject({ name: "AbortError" });
   expect(state.requests).toHaveLength(1);
+});
+
+it("ogni conteggio si vede appena arriva, senza aspettare l'ultima cartella", async () => {
+  useDocumentiPerCartella(["b", "a"]);
+  await state.queries.at(-1)!.queryFn({ signal: new AbortController().signal });
+  expect(state.setQueryData).toHaveBeenCalledTimes(2);
+  const [chiave, aggiorna] = state.setQueryData.mock.calls[0];
+  expect(chiave).toEqual(["cartelle-documenti-uso", "azienda-1", ["a", "b"]]);
+  expect(state.setQueryData.mock.calls[1][1](undefined)).toEqual({ b: 3, a: 3 });
+  // I numeri già in vista non spariscono mentre si ricontano.
+  expect(aggiorna({ z: 9 })).toMatchObject({ z: 9, b: 3 });
 });

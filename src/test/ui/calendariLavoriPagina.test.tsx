@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
   caricamentoPermessi: false,
   accountCollegati: false,
   squadre: [] as unknown[],
+  ditte: [] as unknown[],
   squadreOperai: [] as Array<{ id: string; componenti: object[]; responsabile: { nome: string; cognome: string } | null }>,
   schede: ["operai", "subappaltatori", "mezzi"] as Array<
     "operai" | "subappaltatori" | "mezzi"
@@ -77,7 +78,7 @@ vi.mock("@/hooks/useCalendariLavori", () => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  useSubappaltatoriAzienda: () => ({ data: [] as unknown[] }),
+  useSubappaltatoriAzienda: () => ({ data: state.ditte }),
   useSalvaSquadra: () => ({ mutate: vi.fn(), isPending: false }),
   useEliminaSquadra: () => ({ mutate: vi.fn(), isPending: false }),
   useCollegaCalendarioSquadra: () => ({ mutate: vi.fn(), isPending: false }),
@@ -148,6 +149,7 @@ beforeEach(() => {
     squadre: [squadra],
   });
   state.squadreOperai = [];
+  state.ditte = [];
   state.schede = ["operai", "subappaltatori", "mezzi"];
   state.calendario = true;
   state.commesse = true;
@@ -252,6 +254,14 @@ describe("Calendari lavori: il passo che serve è un link", () => {
     ).toBeInTheDocument();
   });
 
+  it("con un account collegato l'errore dell'invio a Google si vede nella riga della squadra", () => {
+    state.accountCollegati = true;
+    state.squadre = [{ ...squadra, google_connection_id: "g1", google_calendar_id: "cal", google_sync_enabled: true, google_last_error: "Calendario non trovato" }];
+    apri();
+    const riga = screen.getByText("Squadra Rossi").closest("tr")!;
+    expect(within(riga).getByText("Calendario non trovato")).toBeInTheDocument();
+    expect(within(riga).getByRole("switch", { name: "Invia a Google Calendar: Squadra Rossi" })).toBeChecked();
+  });
   it("con un account collegato la nota non c'è e ogni squadra ha i suoi menu", () => {
     state.accountCollegati = true;
     apri();
@@ -397,7 +407,7 @@ describe("Calendari e gestione principale delle risorse", () => {
     state.squadre = [interna];
     apri();
     expect(
-      screen.getByRole("link", { name: "Componenti e responsabile" }),
+      screen.getByRole("link", { name: /^Componenti e responsabile: / }),
     ).toHaveAttribute(
       "href",
       "/azienda/manodopera?tab=operai&vista=squadre&squadra=interna-2",
@@ -420,7 +430,7 @@ describe("Calendari e gestione principale delle risorse", () => {
       screen.queryByRole("link", { name: /Operai e squadre interne/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("link", { name: "Componenti e responsabile" }),
+      screen.queryByRole("link", { name: /^Componenti e responsabile: / }),
     ).toBeNull();
     expect(
       screen.getByRole("link", { name: /Mezzi e attrezzature/ }),
@@ -429,10 +439,7 @@ describe("Calendari e gestione principale delle risorse", () => {
   it("filtra per tipo e per referente, senza cambiare i dati", () => {
     state.squadre = [squadra, { ...interna, contact_name: "Mario" }];
     apri();
-    fireEvent.change(
-      screen.getByRole("combobox", { name: "Tipo di squadra" }).parentElement!.querySelector("select[data-uniform-select-native]")!,
-      { target: { value: "interna" } },
-    );
+    fireEvent.click(within(screen.getByRole("group", { name: "Riepilogo squadre" })).getByRole("button", { name: /Interne/ }));
     expect(screen.queryByText("Squadra Rossi")).toBeNull();
     fireEvent.change(
       screen.getByRole("textbox", { name: "Cerca squadre e referenti" }),
@@ -511,7 +518,17 @@ describe("Squadre collegate alla gestione operai", () => {
     state.squadreOperai = [{ id: "interna-1", componenti: [{}, {}], responsabile: { nome: "Ada", cognome: "Rossi" } }];
     apri();
     expect(screen.getByText("2 operai · Responsabile: Ada Rossi")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Componenti e responsabile" })).toHaveAttribute("href", "/azienda/manodopera?tab=operai&vista=squadre&squadra=interna-1");
+    expect(screen.getByRole("link", { name: /^Componenti e responsabile: / })).toHaveAttribute("href", "/azienda/manodopera?tab=operai&vista=squadre&squadra=interna-1");
+  });
+  it("la ditta sta sotto il nome della squadra ; senza calendario lo stato vuoto non si ripete", () => {
+    state.ditte = [{ id: "d1", user_email: "ditta@example.it", ragione_sociale: "Ditta" }];
+    state.squadre = [{ ...squadra, subappaltatore_id: "d1" }];
+    apri();
+    const riga = screen.getByText("Squadra Rossi").closest("tr")!;
+    const celle = within(riga).getAllByRole("cell").filter(c => !c.className.includes("!hidden"));
+    expect(celle).toHaveLength(2);
+    expect(celle[0]).toHaveTextContent("Accesso della ditta: ditta@example.it");
+    expect(within(celle[1]).getByRole("button", { name: "Elimina Squadra Rossi" })).toBeInTheDocument();
   });
   it("i riepiloghi filtrano il catalogo senza creare squadre duplicate", () => {
     state.squadre = [{ ...squadra }, { ...squadra, id: "interna-1", kind: "interna", name: "Squadra interna" }];
@@ -525,7 +542,7 @@ describe("Squadre collegate alla gestione operai", () => {
     apri("/azienda/impostazioni/calendari-lavori?tab=squadre&squadra=interna-1");
     expect(screen.getByText("Squadra interna")).toBeInTheDocument();
     expect(screen.queryByText("Squadra Rossi")).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Tipo di squadra" }).parentElement!.querySelector("select[data-uniform-select-native]")!, { target: { value: "esterna" } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Riepilogo squadre" })).getByRole("button", { name: /Esterne/ }));
     expect(screen.getByText("Squadra Rossi")).toBeInTheDocument();
     expect(screen.queryByText("Squadra interna")).toBeNull();
   });

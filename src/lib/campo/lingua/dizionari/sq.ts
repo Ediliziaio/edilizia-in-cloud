@@ -71491,7 +71491,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Çdo ditë Ri.Ba. dhe RID që shfaqen në listën e afateve krahasohen me atë që banka ka debituar vërtet. Kur nuk përputhet, njoftimi vjen në raportin e mëngjesit me shumën.",
   "Avvisami quando lo scadenzario non torna con la banca": "Njoftomë kur lista e afateve nuk përputhet me bankën",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Ndezur: një njoftim kur një debitim i ri nuk përputhet, dhe një kujtesë në ditë sa kohë qëndron kështu. Krahasimi në faqen e afateve është gjithsesi.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Fikur: asnjë njoftim. Krahasimi mbetet në faqen e afateve, por duhet të shkosh ta shikosh — kështu një diferencë prej 24.671 € kaloi pa u vënë re për tre muaj.",
   "Scarto minimo in percentuale": "Diferenca minimale në përqindje",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Nën këtë masë është rrumbullakim. Bosh: vlen ajo e platformës.",
   "Scarto minimo in euro": "Diferenca minimale në euro",
@@ -77098,5 +77097,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "Asnjë faturë nuk ishte gati të regjistrohej vetë",
   "Fatture registrate: {n} su {guardate} guardate": "Fatura të regjistruara: {n} nga {guardate} të parë",
   "Giro non eseguito": "Veprimi nuk u krye",
+  "Avvisa solo sopra": "Njofto vetëm mbi",
+  "Segnala solo sopra": "Sinjalizo vetëm mbi",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "Diferenca duhet t'i kalojë të dyja vlerat. Bosh: vlen numri në gri.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Malli ka mbërritur dhe asnjë faturë e lidhur: pas këtyre ditëve fletëdërgesa kalon te «të pafaturuarat». Bosh: vlen numri në gri.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Fikur: asnjë njoftim. Krahasimi mbetet te faqja e afateve, por duhet të shkosh ta shohësh.",
+  "Come si sceglie la cartella di un file e cosa si conta": "Si zgjidhet dosja e një skedari dhe çfarë numërohet",
 };
 export default dizionario;

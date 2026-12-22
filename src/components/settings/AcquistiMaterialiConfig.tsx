@@ -160,9 +160,6 @@ function Modulo({ iniziali, isLoading, salva, salvaConferma, puoModificare }: {
       <QuadraturaScadenzarioConfig puoModificare={puoModificare} />
       <FattureNelloScadenzarioConfig puoModificare={puoModificare} />
 
-      {!puoModificare && (
-        <p className="text-xs text-muted-foreground">{tr("Le cambia l'amministratore o chi modifica la configurazione ordini.")}</p>
-      )}
       {salva.isError && (
         <Button type="button" size="sm" variant="outline" onClick={() => salva.mutate(bozza)}>{tr("Riprova a salvare")}</Button>
       )}
@@ -236,39 +233,35 @@ function QuadraturaModulo({ tr, soglie, salva, bloccato }: {
         titolo={tr("Avvisami quando lo scadenzario non torna con la banca")}
         descrizione={attiva
           ? tr("Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.")
-          : tr("Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.")}
+          : tr("Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.")}
         checked={attiva}
         disabled={bloccato}
         onCheckedChange={(v) => scrivi({ attiva: v, pct, euro: euroSoglia })}
       />
       {attiva && (<>
         <RigaImpostazione
-          titolo={tr("Scarto minimo in percentuale")}
-          descrizione={tr("Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.")}
-          htmlFor="quadratura-pct"
+          titolo={tr("Avvisa solo sopra")}
+          descrizione={tr("La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.")}
           comando={
-            <div className="flex items-center gap-1.5">
-              <Input id="quadratura-pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums"
-                placeholder={String(soglie?.scarto_pct ?? 1)} value={pct} disabled={bloccato}
-                onChange={(e) => setPct(e.target.value)}
-                onBlur={() => scrivi({ attiva, pct, euro: euroSoglia })}
-                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-              <span className="text-xs text-muted-foreground">%</span>
-            </div>
-          }
-        />
-        <RigaImpostazione
-          titolo={tr("Scarto minimo in euro")}
-          descrizione={tr("Le due soglie valgono insieme: si avvisa solo se lo stesso addebito supera tutte e due. Vuoto: vale quella di piattaforma.")}
-          htmlFor="quadratura-euro"
-          comando={
-            <div className="flex items-center gap-1.5">
-              <Input id="quadratura-euro" inputMode="decimal" className="h-8 w-20 text-right tabular-nums"
-                placeholder={String(soglie?.scarto_euro ?? 500)} value={euroSoglia} disabled={bloccato}
-                onChange={(e) => setEuroSoglia(e.target.value)}
-                onBlur={() => scrivi({ attiva, pct, euro: euroSoglia })}
-                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-              <span className="text-xs text-muted-foreground">€</span>
+            <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+              <span className="flex items-center gap-1.5">
+                <Input id="quadratura-pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums"
+                  aria-label={tr("Scarto minimo in percentuale")}
+                  placeholder={String(soglie?.scarto_pct ?? 1)} value={pct} disabled={bloccato}
+                  onChange={(e) => setPct(e.target.value)}
+                  onBlur={() => scrivi({ attiva, pct, euro: euroSoglia })}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                <span className="text-xs text-muted-foreground">%</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Input id="quadratura-euro" inputMode="decimal" className="h-8 w-20 text-right tabular-nums"
+                  aria-label={tr("Scarto minimo in euro")}
+                  placeholder={String(soglie?.scarto_euro ?? 500)} value={euroSoglia} disabled={bloccato}
+                  onChange={(e) => setEuroSoglia(e.target.value)}
+                  onBlur={() => scrivi({ attiva, pct, euro: euroSoglia })}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+                <span className="text-xs text-muted-foreground">€</span>
+              </span>
             </div>
           }
         />
@@ -369,34 +362,30 @@ function DiscordanzeModulo({ tr, soglie, salva, bloccato }: {
       descrizione={tr("Ogni fattura collegata a una bolla si confronta riga per riga: quantità consegnata contro fatturata, prezzo della fattura contro quello dell'ordine o della bolla. Le differenze si vedono nell'elenco delle bolle e nel rapporto del mattino.")}
     >
       <RigaImpostazione
-        titolo={tr("Scarto minimo in percentuale")}
-        descrizione={tr("Sotto questa quota una differenza è arrotondamento. Vuoto: vale quella di piattaforma.")}
-        htmlFor="discordanze-pct"
+        titolo={tr("Segnala solo sopra")}
+        descrizione={tr("La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.")}
         comando={
-          <div className="flex items-center gap-1.5">
-            <Input id="discordanze-pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums"
-              placeholder={String(soglie?.scarto_pct ?? 2)} value={pct} disabled={bloccato}
-              onChange={(e) => setPct(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
-            <span className="text-xs text-muted-foreground">%</span>
-          </div>
-        }
-      />
-      <RigaImpostazione
-        titolo={tr("Scarto minimo in euro")}
-        descrizione={tr("Le due soglie valgono insieme: una riga si segnala solo se le supera tutte e due. Vuoto: vale quella di piattaforma.")}
-        htmlFor="discordanze-euro"
-        comando={
-          <div className="flex items-center gap-1.5">
-            <Input id="discordanze-euro" inputMode="decimal" className="h-8 w-20 text-right tabular-nums"
-              placeholder={String(soglie?.scarto_euro ?? 5)} value={euro} disabled={bloccato}
-              onChange={(e) => setEuro(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
-            <span className="text-xs text-muted-foreground">€</span>
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            <span className="flex items-center gap-1.5">
+              <Input id="discordanze-pct" inputMode="decimal" className="h-8 w-16 text-right tabular-nums"
+                aria-label={tr("Scarto minimo in percentuale")}
+                placeholder={String(soglie?.scarto_pct ?? 2)} value={pct} disabled={bloccato}
+                onChange={(e) => setPct(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
+              <span className="text-xs text-muted-foreground">%</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Input id="discordanze-euro" inputMode="decimal" className="h-8 w-20 text-right tabular-nums"
+                aria-label={tr("Scarto minimo in euro")}
+                placeholder={String(soglie?.scarto_euro ?? 5)} value={euro} disabled={bloccato}
+                onChange={(e) => setEuro(e.target.value)} onBlur={scrivi} onKeyDown={invio} />
+              <span className="text-xs text-muted-foreground">€</span>
+            </span>
           </div>
         }
       />
       <RigaImpostazione
         titolo={tr("Bolla senza fattura da segnalare dopo")}
-        descrizione={tr("Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale quella di piattaforma.")}
+        descrizione={tr("Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.")}
         htmlFor="discordanze-giorni"
         comando={
           <div className="flex items-center gap-1.5">

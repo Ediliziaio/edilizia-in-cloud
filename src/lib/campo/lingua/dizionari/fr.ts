@@ -71449,7 +71449,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Chaque jour, les Ri.Ba. et les RID inscrits à l'échéancier sont comparés à ce que la banque a réellement prélevé. En cas d'écart, l'alerte arrive dans le rapport du matin avec le montant.",
   "Avvisami quando lo scadenzario non torna con la banca": "M'alerter quand l'échéancier ne correspond pas à la banque",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Activé : une alerte quand un nouveau prélèvement ne correspond pas, et un rappel par jour tant que cela dure. La comparaison sur la page de l'échéancier reste de toute façon.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Désactivé : aucune alerte. La comparaison reste sur la page de l'échéancier, mais il faut aller la regarder — c'est ainsi qu'un écart de 24 671 € est passé inaperçu pendant trois mois.",
   "Scarto minimo in percentuale": "Écart minimum en pourcentage",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "En dessous de ce taux, c'est un arrondi. Vide : celui de la plateforme s'applique.",
   "Scarto minimo in euro": "Écart minimum en euros",
@@ -76821,5 +76820,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "Aucune facture n'était prête à s'enregistrer seule",
   "Fatture registrate: {n} su {guardate} guardate": "Factures enregistrées : {n} sur {guardate} examinées",
   "Giro non eseguito": "Opération non effectuée",
+  "Avvisa solo sopra": "Alerter seulement au-dessus de",
+  "Segnala solo sopra": "Signaler seulement au-dessus de",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "L'écart doit dépasser les deux valeurs. Vide : le nombre en gris s'applique.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Marchandise arrivée et aucune facture liée : après ces jours, le bon passe parmi les «jamais facturés». Vide : le nombre en gris s'applique.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Désactivé : aucune alerte. La comparaison reste dans la page de l'échéancier, mais il faut aller la voir.",
+  "Come si sceglie la cartella di un file e cosa si conta": "Comment choisir le dossier d'un fichier et ce qui est compté",
 };
 export default dizionario;

@@ -71449,7 +71449,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "كل نهار، الـ Ri.Ba. والـ RID اللي كاينين ف جدول الاستحقاقات كيتقارنو مع اللي خلّصه البنك بالفعل. إلى ما تطابقوش، التنبيه كيوصل ف تقرير الصباح مع المبلغ.",
   "Avvisami quando lo scadenzario non torna con la banca": "نبّهني ملي جدول الاستحقاقات ما يتطابقش مع البنك",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "مشعول: تنبيه ملي خصم جديد ما يتطابقش، وتذكير مرة ف النهار حتى يتصلّح. المقارنة ف صفحة الاستحقاقات كاينة ف جميع الحالات.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "مطفي: ما كاين حتى تنبيه. المقارنة كتبقى ف صفحة الاستحقاقات، ولكن خاصك تمشي تشوفها — هكا فرق 24.671 € دوز تلاتة شهور بلا ما حد يلاحظو.",
   "Scarto minimo in percentuale": "أدنى فرق بالنسبة المئوية",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "تحت هاد النسبة كيكون تقريب. خاوي: كتطبق ديال المنصة.",
   "Scarto minimo in euro": "أدنى فرق بالأورو",
@@ -76821,5 +76820,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "حتى فاتورة ماكانت واجدة تتسجل بوحدها",
   "Fatture registrate: {n} su {guardate} guardate": "فاتورات تسجلو: {n} من {guardate} تشافو",
   "Giro non eseguito": "العملية ماتدارتش",
+  "Avvisa solo sopra": "نبّه غير فوق",
+  "Segnala solo sopra": "بيّن غير فوق",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "خاص الفرق يفوت القيمتين بجوج. خاوي: كيتحسب الرقم الرمادي.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "السلعة وصلات وما كاين حتى فاتورة مربوطة: من بعد هاد الأيام البون كيمشي مع «ما تفوترش». خاوي: كيتحسب الرقم الرمادي.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "مطفي: ما كاين حتى تنبيه. المقارنة كتبقى فصفحة الاستحقاقات، ولكن خاصك تمشي تشوفها.",
+  "Come si sceglie la cartella di un file e cosa si conta": "كيفاش كيتختار الدوسي ديال الملف وشنو كيتحسب",
 };
 export default dizionario;

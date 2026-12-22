@@ -71449,7 +71449,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Every day the Ri.Ba. and RID direct debits listed in the payables schedule are compared with what the bank actually charged. When they don't match, the alert comes in the morning report with the amount.",
   "Avvisami quando lo scadenzario non torna con la banca": "Alert me when the payables schedule doesn't match the bank",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "On: an alert when a new charge doesn't match, and one reminder a day while it stays that way. The comparison on the payables page is there either way.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Off: no alerts. The comparison stays on the payables page, but you have to go and look at it — that is how a 24,671 € difference went unnoticed for three months.",
   "Scarto minimo in percentuale": "Minimum difference in percent",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Below this share it is rounding. Empty: the platform value applies.",
   "Scarto minimo in euro": "Minimum difference in euro",
@@ -76821,5 +76820,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "No invoice was ready to be recorded automatically",
   "Fatture registrate: {n} su {guardate} guardate": "Invoices recorded: {n} of {guardate} checked",
   "Giro non eseguito": "Run not completed",
+  "Avvisa solo sopra": "Alert only above",
+  "Segnala solo sopra": "Report only above",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "The difference must exceed both values. Empty: the grey number applies.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Goods received and no linked invoice: after these days the delivery note is listed as «never invoiced». Empty: the grey number applies.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Off: no alert. The comparison stays on the due dates page, but you have to go and look at it.",
+  "Come si sceglie la cartella di un file e cosa si conta": "How a file's folder is chosen and what is counted",
 };
 export default dizionario;

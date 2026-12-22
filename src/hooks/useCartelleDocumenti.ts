@@ -44,8 +44,10 @@ export function useCartelleDocumenti(opzioni: { tutte?: boolean; enabled?: boole
 /** Allegati caricati nelle commesse dell'azienda: non include i documenti del cliente collegati senza copia. */
 export function useDocumentiPerCartella(ids: string[]) {
   const companyId = useEffectiveCompanyId();
+  const qc = useQueryClient();
+  const queryKey = ["cartelle-documenti-uso", companyId, [...ids].sort()];
   return useQuery({
-    queryKey: ["cartelle-documenti-uso", companyId, [...ids].sort()],
+    queryKey,
     enabled: !!companyId && ids.length > 0,
     staleTime: 60_000,
     retry: false,
@@ -62,6 +64,10 @@ export function useDocumentiPerCartella(ids: string[]) {
         if (error) throw error;
         if (count == null) throw new Error("Conteggio non disponibile");
         risultati[id] = count;
+        // Con venti cartelle il giro dura una decina di secondi: ogni numero si vede appena c'è, non alla fine.
+        // Resta «già scaduto» (updatedAt 0): se si lascia la pagina a metà, al ritorno si riconta.
+        signal.throwIfAborted();
+        qc.setQueryData(queryKey, (prima: Record<string, number> | undefined) => ({ ...prima, ...risultati }), { updatedAt: 0 });
       }
       return risultati;
     },

@@ -71576,7 +71576,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "În fiecare zi, Ri.Ba. și RID care apar în scadențar se compară cu ce a debitat efectiv banca. Când nu se potrivește, avertizarea ajunge în raportul de dimineață, cu suma.",
   "Avvisami quando lo scadenzario non torna con la banca": "Anunță-mă când scadențarul nu se potrivește cu banca",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Pornit: o avertizare când un debit nou nu se potrivește și o reamintire pe zi cât timp rămâne așa. Comparația din pagina scadențarului există oricum.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Oprit: nicio avertizare. Comparația rămâne în pagina scadențarului, dar trebuie să te duci să o vezi — așa a trecut neobservată o diferență de 24.671 € timp de trei luni.",
   "Scarto minimo in percentuale": "Diferența minimă în procente",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Sub acest procent este rotunjire. Gol: se aplică cea a platformei.",
   "Scarto minimo in euro": "Diferența minimă în euro",
@@ -77118,5 +77117,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "Nicio factură nu era gata de înregistrat singură",
   "Fatture registrate: {n} su {guardate} guardate": "Facturi înregistrate: {n} din {guardate} verificate",
   "Giro non eseguito": "Rulare neefectuată",
+  "Avvisa solo sopra": "Avertizează doar peste",
+  "Segnala solo sopra": "Semnalează doar peste",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "Diferența trebuie să depășească ambele valori. Gol: este valabil numărul gri.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Marfă sosită și nicio factură legată: după aceste zile avizul ajunge printre cele «niciodată facturate». Gol: este valabil numărul gri.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Oprit: niciun avertisment. Comparația rămâne în pagina scadențarului, dar trebuie să mergi să o vezi.",
+  "Come si sceglie la cartella di un file e cosa si conta": "Cum se alege dosarul unui fișier și ce se numără",
 };
 export default dizionario;

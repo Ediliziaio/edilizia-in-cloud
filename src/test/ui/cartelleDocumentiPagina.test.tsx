@@ -63,7 +63,7 @@ describe("Cartelle documenti: si capisce cosa fanno i due interruttori", () => {
 
   it("resta chiuso solo il dettaglio su come si sceglie la cartella di un file", () => {
     apri();
-    const dettaglio = screen.getByText("Come si sceglie la cartella di un file").closest("details");
+    const dettaglio = screen.getByText("Come si sceglie la cartella di un file e cosa si conta").closest("details");
     expect(dettaglio).not.toBeNull();
     expect(dettaglio).not.toHaveAttribute("open");
     expect(within(dettaglio as HTMLElement).getByText(/viene proposta dal nome/)).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe("Cartelle documenti: si capisce cosa fanno i due interruttori", () => {
   it("nessun titolo di primo livello; i riquadri sono titoli di secondo livello", () => {
     apri();
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cartelle dei documenti", "Archiviate", "Nelle commesse"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cartelle dei documenti", "Archiviate"]);
   });
 
   it("lo spazio di archiviazione è del piano, non delle cartelle: sta in fondo, dopo le archiviate", () => {
@@ -128,20 +128,10 @@ describe("Cartelle documenti: sola lettura onesta", () => {
 
 
 describe("Cartelle configurate e cartelle nelle commesse", () => {
-  it("l’anteprima usa solo le cartelle attive, negli stessi nomi e nello stesso ordine", () => {
+  it("ogni cartella attiva compare una volta sola: nessun secondo elenco d'esempio", () => {
     apri();
-    const nav = screen.getByRole("navigation", { name: "Cartelle documenti" });
-    expect(within(nav).getAllByRole("button").map(b => b.getAttribute("aria-label"))).toEqual([
-      "Tutti: 0 documenti", "Contratti: 0 documenti", "Fatture: 0 documenti",
-    ]);
-    expect(within(nav).queryByText("Vecchia")).toBeNull();
-    expect(screen.getByText(/«Tutti» e «Senza cartella» sono filtri/)).toBeInTheDocument();
-  });
-  it("esplorare una cartella nella prova non modifica la configurazione", () => {
-    apri();
-    fireEvent.click(screen.getByRole("button", { name: "Fatture: 0 documenti" }));
-    expect(screen.getByRole("button", { name: "Fatture: 0 documenti" })).toHaveAttribute("aria-current", "true");
-    expect(state.mutate).not.toHaveBeenCalled();
+    expect(screen.getAllByText("Contratti")).toHaveLength(1);
+    expect(screen.queryByRole("navigation", { name: "Cartelle documenti" })).toBeNull();
   });
   it("archiviare mantiene i documenti nella cartella originale, senza promettere uno spostamento", () => {
     apri();

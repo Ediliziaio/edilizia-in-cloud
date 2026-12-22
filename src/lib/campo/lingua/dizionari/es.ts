@@ -71449,7 +71449,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "Cada día los Ri.Ba. y los RID que constan en el calendario de pagos se comparan con lo que el banco ha cargado realmente. Cuando no cuadra, el aviso llega en el informe de la mañana con el importe.",
   "Avvisami quando lo scadenzario non torna con la banca": "Avísame cuando el calendario de pagos no cuadre con el banco",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "Activado: un aviso cuando un cargo nuevo no cuadra, y un recordatorio al día mientras siga así. La comparación en la página del calendario de pagos está igualmente.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "Desactivado: ningún aviso. La comparación sigue en la página del calendario de pagos, pero hay que ir a mirarla: así es como una diferencia de 24.671 € pasó inadvertida durante tres meses.",
   "Scarto minimo in percentuale": "Diferencia mínima en porcentaje",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "Por debajo de esta cuota es redondeo. Vacío: vale la de la plataforma.",
   "Scarto minimo in euro": "Diferencia mínima en euros",
@@ -76821,5 +76820,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "Ninguna factura estaba lista para registrarse sola",
   "Fatture registrate: {n} su {guardate} guardate": "Facturas registradas: {n} de {guardate} revisadas",
   "Giro non eseguito": "Proceso no ejecutado",
+  "Avvisa solo sopra": "Avisar solo por encima de",
+  "Segnala solo sopra": "Señalar solo por encima de",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "La diferencia debe superar los dos valores. Vacío: vale el número en gris.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Mercancía recibida y ninguna factura vinculada: tras estos días el albarán pasa a «nunca facturados». Vacío: vale el número en gris.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Apagado: ningún aviso. La comparación sigue en la página de vencimientos, pero hay que ir a mirarla.",
+  "Come si sceglie la cartella di un file e cosa si conta": "Cómo se elige la carpeta de un archivo y qué se cuenta",
 };
 export default dizionario;

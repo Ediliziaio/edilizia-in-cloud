@@ -71449,7 +71449,6 @@ const dizionario: Dizionario = {
   "Ogni giorno le Ri.Ba. e i RID che risultano nello scadenzario si confrontano con quello che la banca ha davvero addebitato. Quando non torna, l'avviso arriva nel rapporto del mattino con la cifra.": "كل يوم الـ Ri.Ba. والـ RID الموجودين في جدول السدادات بيتقارنوا باللي البنك خصمه فعلاً. لما مايتطابقوش، التنبيه بيوصل في تقرير الصباح مع المبلغ.",
   "Avvisami quando lo scadenzario non torna con la banca": "نبّهني لما جدول السدادات مايتطابقش مع البنك",
   "Acceso: un avviso quando un addebito nuovo non quadra, e un promemoria al giorno finché resta così. Il confronto nella pagina dello scadenzario c'è comunque.": "مفتوح: تنبيه لما يكون فيه خصم جديد مش مطابق، وتذكير مرة في اليوم طول ما هو كده. المقارنة في صفحة السدادات موجودة على أي حال.",
-  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare — è così che una differenza di 24.671 € è passata inosservata per tre mesi.": "مقفول: مفيش تنبيهات. المقارنة بتفضل في صفحة السدادات، بس لازم تروح تبصّ عليها — كده فرق 24.671 € فضل تلات شهور من غير ما حد ياخد باله.",
   "Scarto minimo in percentuale": "أقل فرق بالنسبة المئوية",
   "Sotto questa quota è arrotondamento. Vuoto: vale quella di piattaforma.": "تحت النسبة دي بيكون تقريب. فاضي: بيسري بتاع المنصة.",
   "Scarto minimo in euro": "أقل فرق باليورو",
@@ -76821,5 +76820,11 @@ const dizionario: Dizionario = {
   "Nessuna fattura era pronta da registrare da sola": "مفيش فاتورة كانت جاهزة تتسجل لوحدها",
   "Fatture registrate: {n} su {guardate} guardate": "فواتير اتسجلت: {n} من {guardate} اتراجعت",
   "Giro non eseguito": "العملية ما اتنفذتش",
+  "Avvisa solo sopra": "نبّه بس فوق",
+  "Segnala solo sopra": "اعرض بس فوق",
+  "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "لازم الفرق يعدّي القيمتين. فاضي: يتحسب الرقم الرمادي.",
+  "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "البضاعة وصلت ومفيش فاتورة مربوطة: بعد الأيام دي الإذن يبقى ضمن «ما اتفوترش». فاضي: يتحسب الرقم الرمادي.",
+  "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "مقفول: مفيش تنبيه. المقارنة تفضل في صفحة الاستحقاقات، بس لازم تروح تشوفها.",
+  "Come si sceglie la cartella di un file e cosa si conta": "إزاي بيتحدد فولدر الملف وإيه اللي بيتحسب",
 };
 export default dizionario;
