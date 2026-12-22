@@ -18,6 +18,7 @@ vi.mock("@/integrations/supabase/client", () => {
     const c: Record<string, unknown> = {};
     for (const k of ["update", "delete", "eq", "in", "is"]) c[k] = () => c;
     c.select = () => { chieste = true; return c; };
+    c.single = async () => ({ data: { stato: "annullata", tipo: "preventivo" } as unknown, error: null as unknown });
     c.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
       Promise.resolve({ data: (chieste ? m.righe : null) as unknown, error: null as unknown }).then(ok, ko);
     return c;
@@ -33,6 +34,8 @@ import { useAnnullaMovimentoTfr } from "@/hooks/controlloGestione/useTfr";
 import { useDeleteNotaVoce } from "@/hooks/controlloGestione/useNoteVoci";
 import { useDeleteCashFlowManuale } from "@/hooks/controlloGestione/useCashFlow";
 import { useUpdateClassificazione } from "@/hooks/controlloGestione/useClassificazioneVoci";
+import { useDeleteDocumento } from "@/hooks/useDocumentiFiscali";
+import { useUnlinkFatturaOrdine } from "@/hooks/billing/useFatturaOrdineLink";
 import { useCompanyCostsMutations } from "@/hooks/useCompanyCostsMutations";
 
 const avvolgi = ({ children }: { children: ReactNode }) => (
@@ -48,6 +51,8 @@ const casi: Array<[string, () => Scrittura, unknown]> = [
   ["elimina voce di cassa", () => useDeleteCashFlowManuale() as unknown as Scrittura, "x"],
   ["cambia classificazione", () => useUpdateClassificazione() as unknown as Scrittura, { id: "x", patch: { is_active: false } }],
   ["elimina costo", () => useCosti().deleteMutation, "x"],
+  ["annulla un preventivo", () => useDeleteDocumento() as unknown as Scrittura, "x"],
+  ["scollega fattura e commessa", () => useUnlinkFatturaOrdine() as unknown as Scrittura, { fatturaId: "f", ordineId: "o" }],
   ["elimina più costi", () => useCosti().bulkDeleteMutation, ["x", "y"]],
 ];
 
