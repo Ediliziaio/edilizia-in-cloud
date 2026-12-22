@@ -6,7 +6,18 @@ export function urlMediaSicuro(value:unknown):string|undefined {
 const testo=(v:unknown)=>typeof v==='string'&&v.trim()?v.trim():undefined;
 export function leggiAllegati(value:unknown,prefix='file'):AllegatoConversazione[]{
  if(!Array.isArray(value))return [];
- return value.map((v,i)=>{const a=typeof v==='string'?{filename:v}:v&&typeof v==='object'?v as Record<string,unknown>:{};return {id:`${prefix}:${i}`,nome:testo(a.filename)??testo(a.name)??`Allegato ${i+1}`,mime:testo(a.mime)??testo(a.content_type)??testo(a.mime_type),dimensione:typeof a.size==='number'?a.size:undefined,url:urlMediaSicuro(a.url??a.file_url),path:testo(a.storage_path),bucket:testo(a.bucket)??(testo(a.storage_path)?'email-attachments':undefined)};});
+ return value.map((v,i)=>{
+   const a:Record<string,unknown> = typeof v==='string'
+     ? urlMediaSicuro(v) ? {url:v} : {filename:v}
+     : v && typeof v==='object' ? v as Record<string,unknown> : {};
+   const payload = a.payload && typeof a.payload==='object' ? a.payload as Record<string,unknown> : {};
+   const url = urlMediaSicuro(a.url ?? a.file_url ?? payload.url);
+   const path = testo(a.storage_path);
+   const nome = testo(a.filename) ?? testo(a.name) ?? testo(payload.filename)
+     ?? testo(path?.split('/').pop()) ?? testo(url && new URL(url).pathname.split('/').pop()) ?? `Allegato ${i+1}`;
+   return {id:`${prefix}:${i}`, nome, mime:testo(a.mime)??testo(a.content_type)??testo(a.mime_type)??testo(a.contentType)??testo(payload.mime_type),
+     dimensione:typeof a.size==='number'?a.size:undefined,url,path,bucket:testo(a.bucket)??(path?'email-attachments':undefined)};
+ });
 }
 export function tipoAllegato(a:AllegatoConversazione):'image'|'audio'|'video'|'pdf'|'file'{
  const ext=(a.nome+' '+(a.path??'')+' '+(a.url?.split(/[?#]/)[0]??'')).toLowerCase();const mime=a.mime?.toLowerCase().split(';')[0].trim()??'';
