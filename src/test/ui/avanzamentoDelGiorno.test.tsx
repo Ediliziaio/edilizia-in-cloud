@@ -10,13 +10,19 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
 import type { LavorazioneDelGiorno } from "@/lib/rendiconti/avanzamentoDelGiorno";
+import { NUMERI_BATTUTI, battiTasti, riscrivi } from "../helpers/battiTasti";
 
 const m = vi.hoisted(() => ({
   lavorazioni: [] as unknown[],
   importi: new Map<string, number>(),
   salvate: [] as unknown[],
+  /** Quello che il database risponde da dopo il salvataggio in poi. */
+  dopoIlSalvataggio: null as unknown[] | null,
+  /** Le lavorazioni che il database non scrive, col perché. */
+  fermate: [] as Array<{ sottofase: string; motivo: string }>,
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, user: { id: "utente-1" } }) }));
@@ -27,7 +33,8 @@ vi.mock("@/lib/rendiconti/avanzamentoDelGiorno", async (importOriginal) => ({
   leggiImportiLavorazioni: () => Promise.resolve(m.importi),
   salvaAvanzamentoDelGiorno: (p: { righe: unknown[] }) => {
     m.salvate.push(...p.righe);
-    return Promise.resolve({ scritti: p.righe.length, togliti: 0, fermi: 0, aperte: 0, motivi: [], spostate_dall_apertura: [] });
+    if (m.dopoIlSalvataggio) m.lavorazioni = m.dopoIlSalvataggio;
+    return Promise.resolve({ scritti: p.righe.length - m.fermate.length, togliti: 0, fermi: m.fermate.length, aperte: 0, motivi: m.fermate, spostate_dall_apertura: [] });
   },
 }));
 
@@ -48,6 +55,9 @@ const disegna = (righe: LavorazioneDelGiorno[], importi = new Map<string, number
   m.lavorazioni = righe;
   m.importi = importi;
   m.salvate = [];
+  m.dopoIlSalvataggio = null;
+  m.fermate = [];
+  vi.mocked(toast.error).mockClear();
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AvanzamentoDelGiorno orderId="o1" documentoId="g1" data="2026-11-29" origine={origine} puoModificare />
@@ -166,4 +176,139 @@ it.each([false,true])("rilegge prima del salvataggio e richiede conferma per una
     await waitFor(() => expect(domanda).toHaveBeenCalledWith(expect.stringContaining("12 m²")));
     expect(m.salvate).toEqual(conferma ? [{sottofase_id:"s2",quantita:12}] : []);
   } finally { domanda.mockRestore(); }
+});
+
+/**
+ * Il campo teneva nello stato il NUMERO e lo riscriveva a ogni tasto: la virgola appena battuta
+ * spariva, «12,5» diventava 125 e «0,05» diventava 5 (22/12/2026). Sono quantità che finiscono
+ * nell'avanzamento delle fasi e da lì nel SAL del cliente.
+ */
+describe("battendo un tasto alla volta", () => {
+  const QUANTITA = "Quantità fatta oggi di Posa pavimento gres 60x60";
+  const PERCENTUALE = "Percentuale raggiunta oggi di 03 - Opere murarie interne";
+
+  it.each(NUMERI_BATTUTI)("la quantità «%s» resta scritta così, e si salva %s", async (scritto, letto) => {
+    disegna([sottofase({ quantita_contratto: 2000 })]);
+    const campo = await screen.findByLabelText(QUANTITA);
+    battiTasti(campo, scritto);
+    expect(campo).toHaveValue(scritto);
+    expect(campo).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(screen.getByRole("button", { name: "Salva 1 lavorazione" }));
+    await waitFor(() => expect(m.salvate).toEqual([{ sottofase_id: "s2", quantita: letto }]));
+  });
+
+  it.each(NUMERI_BATTUTI)("la percentuale «%s» resta scritta così, e si salva %s", async (scritto, letto) => {
+    disegna([fase({ percentuale: 0 })]);
+    const campo = await screen.findByLabelText(PERCENTUALE);
+    battiTasti(campo, scritto);
+    expect(campo).toHaveValue(scritto);
+    fireEvent.click(screen.getByRole("button", { name: "Salva 1 lavorazione" }));
+    await waitFor(() => expect(m.salvate).toEqual([{ fase_id: "f03", percentuale: letto }]));
+  });
+
+  it("incollato, «1.020» è milleventi e non 1,02", async () => {
+    disegna([sottofase({ quantita_contratto: 2000 })]);
+    const campo = await screen.findByLabelText(QUANTITA);
+    fireEvent.change(campo, { target: { value: "1.020" } });
+    expect(campo).toHaveValue("1.020");
+    fireEvent.click(screen.getByRole("button", { name: "Salva 1 lavorazione" }));
+    await waitFor(() => expect(m.salvate).toEqual([{ sottofase_id: "s2", quantita: 1020 }]));
+  });
+
+  it("le altre colonne contano il numero scritto, non quello senza virgola", async () => {
+    disegna([sottofase()], new Map([["sottofase:s2", 2480]]));
+    const campo = await screen.findByLabelText(QUANTITA);
+    battiTasti(campo, "12,5");
+    const celle = [...(campo.closest("tr") as HTMLElement).querySelectorAll("td")].map((c) => c.textContent ?? "");
+    expect(celle[2]).toContain("12,5");       // quantità a oggi, su 40
+    expect(celle[4]).toContain("27,5");       // residuo
+    expect(celle.at(-1)).toContain("775,00"); // eseguito: 12,5 su 40 di 2.480 €
+  });
+
+  it("un campo svuotato vuol dire nessuna quantità", async () => {
+    disegna([sottofase({ quantita_del_giorno: 12.5, quantita_fatta: 12.5 })]);
+    const campo = await screen.findByLabelText(QUANTITA);
+    expect(campo).toHaveValue("12,5");
+    fireEvent.change(campo, { target: { value: "" } });
+    expect(campo).toHaveValue("");
+    fireEvent.click(screen.getByRole("button", { name: "Salva 1 lavorazione" }));
+    await waitFor(() => expect(m.salvate).toEqual([{ sottofase_id: "s2", quantita: 0 }]));
+  });
+
+  it("dopo il salvataggio e la rilettura il campo segue il valore del database", async () => {
+    disegna([sottofase({ quantita_contratto: 2000 })]);
+    const campo = await screen.findByLabelText(QUANTITA);
+    battiTasti(campo, "1.020,50");
+    m.dopoIlSalvataggio = [sottofase({ quantita_contratto: 2000, quantita_del_giorno: 1020.5, quantita_fatta: 1020.5 })];
+    fireEvent.click(screen.getByRole("button", { name: "Salva 1 lavorazione" }));
+    await waitFor(() => expect(campo).toHaveValue("1020,5"));
+    expect(screen.getByRole("button", { name: "Salva l'avanzamento" })).toBeDisabled();
+  });
+});
+
+const POSA = "Quantità fatta oggi di Posa pavimento gres 60x60";
+const MASSETTO = "Quantità fatta oggi di Massetto";
+const due = (oggi: number | null = null) => [sottofase(), sottofase({ sottofase_id: "s3", lavorazione: "Massetto",
+  voce_computo_id: "v3", quantita_del_giorno: oggi, quantita_fatta: oggi })];
+
+it("la lavorazione che il database non ha scritto tiene quello che si è battuto, le altre lo seguono", async () => {
+  disegna(due());
+  battiTasti(await screen.findByLabelText(POSA), "12,50");
+  battiTasti(screen.getByLabelText(MASSETTO), "7,0");
+  m.fermate = [{ sottofase: "s2", motivo: "Supera il contratto" }];
+  m.dopoIlSalvataggio = due(7);
+  fireEvent.click(screen.getByRole("button", { name: "Salva 2 lavorazioni" }));
+  await waitFor(() => expect(screen.getByLabelText(MASSETTO)).toHaveValue("7"));
+  expect(screen.getByLabelText(POSA)).toHaveValue("12,50");
+  expect(screen.getByRole("button", { name: "Salva 1 lavorazione" })).toBeEnabled();
+});
+
+describe("un testo che non si legge", () => {
+  it.each(["12a", "1,2,3", "-5"])("«%s» resta nel campo, dice perché, e non si salva niente", async (scritto) => {
+    disegna(due());
+    const campo = await screen.findByLabelText(POSA);
+    battiTasti(campo, scritto);
+    battiTasti(screen.getByLabelText(MASSETTO), "7");
+    expect(campo).toHaveValue(scritto);
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(campo).toHaveAccessibleDescription("Numero non valido");
+    expect(within(campo.closest("td") as HTMLElement).getByText("Numero non valido")).toBeVisible();
+    expect(screen.getByLabelText(MASSETTO)).not.toHaveAttribute("aria-invalid");
+
+    // C'è anche una quantità buona, ma il salvataggio si ferma tutto: mezzo salvataggio non si vede.
+    fireEvent.click(screen.getByRole("button", { name: /^Salva/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Posa pavimento gres 60x60 · Numero non valido"));
+    expect(m.salvate).toEqual([]);
+
+    // Corretto, si salva insieme all'altra.
+    riscrivi(campo, "12,5");
+    expect(campo).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText("Numero non valido")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salva 2 lavorazioni" }));
+    await waitFor(() => expect(m.salvate).toEqual([{ sottofase_id: "s2", quantita: 12.5 }, { sottofase_id: "s3", quantita: 7 }]));
+  });
+
+  it("ferma il salvataggio anche quando la ricerca nasconde il campo, e tornando si ritrova", async () => {
+    disegna(due());
+    battiTasti(await screen.findByLabelText(POSA), "12a");
+    fireEvent.change(screen.getByLabelText("Cerca una lavorazione"), { target: { value: "Massetto" } });
+    expect(screen.queryByLabelText(POSA)).toBeNull();
+    battiTasti(screen.getByLabelText(MASSETTO), "7");
+    fireEvent.click(screen.getByRole("button", { name: /^Salva/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Posa pavimento gres 60x60 · Numero non valido"));
+    expect(m.salvate).toEqual([]);
+    fireEvent.change(screen.getByLabelText("Cerca una lavorazione"), { target: { value: "" } });
+    expect(screen.getByLabelText(POSA)).toHaveValue("12a");
+  });
+
+  it("vale anche per la percentuale di una fase", async () => {
+    disegna([fase()]);
+    const campo = await screen.findByLabelText("Percentuale raggiunta oggi di 03 - Opere murarie interne");
+    battiTasti(campo, "9o");
+    expect(campo).toHaveValue("9o");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(screen.getByRole("button", { name: /^Salva/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("03 - Opere murarie interne · Numero non valido"));
+    expect(m.salvate).toEqual([]);
+  });
 });

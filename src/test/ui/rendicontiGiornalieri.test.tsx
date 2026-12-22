@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { HrOreFatturabili } from "@/components/personale/HrOreFatturabili";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { RendicontiGiornalieri } from "@/components/orders/RendicontiGiornalieri";
+import { NUMERI_BATTUTI, battiTasti, riscrivi } from "../helpers/battiTasti";
 
 const m = vi.hoisted(() => ({
   importi: true, modifica: true,
@@ -520,4 +522,118 @@ it("quattordici nominativi e una tariffa comune, si ferma se un prezzo diverge",
   expect(await tariffaOreIniziale("o", "2026-12-01")).toMatchObject({ appalto_tariffa_id: "14", prezzo: 32 });
   m.rpc.mockResolvedValueOnce({ data: [{ ...voci[0], prezzo: 33 }, ...voci.slice(1)] });
   expect(await tariffaOreIniziale("o", "2026-12-01")).toBeNull();
+});
+
+/**
+ * I numeri delle righe, battuti un tasto alla volta (22/12/2026). «1.020» restava scritto così ma
+ * si salvava 1,02; e un campo svuotato, o con dentro qualcosa che non è un numero, teneva in
+ * silenzio il numero di prima: a schermo una cosa, nel documento per il committente un'altra.
+ */
+const salvataggi = () => m.rpc.mock.calls.filter(([nome]) => nome === "rendiconto_giornaliero_salva")
+  .map(([, a]) => (a as { p: { righe: Array<Record<string, unknown>> } }).p);
+const salvaERighe = async () => {
+  const prima = salvataggi().length;
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(salvataggi()).toHaveLength(prima + 1));
+  return salvataggi().at(-1)!.righe;
+};
+const rigaSalvata = (o: Record<string, unknown> = {}): Record<string, unknown> => ({
+  id: "r1", categoria: "manodopera", descrizione: "Mario Rossi", unita_misura: "ora", quantita: 8, prezzo_unitario: 30,
+  prezzo_a_mano: true, prezzo_fonte: "manuale", listino_voce_id: null, tariffa_id: null, employee_id: null,
+  subappaltatore_id: null, mezzo_id: null, fase_id: null, da_rapportino_id: null, maggiorazione_pct: 0, note: null,
+  viaggio: null, ordine: 1, voce_computo_id: null, extra_contratto: false, ...o,
+});
+const apriConRiga = async (o: Record<string, unknown> = {}) => {
+  m.tabelle.appalto_rendiconto_righe = [rigaSalvata(o)];
+  draw();
+  fireEvent.click(await screen.findByText(/Massetto piano terra/));
+  await screen.findByLabelText("Quantità");
+};
+
+it.each(NUMERI_BATTUTI)("battendo «%s» un tasto alla volta, quantità e prezzo restano scritti così e si salva %s", async (scritto, letto) => {
+  await nuovoConVoce();
+  for (const nome of ["Quantità", "Prezzo"]) {
+    const campo = screen.getByLabelText(nome);
+    riscrivi(campo, scritto);
+    expect(campo).toHaveValue(scritto);
+    expect(campo).not.toHaveAttribute("aria-invalid");
+  }
+  expect((await salvaERighe())[0]).toMatchObject({ quantita: letto, prezzo_unitario: letto, prezzo_a_mano: true });
+});
+
+it.each(NUMERI_BATTUTI)("la maggiorazione «%s» battuta un tasto alla volta si salva %s, e il campo non sparisce mentre si riscrive", async (scritto, letto) => {
+  await apriConRiga({ maggiorazione_pct: 25 });
+  const campo = screen.getByLabelText("Maggiorazione straordinario %");
+  riscrivi(campo, scritto);
+  expect(screen.getByLabelText("Maggiorazione straordinario %")).toBe(campo);
+  expect(campo).toHaveValue(scritto);
+  expect((await salvaERighe())[0]).toMatchObject({ maggiorazione_pct: letto });
+});
+
+it("incollati, «1.020» e «1.020,5» sono milleventi: anche nell'importo della riga", async () => {
+  await nuovoConVoce();
+  fireEvent.change(screen.getByLabelText("Quantità"), { target: { value: "1.020" } });
+  fireEvent.change(screen.getByLabelText("Prezzo"), { target: { value: "1.020,5" } });
+  expect(screen.getByLabelText("Quantità").closest("li")).toHaveTextContent("1.040.910,00");
+  expect((await salvaERighe())[0]).toMatchObject({ quantita: 1020, prezzo_unitario: 1020.5 });
+});
+
+it.each([["Quantità", "12a"], ["Quantità", "-5"], ["Prezzo", "1,2,3"]])("%s «%s»: resta nel campo, dice perché e ferma ogni salvataggio", async (nome, scritto) => {
+  await nuovoConVoce();
+  const campo = screen.getByLabelText(nome);
+  riscrivi(campo, scritto);
+  expect(campo).toHaveValue(scritto);
+  expect(campo).toHaveAttribute("aria-invalid", "true");
+  expect(campo).toHaveAccessibleDescription("Numero non valido");
+  const prima = salvataggi().length;
+  for (const pulsante of ["Salva", "Conferma"]) {
+    vi.mocked(toast.error).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: pulsante }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Posa pavimento · Numero non valido"));
+  }
+  expect(salvataggi()).toHaveLength(prima);
+  expect(m.rpc).not.toHaveBeenCalledWith("rendiconto_giornaliero_conferma", expect.anything());
+  // Corretto, si salva.
+  riscrivi(campo, "12,5");
+  expect(campo).not.toHaveAttribute("aria-invalid");
+  expect((await salvaERighe())[0]).toMatchObject(nome === "Quantità" ? { quantita: 12.5 } : { prezzo_unitario: 12.5 });
+});
+
+it("svuotata, la quantità non resta quella di prima: il salvataggio dice quale riga scrivere", async () => {
+  await apriConRiga();
+  const campo = screen.getByLabelText("Quantità");
+  fireEvent.change(campo, { target: { value: "" } });
+  expect(campo).toHaveValue("");
+  expect(campo).not.toHaveAttribute("aria-invalid");
+  vi.mocked(toast.error).mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Salva" }));
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("La riga «Mario Rossi» ha quantità 0: scrivila o toglila"));
+  expect(salvataggi()).toHaveLength(0);
+});
+
+it("svuotato, il prezzo scritto a mano torna quello del listino", async () => {
+  await nuovoConVoce();
+  const campo = screen.getByLabelText("Prezzo");
+  riscrivi(campo, "55,5");
+  fireEvent.change(campo, { target: { value: "" } });
+  expect(campo).toHaveValue("");
+  expect(await salvaERighe()).toEqual([{ categoria: "voce", descrizione: "Posa pavimento", unita: "mq", quantita: 1, prezzo_a_mano: false, listino_voce_id: "t1" }]);
+});
+
+it("un prezzo che arriva da fuori prende il posto di quello battuto nel campo", async () => {
+  await nuovoConVoce();
+  const campo = screen.getByLabelText("Prezzo");
+  riscrivi(campo, "100,00");
+  fireEvent.click(screen.getByRole("button", { name: "Applica sconto" }));
+  battiTasti(await screen.findByLabelText("Sconto %"), "10");
+  fireEvent.click(screen.getAllByRole("button", { name: "Applica sconto" }).at(-1)!);
+  expect(screen.getByLabelText("Prezzo")).toHaveValue("90");
+});
+
+it("dopo il salvataggio e la rilettura i campi seguono il database", async () => {
+  await apriConRiga();
+  riscrivi(screen.getByLabelText("Quantità"), "1.020,50");
+  m.tabelle.appalto_rendiconto_righe = [rigaSalvata({ quantita: 1020.5 })];
+  await salvaERighe();
+  await waitFor(() => expect(screen.getByLabelText("Quantità")).toHaveValue("1020,5"));
 });
