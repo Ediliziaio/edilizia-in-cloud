@@ -111,7 +111,6 @@ const SENZA_RIGHE_DI_CLIENTI: Record<string, string> = {
   "src/pages/azienda/marketing/QuoteBuilder.tsx": "il PDF del preventivo aperto, non un elenco",
   "src/components/reporting/facebook-ads/ExportDialog.tsx": "rendimento delle campagne pubblicitarie, nessuna persona",
   "src/components/reporting/shared/ReportExportMenu.tsx": "chi lo usa esporta una riga per operatore o venditore (vedi il test sotto)",
-  "src/components/clients/FascicoloCliente.tsx": "un documento alla volta della scheda aperta (già caricato lì), non un elenco di clienti: la scheda la vede chi ha «Vedi clienti»",
   "src/components/clients/DocumentiCommesseCliente.tsx": "un allegato di commessa alla volta, dalla scheda del cliente aperta, non un elenco di clienti",
   "src/components/email-marketing/EmailTopCampaignsTable.tsx": "statistiche per campagna, nessun destinatario",
 };
