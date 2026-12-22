@@ -76327,5 +76327,8 @@ const dizionario: Dizionario = {
   "Sulla stessa scheda": "فنفس الورقة",
   "Stampa anche le pareti vuote": "طبع حتى الحيوط الخاويين",
   "Scarica le schede per la squadra (PDF)": "تيليشارجي الأوراق ديال الفرقة (PDF)",
+  "Costi senza conto non caricati.": "ما تحملوش التكاليف اللي ما عندهاش حساب.",
+  "Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»": "حساب خاصك تختارو: {n} فواتير، {importo} مسجلة بحال «Acquisto materiali»",
+  "Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.": "حتى واحد ما اختار الحساب ديال هاد الفواتير. اختارو على حساب المورد: قبل ما تسجل كتشوف شنو الفواتير اللي غادي يتبدلو.",
 };
 export default dizionario;

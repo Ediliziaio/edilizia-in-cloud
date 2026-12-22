@@ -76327,5 +76327,8 @@ const dizionario: Dizionario = {
   "Sulla stessa scheda": "Auf demselben Blatt",
   "Stampa anche le pareti vuote": "Auch leere Wände drucken",
   "Scarica le schede per la squadra (PDF)": "Blätter für das Team herunterladen (PDF)",
+  "Costi senza conto non caricati.": "Kosten ohne Konto konnten nicht geladen werden.",
+  "Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»": "Konto auszuwählen: {n} Rechnungen, {importo} als «Acquisto materiali» gebucht",
+  "Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.": "Für diese Rechnungen hat niemand das Konto gewählt. Wähle es pro Lieferant: Vor dem Speichern siehst du, welche Rechnungen sich ändern.",
 };
 export default dizionario;

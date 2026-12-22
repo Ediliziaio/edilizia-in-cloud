@@ -76624,5 +76624,8 @@ const dizionario: Dizionario = {
   "Sulla stessa scheda": "Pe aceeași fișă",
   "Stampa anche le pareti vuote": "Tipărește și pereții goi",
   "Scarica le schede per la squadra (PDF)": "Descarcă fișele pentru echipă (PDF)",
+  "Costi senza conto non caricati.": "Costurile fără cont nu au putut fi încărcate.",
+  "Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»": "Cont de ales: {n} facturi, {importo} înregistrați ca «Acquisto materiali»",
+  "Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.": "Nimeni nu a ales contul acestor facturi. Alege-l pe furnizor: înainte de salvare vezi ce facturi se schimbă.",
 };
 export default dizionario;

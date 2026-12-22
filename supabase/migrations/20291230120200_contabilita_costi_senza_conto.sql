@@ -1,4 +1,8 @@
--- Costi registrati su «Acquisto materiali» solo perché nessuno ha scelto il conto. LEGGE SOLTANTO.
+-- Costi registrati su «Acquisto materiali» solo perché nessuno ha scelto il conto.
+--
+-- Una fattura senza conto, o con una categoria che il piano non riconosce («mezzi», «generali»,
+-- «manodopera»…), finisce su 30.01 in silenzio. Questa funzione le elenca per fornitore, dal più pesante.
+-- LEGGE SOLTANTO: non sposta nessun costo. Il conto lo conferma una persona, dal riquadro in Contabilità.
 CREATE OR REPLACE FUNCTION public.contabilita_costi_senza_conto(p_company uuid, p_anno integer)
  RETURNS jsonb
  LANGUAGE plpgsql

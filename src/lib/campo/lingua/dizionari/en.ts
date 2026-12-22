@@ -76327,5 +76327,8 @@ const dizionario: Dizionario = {
   "Sulla stessa scheda": "On the same sheet",
   "Stampa anche le pareti vuote": "Print empty walls too",
   "Scarica le schede per la squadra (PDF)": "Download the sheets for the crew (PDF)",
+  "Costi senza conto non caricati.": "Costs without an account could not be loaded.",
+  "Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»": "Account to choose: {n} invoices, {importo} recorded as «Acquisto materiali»",
+  "Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.": "Nobody has chosen the account for these invoices. Choose it by supplier: before saving you see which invoices change.",
 };
 export default dizionario;
