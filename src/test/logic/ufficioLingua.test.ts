@@ -2531,6 +2531,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ai/BrainSemanticSearch.tsx",
     "src/components/api/ApiDocsTab.tsx",
     "src/components/api/ApiUsageChart.tsx",
+    "src/components/api/IstruzioniChiave.tsx",
+    "src/components/api/NuovaChiaveDialog.tsx",
     "src/components/appointments/AppointmentDialog.tsx",
     "src/components/appointments/LinkedAppointments.tsx",
     "src/components/archivio/ArchivioTable.tsx",

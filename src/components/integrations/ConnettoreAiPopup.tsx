@@ -24,7 +24,7 @@ import {
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { InterruttoreDipendenti } from "./AssistenteAiDipendenti";
 
-function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
+export function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
   const t = useT();
   const [fatto, setFatto] = useState(false);
   const copia = async () => {
