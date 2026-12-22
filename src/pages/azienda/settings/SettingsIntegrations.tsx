@@ -1,4 +1,3 @@
-import CompanyWhatsappLocalePanel from "@/components/whatsapp-locale/CompanyWhatsappLocalePanel";
 /**
  * SettingsIntegrations — Pagina /azienda/impostazioni/integrazioni.
  *
@@ -32,18 +31,25 @@ import { REQUISITI_SEZIONI, requisitoSoddisfatto } from "@/lib/impostazioni/pian
 // Popup components per integrazioni in modalità "popup"
 import GbpConnectionCard from "@/components/integrations/GbpConnectionCard";
 import GoogleAdsConnectionCard from "@/components/integrations/GoogleAdsConnectionCard";
-import { ConnettoreChatGptPopup, ConnettoreClaudePopup } from "@/components/integrations/ConnettoreAiPopup";
+import { ConnettoreChatGptPopup, ConnettoreClaudePopup, ConnettoreGeminiPopup } from "@/components/integrations/ConnettoreAiPopup";
 import {
   CalendariPopup,
   CaselleEmailPopup,
   ContiBancariPopup,
   IncassiCartaPopup,
 } from "@/components/integrations/PopupIntegrazioniTeam";
+import { PROVIDER_LABELS, useIntegrazioneFatture } from "@/components/fatturazione/GestionaleEsterno";
+import { GoogleDrivePopup } from "@/components/integrations/GoogleDrivePopup";
+import { GpsPopup } from "@/components/integrations/GpsPopup";
+import { WhatsAppLocalePopup } from "@/components/integrations/WhatsAppLocalePopup";
+import { useCompanyWhatsappLocale, type CompanyWaSession } from "@/hooks/useCompanyWhatsappLocale";
 import { useOAuthGrants } from "@/hooks/useOAuthGrants";
-import { statoCollegamentoAi } from "@/lib/aiConnector";
+import { GEMINI_APERTO_IN_ITALIA, assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
 import {
   COLONNE_STATO_WHATSAPP,
+  numeroLocaleDaRicollegare,
   statoWhatsAppDaiNumeri,
+  statoWhatsAppLocale,
   type NumeroPerStato,
 } from "@/lib/impostazioni/statoWhatsAppIntegrazione";
 import { MetaIntegrationWizard } from "@/components/integrations/MetaIntegrationWizard";
@@ -59,27 +65,24 @@ import {
   type BankConnection,
 } from "@/components/integrations/BankConnectionsCard";
 import { useStatoIncassiCarta } from "@/components/integrations/StripePaymentsCard";
-import { IntegrazioniDaSistemare, type VoceDaSistemare } from "@/components/integrations/IntegrazioniDaSistemare";
-import {
-  BancaLogo,
-  CalendariLogo,
-  CartaLogo,
-  EmailLogo,
-  GoogleAdsLogo,
-  MetaAssetLogo,
-} from "@/components/integrations/brand-logos";
+
+
 // Nuovo catalogo + grid
 import {
   INTEGRATIONS_CATALOG,
   type IntegrationItem,
 } from "@/components/integrations/IntegrationsCatalog";
 import IntegrationsGrid, {
+  type AvvisoScheda,
   type IntegrationConnectionStatus,
   type IntegrationStatusMap,
   type PopupAperto,
 } from "@/components/integrations/IntegrationsGrid";
 import type { Integration, MetaWizardStep } from "@/types/integrations";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useGoogleDrive } from "@/hooks/useGoogleDrive";
+import { PROGRAMMI_GPS, useGpsMezzi } from "@/hooks/useGpsMezzi";
+import { useUltimoPedaggio } from "@/hooks/usePedaggi";
 
 const TOKEN_STALE_DAYS = 60;
 
@@ -87,6 +90,7 @@ const TOKEN_STALE_DAYS = 60;
 const NESSUNA_CASELLA: Array<{ id: string; email_address: string; provider: string | null; status: string | null }> = [];
 const NESSUN_CONTO: BankConnection[] = [];
 const NESSUN_NUMERO_WHATSAPP: NumeroPerStato[] = [];
+const NESSUN_NUMERO_LOCALE: CompanyWaSession[] = [];
 
 /** «Anna», «Anna e Luca», «Anna, Luca e altri 2». */
 function elencoNomi(nomi: string[], t: (testo: string, valori?: Record<string, string | number>) => string): string {
@@ -148,20 +152,40 @@ export default function SettingsIntegrations() {
   const { stato: piano } = useStatoPiano();
   const mostraPagamentiCarta = requisitoSoddisfatto(REQUISITI_SEZIONI.pagamenti_carta, piano);
   const canViewTesoreria = permissions.canViewTesoreria && !permissions.isLoading;
+  // WhatsApp Locale: la scheda c'è solo se il servizio è abilitato per l'azienda.
+  const { data: whatsappLocale } = useCompanyWhatsappLocale(companyId);
+  const numeriLocali = whatsappLocale?.enabled ? whatsappLocale.sessions : NESSUN_NUMERO_LOCALE;
   // Una scheda che manca non ha nemmeno il popup: niente conti né Stripe senza piano e permesso.
+  const vedeCostiMezzi = !permissions.isLoading && (permissions.isAdmin || (permissions.canViewMezzi && permissions.canViewOrders && permissions.canViewCosts));
   const visibile: Record<string, boolean> = {
     // I conti correnti sono usciti da qui: ora stanno in Impostazioni → Fatturazione → Banca,
     // vicino a fatture e incassi invece che in mezzo a Meta, Google e Stripe.
     banca: false,
     stripe: mostraPagamentiCarta && canViewTesoreria,
+    "whatsapp-locale": !!whatsappLocale?.enabled,
+    // Pronta, ma Google non la permette ancora in Italia: la vede chi l'ha già collegata (e noi in locale).
+    telepass: vedeCostiMezzi,
+    carburante: vedeCostiMezzi,
+    gps: !permissions.isLoading && (permissions.isAdmin || (permissions.canViewMezzi && permissions.canViewOrders)),
+    fatture: !permissions.isLoading && (permissions.isAdmin || permissions.canViewBilling),
+    // La copia contiene anche i documenti riservati: la gestisce solo l'amministratore.
+    "google-drive": role === "company_admin" || role === "super_admin",
+    gemini: GEMINI_APERTO_IN_ITALIA || import.meta.env.DEV
+      || aiGrants.some((g) => !!userId && g.user_id === userId && assistenteDelClient(g.client_name) === "gemini"),
   };
+  const ultimoPedaggio = useUltimoPedaggio(vedeCostiMezzi);
+  const ultimoRifornimento = useUltimoPedaggio(vedeCostiMezzi, "carburante");
+  const { data: drive, isLoading: caricaDrive } = useGoogleDrive(visibile["google-drive"]);
+  const { data: gps, isLoading: caricaGps } = useGpsMezzi(visibile.gps);
+  const { data: programmaFatture, isLoading: caricaFatture } = useIntegrazioneFatture(visibile.fatture ? companyId : null);
+  const fatturaConEic = (effectiveCompany as { billing_mode?: string | null } | null | undefined)?.billing_mode === "native";
   const catalogo = INTEGRATIONS_CATALOG.filter((i) => visibile[i.id] ?? true);
   // 13/7/2026: vale anche il permesso "Integrazioni & Canali" (Modifica), non solo il ruolo admin
   const canManageIntegrations = role === "company_admin" || role === "super_admin" || permissions.canEditSettingsIntegrations;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  // Popup aperto (comandato da qui: lo aprono anche le righe «Da sistemare»).
+  // Popup aperto (comandato da qui: lo aprono anche gli avvisi delle schede).
   // Al ritorno dal consenso della banca (?code=&state=, o ?error=&state=) o da
   // Stripe (?stripe=) si riapre il popup giusto: è lì dentro che il
   // collegamento si completa.
@@ -198,6 +222,7 @@ export default function SettingsIntegrations() {
   const {
     data: numeriWhatsApp = NESSUN_NUMERO_WHATSAPP,
     isError: numeriWhatsAppInErrore,
+    isLoading: caricaWhatsApp,
   } = useQuery({
     queryKey: ["whatsapp-config-status", companyId],
     queryFn: async () => {
@@ -306,6 +331,10 @@ export default function SettingsIntegrations() {
   const { data: contiBanca = NESSUN_CONTO } = useConnessioniBanca(visibile.banca);
   const { data: incassiCarta } = useStatoIncassiCarta(visibile.stripe);
 
+  // Finché gli stati non ci sono tutti niente schede: comparivano fra quelle da collegare e poi saltavano fra quelle in uso.
+  const inCaricamento = isLoadingIntegrations || caricaWhatsApp || aiGrantsLoading || permissions.isLoading
+    || !!caselleTeam.isLoading || !!calendariTeam.isLoading || caricaDrive || caricaGps || caricaFatture;
+
   // ── Derive: status map per ogni integrazione del catalogo ─────────────────
   const metaIntegration = integrations.find((i) => i.provider === "meta") ?? null;
   const googleAdsIntegration = integrations.find((i) => i.provider === "google_ads") ?? null;
@@ -327,6 +356,7 @@ export default function SettingsIntegrations() {
     result["whatsapp"] = numeriWhatsAppInErrore
       ? { status: "warning", detail: t("Stato non verificabile · riprova") }
       : statoWhatsAppDaiNumeri(numeriWhatsApp);
+    result["whatsapp-locale"] = statoWhatsAppLocale(numeriLocali);
 
     // Meta
     const metaStatus: IntegrationConnectionStatus =
@@ -429,8 +459,29 @@ export default function SettingsIntegrations() {
         ? { status: "warning", detail: t("Configurazione da completare") }
         : { status: "disconnected", detail: null };
 
+    // Non sono collegamenti: si carica un file. Valgono come «in uso» se ci sono movimenti degli ultimi mesi.
+    const daFile = (ultimo: string | null, testo: string): IntegrationStatusMap[string] => (ultimo
+      ? { status: "connected", label: "In uso", detail: t(testo, { mese: new Date(`${ultimo}T12:00:00Z`).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" }) }) }
+      : { status: "disconnected", label: "Nessun file recente", detail: null });
+    result["telepass"] = daFile(ultimoPedaggio, "Ultimi pedaggi: {mese}");
+    result["carburante"] = daFile(ultimoRifornimento, "Ultimi rifornimenti: {mese}");
+    result["gps"] = !gps ? { status: "disconnected", detail: null }
+      : { status: gps.stato === "collegato" && !gps.errore ? "connected" : "warning", detail: gps.errore ? t(gps.errore) : `${PROGRAMMI_GPS[gps.fornitore]} · ${gps.furgoni === 1 ? t("1 furgone riconosciuto") : t("{n} furgoni riconosciuti", { n: gps.furgoni })}` };
+    result["google-drive"] = !drive?.collegato
+      ? { status: "disconnected", label: drive && !drive.disponibile ? "In arrivo" : undefined, azione: drive && !drive.disponibile ? "Vedi" : undefined, detail: null }
+      : { status: drive.errore || drive.stato === "da_ricollegare" ? "warning" : "connected", detail: drive.errore ? t(drive.errore) : t("{n} documenti copiati", { n: (drive.copiati ?? 0).toLocaleString(intlCampo()) }) };
+    // Il programma collegato lo legge solo l'amministratore: agli altri non si dice «Non collegato».
+    const programma = programmaFatture ? PROVIDER_LABELS[programmaFatture.provider] ?? programmaFatture.provider : null;
+    result["fatture"] = fatturaConEic
+      ? { status: "connected", label: "In uso", detail: t("Fatturi con Edilizia in Cloud") }
+      : programma
+        ? programmaFatture?.last_sync_status === "error"
+          ? { status: "warning", detail: t("{programma} · da controllare", { programma }) }
+          : { status: "connected", detail: programma }
+        : { status: "disconnected", label: permissions.isAdmin ? undefined : "Nella sua pagina", detail: null };
+
     // A saved credential is configuration, not evidence of a working client.
-    for (const client of ["claude", "chatgpt"] as const) {
+    for (const client of ["claude", "chatgpt", "gemini"] as const) {
       result[client] = aiGrantsError
         ? { status: "warning", detail: t("Stato non verificabile · riprova") }
         : aiGrantsLoading
@@ -442,6 +493,7 @@ export default function SettingsIntegrations() {
   }, [
     numeriWhatsApp,
     numeriWhatsAppInErrore,
+    numeriLocali,
     metaIntegration,
     gbpConnection,
     googleAdsIntegration,
@@ -455,6 +507,8 @@ export default function SettingsIntegrations() {
     contiBanca,
     incassiCarta,
     userId, aiGrants, aiGrantsError, aiGrantsLoading,
+    ultimoPedaggio, ultimoRifornimento, drive, gps,
+    programmaFatture, fatturaConEic, permissions.isAdmin,
     t,
   ]);
 
@@ -497,30 +551,39 @@ export default function SettingsIntegrations() {
     if (item.id === "meta") setMetaWizardStep("forms");
   };
 
-  // ── Da sistemare: un problema per riga, dal più grave ─────────────────────
-  const daSistemare = useMemo(() => {
-    const voci: VoceDaSistemare[] = [];
+  // ── Avvisi, ognuno nella sua scheda (il primo decide il pulsante) ─────────
+  // Fino al 22/12/2026 stavano anche in un riquadro in cima alla pagina: doppione, e troppo invadente.
+  const avvisi = useMemo(() => {
+    const voci: AvvisoScheda[] = [];
     const apri = (id: string, scheda?: string) => () => setPopup({ id, scheda });
     const profilo = (scheda: "calendari" | "email") => () =>
       navigate(`/azienda/impostazioni/mio-profilo?tab=${scheda}`);
 
     if (statuses.meta?.daRicollegare) {
       voci.push({
-        id: "meta",
-        Logo: MetaAssetLogo,
-        titolo: t("Facebook e Instagram"),
+        scheda: "meta",
         messaggio: t("Meta ha chiuso il collegamento: lead e messaggi non arrivano finché non lo ricolleghi."),
         azione: t("Ricollega"),
         onAzione: () => setMetaWizardStep("oauth"),
       });
     } else if (statuses.meta?.status === "error") {
       voci.push({
-        id: "meta",
-        Logo: MetaAssetLogo,
-        titolo: t("Facebook e Instagram"),
+        scheda: "meta",
         messaggio: t("Il collegamento non funziona più: lead e messaggi non arrivano. Controlla i permessi o ricollegalo."),
         azione: t("Risolvi"),
         onAzione: () => setMetaTroubleshootOpen(true),
+      });
+    }
+
+    const localiStaccati = numeriLocali.filter((n) => numeroLocaleDaRicollegare(n.state));
+    if (localiStaccati.length > 0) {
+      voci.push({
+        scheda: "whatsapp-locale",
+        messaggio: localiStaccati.length === 1
+          ? t("Un numero si è scollegato dal telefono: finché non lo ricolleghi i messaggi non arrivano.")
+          : t("{n} numeri si sono scollegati dal telefono: finché non li ricolleghi i messaggi non arrivano.", { n: localiStaccati.length }),
+        azione: t("Ricollega"),
+        onAzione: apri("whatsapp-locale"),
       });
     }
 
@@ -528,8 +591,7 @@ export default function SettingsIntegrations() {
       for (const c of contiBanca.filter(contoDaRicollegare)) {
         const giorni = giorniAllaScadenza(c);
         voci.push({
-          id: `banca-${c.id}`,
-          Logo: BancaLogo,
+          scheda: "banca",
           titolo: c.institution_name ?? t("Conto bancario"),
           messaggio:
             c.status === "expired" || giorni <= 0
@@ -549,9 +611,7 @@ export default function SettingsIntegrations() {
       : [];
     if (caselleGuaste.length > 0) {
       voci.push({
-        id: "caselle",
-        Logo: EmailLogo,
-        titolo: t("Caselle email"),
+        scheda: "email",
         messaggio: caselleGuaste.length === 1
           ? t("{n} casella da ricollegare ({nomi}): finché non si ricollega, la posta non arriva nel gestionale.", { n: 1, nomi: elencoNomi(caselleGuaste.map(nomeTitolareCasella), t) })
           : t("{n} caselle da ricollegare ({nomi}): finché non si ricollegano, la posta non arriva nel gestionale.", { n: caselleGuaste.length, nomi: elencoNomi(caselleGuaste.map(nomeTitolareCasella), t) }),
@@ -562,9 +622,7 @@ export default function SettingsIntegrations() {
     const mieGuaste = caselleTeam.isAdmin ? [] : emailConnections.filter((c) => casellaDaRicollegare(c.status ?? ""));
     if (mieGuaste.length > 0) {
       voci.push({
-        id: "mie-caselle",
-        Logo: EmailLogo,
-        titolo: mieGuaste.length === 1 ? t("La tua casella email") : t("Le tue caselle email"),
+        scheda: "email",
         messaggio: t("{caselle}: il collegamento si è interrotto, la posta non arriva nel gestionale.", { caselle: mieGuaste.map((c) => c.email_address).join(", ") }),
         azione: t("Ricollega"),
         onAzione: profilo("email"),
@@ -577,9 +635,7 @@ export default function SettingsIntegrations() {
       : [];
     if (calendariGuasti.length > 0) {
       voci.push({
-        id: "calendari",
-        Logo: CalendariLogo,
-        titolo: t("Calendari"),
+        scheda: "calendari",
         messaggio: calendariGuasti.length === 1
           ? t("{n} calendario da ricollegare ({nomi}): finché non si ricollega, gli appuntamenti non arrivano.", { n: 1, nomi: elencoNomi(calendariGuasti.map((r) => r.nome), t) })
           : t("{n} calendari da ricollegare ({nomi}): finché non si ricollegano, gli appuntamenti non arrivano.", { n: calendariGuasti.length, nomi: elencoNomi(calendariGuasti.map((r) => r.nome), t) }),
@@ -590,9 +646,7 @@ export default function SettingsIntegrations() {
     const mieiGuasti = calendariTeam.isAdmin ? [] : mieiCalendari.filter((x) => calendarioDaRicollegare(x.status));
     if (mieiGuasti.length > 0) {
       voci.push({
-        id: "miei-calendari",
-        Logo: CalendariLogo,
-        titolo: t("Il tuo calendario"),
+        scheda: "calendari",
         messaggio: t("{calendari}: l'accesso si è interrotto, gli appuntamenti non arrivano.", { calendari: mieiGuasti.map((x) => x.nome).join(` ${t("e")} `) }),
         azione: t("Ricollega"),
         onAzione: profilo("calendari"),
@@ -602,13 +656,11 @@ export default function SettingsIntegrations() {
     if (domini.daSistemare.length > 0) {
       const uno = domini.daSistemare.length === 1;
       voci.push({
-        id: "domini",
-        Logo: EmailLogo,
-        titolo: uno ? t("Dominio casella {dominio}", { dominio: domini.daSistemare[0].dominio }) : t("Domini delle caselle collegate"),
+        scheda: "email",
         messaggio: uno
-          ? t("Mancano record DNS (SPF, DKIM o DMARC), le email rischiano di finire in spam.")
-          : t("{n} domini: mancano record DNS (SPF, DKIM o DMARC), le email rischiano di finire in spam.", { n: domini.daSistemare.length }),
-        azione: t("Vedi i record"),
+          ? t("Le email da {dominio} rischiano di finire in spam.", { dominio: domini.daSistemare[0].dominio })
+          : t("Le email da {n} domini rischiano di finire in spam.", { n: domini.daSistemare.length }),
+        azione: t("Risolvi"),
         onAzione: apri("email", "dominio"),
       });
     }
@@ -616,9 +668,7 @@ export default function SettingsIntegrations() {
     const gads = statuses["google-ads"]?.status;
     if (gads === "error" || gads === "pending") {
       voci.push({
-        id: "google-ads",
-        Logo: GoogleAdsLogo,
-        titolo: "Google Ads",
+        scheda: "google-ads",
         messaggio:
           gads === "error"
             ? t("Il collegamento non funziona più: ricollegalo.")
@@ -630,9 +680,7 @@ export default function SettingsIntegrations() {
 
     if (visibile.stripe && statuses.stripe?.status === "warning") {
       voci.push({
-        id: "stripe",
-        Logo: CartaLogo,
-        titolo: t("Pagamenti con carta"),
+        scheda: "stripe",
         messaggio: t("La verifica su Stripe non è finita: gli incassi con carta non sono ancora attivi."),
         azione: t("Completa"),
         onAzione: apri("stripe"),
@@ -642,20 +690,20 @@ export default function SettingsIntegrations() {
     if (staleTokenWarnings.length > 0) {
       const uno = staleTokenWarnings.length === 1;
       voci.push({
-        id: "token-calendario",
-        Logo: CalendariLogo,
+        scheda: "calendari",
         titolo: uno ? t("Il tuo {nome}", { nome: staleTokenWarnings[0].nome }) : t("I tuoi calendari"),
         messaggio: uno
           ? t("L'accesso non si rinnova da {giorni} giorni: se gli appuntamenti non arrivano, ricollegalo.", { giorni: staleTokenWarnings[0].giorni })
           : t("{calendari}: l'accesso non si rinnova da più di {giorni} giorni. Se gli appuntamenti non arrivano, ricollegali.", { calendari: staleTokenWarnings.map((w) => w.nome).join(` ${t("e")} `), giorni: TOKEN_STALE_DAYS }),
-        azione: t("Apri profilo"),
-        onAzione: profilo("calendari"),
+        azione: t("Apri"),
+        onAzione: apri("calendari"),
       });
     }
 
     return voci;
   }, [
     statuses,
+    numeriLocali,
     visibile.banca,
     visibile.stripe,
     contiBanca,
@@ -688,10 +736,14 @@ export default function SettingsIntegrations() {
       "google-ads": GoogleAdsPopupContent,
       claude: ConnettoreClaudePopup,
       chatgpt: ConnettoreChatGptPopup,
+      gemini: ConnettoreGeminiPopup,
       email: CaselleEmailPopup,
       calendari: CalendariPopup,
       banca: ContiBancariPopup,
       stripe: IncassiCartaPopup,
+      "whatsapp-locale": WhatsAppLocalePopup,
+      "google-drive": GoogleDrivePopup,
+      gps: GpsPopup,
     }),
     [],
   );
@@ -717,9 +769,9 @@ export default function SettingsIntegrations() {
             {t("Errore nel caricamento delle integrazioni. Riprova.")}
           </AlertDescription>
         </Alert>
-      ) : isLoadingIntegrations ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
+      ) : inCaricamento ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
             <div
               key={i}
               className="h-28 rounded-xl border bg-muted/40 animate-pulse"
@@ -739,14 +791,11 @@ export default function SettingsIntegrations() {
         </Alert>
       )}
 
-      {/* Quello che non funziona, prima di tutto il resto */}
-      <IntegrazioniDaSistemare voci={daSistemare} conAzioni={canManageIntegrations} />
-      {companyId && <CompanyWhatsappLocalePanel key={companyId} companyId={companyId} canManage={canManageIntegrations} />}
-
       {/* Grid integrazioni: una scheda per integrazione, i dettagli nel popup */}
-      <IntegrationsGrid
+      {!inCaricamento && <IntegrationsGrid
         items={catalogo}
         statuses={statuses}
+        avvisi={avvisi}
         canManage={canManageIntegrations}
         popupRegistry={popupRegistry}
         externalWizardRegistry={externalWizardRegistry}
@@ -756,7 +805,7 @@ export default function SettingsIntegrations() {
         onRicollega={(item) => { if (item.id === "meta") setMetaWizardStep("oauth"); }}
         popup={popup}
         onPopupChange={setPopup}
-      />
+      />}
 
       {/* "Risolvi problemi" Meta: autorizzazioni, pagine mancanti, backfill lead */}
       <MetaTroubleshootDialog

@@ -22,6 +22,7 @@ import { TicketCostiCard } from "@/components/tickets/TicketCostiCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -925,6 +926,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             </CardContent>
           </Card>
 
+          <EntityCustomFieldsSection entityType="ticket" entityId={ticket.id} disabled={isClosed || !puoModificare} soloSeConfigurati className="rounded-lg border bg-card p-4" />
           </div>
           <div hidden={sezione !== "costi"} className="space-y-4">
             <OrderWorkspaceNav label="Viste di fatture e costi" views={COSTI_VIEWS.filter((v) => v.value !== "fornitori" || (!!canManagePurchasing && !!canViewBilling)).map((v) => ({ ...v, description: v.value === "tutte" ? "Costi e documenti collegati a questo intervento." : v.value === "manodopera" ? "Ore e costo manuale dell'intervento." : v.description }))} value={vistaCosti} onChange={(v) => vaiAVisteEconomiche("costi", v)} />

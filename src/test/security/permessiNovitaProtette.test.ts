@@ -171,7 +171,8 @@ describe("le novità nascono con un permesso", () => {
         // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
         const tabellaInterna = "public." + m[1].toLowerCase();
         if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
-             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit"].includes(m[1])) {
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit",
+             "ordine_margine_storico","pedaggi_movimenti","pedaggi_apparati"].includes(m[1])) {
           const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
             .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
           const revoca = istruzioni.some(sql=>{

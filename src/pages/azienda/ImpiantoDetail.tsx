@@ -23,6 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { statoManutenzione, etichettaScadenza } from "@/lib/manutenzione/statoManutenzione";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { RapportiniIntervento } from "@/components/tickets/RapportiniIntervento";
+import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { areaOperativa, listaAreeOperative, listaVisteOperative, vistaOperativa } from "@/components/shared/stileSchedaOperativa";
 import { CreaFatturaAssistenzaDialog } from "@/components/tickets/CreaFatturaAssistenzaDialog";
 import { OrderWorkspaceNav } from "@/components/orders/OrderWorkspaceNav";
@@ -641,6 +642,7 @@ export default function ImpiantoDetail() {
                 {impianto.note_tecniche && (
                   <div className="rounded bg-muted/50 p-3 text-sm text-muted-foreground">{impianto.note_tecniche}</div>
                 )}
+                <EntityCustomFieldsSection entityType="impianto" entityId={impianto.id} soloSeConfigurati className="border-t pt-3" />
                 {/* Foto dell'impianto (targa, matricola, posizione). Le foto di ogni
                     intervento stanno nei rapportini. */}
                 {Array.isArray((impianto as { foto_urls?: string[] | null }).foto_urls) &&

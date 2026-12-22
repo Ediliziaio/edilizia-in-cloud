@@ -5,6 +5,7 @@
  * refactor stile GHL (2026-05-27). Tutti gli SVG sono inline per evitare
  * dipendenze esterne e per supportare className override.
  */
+import { useId } from "react";
 import type React from "react";
 import { cn } from "@/lib/utils";
 
@@ -196,6 +197,31 @@ export function ClaudeLogo({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
+/** Telepass: il segno generico del telepedaggio (la «T» sul blu), non il marchio registrato. */
+export function TelepassLogo({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="20" rx="5" fill="#0A3C8C" />
+      <path d="M7 7.5h10M12 7.5V17" stroke="#FFD200" strokeWidth="2.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Gemini: la stella a quattro punte, dal blu al rosa. */
+export function GeminiLogo({ className = "h-5 w-5" }: { className?: string }) {
+  const id = useId();
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="3" y1="20" x2="21" y2="4" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#4285F4" /><stop offset=".55" stopColor="#9B72CB" /><stop offset="1" stopColor="#D96570" />
+        </linearGradient>
+      </defs>
+      <path d="M12 1c.6 6.1 4.9 10.4 11 11-6.1.6-10.4 4.9-11 11-.6-6.1-4.9-10.4-11-11 6.1-.6 10.4-4.9 11-11z" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
 /** ChatGPT: il nodo bianco (tre anelli a 60°) sul verde storico dell'app. */
 export function ChatGptLogo({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -209,3 +235,22 @@ export function ChatGptLogo({ className = "h-5 w-5" }: { className?: string }) {
     </svg>
   );
 }
+
+/** Google Drive: il triangolo a tre colori. */
+export function GoogleDriveLogo({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" aria-hidden="true">
+      <path d="M8.4 3h7.2l7 12h-7.2z" fill="#FFBA00" /><path d="M8.4 3 1.4 15 5 21 12 9.2z" fill="#0F9D58" /><path d="M5 21h14l3.6-6H8.6z" fill="#4285F4" />
+    </svg>
+  );
+}
+
+const segno = (colore: string, d: string) => function Segno({ className = "h-5 w-5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke={colore} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+  );
+};
+// Segni generici, non marchi: queste schede valgono per più fornitori.
+export const CarburanteLogo = segno("#EA580C", "M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3");
+export const GpsLogo = segno("#2563EB", "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z");
+export const FattureLogo = segno("#0F766E", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6");

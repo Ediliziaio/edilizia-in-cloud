@@ -2031,6 +2031,8 @@ describe("connector connection labels", () => {
     expect(assistenteDelClient("Unknown MCP")).toBeNull();
     expect(assistenteDelClient("Anthropic Claude")).toBe("claude");
     expect(assistenteDelClient("ChatGPT")).toBe("chatgpt");
+    expect(assistenteDelClient("Google Gemini")).toBe("gemini");
+    expect(assistenteDelClient("Agoogle tool")).toBeNull();
     expect(statoCollegamentoAi("claude", [], [{ name: "ERP export", is_active: true, expires_at: null }]).status).toBe("disconnected");
   });
   it("shows configuration as unverified until a successful OAuth tool call", () => {

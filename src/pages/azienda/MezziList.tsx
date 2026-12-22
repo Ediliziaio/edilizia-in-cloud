@@ -14,20 +14,22 @@
  * chiudono (i piccoli affiancati), e su ogni mezzo i documenti che mancano.
  */
 import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, ChevronRight, ClipboardCheck, EyeOff, FileWarning, HardHat, Loader2, MapPin, Plus, QrCode, Search, Settings2,
-  Route, Truck, UserRound, Warehouse, Wrench, type LucideIcon,
+  AlertTriangle, ChevronRight, ClipboardCheck, HardHat, Loader2, MapPin, Plus, QrCode, Search, Settings2,
+  Receipt, Route, Truck, UserRound, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMeseSenzaFile } from "@/hooks/usePedaggi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import {
@@ -35,7 +37,7 @@ import {
   useMontaggiInCorso, useSegnalazioniAperte, useUltimeViste,
 } from "@/hooks/useMezzi";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   SezioneApribile, TABELLONE_GRUPPI, apriGruppo, gruppoPiccolo, larghezzaGruppo,
 } from "@/components/common/SezioneApribile";
@@ -43,7 +45,6 @@ import {
   IN_MAGAZZINO, IN_SEDE, documentiRichiesti, doveSiTrova, mancanzeMezzo, raggruppaPerPosto, type DocumentoRichiesto, type TipoPosto,
 } from "@/lib/mezzi/gruppiMezzi";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/formatters";
 import { MezzoFormDialog } from "@/components/mezzi/MezzoFormDialog";
 import { MezziSenzaVoceListino } from "@/components/mezzi/MezziSenzaVoceListino";
 import { IconaMezzo } from "@/components/mezzi/IconaMezzo";
@@ -56,7 +57,7 @@ import {
   type MezzoClasse, type MezzoConAssegnazione, type MezzoDisponibilita, type MezzoScadenza, type MezzoTipo,
 } from "@/types/mezzi";
 import { cn } from "@/lib/utils";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TUTTI = "__tutti__";
 const SENZA = "__senza__";
@@ -87,6 +88,26 @@ const conta = (classe: MezzoClasse, n: number) =>
   classe === "attrezzatura" ? (n === 1 ? "1 attrezzatura" : `${n} attrezzature`) : (n === 1 ? "1 mezzo" : `${n} mezzi`);
 const daSistemareTesto = (n: number) => (n > 0 ? `${n} da sistemare` : null);
 const suiCantieriTesto = (n: number) => (n > 0 ? `${n} sui cantieri` : null);
+
+const euroTondi = (n: number) =>
+  n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+
+const TONO_RIQUADRO = { blue: "text-slate-900", green: "text-emerald-700", red: "text-red-600", amber: "text-amber-700", slate: "text-slate-900" };
+/** Un numero della striscia in cima: conta e, premuto, filtra l'elenco (22/12/2026: più basso della scheda comune). */
+function Riquadro({ label, value, hint, tone, active, onClick }: {
+  label: string; value: ReactNode; hint?: string; tone: keyof typeof TONO_RIQUADRO; active: boolean; onClick: () => void;
+}) {
+  return (
+    <button type="button" aria-pressed={active} title={hint} onClick={onClick}
+      className={cn("flex min-w-0 items-center gap-2 px-3 py-1.5 text-left transition-colors", active ? "bg-orange-50" : "bg-card hover:bg-slate-50")}>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs font-semibold text-slate-700">{label}</span>
+        {hint && <span className="block truncate text-[11px] text-slate-500">{hint}</span>}
+      </span>
+      <span className={cn("shrink-0 text-lg font-bold tabular-nums", TONO_RIQUADRO[tone])}>{value}</span>
+    </button>
+  );
+}
 
 /**
  * `incorporata`: dentro Manodopera e Mezzi il titolo lo dà la pagina che la
@@ -125,7 +146,8 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
   const [cerca, setCerca] = useState("");
   const [filtri, setFiltri] = useState<Record<MezzoClasse, string>>({ mezzo: TUTTI, attrezzatura: TUTTI });
   const [nuovo, setNuovo] = useState<{ codice: string | null } | null>(() => (codiceNuovo ? { codice: codiceNuovo } : null));
-  const [tutteLeScadenze, setTutteLeScadenze] = useState(false);
+  // Il bottone «Colonne» lo disegna la tabella, ma sta nella barra dei filtri: una riga in meno.
+  const [postoColonne, setPostoColonne] = useState<HTMLDivElement | null>(null);
   const [etichette, setEtichette] = useState(false);
   const [gestisciCategorie, setGestisciCategorie] = useState(false);
 
@@ -266,8 +288,6 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
     letti: diQuesti.some((m) => ultimeViste?.has(m.id)),
   };
 
-  const visibili = tutteLeScadenze ? daControllare : daControllare.slice(0, 5);
-
   // Il parco in due numeri: quanto vale (acquisti segnati) e quanto costa in un anno (stima).
   const parco = useMemo(() => {
     if (!diQuesti.length) return null;
@@ -298,6 +318,10 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
     }
   };
 
+  const vedePedaggi = vista === "mezzo" && (perms.isAdmin || (perms.canViewCosts && perms.canViewOrders));
+  const mancaPedaggi = useMeseSenzaFile(vedePedaggi);
+  const avvisoPedaggi = mancaPedaggi ? tr("Manca il file di {mese}", { mese: new Date(`${mancaPedaggi}-15T12:00:00Z`).toLocaleDateString(intlCampo(), { month: "long" }) }) : undefined;
+
   const azioni = (
     <div className={cn("flex items-center gap-1.5", incorporata ? "ml-auto max-sm:hidden" : "max-sm:w-full")}>
       <ScansionaMezzoButton onLibero={(codice) => setNuovo({ codice })} className={cn(BOTTONE_SECONDARIO, "max-sm:h-9")} />
@@ -311,6 +335,12 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           title={tr("Inventario con lo scanner")}
         >
           <ClipboardCheck className="h-4 w-4 text-orange-600" /><span className="max-sm:hidden">{tr("Inventario")}</span>
+        </Button>
+      )}
+      {vedePedaggi && (
+        <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => navigate(`/azienda/mezzi/pedaggi${mancaPedaggi ? `?mese=${mancaPedaggi}` : ""}`)} title={avvisoPedaggi}>
+          <Receipt className="h-4 w-4 text-orange-600" />{tr("Pedaggi Telepass")}
+          {mancaPedaggi && <span className="size-2 rounded-full bg-amber-500" role="img" aria-label={avvisoPedaggi} />}
         </Button>
       )}
       {puoModificare && diQuesti.length > 0 && (
@@ -340,6 +370,11 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           <ClipboardCheck className="h-4 w-4 text-orange-600" />
         </Button>
       )}
+      {vedePedaggi && (
+        <Button size="icon" variant="outline" className="h-9 w-9 rounded-full" onClick={() => navigate("/azienda/mezzi/pedaggi")} aria-label={tr("Pedaggi Telepass")}>
+          <Receipt className="h-4 w-4 text-orange-600" />
+        </Button>
+      )}
       {puoModificare && (
         <Button size="icon" onClick={apriNuovo} aria-label={nomeNuovo}
           className="h-9 w-9 rounded-full bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm">
@@ -349,18 +384,43 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
     </div>
   );
 
-  return (
-    <div className="space-y-3 sm:space-y-4">
-      {incorporata ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 max-sm:hidden">
-          {/* La frase resta per i lettori di schermo: in vista era una riga di testo sopra i comandi (25/11/2026). */}
-          <p className="sr-only">
-            {vista === "attrezzatura"
-              ? tr("Attrezzi e ponteggi: dove sono, chi li ha, manutenzioni e verifiche. Con l'etichetta QR si trovano dal telefono.")
-              : tr("Assicurazioni, revisioni e tagliandi di furgoni e mezzi d'opera, con l'avviso prima che scadano.")}
-          </p>
-          {azioni}
+  // Come raggruppare: da computer sta nella barra dei filtri, da telefono sulla riga degli elenchi.
+  const sceltaVista = diQuesti.length > 0 && (
+        <div role="group" aria-label={tr("Vista")} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:ml-0 max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+          {visteRaggruppa.map((v) => {
+            const nome = v === "tipo" ? (vista === "attrezzatura" ? "Per categoria" : "Per tipo") : v === "dove" ? "Dove sono" : "Elenco";
+            return (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={per === v}
+                aria-label={nome}
+                onClick={() => cambiaPer(v)}
+                className={cn(
+                  "tap-compact rounded-md px-2.5 py-1 text-xs font-medium transition-colors max-sm:h-9 max-sm:text-sm max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0",
+                  per === v ? "bg-orange-50 text-orange-700 max-sm:border-orange-200" : "text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background",
+                )}
+              >
+                {/* Da telefono una parola sola: sta nella riga degli elenchi. */}
+                <span className="sm:hidden">{v === "tipo" ? tr("Per tipo") : v === "dove" ? tr("Dove sono") : tr("Elenco")}</span>
+                <span className="max-sm:hidden">{nome}</span>
+              </button>
+            );
+          })}
         </div>
+  );
+
+  const nDaControllare = daControllare.length + guasti.length;
+
+  return (
+    <div className="space-y-3">
+      {incorporata ? (
+        // La frase resta per i lettori di schermo: in vista era una riga di testo sopra i comandi (25/11/2026).
+        <p className="sr-only">
+          {vista === "attrezzatura"
+            ? tr("Attrezzi e ponteggi: dove sono, chi li ha, manutenzioni e verifiche. Con l'etichetta QR si trovano dal telefono.")
+            : tr("Assicurazioni, revisioni e tagliandi di furgoni e mezzi d'opera, con l'avviso prima che scadano.")}
+        </p>
       ) : (
         <div className="flex flex-col gap-3 testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
@@ -379,7 +439,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
       )}
 
       {/* Due elenchi, mezzi e attrezzature; accanto come raggrupparli (06/10/2026). */}
-      <div className="flex items-center gap-2 max-sm:flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
       <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl border bg-muted/60 p-1 sm:inline-grid sm:flex-none max-sm:flex max-sm:flex-none max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0" role="tablist" aria-label={tr("Mezzi o attrezzature")}>
         {(["mezzo", "attrezzatura"] as const).map((c) => (
           <button
@@ -403,37 +463,9 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
         ))}
       </div>
       {azioniTelefono}
-      {diQuesti.length > 0 && (
-        <div role="group" aria-label={tr("Vista")} className="ml-auto inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:ml-0 max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-          {visteRaggruppa.map((v) => {
-            const nome = v === "tipo" ? (vista === "attrezzatura" ? "Per categoria" : "Per tipo") : v === "dove" ? "Dove sono" : "Elenco";
-            return (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={per === v}
-                aria-label={nome}
-                onClick={() => cambiaPer(v)}
-                className={cn(
-                  "tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0",
-                  per === v ? "bg-orange-50 text-orange-700 max-sm:border-orange-200" : "text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background",
-                )}
-              >
-                {/* Da telefono una parola sola: sta nella riga degli elenchi. */}
-                <span className="sm:hidden">{v === "tipo" ? tr("Per tipo") : tr("Dove sono")}</span>
-                <span className="max-sm:hidden">{nome}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {isMobile && sceltaVista}
+      {incorporata && azioni}
       </div>
-
-      {/* I mezzi senza voce di listino: senza, nei rendiconti nascono a prezzo zero (28/11/2026). */}
-      {vista === "mezzo" && companyId && (
-        <MezziSenzaVoceListino companyId={companyId}
-          puoModificare={!!perms.canEditOrders && !!perms.canViewOrderAmounts && !perms.solaLettura} />
-      )}
 
       {/* I riquadri contano e filtrano, come nei subappaltatori; da telefono i due che chiedono di fare qualcosa. */}
       {diQuesti.length > 0 && (isMobile ? (
@@ -458,133 +490,61 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
             ))}
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <OperationalKpiCard
-              compact
-              icon={vista === "mezzo" ? Truck : Wrench}
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-sm lg:grid-cols-4">
+            <Riquadro
               label={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")}
               value={diQuesti.length}
               hint={[
-                parco && parco.costoAnno > 0 ? `circa ${formatCurrency(parco.costoAnno)} l'anno` : null,
-                parco && parco.valore > 0 ? `valore ${formatCurrency(parco.valore)}` : null,
+                parco && parco.costoAnno > 0 ? `circa ${euroTondi(parco.costoAnno)} l'anno` : null,
+                parco && parco.valore > 0 ? `valore ${euroTondi(parco.valore)}` : null,
               ].filter(Boolean).join(" · ") || undefined}
               tone="blue"
-              isLoading={isLoading}
               active={filtroRiquadro === null}
               onClick={() => setFiltroRiquadro(null)}
             />
-            <OperationalKpiCard
-              compact
-              icon={HardHat}
+            <Riquadro
               label={tr("Sui cantieri")}
               value={numeri.cantieri}
               hint={numeri.commesse > 0 ? (numeri.commesse === 1 ? tr("su 1 commessa") : tr("su {commesse} commesse", { commesse: String(numeri.commesse ?? "") })) : tr("nessuno al lavoro")}
               tone="green"
-              isLoading={isLoading}
               active={filtroRiquadro === "cantieri"}
               onClick={() => alterna("cantieri")}
             />
             {vista === "mezzo" ? (
-              <OperationalKpiCard
-                compact
-                icon={FileWarning}
+              <Riquadro
                 label={tr("Documenti da sistemare")}
                 value={numeri.documenti}
                 hint={numeri.documenti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")}
                 tone={numeri.documenti > 0 ? "red" : "green"}
-                isLoading={isLoading}
                 active={filtroRiquadro === "documenti"}
                 onClick={() => alterna("documenti")}
               />
             ) : (
-              <OperationalKpiCard
-                compact
-                icon={EyeOff}
+              <Riquadro
                 label={tr("Non viste")}
                 value={numeri.nonVisti}
                 hint={numeri.letti ? tr("da più di {GIORNI_NON_VISTO} giorni", { GIORNI_NON_VISTO: String(GIORNI_NON_VISTO ?? "") }) : tr("si contano con le etichette QR")}
                 tone={numeri.nonVisti > 0 ? "amber" : "slate"}
-                isLoading={isLoading}
                 active={filtroRiquadro === "non_visti"}
                 onClick={() => alterna("non_visti")}
               />
             )}
-            <OperationalKpiCard
-              compact
-              icon={Wrench}
+            <Riquadro
               label={vista === "mezzo" ? tr("Fermi") : tr("Ferme")}
               value={numeri.fermi}
               hint={numeri.fermi > 0 ? tr("in officina, fuori servizio o con un guasto") : (vista === "mezzo" ? tr("tutti in servizio") : tr("tutte in servizio"))}
               tone={numeri.fermi > 0 ? "amber" : "green"}
-              isLoading={isLoading}
               active={filtroRiquadro === "fermi"}
               onClick={() => alterna("fermi")}
             />
           </div>
         ))}
 
-      {(daControllare.length > 0 || guasti.length > 0) && (
-        <details key={vista} className="rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2">
-          <summary className="cursor-pointer text-sm font-semibold text-amber-900">
-            <AlertTriangle className="mx-1 inline h-4 w-4 text-amber-600" aria-hidden="true" />
-            <span>{tr("Da controllare: {n}", { n: daControllare.length + guasti.length })}</span>
-          </summary>
-          <ul className="divide-y divide-amber-200/70">
-            {guasti.map((g) => (
-              <li key={`guasto-${g.id}`}>
-                <Link
-                  to={`/azienda/mezzi/${g.mezzo_id}`}
-                  className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-amber-100/60"
-                >
-                  <Wrench className="h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-900">{nomeMezzo.get(g.mezzo_id)}</span>
-                    <span className="block truncate text-xs text-slate-600">
-                      {tr(tipoSegnalazioneLabel(g.tipo))}, {formatData(giornoItaliano(g.created_at))}{g.descrizione ? `: ${g.descrizione}` : ""}
-                    </span>
-                  </span>
-                  <Badge variant="outline" className="shrink-0 border-red-200 bg-red-50 text-[11px] text-red-700">
-                    {g.stato === "in_lavorazione" ? tr("In lavorazione") : tr("Da vedere")}
-                  </Badge>
-                </Link>
-              </li>
-            ))}
-            {visibili.map((s) => (
-              <li key={`${s.origine}-${s.riferimento_id}`}>
-                <Link
-                  to={`/azienda/mezzi/${s.mezzo_id}`}
-                  className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-amber-100/60"
-                >
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${PALLINO[s.stato]}`} aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-900">
-                      {s.mezzo_nome}{s.targa ? ` · ${s.targa}` : ""}
-                    </span>
-                    <span className="block truncate text-xs text-slate-600">{descriviScadenza(s)}</span>
-                  </span>
-                  <Badge variant="outline" className={`shrink-0 text-[11px] ${STATO_SCADENZA_BADGE[s.stato].cls}`}>
-                    {tr(STATO_SCADENZA_BADGE[s.stato].label)}
-                  </Badge>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {daControllare.length > 5 && (
-            <button
-              type="button"
-              className="mt-1 text-sm font-medium text-amber-900 underline underline-offset-2"
-              onClick={() => setTutteLeScadenze((v) => !v)}
-            >
-              {tutteLeScadenze ? tr("Mostra meno") : tr("Mostra tutte ({n})", { n: daControllare.length })}
-            </button>
-          )}
-        </details>
-      )}
-
       {/* Con pochi elementi si vedono tutti: ricerca e filtro servono da sei in su. */}
-      {diQuesti.length > 5 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+      {diQuesti.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {diQuesti.length > 5 && <>
+          <div className={cn(RICERCA_BARRA, "max-sm:basis-full")}>
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               value={cerca}
@@ -623,6 +583,70 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
                 <Settings2 className="h-4 w-4" />
               </Button>
             )}
+          </div>
+          </>}
+          {/* Avvisi: due bottoni nella barra, non due fasce sopra l'elenco (22/12/2026). */}
+          {nDaControllare > 0 && (
+            <Popover key={vista}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:h-9")}>
+                  <AlertTriangle className="text-amber-600" aria-hidden="true" />
+                  {tr("Da controllare")}
+                  <span className="font-semibold tabular-nums text-amber-700">{nDaControllare}</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="max-h-[60vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto p-2">
+                <ul className="divide-y divide-border">
+                  {guasti.map((g) => (
+                    <li key={`guasto-${g.id}`}>
+                      <Link
+                        to={`/azienda/mezzi/${g.mezzo_id}`}
+                        className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-muted"
+                      >
+                        <Wrench className="h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-900">{nomeMezzo.get(g.mezzo_id)}</span>
+                          <span className="block truncate text-xs text-slate-600">
+                            {tr(tipoSegnalazioneLabel(g.tipo))}, {formatData(giornoItaliano(g.created_at))}{g.descrizione ? `: ${g.descrizione}` : ""}
+                          </span>
+                        </span>
+                        <Badge variant="outline" className="shrink-0 border-red-200 bg-red-50 text-[11px] text-red-700">
+                          {g.stato === "in_lavorazione" ? tr("In lavorazione") : tr("Da vedere")}
+                        </Badge>
+                      </Link>
+                    </li>
+                  ))}
+                  {daControllare.map((s) => (
+                    <li key={`${s.origine}-${s.riferimento_id}`}>
+                      <Link
+                        to={`/azienda/mezzi/${s.mezzo_id}`}
+                        className="flex items-center gap-3 rounded-lg px-1 py-2 hover:bg-muted"
+                      >
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${PALLINO[s.stato]}`} aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-900">
+                            {s.mezzo_nome}{s.targa ? ` · ${s.targa}` : ""}
+                          </span>
+                          <span className="block truncate text-xs text-slate-600">{descriviScadenza(s)}</span>
+                        </span>
+                        <Badge variant="outline" className={`shrink-0 text-[11px] ${STATO_SCADENZA_BADGE[s.stato].cls}`}>
+                          {tr(STATO_SCADENZA_BADGE[s.stato].label)}
+                        </Badge>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                    </PopoverContent>
+            </Popover>
+          )}
+          {/* I mezzi senza voce di listino: senza, nei rendiconti nascono a prezzo zero (28/11/2026). */}
+          {vista === "mezzo" && companyId && (
+            <MezziSenzaVoceListino companyId={companyId}
+              puoModificare={!!perms.canEditOrders && !!perms.canViewOrderAmounts && !perms.solaLettura} />
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {!isMobile && sceltaVista}
+            <div ref={setPostoColonne} className="empty:hidden" />
           </div>
         </div>
       )}
@@ -670,6 +694,7 @@ export default function MezziList({ incorporata = false }: { incorporata?: boole
           disponibilita={disponibilita}
           nomeCategoria={nomeCategoria}
           ultimeViste={ultimeViste}
+          postoColonne={postoColonne}
         />
       ) : per === "dove" ? (
         // Dove sono: i cantieri (i più pieni prima), i posti scritti a mano, a bordo dei mezzi, con le persone, in sede.
@@ -935,7 +960,7 @@ function RigaMezzo({
  * trova, lo stato, la scadenza da guardare e i documenti che mancano.
  */
 function ElencoMezzi({
-  righe, classe, libero, perMezzo, guastiPerMezzo, mancanzePer, disponibilita, nomeCategoria, ultimeViste,
+  righe, classe, libero, perMezzo, guastiPerMezzo, mancanzePer, disponibilita, nomeCategoria, ultimeViste, postoColonne,
 }: {
   righe: MezzoConAssegnazione[];
   classe: MezzoClasse;
@@ -946,6 +971,7 @@ function ElencoMezzi({
   disponibilita: Map<string, MezzoDisponibilita> | undefined;
   nomeCategoria: Map<string, string>;
   ultimeViste: Map<string, string> | undefined;
+  postoColonne: HTMLElement | null;
 }) {
   const t = useT();
   const navigate = useNavigate();
@@ -973,13 +999,11 @@ function ElencoMezzi({
   ]);
   return (
     <div className="min-w-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
-      <div className="flex justify-end px-3 pt-2">
-        <SceltaColonne colonne={colonneMezzi.scelta} compatto />
-      </div>
+      {postoColonne && createPortal(<SceltaColonne colonne={colonneMezzi.scelta} compatto />, postoColonne)}
       <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
-      <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_th]:px-3">
+      <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
         <TableHeader>
-          <TableRow>{colonneMezzi.teste("h-12 px-3 align-middle font-medium text-muted-foreground")}</TableRow>
+          <TableRow>{colonneMezzi.teste("h-9 px-3 align-middle font-medium text-muted-foreground")}</TableRow>
         </TableHeader>
         <TableBody>
           {colonneMezzi.ordina(righe).map((m) => {
@@ -995,13 +1019,16 @@ function ElencoMezzi({
                 {colonneMezzi.celle({
                   nome: (
                 <TableCell className="max-w-[240px]">
-                  <Link to={`/azienda/mezzi/${m.id}`} onClick={(e) => e.stopPropagation()} className="block truncate font-medium text-slate-900 hover:text-orange-700">
+                  <div className="flex items-center gap-1.5">
+                  <Link to={`/azienda/mezzi/${m.id}`} onClick={(e) => e.stopPropagation()} className="tap-compact min-w-0 truncate font-medium text-slate-900 hover:text-orange-700">
                     {m.nome}
                   </Link>
                   {mezzoHaRegistroViaggi(m) && <Link to={`/azienda/mezzi/${m.id}?tab=viaggi&vista=mappa`} onClick={e => e.stopPropagation()}
-                    className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-                    <Route className="size-3" /> {t("Storico percorsi")}
+                    aria-label={t("Storico percorsi di {nome}", { nome: String(m.nome ?? "") })} title={t("Storico percorsi")}
+                    className="tap-compact grid size-6 shrink-0 place-items-center rounded text-slate-400 hover:bg-muted hover:text-primary">
+                    <Route className="size-3.5" />
                   </Link>}
+                  </div>
                 </TableCell>
                   ),
                   targa: (
@@ -1027,7 +1054,7 @@ function ElencoMezzi({
                 </TableCell>
                   ),
                   scadenza: (
-                <TableCell className="max-w-[260px] text-sm">
+                <TableCell className="max-w-[340px] text-sm">
                   {scadenza ? (
                     <span className={cn("flex min-w-0 items-center gap-1.5", scadenza.stato === "scaduto" ? "text-red-700" : scadenza.stato === "in_scadenza" ? "text-amber-700" : "text-slate-600")}>
                       <span className={`h-2 w-2 shrink-0 rounded-full ${PALLINO[scadenza.stato]}`} aria-hidden="true" />

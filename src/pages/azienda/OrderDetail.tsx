@@ -1903,7 +1903,7 @@ function OrderDetailInner() {
             {/* Come si misura e si fattura (28/11/2026): decide quali documenti l'app propone. */}
             {id && <ModalitaLavoroCard orderId={id} puoModificare={permissions.canEditOrders} />}
 
-              {id && !isMobile && <details className="rounded-lg border bg-card p-4"><summary className="cursor-pointer text-sm font-semibold">{t("Campi aggiuntivi della commessa")}</summary><p className="my-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></details>}
+              {id && <details className="rounded-lg border bg-card p-4 max-sm:p-3"><summary className="cursor-pointer text-sm font-semibold">{t("Campi aggiuntivi della commessa")}</summary><p className="my-2 text-xs text-muted-foreground">{t("Dati interni, senza modificare importi, contratto o documento cliente.")}</p><EntityCustomFieldsSection entityType="order" entityId={id} /></details>}
               </div>
               <div className="min-w-0 space-y-3">
                 <QuoteCard title={t("Lavoro previsto")} icon={<HardHat className="h-4 w-4" />}>
