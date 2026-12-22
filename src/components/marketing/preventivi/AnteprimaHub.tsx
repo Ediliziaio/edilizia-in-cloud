@@ -295,12 +295,6 @@ export function AnteprimaHub({
   const [vinto, apriVinto] = useState(false);
   const [carta, apriCarta] = useState(false);
   const [mossa, scegliMossa] = useState<UnifiedStato | null>(null);
-  const [adesso, aggiornaOra] = useState(() => Date.now());
-  useEffect(() => {
-    if (!r.scadenza) return;
-    const timer = window.setInterval(() => aggiornaOra(Date.now()), 60_000);
-    return () => window.clearInterval(timer);
-  }, [r.scadenza]);
   const [spostando, avviaSpostamento] = useState(false);
   const modifica = perm.canEditPreventivi && !perm.solaLettura;
   const { data: q, isError, isLoading: caricaQuote } = useQuery({
@@ -337,7 +331,7 @@ export function AnteprimaHub({
       ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? null))
       : (p?.marginePct ?? null);
   const caricaCosti = caricaQuote || progetto.isLoading;
-  const giorniAllaScadenza = r.scadenza ? Math.ceil((new Date(r.scadenza).getTime() - adesso) / 86_400_000) : null;
+  const giorniAllaScadenza = r.scadenza ? Math.ceil((new Date(r.scadenza).getTime() - Date.now()) / 86_400_000) : null;
   const notaScadenza =
     giorniAllaScadenza == null || ["vinto", "perso"].includes(r.stato_unif)
       ? undefined
