@@ -16,6 +16,8 @@ import { ArrowDown, ArrowUp, Archive, ArchiveRestore, Check, Folder, Loader2, Pe
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
+import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { useCartelleDocumenti, useDocumentiPerCartella, useRiordinaCartelle, useSalvaCartella } from "@/hooks/useCartelleDocumenti";
 import type { CartellaDocumenti } from "@/lib/commesse/documentiCommessa";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +44,10 @@ function CartelleDocumentiConfig() {
   const { cartelle: tutte, isLoading, isError, refetch } = useCartelleDocumenti({ tutte: true });
   const salva = useSalvaCartella();
   const riordina = useRiordinaCartelle();
+
+  // Da «Tipi di commessa» si arriva sui documenti richiesti: si scorre quando le cartelle sopra hanno già la loro altezza.
+  const { isLoading: tipiInArrivo } = useImpostazioniCommesseGenerali();
+  const { evidenziata } = useVaiASezione(!isLoading && !tipiInArrivo);
 
   const attive = tutte.filter((c) => !c.archiviata_at);
   const archiviate = tutte.filter((c) => c.archiviata_at);
@@ -294,7 +300,7 @@ function CartelleDocumentiConfig() {
       )}
 
       {/* Commesse generali: la checklist dei documenti richiesti, sugli stessi archivi delle commesse. */}
-      <ImpostazioniDocumentiGenerali />
+      <ImpostazioniDocumentiGenerali evidenziata={evidenziata === "documenti-generali"} />
 
       <SpazioArchiviazioneCard compatta />
 

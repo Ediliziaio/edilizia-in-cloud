@@ -26,7 +26,8 @@ export function messaggioGenerale(e: unknown, cosa: string): string {
     return "Codice già in uso in questa azienda. Scegli un altro codice.";
   }
   if (err?.code === "42501" || err?.code === "22023" || err?.code === "P0002" || err?.code === "23514") {
-    return err.message ?? `Non è stato possibile salvare ${cosa}.`;
+    // Nel database la pagina ha ancora il nome di prima (22/12/2026).
+    return err.message?.replace("Impostazioni → Commesse generali", "Impostazioni → Tipi di commessa") ?? `Non è stato possibile salvare ${cosa}.`;
   }
   return `Non è stato possibile salvare ${cosa}. Riprova tra poco.`;
 }

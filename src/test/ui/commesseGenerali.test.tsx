@@ -55,7 +55,8 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.canEditOrders, isLoading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "commesse-generali-per-modello" ? [] : {} }) }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: () => ({ data: {} }) }));
+vi.mock("@/hooks/useAppaltatoreModule", () => ({ useAppaltatoreModuleEnabled: () => false }));
 vi.mock("@/components/orders/generali/CollegaCommesseDialog", () => ({ CollegaCommesseDialog: (): null => null }));
 vi.mock("@/components/orders/generali/ModificaGeneraleDialog", () => ({ ModificaGeneraleDialog: (): null => null }));
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -290,10 +291,10 @@ describe("la pagina della commessa generale", () => {
   });
 });
 
-describe("Impostazioni → Commesse generali", () => {
+describe("Impostazioni → Tipi di commessa", () => {
   it("un interruttore per tipo; accenderne uno salva l'elenco nell'ordine giusto", () => {
     m.modelli = ["compravendita"];
-    render(<CommesseGeneraliConfig puoModificare />);
+    render(<MemoryRouter><CommesseGeneraliConfig puoModificare /></MemoryRouter>);
     const appalto = screen.getByRole("switch", { name: "Appalto a contratto" });
     expect(appalto).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Compra, ristruttura, vendi" })).toBeChecked();
@@ -302,7 +303,7 @@ describe("Impostazioni → Commesse generali", () => {
   });
 
   it("senza il permesso gli interruttori si vedono ma non si toccano", () => {
-    render(<CommesseGeneraliConfig puoModificare={false} />);
+    render(<MemoryRouter><CommesseGeneraliConfig puoModificare={false} /></MemoryRouter>);
     for (const s of screen.getAllByRole("switch")) expect(s).toBeDisabled();
   });
 });

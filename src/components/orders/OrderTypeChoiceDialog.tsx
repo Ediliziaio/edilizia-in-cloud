@@ -6,7 +6,7 @@
  *
  *   1. Commessa cliente (default, comportamento esistente)
  *      → /azienda/ordini/nuovo
- *      Si può spegnere in Impostazioni → Commesse generali: chi fa solo
+ *      Si può spegnere in Impostazioni → Tipi di commessa: chi fa solo
  *      operazioni immobiliari non lavora su commessa per un cliente.
  *
  *   2. Lavoro per appaltatore — solo col Modulo Appaltatori
@@ -14,7 +14,7 @@
  *      Sola manodopera commissionata da un'impresa committente.
  *
  *   3. Commessa generale — una scheda per ogni modello acceso in
- *      Impostazioni → Commesse generali (appalto, sviluppo, compravendita).
+ *      Impostazioni → Tipi di commessa (appalto, sviluppo, compravendita).
  *      Apre la finestra di creazione della generale (`onScegliGenerale`).
  *
  *   4. Valuta un'operazione — con sviluppo o compravendita accesi e il permesso

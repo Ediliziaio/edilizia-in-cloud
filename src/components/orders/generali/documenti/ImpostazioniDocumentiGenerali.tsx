@@ -20,13 +20,13 @@ import { DEFINIZIONI_MODELLI, type ModelloGenerale } from "@/lib/orders/commesse
 import { etichettaAmbito, vociDelModello, type AmbitoVoce, type VoceDocumento } from "@/lib/orders/generali/documenti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function ImpostazioniDocumentiGenerali() {
+export function ImpostazioniDocumentiGenerali({ evidenziata = false }: { evidenziata?: boolean }) {
   const { modelli } = useImpostazioniCommesseGenerali();
   if (modelli.length === 0) return null;
-  return <Elenco modelli={modelli} />;
+  return <Elenco modelli={modelli} evidenziata={evidenziata} />;
 }
 
-function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
+function Elenco({ modelli, evidenziata }: { modelli: ModelloGenerale[]; evidenziata: boolean }) {
   const t = useT();
   const permissions = usePermissions();
   const { righe, isLoading, isError, refetch } = useVociDocumentiAzienda();
@@ -63,6 +63,7 @@ function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
   return (
     <SezioneImpostazione
       id="documenti-generali"
+      evidenziata={evidenziata}
       titolo={t("Documenti richiesti nelle commesse generali")}
       descrizione={t("La checklist della scheda Documenti di ogni commessa generale. Un file caricato nella generale o in una sua commessa spunta la voce giusta.")}
       ambito={<Badge variant="secondary">{t("{n} voci", { n: attive.length })}</Badge>}
