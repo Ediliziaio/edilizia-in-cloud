@@ -253,4 +253,5 @@ const segno = (colore: string, d: string) => function Segno({ className = "h-5 w
 // Segni generici, non marchi: queste schede valgono per più fornitori.
 export const CarburanteLogo = segno("#EA580C", "M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4M14 12h2a2 2 0 0 1 2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3");
 export const GpsLogo = segno("#2563EB", "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z");
+export const ScontriniLogo = segno("#0284C7", "M7 3h10v5H7zM4 8h16v6H4zM3 14h18v7H3zM8 11h2M14 11h2M10 17.5h4");
 export const FattureLogo = segno("#0F766E", "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6");

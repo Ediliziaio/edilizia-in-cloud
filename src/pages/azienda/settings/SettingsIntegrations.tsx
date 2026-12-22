@@ -41,6 +41,8 @@ import {
 import { PROVIDER_LABELS, useIntegrazioneFatture } from "@/components/fatturazione/GestionaleEsterno";
 import { GoogleDrivePopup } from "@/components/integrations/GoogleDrivePopup";
 import { GpsPopup } from "@/components/integrations/GpsPopup";
+import SettingsCassaInCloud from "@/pages/azienda/settings/SettingsCassaInCloud";
+import { useCollegamentiCassa } from "@/lib/cassaInCloud";
 import { WhatsAppLocalePopup } from "@/components/integrations/WhatsAppLocalePopup";
 import { useCompanyWhatsappLocale, type CompanyWaSession } from "@/hooks/useCompanyWhatsappLocale";
 import { useOAuthGrants } from "@/hooks/useOAuthGrants";
@@ -168,6 +170,7 @@ export default function SettingsIntegrations() {
     carburante: vedeCostiMezzi,
     gps: !permissions.isLoading && (permissions.isAdmin || (permissions.canViewMezzi && permissions.canViewOrders)),
     fatture: !permissions.isLoading && (permissions.isAdmin || permissions.canViewBilling),
+    "cassa-in-cloud": !permissions.isLoading && (permissions.isAdmin || permissions.canViewBilling),
     // La copia contiene anche i documenti riservati: la gestisce solo l'amministratore.
     "google-drive": role === "company_admin" || role === "super_admin",
     gemini: GEMINI_APERTO_IN_ITALIA || import.meta.env.DEV
@@ -178,6 +181,8 @@ export default function SettingsIntegrations() {
   const { data: drive, isLoading: caricaDrive } = useGoogleDrive(visibile["google-drive"]);
   const { data: gps, isLoading: caricaGps } = useGpsMezzi(visibile.gps);
   const { data: programmaFatture, isLoading: caricaFatture } = useIntegrazioneFatture(visibile.fatture ? companyId : null);
+  // Non si aspetta: è un servizio di pochi, e la griglia non deve aprirsi più tardi per tutti.
+  const { data: puntiCassa, isError: cassaInErrore } = useCollegamentiCassa(companyId ?? "", visibile["cassa-in-cloud"]);
   const fatturaConEic = (effectiveCompany as { billing_mode?: string | null } | null | undefined)?.billing_mode === "native";
   const catalogo = INTEGRATIONS_CATALOG.filter((i) => visibile[i.id] ?? true);
   // 13/7/2026: vale anche il permesso "Integrazioni & Canali" (Modifica), non solo il ruolo admin
@@ -193,6 +198,7 @@ export default function SettingsIntegrations() {
   const [popup, setPopup] = useState<PopupAperto>(() => {
     if (searchParams.get("bank_provider") === "saltedge" || searchParams.get("code") || (searchParams.get("error") && searchParams.get("state"))) return { id: "banca" };
     if (searchParams.get("stripe")) return { id: "stripe" };
+    if (searchParams.get("apri") === "cassa-in-cloud") return { id: "cassa-in-cloud" };
     return null;
   });
 
@@ -480,6 +486,13 @@ export default function SettingsIntegrations() {
           : { status: "connected", detail: programma }
         : { status: "disconnected", label: permissions.isAdmin ? undefined : "Nella sua pagina", detail: null };
 
+    result["cassa-in-cloud"] = puntiCassa?.length
+      ? {
+        status: puntiCassa.some((p) => p.sync_attivo && p.errore_sync) ? "warning" : "connected",
+        detail: puntiCassa.length === 1 ? puntiCassa[0].nome : t("{n} punti vendita", { n: puntiCassa.length }),
+      }
+      : { status: "disconnected", label: cassaInErrore ? "Stato non verificabile · riprova" : undefined, detail: null };
+
     // A saved credential is configuration, not evidence of a working client.
     for (const client of ["claude", "chatgpt", "gemini"] as const) {
       result[client] = aiGrantsError
@@ -508,7 +521,7 @@ export default function SettingsIntegrations() {
     incassiCarta,
     userId, aiGrants, aiGrantsError, aiGrantsLoading,
     ultimoPedaggio, ultimoRifornimento, drive, gps,
-    programmaFatture, fatturaConEic, permissions.isAdmin,
+    programmaFatture, fatturaConEic, puntiCassa, cassaInErrore, permissions.isAdmin,
     t,
   ]);
 
@@ -744,6 +757,7 @@ export default function SettingsIntegrations() {
       "whatsapp-locale": WhatsAppLocalePopup,
       "google-drive": GoogleDrivePopup,
       gps: GpsPopup,
+      "cassa-in-cloud": SettingsCassaInCloud,
     }),
     [],
   );

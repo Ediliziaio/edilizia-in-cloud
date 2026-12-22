@@ -180,7 +180,7 @@ export default function IntegrationsGrid({
   }, [items]);
 
   const handleAction = (item: IntegrationItem) => {
-    if (!canManage) {
+    if (!canManage && !item.apribileInLettura) {
       toast.error(t("Solo un amministratore aziendale può gestire le integrazioni."));
       return;
     }
@@ -289,7 +289,9 @@ export default function IntegrationsGrid({
             const connected = eCollegata(status);
             const problemi = haProblemi(status);
             const suoiAvvisi = avvisi.filter((a) => a.scheda === item.id);
-            const ctaLabel = suoiAvvisi[0]
+            const ctaLabel = !canManage && item.apribileInLettura
+              ? "Vedi"
+              : suoiAvvisi[0]
               ? suoiAvvisi[0].azione
               : daRicollegare
               ? "Ricollega"
@@ -402,9 +404,9 @@ export default function IntegrationsGrid({
                     variant="outline"
                     className="h-8 shrink-0"
                     onClick={() => handleAction(item)}
-                    disabled={!canManage}
+                    disabled={!canManage && !item.apribileInLettura}
                   >
-                    {suoiAvvisi[0] ? ctaLabel : t(ctaLabel)}
+                    {suoiAvvisi[0] && canManage ? ctaLabel : t(ctaLabel)}
                   </Button>
                 </div>
               </Card>

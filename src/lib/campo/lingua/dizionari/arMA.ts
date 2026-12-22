@@ -33406,7 +33406,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "استورد التيكيات",
   "Scegli un intervallo valido, fino a oggi.": "ختار مدة صحيحة، حتى لليوم.",
   "Impossibile verificare i punti vendita.": "ما يمكنش نتأكدو من نقط البيع.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "باش تستورد تيكيات جداد، ربط نقطة بيع فالإعدادات → الفوترة → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "باش تستورد تيكيات جداد، ربط نقطة بيع فالإعدادات → الربط مع برامج أخرى → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "فالاستيراد تقدر تختار حتى {GIORNI_IMPORT_CASSA} يوم فالمرة.",
   "Seleziona un punto vendita per importare.": "ختار نقطة بيع باش تستورد.",
   "Impossibile leggere l’archivio.": "ما يمكنش نقراو الأرشيف.",
@@ -76701,5 +76701,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "النسخة كيشوفها اللي يقدر يقرا ديك الخانة ديال الكليان.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "إلا كانو فالخانة قيم مكتوبين، النوع وفين كتبان والخيارات ما يمكنش يتبدلو.",
   "Cliente e committente": "الكليان ومول المشروع",
+  "Recupero fatture e programmi collegati": "استرجاع الفواتير والبرامج المرتبطة",
+  "Torna alle tue impostazioni": "رجع للإعدادات ديالك",
+  "Fatturi con un altro programma": "كتفوتر ببرنامج آخر",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "وصولات المحل كتوصل هنا، حدا الفواتير.",
+  "{n} punti vendita": "{n} نقط البيع",
 };
 export default dizionario;

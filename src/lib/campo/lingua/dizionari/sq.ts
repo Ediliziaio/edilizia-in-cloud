@@ -33501,7 +33501,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "Importo kuponat tatimorë",
   "Scegli un intervallo valido, fino a oggi.": "Zgjidh një interval të vlefshëm, deri sot.",
   "Impossibile verificare i punti vendita.": "Pikat e shitjes nuk mund të verifikohen.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "Për të importuar kupona të rinj tatimorë, lidh një pikë shitjeje te Cilësimet → Faturimi → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "Për të importuar kupona të rinj tatimorë, lidh një pikë shitjeje te Cilësimet → Integrimet → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "Për importimin mund të zgjedhësh deri në {GIORNI_IMPORT_CASSA} ditë njëherësh.",
   "Seleziona un punto vendita per importare.": "Zgjidh një pikë shitjeje për të importuar.",
   "Impossibile leggere l’archivio.": "Arkivi nuk mund të lexohet.",
@@ -76978,5 +76978,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "Kopjen e sheh ai që mund ta lexojë atë fushë të klientit.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "Nëse fusha ka tashmë vlera të shkruara, tipi, ku shfaqet dhe opsionet nuk mund të ndryshohen.",
   "Cliente e committente": "Klient dhe porositës",
+  "Recupero fatture e programmi collegati": "Rikuperimi i faturave dhe programet e lidhura",
+  "Torna alle tue impostazioni": "Kthehu te cilësimet e tua",
+  "Fatturi con un altro programma": "Faturon me një program tjetër",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "Kuponat e dyqanit vijnë këtu, pranë faturave.",
+  "{n} punti vendita": "{n} pika shitjeje",
 };
 export default dizionario;

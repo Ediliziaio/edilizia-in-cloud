@@ -33406,7 +33406,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "Kassenbelege importieren",
   "Scegli un intervallo valido, fino a oggi.": "Wähl einen gültigen Zeitraum, bis heute.",
   "Impossibile verificare i punti vendita.": "Die Verkaufsstellen können nicht geprüft werden.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "Um neue Kassenbelege zu importieren, verbinde eine Verkaufsstelle unter Einstellungen → Rechnungsstellung → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "Um neue Kassenbelege zu importieren, verbinde eine Verkaufsstelle unter Einstellungen → Integrationen → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "Für den Import kannst du bis zu {GIORNI_IMPORT_CASSA} Tage auf einmal wählen.",
   "Seleziona un punto vendita per importare.": "Wähl eine Verkaufsstelle zum Importieren.",
   "Impossibile leggere l’archivio.": "Das Archiv kann nicht gelesen werden.",
@@ -76701,5 +76701,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "Die Kopie sieht, wer dieses Kundenfeld lesen darf.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "Wenn im Feld schon Werte eingetragen sind, lassen sich Typ, Anzeigeort und Optionen nicht ändern.",
   "Cliente e committente": "Kunde und Auftraggeber",
+  "Recupero fatture e programmi collegati": "Rechnungsabruf und verbundene Programme",
+  "Torna alle tue impostazioni": "Zurück zu deinen Einstellungen",
+  "Fatturi con un altro programma": "Du rechnest mit einem anderen Programm ab",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "Die Kassenbons des Geschäfts kommen hier an, neben den Rechnungen.",
+  "{n} punti vendita": "{n} Verkaufsstellen",
 };
 export default dizionario;

@@ -186,7 +186,7 @@ export const SETTINGS_INDEX: VoceIndice[] = [
   { title: "Esporta i dati", url: `${BASE}/esporta-dati`, keywords: ["esporta", "export", "backup", "csv", "zip", "portabilita", "migrazione", "commercialista", "scaricare i dati", "tutti i dati", "uscire dalla piattaforma", "excel", "archivio", "copia di sicurezza"] },
 
   // ── Integrazioni e canali ──
-  { title: "Integrazioni", url: `${BASE}/integrazioni`, keywords: ["integrazione", "api esterna", "stripe", "gocardless", "google", "claude", "chatgpt", "caselle email", "posta", "gmail", "outlook", "whatsapp business", "facebook", "instagram", "google ads", "google business", "scheda google", "recensioni", "conti bancari", "banca", "open banking", "pagamenti con carta", "carta"], desktopOnly: true },
+  { title: "Integrazioni", url: `${BASE}/integrazioni`, keywords: ["integrazione", "api esterna", "stripe", "gocardless", "google", "claude", "chatgpt", "caselle email", "posta", "gmail", "outlook", "whatsapp business", "facebook", "instagram", "google ads", "google business", "scheda google", "recensioni", "conti bancari", "banca", "open banking", "pagamenti con carta", "carta", "cassa in cloud", "scontrini"], desktopOnly: true },
   { title: "Chiavi di accesso", url: `${BASE}/api`, keywords: ["api", "chiavi api", "chiave api", "chiavi", "chiavi di accesso", "token", "developer", "integrare altri programmi", "claude", "mcp", "collega assistente"] },
   // Webhook: nessuna parola in più.
   { title: "Webhook", url: `${BASE}/webhook`, keywords: ["webhook", "eventi", "callback"] },

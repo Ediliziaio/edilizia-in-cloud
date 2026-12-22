@@ -28,6 +28,7 @@ import {
   FattureLogo,
   GoogleDriveLogo,
   GpsLogo,
+  ScontriniLogo,
   TelepassLogo,
   ClaudeLogo,
   GoogleAdsLogo,
@@ -92,6 +93,8 @@ export type IntegrationItem = {
    * dal profilo di ognuno): una voce che si limita a portare in un'altra pagina non va chiamata «Disconnetti».
    */
   senzaDisconnetti?: boolean;
+  /** Si apre anche a chi non può modificare le integrazioni: il popup ha già la sua sola lettura. */
+  apribileInLettura?: boolean;
   /** Nascondi dalla griglia il pulsante "Gestisci" se non è connesso (raro) */
   hideManageWhenDisconnected?: boolean;
   /** Override label CTA quando non connesso (default: "Collega") */
@@ -364,5 +367,15 @@ export const INTEGRATIONS_CATALOG: IntegrationItem[] = [
     senzaDisconnetti: true,
     connectCtaLabel: "Apri",
     manageCtaLabel: "Apri",
+  },
+  {
+    id: "cassa-in-cloud",
+    name: "Cassa in Cloud",
+    description: "Gli scontrini del negozio arrivano qui, accanto alle fatture.",
+    category: "gestione",
+    Logo: ScontriniLogo,
+    apribileInLettura: true,
+    gestisciMode: "popup",
+    senzaDisconnetti: true,
   },
 ];

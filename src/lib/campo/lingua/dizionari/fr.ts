@@ -33406,7 +33406,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "Importer les tickets",
   "Scegli un intervallo valido, fino a oggi.": "Choisis un intervalle valide, jusqu’à aujourd’hui.",
   "Impossibile verificare i punti vendita.": "Impossible de vérifier les points de vente.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "Pour importer de nouveaux tickets, connecte un point de vente dans Paramètres → Facturation → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "Pour importer de nouveaux tickets, connecte un point de vente dans Paramètres → Intégrations → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "Pour l’importation, tu peux sélectionner jusqu’à {GIORNI_IMPORT_CASSA} jours à la fois.",
   "Seleziona un punto vendita per importare.": "Sélectionne un point de vente pour importer.",
   "Impossibile leggere l’archivio.": "Impossible de lire l’archive.",
@@ -76701,5 +76701,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "La copie est visible par qui peut lire ce champ du client.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "Si le champ contient déjà des valeurs, le type, l’endroit où il apparaît et les options ne peuvent pas être changés.",
   "Cliente e committente": "Client et donneur d’ordre",
+  "Recupero fatture e programmi collegati": "Récupération des factures et logiciels connectés",
+  "Torna alle tue impostazioni": "Revenir à tes paramètres",
+  "Fatturi con un altro programma": "Tu factures avec un autre logiciel",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "Les tickets de caisse du magasin arrivent ici, à côté des factures.",
+  "{n} punti vendita": "{n} points de vente",
 };
 export default dizionario;

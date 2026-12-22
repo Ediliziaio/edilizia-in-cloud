@@ -33501,7 +33501,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "Importă bonuri fiscale",
   "Scegli un intervallo valido, fino a oggi.": "Alege un interval valid, până azi.",
   "Impossibile verificare i punti vendita.": "Nu se pot verifica punctele de vânzare.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "Pentru a importa bonuri fiscale noi, conectează un punct de vânzare în Setări → Facturare → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "Pentru a importa bonuri fiscale noi, conectează un punct de vânzare în Setări → Integrări → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "Pentru import poți selecta până la {GIORNI_IMPORT_CASSA} zile o dată.",
   "Seleziona un punto vendita per importare.": "Selectează un punct de vânzare pentru import.",
   "Impossibile leggere l’archivio.": "Nu se poate citi arhiva.",
@@ -76998,5 +76998,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "Copia o vede cine poate citi acel câmp al clientului.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "Dacă în câmp există deja valori completate, tipul, unde apare și opțiunile nu se pot schimba.",
   "Cliente e committente": "Client și beneficiar",
+  "Recupero fatture e programmi collegati": "Recuperare facturi și programe conectate",
+  "Torna alle tue impostazioni": "Înapoi la setările tale",
+  "Fatturi con un altro programma": "Facturezi cu alt program",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "Bonurile magazinului ajung aici, lângă facturi.",
+  "{n} punti vendita": "{n} puncte de vânzare",
 };
 export default dizionario;

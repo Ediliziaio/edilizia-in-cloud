@@ -33406,7 +33406,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "Import receipts",
   "Scegli un intervallo valido, fino a oggi.": "Choose a valid range, up to today.",
   "Impossibile verificare i punti vendita.": "Unable to check the points of sale.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "To import new receipts, connect a point of sale in Settings → Invoicing → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "To import new receipts, connect a point of sale in Settings → Integrations → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "For the import you can select up to {GIORNI_IMPORT_CASSA} days at a time.",
   "Seleziona un punto vendita per importare.": "Select a point of sale to import.",
   "Impossibile leggere l’archivio.": "Unable to read the archive.",
@@ -76701,5 +76701,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "The copy is seen by anyone who can read that customer field.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "If the field already has values entered, its type, where it appears and its options cannot be changed.",
   "Cliente e committente": "Customer and client",
+  "Recupero fatture e programmi collegati": "Invoice retrieval and connected programs",
+  "Torna alle tue impostazioni": "Back to your settings",
+  "Fatturi con un altro programma": "You invoice with another program",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "The shop's receipts arrive here, next to the invoices.",
+  "{n} punti vendita": "{n} points of sale",
 };
 export default dizionario;

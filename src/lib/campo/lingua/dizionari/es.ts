@@ -33406,7 +33406,7 @@ const dizionario: Dizionario = {
   "Importa scontrini": "Importar tiques",
   "Scegli un intervallo valido, fino a oggi.": "Elige un intervalo válido, hasta hoy.",
   "Impossibile verificare i punti vendita.": "No se pueden comprobar los puntos de venta.",
-  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.": "Para importar nuevos tiques, conecta un punto de venta en Ajustes → Facturación → Cassa in Cloud.",
+  "Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.": "Para importar nuevos tiques, conecta un punto de venta en Ajustes → Integraciones → Cassa in Cloud.",
   "Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.": "Para la importación puedes seleccionar hasta {GIORNI_IMPORT_CASSA} días cada vez.",
   "Seleziona un punto vendita per importare.": "Selecciona un punto de venta para importar.",
   "Impossibile leggere l’archivio.": "No se puede leer el archivo.",
@@ -76701,5 +76701,10 @@ const dizionario: Dizionario = {
   "La copia la vede chi può leggere quel campo del cliente.": "La copia la ve quien puede leer ese campo del cliente.",
   "Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.": "Si el campo ya tiene valores escritos, no se pueden cambiar el tipo, dónde aparece ni las opciones.",
   "Cliente e committente": "Cliente y promotor",
+  "Recupero fatture e programmi collegati": "Recuperación de facturas y programas conectados",
+  "Torna alle tue impostazioni": "Volver a tu configuración",
+  "Fatturi con un altro programma": "Facturas con otro programa",
+  "Gli scontrini del negozio arrivano qui, accanto alle fatture.": "Los tickets de la tienda llegan aquí, junto a las facturas.",
+  "{n} punti vendita": "{n} puntos de venta",
 };
 export default dizionario;

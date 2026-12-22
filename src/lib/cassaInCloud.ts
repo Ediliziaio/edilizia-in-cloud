@@ -6,7 +6,7 @@ import type { ConfrontoCassa, PropostaCassa } from "../../shared/cassaInCloud";
 
 export const ARCHIVIO_CASSA = "/azienda/documenti/scontrini";
 export const CHIUSURE_CASSA = `${ARCHIVIO_CASSA}?tab=chiusure`;
-export const IMPOSTAZIONI_CASSA = "/azienda/impostazioni/fatturazione?tab=cassa";
+export const IMPOSTAZIONI_CASSA = "/azienda/impostazioni/integrazioni?apri=cassa-in-cloud";
 export const chiaveQueryCassa = (companyId: string) => ["cassa-in-cloud", companyId] as const;
 
 export async function invocaCassa<T>(
@@ -38,8 +38,9 @@ export function leggiPropostaCassa(companyId: string, g: ConfrontoCassa) {
   return rpcCassa<PropostaCassa>("cassa_in_cloud_proposta", gruppoCassa(companyId, g));
 }
 
-export function useCollegamentiCassa(companyId: string) {
+export function useCollegamentiCassa(companyId: string, attivo = true) {
   return useQuery({
+    enabled: attivo && !!companyId,
     queryKey: [...chiaveQueryCassa(companyId), "collegamenti"],
     queryFn: async ({ signal }) =>
       (await invocaCassa<{ collegamenti: CollegamentoCassa[] }>(companyId, "stato", {}, signal)).collegamenti,
