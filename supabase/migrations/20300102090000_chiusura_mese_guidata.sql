@@ -101,7 +101,7 @@ begin
     else
       if v.ore is null or v.ore <= 0 or v.ore > 24 then raise exception 'Ore di cantiere non valide il %', to_char(v.data, 'DD/MM/YYYY'); end if;
       insert into public.hr_giornate (company_id, profilo_id, data, stato, ore_previste, ore_lavorate, ore_straordinario, bloccata, source, anomalia, updated_at)
-      values (p_company, v.profilo_id, v.data, 'presente', v.previste, round(v.ore, 2), case when v.previste > 0 then round(greatest(0, v.ore - v.previste), 2) else 0 end, true, 'manual', false, clock_timestamp())
+      values (p_company, v.profilo_id, v.data, 'presente', v.previste, round(v.ore, 2), coalesce(round(greatest(0, v.ore - v.previste), 2), 0), true, 'manual', false, clock_timestamp())
       on conflict (profilo_id, data) do nothing;
       if found then n := n + 1; end if;
     end if;

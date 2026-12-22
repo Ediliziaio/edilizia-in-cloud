@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrMonthClosure } from "@/components/personale/HrMonthClosure";
 import { HrMensileRettifica } from "./HrMensileRettifica";
@@ -13,7 +13,7 @@ import { HrMensileGrid, useGrigliaMensile, type SelezioneMensile } from "./HrMen
 import { anomalieCella, periodoMensile, type CellaMensile, type PersonaMensile } from "@/lib/personale/hrMensile";
 import { preparaCantiere, preparaConsulente, preparaTitolare, scaricaProspettoMensile } from "@/lib/personale/hrMensileExport";
 import { orePresenze, statoPresenzaHr } from "@/lib/personale/presenze";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { Clock3, Search, TriangleAlert, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -157,7 +157,7 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
         </dd>
       </div>)}
     </dl>
-    <HrConfrontoMensile confronto={confronto} caricamento={caricaHR} errore={erroreHR}
+    <HrConfrontoMensile onApri={apri} confronto={confronto} caricamento={caricaHR} errore={erroreHR}
       cantieriAutorizzati={dati.cantiere.allowed} cantieriDisponibili={confrontoDisponibile}
       filtriCantiere={!!(commessa || squadra)} oreNonAttribuite={filtroPersonale || !confrontoDisponibile ? 0 :
         (nonAttribuite ?? []).filter(r => !commessa || r.orderId === commessa).reduce((sum, r) => sum + r.hours, 0)} />
@@ -234,12 +234,12 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
       <HrQueryError label={t("Ore di cantiere non disponibili")} onRetry={dati.cantiere.retry} />}
     {dati.cantiere.allowed && dati.cantiere.loading && <p role="status">{t("Caricamento ore di cantiere…")}</p>}
 
-    <Sheet open={controlloAperto} onOpenChange={setControlloAperto}>
-      <SheetContent className="sm:max-w-xl" onCloseAutoFocus={event => { event.preventDefault(); statoTrigger.current?.focus(); }}>
-        <SheetHeader><SheetTitle>{t("Controllo mensile")}</SheetTitle>
-          <SheetDescription>{mese} · {dati.isAdmin ? t("Verifiche dell’intero mese, anche con filtri attivi.") : t("Stato del mese. Il controllo completo è riservato all’amministrazione.")}</SheetDescription>
-        </SheetHeader>
-        {controlloAperto && <section aria-label={t("Controllo e chiusura mensile")} className="mt-4 space-y-3">
+    <Dialog open={controlloAperto} onOpenChange={setControlloAperto}>
+      <DialogContent className="sm:max-w-2xl" onCloseAutoFocus={event => { event.preventDefault(); statoTrigger.current?.focus(); }}>
+        <DialogHeader><DialogTitle>{t("Controllo mensile")}</DialogTitle>
+          <DialogDescription className="first-letter:uppercase">{meseEsteso(mese)} · {dati.isAdmin ? t("Verifiche dell’intero mese, anche con filtri attivi.") : t("Stato del mese. Il controllo completo è riservato all’amministrazione.")}</DialogDescription>
+        </DialogHeader>
+        {controlloAperto && <section aria-label={t("Controllo e chiusura mensile")} className="space-y-3">
       <div className="flex justify-end">
         {dati.isAdmin && <Button variant="ghost" size="sm" className="min-h-11" disabled={dati.verifiche.isFetching || query.some(q => q.isFetching)}
           onClick={() => { void Promise.all(query.map(q => q.refetch())); if (dati.cantiere.allowed) dati.cantiere.retry(); }}>{t("Ricontrolla")}</Button>}
@@ -265,7 +265,7 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
                 ? [...new Set((registro ?? []).filter(r => r.reportId === blocco.record_id).map(r => dipendenti.get(r.employeeId)).filter(Boolean))].join(", ") : "";
               return <li key={indice} className="flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
                 <div><p className="font-medium">{t(MOTIVI[blocco.tipo])}</p>
-                  <p>{[nominativi, giorno, blocco.order_id && ordini.get(blocco.order_id)].filter(Boolean).join(" · ")}</p></div>
+                  <p>{[nominativi, giorno && dataEstesa(giorno), blocco.order_id && ordini.get(blocco.order_id)].filter(Boolean).join(" · ")}</p></div>
                 {blocco.tipo === "richiesta" ? <Link className="text-primary underline" to={percorsoRichiesta(blocco.record_id)}>{t("Apri richiesta")}</Link> :
                   blocco.tipo === "calendario" ? <Link className="text-primary underline" to={percorsoProfilo(blocco.profilo_id)}>{t("Apri profilo")}</Link> :
                   blocco.tipo === "rapportino_senza_persona" && dati.cantiere.allowed ?
@@ -288,23 +288,26 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
         {dati.cantiere.showCosts && cantiereDisponibile && commessa && <Link className="text-primary underline" to={`/azienda/ordini/${commessa}?tab=finanza`}>{t("Apri Economia")}</Link>}
       </div>}
     </section>}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
 
-    <Sheet open={!!caseSelezionato} onOpenChange={open => { if (!open) setSelezione(null); }}>
-      <SheetContent className="sm:max-w-lg" onCloseAutoFocus={event => { event.preventDefault(); if (apertura.current?.isConnected) apertura.current.focus(); else statoTrigger.current?.focus(); }}>
+    <Dialog open={!!caseSelezionato} onOpenChange={open => { if (!open) setSelezione(null); }}>
+      <DialogContent className="sm:max-w-2xl" onCloseAutoFocus={event => { event.preventDefault(); if (apertura.current?.isConnected) apertura.current.focus(); else statoTrigger.current?.focus(); }}>
         {selezione && caseSelezionato && <DettaglioGiorno persona={caseSelezionato.persona} giorno={selezione.giorno} oggi={oggi}
-          mese={mese} cella={caseSelezionato.celle.get(selezione.giorno)} ordini={ordini}
+          mese={mese} cella={caseSelezionato.celle.get(selezione.giorno)} ordini={ordini} correggeCantieri={dati.cantiere.canEdit}
           mostraCosti={dati.cantiere.showCosts} commessa={commessa}
           puoRettificare={dati.puoRettificare && chiusuraDisponibile && !chiuso}
           puoInserire={dati.cantiere.canEdit && chiusuraDisponibile && !chiuso} />}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   </section>;
 }
 
-function DettaglioGiorno({ persona, giorno, cella, ordini, mese, oggi, mostraCosti, puoInserire, puoRettificare, commessa }: {
-  persona: PersonaMensile; giorno: string; cella?: CellaMensile; ordini: Map<string, string>; mese: string; oggi: string;
+const dataEstesa = (giorno: string) => new Date(`${giorno}T12:00:00`).toLocaleDateString(intlCampo(), { weekday: "long", day: "numeric", month: "long" });
+const meseEsteso = (mese: string) => new Date(`${mese}-01T12:00:00`).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" });
+
+function DettaglioGiorno({ persona, giorno, cella, ordini, correggeCantieri, mese, oggi, mostraCosti, puoInserire, puoRettificare, commessa }: {
+  persona: PersonaMensile; giorno: string; cella?: CellaMensile; ordini: Map<string, string>; correggeCantieri: boolean; mese: string; oggi: string;
   mostraCosti: boolean; puoInserire: boolean; puoRettificare: boolean; commessa: string;
 }) {
   const t = useT();
@@ -312,11 +315,11 @@ function DettaglioGiorno({ persona, giorno, cella, ordini, mese, oggi, mostraCos
   const percorso = new URLSearchParams({ tab: "presenze", vista_presenze: "cantieri", mese, ore_giorno: giorno, ore_persona: persona.employee_id ?? "" });
   if (commessa) percorso.set("ore_commessa", commessa);
   return <>
-    <SheetHeader>
-      <SheetTitle>{persona.nome} {persona.cognome}</SheetTitle>
-      <SheetDescription>{giorno}</SheetDescription>
-    </SheetHeader>
-    <div className="mt-4 space-y-4 text-sm">
+    <DialogHeader>
+      <DialogTitle>{persona.nome} {persona.cognome}</DialogTitle>
+      <DialogDescription className="first-letter:uppercase">{dataEstesa(giorno)}</DialogDescription>
+    </DialogHeader>
+    <div className="space-y-4 text-sm">
       {g && <section>
         <h4 className="font-medium">{t("Giornata HR")}</h4>
         <p>{t(statoPresenzaHr(g.stato ?? "").label)} · {g.ore_lavorate != null ? orePresenze(Number(g.ore_lavorate)) : t("Ore da verificare")}</p>
@@ -347,11 +350,13 @@ function DettaglioGiorno({ persona, giorno, cella, ordini, mese, oggi, mostraCos
       {!cella && <p>{t("Nessuna registrazione per la giornata.")}</p>}
       {cella && anomalieCella(cella, oggi).map(a => <p className="rounded bg-amber-50 p-2 text-amber-900" key={a}>{t(a)}</p>)}
       {puoRettificare && giorno <= oggi && <HrMensileRettifica key={`${giorno}:${g?.updated_at ?? ""}`}
-        profiloId={persona.id} giorno={giorno} cella={cella} />}
+        profiloId={persona.id} giorno={giorno} cella={cella} cantieri={{ nomi: ordini, modificabili: correggeCantieri }} />}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">
       {puoInserire && persona.employee_id && giorno <= oggi &&
         <Button asChild size="sm" variant="outline"><Link to={`/azienda/personale?${percorso}`}>{t("Registra ore di cantiere")}</Link></Button>}
-      <Link className="block text-primary underline" to={percorsoRichiesta()}>{t("Apri richieste HR")}</Link>
-      {!!cella?.timbrature.length && <Link className="block text-primary underline" to={`/azienda/personale?tab=timbrature&hr_giorno=${giorno}&hr_profilo=${persona.id}`}>{t("Apri registro timbrature")}</Link>}
+      <Link className="text-primary underline" to={percorsoRichiesta()}>{t("Apri richieste HR")}</Link>
+      {!!cella?.timbrature.length && <Link className="text-primary underline" to={`/azienda/personale?tab=timbrature&hr_giorno=${giorno}&hr_profilo=${persona.id}`}>{t("Apri registro timbrature")}</Link>}
+      </div>
     </div>
   </>;
 }

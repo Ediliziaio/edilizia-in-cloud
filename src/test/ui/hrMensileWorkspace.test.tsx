@@ -207,7 +207,7 @@ it("un rapportino nominativo in attesa resta nel filtro anche senza profilo nell
   expect(screen.getByRole("rowheader", { name: "Anna Rossi" })).toBeVisible();
   expect(screen.queryByRole("rowheader", { name: "Mario Verdi" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Da verificare" }));
-  expect(screen.getByText(`Anna Rossi · ${giorno} · Cant. Rossi`)).toBeVisible();
+  expect(screen.getByText("Anna Rossi · sabato 10 ottobre · Cant. Rossi")).toBeVisible();
 });
 
 it("dopo revoca amministrativa il filtro ignora gli ostacoli ancora nella cache", () => {

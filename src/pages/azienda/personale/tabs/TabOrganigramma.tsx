@@ -17,12 +17,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Search,
   RefreshCw,
@@ -426,17 +426,17 @@ function OrganigrammaContent() {
           onApriProfilo={setEditing}
         />
       ) : (
-        <Sheet open={open && !!editing} onOpenChange={setOpen}>
-          <SheetContent>
-            <SheetHeader>
-              <SheetTitle>
+        <Dialog open={open && !!editing} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
                 {editing?.nome} {editing?.cognome}
-              </SheetTitle>
-              <SheetDescription>
+              </DialogTitle>
+              <DialogDescription>
                 {t("Profilo organizzativo · sola lettura")}
-              </SheetDescription>
-            </SheetHeader>
-            <dl className="mt-6 space-y-4">
+              </DialogDescription>
+            </DialogHeader>
+            <dl className="space-y-4">
               <div>
                 <dt className="text-xs text-muted-foreground">{t("Ruolo")}</dt>
                 <dd>{editing?.mansione || t("Da definire")}</dd>
@@ -454,8 +454,8 @@ function OrganigrammaContent() {
                 </dd>
               </div>
             </dl>
-          </SheetContent>
-        </Sheet>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

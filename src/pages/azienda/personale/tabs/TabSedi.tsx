@@ -38,13 +38,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -446,21 +439,21 @@ function SediContent() {
           )}
         </>
       )}
-      <Sheet
+      <Dialog
         open={!!selected}
         onOpenChange={(open) => {
           if (!open) setDetailsId(null);
         }}
       >
-        <SheetContent className="overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>{selected?.nome}</SheetTitle>
-            <SheetDescription>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{selected?.nome}</DialogTitle>
+            <DialogDescription>
               {t("Persone assegnate e area di timbratura")}
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
           {selected && (
-            <div className="mt-6 space-y-6">
+            <div className="space-y-6">
               <div>
                 <p className="text-sm">
                   {[selected.indirizzo, selected.citta, selected.provincia]
@@ -514,8 +507,8 @@ function SediContent() {
               )}
             </div>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
       {(showNew || editSede) && (
         <SedeDialog
           sede={editSede}

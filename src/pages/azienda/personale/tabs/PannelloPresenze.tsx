@@ -88,7 +88,7 @@ export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }:
             ))}
             {onRegistraPiu && insieme.length > 1 && <Button size="sm" variant="ghost" className="min-h-10 gap-2 sm:ml-auto" onClick={() => onRegistraPiu(insieme)}><Users className="h-4 w-4" aria-hidden="true" />{t("Registra più persone")}</Button>}
           </div>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {elenco.slice(page * PER_PAGINA, (page + 1) * PER_PAGINA).map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-lg border p-2">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: p.colore || "#0EA5E9" }} aria-hidden="true">
@@ -96,7 +96,7 @@ export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }:
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{p.nome} {p.cognome}</p>
-                  <p className="truncate text-xs text-muted-foreground">{dettaglio(p)}{p.gruppo !== "manca" && p.mansione ? ` · ${p.mansione}` : ""}</p>
+                  <p className="text-xs sm:truncate text-muted-foreground">{dettaglio(p)}{p.gruppo !== "manca" && p.mansione ? ` · ${p.mansione}` : ""}</p>
                 </div>
                 {p.gruppo === "manca" && <>
                   {p.telefono && <Button asChild size="icon" variant="outline" className="h-10 w-10 shrink-0">

@@ -9,7 +9,7 @@ import type { CellaMensile } from "@/lib/personale/hrMensile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   filtraPresenze,
   giornataDaVerificare,
@@ -61,6 +61,7 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAut
   // Una sola architettura per le tre viste: la griglia mensile unisce giornate HR,
   // timbrature, richieste e ore di cantiere senza sommarle fra loro.
   const dati = useHrMensile(mese);
+  const cantieri = { nomi: new Map((dati.cantiere.data?.orders ?? []).map(o => [o.id, o.name])), modificabili: !!dati.cantiere.canEdit };
   const griglia = useGrigliaMensile(mese, dati);
   const celle = useMemo(() => {
     const mappa = new Map<string, CellaMensile>();
@@ -292,17 +293,17 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAut
         </>
       )}
 
-      <Sheet open={!!dettaglio} onOpenChange={open => { if (!open) setSelezionata(null); }}>
-        {dettaglio && <SheetContent className="sm:max-w-lg" closeButtonClassName="flex h-11 w-11 items-center justify-center"
+      <Dialog open={!!dettaglio} onOpenChange={open => { if (!open) setSelezionata(null); }}>
+        {dettaglio && <DialogContent className="sm:max-w-2xl"
           onCloseAutoFocus={event => {
             event.preventDefault();
             (apertura.current?.isConnected ? apertura.current : ricercaRef.current)?.focus();
           }}>
           <DettaglioGiornata row={dettaglio} oggi={oggi}
-            cella={celle.get(`${dettaglio.profilo_id}:${dettaglio.data}`)}
-            puoRettificare={dati.puoRettificare && dettaglio.data <= oggi} />
-        </SheetContent>}
-      </Sheet>
+            cella={celle.get(`${dettaglio.profilo_id}:${dettaglio.data}`)} cantieri={cantieri}
+            puoRettificare={dati.puoRettificare && dettaglio.data <= oggi} onChiudi={() => setSelezionata(null)} />
+        </DialogContent>}
+      </Dialog>
     </section>
   );
 }
@@ -310,8 +311,8 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato, onAccendiAut
 function mancanti(row: Giornata) {
   return row.ore_assenza == null || row.ore_lavorate == null ? null : coperturaGiornata(row.ore_previste,row.ore_lavorate,row.ore_assenza,row.ore_straordinario??0).mancanti;
 }
-function DettaglioGiornata({ row, oggi, cella, puoRettificare }: {
-  row: Giornata; oggi: string; cella?: CellaMensile; puoRettificare?: boolean;
+function DettaglioGiornata({ row, oggi, cella, cantieri, puoRettificare, onChiudi }: {
+  row: Giornata; oggi: string; cella?: CellaMensile; cantieri: { nomi: ReadonlyMap<string, string>; modificabili: boolean }; puoRettificare?: boolean; onChiudi: () => void;
 }) {
   const t = useT();
   const info = statoPresenzaHr(row.causale ?? row.stato);
@@ -324,61 +325,48 @@ function DettaglioGiornata({ row, oggi, cella, puoRettificare }: {
     [t("Ore ancora da coprire"), ore(mancanti(row))],
     [t("Straordinario"), ore(row.ore_straordinario)],
   ] : [
-    [t("Ore di cantiere approvate"), ore(row.oreCantiere)],
-    [t("Ore di cantiere in attesa"), ore(row.oreCantiereAttesa)],
-    [t("Rapportini"), String(row.rapportini)],
+    // Chi può confermare la giornata le ritrova, modificabili, subito sotto.
+    ...(puoRettificare ? [] : [[t("Ore di cantiere approvate"), ore(row.oreCantiere)]]),
+    ...(row.oreCantiereAttesa > 0 || !puoRettificare ? [[t("Ore di cantiere in attesa"), ore(row.oreCantiereAttesa)]] : []),
   ];
   return (
     <>
-      <SheetHeader className="pr-10 text-left">
-        <SheetTitle>{nome(row) || t("Profilo senza nome")}</SheetTitle>
-        <SheetDescription className="capitalize">{dataEstesa(row.data)}</SheetDescription>
-      </SheetHeader>
-      <dl className="mt-5 grid grid-cols-2 gap-3 rounded-lg border p-3 text-sm">
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("Causale")}</dt>
-          <dd className={cn("mt-1 inline-block rounded px-2 py-0.5 text-xs font-medium", info.className)}>{t(info.label)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("Fonte della giornata")}</dt>
-          <dd className="mt-1 font-medium">{t(fonte(row))}</dd>
-        </div>
+      <DialogHeader className="pr-10 text-left">
+        <DialogTitle>{nome(row) || t("Profilo senza nome")}</DialogTitle>
+        <DialogDescription className="first-letter:uppercase">{dataEstesa(row.data)}</DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span className={cn("rounded px-2 py-0.5 text-xs font-medium", info.className)}>{t(info.label)}</span>
+        <span className="text-muted-foreground"><span className="sr-only">{t("Fonte della giornata")}: </span>{t(fonte(row))}</span>
+        <Link to={percorsoTimbrature(row.data, row.profilo_id)} className="ml-auto inline-flex min-h-9 items-center gap-1.5 text-primary underline-offset-4 hover:underline">
+          <Clock3 aria-hidden="true" className="h-4 w-4" />{t("Apri timbrature del giorno")}
+        </Link>
+      </div>
+      {orari.length > 0 && <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-slate-50 p-3 text-sm sm:grid-cols-4">
         {orari.map(([label, value]) => <div key={label}>
           <dt className="text-xs text-muted-foreground">{label}</dt>
           <dd className="font-medium tabular-nums">{value}</dd>
         </div>)}
-      </dl>
+      </dl>}
       {giornataDaVerificare(row, oggi) && (
-        <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
           <TriangleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           {intervalloBreve(row) ? t("Intervallo inferiore a 5 minuti") : row.anomalia_motivo || (row.prima_entrata && !row.ultima_uscita
             ? t("Entrata senza uscita: verifica la giornata") : t("Anomalia da verificare"))}
         </p>
       )}
-      {!row.consolidata && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          {t("Da consolidare")}
-        </p>
-      )}
       {row.consolidata && row.rapportini > 0 && (
-        <p className="mt-3 text-sm text-slate-700">
+        <p className="text-sm text-slate-700">
           {t("Su questa giornata ci sono anche {ore} di cantiere, su {n} rapportini. Le due fonti non si sommano.", {
             ore: oreCantiere(row), n: String(row.rapportini),
           })}
         </p>
       )}
-      {row.note && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-slate-700">{row.note}</p>}
+      {row.note && <p className="whitespace-pre-wrap break-words text-sm text-slate-700">{row.note}</p>}
       {puoRettificare && (
-        <div className="mt-4">
-          <HrMensileRettifica key={`${row.profilo_id}:${row.data}:${row.updated_at}`}
-            profiloId={row.profilo_id} giorno={row.data} cella={cella} />
-        </div>
+        <HrMensileRettifica key={`${row.profilo_id}:${row.data}:${row.updated_at}`} inizialmenteAperto={!row.consolidata} onCancel={row.consolidata ? undefined : onChiudi}
+          profiloId={row.profilo_id} giorno={row.data} cella={cella} cantieri={cantieri} />
       )}
-      <Button asChild variant="outline" className="mt-4 min-h-11 gap-2">
-        <Link to={percorsoTimbrature(row.data, row.profilo_id)}>
-          <Clock3 aria-hidden="true" className="h-4 w-4" />{t("Apri timbrature del giorno")}
-        </Link>
-      </Button>
     </>
   );
 }

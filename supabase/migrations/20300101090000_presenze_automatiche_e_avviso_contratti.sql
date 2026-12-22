@@ -9,6 +9,7 @@ create table if not exists public.hr_personale_regole (
   presenze_esclusi uuid[] not null default '{}',
   -- Le ore dei rapportini approvati diventano presenza (20300103090000).
   presenze_da_rapportini boolean not null default true,
+  rapportino_vale_su_timbratura boolean not null default false,
   contratti_giorni_preavviso integer not null default 30 check (contratti_giorni_preavviso between 7 and 180),
   festivita_fino integer,
   updated_at timestamptz not null default now()
@@ -135,16 +136,23 @@ begin
      where h.company_id = p_company and h.id::text in (select jsonb_array_elements_text(p_regole->'presenze_esclusi'));
   end if;
   if p_regole ? 'presenze_da_rapportini' then dopo.presenze_da_rapportini := coalesce((p_regole->>'presenze_da_rapportini')::boolean, true); end if;
+  if p_regole ? 'rapportino_vale_su_timbratura' then dopo.rapportino_vale_su_timbratura := coalesce((p_regole->>'rapportino_vale_su_timbratura')::boolean, false); end if;
   if p_regole ? 'contratti_giorni_preavviso' then dopo.contratti_giorni_preavviso := (p_regole->>'contratti_giorni_preavviso')::integer; end if;
   if dopo.presenze_da_orario_dal is not null and prima.presenze_da_orario_dal is null then
     for v_anno in least(extract(year from dopo.presenze_da_orario_dal), extract(year from v_oggi))::integer .. extract(year from v_oggi + 31)::integer loop
       perform private.hr_assicura_festivita(p_company, v_anno); dopo.festivita_fino := v_anno;
     end loop;
   end if;
-  update public.hr_personale_regole set presenze_da_orario_dal = dopo.presenze_da_orario_dal, presenze_da_rapportini = dopo.presenze_da_rapportini, presenze_esclusi = dopo.presenze_esclusi,
+  update public.hr_personale_regole set presenze_da_orario_dal = dopo.presenze_da_orario_dal, presenze_da_rapportini = dopo.presenze_da_rapportini, rapportino_vale_su_timbratura = dopo.rapportino_vale_su_timbratura, presenze_esclusi = dopo.presenze_esclusi,
     contratti_giorni_preavviso = dopo.contratti_giorni_preavviso, festivita_fino = dopo.festivita_fino, updated_at = now() where company_id = p_company;
   perform public.log_activity(p_company, 'modification', 'hr.rules.updated', auth.uid(), 'hr_personale_regole', p_company::text, 'Regole del personale', 'Regole del personale aggiornate',
     null, to_jsonb(prima), to_jsonb(dopo), 'normal', null, 'rpc:hr_salva_regole_personale', null);
+  -- La scelta vale dal mese scorso, che di solito è ancora da chiudere. I mesi chiusi non cambiano.
+  -- Il ricalcolo nasce in 20300103090000: finché manca, la scelta si salva e basta.
+  if dopo.presenze_da_rapportini and (dopo.presenze_da_rapportini, dopo.rapportino_vale_su_timbratura) is distinct from (prima.presenze_da_rapportini, prima.rapportino_vale_su_timbratura)
+    and to_regprocedure('private.hr_rifai_da_rapportini(uuid,date)') is not null then
+    perform private.hr_rifai_da_rapportini(p_company, (date_trunc('month', v_oggi) - interval '1 month')::date);
+  end if;
 end $$;
 
 -- ── Giro notturno ──────────────────────────────────────────────────────────

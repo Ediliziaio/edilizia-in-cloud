@@ -151,6 +151,9 @@ export function anomalieCella(cella: CellaMensile, oggi: string): string[] {
     && r.data_inizio === giornata.data && r.data_fine === giornata.data && Number(r.ore_richieste) > 0 && Number(r.ore_richieste) < Number(giornata.ore_previste));
   const assenzaIntera = giornata && !ferieParziali && ["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"].includes(giornata.stato);
   if (assenzaIntera && oreCantiere.length) anomalie.push("Ore di cantiere su giornata di assenza");
+  // Il contrario è normale (magazzino, ufficio, viaggio): in cantiere, però, non si lavora più di quanto si è stati presenti.
+  const approvate = oreCantiere.reduce((n, r) => r.pending ? n : n + r.hours, 0);
+  if (giornata && !assenzaIntera && giornata.ore_lavorate != null && approvate - Number(giornata.ore_lavorate) >= 0.5) anomalie.push("Più ore sul cantiere che in presenza");
   return anomalie;
 }
 

@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import { oggiRoma } from "@/hooks/useOperai";
 import type { useRegolePersonale } from "@/hooks/useRegolePersonale";
 import { presenzaDaOrarioPossibile, senzaOrario } from "@/lib/personale/regolePersonale";
@@ -20,6 +21,8 @@ export function PresenzeAutomaticheDialog({ regola, profili, onClose }: { regola
   const [dal, setDal] = useState(regole.presenze_da_orario_dal ?? oggiRoma());
   const [esclusi, setEsclusi] = useState<Set<string>>(() => new Set(regole.presenze_esclusi));
   const [daRapportini, setDaRapportini] = useState(regole.presenze_da_rapportini);
+  const [valeRapportino, setValeRapportino] = useState(regole.rapportino_vale_su_timbratura);
+  const cambiaRapportini = daRapportini !== regole.presenze_da_rapportini || valeRapportino !== regole.rapportino_vale_su_timbratura;
   const [cerca, setCerca] = useState("");
   const persone = useMemo(() => profili.filter(presenzaDaOrarioPossibile).sort((a, b) => `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, "it")), [profili]);
   const mancaOrario = persone.filter((p) => senzaOrario(p) && !esclusi.has(p.id)).length;
@@ -34,11 +37,21 @@ export function PresenzeAutomaticheDialog({ regola, profili, onClose }: { regola
           <DialogDescription>{t("Come si riempiono le presenze quando mancano le timbrature.")}</DialogDescription>
         </DialogHeader>
         <div className="-mx-1 min-h-0 space-y-3 overflow-y-auto px-1">
-          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
-            <span><span className="block text-sm font-medium">{t("Il rapportino approvato segna la presenza")}</span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{t("Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.")}</span></span>
-            <Switch aria-label={t("Il rapportino approvato segna la presenza")} checked={daRapportini} onCheckedChange={setDaRapportini} />
-          </label>
+          <div className="space-y-3 rounded-lg border p-3">
+            <label className="flex cursor-pointer items-center justify-between gap-4">
+              <span><span className="block text-sm font-medium">{t("Il rapportino approvato segna la presenza")}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{t("Se il rapportino si corregge, la presenza segue. Le ferie e le ore che hai scritto diverse non cambiano.")}</span></span>
+              <Switch aria-label={t("Il rapportino approvato segna la presenza")} checked={daRapportini} onCheckedChange={setDaRapportini} />
+            </label>
+            {daRapportini && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <Label htmlFor="presenze-timbrato" className="text-xs font-normal">{t("Se la persona ha anche timbrato")}</Label>
+              <UniformSelect id="presenze-timbrato" className="w-full sm:w-60" value={valeRapportino ? "rapportino" : "timbratura"} onChange={(e) => setValeRapportino(e.target.value === "rapportino")}>
+                <option value="timbratura">{t("Contano le ore timbrate")}</option>
+                <option value="rapportino">{t("Contano le ore del rapportino")}</option>
+              </UniformSelect>
+            </div>}
+            {cambiaRapportini && daRapportini && <p className="text-xs text-muted-foreground">{t("Vale dal mese scorso in poi. I mesi chiusi non cambiano.")}</p>}
+          </div>
           <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
             <span><span className="block text-sm font-medium">{t("Segna le presenze da solo")}</span>
               <span className="mt-0.5 block text-xs text-muted-foreground">{t("Ogni giorno lavorativo chi non timbra risulta presente per le ore del suo orario. Ferie, permessi, malattia e festività restano come sono.")}</span></span>
@@ -73,7 +86,7 @@ export function PresenzeAutomaticheDialog({ regola, profili, onClose }: { regola
         </div>
         <DialogFooter className="gap-2 sm:space-x-0">
           <Button variant="outline" onClick={onClose}>{t("Annulla")}</Button>
-          <Button disabled={salva.isPending || (accesa && !dal)} onClick={() => salva.mutate({ presenze_da_orario_dal: accesa ? dal : null, presenze_esclusi: [...esclusi], presenze_da_rapportini: daRapportini }, { onSuccess: onClose })}>{t("Salva")}</Button>
+          <Button disabled={salva.isPending || (accesa && !dal)} onClick={() => salva.mutate({ presenze_da_orario_dal: accesa ? dal : null, presenze_esclusi: [...esclusi], presenze_da_rapportini: daRapportini, rapportino_vale_su_timbratura: valeRapportino }, { onSuccess: onClose })}>{t("Salva")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

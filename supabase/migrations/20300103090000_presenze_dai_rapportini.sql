@@ -6,14 +6,62 @@
 set local lock_timeout = '3s';
 
 alter table public.hr_personale_regole add column if not exists presenze_da_rapportini boolean not null default true;
+-- C'è chi timbra solo per dire «ci sono» e tiene le ore vere nel rapportino: può far valere quelle.
+alter table public.hr_personale_regole add column if not exists rapportino_vale_su_timbratura boolean not null default false;
+-- Le ultime ore approvate viste dalla giornata: dicono se la correzione dell'ufficio era uguale al rapportino o diversa per scelta.
+alter table public.hr_giornate add column if not exists ore_rapportino numeric;
+
+-- Ore attese quel giorno. Sabato, domenica e feste fuori orario valgono zero: chi lavora fa straordinario, non «ore mancanti».
+create or replace function private.hr_ore_previste(p_profilo uuid, p_data date) returns numeric
+language plpgsql stable security definer set search_path = '' as $$
+declare p record; c jsonb; v numeric;
+begin
+  select h.company_id, h.ore_giornaliere, h.giorni_lavorativi::text[] giorni into p from public.hr_profili h where h.id = p_profilo;
+  if not found then return 8; end if;
+  select k.dati into c from public.hr_contratti_configurati k
+   where k.company_id = p.company_id and (k.profilo_id = p_profilo or k.profilo_id is null) and k.valido_dal <= p_data
+   order by (k.profilo_id is not null) desc, k.valido_dal desc, k.revisione desc limit 1;
+  v := (c->'eccezioni'->>p_data::text)::numeric / 60;
+  if v is not null then return v; end if;
+  if exists (select 1 from public.hr_festivita f where f.company_id = p.company_id
+    and (f.data = p_data or (f.ricorrente and to_char(f.data, 'MM-DD') = to_char(p_data, 'MM-DD')))) then return 0; end if;
+  v := (c->'minutiSettimana'->>extract(dow from p_data)::integer)::numeric / 60;
+  if v is not null then return v; end if;
+  if cardinality(p.giorni) > 0 and not ((array['Dom','Lun','Mar','Mer','Gio','Ven','Sab'])[extract(dow from p_data)::integer + 1] = any (p.giorni)) then return 0; end if;
+  return coalesce(p.ore_giornaliere, 8);
+end $$;
+
+-- Ore approvate della persona in quel giorno, su tutti i cantieri, come fissate con l'approvazione.
+create or replace function private.hr_ore_rapportini(p_company uuid, p_employee uuid, p_data date) returns numeric
+language sql stable security definer set search_path = '' as $$
+  select round(coalesce(sum(replace(x->>'ore', ',', '.')::numeric), 0), 2)
+    from public.campo_rapportini r
+    cross join lateral jsonb_array_elements(case when jsonb_typeof(r.presenze_registrate) = 'array' then r.presenze_registrate else public.campo_presenze_effettive(r) end) x
+   where r.company_id = p_company and r.data_lavoro = p_data and r.stato = 'approvato' and r.annullato_at is null
+     and x->>'employee_id' = p_employee::text and x->>'ore' ~ '^[0-9]+([.,][0-9]+)?$'
+$$;
+
+-- Una giornata scritta a mano dopo l'approvazione ricorda le ore del rapportino di quel momento.
+create or replace function private.hr_giornata_ore_viste() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.source = 'manual' and new.stato = 'presente' and new.ore_rapportino is null then
+    select nullif(private.hr_ore_rapportini(h.company_id, h.employee_id, new.data), 0) into new.ore_rapportino from public.hr_profili h where h.id = new.profilo_id and h.employee_id is not null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists hr_giornata_ore_viste on public.hr_giornate;
+create trigger hr_giornata_ore_viste before insert on public.hr_giornate for each row execute function private.hr_giornata_ore_viste();
 
 create or replace function private.hr_giornata_da_rapportini(p_company uuid, p_employee uuid, p_data date) returns void
 language plpgsql security definer set search_path = '' as $$
-declare p public.hr_profili%rowtype; g public.hr_giornate%rowtype; c jsonb; v_ore numeric; v_previste numeric; v_extra numeric; v_quanti integer; v_timbrato boolean;
+declare p public.hr_profili%rowtype; g public.hr_giornate%rowtype; v_ore numeric; v_previste numeric; v_extra numeric; v_quanti integer;
+  v_timbrato boolean; v_vale boolean; v_incompleta boolean; v_viste numeric;
   c_motivo constant text := 'Timbrature incomplete: ore prese dal rapportino';
 begin
   if p_company is null or p_employee is null or p_data is null then return; end if;
   if exists (select 1 from public.hr_personale_regole r where r.company_id = p_company and not r.presenze_da_rapportini) then return; end if;
+  v_vale := exists (select 1 from public.hr_personale_regole r where r.company_id = p_company and r.rapportino_vale_su_timbratura);
   -- Due schede per la stessa persona: non si sceglie a caso, resta la segnalazione nella chiusura del mese.
   select count(*) into v_quanti from public.hr_profili h where h.company_id = p_company and h.employee_id = p_employee;
   if v_quanti <> 1 then return; end if;
@@ -22,28 +70,26 @@ begin
   if exists (select 1 from public.hr_chiusure_mensili m where m.company_id = p_company and m.mese = date_trunc('month', p_data)::date and m.stato = 'chiuso') then return; end if;
 
   -- Tutti i cantieri del giorno insieme, dalle ore fissate con l'approvazione.
-  select coalesce(sum(replace(x->>'ore', ',', '.')::numeric), 0) into v_ore
-    from public.campo_rapportini r
-    cross join lateral jsonb_array_elements(case when jsonb_typeof(r.presenze_registrate) = 'array' then r.presenze_registrate else public.campo_presenze_effettive(r) end) x
-   where r.company_id = p_company and r.data_lavoro = p_data and r.stato = 'approvato' and r.annullato_at is null
-     and x->>'employee_id' = p_employee::text and x->>'ore' ~ '^[0-9]+([.,][0-9]+)?$';
-  v_ore := round(v_ore, 2);
+  v_ore := private.hr_ore_rapportini(p_company, p_employee, p_data);
   if v_ore > 24 then return; end if;
 
   select * into g from public.hr_giornate where profilo_id = p.id and data = p_data for update;
   v_timbrato := exists (select 1 from public.hr_timbrature t where t.profilo_id = p.id and t.data_evento = p_data);
+  v_viste := g.ore_rapportino;
+  if g.id is not null and v_ore > 0 and v_viste is distinct from v_ore then update public.hr_giornate set ore_rapportino = v_ore where id = g.id; end if;
 
   if v_timbrato then
     -- Niente da confrontare e niente da rimettere a posto.
-    if v_ore = 0 and g.anomalia_motivo is distinct from c_motivo then return; end if;
+    if v_ore = 0 and g.source is distinct from 'campo' and g.anomalia_motivo is distinct from c_motivo then return; end if;
     if coalesce(g.bloccata, false) or coalesce(g.stato, 'presente') <> 'presente' then return; end if;
     perform public.ricalcola_giornata_hr(p.id, p_data);
     select * into g from public.hr_giornate where profilo_id = p.id and data = p_data for update;
     if g.id is null then return; end if;
-    if v_ore > 0 and (g.prima_entrata is null or g.ultima_uscita is null or g.ultima_uscita < g.prima_entrata or coalesce(g.ore_lavorate, 0) <= v_ore / 2
-        or (select t.tipo from public.hr_timbrature t where t.profilo_id = p.id and t.data_evento = p_data order by t.ora_evento desc, t.id desc limit 1) <> 'uscita') then
+    v_incompleta := g.prima_entrata is null or g.ultima_uscita is null or g.ultima_uscita < g.prima_entrata or coalesce(g.ore_lavorate, 0) <= v_ore / 2
+      or (select t.tipo from public.hr_timbrature t where t.profilo_id = p.id and t.data_evento = p_data order by t.ora_evento desc, t.id desc limit 1) <> 'uscita';
+    if v_ore > 0 and (v_vale or v_incompleta) then
       update public.hr_giornate set ore_lavorate = v_ore, ore_straordinario = round(greatest(0, v_ore - coalesce(g.ore_previste, 8)), 2), source = 'campo',
-        anomalia = true, anomalia_motivo = c_motivo, updated_at = clock_timestamp() where id = g.id;
+        anomalia = not v_vale, anomalia_motivo = case when not v_vale then c_motivo end, updated_at = clock_timestamp() where id = g.id;
     elsif g.source = 'campo' or g.anomalia_motivo = c_motivo then
       update public.hr_giornate set source = 'manual', anomalia = false, anomalia_motivo = null, updated_at = clock_timestamp() where id = g.id;
     end if;
@@ -56,13 +102,9 @@ begin
     if exists (select 1 from public.hr_richieste q where q.company_id = p_company and q.profilo_id = p.id and q.stato = 'approvata'
       and q.data_inizio <= p_data and q.data_fine >= p_data
       and q.tipo not in ('straordinario', 'cambio_turno', 'rimborso', 'segnalazione', 'rettifica_timbratura', 'trasferta', 'smart_working', 'altro')) then return; end if;
-    -- Stesse ore previste che usa il calcolo dalle timbrature.
-    select k.dati into c from public.hr_contratti_configurati k
-     where k.company_id = p_company and (k.profilo_id = p.id or k.profilo_id is null) and k.valido_dal <= p_data
-     order by (k.profilo_id is not null) desc, k.valido_dal desc, k.revisione desc limit 1;
-    v_previste := coalesce(coalesce((c->'eccezioni'->>p_data::text)::numeric, (c->'minutiSettimana'->>extract(dow from p_data)::integer)::numeric) / 60, p.ore_giornaliere, 8);
-    insert into public.hr_giornate (company_id, profilo_id, data, stato, ore_previste, ore_lavorate, ore_straordinario, ore_pausa, source, bloccata, anomalia, updated_at)
-    values (p_company, p.id, p_data, 'presente', v_previste, v_ore, round(greatest(0, v_ore - v_previste), 2), 0, 'campo', false, false, clock_timestamp())
+    v_previste := private.hr_ore_previste(p.id, p_data);
+    insert into public.hr_giornate (company_id, profilo_id, data, stato, ore_previste, ore_lavorate, ore_straordinario, ore_pausa, source, bloccata, anomalia, ore_rapportino, updated_at)
+    values (p_company, p.id, p_data, 'presente', v_previste, v_ore, round(greatest(0, v_ore - v_previste), 2), 0, 'campo', false, false, v_ore, clock_timestamp())
     on conflict (profilo_id, data) do nothing;
     return;
   end if;
@@ -78,6 +120,12 @@ begin
     if g.ore_lavorate is distinct from v_ore then
       update public.hr_giornate set ore_lavorate = v_ore, ore_straordinario = v_extra, updated_at = clock_timestamp() where id = g.id;
     end if;
+    return;
+  elsif g.stato = 'presente' and g.source = 'manual' and g.prima_entrata is null and v_ore > 0 and g.ore_lavorate = v_viste and v_ore <> v_viste then
+    -- Scritta dall'ufficio con le stesse ore del rapportino: se il rapportino si corregge, resta uguale. Se era diversa per scelta, non cambia.
+    update public.hr_giornate set ore_lavorate = v_ore, updated_at = clock_timestamp(), ore_straordinario = case
+        when g.ore_straordinario = greatest(0, g.ore_lavorate - coalesce(g.ore_previste, 8)) then v_extra
+        when g.ore_straordinario >= g.ore_lavorate then v_ore else least(g.ore_straordinario, v_ore) end where id = g.id;
     return;
   else return;
   end if;
@@ -143,17 +191,15 @@ drop trigger if exists zzz_hr_timbratura_e_rapportino on public.hr_timbrature;
 create trigger zzz_hr_timbratura_e_rapportino after insert or update or delete on public.hr_timbrature
   for each row execute function private.hr_timbratura_e_rapportino();
 
-revoke all on function private.hr_giornata_da_rapportini(uuid, uuid, date), private.hr_rapportino_su_presenze(), private.hr_timbratura_e_rapportino(), private.hr_timbratura_vince() from public, anon, authenticated;
-
--- Gli arretrati: poche centinaia di giornate (contate il 22/12/2026). I mesi chiusi e le giornate scritte a mano restano come sono.
-set local statement_timeout = '60s';
-do $$
+-- Rifà i conti dei rapportini approvati da una data in poi: alla partenza per tutti, e per un'azienda quando cambia la regola.
+create or replace function private.hr_rifai_da_rapportini(p_company uuid, p_dal date) returns void
+language plpgsql security definer set search_path = '' as $$
 declare v record;
 begin
   for v in select distinct r.company_id c, r.data_lavoro d, (x->>'employee_id')::uuid e
       from public.campo_rapportini r
       cross join lateral jsonb_array_elements(case when jsonb_typeof(r.presenze_registrate) = 'array' then r.presenze_registrate else public.campo_presenze_effettive(r) end) x
-     where r.stato = 'approvato' and r.annullato_at is null and r.data_lavoro >= date '2026-11-01' and x->>'employee_id' is not null
+     where r.stato = 'approvato' and r.annullato_at is null and r.data_lavoro >= p_dal and (p_company is null or r.company_id = p_company) and x->>'employee_id' is not null
      order by 1, 2, 3 loop
     begin
       perform private.hr_giornata_da_rapportini(v.c, v.e, v.d);
@@ -161,3 +207,9 @@ begin
     end;
   end loop;
 end $$;
+
+revoke all on function private.hr_ore_previste(uuid, date), private.hr_ore_rapportini(uuid, uuid, date), private.hr_giornata_ore_viste(), private.hr_rifai_da_rapportini(uuid, date), private.hr_giornata_da_rapportini(uuid, uuid, date), private.hr_rapportino_su_presenze(), private.hr_timbratura_e_rapportino(), private.hr_timbratura_vince() from public, anon, authenticated;
+
+-- Gli arretrati: poche centinaia di giornate (contate il 22/12/2026). I mesi chiusi e le giornate scritte a mano restano come sono.
+set local statement_timeout = '60s';
+select private.hr_rifai_da_rapportini(null, date '2026-11-01');
