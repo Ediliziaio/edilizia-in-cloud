@@ -121,3 +121,52 @@ it("nota privata, permesso revocato prima della conferma e ripristino dello scop
  expect(JSON.stringify(eventi)).not.toContain("Appunto riservato");
  expect(await rowCount("email_outbox")).toBe(0);
 });
+
+describe("Agli operai la versione pubblicata, dietro i dispatcher commerciali",()=>{
+ const PROPOSTA="docs/sql-proposte/programmazione_operai_versione_pubblicata.sql";
+ const PUBBLICHE=["public.programmazione_pubblica(uuid,date,integer)","public.commercial_guard_rpc_1425899(uuid,date,integer)","private.commercial_rls_rpc_1425899(uuid,date,integer)"];
+ const definizioni=(firme:string[])=>Promise.all(firme.map(async f=>(await db.query<{d:string}>("select pg_get_functiondef($1::regprocedure)d",[f])).rows[0].d));
+ const app=async()=>{await actor();return(await db.query<{r:{note:string|null;visto:boolean;cambiato:string[]|null}[]}>("select public.campo_mio_programma(current_date+1)r")).rows[0].r;};
+ const pubblica=async(chi:string,versione:number)=>{await actor(chi);return(await db.query<{r:{avvisati:number}}>("select public.programmazione_pubblica($1,current_date+1,$2)r",[A,versione])).rows[0].r;};
+ let prima:string[];
+ beforeAll(async()=>{
+  await db.exec("reset role");
+  for(const f of ["20291214200002_programmazione_ultima_pubblicazione","20291226100000_programmazione_pubblica_capocantiere_unico","20291226140000_programmazione_capocantiere_non_torna_indietro"])await db.exec(read(`supabase/migrations/${f}.sql`));
+  // campo_mio_programma nella forma che le dà la 20290801124900: ingresso, guard, corpo vero e ramo «rls» per chi è ristretto.
+  const vera=routine(read("supabase/migrations/20290724103600_programmazione_fasi_assistenza.sql"),"public.campo_mio_programma");
+  await db.exec(`create table if not exists public.order_work_phases(id uuid primary key,name text);alter table public.order_work_phases add column if not exists name text;
+   ${vera.replace("public.campo_mio_programma","private.commercial_raw_rpc_9000001")}
+   ${vera.replace("public.campo_mio_programma","private.commercial_rls_rpc_9000001").replace("security definer","security invoker")}
+   revoke all on function private.commercial_raw_rpc_9000001(date),private.commercial_rls_rpc_9000001(date)from public,anon,authenticated;grant execute on function private.commercial_rls_rpc_9000001(date)to authenticated;
+   create function public.commercial_guard_rpc_9000001(p_giorno date)returns jsonb language plpgsql stable security definer set search_path=''as $f$ BEGIN PERFORM private.commercial_rpc_assert_legacy(NULL,ARRAY[]::uuid[]);RETURN private.commercial_raw_rpc_9000001($1);END $f$;
+   create function public.campo_mio_programma(p_giorno date)returns jsonb language plpgsql stable set search_path=''as $f$ BEGIN IF private.commercial_rpc_restricted(NULL,ARRAY[]::uuid[])THEN RETURN private.commercial_rls_rpc_9000001($1);ELSE RETURN public.commercial_guard_rpc_9000001($1);END IF;END $f$;
+   revoke all on function public.commercial_guard_rpc_9000001(date),public.campo_mio_programma(date)from public,anon;grant execute on function public.commercial_guard_rpc_9000001(date),public.campo_mio_programma(date)to authenticated;`);
+  prima=await definizioni(PUBBLICHE);
+  await actor();await expect(db.query("select public.campo_mio_programma(current_date)")).rejects.toMatchObject({code:"42501"});
+  await db.exec("reset role");await db.exec(read(PROPOSTA));
+ },30_000);
+ beforeEach(async()=>{await db.exec(`reset role;insert into public.programmazione_giornate(id,company_id,giorno,stato,versione)values('${G}','${A}',current_date+1,'bozza',1);insert into public.programmazione_interventi(id,company_id,order_id,giornata_id,titolo,tipo,inizio,fine,note)values('${I}','${A}','${O}','${G}','Posa serramenti','commessa','08:00','12:00','Chiavi dal custode');insert into public.programmazione_persone(intervento_id,hr_profilo_id,company_id)values('${I}','${H}','${A}')`);});
+
+ it("cambia solo i corpi veri: ingressi, guard e ramo «rls» della pubblicazione restano quelli",async()=>{
+  await db.exec("reset role");
+  expect(await definizioni(PUBBLICHE)).toEqual(prima);
+  const [corpo,ingresso]=await definizioni(["private.commercial_raw_rpc_1425899(uuid,date,integer)","public.campo_mio_programma(date)"]);
+  expect(corpo).toContain("private.programmazione_firma(");
+  for(const segno of ["capocantiere_segue_il_capo","capocantiere_non_torna_indietro","programmazione_destinatario_scope","private.programmazione_evento_marca(","private.programmazione_incarichi_autorizza("])expect(corpo).toContain(segno);
+  expect(ingresso).toContain("private.commercial_raw_rpc_9000001(");expect(ingresso).not.toContain("commercial_rls_rpc_9000001");
+  await db.exec(read(PROPOSTA));
+  expect(await definizioni(["private.commercial_raw_rpc_1425899(uuid,date,integer)","public.campo_mio_programma(date)"])).toEqual([corpo,ingresso]);
+ });
+ it("chi pubblica e chi lavora con lo scope commerciale: ritocco invisibile, poi un solo evento «modifica» che dice cosa cambia",async()=>{
+  expect(await pubblica(USER,1)).toMatchObject({avvisati:1});
+  expect(await app()).toMatchObject([{note:"Chiavi dal custode",visto:false,cambiato:null}]);
+  await db.exec(`reset role;update public.programmazione_interventi set note='Cancello B';update public.programmazione_giornate set versione=2,modificata_dopo=true`);
+  expect(await app()).toMatchObject([{note:"Chiavi dal custode"}]);
+  expect(await pubblica(ADMIN,2)).toMatchObject({avvisati:1});expect(await pubblica(ADMIN,2)).toMatchObject({avvisati:0});
+  expect(await app()).toMatchObject([{note:"Cancello B",visto:false,cambiato:["nota"]}]);
+  await db.exec("reset role");
+  const avvisi=(await db.query<{body:string;evento:{evento:string;versione:number;firma:string}}>("select body,programmazione_evento evento from public.notifications order by programmazione_evento->>'versione'")).rows;
+  expect(avvisi.map(a=>[a.evento.evento,a.evento.versione])).toEqual([["pubblicazione",1],["modifica",2]]);
+  expect(avvisi[1].body).toBe("Cambiato: nota.\n08:00 · Posa serramenti");
+ });
+});
