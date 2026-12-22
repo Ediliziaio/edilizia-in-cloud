@@ -21,7 +21,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, intestazioniPsu } from "../_shared/distyra.ts";
+import { contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, improntaMovimento, intestazioniPsu } from "../_shared/distyra.ts";
 
 const BASE = "https://api.distyra.com";
 const PROVIDER = "distyra";
@@ -92,19 +92,23 @@ const testo = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : nu
  * NB: counterparty_name e counterparty_iban sono colonne GENERATE dal database
  * (COALESCE di creditor/debtor): scriverle fa fallire l'upsert.
  */
-/** Il riferimento della banca, reso unico per conto: vedi il commento nell'upsert. */
+/**
+ * Il riferimento della banca, reso unico per conto: vedi il commento nell'upsert.
+ * `null` se la banca non ne dà uno: alcune non lo mandano mai. `transaction_id` non vale come
+ * riferimento, perché cambia da una lettura all'altra e a ogni giro raddoppierebbe i movimenti.
+ */
 function rifMovimento(t: Record<string, any>, accountId: string) {
-  const rif = [t.entry_reference, t.id, t.transaction_id]
+  const rif = [t.entry_reference, t.id_source === "transaction_id" ? null : t.id]
     .map(v => typeof v === "string" || Number.isSafeInteger(v) ? String(v).trim() : "")
     .find(Boolean);
-  if (!rif) throw new Error("Movimento senza riferimento bancario. Sincronizzazione incompleta.");
+  if (!rif) return null;
   const key = accountId + ":" + rif;
   // Evita anche la duplicazione delle chiavi troncate da versioni precedenti.
   if (key.length > 200) throw new Error("Riferimento bancario troppo lungo. Verificare lo storico prima di riprovare.");
   return key;
 }
 
-function mappaMovimento(t: Record<string, any>, companyId: string, accountId: string) {
+function mappaMovimento(t: Record<string, any>, companyId: string, accountId: string, riferimento: string) {
   const verso = String(t.credit_debit ?? "").toUpperCase();
   if (!["DBIT","CRDT"].includes(verso) || (typeof t.amount !== "number" &&
       !(typeof t.amount === "string" && /^-?\d+(?:\.\d+)?$/.test(t.amount.trim()))))
@@ -123,7 +127,7 @@ function mappaMovimento(t: Record<string, any>, companyId: string, accountId: st
     // Non è unico FRA CONTI diversi (lo dice la specifica), mentre il vincolo del database è
     // UNIQUE (company_id, external_transaction_id): senza il conto davanti, due movimenti di
     // due conti della stessa banca si sovrascriverebbero a vicenda.
-    external_transaction_id: rifMovimento(t, accountId),
+    external_transaction_id: riferimento,
     booking_date: t.booking_date ?? t.date ?? null,
     value_date: t.value_date ?? null,
     amount: uscita ? -importo : importo,
@@ -460,6 +464,8 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         if (arricchisci) q.set("enrich", "true");
         let continuazione: string | null = null, n = 0;
         const tokenVisti = new Set<string>();
+        // Quante volte è già uscita la stessa impronta in questa lettura, su tutte le pagine.
+        const ripetizioni = new Map<string, number>();
         do {
           // Il token incorpora i parametri iniziali. Ripeterli nella pagina
           // successiva fa rifiutare la ripresa con invalid_continuation.
@@ -467,13 +473,26 @@ serveConMetricheRapida("bank-distyra", async (req) => {
           const r = await distyra(`/v1/connect/connections/${conn.provider_connection_id}/transactions?${pagina}`, { headers: psuHeaders }) as
             { transactions?: Record<string, any>[]; complete?: boolean; continuation?: string | null };
           if (!Array.isArray(r.transactions)) throw new Error("Pagina bancaria priva dei movimenti.");
-          const righe = r.transactions
-            .map((t) => {
-              if (!String(t.account_id ?? "").trim()) throw new Error("Movimento senza conto di origine.");
-              const accId = perConto.get(String(t.account_id));
-              return accId ? mappaMovimento(t, companyId, accId) : null;
-            })
-            .filter((x): x is ReturnType<typeof mappaMovimento> => !!x && !!x.external_transaction_id);
+          const righe: ReturnType<typeof mappaMovimento>[] = [];
+          for (const t of r.transactions) {
+            if (!String(t.account_id ?? "").trim()) throw new Error("Movimento senza conto di origine.");
+            const accId = perConto.get(String(t.account_id));
+            if (!accId) continue;
+            const rif = rifMovimento(t, accId);
+            const riga = mappaMovimento(t, companyId, accId, rif ?? "");
+            if (!rif) {
+              // Finché non è contabilizzato può cambiare data e causale: senza riferimento
+              // tornerebbe come un secondo movimento. Entra quando la banca lo contabilizza.
+              if (riga.status !== "booked") continue;
+              const impronta = await improntaMovimento(riga);
+              // Due movimenti identici nello stesso giorno sono due movimenti veri: si numerano.
+              // Una lettura parziale del giorno ne conta meno, mai di più: non crea doppioni.
+              const volta = (ripetizioni.get(accId + impronta) ?? 0) + 1;
+              ripetizioni.set(accId + impronta, volta);
+              riga.external_transaction_id = `${accId}:imp:${impronta}:${volta}`;
+            }
+            righe.push(riga);
+          }
           // Due righe con la stessa chiave nello stesso upsert fanno fallire tutto
           // («cannot affect row a second time»): si tiene l'ultima.
           const movimenti = new Map<string, ReturnType<typeof mappaMovimento>>();

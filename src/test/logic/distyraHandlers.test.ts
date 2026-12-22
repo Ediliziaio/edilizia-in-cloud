@@ -180,6 +180,43 @@ describe("Ripresa delle pagine bancarie", () => {
     expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(2);
     expect((await db.pg.query<{last_sync_at:string|null}>("select last_sync_at from bank_connections")).rows[0].last_sync_at).not.toBeNull();
   });
+  describe("banca che non manda il riferimento", () => {
+    const senza = (extra: Record<string, unknown> = {}) => ({ id:null,id_source:null,entry_reference:null,transaction_id:null,account_id:"a1",amount:50,
+      credit_debit:"DBIT",status:"BOOK",booking_date:"2026-12-10",remittance_information:["COMMISSIONI"],...extra });
+    const leggi = async (pagine: Record<string, unknown>[][]) => {
+      let i = 0;
+      fetcher.mockImplementation(async () => { const n = i++; const ultima = n === pagine.length - 1;
+        return Response.json({ complete:ultima,continuation:ultima?null:`t${n}`,transactions:pagine[n] ?? [] }); });
+      return await request({ action:"sync",connection_id:conn });
+    };
+    const righe = async () => (await db.pg.query<{ amount: string; description: string }>("select amount,description from bank_transactions order by description,amount")).rows;
+    it("importa i movimenti, tiene i gemelli dello stesso giorno e non li raddoppia rileggendo", async () => {
+      await preparaConto();
+      const gemelloNellaPaginaDopo = [[senza(),senza({ remittance_information:["BONIFICO"] })],[senza()]];
+      expect((await leggi(gemelloNellaPaginaDopo)).status).toBe(200);
+      expect((await righe()).map(r => r.description)).toEqual(["BONIFICO","COMMISSIONI","COMMISSIONI"]);
+      // Secondo scarico completo: altro ordine, spazi diversi, data valuta corretta e identificativo volatile.
+      await db.pg.exec("update bank_accounts set distyra_completa_al=null");
+      expect((await leggi([[senza({ transaction_id:"cambia",value_date:"2026-12-11" }),senza({ remittance_information:["Commissioni "],id:"cambia-2",id_source:"transaction_id" }),
+        senza({ remittance_information:["BONIFICO"] })]])).status).toBe(200);
+      expect(await righe()).toHaveLength(3);
+      expect((await db.pg.query("select error_message from bank_connections")).rows).toEqual([{ error_message:null }]);
+    });
+    it("una rilettura parziale non aggiunge e un gemello nuovo si aggiunge una volta sola", async () => {
+      await preparaConto();
+      for (const [lettura, attesi] of [[[senza(),senza()],2],[[senza()],2],[[senza(),senza(),senza()],3]] as const) {
+        await db.pg.exec("update bank_accounts set distyra_completa_al=null");
+        expect((await leggi([[...lettura]])).status).toBe(200);
+        expect(await righe()).toHaveLength(attesi);
+      }
+    });
+    it("aspetta la contabilizzazione e convive con i movimenti che hanno il riferimento", async () => {
+      await preparaConto();
+      expect((await leggi([[senza({ status:"PDNG",remittance_information:["IN ATTESA"] }),movimento("con-riferimento"),senza()]])).status).toBe(200);
+      expect(await righe()).toHaveLength(2);
+      expect((await db.pg.query<{ n: number }>("select count(*)::int n from bank_transactions where external_transaction_id like '%:con-riferimento'")).rows[0].n).toBe(1);
+    });
+  });
   it("rilegge anche le pagine vecchie dopo una prima pagina recente interrotta", async () => {
     await preparaConto();
     fetcher.mockResolvedValueOnce(Response.json({complete:false,continuation:"stop",transactions:[movimento("nuova")]}))
@@ -218,9 +255,10 @@ describe("Ripresa delle pagine bancarie", () => {
     expect((await db.pg.query("select amount::float8 importo from bank_transactions")).rows).toEqual([{importo:50}]);
     expect((await db.pg.query("select distyra_completa_al from bank_accounts")).rows).toEqual([{distyra_completa_al:null}]);
   });
-  it.each(["","x".repeat(220)])("segnala riferimenti non utilizzabili senza avanzare",async id=>{
+  // Il riferimento vuoto non è più un errore: vedi «banca che non manda il riferimento».
+  it("segnala un riferimento troppo lungo senza avanzare",async()=>{
     await preparaConto();
-    fetcher.mockResolvedValueOnce(Response.json({complete:true,transactions:[movimento(id)]}));
+    fetcher.mockResolvedValueOnce(Response.json({complete:true,transactions:[movimento("x".repeat(220))]}));
     expect((await request({action:"sync"})).status).toBe(500);
     expect((await db.pg.query("select * from bank_transactions")).rows).toHaveLength(0);
   });
