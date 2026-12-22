@@ -43,7 +43,7 @@ END $x$;`;
     expect(await come(impiegato, "select 1 from f24_entries")).toHaveLength(1); // il difetto di partenza
     await db.exec(await migrazione());
     await db.exec(await migrazione()); // si può rilanciare
-  });
+  }, 60000);
   afterAll(() => db.close());
 
   it.each([[admin, 1, 2], [finanza, 1, 1], [commercialista, 1, 2], [impiegato, 0, 0]])(

@@ -76508,5 +76508,8 @@ const dizionario: Dizionario = {
   "Sulla stessa scheda": "Në të njëjtën skedë",
   "Stampa anche le pareti vuote": "Printo edhe muret bosh",
   "Scarica le schede per la squadra (PDF)": "Shkarko skedat për ekipin (PDF)",
+  "Costi senza conto non caricati.": "Kostot pa llogari nuk u ngarkuan.",
+  "Conto da scegliere: {n} fatture, {importo} registrati come «Acquisto materiali»": "Llogari për t'u zgjedhur: {n} fatura, {importo} të regjistruara si «Acquisto materiali»",
+  "Nessuno ha scelto il conto di queste fatture. Sceglilo per fornitore: prima di salvare vedi quali fatture cambiano.": "Askush nuk e ka zgjedhur llogarinë e këtyre faturave. Zgjidhe sipas furnitorit: para ruajtjes sheh cilat fatura ndryshojnë.",
 };
 export default dizionario;
