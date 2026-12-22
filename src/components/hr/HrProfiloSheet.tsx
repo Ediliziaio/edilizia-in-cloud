@@ -93,10 +93,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const { data: sedi = [] } = useHrSedi();
   const isEditing = !!profilo;
   const [tab, setTab] = useState("anagrafica");
+  const [contrattoAperto, setContrattoAperto] = useState(false);
   // Una scheda già aperta resta montata: cambiando scheda non si perdono le bozze (costo, WhatsApp).
   const [visitate, setVisitate] = useState<string[]>([]);
   const [tuttiICampi, setTuttiICampi] = useState(false);
-  const [contrattoAperto, setContrattoAperto] = useState(false);
   // Riquadri con un salvataggio proprio (costo, CCNL, Cassa, WhatsApp) che hanno qualcosa di scritto e non salvato.
   const [bozze, setBozze] = useState<Record<string, Bozza>>({});
   const segnaBozza = useCallback((id: string, bozza: Bozza | null) => setBozze(({ [id]: _via, ...altre }) => bozza ? { ...altre, [id]: bozza } : altre), []);
@@ -461,7 +461,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
               {profilo && permessi.canEditPersone && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
                   <span className="text-sm text-muted-foreground">{t("Dal tuo modello di «Contratti e condizioni», coi dati di questa persona.")}</span>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setContrattoAperto(true)}><FileText className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Contratto da firmare")}</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setContrattoAperto(true)}><FileText className="mr-1.5 h-4 w-4" />{t("Contratto da firmare")}</Button>
                 </div>
               )}
               {contrattoAperto && profilo && (

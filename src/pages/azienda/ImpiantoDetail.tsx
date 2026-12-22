@@ -1,6 +1,7 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NuovoInterventoDialog } from "@/components/interventi/NuovoInterventoDialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,7 +44,6 @@ import { dataIt, FATTURAZIONE, statoRinnovo } from "@/lib/manutenzione/contratto
 import { costoGaranzia, costoIntervento } from "@/lib/manutenzione/costoIntervento";
 import { useCommessaDellaScheda } from "@/hooks/useManutenzioniNelleCommesse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
 
 const STATI_CONTRATTO: Record<string, string> = { sospeso: "Sospeso", terminato: "Cessato" };
 
@@ -774,10 +774,10 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                     {rinnovo && <p className={cn("text-xs font-medium", rinnovo === "scaduto" ? "text-red-700" : "text-amber-700")}>{rinnovo === "scaduto" ? t("Scaduto il {data}", { data: dataIt(contratto.data_scadenza!) }) : t("Scade il {data}", { data: dataIt(contratto.data_scadenza!) })}</p>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
                       <div className="flex flex-wrap gap-2">
-                        {conCanoni && rinnovo && permissions.canViewCosts && <Button size="sm" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("rinnova")}>{t("Rinnova")}</Button>}
                         <Button variant="outline" size="sm" className="gap-2" onClick={() => setContrattoPdfOpen(true)}>
                           <FileText className="h-4 w-4" /> {t("Contratto da firmare")}
                         </Button>
+                        {conCanoni && rinnovo && permissions.canViewCosts && <Button size="sm" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("rinnova")}>{t("Rinnova")}</Button>}
                         <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("modifica")}>
                           <Pencil className="h-4 w-4" /> {t("Modifica")}
                         </Button>
@@ -1062,13 +1062,6 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         </DialogContent>
       </Dialog>
 
-      {/* Il contratto di manutenzione, dal modello di «Contratti e condizioni» (22/12/2026) */}
-      {contrattoPdfOpen && contratto && (
-        <Suspense fallback={null}>
-          <ContrattoDaModelloDialog ambito="manutenzione" onChiudi={() => setContrattoPdfOpen(false)} nomeFile={`Contratto ${contratto.nome_contratto}`}
-            {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
-        </Suspense>
-      )}
       {(contrattoAperto === "modifica" || contrattoAperto === "nuovo") && (
         <ContrattoDialog
           contratto={contrattoAperto === "nuovo" ? null : contratto ?? null}
@@ -1079,7 +1072,14 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         />
       )}
       {contrattoAperto === "rinnova" && contratto?.data_scadenza && <RinnovaContrattoDialog contratto={contratto} onClose={() => setContrattoAperto(null)} />}
-
+      {/* Il contratto di manutenzione, dal modello di «Contratti e condizioni» (22/12/2026) */}
+      {contrattoPdfOpen && contratto && (
+        <Suspense fallback={null}>
+          <ContrattoDaModelloDialog ambito="manutenzione" onChiudi={() => setContrattoPdfOpen(false)} nomeFile={`Contratto ${contratto.nome_contratto}`}
+            {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
+        </Suspense>
+      )}
+      
       {/* Archivia / ripristina impianto */}
       <AlertDialog open={archiviaOpen} onOpenChange={setArchiviaOpen}>
         <AlertDialogContent>
