@@ -31,6 +31,7 @@ vi.mock("@/hooks/useBrandingByDomain", () => ({
   useSaveSubdomain: () => ({}), useRequestDomainVerification: () => ({}), useVerifyCustomDomain: () => ({}), useRemoveCustomDomain: () => ({}),
 }));
 vi.mock("@/components/settings/LogoUploader", () => ({ LogoUploader: () => <p>Logo</p> }));
+vi.mock("@/components/settings/ModelliDelMarchio", () => ({ ModelliDelMarchio: (): null => null }));
 vi.mock("sonner", () => ({ toast: { success: state.success, warning: state.warning, error: state.error } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({
   upsert: async (value: Record<string, unknown>) => { state.syncs.push(value); if (state.syncThrows) throw new Error("network unavailable"); return { error: state.syncError ? { message: "sync failed" } : null }; },
@@ -61,8 +62,12 @@ describe("Branding: salvataggio e sincronizzazione", () => {
   it("distingue colori standard e personalizzati, senza salvarli prima della conferma", async () => {
     open();
     expect(screen.getByRole("radio", { name: /Colori standard/ })).toBeChecked();
-    expect(screen.getByLabelText("Colore del marchio")).toBeDisabled();
-    fireEvent.click(screen.getByRole("radio", { name: /Colori personalizzati/ }));
+    // Il primo colore scelto fa passare da sé a «Colori personalizzati»: prima il clic non faceva niente (22/12/2026).
+    expect(screen.getByLabelText("Colore del marchio")).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Usa il colore #15803D" }));
+    expect(screen.getByRole("radio", { name: /Colori personalizzati/ })).toBeChecked();
+    expect(screen.getByLabelText("Colore del marchio")).toHaveValue("#15803D");
+    expect(screen.getByText("Carica prima il logo, qui sopra.")).toBeInTheDocument();
     expect(screen.getByLabelText("Colore del marchio")).toBeEnabled();
     expect(state.saves).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Usa il colore #0F766E" }));

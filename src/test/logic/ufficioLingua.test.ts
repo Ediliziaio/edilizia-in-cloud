@@ -2273,6 +2273,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",
+    "src/components/settings/ModelliDelMarchio.tsx",
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",
