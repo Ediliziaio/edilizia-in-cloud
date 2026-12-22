@@ -31,6 +31,8 @@ import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { TIPI_DOCUMENTO, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { PagheWorkspace } from "@/components/personale/PagheWorkspace";
 import { payrollAmount,optionalPayrollAmount } from "@/lib/paghe/registri";
+import { etichettaMensilita } from "@/lib/paghe/mensilita";
+import { useNavigate } from "react-router-dom";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Un documento ricavato dal PDF del consulente (hr_paghe_documenti). */
@@ -49,6 +51,7 @@ interface DocumentoPaghe {
   employee_id?: string | null;
   hr_profilo_id?: string | null;
   nome_letto?: string | null;
+  mensilita?: string | null;
 }
 
 const dataBreve = (iso: string) => new Date(iso).toLocaleDateString(intlCampo(), { day: "2-digit", month: "2-digit", year: "2-digit" });
@@ -119,7 +122,7 @@ function useDocumentiAnno(companyId: string | undefined, filterYear: string, isR
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_paghe_documenti" as never)
-        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati")
+        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati, mensilita")
         .eq("company_id", companyId!)
         .eq("anno", parseInt(filterYear))
         .is("sostituito_da", null)
@@ -171,6 +174,7 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
 }
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
+  const navigate = useNavigate();
   const t = useT();
   const { effectiveCompany,userRoles } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -456,6 +460,17 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           current.employee_id !== doc.employee_id || doc.tipo !== "cedolino" || !doc.per_dipendente) {
         throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
       }
+      // «Pagato» con la scadenza ancora aperta lascerebbe aperto anche il debito in contabilità (13.30):
+      // il pagamento si registra nello Scadenzario, con data e conto, e il cedolino lo segue da solo.
+      if (stato === "pagato") {
+        const { data: riga, error: errScadenza } = await supabase.from("hr_cedolini")
+          .select("scadenza:scadenze(due_date, status, description)" as "id").eq("company_id", companyId).eq("id", id).maybeSingle();
+        if (errScadenza) throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
+        const scadenza = (riga as unknown as { scadenza: { due_date: string | null; status: string; description: string | null } | null } | null)?.scadenza;
+        if (scadenza && !["pagata", "annullata"].includes(scadenza.status)) {
+          return { cerca: scadenza.description ?? "", anno: (scadenza.due_date ?? `${current.anno}`).slice(0, 4) };
+        }
+      }
       const { data, error } = await supabase.from("hr_cedolini").update({ stato })
         .eq("company_id", companyId).eq("id", id).eq("stato", current.stato!)
         .eq("documento_id", doc.id).select("id").maybeSingle();
@@ -463,6 +478,12 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         throw new Error(t("Controlla i pagamenti nello scadenzario prima di cambiare lo stato."));
       }
       if (error || !data) throw new Error(t("Verifica il dipendente e i cedolini già presenti nel periodo."));
+      return null;
+    },
+    onSuccess: (daPagare) => {
+      if (!daPagare) return;
+      toast.info(t("Registra qui il pagamento dello stipendio: il cedolino diventa «Pagato» da solo."), { duration: 10000 });
+      navigate(`/azienda/scadenzario?${new URLSearchParams({ periodo: "anno", anno: daPagare.anno, cerca: daPagare.cerca })}`);
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
@@ -507,16 +528,20 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     const p = profiloId ? perProfilo.get(profiloId) : employeeId ? perDipendente.get(employeeId) : null;
     return p ? `${p.cognome ?? ""} ${p.nome ?? ""}`.trim() : "";
   };
+  const chiaveRiga = (persona: string | null, mese: number | null, mensilita?: string | null) => `${persona}|${mese}|${mensilita ?? "ordinaria"}`;
   const mappaRighe = new Map<string, { key: string; nome: string; mese: number | null; anno: number | null; cedolino: any | null; docs: DocumentoPaghe[] }>();
   for (const c of cedolini as any[]) {
-    const key = `${c.employee_id}|${c.mese}`;
+    const key = chiaveRiga(c.employee_id, c.mese, c.mensilita);
     mappaRighe.set(key, { key, nome: c.employee_name || nomeDi(c.employee_id) || "—", mese: c.mese, anno: c.anno, cedolino: c, docs: [] });
   }
   const documentiAzienda: DocumentoPaghe[] = [];
   for (const d of documenti) {
     const persona = d.employee_id ?? d.hr_profilo_id;
     if (!persona) { documentiAzienda.push(d); continue; }
-    const key = `${d.employee_id ?? persona}|${d.mese}`;
+    const propria = chiaveRiga(d.employee_id ?? persona, d.mese, d.mensilita);
+    // Presenze e altri documenti non hanno mensilità: stanno con lo stipendio, o con l'unica busta del mese.
+    const key = mappaRighe.has(propria) || d.tipo === "cedolino" ? propria
+      : [...mappaRighe.keys()].find((k) => k.startsWith(`${d.employee_id ?? persona}|${d.mese}|`)) ?? propria;
     const riga = mappaRighe.get(key) ?? { key, nome: nomeDi(d.employee_id, d.hr_profilo_id) || d.nome_letto || "—", mese: d.mese, anno: d.anno, cedolino: null, docs: [] };
     riga.docs.push(d);
     mappaRighe.set(key, riga);
@@ -644,7 +669,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                 );
                 return (
                   <TableRow key={r.key}>
-                    <TableCell className="font-medium bg-white md:sticky md:left-0">{r.nome}</TableCell>
+                    <TableCell className="font-medium bg-white md:sticky md:left-0">{r.nome}{etichettaMensilita(r.key.split("|")[2]) && <span className="ml-1.5 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">{t(etichettaMensilita(r.key.split("|")[2])!)}</span>}</TableCell>
                     {filterMese === "tutti" && <TableCell className="text-xs text-muted-foreground">{r.mese ? t(MESI[r.mese - 1]) : "—"} {r.anno}</TableCell>}
                     <TableCell className="text-right text-sm">{importo(c?.lordo)}</TableCell>
                     <TableCell className="text-right text-sm">{importo(c?.contributi_dipendente)}</TableCell>

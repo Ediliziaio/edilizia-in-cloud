@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { Download, FileInput, FileSpreadsheet, Lock, Plus, Printer, ReceiptText, Search, Trash2, Undo2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CatalogoCosti } from "./CatalogoCosti";
+import { PagheScoperte } from "@/components/personale/PagheScoperte";
+import { usePagheScoperte } from "@/hooks/usePagheScoperte";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
@@ -2136,6 +2138,8 @@ function StampaDefinitiva({ open, onOpenChange, companyId, anno, onStampa }: {
 
 interface EsitoFineAnno {
   totale_ammortamenti: number; retribuzioni: number; tfr: number;
+  /** Quanto del TFR dell'anno è già accantonato dalle prime note mensili: `tfr` è solo il resto. */
+  tfr_mensile?: number;
   ammortamenti_registrati: boolean; ammortamenti_da_aggiornare?: boolean; tfr_registrato: boolean; tfr_da_aggiornare?: boolean;
   conti_mancanti_tfr?: string[];
 }
@@ -2185,6 +2189,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
       return data as EsitoChiusura;
     },
   });
+  const scoperti = usePagheScoperte(companyId, anno, !chiuso).data?.scoperti.length ?? 0;
   const aggiorna = (): void => { void qc.invalidateQueries({ queryKey: chiave(companyId) }); };
   const registraFine = useMutation({
     mutationFn: async () => {
@@ -2273,8 +2278,9 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
           ) : null;
         })()}
         <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={chiuso} />
-        <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) - Number(f.retribuzioni) / 13.5) > 0.02
-          ? t("Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
+        {Number(f.tfr_mensile) > 0 && <p className="text-xs text-muted-foreground">{t("Le prime note mensili hanno già accantonato {importo}: qui c'è solo il resto dell'anno.", { importo: euro(Number(f.tfr_mensile)) })}</p>}
+        <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) + Number(f.tfr_mensile ?? 0) - Number(f.retribuzioni) / 13.5) > 0.02
+          ? t("Il TFR somma le quote del consulente nei cedolini e, dove mancano, la stima sul lordo. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
           : t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
       </section>
 
@@ -2321,10 +2327,11 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
                 {chiusura.data!.imposte_da_stanziare ? <li>{t("Le imposte dell'esercizio (IRES e IRAP) non sono stanziate: l'utile è prima delle imposte.")}</li> : null}
               </ul>
             ) : null}
+            <PagheScoperte companyId={companyId} anno={anno} />
             <p className="text-xs text-muted-foreground">
               {t("Prima di chiudere: tutto generato dai documenti, liquidazioni IVA registrate, ammortamenti, TFR e rimanenze registrati, ratei e risconti scritti. Dopo, l'anno è bloccato: per correggere si riapre.")}
             </p>
-            <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>
+            <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || scoperti > 0 || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>
           </div>
         )}
       </section>

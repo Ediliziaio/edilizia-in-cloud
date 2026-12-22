@@ -1,4 +1,5 @@
 import { profiloUnivoco } from "./identitaDocumento";
+import type { MensilitaBusta } from "./mensilita";
 /**
  * Lettura del PDF che manda il consulente del lavoro (Libro Unico del mese):
  * riconosce ogni pagina, la attribuisce a una persona e a un mese, raggruppa le
@@ -61,6 +62,8 @@ export interface Accantonamenti {
 }
 
 export interface PaginaLetta extends ImportiBusta {
+  /** Solo se scritta nell'intestazione del periodo; assente = ordinaria o non detto. */
+  mensilita?: MensilitaBusta;
   collettiva?: boolean;
   /** 0-based, nel file d'origine. */
   indice: number;
@@ -74,6 +77,7 @@ export interface PaginaLetta extends ImportiBusta {
 }
 
 export interface DocumentoLetto extends ImportiBusta {
+  mensilita?: MensilitaBusta;
   collettiva?: boolean;
   tipo: TipoDocumentoPaghe;
   cassaEdile?: QuotaCassaEdile | null;
@@ -96,6 +100,7 @@ const RE_CF = /\b[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPR-T][0-9LMNPQRSTUV]{2}[A-Z][0
 const RE_MESE_ANNO = new RegExp(`\\b(${MESI.join("|")})\\b\\s*\\|?\\s*(20\\d{2})\\b`, "i");
 // «1.611,00», «1611,00», «-14,33» e «14,33-» (Zucchetti stampa così i negativi).
 // Senza cifre o punti a sinistra: «1611,00» non deve diventare «611,00».
+const RE_IMPORTO_UNO = /\d,\d{2}(?!\d)/;
 const RE_IMPORTO = /(?<![\d.,])-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)-?/g;
 
 /**
@@ -349,6 +354,32 @@ function trovaPeriodo(righe: string[]): RegExpMatchArray | null {
 }
 
 /**
+ * La mensilità dell'intestazione («Periodo di retribuzione · Tredicesima 2026», «Dicembre 2026 Mens. agg.»).
+ * Si guarda solo la riga del periodo e quelle subito sotto, o una riga fatta della sola dicitura: fra le voci
+ * di una busta ordinaria «tredicesima» compare sempre (ratei, conguagli).
+ */
+export function mensilitaBusta(righe: string[]): MensilitaBusta | null {
+  const leggi = (r: string): MensilitaBusta | null => {
+    if (RE_IMPORTO_UNO.test(r) || /RATE[OI]|MATURAT/i.test(r)) return null;
+    const c = compatta(r);
+    if (/TREDICESIMA|13(MA|A|\^|ª|°)?\.?MENS/.test(c)) return "tredicesima";
+    if (/QUATTORDICESIMA|14(MA|A|\^|ª|°)?\.?MENS/.test(c)) return "quattordicesima";
+    if (/MENS(ILIT(A|À|A'))?\.?AGG/.test(c)) return "aggiuntiva";
+    return null;
+  };
+  const i = righe.findIndex((r) => /PERIODO/.test(compatta(r)));
+  for (const r of i >= 0 ? righe.slice(i, i + 4) : []) {
+    const m = leggi(r);
+    if (m) return m;
+  }
+  for (const r of righe) {
+    if (!/^(BUSTAPAGA|CEDOLINO|PROSPETTOPAGA)?(DI)?(TREDICESIMA|QUATTORDICESIMA)(MENSILIT(A|À|A'))?((DICEMBRE|GIUGNO|LUGLIO)?20\d{2})?$/.test(compatta(r))) continue;
+    return leggi(r);
+  }
+  return null;
+}
+
+/**
  * L'F24 non scrive il mese a parole: il periodo del versamento è quello della
  * sezione INPS, stampato «092026».
  *
@@ -460,6 +491,7 @@ export function leggiPagina(righe: string[], indice: number): PaginaLetta {
   const cf = intestatario?.cf ?? null;
   const periodo = trovaPeriodo(righe);
   const aParole = periodo ? { mese: MESI.indexOf(periodo[1].toLowerCase()) + 1, anno: Number(periodo[2]) } : null;
+  const mensilita = tipo === "cedolino" ? mensilitaBusta(righe) : null;
   const quando = aParole ?? (tipo === "f24" ? periodoF24(righe) : null);
   return {
     indice,
@@ -468,6 +500,7 @@ export function leggiPagina(righe: string[], indice: number): PaginaLetta {
     nome: cf ? (nomeVicinoAlCf(righe, cf) ?? (tipo === "unilav" ? nomeEtichettato(righe, intestatario!.riga) : null)) : null,
     mese: quando?.mese ?? null,
     anno: quando?.anno ?? null,
+    ...(mensilita ? { mensilita } : {}),
     ...(tipo === "cedolino" ? { cassaEdile: leggiCassaEdile(righe), accantonamenti: leggiAccantonamenti(righe) } : {}),
     ...(tipo === "cedolino" ? leggiImporti(righe) : { netto: null, lordo: null, trattenute: null, ritenute_irpef: null, contributi_dipendente: null }),
   };
@@ -516,7 +549,11 @@ export function raggruppaPagine(pagine: PaginaLetta[]): DocumentoLetto[] {
     // dell'UniLav, la seconda pagina di una busta): resta col suo documento.
     const stesso = ultimo && !ultimo.collettiva && !p.collettiva && ultimo.tipo === p.tipo && (p.codiceFiscale == null || ultimo.codiceFiscale === p.codiceFiscale)
       && (p.mese == null || ultimo.mese === p.mese) && (p.anno == null || ultimo.anno === p.anno)
-      && ultimo.pagine[ultimo.pagine.length - 1] === p.indice - 1;
+      && ultimo.pagine[ultimo.pagine.length - 1] === p.indice - 1
+      && (p.mensilita == null || ultimo.mensilita === p.mensilita)
+      // Il netto chiude la busta: dopo, una pagina con un altro netto, o senza codice fiscale, è un'altra
+      // busta. Attaccarla a questa la farebbe arrivare alla persona sbagliata.
+      && !(p.tipo === "cedolino" && ultimo.netto != null && p.netto !== ultimo.netto && (p.netto != null || p.codiceFiscale == null));
     if (stesso) {
       ultimo.pagine.push(p.indice);
       ultimo.nome ??= p.nome;
