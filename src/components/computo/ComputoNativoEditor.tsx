@@ -1,3 +1,4 @@
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import {richiestaChiarimentoPrezzi} from '@/lib/computo/riscontroPrezzo';
 import {QUOTE_LISTINO_SOURCES} from '../../../supabase/functions/_shared/quoteListinoSource';
 import AbbinaPrezziComputo, {type SceltaAbbinamentoPrezzi} from './AbbinaPrezziComputo';
@@ -726,6 +727,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         <span role="status" aria-label={tr("Salvataggio bozza")} className="text-muted-foreground">{statoSalvataggio}</span>
       </span>}
       actions={<>
+        {firmaOnline && <StatoCommercialeModulo companyId={firmaOnline.companyId} modulo="computo" progettoId={firmaOnline.draftId} prepara={() => preparaPreventivoComputo()} />}
         {azioniCollegate}
         {onComputoDaPlanimetria && <Button type="button" variant="outline" size="sm" disabled={caricando || esportando}
           onClick={onComputoDaPlanimetria}><LayoutPanelTop className="mr-1 h-4 w-4" />{tr("Da planimetria")}</Button>}

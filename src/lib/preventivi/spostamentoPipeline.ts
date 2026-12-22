@@ -18,6 +18,13 @@ export interface SpostamentoPreventivo {
   descrizione: string;
 }
 
+/** Riaprire un computo chiuso a mano: torna in bozza. «Inviata» rimetterebbe in funzione un link col documento di prima.
+ *  Firmato, diventato commessa o rifiutato dal cliente: non si riapre. */
+export function pianoRiaperturaComputo(quote: { status: string; signed_at: string | null; refused_at?: string | null } | null): SpostamentoPreventivo | null {
+  if (!quote || quote.signed_at || quote.refused_at || !["accettata", "rifiutata"].includes(quote.status)) return null;
+  return { tabella: "quotes", colonna: "status", da: quote.status, a: "bozza", descrizione: "Riapri" };
+}
+
 /** Solo operazioni già previste dal flusso del modulo o dall'azione «segna come perso».
  * Le firme, gli invii e i contratti si gestiscono nel loro documento. */
 export function pianoSpostamentoPreventivo(riga: UnifiedRow, destinazione: UnifiedStato): SpostamentoPreventivo | null {

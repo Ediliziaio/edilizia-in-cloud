@@ -259,7 +259,11 @@ function lavorazione(modulo: ModuloEdile, voce: VoceDaMisurare): Lavorazione | n
   }
 }
 
-export interface PropostaMisura extends Misura { grandezza: Grandezza }
+export interface PropostaMisura extends Misura {
+  grandezza: Grandezza;
+  /** La voce prende solo una parte della misura: qui c'è il totale del passo 2 da cui viene. */
+  totale?: number;
+}
 
 /**
  * La misura del passo 2 che è la quantità di questa voce, o null.
@@ -294,7 +298,10 @@ const NOMI: Record<Grandezza, string> = {
 const UNITA_SCRITTA: Record<Misura["unita"], string> = { mq: "m²", ml: "m", cad: "pz" };
 const PREFISSO = "Dal passo 2: ";
 
-export const motivoDaPasso2 = (p: PropostaMisura) => `${PREFISSO}${NOMI[p.grandezza]} ${String(p.valore).replace(".", ",")} ${UNITA_SCRITTA[p.unita]}`;
+const scritto = (n: number) => String(n).replace(".", ",");
+const inTutto = (p: PropostaMisura) => (p.totale === undefined ? "" : `(${scritto(p.totale)} in tutto) `);
+
+export const motivoDaPasso2 = (p: PropostaMisura) => `${PREFISSO}${NOMI[p.grandezza]} ${inTutto(p)}${String(p.valore).replace(".", ",")} ${UNITA_SCRITTA[p.unita]}`;
 
 type VoceComputo = VoceDaMisurare & DettagliVoce & { id: string; quantita?: number | null };
 
@@ -355,5 +362,95 @@ export function applicaProposte<V extends VoceComputo>(voci: readonly V[], propo
   return voci.map((v) => {
     const p = perId.get(v.id);
     return p && (v.quantita ?? null) === p.prima ? applicaMisura(v, p.proposta) : v;
+  });
+}
+
+// ─── Un numero solo per più voci ─────────────────────────────────────────────
+// Il passo 2 conta i punti, le unità e i terminali tutti insieme; il computo spesso li tiene separati (punto luce,
+// punto presa, split da 9000 e da 12000). Come si dividono lo sa solo chi scrive: qui si prepara la domanda.
+
+type DaContare = "punti" | "unita_interne" | "terminali";
+const DA_CONTARE: readonly DaContare[] = ["punti", "unita_interne", "terminali"];
+
+export interface Divisione {
+  grandezza: DaContare;
+  totale: number;
+  /** Quanto resta per le voci qui sotto, tolte le quantità già scritte a mano in altre voci uguali. */
+  disponibile: number;
+  voci: { id: string; descrizione: string; prima: number | null }[];
+}
+
+const contaPunti = (voce: VoceDaMisurare) => {
+  const t = pulito(voce.descrizione);
+  return !RIMOZIONE.test(t) && !/\b(dat[io]|tv|rj45|gas|acqua|allarm|rete)\b/.test(t) && /\bpunt[oi] (luce|pres[ae]|interrott|deviat|invertit|comand)/.test(t);
+};
+const totaleDellaDivisione = (v: VoceComputo) => {
+  const n = quantitaVenutaDalPasso2(v) !== null ? /\((\d+(?:,\d+)?) in tutto\)/.exec(v.progressione_dati?.quantita.motivo ?? "")?.[1] : undefined;
+  return n ? Number(n.replace(",", ".")) : null;
+};
+
+export function divisioniComputo(voci: readonly VoceComputo[], misure: MisurePasso2): Divisione[] {
+  return DA_CONTARE.flatMap((grandezza): Divisione[] => {
+    const m = misure.valori[grandezza];
+    if (!m) return [];
+    // La stanza non conta: dividere i radiatori fra le stanze è proprio questo lavoro.
+    const conta = (v: VoceComputo) => lavorazione(misure.modulo, { ...v, ambiente: null })?.grandezza === grandezza;
+    const contate = voci.filter((v) => !v.opzionale && v.unita_misura === m.unita);
+    // Una voce che tiene insieme luci e prese prende già tutto il numero.
+    if (grandezza === "punti" && contate.some(conta)) return [];
+    const uguali = contate.filter(grandezza === "punti" ? contaPunti : conta);
+    if (uguali.length < (grandezza === "punti" ? 1 : 2)) return [];
+    const libera = (v: VoceComputo) => quantitaVenutaDalPasso2(v) === null && (!v.quantita || v.quantita === 1);
+    const daScrivere = uguali.filter((v) => !misureValide(v.misure).length && v.progressione_dati?.basePrezzo !== "corpo" && (libera(v) || totaleDellaDivisione(v) !== null));
+    const daChiedere = daScrivere.some((v) => libera(v) || totaleDellaDivisione(v) !== m.valore);
+    const scritte = uguali.filter((v) => !daScrivere.includes(v)).reduce((n, v) => n + (v.quantita ?? 0), 0);
+    const disponibile = Math.round((m.valore - scritte) * 100) / 100;
+    if (!daChiedere || disponibile <= 0) return [];
+    return [{ grandezza, totale: m.valore, disponibile, voci: daScrivere.map((v) => ({ id: v.id, descrizione: v.descrizione ?? "", prima: v.quantita ?? null })) }];
+  });
+}
+
+/** Scrive le parti decise da chi compila. Le voci lasciate vuote, o cambiate nel frattempo, restano come sono. */
+export function applicaDivisione<V extends VoceComputo>(voci: readonly V[], divisione: Divisione, parti: Readonly<Record<string, number | null | undefined>>): V[] {
+  const prima = new Map(divisione.voci.map((v) => [v.id, v.prima]));
+  return voci.map((v) => {
+    const valore = positivo(parti[v.id]);
+    if (valore === null || !prima.has(v.id) || prima.get(v.id) !== (v.quantita ?? null)) return v;
+    return applicaMisura(v, { grandezza: divisione.grandezza, valore, unita: "cad", stima: false, totale: divisione.totale });
+  });
+}
+
+// ─── Voci a corpo ────────────────────────────────────────────────────────────
+// Il prezzo a corpo vale per tutto il lavoro: moltiplicarlo per i metri sarebbe un errore. La misura si scrive nella
+// descrizione, «Copertura isotermica (32 m²)»: il cliente sa quanto comprende, quantità e prezzo restano quelli.
+
+export interface NotaACorpo { id: string; prima: string; dopo: string; grandezza: Grandezza }
+
+const eACorpo = (v: VoceComputo) => /^(a )?corpo$/i.test(v.unita_misura ?? "") || v.progressione_dati?.basePrezzo === "corpo";
+const MISURA_IN_CODA = / \((?:\d+(?:,\d+)? (?:m²|m)|n\. \d+)\)$/;
+
+export function noteACorpo(voci: readonly VoceComputo[], misure: MisurePasso2): NotaACorpo[] {
+  return voci.flatMap((v): NotaACorpo[] => {
+    if (!eACorpo(v) || !v.descrizione) return [];
+    const nuda = v.descrizione.replace(MISURA_IN_CODA, "");
+    // Una misura già scritta in altro modo l'ha decisa chi compila.
+    if (/\d\s?(m²|mq|m2|ml|metri)(?![a-z])/i.test(nuda)) return [];
+    for (const unita of ["mq", "ml", "cad"] as const) {
+      const come = (x: VoceComputo) => (eACorpo(x) ? { ...x, unita_misura: unita } : x);
+      const p = misuraDellaVoce(come(v), misure, voci.map(come));
+      // Una stima non va scritta al cliente come se fosse misurata.
+      if (!p || p.stima) continue;
+      const dopo = `${nuda} (${unita === "cad" ? `n. ${scritto(p.valore)}` : `${scritto(p.valore)} ${UNITA_SCRITTA[unita]}`})`;
+      return dopo === v.descrizione ? [] : [{ id: v.id, prima: v.descrizione, dopo, grandezza: p.grandezza }];
+    }
+    return [];
+  });
+}
+
+export function applicaNote<V extends VoceComputo>(voci: readonly V[], note: readonly NotaACorpo[]): V[] {
+  const perId = new Map(note.map((n) => [n.id, n]));
+  return voci.map((v) => {
+    const n = perId.get(v.id);
+    return n && v.descrizione === n.prima ? { ...v, descrizione: n.dopo } : v;
   });
 }

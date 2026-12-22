@@ -69,6 +69,34 @@ describe("Voci già nel computo", () => {
   });
 });
 
+describe("Punti da dividere e voci a corpo", () => {
+  const punti = misurePasso2("elettrico", { numero_punti: 48 });
+  const cad = (id: string, descrizione: string): Riga => ({ ...riga(id, descrizione, 1), unita_misura: "cad" });
+  it("si scrive una parte, il resto si mette con un tocco, e più del totale non passa", () => {
+    const spia = vi.fn();
+    render(<Prova iniziali={[cad("a", "Punto luce deviato"), cad("b", "Punto presa 10/16 A")]} misure={punti} spia={spia} />);
+    fireEvent.click(screen.getByRole("button", { name: "Rivedi" }));
+    const scrivi = screen.getByRole("button", { name: "Scrivi le quantità" });
+    expect(scrivi).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Quantità: Punto luce deviato"), { target: { value: "50" } });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(scrivi).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Quantità: Punto luce deviato"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Metti qui il resto (18)" }));
+    fireEvent.click(scrivi);
+    expect(spia.mock.calls[0][0].map((v: Riga) => v.quantita)).toEqual([30, 18]);
+    expect(screen.queryByRole("button", { name: "Rivedi" })).toBeNull();
+  });
+  it("a corpo: cambia solo la descrizione", () => {
+    const spia = vi.fn();
+    const v: Riga = { ...riga("a", "Copertura isotermica", 1), unita_misura: "corpo" };
+    render(<Prova iniziali={[v]} misure={misurePasso2("piscine", { immobile_superficie_mq: 32 })} spia={spia} />);
+    fireEvent.click(screen.getByRole("button", { name: "Rivedi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Scrivi le quantità" }));
+    expect(spia.mock.calls[0][0]).toEqual([{ ...v, descrizione: "Copertura isotermica (32 m²)" }]);
+  });
+});
+
 describe("Scegliendo dal listino", () => {
   const fonti = {
     verticale: "bagni", mapUnita: (u: string) => u ?? "cad",

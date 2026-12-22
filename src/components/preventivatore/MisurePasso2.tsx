@@ -11,13 +11,14 @@ import { ArrowRight, Plus, Ruler, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { DettagliVoce } from "@/lib/computo/vociDettagli";
 import {
-  applicaProposte, proposteComputo, quantitaVenutaDalPasso2,
-  type AvvisoMisure, type Grandezza, type MisurePasso2, type VoceDaMisurare,
+  applicaDivisione, applicaNote, applicaProposte, divisioniComputo, noteACorpo, proposteComputo, quantitaVenutaDalPasso2,
+  type AvvisoMisure, type Divisione, type Grandezza, type MisurePasso2, type VoceDaMisurare,
 } from "@/lib/preventivatore/misurePasso2";
 import { nelListino, vociConsigliate, voceDaConsiglio, type VoceDiListino } from "@/lib/preventivatore/vociConsigliate";
 
@@ -57,6 +58,38 @@ export function NotaMisuraPasso2({ voce }: { voce: Voce }) {
   return <span className="block text-[10px] leading-4 text-emerald-700">{t("dal passo 2: {quantita}", { quantita: quantita(q, voce.unita_misura) })}</span>;
 }
 
+const numero = (testo: string | undefined) => { const n = Number((testo ?? "").replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : 0; };
+const sommaParti = (d: Divisione, parti: Record<string, string>) => Math.round(d.voci.reduce((n, v) => n + numero(parti[v.id]), 0) * 100) / 100;
+
+/** 48 punti, tre voci: quanti in ognuna lo scrive chi compila. */
+function DividiTraVoci({ divisione: d, parti, onParte }: { divisione: Divisione; parti: Record<string, string>; onParte: (id: string, testo: string) => void }) {
+  const t = useT();
+  const nome = useNomeGrandezza();
+  const assegnati = sommaParti(d, parti);
+  const resto = Math.round((d.disponibile - assegnati) * 100) / 100;
+  return (
+    <section className="rounded-lg border">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 border-b bg-muted/30 px-3 py-2 text-sm">
+        <span className="font-medium">{t("Dal passo 2: {n} {cosa} da dividere tra le voci", { n: quantita(d.totale, "cad"), cosa: nome(d.grandezza) })}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">{t("Assegnati {a} di {n}", { a: quantita(assegnati, "cad"), n: quantita(d.disponibile, "cad") })}</span>
+      </p>
+      <ul className="divide-y">
+        {d.voci.map((v) => (
+          <li key={v.id} className="flex items-center gap-3 px-3 py-2">
+            <span className="line-clamp-2 min-w-0 flex-1 text-sm">{v.descrizione}</span>
+            {resto > 0 && !numero(parti[v.id]) && (
+              <Button type="button" size="sm" variant="ghost" className="h-9 shrink-0 px-2 text-xs" onClick={() => onParte(v.id, String(resto).replace(".", ","))}>{t("Metti qui il resto ({n})", { n: quantita(resto, "cad") })}</Button>
+            )}
+            <Input inputMode="decimal" className="h-9 w-20 shrink-0 text-right tabular-nums" aria-label={t("Quantità: {voce}", { voce: v.descrizione })}
+              value={parti[v.id] ?? ""} onChange={(e) => onParte(v.id, e.target.value.replace(/[^\d.,]/g, ""))} />
+          </li>
+        ))}
+      </ul>
+      {resto < 0 && <p role="alert" className="border-t px-3 py-2 text-xs text-red-700">{t("Hai assegnato più del totale del passo 2.")}</p>}
+    </section>
+  );
+}
+
 /** «3 voci possono prendere le misure dal passo 2»: elenco, vecchio → nuovo, conferma. */
 export function MisureNelComputo<V extends Voce>({ voci, onCambia }: { voci: V[]; onCambia: (voci: V[]) => void }) {
   const t = useT();
@@ -67,7 +100,17 @@ export function MisureNelComputo<V extends Voce>({ voci, onCambia }: { voci: V[]
   // «Non ora» vale per queste proposte: se le misure o le voci cambiano, si richiede.
   const [rimandate, setRimandate] = useState("");
   const proposte = useMemo(() => (misure ? proposteComputo(voci, misure) : []), [voci, misure]);
-  const firma = proposte.map((p) => `${p.id}:${p.proposta.valore}`).join("|");
+  const note = useMemo(() => (misure ? noteACorpo(voci, misure) : []), [voci, misure]);
+  const divisioni = useMemo(() => (misure ? divisioniComputo(voci, misure) : []), [voci, misure]);
+  const [parti, setParti] = useState<Record<string, string>>({});
+  const firma = [
+    ...proposte.map((p) => `${p.id}:${p.proposta.valore}`), ...note.map((n) => `${n.id}:${n.dopo}`),
+    ...divisioni.map((d) => `${d.grandezza}:${d.disponibile}:${d.voci.map((v) => v.id).join(",")}`),
+  ].join("|");
+  const singole = proposte.length + note.length;
+  const noteScelte = note.filter((n) => !escluse.has(n.id));
+  const divise = divisioni.map((d) => ({ d, somma: sommaParti(d, parti) }));
+  const troppo = divise.some(({ d, somma }) => somma > d.disponibile);
   const scelte = proposte.filter((p) => !escluse.has(p.id));
   const cambiate = proposte.filter((p) => p.motivo === "cambiata").length;
 
@@ -80,38 +123,51 @@ export function MisureNelComputo<V extends Voce>({ voci, onCambia }: { voci: V[]
   const aspettano = voci.some((v) => v.unita_misura === "mq" && (!v.quantita || v.quantita === 1));
   const avvisi = aspettano ? misure?.avvisi ?? [] : [];
 
+  const cambiaSpunta = (id: string, si: boolean) => setEscluse((prima) => { const dopo = new Set(prima); if (si) dopo.delete(id); else dopo.add(id); return dopo; });
+  const apri = () => {
+    setEscluse(new Set());
+    // Le parti già decise prima si ritrovano; l'1 con cui nasce una voce non è una scelta.
+    setParti(Object.fromEntries(divisioni.flatMap((d) => d.voci.flatMap((v) => (v.prima && v.prima !== 1 ? [[v.id, String(v.prima).replace(".", ",")]] : [])))));
+    setAperto(true);
+  };
+
   const applica = () => {
-    onCambia(applicaProposte(voci, scelte));
-    toast.success(t("Quantità scritte su {n} voci: puoi correggerle riga per riga.", { n: scelte.length }));
+    const inParti = Object.fromEntries(Object.entries(parti).map(([id, testo]) => [id, numero(testo)]));
+    const dopo = divisioni.reduce((v, d) => applicaDivisione(v, d, inParti), applicaNote(applicaProposte(voci, scelte), noteScelte));
+    const n = dopo.filter((v, i) => v !== voci[i]).length;
+    onCambia(dopo);
+    toast.success(noteScelte.length ? t("{n} voci aggiornate: puoi correggerle riga per riga.", { n }) : t("Quantità scritte su {n} voci: puoi correggerle riga per riga.", { n }));
     setAperto(false);
   };
 
   return (
     <>
       {avvisi.map((a) => <p key={a} className="flex items-start gap-1.5 text-[11px] text-slate-500"><Ruler className="mt-0.5 h-3 w-3 shrink-0" />{testoAvviso[a]}</p>)}
-      {proposte.length > 0 && rimandate !== firma && (
+      {(singole > 0 || divisioni.length > 0) && rimandate !== firma && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950">
           <Ruler className="h-4 w-4 shrink-0 text-emerald-700" />
           <span className="min-w-0 flex-1 basis-48">
-            {cambiate === proposte.length
-              ? t("Le misure del passo 2 sono cambiate: voci da aggiornare {n}.", { n: proposte.length })
-              : proposte.length === 1 ? t("1 voce può prendere la misura dal passo 2.") : t("{n} voci possono prendere le misure dal passo 2.", { n: proposte.length })}
+            {!singole
+              ? divisioni.map((d) => t("Dal passo 2: {n} {cosa} da dividere tra le voci", { n: quantita(d.totale, "cad"), cosa: nome(d.grandezza) })).join(" · ")
+              : cambiate === singole
+              ? t("Le misure del passo 2 sono cambiate: voci da aggiornare {n}.", { n: singole })
+              : singole === 1 ? t("1 voce può prendere la misura dal passo 2.") : t("{n} voci possono prendere le misure dal passo 2.", { n: singole })}
           </span>
           <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setRimandate(firma)}>{t("Non ora")}</Button>
-          <Button type="button" size="sm" variant="outline" className="h-8 bg-white px-2.5 text-xs" onClick={() => { setEscluse(new Set()); setAperto(true); }}>{t("Rivedi")}</Button>
+          <Button type="button" size="sm" variant="outline" className="h-8 bg-white px-2.5 text-xs" onClick={apri}>{t("Rivedi")}</Button>
         </div>
       )}
       <Dialog open={aperto} onOpenChange={setAperto}>
         <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("Misure dal passo 2")}</DialogTitle>
-            <DialogDescription>{t("Togli la spunta alle voci da lasciare come sono.")}</DialogDescription>
+            <DialogDescription>{singole ? t("Togli la spunta alle voci da lasciare come sono.") : t("Le voci lasciate vuote restano come sono.")}</DialogDescription>
           </DialogHeader>
-          <ul className="divide-y rounded-lg border">
+          {singole > 0 && <ul className="divide-y rounded-lg border">
             {proposte.map((p) => (
               <li key={p.id}>
                 <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/50">
-                  <Checkbox className="mt-0.5" checked={!escluse.has(p.id)} onCheckedChange={(si) => setEscluse((prima) => { const dopo = new Set(prima); if (si) dopo.delete(p.id); else dopo.add(p.id); return dopo; })} />
+                  <Checkbox className="mt-0.5" checked={!escluse.has(p.id)} onCheckedChange={(si) => cambiaSpunta(p.id, !!si)} />
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-sm">{p.descrizione}</span>
                     <span className="block text-[11px] text-muted-foreground">{nome(p.proposta.grandezza)}{p.proposta.stima ? ` · ${t("stima")}` : ""}</span>
@@ -124,10 +180,22 @@ export function MisureNelComputo<V extends Voce>({ voci, onCambia }: { voci: V[]
                 </label>
               </li>
             ))}
-          </ul>
+            {note.map((n) => (
+              <li key={n.id}>
+                <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-muted/50">
+                  <Checkbox className="mt-0.5" checked={!escluse.has(n.id)} onCheckedChange={(si) => cambiaSpunta(n.id, !!si)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="text-sm">{n.dopo}</span>
+                    <span className="block text-[11px] text-muted-foreground">{t("A corpo: il prezzo non cambia, la misura va nella descrizione.")}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>}
+          {divisioni.map((d) => <DividiTraVoci key={d.grandezza} divisione={d} parti={parti} onParte={(id, testo) => setParti((prima) => ({ ...prima, [id]: testo }))} />)}
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={() => setAperto(false)}>{t("Annulla")}</Button>
-            <Button type="button" disabled={!scelte.length} onClick={applica}>{t("Scrivi le quantità")}</Button>
+            <Button type="button" disabled={troppo || (!scelte.length && !noteScelte.length && !divise.some(({ somma }) => somma > 0))} onClick={applica}>{t("Scrivi le quantità")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

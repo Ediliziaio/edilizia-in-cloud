@@ -59,6 +59,8 @@ import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorriment
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PreventiviPipeline } from "./PreventiviPipeline";
+import type { SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
+import { conFirmaDigitale, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import { salvaSpostamentoPreventivo } from "@/lib/preventivi/salvaSpostamentoPipeline";
 import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
@@ -131,6 +133,8 @@ export interface UnifiedRow {
   stato_raw: string;
   /** Vinto senza la firma del cliente nel sistema (accordo a voce, contratto fuori dall'app). */
   senzaFirma?: boolean;
+  /** Vinto: firmato nel sistema (digitale o dal link). Un contratto su carta caricato non lo è. */
+  firmaDigitale?: boolean;
   /** Lo stato prima che una fase commerciale scelta a mano lo spostasse «In corso» (per il popup). */
   statoBase?: UnifiedStato;
   /** «Perso» perché è passata la validità: si legge «Scaduto», come nella pagina del preventivo. */
@@ -144,15 +148,16 @@ export interface UnifiedRow {
   href: string;
 }
 
-export const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : STATO_UNIF_LABEL[r.stato_unif];
+export const targaStato = (r: UnifiedRow) => r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: r.firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : STATO_UNIF_LABEL[r.stato_unif];
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
-function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
+function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: FirmaModulo) {
   const stato_unif = statoConFirma(progetto, firma);
-  return { stato_unif, scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta" };
+  return { stato_unif, scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta", firmaDigitale: conFirmaDigitale(firma) };
 }
 
-const FIRME_VUOTE = new Map<string, { status: string; sent_at: string | null }>();
+type FirmaModulo = { status: string; sent_at: string | null; signed_at?: string | null; firma_modo?: string | null };
+const FIRME_VUOTE = new Map<string, FirmaModulo>();
 
 export const TIPO_LABEL: Record<PreventivoTipo, { label: string; className: string; color: string; Icon: React.ComponentType<{ className?: string }> }> = {
   classico:         { label: "Storico",         className: "bg-slate-100 text-slate-700 border-slate-200",   color: "#64748b", Icon: FileText },
@@ -409,7 +414,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       const convertiti = preventiviConvertitiInModulo(companyId!);
       const data = await leggiPagine((from,to)=>supabase
         .from("quotes")
-        .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, signed_at, status, total, salesperson_id, created_at, updated_at, revision_number, source")
+        .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, signed_at, firma_modo, status, total, salesperson_id, created_at, updated_at, revision_number, source")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -420,7 +425,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // faceva comparire due volte, una come «Classico» vuoto.
       return (data as Array<{
         id: string; quote_number: string; title?: string | null; description?: string | null; client_name: string | null; client_company?: string | null; client_email?: string | null; client_phone?: string | null; client_tipo?: string | null; client_fiscal_code?: string | null; client_vat_number?: string | null; expires_at?: string | null; viewed_at?: string | null; signed_at?: string | null;
-        status: string; total: number | null; salesperson_id: string | null;
+        firma_modo?: string | null; status: string; total: number | null; salesperson_id: string | null;
         created_at: string; updated_at: string | null;
         revision_number: number | null; source: string | null;
       // La bozza classica diventata un progetto di modulo (Bagni da WhatsApp…) la mostra già
@@ -434,8 +439,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     queryKey: ["unified-prev-firme-moduli", companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const righe = await leggiPagine((from,to)=>supabase.from("quotes").select("source, status, sent_at").eq("company_id", companyId!).like("source", "modulo:%").is("deleted_at", null).order("id").range(from,to));
-      return new Map((righe as Array<{ source: string; status: string; sent_at: string | null }>).map(q => [q.source.slice("modulo:".length), q]));
+      const righe = await leggiPagine((from,to)=>supabase.from("quotes").select("source, status, sent_at, signed_at, firma_modo").eq("company_id", companyId!).like("source", "modulo:%").is("deleted_at", null).order("id").range(from,to));
+      return new Map((righe as Array<FirmaModulo & { source: string }>).map(q => [q.source.slice("modulo:".length), q]));
     },
   });
 
@@ -448,9 +453,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     queryFn: async () => {
       const [cloud, firme] = await Promise.all([
         elencaComputiCloud(companyId!).catch((): RiepilogoComputoCloud[] => []),
-        leggiPagine((from,to)=>supabase.from("quotes").select("source, quote_number, status, total, updated_at").eq("company_id", companyId!).like("source", "modulo:computo:%").is("deleted_at", null).order("id").range(from,to)),
+        leggiPagine((from,to)=>supabase.from("quotes").select("source, quote_number, status, total, updated_at, signed_at, firma_modo").eq("company_id", companyId!).like("source", "modulo:computo:%").is("deleted_at", null).order("id").range(from,to)),
       ]);
-      const firma = new Map(((firme ?? []) as Array<{ source: string; quote_number: string | null; status: string; total: number | null; updated_at: string | null }>).map(q => [q.source.slice("modulo:computo:".length), q]));
+      const firma = new Map(((firme ?? []) as Array<{ source: string; quote_number: string | null; status: string; total: number | null; updated_at: string | null; signed_at: string | null; firma_modo: string | null }>).map(q => [q.source.slice("modulo:computo:".length), q]));
       const visti = new Set(cloud.map(c => c.id));
       const locali = user?.id ? (() => { try { return elencaComputiPreventivo(localStorage, companyId!, user.id).filter(l => !visti.has(l.id)); } catch { return []; } })() : [];
       return [
@@ -498,7 +503,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       const data = await leggiPagine((from,to)=>(supabase as any)
         .from("fv_progetti")
         .select(`
-          id, numero, modello:modello_snapshot->>modelId, stato, indirizzo, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota,
+          id, numero, modello:modello_snapshot->>modelId, stato, indirizzo, firmato_il, firma_modo, prezzo_vendita_iva_inclusa, prezzo_vendita_manuale, kit_bundle_id, kit_prezzo, iva_aliquota,
           created_by, created_at, updated_at, cliente_nome, cliente_cognome, cliente_email, cliente_telefono, cliente_tipo, cliente_ragione_sociale, cliente_codice_fiscale, cliente_partita_iva,
           cliente:marketing_contacts(first_name, last_name)
         `)
@@ -509,7 +514,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         .order("id").range(from,to));
       type ClienteJoin = { first_name: string | null; last_name: string | null } | null;
       type Row = ImportoPreventivoFvInput & {
-        id: string; numero: string; stato: string; indirizzo?: string | null;
+        id: string; numero: string; stato: string; indirizzo?: string | null; firmato_il?: string | null; firma_modo?: string | null;
         prezzo_vendita_iva_inclusa: number | null;
         created_by: string | null;
         created_at: string; updated_at: string | null;
@@ -523,6 +528,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         indirizzo: r.indirizzo,
         email: r.cliente_email, telefono: r.cliente_telefono,
         stato: r.stato,
+        firmato_il: r.firmato_il ?? null, firma_modo: r.firma_modo ?? null,
         // Il totale come lo dice la pagina del preventivo: la bozza col prezzo a corpo o col kit non ha ancora il
         // totale calcolato (lo scrive solo il calcolo finanziario) e l'elenco mostrava «—».
         importo: importoPreventivoFv(r),
@@ -765,6 +771,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         referente: q.client_tipo !== "privato" && q.client_company?.trim() ? q.client_name : null,
         scadenza: q.expires_at ?? null, apertoIl: q.viewed_at ?? null,
         senzaFirma: mapClassicoStato(q.status) === "vinto" && !q.signed_at,
+        firmaDigitale: conFirmaDigitale(q),
         ...(() => {
           // Un preventivo di prima senza tipo è un'azienda se ha ragione sociale o partita IVA, come nel preventivo.
           const t = q.client_tipo ? tipoCliente(q.client_tipo) : q.client_company?.trim() || q.client_vat_number?.trim() ? "azienda" : "privato";
@@ -814,6 +821,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         commerciale_id: f.created_by,
         commerciale_nome: f.created_by ? commercialeNameById.get(f.created_by) ?? null : null,
         stato_unif: mapFotovoltaicoStato(f.stato),
+        firmaDigitale: conFirmaDigitale({ signed_at: f.firmato_il, firma_modo: f.firma_modo }),
         stato_raw: f.stato,
         totale: f.importo != null ? Number(f.importo) : null,
         data: f.updated_at ?? f.created_at,
@@ -967,6 +975,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         commerciale_id: null, commerciale_nome: null,
         ...situazioneCommerciale(c.firma?.status ?? "bozza", fasiSalvate?.get(c.id)),
         scaduto: normalizzaStatoPreventivo(c.firma?.status) === "scaduta",
+        senzaFirma: mapClassicoStato(c.firma?.status) === "vinto" && !c.firma?.signed_at,
+        firmaDigitale: conFirmaDigitale(c.firma),
         stato_raw: c.firma?.status ?? "bozza",
         totale: c.firma?.total != null ? Number(c.firma.total) : c.importo,
         data: c.data,
@@ -988,9 +998,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     return rows;
   }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   /** Stessa mossa della pipeline: usata dalla pipeline e dal popup del preventivo. */
-  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato) => {
+  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato, piano?: SpostamentoPreventivo) => {
     if (!companyId || !canEditPreventivi) throw new Error(tr("Spostamento non disponibile"));
-    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione); }
+    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione, piano); }
     catch (error) {
       toast.error(tr("Spostamento non riuscito"), { description: error instanceof Error ? tr(error.message) : tr("Lo stato è cambiato o non hai i permessi. Aggiorna l’elenco.") });
       void queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });

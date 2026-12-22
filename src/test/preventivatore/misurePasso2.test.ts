@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applicaMisura, applicaProposte, misuraDellaVoce, misurePasso2, motivoDaPasso2, proposteComputo, quantitaVenutaDalPasso2, segnaVociNuove,
+  applicaDivisione, applicaMisura, applicaNote, applicaProposte, divisioniComputo, noteACorpo, misuraDellaVoce, misurePasso2, motivoDaPasso2, proposteComputo, quantitaVenutaDalPasso2, segnaVociNuove,
   type DatiPasso2, type ModuloEdile,
 } from "@/lib/preventivatore/misurePasso2";
 import { vociConsigliate, voceDaConsiglio } from "@/lib/preventivatore/vociConsigliate";
@@ -279,5 +279,64 @@ describe("Avvisi che diventano voci", () => {
     expect(voceDaConsiglio(lineaVita, listino, misure, [])).toMatchObject({ prezzo_unitario: 0, quantita: 1, unita_misura: "corpo" });
     // Quanto amianto c'è non si sa: la quantità resta da definire.
     expect(voceDaConsiglio(bonifica, listino, misure, [])).toMatchObject({ prezzo_unitario: 35, quantita: null, unita_misura: "mq" });
+  });
+});
+
+describe("Un numero solo per più voci", () => {
+  const punti = (n: number) => misurePasso2("elettrico", { numero_punti: n });
+  const luce = voce("l", "Fornitura e posa punto luce deviato", "cad"), presa = voce("p", "Fornitura e posa punto presa 10/16 A", "cad");
+  const altre = [voce("q", "Quadro elettrico", "cad"), voce("d", "Punto dati con presa RJ45", "cad")];
+  it("chiede come dividere i punti fra luci e prese, senza proporre un numero", () => {
+    const voci = [luce, presa, ...altre];
+    expect(proposteComputo(voci, punti(48))).toEqual([]);
+    expect(divisioniComputo(voci, punti(48))).toMatchObject([{ grandezza: "punti", totale: 48, disponibile: 48, voci: [{ id: "l" }, { id: "p" }] }]);
+  });
+  it("scrive solo le parti decise, poi non richiede; se il totale cambia richiede", () => {
+    const voci = [luce, presa, ...altre];
+    const dopo = applicaDivisione(voci, divisioniComputo(voci, punti(48))[0], { l: 47, p: 1, q: 9 });
+    expect(dopo.map((v) => v.quantita)).toEqual([47, 1, 1, 1]);
+    expect(dopo[2]).toBe(voci[2]);
+    expect(quantitaVenutaDalPasso2(dopo[0])).toBe(47);
+    expect(progressioneVoceSchema.safeParse(dopo[0].progressione_dati).success).toBe(true);
+    expect(divisioniComputo(dopo, punti(48))).toEqual([]);
+    expect(divisioniComputo(dopo, punti(50))[0].voci.map((v) => v.prima)).toEqual([47, 1]);
+  });
+  it("le quantità scritte a mano si tolgono dal totale e non si toccano", () => {
+    const [d] = divisioniComputo([{ ...luce, quantita: 30 }, presa], punti(48));
+    expect(d).toMatchObject({ disponibile: 18, voci: [{ id: "p" }] });
+    expect(divisioniComputo([{ ...luce, quantita: 48 }, presa], punti(48))).toEqual([]);
+  });
+  it("con la voce che tiene insieme luci e prese resta la proposta di prima", () => {
+    const voci = [voce("i", "Punto luce/presa", "cad"), luce];
+    expect(divisioniComputo(voci, punti(48))).toEqual([]);
+    expect(proposteComputo(voci, punti(48)).map((p) => p.proposta.valore)).toEqual([48]);
+  });
+  it("vale per split e radiatori, anche se divisi per stanza; uno solo resta una proposta", () => {
+    const split = [voce("a", "Unità interna split 9000 BTU", "cad"), voce("b", "Unità interna split 12000 BTU", "cad")];
+    const clima = misurePasso2("climatizzazione", { numero_unita_interne: 4 });
+    expect(divisioniComputo(split, clima)).toHaveLength(1);
+    expect(divisioniComputo(split.slice(0, 1), clima)).toEqual([]);
+    const radiatori = [voce("a", "Radiatore in alluminio", "cad", { ambiente: "Cucina" }), voce("b", "Radiatore in alluminio", "cad", { ambiente: "Camera" })];
+    expect(divisioniComputo(radiatori, misurePasso2("termoidraulico", { numero_terminali: 9 }))).toHaveLength(1);
+  });
+});
+
+describe("Voci a corpo: la misura va nella descrizione", () => {
+  const piscina = (mq: number) => misurePasso2("piscine", { immobile_superficie_mq: mq });
+  const copertura = voce("a", "Fornitura e posa copertura isotermica", "corpo");
+  it("quantità e unità restano quelle, la descrizione dice quanto comprende", () => {
+    const note = noteACorpo([copertura], piscina(32.5));
+    const [dopo] = applicaNote([copertura], note);
+    expect(dopo).toEqual({ ...copertura, descrizione: "Fornitura e posa copertura isotermica (32,5 m²)" });
+    expect(noteACorpo([dopo], piscina(32.5))).toEqual([]);
+    expect(noteACorpo([dopo], piscina(40))[0].dopo).toBe("Fornitura e posa copertura isotermica (40 m²)");
+  });
+  it("niente se la misura è già scritta, se è una stima, o se due voci fanno lo stesso lavoro", () => {
+    expect(noteACorpo([{ ...copertura, descrizione: "Copertura isotermica da 28 mq" }], piscina(32))).toEqual([]);
+    expect(noteACorpo([voce("g", "Posa grondaie in rame", "corpo")], misurePasso2("tetti", TETTO))).toEqual([]);
+    expect(noteACorpo([copertura, { ...copertura, id: "b" }], piscina(32))).toEqual([]);
+  });
+  it("i pezzi si scrivono come numero", () => {
+    expect(noteACorpo([voce("r", "Radiatori in alluminio", "a corpo")], misurePasso2("termoidraulico", { numero_terminali: 9 }))[0].dopo).toBe("Radiatori in alluminio (n. 9)");
   });
 });

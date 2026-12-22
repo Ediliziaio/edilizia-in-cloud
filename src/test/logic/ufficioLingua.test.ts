@@ -2627,6 +2627,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/moduli/FinanziamentoQuoteToggle.tsx",
     "src/components/moduli/InterventoScelto.tsx",
     "src/components/moduli/InviaFirmaCard.tsx",
+    "src/components/moduli/MenuStatoCommerciale.tsx",
+    "src/components/moduli/StatoCommercialeModulo.tsx",
     "src/components/moduli/ModuleConversionSummary.tsx",
     "src/components/moduli/ObiettivoETempiCard.tsx",
     "src/components/moduli/PianoPagamentoCard.tsx",

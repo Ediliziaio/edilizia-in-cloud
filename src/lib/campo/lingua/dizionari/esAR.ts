@@ -11593,7 +11593,6 @@ const dizionario: Dizionario = {
   "Costo evitabile €/kWh": "Costo evitable €/kWh",
   "Prepara il preventivo con o senza disegno: la mappa e il piano di posa sono facoltativi.": "Prepará el presupuesto con o sin dibujo: el mapa y el plano de colocación son opcionales.",
   "Scegli numero e modello dei pannelli nella fase Impianto. La capienza del tetto resta da verificare con il sopralluogo.": "Elegí el número y el modelo de los paneles en la fase Instalación. La capacidad del tejado queda por verificar con la visita técnica.",
-  "Seleziona l’indirizzo completo nella fase Immobile: la località serve per ricavare la stima solare.": "Seleccioná la dirección completa en la fase Inmueble: la localidad hace falta para obtener la estimación solar.",
   "Nella fase Impianto puoi disporre i pannelli e vedere il tetto in 2D e 3D.": "En la fase Instalación podés disponer los paneles y ver el tejado en 2D y 3D.",
   "Inserisci tu i parametri se le altre fonti non rispondono.": "Ingresá vos los parámetros si las otras fuentes no responden.",
   "Procedi alla configurazione impianto per dimensionare l'investimento.": "Pasá a la configuración de la instalación para dimensionar la inversión.",

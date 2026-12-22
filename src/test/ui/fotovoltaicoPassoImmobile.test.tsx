@@ -45,7 +45,7 @@ describe("coordinate", () => {
   it("indirizzo cambiato e non trovato: le coordinate di prima si fanno vedere", async () => {
     invoke.mockResolvedValue({ data: {}, error: null });
     render(<Prova iniziale={MILANO} />);
-    fireEvent.blur(screen.getByLabelText("Indirizzo completo *"));
+    fireEvent.blur(screen.getByLabelText("Indirizzo completo"));
     await waitFor(() => expect(screen.getByText(/Non ho trovato la posizione/)).toBeInTheDocument());
     expect(lat()).toBeVisible();
     expect(ultimo().latitudine).toBe(MILANO.latitudine);
@@ -53,7 +53,7 @@ describe("coordinate", () => {
   it("trovate dal servizio: si compilano e restano chiuse", async () => {
     invoke.mockResolvedValue({ data: { lat: 45.07, lng: 7.68, comune: "Torino" }, error: null });
     render(<Prova iniziale={{ indirizzo: "Via Po 1, Torino" }} />);
-    fireEvent.blur(screen.getByLabelText("Indirizzo completo *"));
+    fireEvent.blur(screen.getByLabelText("Indirizzo completo"));
     await waitFor(() => expect(ultimo().latitudine).toBe(45.07));
     expect(lat()).not.toBeVisible();
   });

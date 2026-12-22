@@ -1,4 +1,5 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { clientePrivatoFv } from "../../../../supabase/functions/_shared/fvDetrazione";
 import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
@@ -894,7 +895,7 @@ function FotovoltaicoWizard() {
         return { valido: true };
       }
       case 2: {
-        if (!data.indirizzo.trim()) return { valido: false, motivo: "Indirizzo obbligatorio" };
+        // Niente è obbligatorio, nemmeno l'indirizzo (Florin, 22/12/2026): si chiede solo quando si calcola la resa.
         // Coordinate: consigliate per la stima solare (Solar API/PVGIS) ma NON bloccano
         // l'avanzamento — con l'autocomplete si compilano da sole; se il geocoding non le
         // trova l'utente può proseguire e rifinirle dopo. Se PRESENTI, devono essere in Italia.
@@ -914,6 +915,8 @@ function FotovoltaicoWizard() {
       }
       case 5: {
         const sito = validaDatiTettoFv(data);
+        if (!(Number(data.ore_sole_annue) > 0) && (data.latitudine == null || data.longitudine == null))
+          return { valido: false, motivo: t("Per la resa serve l'indirizzo (fase Immobile) oppure le ore di sole scritte a mano in Impianto · Posa sul tetto") };
         if (!sito.valido) return sito;
         const issues = problemiConfigurazioneFv(data);
         return issues.length ? { valido: false, motivo: issues[0] } : { valido: true };
@@ -933,7 +936,7 @@ function FotovoltaicoWizard() {
       default:
         return { valido: false, motivo: "Step sconosciuto" };
     }
-  }, [step, data, scenarioFin, progettoId]);
+  }, [step, data, scenarioFin, progettoId, t]);
 
   const stepValido = stepValidation.valido;
 
@@ -970,8 +973,12 @@ function FotovoltaicoWizard() {
   };
 
   // ─── Step 2 → onboarding cliente (crea progetto in DB) ────────────────────
+  // Il server chiede un titolo di almeno tre lettere: è il nome del cliente.
+  const puoCreareBozza = `${data.cliente_nome} ${data.cliente_cognome}`.trim().length >= 3;
   const handleSalvaStep2 = async (): Promise<boolean> => {
-    if (!data.indirizzo || data.latitudine == null || data.longitudine == null) return false;
+    if (!puoCreareBozza) return false;
+    // La posizione vale solo intera: una coordinata sola non dice dov'è l'impianto.
+    const conPosizione = data.latitudine != null && data.longitudine != null;
     setSalvando(true);
     setAutoSaveState("saving");
     try {
@@ -1020,8 +1027,8 @@ function FotovoltaicoWizard() {
               cap: data.cap || undefined,
               regione: data.regione || undefined,
               popolazione_comune: data.popolazione_comune ?? undefined,
-              latitudine: data.latitudine,
-              longitudine: data.longitudine,
+              latitudine: conPosizione ? data.latitudine : null,
+              longitudine: conPosizione ? data.longitudine : null,
               tipologia_immobile: data.tipologia_immobile,
               superficie_immobile_mq: data.superficie_immobile_mq ?? undefined,
               prima_casa: data.prima_casa,
@@ -2153,9 +2160,9 @@ function FotovoltaicoWizard() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Salvare come bozza?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {data.indirizzo && data.latitudine != null && data.longitudine != null
+              {puoCreareBozza
                 ? t("I dati inseriti verranno salvati come bozza: la ritroverai nella lista preventivi e al prossimo \"Nuovo preventivo\".")
-                : t("Per salvare la bozza sul server serve almeno l'indirizzo dell'impianto. I dati inseriti restano comunque memorizzati su questo dispositivo e verranno ripresi al prossimo accesso.")}
+                : t("Per salvare la bozza sul server serve almeno il nome del cliente. I dati inseriti restano comunque memorizzati su questo dispositivo e verranno ripresi al prossimo accesso.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2169,7 +2176,7 @@ function FotovoltaicoWizard() {
             >
               {t("Esci senza salvare")}
             </AlertDialogAction>
-            {data.indirizzo && data.latitudine != null && data.longitudine != null && (
+            {puoCreareBozza && (
               <AlertDialogAction
                 onClick={async () => {
                   // Prima usciva con «Bozza salvata» anche quando il salvataggio falliva.
@@ -2713,8 +2720,9 @@ export function Step2Immobile({
 
       <div className="grid lg:grid-cols-2 gap-4">
         <FvCard title={t("Indirizzo impianto")}>
+          <div className="mb-3"><PassoFacoltativo /></div>
           <div className="mb-3">
-            <Label htmlFor="fv-indirizzo">{t("Indirizzo completo *")}</Label>
+            <Label htmlFor="fv-indirizzo">{t("Indirizzo completo")}</Label>
             <CampoIndirizzo
               id="fv-indirizzo"
               placeholder={t("Inizia a digitare: Via Roma 12, Milano…")}
@@ -3117,9 +3125,9 @@ export function Step4Tetto({
               {analizzando ? t("Calcolo in corso…") : t("Ricalcola dalla località")}
             </Button>
           </div>
-          {(data.latitudine == null || data.longitudine == null) && <p className="mt-3 text-xs text-slate-500">{t("Seleziona l’indirizzo completo nella fase Immobile: la località serve per ricavare la stima solare.")}</p>}
+          {(data.latitudine == null || data.longitudine == null) && <p className="mt-3 text-xs text-slate-500">{t("Senza indirizzo la stima solare non si calcola da sola: aggiungilo nella fase Immobile oppure scrivi qui sotto le ore a mano.")}</p>}
           <p className="mt-3 text-xs text-slate-500">{t("La stima automatica assume orientamento sud e inclinazione di 30°. Nessuna vista satellitare o disposizione dei pannelli viene inserita nel documento.")}</p>
-          <details className="mt-4 border-t border-slate-200 pt-3">
+          <details className="mt-4 border-t border-slate-200 pt-3" open={data.latitudine == null || data.longitudine == null || undefined}>
             <summary className="cursor-pointer text-sm font-medium text-slate-600">{t("Impostazioni avanzate · dato solare manuale")}</summary>
             <div className="mt-3 max-w-sm">
               <Label htmlFor="fv-ore-senza-mappa">{t("Ore equivalenti annue")}</Label>

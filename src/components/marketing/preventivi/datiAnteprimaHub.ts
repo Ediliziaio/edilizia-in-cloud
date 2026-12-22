@@ -20,13 +20,16 @@ type Progetto = {
   /** Dove sta la nota interna (il fotovoltaico non ne ha). */
   nota?: string;
   opportunita: string;
+  /** Dove sta l'indirizzo dei lavori, e il sopralluogo da cui è nato (se il modulo lo tiene). */
+  indirizzo: string;
+  sopralluogo?: string;
   /** Tabella delle voci con costo materiali e manodopera, per i moduli edili. */
   voci?: string;
 };
 
 const PROGETTI: Partial<Record<PreventivoTipo, Progetto>> = {
-  serramenti: { tabella: "sr_progetti", colonne: "id,created_at,firmato_il,note_interne,opportunita_id,ordine_id", nota: "note_interne", opportunita: "opportunita_id" },
-  fotovoltaico: { tabella: "fv_progetti", colonne: "id,created_at,firmato_il,opportunita_crm_id,ordine_id,costo_totale_netto,margine_eur,margine_pct", opportunita: "opportunita_crm_id" },
+  serramenti: { tabella: "sr_progetti", colonne: "id,created_at,firmato_il,note_interne,opportunita_id,ordine_id,cliente_id,cantiere_indirizzo,sopralluogo_id", nota: "note_interne", opportunita: "opportunita_id", indirizzo: "cantiere_indirizzo", sopralluogo: "sopralluogo_id" },
+  fotovoltaico: { tabella: "fv_progetti", colonne: "id,created_at,firmato_il,opportunita_crm_id,ordine_id,costo_totale_netto,margine_eur,margine_pct,cliente_id,indirizzo,firma_modo,firmato_da,contratto_firmato", opportunita: "opportunita_crm_id", indirizzo: "indirizzo" },
   ...Object.fromEntries(
     (
       [
@@ -35,7 +38,7 @@ const PROGETTI: Partial<Record<PreventivoTipo, Progetto>> = {
       ] as const
     ).map(([tipo, k]) => [
       tipo,
-      { tabella: `${k}_progetti`, colonne: "id,created_at,note,opportunita_id,ordine_id,totale_imponibile", nota: "note", opportunita: "opportunita_id", voci: `${k}_computo_voci` },
+      { tabella: `${k}_progetti`, colonne: `id,created_at,note,opportunita_id,ordine_id,totale_imponibile,cliente_id,cantiere_indirizzo${k === "bgn" ? ",survey_id" : ""}`, nota: "note", opportunita: "opportunita_id", indirizzo: "cantiere_indirizzo", sopralluogo: k === "bgn" ? "survey_id" : undefined, voci: `${k}_computo_voci` },
     ]),
   ),
 };
@@ -43,12 +46,18 @@ const PROGETTI: Partial<Record<PreventivoTipo, Progetto>> = {
 export type DatiProgetto = {
   creato: string | null;
   firmatoIl: string | null;
+  /** Solo il fotovoltaico tiene la firma nel progetto: gli altri nel documento del cliente. */
+  firma: { firma_modo: string | null; signed_at: string | null; signed_by_name: string | null; contratto_firmato: unknown };
   nota: string | null;
   /** Colonna della nota, se si può scrivere dal popup. */
   colonnaNota: string | null;
   tabella: string;
   opportunitaId: string | null;
   ordineId: string | null;
+  /** Chi è stato scelto nel preventivo: un contatto del CRM o un cliente dell'anagrafica. */
+  clienteId: string | null;
+  indirizzo: string | null;
+  sopralluogoId: string | null;
   /** Costo interno: dal progetto (fotovoltaico) o somma delle voci (moduli edili). `null` = non si sa. */
   costo: number | null;
   /** Imponibile su cui si calcola il margine, se diverso dal totale IVA inclusa. */
@@ -93,15 +102,96 @@ export function useDatiProgetto(r: UnifiedRow, company: string, abilitato: boole
       return {
         creato: (p.created_at as string) ?? null,
         firmatoIl: (p.firmato_il as string) ?? null,
+        firma: {
+          firma_modo: (p.firma_modo as string) ?? null, signed_at: (p.firmato_il as string) ?? null,
+          signed_by_name: (p.firmato_da as string) ?? null, contratto_firmato: p.contratto_firmato ?? null,
+        },
         nota: c.nota ? ((p[c.nota] as string) ?? null) : null,
         colonnaNota: c.nota ?? null,
         tabella: c.tabella,
         opportunitaId: (p[c.opportunita] as string) ?? null,
         ordineId: (p.ordine_id as string) ?? null,
+        clienteId: (p.cliente_id as string) ?? null,
+        indirizzo: (p[c.indirizzo] as string)?.trim() || null,
+        sopralluogoId: c.sopralluogo ? ((p[c.sopralluogo] as string) ?? null) : null,
         costo: conCosti ? costo : null,
         imponibile,
         marginePct: conCosti ? marginePct : null,
         vociSenzaCosto: conCosti ? vociSenzaCosto : 0,
+      };
+    },
+  });
+}
+
+/** Il computo tiene cliente, opportunità e cantiere nella sua bozza. Una bozza solo su questo computer non ne ha qui. */
+export function useCollegamentiComputo(company: string, id: string, abilitato: boolean) {
+  return useQuery({
+    queryKey: ["hub-computo", company, id],
+    enabled: abilitato && !!company,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await db.from("computo_preventivo_drafts")
+        .select("contatto:payload->>clienteId,cliente:payload->>clienteAnagraficaId,opportunita:payload->>opportunitaId,indirizzo:payload->>cantiere_indirizzo")
+        .eq("company_id", company).eq("id", id).maybeSingle();
+      if (error) throw error;
+      return data as { contatto: string | null; cliente: string | null; opportunita: string | null; indirizzo: string | null } | null;
+    },
+  });
+}
+
+export type Collegamenti = {
+  contatto: { id: string; nome: string; telefono: string | null; email: string | null } | null;
+  cliente: { id: string; nome: string; telefono: string | null; email: string | null } | null;
+  opportunita: { id: string; nome: string; fase: string | null; valore: number | null; prossima: string | null } | null;
+  sopralluoghi: { id: string; codice: string | null }[];
+};
+
+/** Persona e azienda insieme, quando ci sono tutte e due: «Giulia Fabbri · Abitare Progetti Srl». */
+const nomeScheda = (azienda: unknown, nome: unknown, cognome: unknown) =>
+  [...new Set([[nome, cognome].map((v) => String(v ?? "").trim()).filter(Boolean).join(" "), String(azienda ?? "").trim()])].filter(Boolean).join(" · ");
+
+/**
+ * Le schede a cui il preventivo è collegato, coi loro nomi (22/12/2026). `chi` può essere un contatto o un
+ * cliente: i preventivatori tengono un solo `cliente_id` per entrambi. Quello che chi guarda non può leggere,
+ * o che non esiste più, resta vuoto: il popup non mostra un collegamento che porta a una pagina vuota.
+ */
+export function useSchedeCollegate(company: string, ids: { chi: string[]; opportunita: string | null; sopralluogo: string | null }, abilitato: boolean) {
+  return useQuery({
+    queryKey: ["hub-schede", company, ids],
+    enabled: abilitato && !!company && (ids.chi.length > 0 || !!ids.opportunita || !!ids.sopralluogo),
+    retry: false,
+    queryFn: async (): Promise<Collegamenti> => {
+      const riga = async (tabella: string, colonne: string, id: string[]) => {
+        if (!id.length) return null;
+        const { data, error } = await db.from(tabella).select(colonne).eq("company_id", company).is("deleted_at", null).in("id", id).limit(1).maybeSingle();
+        if (error) throw error;
+        return data as unknown as Record<string, unknown> | null;
+      };
+      const sopralluoghi = async () => {
+        const filtri = [ids.sopralluogo && `id.eq.${ids.sopralluogo}`, ids.opportunita && `opportunity_id.eq.${ids.opportunita}`].filter(Boolean);
+        if (!filtri.length) return [];
+        const { data } = await db.from("surveys").select("id,code").eq("company_id", company).or(filtri.join(",")).order("updated_at", { ascending: false }).limit(3);
+        return ((data ?? []) as Array<{ id: string; code: string | null }>).map((x) => ({ id: x.id, codice: x.code }));
+      };
+      const o = await riga("marketing_opportunities", "id,name,value,contact_id,next_action,stage:marketing_pipeline_stages(name)", ids.opportunita ? [ids.opportunita] : []);
+      // Senza un contatto scelto nel preventivo vale quello dell'opportunità.
+      const chi = ids.chi.length ? ids.chi : o?.contact_id ? [String(o.contact_id)] : [];
+      const [c, p, s] = await Promise.all([
+        riga("marketing_contacts", "id,first_name,last_name,company_name,phone,email,customer_profile_id", chi),
+        riga("profiles", "id,first_name,last_name,business_name,phone,email", chi),
+        sopralluoghi(),
+      ]);
+      const cliente = p ?? (c?.customer_profile_id ? await riga("profiles", "id,first_name,last_name,business_name,phone,email", [String(c.customer_profile_id)]) : null);
+      const scheda = (x: Record<string, unknown> | null, azienda: string) =>
+        x && { id: String(x.id), nome: nomeScheda(x[azienda], x.first_name, x.last_name), telefono: (x.phone as string) || null, email: (x.email as string) || null };
+      return {
+        contatto: scheda(c, "company_name"),
+        cliente: scheda(cliente, "business_name"),
+        opportunita: o && {
+          id: String(o.id), nome: String(o.name ?? ""), fase: (o.stage as { name?: string } | null)?.name ?? null,
+          valore: o.value == null ? null : Number(o.value), prossima: (o.next_action as string) || null,
+        },
+        sopralluoghi: s,
       };
     },
   });
