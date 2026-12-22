@@ -28,6 +28,14 @@ export function isCoordinataItalia(lat: number | null, lng: number | null): bool
 }
 
 /**
+ * Il profilo di un privato segue la risposta «prima o seconda casa» del passo Immobile. I conti guardano solo
+ * quella (`prima_casa`): il profilo distingue soltanto privato e azienda, quindi tenerli pari non cambia un numero.
+ */
+export function profiloPrivato(primaCasa: boolean): "privato_prima" | "privato_seconda" {
+  return primaCasa ? "privato_prima" : "privato_seconda";
+}
+
+/**
  * Valida che ISEE sia coerente con il reddito annuo dichiarato.
  * Una ISEE molto più alta del reddito è statisticamente impossibile (ISEE
  * include patrimonio e composizione famiglia, ma raramente è > 3× reddito).

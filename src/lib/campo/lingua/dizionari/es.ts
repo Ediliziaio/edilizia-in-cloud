@@ -76216,5 +76216,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "El presupuesto está firmado o ya es una obra: no se reabre desde aquí.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "Cambiar el estado no envía nada al cliente: registra también las entregas en mano o por WhatsApp.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "Vuelve a «En curso»: podrás marcarlo de nuevo como ganado o perdido.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "Cómo es la ventana actual, la comparación en el PDF y los trabajos de montaje.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "Solución propuesta, por qué elegiros, qué está incluido y próximos pasos.",
+  "Coordinate": "Coordenadas",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "No he encontrado la ubicación de esta dirección. Comprueba las coordenadas: sirven para estimar cuánto sol recibe el tejado.",
+  "Altri dati facoltativi": "Otros datos opcionales",
+  "{n} abitanti": "{n} habitantes",
+  "superficie e abitanti del comune": "superficie y habitantes del municipio",
+  "Resta nella scheda del preventivo: non cambia i conti.": "Se queda en la ficha del presupuesto: no cambia los cálculos.",
+  "Abitanti del comune": "Habitantes del municipio",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "Solo sirve para el aviso sobre comunidades energéticas, por debajo de 50.000 habitantes.",
 };
 export default dizionario;

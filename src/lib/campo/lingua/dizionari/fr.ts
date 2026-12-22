@@ -76216,5 +76216,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "Le devis est signé ou est déjà devenu un chantier : il ne se rouvre pas d'ici.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "Changer le statut n'envoie rien au client : enregistrez aussi les remises en main propre ou par WhatsApp.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "Il revient « En cours » : vous pourrez de nouveau le marquer gagné ou perdu.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "La menuiserie actuelle, la comparaison dans le PDF et les travaux de pose.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "Solution proposée, pourquoi vous choisir, ce qui est inclus et prochaines étapes.",
+  "Coordinate": "Coordonnées GPS",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "Je n'ai pas trouvé la position de cette adresse. Vérifie les coordonnées : elles servent à estimer l'ensoleillement du toit.",
+  "Altri dati facoltativi": "Autres données facultatives",
+  "{n} abitanti": "{n} habitants",
+  "superficie e abitanti del comune": "surface et habitants de la commune",
+  "Resta nella scheda del preventivo: non cambia i conti.": "Reste dans la fiche du devis : ne change pas les calculs.",
+  "Abitanti del comune": "Habitants de la commune",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "Sert seulement à l'avis sur les communautés énergétiques, sous 50 000 habitants.",
 };
 export default dizionario;

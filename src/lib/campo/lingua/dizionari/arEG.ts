@@ -76216,5 +76216,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "العرض متوقّع أو بقى شغلانة خلاص: مش بيتفتح من هنا.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "تغيير الحالة مش بيبعت حاجة للعميل: سجّل كمان التسليم باليد أو على واتساب.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "بيرجع «جاري»: تقدر تعلّمه تاني إنه اتكسب أو خسران.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "حالة الشباك الحالي، والمقارنة في الـ PDF، وأعمال التركيب.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "الحل المقترح، وليه يختاروكم، وإيه اللي داخل في السعر، والخطوات الجاية.",
+  "Coordinate": "الإحداثيات",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "ملقتش مكان العنوان ده. راجع الإحداثيات: بنستخدمها عشان نقدّر السطح بياخد شمس قد إيه.",
+  "Altri dati facoltativi": "بيانات تانية اختيارية",
+  "{n} abitanti": "{n} نسمة",
+  "superficie e abitanti del comune": "المساحة وعدد سكان البلدية",
+  "Resta nella scheda del preventivo: non cambia i conti.": "بتفضل في بيانات عرض السعر: مش بتغيّر الحسابات.",
+  "Abitanti del comune": "عدد سكان البلدية",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "بيلزم بس للتنبيه الخاص بمجتمعات الطاقة، أقل من 50.000 نسمة.",
 };
 export default dizionario;

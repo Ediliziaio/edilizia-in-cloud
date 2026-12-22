@@ -76493,5 +76493,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "Oferta është e firmosur ose është bërë tashmë porosi: nuk rihapet nga këtu.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "Ndryshimi i statusit nuk i dërgon asgjë klientit: regjistro edhe dorëzimet me dorë ose në WhatsApp.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "Kthehet «Në proces»: mund ta shënosh përsëri si të fituar ose të humbur.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "Si është dritarja e sotme, krahasimi në PDF dhe punimet e montimit.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "Zgjidhja e propozuar, pse t'ju zgjedhin ju, çfarë përfshihet dhe hapat e ardhshëm.",
+  "Coordinate": "Koordinatat",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "Nuk e gjeta vendndodhjen e kësaj adrese. Kontrollo koordinatat: shërbejnë për të vlerësuar sa diell merr çatia.",
+  "Altri dati facoltativi": "Të dhëna të tjera opsionale",
+  "{n} abitanti": "{n} banorë",
+  "superficie e abitanti del comune": "sipërfaqja dhe banorët e komunës",
+  "Resta nella scheda del preventivo: non cambia i conti.": "Mbetet në kartelën e ofertës: nuk i ndryshon llogaritë.",
+  "Abitanti del comune": "Banorët e komunës",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "Shërben vetëm për njoftimin mbi komunitetet energjetike, nën 50.000 banorë.",
 };
 export default dizionario;
