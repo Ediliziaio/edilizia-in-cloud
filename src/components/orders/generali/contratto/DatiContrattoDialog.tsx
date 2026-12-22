@@ -114,6 +114,23 @@ function Modulo({ onOpenChange, generaleId, iniziale, atti, nuovo, avviaImportAi
         </Sezione>
 
         <Sezione titolo={t("Prezzi di elenco e analisi prezzi")}>
+          <CampoNumero etichetta={t("Pregresso esterno già contabilizzato (€)")} valore={c.pregressoEsterno ?? 0} onChange={(v) => metti("pregressoEsterno", v ?? 0)} errore={errori.pregressoEsterno} aiuto={t("Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.")} />
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!c.accordoUnitario} onChange={(e) => metti("accordoUnitario", e.target.checked)} />
+            {t("Usa l’elenco dell’accordo nei rendiconti delle località")}
+          </label>
+          {c.accordoUnitario && <>
+            <p className="col-span-full text-xs text-muted-foreground">{t("Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.")}</p>
+            <Campo etichetta={t("Manodopera · codice di elenco")}>
+              {(id) => <Input id={id} value={c.codiceOre ?? ""} onChange={(e) => metti("codiceOre", e.target.value)} />}
+            </Campo>
+            <Campo etichetta={t("Mezzi · codice di elenco")}>
+              {(id) => <Input id={id} value={c.codiceMezzo ?? ""} onChange={(e) => metti("codiceMezzo", e.target.value)} />}
+            </Campo>
+            <Campo etichetta={t("Altre voci orarie (attrezzature) · codice di elenco")}>
+              {(id) => <Input id={id} value={c.codiceAttrezzatura ?? ""} onChange={(e) => metti("codiceAttrezzatura", e.target.value)} />}
+            </Campo>
+          </>}
           <CampoNumero etichetta={t("Coefficiente sui prezzi di elenco")} valore={c.coefficientePrezzi} onChange={(v) => metti("coefficientePrezzi", v ?? 1)} errore={errori.coefficientePrezzi} decimali={6} aiuto={t("Moltiplica ogni prezzo dell'elenco prima del ribasso: 1 = prezzi così come sono, 0,9 = dal coefficiente 2,00 all'1,80. Dopo il primo SAL emesso non si cambia più.")} />
           <CampoNumero etichetta={t("Spese generali in analisi prezzi")} valore={c.analisiSpeseGeneraliPct} onChange={(v) => metti("analisiSpeseGeneraliPct", v ?? 0)} errore={errori.analisiSpeseGeneraliPct} suffisso="%" aiuto={t("Per materiali e attrezzature senza voce in elenco, pagati al costo.")} />
           <CampoNumero etichetta={t("Utile d'impresa in analisi prezzi")} valore={c.analisiUtilePct} onChange={(v) => metti("analisiUtilePct", v ?? 0)} errore={errori.analisiUtilePct} suffisso="%" />
