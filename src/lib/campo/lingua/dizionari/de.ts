@@ -76186,5 +76186,7 @@ const dizionario: Dizionario = {
   "Cambiare stato non manda niente al cliente dal popup.": "Der Statuswechsel im Fenster schickt dem Kunden nichts.",
   "Registra il contratto firmato su carta…": "Auf Papier unterschriebenen Vertrag erfassen…",
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "Die Automationen, die die Firma für angenommene Angebote eingerichtet hat, starten. Kommt der unterschriebene Vertrag später, erfasst du ihn über «Status ändern».",
+  "Preventivo non ancora vinto": "Angebot noch nicht gewonnen",
+  "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Du kannst den Auftrag sofort anlegen. Den unterschriebenen Vertrag kannst du später hochladen, falls es einen gibt: Er ist nicht Pflicht.",
 };
 export default dizionario;

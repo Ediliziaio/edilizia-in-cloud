@@ -227,8 +227,8 @@ function SegnaVinto({
                   </span>
                 )}
                 {modulo && (
-                  <span className="mt-1 block text-xs text-amber-700">
-                    {t("Per creare la commessa da questo preventivo servirà comunque il contratto firmato, anche su carta.")}
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {t("Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.")}
                   </span>
                 )}
               </span>

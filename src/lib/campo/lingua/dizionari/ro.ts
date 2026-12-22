@@ -76483,5 +76483,7 @@ const dizionario: Dizionario = {
   "Cambiare stato non manda niente al cliente dal popup.": "Schimbarea stării din fereastră nu trimite nimic clientului.",
   "Registra il contratto firmato su carta…": "Înregistrează contractul semnat pe hârtie…",
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "Pornesc automatizările setate de firmă pentru ofertele acceptate. Dacă apoi sosește contractul semnat, îl înregistrezi din «Schimbă starea».",
+  "Preventivo non ancora vinto": "Oferta nu este încă câștigată",
+  "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Poți crea comanda imediat. Contractul semnat se poate încărca mai târziu, dacă există: nu este obligatoriu.",
 };
 export default dizionario;

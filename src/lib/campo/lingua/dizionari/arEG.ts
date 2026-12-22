@@ -76186,5 +76186,7 @@ const dizionario: Dizionario = {
   "Cambiare stato non manda niente al cliente dal popup.": "تغيير الحالة من النافذة مش بيبعت حاجة للعميل.",
   "Registra il contratto firmato su carta…": "سجّل العقد المتمضي على ورق…",
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "هتشتغل الأتمتة اللي الشركة عاملاها للعروض المقبولة. لو العقد المتمضي وصل بعدين، سجله من «غيّر الحالة».",
+  "Preventivo non ancora vinto": "العرض لسه مكسبناهوش",
+  "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "تقدر تعمل الطلبية دلوقتي. العقد المتمضي ممكن ترفعه بعدين لو موجود: مش إجباري.",
 };
 export default dizionario;

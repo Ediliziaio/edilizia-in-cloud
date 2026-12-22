@@ -76463,5 +76463,7 @@ const dizionario: Dizionario = {
   "Cambiare stato non manda niente al cliente dal popup.": "Ndryshimi i statusit nga dritarja nuk i dërgon asgjë klientit.",
   "Registra il contratto firmato su carta…": "Regjistro kontratën e nënshkruar në letër…",
   "Partono le automazioni che l'azienda ha impostato per i preventivi accettati. Se poi arriva il contratto firmato, lo registri da «Cambia stato».": "Nisen automatizimet që kompania ka vendosur për ofertat e pranuara. Nëse më pas vjen kontrata e nënshkruar, e regjistron nga «Ndrysho statusin».",
+  "Preventivo non ancora vinto": "Oferta nuk është fituar ende",
+  "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Mund ta krijosh porosinë menjëherë. Kontrata e nënshkruar mund të ngarkohet më vonë, nëse ka: nuk është e detyrueshme.",
 };
 export default dizionario;
