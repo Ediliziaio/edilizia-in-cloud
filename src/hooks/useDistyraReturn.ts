@@ -11,11 +11,16 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ConsensoInAttesa, invokeDistyra, riprendiTentativo } from "@/lib/banking/distyra";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BANKING_QUERY_KEYS } from "@/lib/banking/queryKeys";
 
 export function useDistyraReturn(companyId: string | null | undefined, onChanged?: () => void, enabled = true) {
   const {pathname}=useLocation();
   const [params, setParams] = useSearchParams();
+  // In un riferimento: un cambio di lingua non deve far ripartire il ritorno dalla banca.
+  const traduci = useT();
+  const t = useRef(traduci);
+  useEffect(()=>{ t.current = traduci; },[traduci]);
   const inCorso = useRef(false), cambiato = useRef(onChanged);
   const azienda=useRef(companyId);
   useEffect(()=>{ cambiato.current = onChanged; },[onChanged]);
@@ -54,17 +59,17 @@ export function useDistyraReturn(companyId: string | null | undefined, onChanged
       if (pathname.endsWith("/tesoreria")) next.set("tab","conti");
       return next;
     }, { replace: true });
-    if (!rif && !id) { toast.error("Collegamento non completato. Riprova da Collega conto."); pulisci(); return; }
+    if (!rif && !id) { toast.error(t.current("Collegamento non completato. Riprova da Collega conto.")); pulisci(); return; }
     inCorso.current = true;
-    const avviso = toast.loading("Collegamento conto in corso...");
+    const avviso = toast.loading(t.current("Collegamento conto in corso..."));
     void (async () => {
       try {
         await Promise.resolve();
         if (azienda.current!==companyId) return;
         if (providerStatus && providerStatus!=="connected") {
           throw new Error(["insufficient_credit","not_provisioned","payment_disputed"].includes(providerStatus)
-            ? "Il servizio bancario richiede una verifica amministrativa. Contatta l’assistenza prima di riprovare."
-            : "Autorizzazione non completata. Verifica il collegamento esistente prima di riprovare.");
+            ? t.current("Il servizio bancario richiede una verifica amministrativa. Contatta l’assistenza prima di riprovare.")
+            : t.current("Autorizzazione non completata. Verifica il collegamento esistente prima di riprovare."));
         }
         setFinalizing(true);
         let conti;
@@ -79,30 +84,30 @@ export function useDistyraReturn(companyId: string | null | undefined, onChanged
           }
         }
         if (azienda.current!==companyId) return;
-        if (!conti?.conti) throw new Error("La banca sta ancora preparando i conti. Riprova senza ricollegare.");
-        if (renewal && !conti.renewed) throw new Error("Rinnovo non confermato.");
+        if (!conti?.conti) throw new Error(t.current("La banca sta ancora preparando i conti. Riprova senza ricollegare."));
+        if (renewal && !conti.renewed) throw new Error(t.current("Rinnovo non confermato."));
         let erroreMovimenti: string | null = null;
         const mov = await invokeDistyra(companyId, { action: "sync", connection_id: conti?.connection_id ?? undefined, state: esplicito ? rif : undefined }, { onScreen: true })
           // I conti sono collegati comunque: se i movimenti non arrivano subito si
           // riprendono al prossimo giro, senza far fallire il collegamento.
           .then(result=>{
-            if (!Number.isFinite(result?.movimenti)) throw new Error("Movimenti non ancora confermati.");
+            if (!Number.isFinite(result?.movimenti)) throw new Error(t.current("Movimenti non ancora confermati."));
             return result;
           })
-          .catch((e): null => { erroreMovimenti = e instanceof Error ? e.message : "Movimenti non ancora disponibili."; return null; });
+          .catch((e): null => { erroreMovimenti = e instanceof Error ? e.message : t.current("Movimenti non ancora disponibili."); return null; });
         if (azienda.current!==companyId) return;
-        if (conti.renewed && erroreMovimenti) toast.info(`Consenso rinnovato. ${erroreMovimenti}`,{id:avviso});
-        else if (conti.renewed) toast.success("Consenso rinnovato e movimenti aggiornati.",{id:avviso});
-        else if (erroreMovimenti) toast.info(`Conto collegato (${conti.conti}). ${erroreMovimenti}`, { id: avviso });
-        else toast.success(`Conto collegato: ${conti.conti} conti, ${mov?.movimenti ?? 0} movimenti`, { id: avviso });
+        if (conti.renewed && erroreMovimenti) toast.info(t.current("Consenso rinnovato. {motivo}", { motivo: erroreMovimenti }),{id:avviso});
+        else if (conti.renewed) toast.success(t.current("Consenso rinnovato e movimenti aggiornati."),{id:avviso});
+        else if (erroreMovimenti) toast.info(t.current("Conto collegato ({n}). {motivo}", { n: conti.conti, motivo: erroreMovimenti }), { id: avviso });
+        else toast.success(t.current("Conto collegato: {n} conti, {movimenti} movimenti", { n: conti.conti, movimenti: mov?.movimenti ?? 0 }), { id: avviso });
         BANKING_QUERY_KEYS.forEach(key => qc.invalidateQueries({ queryKey: [key] }));
         cambiato.current?.();
       } catch (e) {
         if (azienda.current!==companyId) return;
         void qc.invalidateQueries({queryKey:["bank-connections",companyId]});
         toast.error(e instanceof ConsensoInAttesa && !renewal
-          ? "Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo."
-          : e instanceof Error ? e.message : "Collegamento non completato", { id: avviso, duration:10000 });
+          ? t.current("Manca la conferma finale della banca. Se la finestra si è chiusa, usa Verifica collegamento prima di iniziare un altro tentativo.")
+          : e instanceof Error ? e.message : t.current("Collegamento non completato"), { id: avviso, duration:10000 });
       } finally {
         if (azienda.current===companyId) pulisci();
         else toast.dismiss(avviso);

@@ -1,20 +1,20 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>null}));
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
-const state=vi.hoisted(()=>({manage:true,rows:[] as Record<string,unknown>[],invoke:vi.fn(),eq:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),loading:vi.fn(),info:vi.fn(),warning:vi.fn()}}));
+const state=vi.hoisted(()=>({manage:true,automatico:false,erroreLettura:false,rows:[] as Record<string,unknown>[],invoke:vi.fn(),eq:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),loading:vi.fn(),info:vi.fn(),warning:vi.fn()}}));
 vi.mock("sonner",()=>({toast:state.toast}));
 // La scheda legge anche il piano dell’azienda prima di caricare le connessioni.
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda", subscription_plan_id: null as string | null } }) }));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"azienda"}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewTesoreria:true,canViewBankBalances:true,canEditSettingsIntegrations:state.manage,isLoading:false})}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{functions:{invoke:(...args:unknown[])=>state.invoke(...args)},from:(table:string)=>{
-  const q:any={select:()=>q,eq:(...args:unknown[])=>{state.eq(...args);return q;},neq:()=>q,order:()=>q,
-    then:(resolve:(v:unknown)=>unknown)=>Promise.resolve({data:table==="bank_connections"?state.rows:[],error:null}).then(resolve)};return q;
+  const q:any={select:()=>q,eq:(...args:unknown[])=>{state.eq(...args);return q;},neq:()=>q,order:()=>q,maybeSingle:()=>Promise.resolve({data:table==="bank_sync_settings"&&state.automatico?{automatic_sync:true}:null,error:null}),
+    then:(resolve:(v:unknown)=>unknown)=>Promise.resolve(state.erroreLettura&&table==="bank_connections"?{data:null,error:{message:"rete"}}:{data:table==="bank_connections"?state.rows:[],error:null}).then(resolve)};return q;
 }}}));
-beforeEach(()=>{cleanup();vi.clearAllMocks();state.manage=true;state.rows=[];state.invoke.mockResolvedValue({error:null,data:{url:"https://invalid.test"}});});
+beforeEach(()=>{cleanup();vi.clearAllMocks();state.manage=true;state.automatico=false;state.erroreLettura=false;state.rows=[];state.invoke.mockResolvedValue({error:null,data:{url:"https://invalid.test"}});});
 function mount(): void {render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}})}><MemoryRouter><BankConnectionsCard /></MemoryRouter></QueryClientProvider>);}
 it("il caricamento non interroga nessun servizio bancario e seleziona solo Distyra",async()=>{
   mount();await screen.findByText(/Collega il conto corrente/);expect(state.eq).toHaveBeenCalledWith("provider_slug","distyra");expect(state.invoke).not.toHaveBeenCalled();
@@ -116,4 +116,36 @@ it("spiega la conferma bancaria senza presupporre Banco BPM",()=>{
   expect(screen.getByText(/Pagina chiusa/)).toBeVisible();
   expect(screen.queryByText(/YouApp/)).toBeNull();
   expect(state.invoke).not.toHaveBeenCalled();
+});
+
+const vecchio=(id:string)=>({id,provider_slug:"distyra",status:"pending",institution_name:"Banca da scegliere",created_at:"2020-10-28T07:00:00Z"});
+it("una lettura fallita non diventa «nessuna banca collegata»",async()=>{
+  state.erroreLettura=true;mount();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Non riesco a leggere le banche collegate");
+  expect(screen.queryByText(/Nessuna banca collegata/)).toBeNull();
+});
+it("i tentativi vecchi non contano come attesa e non frenano un collegamento nuovo",async()=>{
+  state.rows=[vecchio("a"),vecchio("b")];mount();
+  expect(await screen.findByText(/Tentativi non completati/)).toBeVisible();
+  expect(screen.getByText(/Nessuna banca collegata/)).toBeVisible();
+  expect(screen.queryByText(/collegamenti da completare/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Collega conto"}));
+  expect(screen.queryByText(/C’è già un tentativo in attesa/)).toBeNull();
+});
+it("rimuove i tentativi vecchi solo dopo conferma, uno alla volta, e dice quelli rimasti",async()=>{
+  state.rows=[vecchio("a"),vecchio("b"),{id:"viva",provider_slug:"distyra",status:"linked",institution_name:"UniCredit",last_sync_at:new Date().toISOString()}];
+  state.invoke.mockResolvedValueOnce({data:{ok:true}}).mockResolvedValueOnce({data:{error:"Consenso già presente."}});
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:"Rimuovi tutti",hidden:true}));
+  expect(state.invoke).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button",{name:"Rimuovi tutti"}));
+  await waitFor(()=>expect(state.toast.error).toHaveBeenCalledWith("Rimossi 1 tentativi su 2. Consenso già presente."));
+  expect(state.invoke.mock.calls.map(c=>[c[1].body.action,c[1].body.connection_id])).toEqual([["discard-attempt","a"],["discard-attempt","b"]]);
+});
+it("dice quando l'aggiornamento automatico non è attivo, e tace quando lo è",async()=>{
+  state.rows=[{id:"b",provider_slug:"distyra",status:"linked",institution_name:"UniCredit",last_sync_at:new Date().toISOString()}];
+  mount();expect(await screen.findByText(/aggiornamento automatico non è attivo/)).toBeVisible();
+  cleanup();state.automatico=true;mount();await screen.findByText("UniCredit");
+  await new Promise(r=>setTimeout(r,50));
+  expect(screen.queryByText(/aggiornamento automatico non è attivo/)).toBeNull();
 });

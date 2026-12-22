@@ -622,10 +622,10 @@ function TabPagamenti() {
                   {brandLabel(pm.brand).label}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium flex items-center gap-2">
+                  <div className="text-sm font-medium flex items-center gap-2">
                     {brandLabel(pm.brand).label} •••• {pm.last4}
                     <Badge variant="secondary" className="text-[10px] font-normal">{t("Predefinita")}</Badge>
-                  </p>
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {pm.expMonth && pm.expYear ? (
                       <>{t("Scade {valore}/{valore2}", { valore: String(pm.expMonth).padStart(2, "0"), valore2: String(pm.expYear).slice(-2) })}</>
