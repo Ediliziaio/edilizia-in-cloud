@@ -143,17 +143,18 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
   };
 
   return (
-    <Card className={cn("border-l-4", enabled ? "border-l-emerald-500" : "border-l-amber-400")}>
+    <Card className={cn("border-l-4", enabled && hasCard ? "border-l-emerald-500" : "border-l-amber-400")}>
       <CardHeader className="pb-2">
         {/* Badge e interruttore stanno accanto al titolo, non dentro: un titolo non deve contenere comandi. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
-            <Zap className={cn("h-5 w-5", enabled ? "text-emerald-600" : "text-muted-foreground")} aria-hidden="true" />
+            <Zap className={cn("h-5 w-5", enabled && hasCard ? "text-emerald-600" : "text-muted-foreground")} aria-hidden="true" />
             {t("Ricarica automatica")}
           </h2>
           <div className="flex items-center gap-2">
-            <Badge variant={canonical?.enabled ? "default" : "outline"}>
-              {canonical?.enabled ? t("Attiva") : t("Disattivata")}
+            {/* Accesa ma senza carta non può partire: «Attiva» faceva credere di essere coperti. */}
+            <Badge variant={canonical?.enabled && hasCard ? "default" : "outline"} className={canonical?.enabled && !hasCard ? "border-amber-400 bg-amber-50 text-amber-800" : undefined}>
+              {!canonical?.enabled ? t("Disattivata") : hasCard ? t("Attiva") : t("Manca la carta")}
             </Badge>
             <Switch
               aria-label={t("Ricarica automatica")}
@@ -164,7 +165,7 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {t("Una sola regola per tutti i servizi: Email, AI e WhatsApp. Niente più servizi bloccati per saldo esaurito.")}
+          {t("Una sola regola per il credito di email, AI e WhatsApp.")}
         </p>
       </CardHeader>
 
@@ -173,7 +174,7 @@ export function UnifiedAutoTopupCard({ onRecharge }: Props) {
           <>
             {/* Frase naturale */}
             <div className="rounded-lg bg-muted/50 p-3 text-sm">
-              {t("Quando il saldo di un servizio scende sotto {soglia}, ricarico automaticamente {importo} su quel servizio dalla carta salvata.", { soglia: formatEur(thr), importo: formatEur(amt) })}
+              {t("Quando il saldo scende sotto {soglia}, ricarichiamo {importo} dalla carta salvata.", { soglia: formatEur(thr), importo: formatEur(amt) })}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -120,7 +120,7 @@ export function EmailQuotaWidget() {
 
         {noQuota ? (
           <div className="text-xs text-muted-foreground">
-            {t("Il tuo piano non include una quota email mensile. Le email vengono addebitate direttamente dal wallet Email Marketing.")}
+            {t("Il tuo piano non include una quota email mensile. Ogni email si paga dal credito aziendale.")}
           </div>
         ) : (
           <>

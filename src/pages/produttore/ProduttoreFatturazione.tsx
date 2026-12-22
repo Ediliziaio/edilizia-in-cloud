@@ -113,7 +113,7 @@ export default function ProduttoreFatturazione() {
 
   const managePortal = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke("customer-portal", { body: {} });
+      const { data, error } = await supabase.functions.invoke("customer-portal", { body: { return_to: window.location.pathname } });
       if (error) throw new Error(error.message);
       const url = (data as { url?: string } | null)?.url;
       if (!url) throw new Error("URL del portale non disponibile");

@@ -132,8 +132,8 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
       {emailWallet?.welcomeAI && (
         <Alert><AlertDescription>
           {(emailWallet.freeBalance ?? 0) > 0
-            ? "Il credito di benvenuto è riservato all’AI e separato dalle ricariche aziendali."
-            : "Credito di benvenuto esaurito. I tuoi documenti e le funzioni manuali restano disponibili."}
+            ? t("Il credito di benvenuto è riservato all’AI e separato dalle ricariche aziendali.")
+            : t("Credito di benvenuto esaurito. I tuoi documenti e le funzioni manuali restano disponibili.")}
         </AlertDescription></Alert>
       )}
       {hasBlocked && !emailWallet?.welcomeAI && (

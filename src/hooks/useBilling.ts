@@ -49,6 +49,9 @@ export interface BillingInfo {
   billingCycle: "monthly" | "yearly" | null;
 }
 
+/** Come GRACE_DAYS in supabase/functions/process-dunning: dopo, l'account può essere sospeso. */
+export const GIORNI_TOLLERANZA = 7;
+
 // ─── HOOK: INFO PIANO CORRENTE ─────────────────────────────────────────────────
 
 export function useBillingInfo() {
@@ -111,11 +114,11 @@ export function useBillingInfo() {
       const dunningStatus = company.dunning_status;
       const isInDunning = !!dunningStatus && dunningStatus !== "none";
 
-      // Estimate dunning days left (14 day grace from dunning_started_at)
+      // Gli stessi 7 giorni di process-dunning (GRACE_DAYS): qui ce n'erano 14 e la pagina prometteva il doppio.
       let dunningDaysLeft = 0;
       if (isInDunning && company.dunning_started_at) {
         const graceEnd = new Date(company.dunning_started_at);
-        graceEnd.setDate(graceEnd.getDate() + 14);
+        graceEnd.setDate(graceEnd.getDate() + GIORNI_TOLLERANZA);
         dunningDaysLeft = Math.max(0, Math.ceil(
           (graceEnd.getTime() - Date.now()) / 86400000
         ));
@@ -163,27 +166,61 @@ export function abbonamentoDaAttivare(billing: BillingInfo | null | undefined): 
     && !METODI_FUORI_STRIPE.has(billing.paymentMethod ?? "none");
 }
 
-// ─── HOOK: PREZZO MAX PIANO (per cross-sell dinamico) ─────────────────────────
-/**
- * Restituisce il price_monthly massimo tra i piani published, così la card
- * cross-sell "Vuoi più funzionalità?" si mostra dinamicamente sotto questa
- * soglia senza hardcoded €547. Cache aggressiva (1h): cambia raramente.
- */
-export function useTopPlanPrice() {
+/** Paga (o non paga) fuori da Stripe: piano offerto, bonifico, SEPA concordato, altro. */
+export function pagamentoFuoriDaStripe(billing: BillingInfo | null | undefined): boolean {
+  return !!billing && !abbonamentoSuStripe(billing) && METODI_FUORI_STRIPE.has(billing.paymentMethod ?? "");
+}
+
+/** Abbonamento Stripe vero e in corso: solo allora il portale sa cambiare o annullare il piano. */
+export function abbonamentoSuStripe(billing: BillingInfo | null | undefined): boolean {
+  return !!billing?.stripeCustomerId && ABBONAMENTO_STRIPE_IN_CORSO.has(billing.stripeSubscriptionStatus ?? "");
+}
+
+/** Quanto si risparmia in un anno pagando l'annuale invece di dodici mensilità. Zero se non conviene. */
+export function risparmioAnnuale(mensile: number, annuale: number): number {
+  if (!(mensile > 0) || !(annuale > 0)) return 0;
+  return Math.max(0, Math.round((mensile * 12 - annuale) * 100) / 100);
+}
+
+// ─── HOOK: PIANI ACQUISTABILI ─────────────────────────────────────────────────
+
+export interface SelectablePlan {
+  id: string;
+  name: string;
+  description: string | null;
+  priceMonthly: number;
+  priceYearly: number;
+  features: string[];
+  position: number;
+  hasYearlyPrice: boolean;
+}
+
+/** Full plan globali attivi acquistabili in self-service (con prezzo Stripe): mai piani ad hoc, spenti o dei produttori. */
+export function useSelectablePlans() {
   return useQuery({
-    queryKey: ["top-plan-price"],
-    queryFn: async (): Promise<number> => {
+    queryKey: ["billing-selectable-plans"],
+    queryFn: async (): Promise<SelectablePlan[]> => {
       const { data, error } = await supabase
         .from("subscription_plans")
-        .select("price_monthly")
-        .order("price_monthly", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) return 0;
-      return (data?.price_monthly as number | undefined) ?? 0;
+        .select("id, name, description, price_monthly, price_yearly, features, position, stripe_price_monthly_id, stripe_price_yearly_id, is_full_plan, produttore_id, is_active")
+        .eq("is_active", true)
+        .eq("is_full_plan", true)
+        .is("produttore_id", null)
+        .not("stripe_price_monthly_id", "is", null)
+        .order("position", { ascending: true });
+      if (error) throw error;
+      return (data ?? []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        priceMonthly: Number(p.price_monthly) || 0,
+        priceYearly: Number(p.price_yearly) || 0,
+        features: Array.isArray(p.features) ? (p.features as string[]).filter((f) => typeof f === "string") : [],
+        position: p.position ?? 0,
+        hasYearlyPrice: !!p.stripe_price_yearly_id,
+      }));
     },
-    staleTime: 60 * 60 * 1000,
-    gcTime: 60 * 60 * 1000,
+    staleTime: 30 * 60 * 1000,
   });
 }
 
@@ -247,7 +284,7 @@ export interface StripePaymentMethod {
  * Recupera il default payment method del customer Stripe (carta brand + last4
  * + scadenza). Usato dalla card "Metodo di pagamento" nella dashboard.
  *
- * - Resilient: se l'edge function non esiste o errore, ritorna {hasMethod:false}
+ * - Un errore resta un errore: prima diventava «nessuna carta» e faceva aggiungerne un'altra.
  * - Cache 5 min: i cambi avvengono via Stripe portal, l'utente torna qui dopo
  */
 export function useStripePaymentMethod() {
@@ -257,13 +294,9 @@ export function useStripePaymentMethod() {
     queryKey: ["stripe-payment-method", companyId],
     enabled: !!companyId,
     queryFn: async (): Promise<StripePaymentMethod> => {
-      try {
-        const { data, error } = await supabase.functions.invoke("stripe-payment-method");
-        if (error) return { hasMethod: false };
-        return (data as StripePaymentMethod) ?? { hasMethod: false };
-      } catch {
-        return { hasMethod: false };
-      }
+      const { data, error } = await supabase.functions.invoke("stripe-payment-method", { body: { company_id: companyId } });
+      if (error) throw new Error(await messaggioDellaFunzione(error));
+      return (data as StripePaymentMethod) ?? { hasMethod: false };
     },
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,

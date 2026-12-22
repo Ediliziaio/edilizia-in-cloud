@@ -199,7 +199,7 @@ export function ConsumoForecastChart({ currentBalanceEur }: Props) {
         {/* Footer info */}
         {forecast && forecast.daysAnalyzed > 0 && (
           <p className="mt-2 text-[11px] text-muted-foreground">
-            {t("Analisi su {giorni}g · Burn rate medio", { giorni: forecast.daysAnalyzed })}{" "}
+            {t("Sugli ultimi {giorni} giorni · Spesa media", { giorni: forecast.daysAnalyzed })}{" "}
             <strong>{t("{importo}/giorno", { importo: formatEur(forecast.dailyBurnRate) })}</strong>
           </p>
         )}

@@ -12,60 +12,16 @@
  * configurato (Starter/Pro/Enterprise) — mai piani ad-hoc o produttore.
  */
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, Sparkles, XCircle } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useBillingInfo, useOpenBillingPortal } from "@/hooks/useBilling";
+import { useBillingInfo, useOpenBillingPortal, useSelectablePlans, type SelectablePlan } from "@/hooks/useBilling";
 import { formatCurrency } from "@/lib/formatters";
 import { EMAIL_ASSISTENZA } from "@/lib/impostazioni/contattiEdiliziaInCloud";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-// ─── DATA ─────────────────────────────────────────────────────────────────────
-
-interface SelectablePlan {
-  id: string;
-  name: string;
-  description: string | null;
-  priceMonthly: number;
-  priceYearly: number;
-  features: string[];
-  position: number;
-  hasYearlyPrice: boolean;
-}
-
-/** Full plan globali attivi acquistabili in self-service (con prezzo Stripe). */
-function useSelectablePlans() {
-  return useQuery({
-    queryKey: ["billing-selectable-plans"],
-    queryFn: async (): Promise<SelectablePlan[]> => {
-      const { data, error } = await supabase
-        .from("subscription_plans")
-        .select("id, name, description, price_monthly, price_yearly, features, position, stripe_price_monthly_id, stripe_price_yearly_id, is_full_plan, produttore_id, is_active")
-        .eq("is_active", true)
-        .eq("is_full_plan", true)
-        .is("produttore_id", null)
-        .not("stripe_price_monthly_id", "is", null)
-        .order("position", { ascending: true });
-      if (error) throw error;
-      return (data ?? []).map((p) => ({
-        id: p.id,
-        name: p.name,
-        description: p.description,
-        priceMonthly: Number(p.price_monthly) || 0,
-        priceYearly: Number(p.price_yearly) || 0,
-        features: Array.isArray(p.features) ? (p.features as string[]).filter((f) => typeof f === "string") : [],
-        position: p.position ?? 0,
-        hasYearlyPrice: !!p.stripe_price_yearly_id,
-      }));
-    },
-    staleTime: 30 * 60 * 1000,
-  });
-}
 
 // ─── UI: radio card singolo piano (stile modal-pricing) ──────────────────────
 
@@ -252,8 +208,8 @@ export function CancelPlanDialog({
           </DialogTitle>
           <DialogDescription>
             {cheaper.length > 0
-              ? t("Perderai commesse, fatture e documenti attivi. Un piano più economico ti mantiene tutto a meno.")
-              : t("Perderai l'accesso a commesse, fatture e documenti al termine del periodo già pagato.")}
+              ? t("Il piano resta attivo fino alla fine del periodo già pagato, poi non si rinnova e l'accesso si ferma. Se è una questione di costo, puoi passare a un piano più economico.")
+              : t("Il piano resta attivo fino alla fine del periodo già pagato, poi non si rinnova e l'accesso a commesse, fatture e documenti si ferma.")}
           </DialogDescription>
         </DialogHeader>
 
