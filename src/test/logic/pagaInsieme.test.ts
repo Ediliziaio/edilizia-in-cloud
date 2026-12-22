@@ -10,7 +10,7 @@ describe("pagare insieme", () => {
   it("solo costi registrati, con un residuo, e non in contanti o con assegno", () => {
     expect(pagabileInsieme(s({}))).toBe(true);
     expect(pagabileInsieme(s({ payment_method: null }))).toBe(true);
-    for (const no of [{ auto_source: "fonte_fattura" }, { cost_id: null }, { payment_method: "contanti" }, { payment_method: "MP02" }, { paid_amount: 100 }])
+    for (const no of [{ auto_source: "fonte_fattura" }, { cost_id: null as string | null }, { payment_method: "contanti" }, { payment_method: "MP02" }, { paid_amount: 100 }])
       expect(pagabileInsieme(s(no))).toBe(false);
   });
   it("scrive il metodo come il pagamento singolo", () => {

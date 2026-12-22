@@ -10,7 +10,7 @@ vi.mock("@/lib/scadenzario/esportaScadenzario", async (o) => ({ ...await o<objec
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const h = vi.hoisted(() => ({ paga: vi.fn(async (_: Record<string, unknown>) => ({})), rpc: vi.fn(async (_n: string, _a: unknown) => ({ data: null as unknown, error: null as unknown })) }));
 vi.mock("@/lib/orders/expensePayments", () => ({ registerExpensePayment: h.paga }));
-vi.mock("@/hooks/useContiPrimaNota", () => ({ useContiPrimaNota: () => ({ data: [{ valore: "b", etichetta: "Conto", bank_account_id: "b", conto_liquidita_id: null, account_label: "Conto" }] }) }));
+vi.mock("@/hooks/useContiPrimaNota", () => ({ useContiPrimaNota: () => ({ data: [{ valore: "b", etichetta: "Conto", bank_account_id: "b", conto_liquidita_id: null as string | null, account_label: "Conto" }] }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc } }));
 afterEach(() => { cleanup(); xlsx.mockClear(); h.paga.mockReset().mockResolvedValue({}); h.rpc.mockReset().mockResolvedValue({ data: null, error: null }); });
 
