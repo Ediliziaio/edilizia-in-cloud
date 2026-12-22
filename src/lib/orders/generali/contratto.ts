@@ -44,6 +44,11 @@ export interface ContrattoGenerale {
    * all'1,80»). Il database lo applica da sé: `VoceElenco.prezzo` è già al coefficiente.
    */
   coefficientePrezzi: number;
+  accordoUnitario?: boolean;
+  pregressoEsterno?: number;
+  codiceOre?: string | null;
+  codiceMezzo?: string | null;
+  codiceAttrezzatura?: string | null;
   /** Analisi prezzi delle voci «al costo»: costo × (1 + spese generali) × (1 + utile). */
   analisiSpeseGeneraliPct: number;
   analisiUtilePct: number;
@@ -197,6 +202,11 @@ export function leggiContratto(c: unknown): ContrattoGenerale | null {
     riferimento: testo(r.riferimento),
     importoBase: numero(r.importo_base),
     ribassoPct: zero(r.ribasso_pct),
+    accordoUnitario: r.accordo_unitario === true,
+    pregressoEsterno: zero(r.pregresso_esterno),
+    codiceOre: testo(r.codice_ore),
+    codiceMezzo: testo(r.codice_mezzo),
+    codiceAttrezzatura: testo(r.codice_attrezzatura),
     coefficientePrezzi: numero(r.coefficiente_prezzi) ?? 1,
     analisiSpeseGeneraliPct: numero(r.analisi_spese_generali_pct) ?? 15,
     analisiUtilePct: numero(r.analisi_utile_pct) ?? 10,
@@ -611,6 +621,11 @@ export function contrattoPerDb(c: ContrattoGenerale) {
     riferimento: c.riferimento,
     importo_base: c.importoBase,
     ribasso_pct: c.ribassoPct,
+    accordo_unitario: c.accordoUnitario ?? false,
+    pregresso_esterno: c.pregressoEsterno ?? 0,
+    codice_ore: c.codiceOre ?? null,
+    codice_mezzo: c.codiceMezzo ?? null,
+    codice_attrezzatura: c.codiceAttrezzatura ?? null,
     coefficiente_prezzi: c.coefficientePrezzi,
     analisi_spese_generali_pct: c.analisiSpeseGeneraliPct,
     analisi_utile_pct: c.analisiUtilePct,
@@ -635,6 +650,11 @@ export function contrattoPerDb(c: ContrattoGenerale) {
 
 export const CONTRATTO_VUOTO: ContrattoGenerale = {
   riferimento: null, importoBase: null, ribassoPct: 0, oneriSicurezza: 0,
+  accordoUnitario: false,
+  pregressoEsterno: 0,
+  codiceOre: null,
+  codiceMezzo: null,
+  codiceAttrezzatura: null,
   coefficientePrezzi: 1, analisiSpeseGeneraliPct: 15, analisiUtilePct: 10,
   dataFirma: null, dataConsegnaLavori: null, dataFinePrevista: null, dataUltimazione: null,
   penaleGiornaliera: null, penaleMassimaPct: 10,
@@ -648,6 +668,7 @@ export function erroriContratto(c: ContrattoGenerale): Partial<Record<keyof Cont
   if (c.importoBase !== null && c.importoBase < 0) e.importoBase = "L'importo non può essere negativo.";
   if (c.ribassoPct < 0 || c.ribassoPct >= 100) e.ribassoPct = "Il ribasso va da 0 a meno di 100%.";
   if (c.oneriSicurezza < 0) e.oneriSicurezza = "Gli oneri non possono essere negativi.";
+  if ((c.pregressoEsterno ?? 0) < 0) e.pregressoEsterno = "Il pregresso deve essere positivo o zero.";
   if (!(c.coefficientePrezzi > 0) || c.coefficientePrezzi > 5) e.coefficientePrezzi = "Un moltiplicatore maggiore di 0 e fino a 5 (1 = prezzi di elenco così come sono).";
   if (c.analisiSpeseGeneraliPct < 0 || c.analisiSpeseGeneraliPct > 100) e.analisiSpeseGeneraliPct = "Una percentuale tra 0 e 100.";
   if (c.analisiUtilePct < 0 || c.analisiUtilePct > 100) e.analisiUtilePct = "Una percentuale tra 0 e 100.";
