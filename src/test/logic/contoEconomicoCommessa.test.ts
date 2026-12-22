@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contoEconomicoCommessa, voceDaTipoFornitore, type ConsuntivoCommessa } from "@/lib/orders/contoEconomicoCommessa";
+import { acquistiPerVoce, contoEconomicoCommessa, voceDaTipoFornitore, type ConsuntivoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { quotaCostoDiretto } from "@/hooks/useCostiDirettiPerTipo";
 
 const consuntivo = (p: Partial<ConsuntivoCommessa> = {}): ConsuntivoCommessa => ({
@@ -122,4 +122,50 @@ it("il budget concordato di struttura prevale sulla stima corrente anche se espl
     expect(x.struttura).toEqual({preventivo:budgetPreventivo,consuntivo:9000});
     expect(x.margineNettoPreventivo).toBe(31528-budgetPreventivo);
   }
+});
+
+describe("gli ordini d'acquisto nella voce del loro fornitore", () => {
+  const struttura = { mensile: null, mesiPrevisti: null, mesiMaturati: null };
+  const conto = (p: Partial<ConsuntivoCommessa>) => contoEconomicoCommessa({ ricavi: 100000, avanzamentoPct: 50, consuntivo: consuntivo(p), previsto: null, struttura });
+  const voci = (x: ReturnType<typeof conto>) => Object.fromEntries(x.righe.map(r => [r.key, r.consuntivo]));
+  const ordini = [
+    { registrato: 3000, impegno: 2000, suppliers: { tipo: "mezzi" } },
+    { registrato: 0, impegno: 1000, suppliers: { tipo: "noli_servizi" } },
+    { registrato: 4000, impegno: 0, suppliers: { tipo: "subappalto" } },
+    { registrato: 6000, impegno: 1000, suppliers: { tipo: "materiali" } },
+    { registrato: 1000, impegno: 500, suppliers: { tipo: "generali" } },
+    { registrato: 1500, impegno: 0, suppliers: null },
+  ];
+
+  it("il noleggio va in «Noleggi e mezzi», la posa in «Subappalti»; senza tipo certo resta in Materiali", () => {
+    const prima = conto({}), dopo = conto({ acquistiPerVoce: acquistiPerVoce(ordini) });
+    // 1.200 di costi diretti di noleggio + 5.000 + 1.000 di ordini.
+    expect(voci(dopo)).toMatchObject({ noleggi: 7200, subappalti: 10000, materiali: 11000, cantiere: 2300 });
+    expect(dopo.costiConsuntivo).toBe(prima.costiConsuntivo);
+    expect(dopo.margineMaturato).toBe(prima.margineMaturato);
+    // Una ditta con l'ordine non diventa squadra dell'azienda.
+    expect(dopo.risorseDedicate).toEqual(prima.risorseDedicate);
+    expect(dopo.margineContribuzione).toEqual(prima.margineContribuzione);
+  });
+
+  it("impegni e costi registrati si dividono con la stessa regola", () => {
+    expect(acquistiPerVoce(ordini, "impegno")).toEqual({ noleggi: 3000, materiali: 1500 });
+    expect(acquistiPerVoce(ordini, "registrato")).toEqual({ noleggi: 3000, subappalti: 4000, materiali: 8500 });
+    const tutto = acquistiPerVoce(ordini);
+    expect(Object.values(tutto).reduce((s, v) => s + v, 0)).toBe(20000);
+  });
+
+  it("se la divisione non torna col totale della vista, tutto resta in Materiali", () => {
+    const prima = conto({}), dopo = conto({ acquistiPerVoce: { noleggi: 20000.01 } });
+    expect(voci(dopo)).toEqual(voci(prima));
+    expect(voci(conto({ acquistiPerVoce: { errori: 500, manodopera: 500 } }))).toEqual(voci(prima));
+  });
+
+  it("i centesimi non si perdono nel dividere", () => {
+    const k = { acquisti: 0.3, magazzino: 0, manodopera: 0, persone: 0, provvigioni: 0, rimborsi: 0, errori: 0, diretti: 0, direttiPerTipo: {} };
+    const righe = [0.1, 0.2].map((registrato, i) => ({ registrato, impegno: 0, suppliers: { tipo: i ? "mezzi" : null } }));
+    const x = conto({ ...k, acquistiPerVoce: acquistiPerVoce(righe) });
+    expect(voci(x)).toMatchObject({ materiali: 0.1, noleggi: 0.2 });
+    expect(x.costiConsuntivo).toBe(0.3);
+  });
 });

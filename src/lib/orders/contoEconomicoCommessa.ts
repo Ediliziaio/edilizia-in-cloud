@@ -29,6 +29,11 @@ export type VoceConto =
 export interface ConsuntivoCommessa {
   /** Acquisti impegnati (ODA) e materiali da scorta. */
   acquisti: number;
+  /**
+   * Gli stessi acquisti divisi per voce col tipo del fornitore (acquistiPerVoce). Sposta soltanto:
+   * quello che non sta in noleggi, subappalti o professionisti resta in Materiali. Assente = tutto lì.
+   */
+  acquistiPerVoce?: Partial<Record<VoceConto, number>>;
   magazzino: number;
   /** Manodopera totale della vista (persone + ditte, senza IVA). */
   manodopera: number;
@@ -142,6 +147,36 @@ export function voceDaTipoFornitore(tipo: string | null | undefined): VoceConto 
   }
 }
 
+/** Le voci in cui un ordine d'acquisto può andare, oltre a Materiali. */
+const VOCI_ORDINE = ["subappalti", "professionisti", "noleggi"] as const;
+
+/**
+ * Voce di un ordine d'acquisto: l'ordine non ha una categoria sua, il dato certo è il tipo del
+ * fornitore. Senza tipo, o con un tipo che non dice cosa si compra (generali, enti, agenti): Materiali.
+ */
+export function voceOrdineAcquisto(tipoFornitore: string | null | undefined): VoceConto {
+  const voce = voceDaTipoFornitore(tipoFornitore);
+  return (VOCI_ORDINE as readonly VoceConto[]).includes(voce) ? voce : "materiali";
+}
+
+/**
+ * Gli ordini della commessa (useImpegniAcquisti.dettaglio) divisi per voce. Una regola sola per
+ * il consuntivo («tutto»), per gli impegni aperti e per il solo registrato.
+ */
+export function acquistiPerVoce(
+  ordini: readonly { registrato: number; impegno: number; suppliers?: { tipo?: string | null } | null }[],
+  parte: "tutto" | "registrato" | "impegno" = "tutto",
+): Partial<Record<VoceConto, number>> {
+  const voci: Partial<Record<VoceConto, number>> = {};
+  for (const o of ordini) {
+    const importo = (parte === "impegno" ? 0 : f(o.registrato)) + (parte === "registrato" ? 0 : f(o.impegno));
+    if (importo === 0) continue;
+    const voce = voceOrdineAcquisto(o.suppliers?.tipo);
+    voci[voce] = c((voci[voce] ?? 0) + importo);
+  }
+  return voci;
+}
+
 export function contoEconomicoCommessa(input: {
   ricavi: number;
   ricaviBudget?: number;
@@ -186,13 +221,21 @@ export function contoEconomicoCommessa(input: {
   if (k.direttiPerVoce) diretti.da_classificare += deltaDiretti;
   else diretti.cantiere += deltaDiretti;
 
+  // Gli ordini di noleggio, posa e professionisti escono da Materiali per la stessa cifra: il totale
+  // non cambia. Se la divisione supera gli acquisti della vista le due letture non sono allineate: niente si sposta.
+  const ordini = { subappalti: 0, professionisti: 0, noleggi: 0 };
+  for (const voce of VOCI_ORDINE) ordini[voce] = c(f(k.acquistiPerVoce?.[voce]));
+  const spostati = c(ordini.subappalti + ordini.professionisti + ordini.noleggi);
+  if (spostati > c(f(k.acquisti)) || VOCI_ORDINE.some((voce) => ordini[voce] < 0)) for (const voce of VOCI_ORDINE) ordini[voce] = 0;
+  const acquistiMateriali = f(k.acquisti) - ordini.subappalti - ordini.professionisti - ordini.noleggi;
+
   const persone = Math.min(f(k.persone), f(k.manodopera));
   const consuntivo: Record<VoceConto, number> = {
-    materiali: f(k.acquisti) + f(k.magazzino) + diretti.materiali,
+    materiali: acquistiMateriali + f(k.magazzino) + diretti.materiali,
     manodopera: persone + diretti.manodopera,
-    subappalti: f(k.manodopera) - persone + diretti.subappalti,
-    professionisti: diretti.professionisti,
-    noleggi: diretti.noleggi,
+    subappalti: f(k.manodopera) - persone + diretti.subappalti + ordini.subappalti,
+    professionisti: diretti.professionisti + ordini.professionisti,
+    noleggi: diretti.noleggi + ordini.noleggi,
     cantiere: diretti.cantiere,
     struttura: diretti.struttura,
     da_classificare: diretti.da_classificare,
