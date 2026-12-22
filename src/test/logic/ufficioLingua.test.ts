@@ -50,6 +50,18 @@ it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in 
   }
 });
 
+it("contabilità generale: anche causali, esiti e livelli dello studio passati per variabile sono tradotti", () => {
+  // Il cricchetto legge solo t("…") e tr("…"): queste frasi arrivano da un elenco o da una libreria.
+  const causali = readFileSync("src/components/contabilita/ContabilitaGenerale.tsx", "utf8")
+    .match(/const CAUSALI = \[([\s\S]*?)\];/)![1].match(/"([^"]+)"/g)!.map((c) => c.slice(1, -1));
+  expect(causali).toHaveLength(10);
+  const livelli = [...readFileSync("src/lib/commercialista/livelliAccesso.ts", "utf8").matchAll(/(?:label|description): "([^"]+)"/g)].map((m) => m[1]);
+  expect(livelli).toHaveLength(6);
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of [...causali, ...livelli]) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
 it("sconto finale ODA: tutte le etichette anche tra apici singoli sono tradotte", () => {
   const sorgente = readFileSync("src/components/orders/OdaScontoFinale.tsx", "utf8");
   // Il cricchetto storico legge le stringhe doppie; il nuovo widget usa anche
