@@ -76393,7 +76393,7 @@ const dizionario: Dizionario = {
   "Ingresso eliminato": "Entrée supprimée",
   "L'altro programma conosce il codice del contatto o dell'opportunità.": "L'autre programme connaît le code du contact ou de l'opportunité.",
   "L'automazione non c'è più: i dati vengono rifiutati.": "L'automatisation n'existe plus : les données sont refusées.",
-  "L'automazione non è pubblicata: i dati arrivano ma non succede niente.": "L'automatisation n'est pas publiée : les données arrivent mais rien ne se passe.",
+  "L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.": "L'automatisation est en brouillon : les données arrivent, mais elle ne démarre pas tant que tu ne la publies pas.",
   "L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.": "L'avis est une requête POST avec des données JSON. Réponds avec un code 2xx en 15 secondes au plus.",
   "L'ho salvata": "Je l'ai enregistrée",
   "L'indirizzo ha risposto con un errore ({codice}). Controllalo nell'altro programma.": "L'adresse a répondu par une erreur ({codice}). Vérifie-la dans l'autre programme.",

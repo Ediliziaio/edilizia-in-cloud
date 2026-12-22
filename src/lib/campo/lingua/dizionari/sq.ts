@@ -76670,7 +76670,7 @@ const dizionario: Dizionario = {
   "Ingresso eliminato": "Hyrja u fshi",
   "L'altro programma conosce il codice del contatto o dell'opportunità.": "Programi tjetër e njeh kodin e kontaktit ose të mundësisë.",
   "L'automazione non c'è più: i dati vengono rifiutati.": "Automatizimi nuk ekziston më: të dhënat refuzohen.",
-  "L'automazione non è pubblicata: i dati arrivano ma non succede niente.": "Automatizimi nuk është publikuar: të dhënat vijnë, por nuk ndodh asgjë.",
+  "L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.": "Automatizimi është në draft: të dhënat mbërrijnë, por nuk niset derisa ta publikosh.",
   "L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.": "Njoftimi është një kërkesë POST me të dhëna JSON. Përgjigju me kod 2xx brenda 15 sekondave.",
   "L'ho salvata": "E ruajta",
   "L'indirizzo ha risposto con un errore ({codice}). Controllalo nell'altro programma.": "Adresa u përgjigj me gabim ({codice}). Kontrolloje në programin tjetër.",

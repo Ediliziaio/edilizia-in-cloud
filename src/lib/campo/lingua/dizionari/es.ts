@@ -76393,7 +76393,7 @@ const dizionario: Dizionario = {
   "Ingresso eliminato": "Entrada eliminada",
   "L'altro programma conosce il codice del contatto o dell'opportunità.": "El otro programa conoce el código del contacto o de la oportunidad.",
   "L'automazione non c'è più: i dati vengono rifiutati.": "La automatización ya no existe: los datos se rechazan.",
-  "L'automazione non è pubblicata: i dati arrivano ma non succede niente.": "La automatización no está publicada: los datos llegan pero no ocurre nada.",
+  "L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.": "La automatización está en borrador: los datos llegan, pero no arranca hasta que la publiques.",
   "L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.": "El aviso es una petición POST con datos JSON. Responde con un código 2xx en 15 segundos.",
   "L'ho salvata": "Ya la he guardado",
   "L'indirizzo ha risposto con un errore ({codice}). Controllalo nell'altro programma.": "La dirección respondió con un error ({codice}). Compruébala en el otro programa.",

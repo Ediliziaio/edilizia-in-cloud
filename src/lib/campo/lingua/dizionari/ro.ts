@@ -76690,7 +76690,7 @@ const dizionario: Dizionario = {
   "Ingresso eliminato": "Intrare ștearsă",
   "L'altro programma conosce il codice del contatto o dell'opportunità.": "Celălalt program cunoaște codul contactului sau al oportunității.",
   "L'automazione non c'è più: i dati vengono rifiutati.": "Automatizarea nu mai există: datele sunt respinse.",
-  "L'automazione non è pubblicata: i dati arrivano ma non succede niente.": "Automatizarea nu este publicată: datele sosesc, dar nu se întâmplă nimic.",
+  "L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.": "Automatizarea este în ciornă: datele ajung, dar nu pornește până nu o publici.",
   "L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.": "Notificarea este o cerere POST cu date JSON. Răspunde cu un cod 2xx în 15 secunde.",
   "L'ho salvata": "Am salvat-o",
   "L'indirizzo ha risposto con un errore ({codice}). Controllalo nell'altro programma.": "Adresa a răspuns cu o eroare ({codice}). Verific-o în celălalt program.",

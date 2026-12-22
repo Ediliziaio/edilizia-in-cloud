@@ -196,7 +196,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
                   {!flussi.isLoading && !flussi.isError && flusso?.status !== "published" && (
                     <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-400">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {flusso ? t("L'automazione non è pubblicata: i dati arrivano ma non succede niente.") : t("L'automazione non c'è più: i dati vengono rifiutati.")}
+                      {flusso ? t("L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.") : t("L'automazione non c'è più: i dati vengono rifiutati.")}
                     </p>
                   )}
                   <div className="flex gap-2">

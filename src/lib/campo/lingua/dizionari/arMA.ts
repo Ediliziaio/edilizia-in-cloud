@@ -76393,7 +76393,7 @@ const dizionario: Dizionario = {
   "Ingresso eliminato": "المدخل تمسح",
   "L'altro programma conosce il codice del contatto o dell'opportunità.": "البرنامج الآخر عارف كود جهة الاتصال أو الفرصة.",
   "L'automazione non c'è più: i dati vengono rifiutati.": "الأتمتة مابقاتش: المعلومات كيترفضو.",
-  "L'automazione non è pubblicata: i dati arrivano ma non succede niente.": "الأتمتة ماشي منشورة: المعلومات كيوصلو ولكن ماكيوقع والو.",
+  "L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.": "الأتمتة باقا مسودة: المعلومات كتوصل، ولكن ما كتبداش حتى تنشرها.",
   "L'avviso è una richiesta POST con dati JSON. Rispondi con un codice 2xx entro 15 secondi.": "الإشعار هو طلب POST فيه JSON. جاوب بكود 2xx فـ 15 ثانية.",
   "L'ho salvata": "سجلتو",
   "L'indirizzo ha risposto con un errore ({codice}). Controllalo nell'altro programma.": "العنوان جاوب بخطأ ({codice}). شوفو فالبرنامج الآخر.",
