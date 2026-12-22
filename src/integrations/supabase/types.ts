@@ -66056,6 +66056,7 @@ export type Database = {
           indennita_disagio_eur: number | null
           indennita_trasferta_eur: number | null
           lordo: number | null
+          mensilita: string
           mese: number
           netto: number | null
           note: string | null
@@ -66095,6 +66096,7 @@ export type Database = {
           indennita_disagio_eur?: number | null
           indennita_trasferta_eur?: number | null
           lordo?: number | null
+          mensilita?: string
           mese: number
           netto?: number | null
           note?: string | null
@@ -66134,6 +66136,7 @@ export type Database = {
           indennita_disagio_eur?: number | null
           indennita_trasferta_eur?: number | null
           lordo?: number | null
+          mensilita?: string
           mese?: number
           netto?: number | null
           note?: string | null
@@ -67066,6 +67069,7 @@ export type Database = {
           file_path: string
           hr_profilo_id: string | null
           id: string
+          mensilita: string
           mese: number | null
           nome_letto: string | null
           pagine: number
@@ -67088,6 +67092,7 @@ export type Database = {
           file_path: string
           hr_profilo_id?: string | null
           id?: string
+          mensilita?: string
           mese?: number | null
           nome_letto?: string | null
           pagine?: number
@@ -67110,6 +67115,7 @@ export type Database = {
           file_path?: string
           hr_profilo_id?: string | null
           id?: string
+          mensilita?: string
           mese?: number | null
           nome_letto?: string | null
           pagine?: number
@@ -148772,6 +148778,7 @@ export type Database = {
           employee_name: string | null
           id: string | null
           lordo: number | null
+          mensilita: string | null
           mese: number | null
           netto: number | null
           note: string | null
