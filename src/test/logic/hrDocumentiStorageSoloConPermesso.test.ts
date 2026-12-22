@@ -34,7 +34,13 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const RADICE = resolve(__dirname, "../../..");
-const leggi = (p: string) => readFileSync(resolve(RADICE, p), "utf8");
+// Ogni file si legge una volta sola: sono migliaia, e rileggerli a ogni controllo faceva scadere la prova.
+const letti = new Map<string, string>();
+const leggi = (p: string) => {
+  let testo = letti.get(p);
+  if (testo === undefined) letti.set(p, (testo = readFileSync(resolve(RADICE, p), "utf8")));
+  return testo;
+};
 
 // Le istruzioni, senza i commenti (che raccontano anche com'era prima).
 const senzaCommenti = (s: string) => s.replace(/--.*$/gm, "");
@@ -155,7 +161,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
     testo.split("\n").filter((riga) => !/^\s*(\/\/|\/\*|\*)/.test(riga)).join("\n");
   const chiNomina = (cartella: string) =>
     elenca(cartella)
-      .filter((p) => senzaCommenti(leggi(p)).includes("hr-documenti"))
+      .filter((p) => leggi(p).includes("hr-documenti") && senzaCommenti(leggi(p)).includes("hr-documenti"))
       .sort();
 
   it("dal browser sono otto file soli, ciascuno con la sua porta", () => {
