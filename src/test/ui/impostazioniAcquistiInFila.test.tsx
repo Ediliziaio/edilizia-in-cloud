@@ -10,7 +10,7 @@ const letti = { validazione_obbligatoria: false, giorni_consegna_predefiniti: 7,
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "a1" } }) }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: letti, error: null }) }) }) }) },
+  supabase: { rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: letti, error: null as null }) }) }) }) },
 }));
 
 import { useImpostazioniAcquisti } from "@/hooks/useImpostazioniAcquisti";

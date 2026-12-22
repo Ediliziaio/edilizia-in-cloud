@@ -126,7 +126,7 @@ it("prima si vede la prova, poi si conferma", async () => {
 });
 
 it("il cruscotto non scambia le manutenzioni per operazioni immobiliari", () => {
-  const riga = (modello: string) => ({ id: modello, codice: "O-1", modello, in_corso: true, riepilogo: { generale: { id: modello, nome: modello, modello }, figlie: [], permessi: {} } });
+  const riga = (modello: string) => ({ id: modello, codice: "O-1", modello, in_corso: true, riepilogo: { generale: { id: modello, nome: modello, modello }, figlie: [] as unknown[], permessi: {} } });
   const c = leggiCruscottoGenerali({ attiva: true, permessi: {}, generali: [riga("manutenzione"), riga("sviluppo"), riga("appalto")] })!;
   expect([c.appalti.length, c.operazioni.length]).toEqual([1, 1]);
 });

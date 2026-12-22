@@ -99,7 +99,7 @@ describe("Fatturazione: una scelta sola, e sotto le impostazioni di quel modo", 
   it("con modifiche non salvate chiede conferma prima di cambiare vista", async () => {
     state.isNative = true; state.mode = "native";
     const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
-    function Bozza() { useSettingsDraftGuard(true); return null; }
+    function Bozza(): null { useSettingsDraftGuard(true); return null; }
     render(<><Vista percorso={PAGINA} /><MemoryRouter><Bozza /></MemoryRouter></>);
     fireEvent.click(screen.getByRole("button", { name: "Recupero fatture e programmi collegati" }));
     expect(conferma).toHaveBeenCalledTimes(1);

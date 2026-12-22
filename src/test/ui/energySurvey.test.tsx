@@ -167,7 +167,7 @@ describe("Interfaccia sopralluogo energia", () => {
         <MemoryRouter
           initialEntries={[`/?rilievo=simulation-energy-${scenario}`]}
         >
-          <Step progettoId="project" initialComputo={[]} />
+          <Step progettoId="project" initialComputo={[]} misure={{}} />
         </MemoryRouter>,
       );
       fireEvent.click(screen.getAllByRole("checkbox")[0]);
