@@ -1,7 +1,3 @@
--- DA APPLICARE: non è in produzione. Sta fuori da `supabase/migrations/` apposta, perché lì
--- entrerebbe da sola al primo push. Quando si applica: `apply_migration`, riallineare la
--- versione, e spostare il file in `supabase/migrations/` con quel numero.
---
 -- Le foto di copertina di repertorio (`cover-stock/…`, cartella `public/cover-stock` del sito)
 -- sono di tutti, come `pdf-stock/…` e `module-art/…` (20290801150300). Mancavano dall'elenco:
 -- la prima azienda che le citava se le prendeva, e alle altre ogni modifica al modello
