@@ -361,6 +361,8 @@ function ContenutoAnalisi(props: Props & {
   const incluse = calcolo.righe.filter(r => r.voce.inclusa);
   // Le lavorazioni hanno tutte il costo, ma manca un prezzo fra i costi comuni: va detto quello, non «mancano 20 costi».
   const soloComuniIncompleti = calcolo.costiIncompleti && incluse.every(r => !r.incompleto);
+  // Si contano le voci senza un costo loro: una quota comune incompleta le toccherebbe tutte.
+  const vociSenzaCosto = incluse.filter(r => r.incompleto).length;
   const costiMancanti = incluse.filter(r => costoCompletoVoce(r, quote.get(r.voce.id)) === null).length;
   const prezziMancanti = incluse.filter(r => r.voce.vendita === null).length;
   const nDaCompletare = calcolo.righe.filter(r => r.incompleto || quote.get(r.voce.id)?.parziale).length;
@@ -402,10 +404,10 @@ function ContenutoAnalisi(props: Props & {
           </dl>
           {(costiMancanti > 0 || prezziMancanti > 0) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
             <div className="min-w-[13rem] flex-1 space-y-1.5">
-              <p role="status" className="text-xs text-amber-900">{prezziMancanti > 0 ? tr("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })
+              <p role="status" className="text-xs text-amber-900">{prezziMancanti > 0 ? tr("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: vociSenzaCosto, prezzi: prezziMancanti })
                 : soloComuniIncompleti ? tr("Manca un prezzo nei costi comuni: completalo e vedi il margine.")
-                : costiMancanti === 1 ? tr("Manca il costo di 1 lavorazione su {totale}: poi vedi il margine.", { totale: incluse.length })
-                  : tr("Mancano i costi di {n} lavorazioni su {totale}: poi vedi il margine.", { n: costiMancanti, totale: incluse.length })}</p>
+                : vociSenzaCosto === 1 ? tr("Manca il costo di 1 lavorazione su {totale}: poi vedi il margine.", { totale: incluse.length })
+                  : tr("Mancano i costi di {n} lavorazioni su {totale}: poi vedi il margine.", { n: vociSenzaCosto, totale: incluse.length })}</p>
               <div className="h-1 overflow-hidden rounded-full bg-amber-200/70" aria-hidden="true"><div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.round(analizzate / incluse.length * 100)}%` }} /></div>
             </div>
             {onSave && costiMancanti > 0 && !soloComuniIncompleti && <div className="flex flex-wrap items-center gap-2">
@@ -432,7 +434,7 @@ function ContenutoAnalisi(props: Props & {
               <label className="grid w-20 gap-1 text-xs">{tr("Quantità")}<Input value={quantita} onChange={e => setQuantita(e.target.value)} inputMode="decimal" required /></label>
               <label className="grid w-24 gap-1 text-xs">{tr("Unità")}<Input value={unita} maxLength={32} onChange={e => setUnita(e.target.value)} required /></label>
               <Button type="submit" size="sm">{tr("Componi costo")}</Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setNuova(false)}>{tr("Annulla")}</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => { setNuova(false); menuOpzioni.current?.focus(); }}>{tr("Annulla")}</Button>
             </form>}
         </div>
         <div className="relative flex min-h-0 flex-1">
@@ -456,7 +458,7 @@ function ContenutoAnalisi(props: Props & {
               </DropdownMenu>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button ref={menuOpzioni} type="button" variant="ghost" size="sm" className="h-9 gap-1.5 text-xs sm:h-8" disabled={comandiTabellaBloccati}>{tr("Altre opzioni")}<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+                  <Button ref={menuOpzioni} type="button" variant="ghost" size="sm" className="h-9 gap-1.5 text-xs sm:h-8" disabled={comandiTabellaBloccati}>{tr("Altro")}<ChevronDown className="h-3.5 w-3.5" aria-hidden="true" /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="max-w-[85vw]" onCloseAutoFocus={fuocoAllaScelta}>
                   <DropdownMenuItem onSelect={() => apri({ tipo: "totale", id: "" }, menuOpzioni.current ?? undefined)}><Calculator className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Simula totale")}</DropdownMenuItem>
@@ -726,7 +728,7 @@ function ContenutoAnalisi(props: Props & {
             {uscita && sporco && <div role="alert" className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:px-4">
               <p>{tr("Hai modifiche non salvate.")}</p>
               <div className="flex flex-wrap gap-1.5">
-                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => onUscita(null)}>{tr("Continua a modificare")}</Button>
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { onUscita(null); titoloDettaglio.current?.focus(); }}>{tr("Continua a modificare")}</Button>
                 <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => esci(uscita)}>{tr("Esci senza salvare")}</Button>
                 <Button type="button" size="sm" autoFocus disabled={busy} onClick={() => void esegui(async () => { await salva(); esci(uscita); })}>{tr("Salva ed esci")}</Button>
               </div>

@@ -1,13 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AnalisiCostiDialog from '@/components/quotes/AnalisiCostiDialog';
-import { analisiVuota, analizzaPreventivo, type AnalisiCosti, type VoceAnalisi } from '@/lib/preventivi/analisiCosti';
+import { analisiVuota, analizzaPreventivo, risorsaVuota, type AnalisiCosti, type VoceAnalisi } from '@/lib/preventivi/analisiCosti';
 vi.mock('@/lib/campo/lingua/LinguaCampo', () => ({ useT: () => (text: string, p?: Record<string, unknown>) => text.replace(/\{(\w+)\}/g, (_, k) => String(p?.[k] ?? '')), intlCampo: () => 'it-IT' }));
 vi.mock('@/components/quotes/StimaCostiPanel', () => ({ default: (): null => null }));
 vi.mock('@/components/quotes/ProposteCostiMultiple', () => ({ default: (): null => null }));
 vi.mock('@/components/quotes/CalendarioPreventivo', () => ({ default: (): null => null }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-afterEach(cleanup);
+// Radix rimette il fuoco un attimo dopo lo smontaggio: si aspetta, o l'ambiente di prova è già chiuso.
+afterEach(async () => { cleanup(); await new Promise(r => setTimeout(r, 5)); });
 
 const base: Pick<VoceAnalisi, 'fase' | 'prezzo' | 'costoUnitario' | 'inclusa'> = { fase: 'Opere edili', prezzo: null, costoUnitario: null, inclusa: true };
 const voci: VoceAnalisi[] = [
@@ -65,6 +66,16 @@ describe('ricarico unico', () => {
     expect(costo(10)).toBe(100000);
     expect(costo(12)).toBe(120000);
   });
+});
+
+it('con un costo comune incompleto conta solo le voci davvero senza costo', () => {
+  const costo = (id: string, prezzo: string) => ({ ...risorsaVuota('altro'), id, nome: 'Costo', quantita: '1', base: 'totale' as const, prezzo });
+  const comuni = [costo('g', '')];
+  apri({ ...analisiVuota(), generali: comuni, voci: { muri: [costo('a', '100')], omaggio: [costo('b', '10')] } });
+  expect(screen.getByText(/Manca il costo di 1 lavorazione su 3/)).toBeTruthy();
+  cleanup();
+  apri({ ...analisiVuota(), generali: comuni, voci: { muri: [costo('a', '100')], caldaia: [costo('c', '50')], omaggio: [costo('b', '10')] } });
+  expect(screen.getByText(/Manca un prezzo nei costi comuni/)).toBeTruthy();
 });
 
 describe('modifiche non salvate', () => {

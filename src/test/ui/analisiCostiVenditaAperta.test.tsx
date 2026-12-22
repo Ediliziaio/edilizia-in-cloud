@@ -10,7 +10,7 @@ afterEach(cleanup);
 const voce:VoceAnalisi={id:'voce',descrizione:'Posa serramento',fase:'Lavori',quantita:1,unita:'pz',prezzo:null,vendita:null,costoUnitario:100,inclusa:true};
 async function apri(costoUnitario:number|null){
  render(<AnalisiCostiDialog title="Preventivo locale" numero="P-1" revisione="Bozza" open onOpenChange={vi.fn()} analisi={analisiVuota()} voci={[{...voce,costoUnitario}]} imponibile={0} />);
- fireEvent.keyDown(screen.getByRole('button',{name:'Altre opzioni'}),{key:'Enter'});
+ fireEvent.keyDown(screen.getByRole('button',{name:'Altro'}),{key:'Enter'});
  fireEvent.click(await screen.findByRole('menuitem',{name:'Simula totale'}));
 }
 const valore=(nome:string)=>screen.getByText(nome).parentElement?.textContent;

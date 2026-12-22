@@ -19,7 +19,7 @@ import { codiciSenzaCosto } from "@/lib/computo/costiDalListino";
 import { Button } from "@/components/ui/button";
 import ComputoIva from "./ComputoIva";
 import { BarraRate, CambiaPiano, SceltaPiano, coloreRata, type PianoPagamento } from "./PianiPagamento";
-import { MOMENTI_RATA, MOMENTI_SAL, TERMINI_RATA, analizzaEconomia, pianiPredefiniti, pianoConAcconto, rataVuota, testoTermine, type MomentoRata, type Rata, type RitenutaGaranzia } from "@/lib/computo/economiaComputo";
+import { MOMENTI_RATA, MOMENTI_SAL, TERMINI_RATA, analizzaEconomia, pianiPredefiniti, pianoConAcconto, numeroSal, rataVuota, testoTermine, type MomentoRata, type Rata, type RitenutaGaranzia } from "@/lib/computo/economiaComputo";
 import { durataTotale } from "@/lib/computo/cronoprogramma";
 import { calcolaVoce, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
@@ -264,7 +264,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
               <SelectContent>{(Object.keys(MOMENTI_RATA) as MomentoRata[]).map(m => <SelectItem key={m} value={m}>{tTesto(MOMENTI_RATA[m])}</SelectItem>)}</SelectContent>
             </Select>
             {r.evento === "accordo" && <Input aria-label={tTesto("Condizione della rata {k}", { k: k + 1 })} className="h-10 w-full text-xs lg:h-8" maxLength={500} placeholder={tTesto("Es. entro 15 giorni dalla consegna")} value={r.condizione ?? ""} onChange={e => cambiaRata(r.id, { condizione: e.target.value })} />}
-            {r.evento === "sal_numero" && <Input aria-label={tTesto("Numero del SAL della rata {k}", { k: k + 1 })} title={tTesto("Quale stato avanzamento lavori")} className="h-10 w-14 tabular-nums lg:h-8" inputMode="numeric" placeholder="n°"
+            {r.evento === "sal_numero" && <Input aria-label={tTesto("Numero del SAL della rata {k}", { k: k + 1 })} title={tTesto("Quale stato avanzamento lavori")} className="h-10 w-14 tabular-nums lg:h-8" inputMode="numeric" placeholder={String(numeroSal(rate, r))}
               value={r.numero == null ? "" : String(r.numero)} onChange={e => { const n = Number.parseInt(e.target.value, 10); cambiaRata(r.id, { numero: Number.isFinite(n) && n > 0 ? Math.min(60, n) : null }); }} />}
             {r.evento === "sal_percentuale" && <Input aria-label={tTesto("Percentuale di avanzamento della rata {k}", { k: k + 1 })} title={tTesto("A che punto dei lavori")} className="h-10 w-16 tabular-nums lg:h-8" inputMode="decimal" placeholder="%"
               value={r.soglia == null ? "" : String(r.soglia).replace(".", ",")} onChange={e => { const n = Number(e.target.value.replace(",", ".")); cambiaRata(r.id, { soglia: Number.isFinite(n) && n > 0 ? Math.min(100, n) : null }); }} />}
@@ -292,14 +292,14 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         {percentualiLeggibili && analisi.sommaPercentuali < 100 && !analisi.rate.some(r => r.rata.base === "avanzamento") && <span className="text-xs text-muted-foreground">{tTesto("Da distribuire: {n}%", { n: (100 - analisi.sommaPercentuali).toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) })}</span>}
       </div>}
 
-      <div className="grid gap-x-4 gap-y-2.5 border-t pt-2.5 sm:grid-cols-[minmax(0,1fr)_9rem]">
-        <div className="min-w-0 space-y-1"><Label htmlFor="native-pagamenti" className="text-xs">{tTesto("Condizioni di pagamento concordate")}</Label>
+      <div className="flex gap-x-5 gap-y-2.5 border-t pt-2.5 max-lg:flex-col">
+        <div className="flex min-w-0 flex-1 gap-x-2 gap-y-1 max-lg:flex-col"><Label htmlFor="native-pagamenti" className="shrink-0 text-xs lg:pt-2.5">{tTesto("Condizioni di pagamento concordate")}</Label>
           <Textarea id="native-pagamenti" rows={1} className="min-h-9 py-1.5 [field-sizing:content] max-h-60" maxLength={3000} placeholder={tTesto("Es. nessun acconto alla firma; importi e scadenze come concordati con il cliente")} value={bozza.pagamenti} onChange={e => onChange({ pagamenti: e.target.value })} /></div>
         {/* La ritenuta a garanzia non è una rata: è una trattenuta su ogni pagamento, che torna allo svincolo (11/11/2026). */}
-        <div className="space-y-1"><Label htmlFor="ritenuta-perc" className="text-xs">{tTesto("Ritenuta a garanzia")}</Label>
-          <div className="relative max-sm:w-36"><Input id="ritenuta-perc" className="h-9 pr-8 tabular-nums" inputMode="decimal" maxLength={10} placeholder={tTesto("nessuna")} value={ritenuta.percentuale}
+        <div className="flex shrink-0 items-center gap-2 max-lg:justify-between lg:self-start"><Label htmlFor="ritenuta-perc" className="shrink-0 text-xs">{tTesto("Ritenuta a garanzia")}</Label>
+          <div className="relative w-28"><Input id="ritenuta-perc" className="h-10 pr-8 tabular-nums lg:h-9" inputMode="decimal" maxLength={10} placeholder={tTesto("nessuna")} value={ritenuta.percentuale}
             title={tTesto("In percentuale (di solito il 5%): si trattiene su ogni pagamento e torna allo svincolo. Vuoto = nessuna ritenuta.")}
-            onChange={e => cambiaRitenuta({ percentuale: e.target.value })} /><span aria-hidden="true" className="pointer-events-none absolute right-3 top-2 text-sm text-muted-foreground">%</span></div></div>
+            onChange={e => cambiaRitenuta({ percentuale: e.target.value })} /><span aria-hidden="true" className="pointer-events-none absolute right-3 top-2.5 text-sm lg:top-2 text-muted-foreground">%</span></div></div>
       </div>
       {conRitenuta && <div className="flex flex-wrap items-end gap-2 rounded-md bg-slate-50 p-2.5">
         <div className="w-40 space-y-1"><Label htmlFor="ritenuta-su" className="text-xs">{tTesto("Su quali pagamenti")}</Label>
