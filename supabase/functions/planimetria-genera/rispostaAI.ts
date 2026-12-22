@@ -9,7 +9,7 @@
 import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
 import { lunghezzaInMetri, superficieInMq } from "../../../shared/planimetrie/misureTavola.ts";
 import { DESTINAZIONI, TIPI_AREA, type Destinazione, type SistemaApertura, type TipoApertura, type TipoArea } from "../../../shared/planimetrie/modello.ts";
-import { tipoPuntoRilievoDa, type TipoPuntoRilievo } from "../../../shared/planimetrie/puntiRilievo.ts";
+import { ETICHETTA_WC_O_LAVATRICE, siglaWcOLavatrice, tipoPuntoRilievoDa, type TipoPuntoRilievo } from "../../../shared/planimetrie/puntiRilievo.ts";
 import { leggiStatoDiFatto, type StatoDiFatto } from "../../../shared/planimetrie/statoDiFatto.ts";
 
 export type Coppia = [number, number];
@@ -41,7 +41,7 @@ export interface PuntoImpiantoAI {
   riferimento?: "asse" | "bordo";
   larghezza_cm?: number;
   quota_pavimento_cm?: number;
-  /** La scritta com'è sul foglio: «A/R», «LVC», «colonna con attacco WC». */
+  /** La scritta com'è sul foglio: «A/R», «colonna con attacco WC». */
   nota?: string;
   piano?: string | null;
 }
@@ -210,7 +210,7 @@ const SINONIMI_ELEMENTO: Array<[RegExp, string]> = [
   [/lavab|lavandin/i, "lavabo"],
   [/docc/i, "doccia"],
   [/vasca/i, "vasca"],
-  [/lavatric|^lv[ct]\.?$/i, "lavatrice"],
+  [/lavatric|^lvt\.?$/i, "lavatrice"],
   [/frigo/i, "frigorifero"],
   [/cucin|piano.?cottura|fornell/i, "cucina"],
   [/tavol/i, "tavolo"],
@@ -373,7 +373,12 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     });
   }
   const aperture: AperturaAI[] = [];
+  // Il modello numera le aperture come le ha scritte: se una si scarta, le successive scalano di un posto.
+  const posto = new Map<number, number>();
+  let scritta = 0;
+  const aperturaDi = (v: unknown) => { const n = numero(v); return n === null ? null : posto.get(n) ?? null; };
   for (const raw of Array.isArray(o.aperture) ? o.aperture : []) {
+    scritta++;
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
     const tipo = tipoApertura(r.tipo);
@@ -388,6 +393,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const larghezza = numero(coppiaScritta?.[1]), altezza = numero(coppiaScritta?.[2]);
     const quotaScritta = larghezza !== null && altezza !== null && larghezza >= 30 && larghezza <= 1500 && altezza >= 30 && altezza <= 1500
       ? { larghezza, altezza } : undefined;
+    if (tipo && da && a) posto.set(scritta, aperture.length + 1);
     if (tipo && da && a) aperture.push({ tipo, da, a, piano: testoOpzionale(r.piano), ...(quotaScritta ? { quotaScritta } : {}), altezza_m: quotaScritta ? quotaScritta.altezza / 100 : lunghezzaInMetri(r.altezza_m), davanzale_m: lunghezzaInMetri(r.davanzale_m),
       ...(ante !== null && Number.isInteger(ante) && ante >= 1 && ante <= 6 ? { ante } : {}),
       ...(sistema ? { sistema } : {}),
@@ -405,11 +411,18 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const a = coppia(r.a);
     if (valore && valore > 0 && da && a) quote.push({ valore_m: valore, da, a });
   }
+  // Una sigla «LVC» non sceglie da sola fra WC e lavatrice: il dubbio va a chi ha misurato.
+  const dubbiSigla: VerificaDocumentoAI[] = [];
+  const dubbioSigla = (dove: string, piano: unknown) => dubbiSigla.push({
+    descrizione: `La scritta «LVC»${dove} può essere un WC scritto a mano oppure l'attacco della lavatrice: guarda il foglio e metti l'oggetto giusto.`,
+    locale_nome: locali.length === 1 ? locali[0].nome : null, piano: testoOpzionale(piano), apertura_indice: null, campo: "posizione", ambito_misura: "dettaglio", valori_cm: [],
+  });
   const elementi: ElementoAI[] = [];
   for (const raw of Array.isArray(o.elementi) ? o.elementi : []) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
     const tipo = sistemaAtteso === "immagine" ? tipoElementoTavola(r.tipo) : tipoElementoDa(r.tipo);
+    if (!tipo && siglaWcOLavatrice(r.tipo)) dubbioSigla("", r.piano);
     const q = Array.isArray(r.riquadro) ? r.riquadro.map(numero) : [];
     if (!tipo || q.length < 4 || q.some((v) => v === null)) continue;
     const [x0, y0, x1, y1] = q as number[];
@@ -437,25 +450,26 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
     if (typeof r.descrizione !== "string" || !r.descrizione.trim() || !["larghezza", "profondita", "altezza", "verso", "posizione", "contorno"].includes(r.campo as string)) continue;
-    const apertura = numero(r.apertura_indice);
-    verifiche.push({ descrizione: r.descrizione.trim().slice(0, 1000), locale_nome: testoOpzionale(r.locale_nome), piano: testoOpzionale(r.piano), apertura_indice: apertura !== null && Number.isInteger(apertura) && apertura > 0 && apertura <= aperture.length ? apertura : null, campo: r.campo as VerificaDocumentoAI["campo"], ambito_misura: ["totale_locale", "vano_apertura", "segmento", "dettaglio"].includes(r.ambito_misura as string) ? r.ambito_misura as VerificaDocumentoAI["ambito_misura"] : "dettaglio", valori_cm: [...new Set((Array.isArray(r.valori_cm) ? r.valori_cm : []).map(numero).filter((n): n is number => n !== null && n > 0 && n <= 100000))].slice(0, 20) });
+    verifiche.push({ descrizione: r.descrizione.trim().slice(0, 1000), locale_nome: testoOpzionale(r.locale_nome), piano: testoOpzionale(r.piano), apertura_indice: aperturaDi(r.apertura_indice), campo: r.campo as VerificaDocumentoAI["campo"], ambito_misura: ["totale_locale", "vano_apertura", "segmento", "dettaglio"].includes(r.ambito_misura as string) ? r.ambito_misura as VerificaDocumentoAI["ambito_misura"] : "dettaglio", valori_cm: [...new Set((Array.isArray(r.valori_cm) ? r.valori_cm : []).map(numero).filter((n): n is number => n !== null && n > 0 && n <= 100000))].slice(0, 20) });
   }
   const punti: PuntoImpiantoAI[] = [];
   for (const raw of (Array.isArray(o.punti_impianto) ? o.punti_impianto : []).slice(0, 60)) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
-    const tipo = tipoPuntoRilievoDa(r.tipo) ?? tipoPuntoRilievoDa(r.nota);
+    const sigla = siglaWcOLavatrice(r.tipo, r.nota);
+    const tipo = sigla ? "scarico" : tipoPuntoRilievoDa(r.tipo) ?? tipoPuntoRilievoDa(r.nota);
     const posizione = coppia(r.posizione);
     if (!tipo || !posizione) continue;
     const distanza = numero(r.distanza_angolo_cm);
     const larghezza = numero(r.larghezza_cm);
     const quota = numero(r.quota_pavimento_cm);
+    if (sigla) dubbioSigla(distanza !== null ? ` a ${String(distanza).replace(".", ",")} cm dallo spigolo` : "", r.piano);
     punti.push({ tipo, posizione,
       ...(distanza !== null && distanza >= 0 && distanza <= 2000 ? { distanza_angolo_cm: distanza } : {}),
       ...(r.riferimento === "asse" || r.riferimento === "bordo" ? { riferimento: r.riferimento } : {}),
       ...(larghezza !== null && larghezza >= 3 && larghezza <= 400 ? { larghezza_cm: larghezza } : {}),
       ...(quota !== null && quota >= 0 && quota <= 500 ? { quota_pavimento_cm: quota } : {}),
-      ...(typeof r.nota === "string" && r.nota.trim() ? { nota: r.nota.trim().slice(0, 60) } : {}),
+      ...(sigla ? { nota: ETICHETTA_WC_O_LAVATRICE } : typeof r.nota === "string" && r.nota.trim() ? { nota: r.nota.trim().slice(0, 60) } : {}),
       piano: testoOpzionale(r.piano),
     });
   }
@@ -474,9 +488,8 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     const r = raw as Record<string, unknown>;
     const valori = (Array.isArray(r.valori_cm) ? r.valori_cm : []).map(numero).filter((n): n is number => n !== null && n > 0 && n <= 5000).slice(0, 16);
     if (valori.length < 2 || !(LATI as readonly unknown[]).includes(r.parete)) continue;
-    const indice = numero(r.apertura_indice);
     catene.push({ locale_nome: testoOpzionale(r.locale_nome), parete: r.parete as CatenaQuoteAI["parete"], valori_cm: valori,
-      apertura_indice: indice !== null && Number.isInteger(indice) && indice > 0 && indice <= aperture.length ? indice : null });
+      apertura_indice: aperturaDi(r.apertura_indice) });
   }
   return {
     sistema,
@@ -489,7 +502,7 @@ export function leggiRispostaAI(grezza: unknown, sistemaAtteso: "immagine" | "me
     elementi,
     aree,
     avvisi: Array.isArray(o.avvisi) ? [...new Set(o.avvisi.filter((s): s is string => typeof s === "string" && !!s.trim()).map((s) => s.trim().slice(0, 400)))].slice(0, 20) : [],
-    verifiche_documento: verifiche,
+    verifiche_documento: [...verifiche, ...dubbiSigla],
     altezza_rivestimento_m: lunghezzaInMetri(o.altezza_rivestimento_m),
     punti_impianto: punti,
     catene_quote: catene,

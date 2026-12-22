@@ -58,4 +58,10 @@ describe("fattura da XML → costo", () => {
     expect(sql).toContain("e_nota_credito_ricevuta(f.tipo_documento)");
     expect(sql).toContain("not exists (select 1 from public.fatture_ricevute x where x.company_cost_id = c.id)");
   });
+
+  it("ritrova la copia interna: il suo numero cambia in un database ricostruito", () => {
+    const sql = readFileSync("supabase/migrations/20291228190000_fattura_xml_diventa_costo.sql", "utf8");
+    expect(sql).toContain("replace(v_corpo, 'private.commercial_raw_rpc_578032('");
+    expect(sql).toMatch(/and p\.prosecdef/);
+  });
 });

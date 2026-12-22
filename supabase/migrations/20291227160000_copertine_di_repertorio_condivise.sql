@@ -1,0 +1,14 @@
+SET LOCAL lock_timeout = '5s';
+
+CREATE OR REPLACE FUNCTION private.commercial_storage_grafica_condivisa(p_bucket text, p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $fn$
+  SELECT coalesce(p_path LIKE 'pdf-stock/%' OR p_path LIKE 'module-art/%' OR p_path LIKE 'cover-stock/%', false)
+     AND private.commercial_storage_path_company(p_bucket, p_path) IS NULL
+$fn$;
+
+REVOKE ALL ON FUNCTION private.commercial_storage_grafica_condivisa(text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.commercial_storage_grafica_condivisa(text,text) TO authenticated, service_role;

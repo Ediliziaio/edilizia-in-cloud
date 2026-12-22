@@ -66,7 +66,7 @@ describe("rilievo di un bagno: i difetti della lettura", () => {
   it("3 · termosifone, attacco lavatrice e colonna entrano in pianta sulla parete giusta, con distanza e quota scritte", () => {
     const g = costruita(bagno({ punti_impianto: [
       { tipo: "A/R", posizione: [0, 2.15], distanza_angolo_cm: 9, riferimento: "bordo", larghezza_cm: 35, nota: "A/R" },
-      { tipo: "LVC", posizione: [0, 0.31], distanza_angolo_cm: 31, riferimento: "asse", quota_pavimento_cm: 60, nota: "LVC" },
+      { tipo: "attacco_lavatrice", posizione: [0, 0.31], distanza_angolo_cm: 31, riferimento: "asse", quota_pavimento_cm: 60, nota: "lavatr." },
       { tipo: "colonna di scarico", posizione: [1.7, 0.2], nota: "col." },
       { tipo: "non so", posizione: [1, 1] },
     ] }));
@@ -84,7 +84,7 @@ describe("rilievo di un bagno: i difetti della lettura", () => {
     expect(alto - lvc.posizione.y).toBeCloseTo(31, 1);
     expect(lvc.quotaDaPavimento).toBe(60);
     expect(lvc.localeId).toBe(fatto.locali[0].id);
-    expect(lvc.etichetta).toContain("LVC");
+    expect(lvc.etichetta).toContain("lavatr.");
     // senza distanza scritta la posizione resta stimata
     expect(colonna.origineMisure?.posizione ?? colonna.origine).toBe("stimata");
     expect(fatto.quote.map((q) => q.testoOriginale)).toEqual(["9", "31"]);
@@ -94,14 +94,29 @@ describe("rilievo di un bagno: i difetti della lettura", () => {
     expect(percorsiImpianti(fatto).percorsi.some((p) => p.linea === "scarico" && [p.daId, p.aId].includes(lvc.id))).toBe(true);
   });
 
-  it("3 · «LVC» non è un WC e una colonna di scarico non è un pilastro", () => {
+  it("3 · «LVC» può essere un «WC» scritto a mano: resta la posizione, il tipo lo decide chi ha misurato", async () => {
+    const grezzo = bagno({ punti_impianto: [{ tipo: "attacco_lavatrice", posizione: [0, 0.31], distanza_angolo_cm: 31, riferimento: "asse", nota: "LVC" }] });
+    const e = await generaPlanimetria({ ingresso: "schizzo", file: { dataUrl: pngDi(1200, 1600), mime: "image/png" } }, finto(grezzo));
+    expect(e.ok).toBe(true);
+    if (!e.ok) return;
+    const fatto = e.pianta.planimetria.livelli[0].fatto;
+    expect(fatto.elementi.map((x) => x.tipo)).toEqual(["scarico"]);
+    expect(fatto.elementi[0].etichetta).toContain("WC o lavatrice?");
+    expect(fatto.quote.map((q) => q.testoOriginale)).toContain("31");
+    expect(JSON.stringify(e.pianta.planimetria.letturaDocumento?.verifiche)).toContain("La scritta «LVC» a 31 cm dallo spigolo");
+    // la scritta per esteso non è un dubbio
+    expect(leggiRispostaAI(bagno({ punti_impianto: [{ tipo: "attacco_lavatrice", posizione: [0, 0.31], nota: "lavatrice" }] }), "metri").verifiche_documento).toEqual([]);
+  });
+
+  it("3 · un elemento «LVC» non diventa una lavatrice e una colonna di scarico non è un pilastro", () => {
     const r = leggiRispostaAI(bagno({ elementi: [{ tipo: "LVC", riquadro: [0, 0, 0.6, 0.6], lato_muro: "alto" }, { tipo: "colonna scarico", riquadro: [1.5, 0, 1.7, 0.2] }, { tipo: "colonna", riquadro: [1, 1, 1.3, 1.3] }] }), "metri");
-    expect(r.elementi.map((e) => e.tipo)).toEqual(["lavatrice", "pilastro"]);
+    expect(r.elementi.map((e) => e.tipo)).toEqual(["pilastro"]);
+    expect(r.verifiche_documento?.map((v) => v.descrizione).join()).toContain("«LVC»");
   });
 
   it("4 · il prompt porta il glossario di cantiere, senza licenza di inventare", () => {
     for (const p of [PROMPT_SCHIZZO, PROMPT_RILIEVO]) {
-      for (const s of ['"LVC"', '"A/R"', '"H sotto fin."', '"H piastrelle"', '"int."', '"a ribalta"', "NON un WC", "non a immaginare ciò che non è scritto", "catene_quote", "punti_impianto", "altezza_rivestimento_m"]) expect(p).toContain(s);
+      for (const s of ['"LVC"', '"A/R"', '"H sotto fin."', '"H piastrelle"', '"int."', '"a ribalta"', "non scegliere tu", "non si somma alla catena", "non a immaginare ciò che non è scritto", "catene_quote", "punti_impianto", "altezza_rivestimento_m"]) expect(p).toContain(s);
     }
     expect(PROMPT_SCHIZZO).toContain("STIPITI");
   });

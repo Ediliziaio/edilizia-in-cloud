@@ -2,7 +2,7 @@ import { origineMisura } from "../../../shared/planimetrie/modello.ts";
 import type { QuotaOcrVano } from "../../../shared/planimetrie/quoteOcr.ts";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
 import type { PiantaGenerata } from "./generazione.ts";
-import type { RispostaAI } from "./rispostaAI.ts";
+import type { CatenaQuoteAI, RispostaAI } from "./rispostaAI.ts";
 
 type Estremo = [number, number];
 
@@ -110,6 +110,25 @@ const numeroNelTesto = (testo: string, n: number) => new RegExp(`(^|[^\\d,.])${S
 const DISCORDANZA = /non\s+(?:è\s+)?concili|incoeren|non\s+(?:è\s+)?coeren|non\s+torn|discord|incompatibil|provvisori/i;
 
 /**
+ * Una catena torna se la sua somma va da uno spigolo a un altro di QUEL lato del locale, anche passando
+ * per più tratti rientrati. Gli spigoli del lato opposto non contano: in un bagno a L vero un rientro a
+ * sinistra faceva tornare per caso una catena di destra sbagliata di 34,5 cm.
+ */
+function tornaSulLato(contorno: RispostaAI["locali"][number]["contorno"], parete: CatenaQuoteAI["parete"], valori: number[]): boolean {
+  const n = contorno.length;
+  const verso = Math.sign(contorno.reduce((s, p, i) => { const q = contorno[(i + 1) % n]; return s + p[0] * q[1] - q[0] * p[1]; }, 0));
+  const k = parete === "alto" || parete === "basso" ? 0 : 1;
+  const livelli = new Set<number>();
+  contorno.forEach((p, i) => {
+    const q = contorno[(i + 1) % n];
+    const fuori = k === 0 ? -(q[0] - p[0]) * verso : (q[1] - p[1]) * verso;
+    if (parete === "basso" || parete === "destra" ? fuori > 0.001 : fuori < -0.001) { livelli.add(cent(p[k] * 100)); livelli.add(cent(q[k] * 100)); }
+  });
+  const somma = valori.reduce((t, v) => t + v, 0);
+  return [...livelli].some((a) => [...livelli].some((b) => b > a && (Math.abs(b - a - somma) <= Math.max(5, tolleranzaCatena(b - a)) || !!riscontraCatena(valori, b - a))));
+}
+
+/**
  * Riscontra le catene trascritte dal modello con la parete del locale. Dove gli stipiti
  * stanno nel vano, il vano prende posizione e larghezza dalla catena, la porta la sua luce
  * netta, e l'avviso di «catena incoerente» nato dalla somma di tutto viene tolto.
@@ -139,6 +158,8 @@ export function applicaCateneQuote(r: RispostaAI): { risposta: RispostaAI; note:
     const riscontri = lati.map((lato) => ({ lato, lettura: riscontraCatena(c.valori_cm, cent((lato.a - lato.da) * 100)) }));
     const buono = riscontri.find((x) => x.lettura);
     if (!buono?.lettura) {
+      // Corre lungo più tratti rientrati e torna: niente da rimisurare.
+      if (tornaSulLato(locale.contorno, c.parete, c.valori_cm)) continue;
       const somma = cent(c.valori_cm.reduce((s, v) => s + v, 0));
       // il lato a cui la catena somiglia di più
       const parete = cent(lati.map((l) => (l.a - l.da) * 100).reduce((m, L) => (Math.abs(L - somma) < Math.abs(m - somma) ? L : m)));
@@ -185,4 +206,39 @@ export function applicaCateneQuote(r: RispostaAI): { risposta: RispostaAI; note:
     verifiche = verifiche.filter((x) => !x.valori_cm.some((n) => Math.abs(n - lettura.sommaPiana) < 0.05));
   }
   return { risposta: { ...r, aperture, avvisi, verifiche_documento: verifiche }, note };
+}
+
+/**
+ * La somma di una catena contro il contorno disegnato, per tutta la larghezza o la profondità del locale.
+ * Caso vero (bagno a L, 19/12/2026): a destra 150 + 64 + 59 + 67 + 47 = 387, disegnato 421,5 perché l'asse
+ * del WC, scritto dentro il tratto da 67, era stato sommato come un altro pezzo di muro. Le due catene
+ * erano sul foglio e nessuno le confrontava. Qui non si sceglie: il locale diventa da verificare.
+ */
+export function confrontaCateneTotali(r: RispostaAI): { risposta: RispostaAI; discordanze: string[] } {
+  if (r.sistema !== "metri" || !r.catene_quote?.length) return { risposta: r, discordanze: [] };
+  const discordanze: string[] = [];
+  const verifiche = [...(r.verifiche_documento ?? [])];
+  const locali = r.locali.map((l) => {
+    if (l.contorno.length < 3) return l;
+    let discorde = false;
+    for (const asse of [0, 1] as const) {
+      const livelli = [...new Set(l.contorno.map((p) => cent(p[asse] * 100)))];
+      const totale = cent(Math.max(...livelli) - Math.min(...livelli));
+      const catene = r.catene_quote!.filter((c) => (asse === 0 ? ["alto", "basso"] : ["sinistra", "destra"]).includes(c.parete)
+        && (c.locale_nome ? c.locale_nome.toLowerCase() === l.nome.toLowerCase() : r.locali.length === 1));
+      const fuori = catene.flatMap((c) => {
+        const somma = cent(c.valori_cm.reduce((t, v) => t + v, 0));
+        if (tornaSulLato(l.contorno, c.parete, c.valori_cm)) return [];
+        return somma >= totale * 0.75 ? [{ parete: c.parete, somma, testo: `${c.valori_cm.map(scrivi).join(" + ")} = ${scrivi(somma)} cm` }] : [];
+      });
+      if (!fuori.length) continue;
+      discorde = true;
+      const misura = asse === 0 ? "larghezza" : "profondità";
+      const descrizione = `${l.nome}: la ${misura} disegnata è ${scrivi(totale)} cm, ma sul foglio ${fuori.map((f) => `la catena ${f.parete === "alto" ? "in alto" : f.parete === "basso" ? "in basso" : `a ${f.parete}`} fa ${f.testo}`).join(" e ")}. Forse una quota è stata contata due volte: controlla prima di usare le misure.`;
+      discordanze.push(descrizione);
+      verifiche.push({ descrizione, locale_nome: l.nome, piano: l.piano ?? null, apertura_indice: null, campo: asse === 0 ? "larghezza" : "profondita", ambito_misura: "totale_locale", valori_cm: [...new Set([totale, ...fuori.map((f) => f.somma)])] });
+    }
+    return discorde ? { ...l, misure_lette: false } : l;
+  });
+  return { risposta: { ...r, locali, verifiche_documento: verifiche }, discordanze };
 }

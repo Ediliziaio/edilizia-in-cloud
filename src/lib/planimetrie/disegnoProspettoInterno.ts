@@ -222,7 +222,7 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
     segni.push({ t: "rett", u1: mu.u1, u2: mu.u2, z1: 0, z2: mu.altezza, riempi: colore, opacita: 0.1, bordo: { colore, spessore: 0.4, ...(demolire ? { tratteggio: true } : {}) }, rif: mu.id },
       ...campitura(mu.u1, mu.u2, 0, mu.altezza, 7, { colore, spessore: 0.15 }));
     const n = numero("muratore", mu.id);
-    if (ha("muratore") && n) richiami.push({ u: (mu.u1 + mu.u2) / 2, z: mu.altezza, colore, testo: `${n} · MURETTO ${demolire ? "DA DEMOLIRE" : "DA COSTRUIRE"} H ${cm(mu.altezza)} SP ${cm(mu.spessore)}` });
+    if (ha("muratore") && n) richiami.push({ u: (mu.u1 + mu.u2) / 2, z: mu.altezza, colore, testo: `${n} · ${mu.altezza < H - 1 ? "MURETTO" : "PARETE"} ${demolire ? "DA DEMOLIRE" : "DA COSTRUIRE"} H ${cm(mu.altezza)} SP ${cm(mu.spessore)}` });
   }
 
   // Sanitari, mobili, accessori.
@@ -235,13 +235,39 @@ export function disegnoProspetto(p: ProspettoParete, o: OpzioniDisegnoProspetto 
     const nome = e.nome, hn = m * 0.85;
     if (generale && !e.diProfilo) {
       // Il nome sta sopra lo spigolo alto della sagoma (dentro, per ciò che arriva in alto), se il posto è libero.
-      const w = largTesto(nome, hn), dentro = e.z2 > H - 3 * hn || e.tipo === "doccia", zc = dentro ? e.z2 - 1.1 * hn : e.z2 + 0.9 * hn;
-      const q = { u1: e.u1 + (dentro ? 0.6 * hn : 0), u2: e.u1 + (dentro ? 0.6 * hn : 0) + w, z1: zc - hn * 0.6, z2: zc + hn * 0.6 };
-      if (q.u2 <= L && !occupati.some(x => siToccano(x, q)) && !p.elementi.some(x => x.id !== e.id && siToccano(x, q))) { occupati.push(q); segni.push({ t: "testo", u: q.u1, z: zc, testo: nome, h: hn, colore: GRIGIO, ancora: "inizio" }); }
+      // Se sopra c'è altro (una vasca accanto alla doccia), prova dentro la sagoma: una vasca senza nome non si capisce.
+      const w = largTesto(nome, hn), primaDentro = e.z2 > H - 3 * hn || e.tipo === "doccia";
+      for (const dentro of primaDentro ? [true] : [false, true]) {
+        const zc = dentro ? e.z2 - 1.1 * hn : e.z2 + 0.9 * hn, u1 = e.u1 + (dentro ? 0.6 * hn : 0);
+        const q = { u1, u2: u1 + w, z1: zc - hn * 0.6, z2: zc + hn * 0.6 };
+        if (dentro && !primaDentro && (q.u2 > e.u2 || q.z1 < e.z1)) continue;
+        const sopraAltro = (x: { u1: number; u2: number; z1: number; z2: number }) => siToccano(x, q);
+        if (q.u2 > L || occupati.some(sopraAltro) || p.elementi.some(x => x.id !== e.id && sopraAltro(x))) continue;
+        occupati.push(q);
+        segni.push({ t: "testo", u: q.u1, z: zc, testo: nome, h: hn, colore: GRIGIO, ancora: "inizio" });
+        break;
+      }
     }
     const n = evidenza ? numero("montatori", e.id) : nicchia ? numero("muratore", e.id) : undefined;
     if (n && nicchia) richiami.push({ u: e.u, z: e.z2, colore: cMur, testo: `${n} · NICCHIA ${cm(e.u2 - e.u1)}x${cm(e.z2 - e.z1)} A H ${cm(e.z1)}` });
     else if (n) etichette.push({ u: e.u2, z: e.z2, r: 0, testo: String(n), colore: cMon });
+  }
+  // Da togliere: tratteggio ocra col suo numero, nella tavola di chi lo deve fare.
+  const OCRA = "#ca8a04";
+  if (ha("montatori")) for (const e of p.daTogliere?.elementi ?? []) {
+    segni.push({ t: "rett", u1: e.u1, u2: e.u2, z1: e.z1, z2: e.z2, bordo: { colore: OCRA, spessore: 0.4, tratteggio: true }, rif: e.id });
+    const n = numero("montatori", e.id);
+    if (n) etichette.push({ u: e.u2, z: e.z2, r: 0, testo: String(n), colore: OCRA });
+  }
+  if (ha("muratore")) for (const ap of p.daTogliere?.aperture ?? []) {
+    segni.push({ t: "rett", u1: ap.u1, u2: ap.u2, z1: ap.z1, z2: ap.z2, bordo: { colore: OCRA, spessore: 0.4, tratteggio: true }, rif: ap.id });
+    const n = numero("muratore", ap.id);
+    if (n) richiami.push({ u: (ap.u1 + ap.u2) / 2, z: ap.z2, colore: OCRA, testo: `${n} · VANO ${ap.sostituita ? "DA SOSTITUIRE" : "DA CHIUDERE"} ${cm(ap.u2 - ap.u1)}x${cm(ap.z2 - ap.z1)}` });
+  }
+  for (const pt of p.daTogliere?.punti ?? []) if (ha(mestiereDelPunto(pt.tipo))) {
+    segni.push(...simboloPunto(pt.tipo, pt.u, pt.z, m * 0.55, OCRA, true, pt.id));
+    const n = numero(mestiereDelPunto(pt.tipo), pt.id);
+    if (n) etichette.push({ u: pt.u, z: pt.z, r: m * 0.8, testo: String(n), colore: OCRA });
   }
   for (const r of p.rivestimento) {
     const n = ha("piastrellista") ? numero("piastrellista", r.id) : undefined;
@@ -412,7 +438,7 @@ export function disegnoPiantaLocale(locale: Locale, stato: StatoPianta, prospett
     const colore = ha("muratore") && nuovo ? cMur : ha("muratore") && demolire ? "#ca8a04" : INCHIOSTRO;
     segni.push({ t: "poligono", punti, riempi: demolire ? "#fef9c3" : nuovo ? (ha("muratore") ? "#fecaca" : "#e2e8f0") : "#cbd5e1", bordo: { colore, spessore: nuovo || demolire ? 0.4 : 0.3, ...(demolire ? { tratteggio: true } : {}) }, rif: mu.id });
     const num = ha("muratore") ? numero("muratore", mu.id) : undefined;
-    if (num) richiami.push({ u: (A.x + B.x) / 2, z: (A.y + B.y) / 2, colore, testo: `${num} · MURETTO ${demolire ? "DA DEMOLIRE" : "DA COSTRUIRE"} H ${cm(mu.altezza)} SP ${cm(mu.spessore)}` });
+    if (num) richiami.push({ u: (A.x + B.x) / 2, z: (A.y + B.y) / 2, colore, testo: `${num} · ${mu.altezza < locale.altezza - 1 ? "MURETTO" : "PARETE"} ${demolire ? "DA DEMOLIRE" : "DA COSTRUIRE"} H ${cm(mu.altezza)} SP ${cm(mu.spessore)}` });
     // Vani: un tassello bianco sul muro, anta e arco per le porte.
     for (const ap of stato.aperture) {
       if (ap.muroId !== mu.id || ap.stato === "da_demolire" || ap.offset + ap.larghezza < t1 || ap.offset > t2) continue;

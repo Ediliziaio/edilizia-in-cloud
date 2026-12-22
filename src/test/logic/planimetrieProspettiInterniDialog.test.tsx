@@ -31,9 +31,21 @@ describe("vista Prospetti nell'editor", () => {
     const senza = { ...stato, locali: stato.locali.map(l => ({ ...l, finiture: { ...l.finiture, rivestimento: undefined as never } })) };
     const onRivestimento = vi.fn();
     const { locale } = apri({ stato: senza, onRivestimento });
-    fireEvent.change(screen.getByLabelText("Altezza del rivestimento (cm)"), { target: { value: "120" } });
+    fireEvent.change(screen.getByLabelText("Altezza delle piastrelle (cm)"), { target: { value: "120" } });
     fireEvent.click(screen.getByRole("button", { name: "Imposta" }));
     expect(onRivestimento).toHaveBeenCalledWith(locale.id, 120);
+  });
+  it("i tratti corti e vuoti stanno da parte finché non si chiedono", () => {
+    const { stato, locale } = bagnoRettangolare();
+    const c = locale.contorno, x = Math.max(...c.map(q => q.x)), y = Math.max(...c.map(q => q.y));
+    // Una rientranza di 20 × 15 cm in un angolo.
+    const contorno = c.flatMap(q => q.x === x && q.y === y ? [{ x: x - 20, y }, { x: x - 20, y: y - 15 }, { x, y: y - 15 }] : [q]);
+    const ordinato = c.findIndex(q => q.x === x && q.y === y) > c.findIndex(q => q.x !== x && q.y === y) ? contorno
+      : c.flatMap(q => q.x === x && q.y === y ? [{ x, y: y - 15 }, { x: x - 20, y: y - 15 }, { x: x - 20, y }] : [q]);
+    apri({ stato: { ...stato, locali: [{ ...locale, contorno: ordinato }] } });
+    const prima = screen.getAllByRole("tab").length;
+    fireEvent.click(screen.getByRole("button", { name: "Tratti corti (2)" }));
+    expect(screen.getAllByRole("tab")).toHaveLength(prima + 2);
   });
   it("tocca una parete nella piantina e la apre", () => {
     apri();
@@ -42,13 +54,15 @@ describe("vista Prospetti nell'editor", () => {
   });
   it("mostra le pareti una per una, dalla A della porta", () => {
     apri();
-    expect(screen.getAllByRole("tab").map(b => b.textContent)).toEqual(["A167", "B232", "C167", "D232"]);
+    expect(screen.getAllByRole("tab").map(b => b.textContent?.[0])).toEqual(["A", "B", "C", "D"]);
+    // Ogni parete dice cosa c'è sopra, non solo la lettera.
+    expect(screen.getByRole("tab", { name: /^Parete A,/ })).toHaveTextContent("Porta");
     expect(screen.getByRole("tab", { name: /^Parete A,/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText(/167 × 281 cm/)).toBeInTheDocument();
+    expect(screen.getByText(/larga 167 cm, alta 281 cm/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
-    expect(screen.getByText(/232 × 281 cm/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Presa: da sx")).toHaveValue("27");
-    expect(screen.getByLabelText("Presa: H")).toHaveValue("110");
+    expect(screen.getByText(/larga 232 cm, alta 281 cm/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Presa: Da sinistra")).toHaveValue("27");
+    expect(screen.getByLabelText("Presa: Da terra")).toHaveValue("110");
     // Gli attacchi dedotti dal lavabo si vedono, con la tilde, ma non si scrivono finché non si fissano.
     expect(screen.getByText("~74,5")).toBeInTheDocument();
   });
@@ -56,7 +70,7 @@ describe("vista Prospetti nell'editor", () => {
   it("scrivere distanza e quota modifica l'elemento della pianta, non una copia", () => {
     const { locale, stato, onSposta } = apri();
     fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
-    const campo = screen.getByLabelText("Presa: da sx");
+    const campo = screen.getByLabelText("Presa: Da sinistra");
     fireEvent.change(campo, { target: { value: "40,5" } });
     fireEvent.blur(campo);
     expect(onSposta).toHaveBeenCalledTimes(1);
@@ -65,7 +79,7 @@ describe("vista Prospetti nell'editor", () => {
     const parete = paretiDelLocale(locale, stato)[3];
     expect(rispettoAllaParete(parete, campi.posizione!).u).toBeCloseTo(40.5, 6);
     expect(campi.quotaDaPavimento).toBeUndefined();
-    const quota = screen.getByLabelText("Presa: H");
+    const quota = screen.getByLabelText("Presa: Da terra");
     fireEvent.change(quota, { target: { value: "95" } });
     fireEvent.blur(quota);
     expect(onSposta.mock.calls[1]).toEqual(["presa-lavabo", { quotaDaPavimento: 95 }]);
@@ -78,14 +92,14 @@ describe("vista Prospetti nell'editor", () => {
   it("riscrivere lo stesso numero su una quota stimata la conferma", () => {
     const { onSposta } = apri();
     // Parete A: l'interruttore ha la quota standard, non una misura.
-    const quota = screen.getByLabelText("Interruttore: H");
+    const quota = screen.getByLabelText("Interruttore: Da terra");
     expect(quota).toHaveValue("110");
     fireEvent.change(quota, { target: { value: "11" } });
     fireEvent.change(quota, { target: { value: "110" } });
     fireEvent.blur(quota);
     expect(onSposta).toHaveBeenCalledWith("interruttore", { quotaDaPavimento: 110 });
     // Uscire dal campo senza toccarlo non scrive niente.
-    fireEvent.blur(screen.getByLabelText("Interruttore: da sx"));
+    fireEvent.blur(screen.getByLabelText("Interruttore: Da sinistra"));
     expect(onSposta).toHaveBeenCalledTimes(1);
   });
 
@@ -95,7 +109,7 @@ describe("vista Prospetti nell'editor", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Fissa il punto per correggerlo" })[0]);
     expect(onAggiungi).toHaveBeenCalledTimes(1);
     expect(onAggiungi.mock.calls[0][0]).toMatchObject({ tipo: "punto_acqua", etichetta: "Acqua calda", quotaDaPavimento: 55, localeId: locale.id, origine: "rilevata" });
-    const riga = screen.getByLabelText("Presa: H").closest("li")!;
+    const riga = screen.getByLabelText("Presa: Da terra").closest("li")!;
     fireEvent.click(within(riga).getByRole("button", { name: "Togli il punto" }));
     expect(onElimina).toHaveBeenCalledWith("presa-lavabo");
   });
@@ -103,9 +117,9 @@ describe("vista Prospetti nell'editor", () => {
   it("in sola lettura i campi sono fermi e non si aggiunge niente", () => {
     apri({ solaLettura: true });
     fireEvent.click(screen.getByRole("tab", { name: /^Parete D,/ }));
-    expect(screen.getByLabelText("Presa: da sx")).toBeDisabled();
+    expect(screen.getByLabelText("Presa: Da sinistra")).toBeDisabled();
     expect(screen.queryByRole("button", { name: /Acqua fredda/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Schede per mestiere/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Scarica le schede/ })).toBeEnabled();
   });
 });
 
@@ -140,7 +154,7 @@ it("salva e rilegge le note nel documento senza perdere la finitura del bagno", 
 
 it("rifiuta le quote fuori parete e consente lo zero", () => {
   const { onSposta } = apri();
-  const campo = screen.getByLabelText("Interruttore: da sx");
+  const campo = screen.getByLabelText("Interruttore: Da sinistra");
   for (const value of ["-1", "167,5", "0"]) {
     fireEvent.change(campo, { target: { value } });
     fireEvent.blur(campo);
