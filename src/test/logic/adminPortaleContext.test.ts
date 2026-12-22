@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { macroAreas } from "@/lib/sidebarConfig";
 
 const portalPageSource = readFileSync(
   resolve(process.cwd(), "src/pages/azienda/personale/PortalePage.tsx"),
@@ -52,12 +53,6 @@ describe("AdminPortalePage / PortalePage admin context", () => {
   });
 
   describe("gestione solo nel Superadmin", () => {
-    it("il Portale dell'azienda mostra la sola pagina utente", () => {
-      expect(portalPageSource).toContain('const showBuilder = mode === "full"');
-      expect(portalPageSource).toContain('mode?: "full" | "library"');
-      expect(portalPageSource).not.toContain("Beta operativa");
-    });
-
     it("la gestione tiene Corsi / Builder / Pagina utente, senza le schede dell'azienda", () => {
       const tabsListBlock =
         portalPageSource.match(/<TabsList[\s\S]+?<\/TabsList>/)?.[0] ?? "";
@@ -69,10 +64,18 @@ describe("AdminPortalePage / PortalePage admin context", () => {
       }
     });
 
-    it("«Crea corsi» dell'azienda è una pagina sua", () => {
+    // Dal 22/12/2026 nelle aziende i corsi si fanno in «Crea corsi» e si seguono solo in «La mia formazione».
+    it("nell'azienda i corsi si seguono in un posto solo e il vecchio indirizzo ci porta", () => {
       const rotte = readFileSync(resolve(process.cwd(), "src/routes/companyRoutes.tsx"), "utf8");
       expect(rotte).toMatch(/path="corsi" element=\{withCompanyPermission\("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage \/>/);
-      expect(rotte).toMatch(/path="personale\/portale"[^\n]+<PortalePage mode="library" \/>/);
+      expect(rotte).toContain('path="personale/portale" element={<Navigate to="/azienda/formazione" replace />}');
+      expect(rotte).not.toContain("PortalePage");
+      const formazione = macroAreas.find((area) => area.id === "area_formazione")?.items ?? [];
+      expect(formazione.map((voce) => [voce.title, voce.url, voce.permissionKey])).toEqual([
+        ["Crea corsi", "/azienda/corsi", "canCreateCourses"],
+        ["La mia formazione", "/azienda/formazione", "canViewFormazione"],
+      ]);
+      expect(formazione.some((voce) => voce.hideIfPermissionKey)).toBe(false);
     });
   });
 

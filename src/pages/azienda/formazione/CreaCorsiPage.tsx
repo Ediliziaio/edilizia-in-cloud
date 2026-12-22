@@ -31,8 +31,7 @@ export default function CreaCorsiPage() {
   const permessi = usePermissions();
   // Dal telefono i corsi si guardano, non si creano (regola dell'utente, 25/09/2026). Il tablet no.
   if (useIsMobile()) {
-    const dove = permessi.canManagePortal ? "/azienda/personale/portale" : permessi.canViewFormazione ? "/azienda/formazione" : null;
-    return <AvvisoSoloDaComputer titolo={t("I corsi si creano da computer o tablet")} azione={dove ? { etichetta: t("Vedi i corsi"), to: dove } : undefined} />;
+    return <AvvisoSoloDaComputer titolo={t("I corsi si creano da computer o tablet")} azione={permessi.canViewFormazione ? { etichetta: t("Vedi i corsi"), to: "/azienda/formazione" } : undefined} />;
   }
   // La chiave fa ripartire tutto da capo se si passa a un'altra azienda: le modifiche in sospeso restano della prima.
   return effectiveCompany?.id ? <ElencoCorsi key={effectiveCompany.id} companyId={effectiveCompany.id} userId={user?.id ?? null} /> : null;

@@ -604,43 +604,26 @@ function cloneTemplateCourse(template: PortalTemplate): PortalCourse {
 }
 
 /**
- * Contesto del portale:
- *   - "azienda" (default): la pagina utente con i corsi dell'azienda;
- *   - "admin": la stessa pagina sulla PLATFORM_ADMIN_COMPANY_ID, con la gestione, per il team Superadmin. Chi li riceve si
- *     decide in AdminPortaleDistributionBar, quindi qui non si parla di operai o capicantiere.
+ * Dal 22/12/2026 questa pagina la apre solo il Superadmin (portalContext="admin"), sulla PLATFORM_ADMIN_COMPANY_ID: chi
+ * riceve i corsi si decide in AdminPortaleDistributionBar, quindi non si parla di operai o capicantiere. Nelle aziende i
+ * corsi si fanno in «Crea corsi» (CreaCorsiPage) e si seguono in «La mia formazione» (FormazioneDipendente).
  */
 export interface PortalePageProps {
   portalContext?: "azienda" | "admin";
-  /** - "full" → la gestione del Superadmin (/admin/portale-formazione): corsi, costruzione e pagina utente
-   *  - "library" → voce «Portale» dell'azienda: solo la pagina utente. I corsi dell'azienda si fanno in «Crea corsi»
-   *    (CreaCorsiPage), che dal 22/12/2026 non passa più da qui. */
-  mode?: "full" | "library";
 }
 
-export default function PortalePage({ portalContext = "azienda", mode = "full" }: PortalePageProps = {}) {
+export default function PortalePage({ portalContext = "azienda" }: PortalePageProps = {}) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
   const userId = user?.id ?? null;
   const isAdminContext = portalContext === "admin";
-  // I corsi e la loro costruzione stanno solo nella gestione del Superadmin; nel Portale c'è la sola pagina utente.
-  const showBuilder = mode === "full";
   const [courses, setCourses] = useState<PortalCourse[]>(() =>
     isAdminContext ? [] : loadCourses(companyId),
   );
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? "");
   const [remoteEnabled, setRemoteEnabled] = useState(false);
   const [activeTab, setActiveTab] = useState("preview");
-  // Tab visibili nella modalità corrente + clamp di sicurezza: se activeTab non
-  // è tra questi (es. un setActiveTab verso un tab nascosto in questa modalità),
-  // mostra un tab valido invece di un'area contenuto vuota.
-  const visibleTabs = [
-    ...(showBuilder ? ["corsi", "builder"] : []),
-    "preview",
-  ];
-  const effectiveTab = visibleTabs.includes(activeTab)
-    ? activeTab
-    : (visibleTabs[0] ?? "preview");
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState<PortalArea | "tutte">("tutte");
   const [courseDialogOpen, setCourseDialogOpen] = useState(false);
@@ -873,7 +856,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
 
     setCourses((prev) => [newCourse, ...prev]);
     setSelectedCourseId(newCourse.id);
-    if (showBuilder) setActiveTab("builder");
+    setActiveTab("builder");
     persistCourse(newCourse);
     toast.success(t("Bozza creata — dai un titolo e aggiungi i contenuti."));
   };
@@ -919,7 +902,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
     const newCourse = cloneTemplateCourse(template);
     setCourses((prev) => [newCourse, ...prev]);
     setSelectedCourseId(newCourse.id);
-    if (showBuilder) setActiveTab("builder");
+    setActiveTab("builder");
     persistCourse(newCourse);
     toast.success(t("Template corso creato come bozza."));
   };
@@ -1069,7 +1052,7 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
         toast.error(t("Corso non pronto per la pubblicazione."), {
           description: t("Completa moduli, materiali e accessi prima di renderlo visibile agli utenti."),
         });
-        if (showBuilder) setActiveTab("builder");
+        setActiveTab("builder");
         return false;
       }
     }
@@ -1208,29 +1191,16 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
 
   return (
     <div className="space-y-6">
-      {/* Hero header + stat cards + azioni authoring — SOLO gestione (Crea corsi
-          / admin). Nel Portale (library) NON si mostra: il Portale È la Pagina
-          utente e le metriche di gestione (corsi pubblicati, iscrizioni team…)
-          non c'entrano con l'esperienza di fruizione. */}
-      {showBuilder && (
-      // Da 640: titolo e azioni su una riga, i quattro numeri in fila sotto.
-      // Prima i numeri erano un 2×2 a destra e tra titolo e bottoni restava
-      // un vuoto alto quanto loro (testata di 260px).
-      // 26/11/2026: testata come le altre pagine (niente riquadro sfumato né tessera blu col cappello),
-      // i quattro numeri su una fascia bassa: le schede partivano a 340px, ora sotto i 200.
+      {/* Testata come le altre pagine (26/11/2026): titolo e azioni su una riga, i quattro numeri su una fascia bassa. */}
       <section>
         <div className="grid gap-2">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:flex-wrap sm:items-center">
             <div className="flex flex-col gap-2 sm:flex-row">
-              {/* Creazione a 1 clic: crea subito la bozza e apre il Builder.
-                  Solo dove il Builder è disponibile ("Crea corsi"): nel "Portale"
-                  (library) la creazione non c'è. */}
-              {showBuilder && (
+              {/* Creazione a 1 clic: crea subito la bozza e apre il Builder. */}
                 <Button size="sm" className={BOTTONE_NUOVO} onClick={createCourseQuick}>
                   <Plus />
                   {t("Nuovo corso")}
                 </Button>
-              )}
 
               {/* Dialog "Impostazioni corso": modifica i metadati del corso
                   selezionato. Aperto dal Builder (openCourseSettings), non più
@@ -1326,7 +1296,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
               </Dialog>
 
               <Dialog open={assetDialogOpen} onOpenChange={setAssetDialogOpen}>
-                {showBuilder && (
                 <DialogTrigger asChild>
                   <Button
                     variant="outline"
@@ -1339,7 +1308,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
                     {t("Carica materiale")}
                   </Button>
                 </DialogTrigger>
-                )}
                 <DialogContent className="max-w-lg">
                   <DialogHeader>
                     <DialogTitle>{t("Aggiungi materiale")}</DialogTitle>
@@ -1506,7 +1474,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
                 </DialogContent>
               </Dialog>
 
-              {showBuilder && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1519,7 +1486,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
                   <PanelRight />
                   {t("Apri pagina utente")}
                 </Button>
-              )}
             </div>
           </div>
 
@@ -1531,36 +1497,31 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
           </div>
         </div>
       </section>
-      )}
 
-      <Tabs value={effectiveTab} onValueChange={setActiveTab} className="space-y-5">
-        {showBuilder && (
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
           <TabsTrigger value="corsi" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
             <Library className="h-4 w-4" />
             {t("Corsi")}
           </TabsTrigger>
-          {showBuilder && (
             <TabsTrigger value="builder" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
               <LayoutTemplate className="h-4 w-4" />
               {t("Builder")}
             </TabsTrigger>
-          )}
           <TabsTrigger value="preview" className="gap-2 h-8 px-2.5 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white data-[state=active]:shadow-none">
             <UserRoundCheck className="h-4 w-4" />
             {t("Pagina utente")}
           </TabsTrigger>
         </TabsList>
-        )}
 
-        {showBuilder && effectiveTab !== "preview" && effectiveTab !== "riepilogo" && (
+        {activeTab !== "preview" && (
           <PortalCommandCenter
             course={selectedCourse}
             quality={quality}
             templates={MODELLI_CORSO}
             stats={stats}
             onCreateFromTemplate={createFromTemplate}
-            onOpenModule={() => { addModule(); if (showBuilder) setActiveTab("builder"); }}
+            onOpenModule={() => { addModule(); setActiveTab("builder"); }}
             onOpenAsset={() => setAssetDialogOpen(true)}
           />
         )}
@@ -1627,7 +1588,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
           </div>
         </TabsContent>
 
-        {showBuilder && (
         <TabsContent value="builder">
           <CourseBuilder
             course={selectedCourse}
@@ -1644,7 +1604,6 @@ export default function PortalePage({ portalContext = "azienda", mode = "full" }
             onUpdateModule={updateModule}
           />
         </TabsContent>
-        )}
 
         <TabsContent value="preview">
           <PortalPreview

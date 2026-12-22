@@ -13,13 +13,13 @@ vi.mock("@/lib/portalLearningApi", async (vero) => ({
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "az", name: "Rossi Costruzioni S.r.l." }, user: { id: "io" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canManagePortal: true, canCreateCourses: true }) }));
 
-import PortalePage, { type PortalePageProps } from "@/pages/azienda/personale/PortalePage";
+import PortalePage from "@/pages/azienda/personale/PortalePage";
 
 const corso = { id: "c1", title: "Uso del ponteggio", description: "", area: "sicurezza", audience: "tutti", status: "pubblicato", owner: "", updatedAt: "", enrolled: 0, completion: 0, sourceType: "own",
   modules: [{ id: "m1", title: "Prima di salire", description: "", lessons: 1, duration: "", completedRate: 0 }], assets: [] as unknown[] };
-const apri = (props: PortalePageProps) => {
+const apri = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<PortalePage {...props} />, { wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter><QueryClientProvider client={client}>{children}</QueryClientProvider></MemoryRouter> });
+  render(<PortalePage portalContext="admin" />, { wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter><QueryClientProvider client={client}>{children}</QueryClientProvider></MemoryRouter> });
 };
 
 beforeEach(() => {
@@ -30,24 +30,17 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
-describe("Portale", () => {
-  it.each<[string, PortalePageProps]>([["azienda", { mode: "library" }], ["Superadmin", { portalContext: "admin" }]])("senza corsi non ne inventa e non ne salva: %s", async (_, props) => {
-    apri(props);
+describe("Portale del Superadmin", () => {
+  it("senza corsi non ne inventa e non ne salva", async () => {
+    apri();
     await waitFor(() => expect(m.leggi).toHaveBeenCalled());
     await new Promise((ok) => setTimeout(ok, 900));
     expect(m.salva).not.toHaveBeenCalled();
     expect(screen.queryByText(/Sicurezza base in cantiere/)).toBeNull();
   });
-  it("nell'azienda mostra i corsi, senza le schede di gestione", async () => {
+  it("ha corsi, costruzione e pagina utente", async () => {
     m.corsi = [corso];
-    apri({ mode: "library" });
-    expect((await screen.findAllByText("Uso del ponteggio")).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Nuovo corso" })).toBeNull();
-  });
-  it("il Superadmin ha ancora corsi, costruzione e pagina utente", async () => {
-    m.corsi = [corso];
-    apri({ portalContext: "admin" });
+    apri();
     await screen.findAllByText("Uso del ponteggio");
     expect(screen.getAllByRole("tab").map((s) => s.textContent)).toEqual(["Corsi", "Builder", "Pagina utente"]);
     for (const nome of ["Corsi", "Builder", "Pagina utente"]) {

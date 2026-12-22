@@ -1,4 +1,4 @@
-import { changeFormControl } from "@/test/helpers/changeFormControl";
+import { changeFormControl, formOptions } from "@/test/helpers/changeFormControl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -65,6 +65,7 @@ vi.mock("@/hooks/useHrSedi", () => ({
     data: state.profiles,
     isLoading: state.loading,
     isError: state.peopleError,
+    isSuccess: !state.loading && !state.peopleError,
     refetch: state.retry,
   }),
   useCreateHrSede: () => ({ mutate: state.create }),
@@ -323,14 +324,13 @@ describe("organigramma: flussi e regressioni", () => {
 describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("separates active from GPS-configured and filters without writes", () => {
     mount(<TabSedi />);
-    expect(
-      screen.getByText("Area timbratura da configurare"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Da impostare")).toBeInTheDocument();
+    expect(formOptions().getAllByRole("option", { name: "Area da impostare (1)" })).toHaveLength(1);
     changeFormControl(screen.getByLabelText("Filtra sedi"), {
       target: { value: "inactive" },
     });
-    expect(screen.queryByRole("heading", { name: "Milano" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Roma" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dettagli sede Milano" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Dettagli sede Roma" })).toBeInTheDocument();
     expect(state.save).not.toHaveBeenCalled();
   });
   it("shows people including inactive and navigates to the scoped organigramma", () => {
@@ -355,7 +355,8 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Persone assegnate non disponibili",
     );
-    expect(screen.queryByText("0 persone attive")).toBeNull();
+    expect(screen.getAllByText("Non disponibili")).toHaveLength(2);
+    expect(screen.queryByText("Nessuna")).toBeNull();
   });
   it("does not turn a sites error into an empty state", () => {
     state.siteError = true;
@@ -415,26 +416,37 @@ describe("sedi: filtri, GPS, persone e scritture esplicite", () => {
   it("does not load external maps until explicitly requested", () => {
     mount(<TabSedi />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Configura sede Roma" }),
+      screen.getByRole("button", { name: "Dettagli sede Roma" }),
     );
-    expect(
-      screen.getByText("Schema indicativo, non cartografico"),
-    ).toBeInTheDocument();
+    expect(screen.queryByTestId("external-map")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
+    expect(screen.getByLabelText("Nome sede *")).toHaveValue("Roma");
     expect(screen.queryByTestId("external-map")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Mostra mappa e raggio" }),
     ).toBeInTheDocument();
   });
-  it("enforces read-only and labels import honestly", () => {
+  it("in sola lettura non offre comandi per modificare", () => {
     state.readOnly = true;
     mount(<TabSedi />);
-    expect(screen.getByRole("button", { name: "Nuova sede" })).toBeDisabled();
-    expect(
-      screen.getByRole("button", { name: "Importa sedi mancanti" }),
-    ).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /Configura sede/ })).toBeNull();
-    expect(
-      screen.getByText(/non è una sincronizzazione automatica/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Consultazione in sola lettura.")).toBeInTheDocument();
+    for (const name of ["Nuova sede", "Importa sedi mancanti", /Azioni sede/])
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dettagli sede Milano" }));
+    expect(screen.queryByRole("button", { name: "Modifica" })).toBeNull();
+  });
+  it("importa solo dopo aver spiegato cosa succede", () => {
+    mount(<TabSedi />);
+    fireEvent.click(screen.getByRole("button", { name: "Importa sedi mancanti" }));
+    expect(state.import).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Quelle già presenti non cambiano");
+    fireEvent.click(screen.getByRole("button", { name: "Importa" }));
+    expect(state.import).toHaveBeenCalledTimes(1);
+  });
+  it("non lascia eliminare una sede che ha ancora persone", async () => {
+    mount(<TabSedi />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Azioni sede Milano" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Elimina (prima sposta le persone)" })).toHaveAttribute("aria-disabled", "true");
+    expect(state.remove).not.toHaveBeenCalled();
   });
 });

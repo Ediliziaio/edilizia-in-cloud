@@ -1,13 +1,8 @@
 /**
- * Formazione — Portale lato DIPENDENTE.
+ * «La mia formazione»: i corsi da seguire, per chiunque in azienda (anche chi li crea).
  *
- * A differenza di /azienda/personale/portale (gestione corsi, solo HR/admin),
- * questa pagina è accessibile a QUALSIASI utente azienda loggato: mostra i corsi
- * pubblicati, l'avanzamento REALE dell'utente (portal_course_enrollments) e
- * permette di consumare moduli/materiali salvando il progresso su DB.
- *
- * È il pezzo che finalmente popola le iscrizioni reali (prima vuote perché non
- * esisteva un consumo lato dipendente).
+ * È l'unico posto dove si seguono i corsi: mostra quelli pubblicati e l'avanzamento
+ * vero della persona (portal_course_enrollments). Si creano in «Crea corsi».
  *
  * Nessuna migration: usa solo tabelle/funzioni esistenti in portalLearningApi.
  * - listPortalCourses(companyId)            → catalogo (filtro: pubblicato)
@@ -37,8 +32,6 @@ import {
   Loader2,
   PlayCircle,
   Search,
-  ShieldAlert,
-  UserCheck,
   CalendarClock,
   AlertTriangle,
   RefreshCw,
@@ -87,7 +80,7 @@ const AREA_META: Record<PortalArea, { label: string; className: string }> = {
 };
 
 /** In edilizia i corsi di sicurezza/procedure sono di fatto obbligatori
- *  (stessa convenzione di PortalePage → sezione "Percorsi obbligatori"). */
+ *  (stessa regola della pagina utente del Superadmin). */
 function isMandatoryArea(area: PortalArea): boolean {
   return area === "sicurezza" || area === "procedure";
 }
@@ -112,7 +105,7 @@ function AssetTypeIcon({ type, className }: { type: PortalAssetType; className?:
 }
 
 // Moduli spuntati e avanzamento: regola e chiave del browser stanno in
-// lib/formazione/avanzamentoCorsi, condivise col Portale.
+// lib/formazione/avanzamentoCorsi.
 const lsKey = chiaveModuliSpuntati;
 
 /** Materiali "visti" del corso (per auto-completamento modulo). */
@@ -214,7 +207,7 @@ export default function FormazioneDipendente() {
     [coursesQuery.data, enrollmentByCourse, gruppo, gestisce],
   );
 
-  // Stessa regola del Portale (lib/formazione/avanzamentoCorsi): il massimo tra
+  // Regola comune (lib/formazione/avanzamentoCorsi): il massimo tra
   // i moduli spuntati su questo dispositivo e l'avanzamento salvato. `selectedId`
   // tra le dipendenze: tornando dal corso i moduli spuntati sono cambiati.
   const avanzamentoPerCorso = useMemo(() => {
@@ -240,18 +233,6 @@ export default function FormazioneDipendente() {
         AREA_META[c.area]?.label.toLowerCase().includes(q),
     );
   }, [published, search]);
-
-  const stats = useMemo(() => {
-    let completed = 0;
-    let inProgress = 0;
-    for (const c of published) {
-      const e = enrollmentByCourse.get(c.id);
-      const p = avanzamentoPerCorso.get(c.id) ?? 0;
-      if (p >= 100 || e?.status === "completato") completed += 1;
-      else if (p > 0 || e?.status === "in_corso") inProgress += 1;
-    }
-    return { total: published.length, completed, inProgress };
-  }, [published, enrollmentByCourse, avanzamentoPerCorso]);
 
   const selected = selectedId ? published.find((c) => c.id === selectedId) ?? null : null;
 
@@ -312,37 +293,22 @@ export default function FormazioneDipendente() {
     });
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 max-sm:space-y-3">
-      {/* Mobile: solo il titolo; niente riquadro, spiegazione e contatori. */}
-      <header className="overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-blue-50/60 to-orange-50/70 px-3 py-2.5 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-none max-sm:p-0 max-sm:shadow-none">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm max-sm:hidden">
-            <GraduationCap className="h-6 w-6" />
+    <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-bold max-sm:w-full max-sm:text-lg">{t("La mia formazione")}</h1>
+        {published.length > 0 && (
+          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("Cerca corso o procedura")}
+              aria-label={t("Cerca corso o procedura")}
+              className="h-8 pl-8 text-xs"
+            />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight text-slate-950 max-sm:text-lg">{t("La mia formazione")}</h1>
-            <p className="sr-only">
-              {t("Corsi, procedure e materiali assegnati. Il tuo avanzamento viene salvato automaticamente.")}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-2 grid grid-cols-3 gap-2 max-sm:hidden">
-          <StatCard icon={BookOpen} label={t("Corsi")} value={stats.total} tone="blue" />
-          <StatCard icon={Loader2} label={t("In corso")} value={stats.inProgress} tone="amber" />
-          <StatCard icon={CheckCircle2} label={t("Completati")} value={stats.completed} tone="emerald" />
-        </div>
+        )}
       </header>
-
-      <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("Cerca corso o procedura")}
-          className="h-8 pl-8 text-xs"
-        />
-      </div>
 
       {loading ? (
         <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500">
@@ -386,17 +352,19 @@ export default function FormazioneDipendente() {
         </div>
       ) : (
         <div className="space-y-6 max-sm:space-y-4">
-          {assignedTodo.length > 0 && (
-            <section className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-              <div className="mb-3 flex items-center gap-2 max-sm:mb-2">
-                <UserCheck className="h-5 w-5 text-blue-600" />
-                <h2 className="font-bold text-slate-950">{t("Assegnati a te")}</h2>
-                <Badge variant="outline" className="border-blue-200 bg-white text-blue-700">
-                  {assignedTodo.length}
-                </Badge>
-              </div>
+          {[
+            { titolo: t("Assegnati a te"), corsi: assignedTodo },
+            { titolo: t("Obbligatori da completare"), corsi: mandatoryTodo },
+            { titolo: assignedTodo.length + mandatoryTodo.length > 0 ? t("Altri corsi") : null, corsi: rest },
+          ].filter((sezione) => sezione.corsi.length > 0).map((sezione) => (
+            <section key={sezione.titolo ?? "corsi"}>
+              {sezione.titolo && (
+                <h2 className="mb-2 text-sm font-semibold">
+                  {sezione.titolo} <span className="font-normal text-muted-foreground">{sezione.corsi.length}</span>
+                </h2>
+              )}
               <div className={ELENCO_CORSI}>
-                {assignedTodo.map((course) => (
+                {sezione.corsi.map((course) => (
                   <CourseCard
                     key={course.id}
                     course={course}
@@ -409,51 +377,7 @@ export default function FormazioneDipendente() {
                 ))}
               </div>
             </section>
-          )}
-
-          {mandatoryTodo.length > 0 && (
-            <section className="rounded-2xl border border-red-200 bg-red-50/40 p-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-              <div className="mb-3 flex items-center gap-2 max-sm:mb-2">
-                <ShieldAlert className="h-5 w-5 text-red-600" />
-                <h2 className="font-bold text-slate-950">{t("Obbligatori da completare")}</h2>
-                <Badge variant="outline" className="border-red-200 bg-white text-red-700">
-                  {mandatoryTodo.length}
-                </Badge>
-              </div>
-              <div className={ELENCO_CORSI}>
-                {mandatoryTodo.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    enrollment={enrollmentByCourse.get(course.id)}
-                    progress={avanzamentoDi(course.id)}
-                    mandatory
-                    now={nowTs}
-                    onOpen={() => setSelectedId(course.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {rest.length > 0 && (
-            <div>
-              {mandatoryTodo.length > 0 && <h2 className="mb-3 font-bold text-slate-950 max-sm:mb-2">{t("Tutti i corsi")}</h2>}
-              <div className={ELENCO_CORSI}>
-                {rest.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    enrollment={enrollmentByCourse.get(course.id)}
-                    progress={avanzamentoDi(course.id)}
-                    mandatory={isMandatoryArea(course.area)}
-                    now={nowTs}
-                    onOpen={() => setSelectedId(course.id)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+          ))}
         </div>
       )}
     </div>
@@ -486,7 +410,6 @@ function CourseCard({
   const area = AREA_META[course.area];
   const st = statusTone(progress, enrollment);
   const materials = course.assets.length;
-  const assigned = !!enrollment?.assignedBy;
   const dueAt = enrollment?.dueAt ?? null;
   const overdue = !!dueAt && progress < 100 && new Date(dueAt).getTime() < now;
   return (
@@ -510,7 +433,7 @@ function CourseCard({
         <span className={cn("block truncate text-xs text-slate-500", overdue && "font-medium text-red-600")}>
           {t("{n} moduli · {percentuale}%", { n: course.modules.length, percentuale: progress })}
           {dueAt &&
-            ` · ${overdue ? "scaduto" : "entro"} ${new Date(dueAt).toLocaleDateString(intlCampo(), { day: "2-digit", month: "short" })}`}
+            ` · ${overdue ? t("Scaduto") : t("Scadenza")} ${new Date(dueAt).toLocaleDateString(intlCampo(), { day: "2-digit", month: "short" })}`}
         </span>
       </span>
       <span className="shrink-0 text-xs font-semibold text-blue-700 sm:hidden">{t(ctaLabel(progress))}</span>
@@ -522,11 +445,6 @@ function CourseCard({
           {mandatory && (
             <Badge variant="outline" className="w-fit border-red-200 bg-red-50 text-red-700">
               {t("Obbligatorio")}
-            </Badge>
-          )}
-          {assigned && (
-            <Badge variant="outline" className="w-fit border-blue-200 bg-blue-50 text-blue-700">
-              {t("Assegnato a te")}
             </Badge>
           )}
         </div>
@@ -564,34 +482,6 @@ function CourseCard({
   );
 }
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: typeof BookOpen;
-  label: string;
-  value: number;
-  tone: "blue" | "amber" | "emerald";
-}) {
-  const toneClass =
-    tone === "emerald"
-      ? "bg-emerald-50 text-emerald-700"
-      : tone === "amber"
-        ? "bg-amber-50 text-amber-700"
-        : "bg-blue-50 text-blue-700";
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
-      <div className={cn("flex h-7 w-7 items-center justify-center rounded-lg", toneClass)}>
-        <Icon className="h-3.5 w-3.5" />
-      </div>
-      <p className="mt-1 text-lg font-bold leading-none text-slate-950">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{label}</p>
-    </div>
-  );
-}
-
 function CoursePlayer({
   course,
   companyId,
@@ -614,7 +504,7 @@ function CoursePlayer({
   // I moduli spuntati stanno nel browser: su un altro dispositivo (il
   // telefono) non ci sono, e il corso nell'elenco al 67% si apriva a «0/3 ·
   // 0%». Si riparte dall'avanzamento salvato, coi primi moduli spuntati (regola
-  // comune col Portale: moduliDaMostrare).
+  // comune: moduliDaMostrare).
   const [completed, setCompleted] = useState<string[]>(() =>
     moduliDaMostrare(
       leggiModuliSpuntati(companyId, userId, course.id),

@@ -454,7 +454,6 @@ const ReportFatturazione = lazy(() => import("@/pages/azienda/fatturazione/Repor
 const PrimaNota = lazy(() => import("@/pages/azienda/PrimaNota"));
 const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/ContabilitaGeneralePagina"));
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
-const PortalePage = lazy(() => import("@/pages/azienda/personale/PortalePage"));
 const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
@@ -820,12 +819,11 @@ export default function CompanyRoutesContainer() {
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
         <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>)} />
-        <Route path="personale/portale" element={withCompanyPermission("canManagePortal", <FeatureRoute featureKey="hr_personale"><PortalePage mode="library" /></FeatureRoute>)} />
-        {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. Permesso suo, separato dal Portale. */}
+        {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
+        <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
+        {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}
         <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage /></FeatureRoute>)} />
-        {/* Formazione lato DIPENDENTE — gated canViewFormazione (default ON per tutti
-            gli staff, ma revocabile dall'admin): corsi pubblicati + avanzamento reale
-            salvato su portal_course_enrollments. */}
+        {/* I corsi da seguire, per tutti: canViewFormazione è acceso per lo staff e lo toglie l'amministratore. */}
         <Route path="formazione" element={withCompanyPermission("canViewFormazione", <FormazioneDipendente />)} />
         <Route path="personale/timbratura" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><TimbraturaKiosk /></FeatureRoute>)} />
         {/* Tesoreria — gated: tesoreria (core, default abilitato su tutti i piani) */}

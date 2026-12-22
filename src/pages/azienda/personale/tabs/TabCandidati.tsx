@@ -41,11 +41,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  ArrowDown, ArrowUp, BrainCircuit, CalendarCheck, Copy, Download, ExternalLink, FileText, Globe,
-  HardHat, KanbanSquare, Link2, List, Mail, MapPin, Phone, Plus, Search, Settings2, Star, Trash2,
-  ShieldCheck, Upload, UserRoundSearch, Users, XCircle, CheckCircle2, Archive,
+  ArrowDown, ArrowUp, BrainCircuit, MoreHorizontal, CalendarCheck, Copy, Download, ExternalLink, FileText, Globe,
+  HardHat, Link2, Mail, MapPin, Phone, Plus, Search, Star, Trash2,
+  Upload, UserRoundSearch, Users, XCircle, CheckCircle2, Archive,
 } from "lucide-react";
 
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const RUOLI_SUGGERITI = [
@@ -149,17 +153,36 @@ function NuovoCandidatoDialog({ open, onOpenChange, fasi, onCreato }: { open: bo
               <Label>{t("Come è arrivato")}</Label>
               <Select value={form.fonte} onValueChange={(v) => setForm({ ...form, fonte: v as CandidatoFonte })}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{Object.entries(FONTI_CANDIDATO).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+                <SelectContent>{Object.entries(FONTI_CANDIDATO).map(([v, l]) => <SelectItem key={v} value={v}>{t(l)}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-            <Button variant="brand" onClick={salva} disabled={upsert.isPending}>{t("Aggiungi")}</Button>
+            <Button onClick={salva} disabled={upsert.isPending}>{t("Aggiungi")}</Button>
           </div>
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Una domanda prima di togliere qualcosa, nel pop-up dell'app e non in quello del browser. */
+function ConfermaTogli({ titolo, testo, onConferma, onClose }: { titolo: string; testo: string; onConferma: () => void; onClose: () => void }) {
+  const t = useT();
+  return (
+    <AlertDialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{titolo}</AlertDialogTitle>
+          <AlertDialogDescription>{testo}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+          <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={onConferma}>{t("Elimina")}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -171,6 +194,7 @@ function ModuliSitoDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const del = useDeleteCandidaturaForm();
   const [titolo, setTitolo] = useState("");
   const [ruoli, setRuoli] = useState("");
+  const [daTogliere, setDaTogliere] = useState<CandidaturaForm | null>(null);
   const linkDi = (m: CandidaturaForm) => `${window.location.origin}/candidatura/${m.token}`;
   const copia = async (m: CandidaturaForm) => {
     try {
@@ -298,7 +322,7 @@ function ModuliSitoDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
                     type="button"
                     className="ml-auto text-slate-400 hover:text-destructive"
                     aria-label={t("Elimina modulo {titolo}", { titolo: String(m.titolo ?? "") })}
-                    onClick={() => { if (window.confirm(t("Eliminare il modulo \"{titolo}\"? Il link smette di funzionare.", { titolo: String(m.titolo ?? "") }))) del.mutate(m.id); }}
+                    onClick={() => setDaTogliere(m)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -312,11 +336,19 @@ function ModuliSitoDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           <Input placeholder={t("Titolo (es. Lavora con noi — Cerchiamo muratori)")} value={titolo} onChange={(e) => setTitolo(e.target.value)} />
           <Input placeholder={t("Ruoli proposti, separati da virgola (vuoto = campo libero)")} value={ruoli} onChange={(e) => setRuoli(e.target.value)} />
           <div className="flex justify-end">
-            <Button size="sm" variant="brand" className="gap-1" disabled={upsert.isPending} onClick={crea}>
+            <Button size="sm" className="gap-1" disabled={upsert.isPending} onClick={crea}>
               <Plus className="h-3.5 w-3.5" /> {t("Crea modulo")}
             </Button>
           </div>
         </div>
+        {daTogliere && (
+          <ConfermaTogli
+            titolo={t("Eliminare «{nome}»?", { nome: daTogliere.titolo })}
+            testo={t("Il link smette di funzionare. I candidati già arrivati restano.")}
+            onConferma={() => del.mutate(daTogliere.id)}
+            onClose={() => setDaTogliere(null)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -442,6 +474,7 @@ function GestisciFasiDialog({ open, onOpenChange, fasi, candidati }: { open: boo
   const del = useDeleteFase();
   const scambia = useScambiaFasi();
   const [nuovaFase, setNuovaFase] = useState("");
+  const [daTogliere, setDaTogliere] = useState<FaseSelezione | null>(null);
   const contaIn = (faseId: string) => candidati.filter((c) => c.fase_id === faseId && esitoDi(c) === "in_selezione").length;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -470,11 +503,7 @@ function GestisciFasiDialog({ open, onOpenChange, fasi, candidati }: { open: boo
                 type="button"
                 className="text-slate-400 hover:text-destructive"
                 aria-label={t("Elimina fase {nome}", { nome: String(f.nome ?? "") })}
-                onClick={() => {
-                  const n = contaIn(f.id);
-                  if (n > 0 && !window.confirm(t("Nella fase \"{nome}\" ci sono {n} candidati: torneranno \"da smistare\". Continuare?", { nome: String(f.nome ?? ""), n: String(n ?? "") }))) return;
-                  del.mutate(f.id);
-                }}
+                onClick={() => { if (contaIn(f.id) > 0) setDaTogliere(f); else del.mutate(f.id); }}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -487,6 +516,14 @@ function GestisciFasiDialog({ open, onOpenChange, fasi, candidati }: { open: boo
             <Plus className="h-3.5 w-3.5" /> {t("Aggiungi")}
           </Button>
         </div>
+        {daTogliere && (
+          <ConfermaTogli
+            titolo={t("Eliminare «{nome}»?", { nome: daTogliere.nome })}
+            testo={contaIn(daTogliere.id) === 1 ? t("Il candidato in questa fase torna «Da smistare».") : t("I {n} candidati in questa fase tornano «Da smistare».", { n: contaIn(daTogliere.id) })}
+            onConferma={() => del.mutate(daTogliere.id)}
+            onClose={() => setDaTogliere(null)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -512,10 +549,8 @@ function CardCandidato({ candidato, oggi, onApri }: { candidato: HrCandidato; og
         {candidato.cv_path && <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
       </div>
       <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><HardHat className="h-3 w-3" />{candidato.ruolo}</p>
-      <div className="mt-1 flex items-center justify-between">
-        <Stelle valore={candidato.valutazione} />
-        {giorniFermo >= 7 && <span className="text-[10px] text-amber-600 font-medium">{t("{giorniFermo}g fermo", { giorniFermo: String(giorniFermo ?? "") })}</span>}
-      </div>
+      {candidato.valutazione != null && <div className="mt-1"><Stelle valore={candidato.valutazione} /></div>}
+      {giorniFermo >= 7 && <p className="mt-1 text-[11px] text-amber-700">{t("Fermo da {n} giorni", { n: giorniFermo })}</p>}
     </div>
   );
 }
@@ -524,8 +559,8 @@ function ColonnaFase({ id, titolo, colore, candidati, oggi, onApri }: { id: stri
   const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <div ref={setNodeRef} className={`flex w-[230px] shrink-0 flex-col rounded-xl border bg-slate-50/70 transition-colors ${isOver ? "border-primary bg-primary/5" : "border-slate-200"}`}>
-      <div className="flex items-center gap-1.5 border-b px-2.5 py-2" style={{ borderTopColor: colore ?? undefined }}>
+    <div ref={setNodeRef} className={`flex min-w-[150px] max-w-[320px] flex-1 flex-col rounded-xl border bg-slate-50/70 transition-colors ${isOver ? "border-primary bg-primary/5" : "border-slate-200"}`}>
+      <div className="flex items-center gap-1.5 min-h-11 border-b px-2.5 py-1.5" style={{ borderTopColor: colore ?? undefined }}>
         <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colore ?? "#94A3B8" }} />
         <p className="text-xs font-semibold">{titolo}</p>
         <span className="ml-auto text-[11px] text-muted-foreground">{candidati.length}</span>
@@ -591,7 +626,7 @@ function SchedaCandidato({ candidato, fasi, onClose, vaiAlTest, vaiOrganigramma 
     },
   });
   const STATO_TEST: Record<string, string> = {
-    draft: "bozza", invited: "invitato, in attesa", in_progress: "in corso", completed: "completato ✓", archived: "archiviato",
+    draft: "bozza", invited: "invitato, in attesa", in_progress: "in corso", completed: "completato", archived: "archiviato",
   };
 
   const caricaCv = async (file: File) => {
@@ -717,7 +752,7 @@ function SchedaCandidato({ candidato, fasi, onClose, vaiAlTest, vaiOrganigramma 
                       {new Date(`${c.data_colloquio}T00:00:00`).toLocaleDateString(intlCampo())}
                       {c.ora_colloquio && <span className="text-slate-500"> {c.ora_colloquio.slice(0, 5)}</span>}
                     </span>
-                    <span className="text-slate-600 whitespace-nowrap">{TIPI_COLLOQUIO[c.tipo]}</span>
+                    <span className="text-slate-600 whitespace-nowrap">{t(TIPI_COLLOQUIO[c.tipo])}</span>
                     {c.appointment_id && <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-blue-500" aria-label={t("In calendario")} />}
                     {c.esito && <span className={`font-semibold ${ESITI_COLLOQUIO[c.esito].classe}`}>{t(ESITI_COLLOQUIO[c.esito].label)}</span>}
                     {c.note && <span className="text-slate-500 flex-1">{c.note}</span>}
@@ -735,7 +770,7 @@ function SchedaCandidato({ candidato, fasi, onClose, vaiAlTest, vaiOrganigramma 
                 <Label className="text-[11px]">{t("Tipo")}</Label>
                 <Select value={nuovoColloquio.tipo} onValueChange={(v) => setNuovoColloquio({ ...nuovoColloquio, tipo: v as ColloquioTipo })}>
                   <SelectTrigger className="h-8 w-[150px]"><SelectValue /></SelectTrigger>
-                  <SelectContent>{Object.entries(TIPI_COLLOQUIO).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}</SelectContent>
+                  <SelectContent>{Object.entries(TIPI_COLLOQUIO).map(([v, l]) => <SelectItem key={v} value={v}>{t(l)}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
@@ -764,7 +799,7 @@ function SchedaCandidato({ candidato, fasi, onClose, vaiAlTest, vaiOrganigramma 
               <BrainCircuit className="h-4 w-4 shrink-0 text-orange-500" />
               <span>
                 {testInfo?.collegato
-                  ? `Test attitudinale: ${STATO_TEST[testInfo.status] ?? testInfo.status}.`
+                  ? t("Test attitudinale: {stato}", { stato: t(STATO_TEST[testInfo.status] ?? testInfo.status) })
                   : testInfo
                     ? t("C'è un test attitudinale con questa email, non ancora collegato.")
                     : t("Vuoi anche il profilo attitudinale? È nella vista Test.")}
@@ -906,26 +941,8 @@ function CandidatiGestione() {
   // Istante di riferimento per "Ng fermo": preso al mount, la precisione al
   // minuto non serve e il render resta puro (react-compiler).
   const [oggi] = useState(() => Date.now());
+  const [trascina, setTrascina] = useState(false);
   const sensori = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
-
-  const companyIdKpi = useEffectiveCompanyId();
-  // Conteggio test attitudinali per la card unificata: la vista test ha i
-  // suoi dettagli, qui basta sapere quanti sono e a che punto.
-  const { data: testStats } = useQuery({
-    queryKey: ["hr-talent-count", companyIdKpi],
-    enabled: !!companyIdKpi,
-    staleTime: 60 * 1000,
-    queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any)
-        .from("hr_talent_candidates")
-        .select("status")
-        .eq("company_id", companyIdKpi);
-      if (error) throw error;
-      const righe = (data ?? []) as { status: string }[];
-      return { totale: righe.length, completati: righe.filter((r) => r.status === "completed").length };
-    },
-  });
 
   const ruoliPresenti = useMemo(() => [...new Set(candidati.map((c) => c.ruolo))].sort(), [candidati]);
 
@@ -952,18 +969,18 @@ function CandidatiGestione() {
     return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [filtrati]);
 
-  const kpi = useMemo(() => ({
-    totale: candidati.length,
-    inSelezione: candidati.filter((c) => esitoDi(c) === "in_selezione").length,
-    assunti: candidati.filter((c) => c.stato === "assunto").length,
-    inArchivio: candidati.filter((c) => c.stato === "archiviato").length,
-  }), [candidati]);
+  const kpi = useMemo(() => {
+    const quanti: Record<Esito, number> = { in_selezione: 0, assunto: 0, scartato: 0, archiviato: 0 };
+    for (const c of candidati) quanti[esitoDi(c)] += 1;
+    return quanti;
+  }, [candidati]);
 
   const aperto = apertoId ? candidati.find((c) => c.id === apertoId) ?? null : null;
   const vaiAlTest = () => cambiaVista("test");
   const vaiOrganigramma = () => setSearchParams((p) => { const n = new URLSearchParams(p); n.set("tab", "organigramma"); return n; });
 
   const onDragEnd = (event: DragEndEvent) => {
+    setTrascina(false);
     const candidatoId = String(event.active.id);
     const overId = event.over ? String(event.over.id) : null;
     if (!overId) return;
@@ -991,96 +1008,65 @@ function CandidatiGestione() {
 
   return (
     <div className="space-y-4">
-      {/* KPI: la testata NON cambia cambiando vista — è la stessa area. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        {[
-          { label: t("Candidati totali"), val: kpi.totale, icona: UserRoundSearch },
-          { label: t("In selezione"), val: kpi.inSelezione, icona: Users },
-          { label: t("Assunti"), val: kpi.assunti, icona: HardHat },
-          { label: t("In archivio"), val: kpi.inArchivio, icona: Archive },
-        ].map(({ label, val, icona: Icona }) => (
-          <Card key={label}>
-            <CardContent className="flex items-center gap-3 p-4">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Icona className="h-5 w-5" /></div>
-              <div>
-                <p className="text-xl font-bold leading-none">{val}</p>
-                <p className="text-xs text-muted-foreground">{label}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        <button
-          type="button"
-          onClick={() => cambiaVista("test")}
-          className={`rounded-xl border bg-card text-left shadow-sm transition-colors hover:bg-orange-50/50 ${vista === "test" ? "border-orange-300 ring-1 ring-orange-200" : ""}`}
-        >
-          <div className="flex items-center gap-3 p-4">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><BrainCircuit className="h-5 w-5" /></div>
-            <div>
-              <p className="text-xl font-bold leading-none">{testStats ? `${testStats.completati}/${testStats.totale}` : "—"}</p>
-              <p className="text-xs text-muted-foreground">{t("Test completati")}</p>
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5">
-          <button type="button" onClick={() => cambiaVista("pipeline")} className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${vista === "pipeline" ? "bg-orange-50 text-orange-700" : "text-muted-foreground hover:bg-muted"}`}>
-            <KanbanSquare className="h-3.5 w-3.5" /> {t("Pipeline")}
-          </button>
-          <button type="button" onClick={() => cambiaVista("elenco")} className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${vista === "elenco" ? "bg-orange-50 text-orange-700" : "text-muted-foreground hover:bg-muted"}`}>
-            <List className="h-3.5 w-3.5" /> {t("Elenco")}
-          </button>
-          <button type="button" onClick={() => cambiaVista("test")} className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium ${vista === "test" ? "bg-orange-50 text-orange-700" : "text-muted-foreground hover:bg-muted"}`}>
-            <BrainCircuit className="h-3.5 w-3.5" /> {t("Test attitudinali")}
-          </button>
+        <div className="flex rounded-lg border p-0.5" role="group" aria-label={t("Vista")}>
+          {([
+            ["pipeline", t("Pipeline"), kpi.in_selezione],
+            ["elenco", t("Elenco"), candidati.length],
+            ["test", t("Test attitudinali"), null],
+          ] as const).map(([id, nome, quanti]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={vista === id}
+              onClick={() => cambiaVista(id)}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-medium ${vista === id ? "bg-orange-50 text-orange-700" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              {nome}{quanti != null && !isLoading && !isError && <span className="ml-1 font-normal opacity-70">{quanti}</span>}
+            </button>
+          ))}
         </div>
         {vista !== "test" && (
-        <div className="relative flex-1 min-w-[180px] max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="h-9 pl-8" placeholder={t("Cerca per nome, telefono, email…")} value={ricerca} onChange={(e) => setRicerca(e.target.value)} />
-        </div>
-        )}
-        {vista !== "test" && (
-        <Select value={filtroRuolo} onValueChange={setFiltroRuolo}>
-          <SelectTrigger className="h-9 w-[160px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="tutti">{t("Tutti i ruoli")}</SelectItem>
-            {ruoliPresenti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        )}
-        {vista === "elenco" && (
-          <Select value={filtroEsito} onValueChange={(v) => setFiltroEsito(v as typeof filtroEsito)}>
-            <SelectTrigger className="h-9 w-[160px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="in_selezione">{t("In selezione")}</SelectItem>
-              <SelectItem value="tutti">{t("Tutti")}</SelectItem>
-              <SelectItem value="assunto">{t("Assunti")}</SelectItem>
-              <SelectItem value="scartato">{t("Non idonei")}</SelectItem>
-              <SelectItem value="archiviato">{t("In archivio")}</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-        {vista === "pipeline" && (
-          <Button variant="outline" size="sm" className="h-9 gap-1" onClick={() => setFasiAperte(true)}>
-            <Settings2 className="h-3.5 w-3.5" /> {t("Fasi")}
-          </Button>
-        )}
-        {vista !== "test" && (
-          <Button variant="outline" size="sm" className="h-9 gap-1" onClick={() => setModuliAperti(true)}>
-            <Globe className="h-3.5 w-3.5" /> {t("Modulo sito")}
-          </Button>
-        )}
-        {vista === "elenco" && (
-          <Button variant="outline" size="sm" className="h-9 gap-1" onClick={() => setPrivacyAperta(true)}>
-            <ShieldCheck className="h-3.5 w-3.5" /> {t("Privacy")}
-          </Button>
-        )}
-        {vista !== "test" && (
-          <Button variant="brand" className="ml-auto gap-1" onClick={() => setNuovoAperto(true)}><Plus className="h-4 w-4" /> {t("Nuovo candidato")}</Button>
+          <>
+            <div className={RICERCA_BARRA}>
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input className="h-9 pl-8" placeholder={t("Cerca per nome, telefono, email…")} aria-label={t("Cerca per nome, telefono, email…")} value={ricerca} onChange={(e) => setRicerca(e.target.value)} />
+            </div>
+            {ruoliPresenti.length > 1 && (
+              <Select value={filtroRuolo} onValueChange={setFiltroRuolo}>
+                <SelectTrigger className="h-9 w-[150px]" aria-label={t("Ruolo")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tutti">{t("Tutti i ruoli")}</SelectItem>
+                  {ruoliPresenti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+            {vista === "elenco" && (
+              <Select value={filtroEsito} onValueChange={(v) => setFiltroEsito(v as typeof filtroEsito)}>
+                <SelectTrigger className="h-9 w-[170px]" aria-label={t("Esito")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="in_selezione">{t("In selezione")} ({kpi.in_selezione})</SelectItem>
+                  <SelectItem value="assunto">{t("Assunti")} ({kpi.assunto})</SelectItem>
+                  <SelectItem value="scartato">{t("Non idonei")} ({kpi.scartato})</SelectItem>
+                  <SelectItem value="archiviato">{t("In archivio")} ({kpi.archiviato})</SelectItem>
+                  <SelectItem value="tutti">{t("Tutti")} ({candidati.length})</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni")}><MoreHorizontal className="h-4 w-4" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setFasiAperte(true)}>{t("Le fasi della tua selezione")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setModuliAperti(true)}>{t("Moduli di candidatura per il tuo sito")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setPrivacyAperta(true)}>{t("Pulizia privacy — candidati chiusi")}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button size="sm" onClick={() => setNuovoAperto(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo candidato")}</Button>
+            </div>
+          </>
         )}
       </div>
 
@@ -1101,13 +1087,13 @@ function CandidatiGestione() {
             <UserRoundSearch className="h-10 w-10 text-slate-300" />
             <p className="font-semibold">{t("La tua banca dati candidati è vuota")}</p>
             <p className="max-w-sm text-sm text-muted-foreground">{t("Aggiungi chi si è proposto o chi hai già sentito: CV, colloqui e valutazioni restano qui anche per le ricerche future.")}</p>
-            <Button variant="brand" className="mt-2 gap-1" onClick={() => setNuovoAperto(true)}><Plus className="h-4 w-4" /> {t("Aggiungi il primo")}</Button>
+            <Button className="mt-2 gap-1" onClick={() => setNuovoAperto(true)}><Plus className="h-4 w-4" /> {t("Aggiungi il primo")}</Button>
           </CardContent>
         </Card>
       ) : vista === "pipeline" ? (
-        <DndContext sensors={sensori} onDragEnd={onDragEnd}>
+        <DndContext sensors={sensori} onDragStart={() => setTrascina(true)} onDragCancel={() => setTrascina(false)} onDragEnd={onDragEnd}>
           <div className="overflow-x-auto pb-1">
-            <div className="flex items-start gap-2 min-w-max">
+            <div className="flex items-start gap-2">
               {senzaFase.length > 0 && (
                 <ColonnaFase id="fase:senza" titolo={t("Da smistare")} colore="#94A3B8" candidati={senzaFase} oggi={oggi} onApri={setApertoId} />
               )}
@@ -1116,13 +1102,14 @@ function CandidatiGestione() {
               ))}
             </div>
           </div>
-          {/* Trascina qui per chiudere il percorso di un candidato */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="text-[11px] text-muted-foreground">{t("Trascina per aprire la scheda e confermare l’esito:")}</span>
-            <TargetEsito esito="assunto" label={t("Assunto")} icona={CheckCircle2} classe="border-emerald-300 bg-emerald-50 text-emerald-700" />
-            <TargetEsito esito="scartato" label={t("Non idoneo")} icona={XCircle} classe="border-red-300 bg-red-50 text-red-600" />
-            <TargetEsito esito="archiviato" label={t("In archivio")} icona={Archive} classe="border-slate-300 bg-slate-50 text-slate-600" />
-          </div>
+          {/* Gli esiti compaiono solo mentre si trascina qualcuno: prima occupavano sempre una riga. Fissi: la pagina che scorre da sola non li sposta da sotto il dito. */}
+          {trascina && (
+            <div className="fixed inset-x-0 bottom-6 z-40 mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-wrap items-center gap-2 rounded-xl border bg-card p-2 shadow-lg">
+              <TargetEsito esito="assunto" label={t("Assunto")} icona={CheckCircle2} classe="border-emerald-300 bg-emerald-50 text-emerald-700" />
+              <TargetEsito esito="scartato" label={t("Non idoneo")} icona={XCircle} classe="border-red-300 bg-red-50 text-red-600" />
+              <TargetEsito esito="archiviato" label={t("In archivio")} icona={Archive} classe="border-slate-300 bg-slate-50 text-slate-600" />
+            </div>
+          )}
         </DndContext>
       ) : filtrati.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">{t("Nessun candidato con questi filtri.")}</p>
@@ -1176,7 +1163,7 @@ function CandidatiGestione() {
                         {c.email && <span className="hidden sm:flex items-center gap-1 truncate"><Mail className="h-3 w-3 shrink-0" />{c.email}</span>}
                         {c.citta && <span className="hidden lg:flex items-center gap-1"><MapPin className="h-3 w-3" />{c.citta}</span>}
                       </span>
-                      <span className="text-[11px] text-muted-foreground lg:text-right">{FONTI_CANDIDATO[c.fonte]}</span>
+                      <span className="text-[11px] text-muted-foreground lg:text-right">{t(FONTI_CANDIDATO[c.fonte])}</span>
                     </button>
                   );
                 })}
