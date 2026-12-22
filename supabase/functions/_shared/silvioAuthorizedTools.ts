@@ -1,6 +1,7 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
 import {protectedOrderUrl} from '../../../src/lib/orders/protectedOrderRequests.ts';
 import type{ToolContext} from './silvioTools.ts';
+import { BASE_MARGINE, margineValutabile, senzaVuote } from "./baseMargine.ts";
 import {SILVIO_PERMISSION_CONTRACTS,contractPermission} from './silvioPermissionContracts.ts';
 
 /** The user JWT is bound to the actor and kept on every DB request, including RPCs. */
@@ -107,14 +108,14 @@ export async function executeAuthorizedRead(name:string,args:Record<string,unkno
  if(name==='get_marginalita_commesse'){
   const visible=await orders(ctx,args);if(!visible.length)return{commesse:[],nota:'Nessuna commessa consultabile con questi filtri.'};
   const economics=checked(await ctx.supabase.from('v_ordine_marginalita').select('id,preventivo_totale,consuntivo,margine,margine_perc').in('id',visible.map(r=>r.id))) as Record<string,unknown>[];
-  return {commesse:economics.map((r:Record<string,unknown>)=>({...r,order_id:r.id})),scope:'authorized',nota:'Solo commesse e dati economici consentiti. Il costo del personale è aggregato.'};
+  return {commesse:economics.map((r:Record<string,unknown>)=>({...r,order_id:r.id,valutabile:margineValutabile(r)})),medie:senzaVuote(economics),base_margine:BASE_MARGINE,scope:'authorized',nota:'Solo commesse e dati economici consentiti. Il costo del personale è aggregato. Per le medie usa «medie»: le commesse con valutabile=false (senza costi o senza contratto) restano fuori, e va detto quante sono.'};
  }
  if(name==='report_commessa'){
   const visible=await orders(ctx,args,true);if(visible.length!==1)throw new Error('Commessa non trovata o non consultabile con i tuoi permessi.');
   const order=visible[0];
   const economic=checked(await ctx.supabase.from('v_ordine_marginalita').select('id,preventivo_totale,consuntivo,margine,margine_perc').eq('id',order.id).maybeSingle());
   const payments=await ctx.supabase.rpc('commessa_stato_incassi',{p_order_id:order.id});
-  return {order_id:order.id,commessa:order,economia:economic,stato_incassi:payments.error?null:payments.data,nota:'I valori null non sono accessibili o non sono disponibili: non ricavarli da dati riservati.'};
+  return {order_id:order.id,commessa:order,economia:economic,base_margine:BASE_MARGINE,stato_incassi:payments.error?null:payments.data,nota:'I valori null non sono accessibili o non sono disponibili: non ricavarli da dati riservati.'};
  }
  if(name==='get_quadro_incassi'||name==='get_overdue_payments'){
   const visible=await orders(ctx,args);if(!visible.length)return{rate:[]};

@@ -22,9 +22,12 @@ const numero = (v: unknown): number => {
 
 const haCosti = (r: RigaMargineCommessa) => numero(r.consuntivo) > 0;
 
-/** Quante commesse del periodo entrano nel margine e quante restano fuori perché senza costi. */
+/** Una commessa entra nelle percentuali solo con un ricavo e con costi. */
+const valutabile = (r: RigaMargineCommessa) => haCosti(r) && numero(r.preventivo_totale) > 0;
+
+/** Quante commesse del periodo entrano nel margine e quante restano fuori (senza costi o senza contratto). */
 export function copertura(righe: ReadonlyArray<RigaMargineCommessa>): { conCosti: number; senzaCosti: number } {
-  const conCosti = righe.filter(haCosti).length;
+  const conCosti = righe.filter(valutabile).length;
   return { conCosti, senzaCosti: righe.length - conCosti };
 }
 
@@ -48,7 +51,7 @@ export interface MargineSuiTotali {
  * La divisione è `percentuale` di `lib/kpi/definizioniComuni`.
  */
 export function margineSuiTotali(tutte: ReadonlyArray<RigaMargineCommessa>): MargineSuiTotali {
-  const righe = tutte.filter((r) => haCosti(r) && numero(r.preventivo_totale) > 0);
+  const righe = tutte.filter(valutabile);
   const ricavi = righe.reduce((s, r) => s + numero(r.preventivo_totale), 0);
   const margine = righe.reduce((s, r) => s + numero(r.margine), 0);
   return { ricavi, margine, percentuale: percentuale(margine, ricavi), valutabili: righe.length };
