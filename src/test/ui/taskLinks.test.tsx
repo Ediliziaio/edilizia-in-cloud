@@ -41,7 +41,7 @@ it("aggiunge e rimuove un riferimento senza copiare etichette o perdere le ore",
 it("ritrova le attività dalla scheda del fornitore",async()=>{
   mount(<RelatedTasks company="c" path="/azienda/impostazioni/fornitori" search={"?fornitore="+id}/>);
   expect(await screen.findByText(/Verifica/)).toHaveAttribute("href","/azienda/attivita?tab=posta&scheda=t");
-  expect(state.contains).toHaveBeenCalledWith("linked_documents",[{kind:"suppliers",id}]);
+  expect(state.contains).toHaveBeenCalledWith("linked_documents",JSON.stringify([{kind:"suppliers",id}]));
 });
 it("non esegue ricerche senza permesso",()=>{
   state.access=false;
