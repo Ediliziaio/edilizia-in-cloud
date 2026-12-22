@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { SimulaLavorazione } from "../SimulaLavorazione";
 /**
  * Tab Commesse — marginalità per cantiere/commessa.
@@ -361,7 +362,7 @@ export function TabCommesse({ anno }: Props) {
                     { header: "Manodopera €", key: "costo_manodopera", width: 14, type: "number" },
                     { header: "Ore manodopera", key: "ore_manodopera", width: 14, type: "number" },
                     { header: "Incid. manodopera %", key: "incid_mo", width: 16 },
-                    { header: "Margine diretto ora", key: "margine_export", width: 16, type: "number" },
+                    { header: "Contratto − costi ora", key: "margine_export", width: 16, type: "number" },
                     { header: "Costo atteso", key: "costo_atteso", width: 14, type: "number" },
                     { header: "Margine fine", key: "margine_atteso", width: 14, type: "number" },
                     { header: "Margine fine %", key: "margine_atteso_perc", width: 12 },
@@ -416,7 +417,7 @@ export function TabCommesse({ anno }: Props) {
                     <th className="min-w-[130px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Manodopera")}</th>
                     <th className="min-w-[120px] px-3 py-2 text-left text-xs font-medium text-muted-foreground">{t("Avanz.")}</th>
                     <th className="min-w-[130px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Tempo")}</th>
-                    <th className="min-w-[140px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine diretto ora")}</th>
+                    <th className="min-w-[140px] px-3 py-2 text-right text-xs font-medium text-muted-foreground" title={t(TITOLO_CONTRATTO_MENO_COSTI)}>{t("Contratto − costi ora")}</th>
                     <th className="min-w-[140px] px-3 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine fine prev.")}</th>
                   </tr>
                 </thead>

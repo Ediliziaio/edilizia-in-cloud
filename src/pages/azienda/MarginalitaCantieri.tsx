@@ -1,3 +1,4 @@
+import { maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
@@ -738,8 +739,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     { chiave: "stato", etichetta: t("Stato") },
     { chiave: "ricavi", etichetta: t("Ricavi") },
     { chiave: "costi", etichetta: t("Costi diretti") },
-    { chiave: "margine", etichetta: t("Margine diretto €") },
-    { chiave: "marginePerc", etichetta: t("Margine diretto %") },
+    { chiave: "margine", etichetta: t("Contratto − costi €") },
+    { chiave: "marginePerc", etichetta: t("Contratto − costi %") },
     { chiave: "struttura", etichetta: t("Struttura stimata") },
     { chiave: "dopoStruttura", etichetta: t("Dopo struttura") },
     ...(showCostColumns ? [{ chiave: "materiali", etichetta: t("Materiali") }, { chiave: "errori", etichetta: t("Errori") }] : []),
@@ -760,8 +761,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       "Cliente",
       "Preventivo",
       "Consuntivo",
-      "Margine diretto",
-      "Margine diretto %",
+      "Contratto − costi registrati",
+      "Contratto − costi registrati %",
       "Metodo struttura",
       "Quota struttura euro",
       "Quota struttura %",
@@ -1010,10 +1011,10 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
         {error && <p role="alert" className="mb-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-100">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
         {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-100">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
         <div className="grid gap-1.5 min-[420px]:grid-cols-2 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
-          <OrdersSummaryCard compatto id="margine-diretto" title={t("Margine diretto")} icon={BarChart3}
+          <OrdersSummaryCard compatto id="margine-diretto" title={t("Contratto − costi")} icon={BarChart3}
             value={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} loading={isLoading}
             note={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
-            ring={!error && kpi.reliableCount > 0 ? {value:kpi.avgMarginePerc,label:t("Margine diretto ponderato"),color:kpi.avgMarginePerc < 0 ? "amber" : "green"} : undefined}
+            ring={!error && kpi.reliableCount > 0 ? {value:kpi.avgMarginePerc,label:t("Contratto − costi"),color:kpi.avgMarginePerc < 0 ? "amber" : "green"} : undefined}
             info={t("Ricavi contrattuali meno costi diretti registrati, senza IVA. La percentuale è ponderata sui ricavi. Le commesse senza costi completi sono escluse; sulle commesse aperte il dato è provvisorio.")} />
           <OrdersSummaryCard compatto id="margine-struttura" title={t("Dopo struttura")} icon={HardHat}
             value={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} loading={isLoading}
@@ -1329,8 +1330,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                     stato: <SortableTableHead active={sort.key === "stato"} direction={sort.direction} onClick={() => handleSort("stato")}>{t("Stato")}</SortableTableHead>,
                     ricavi: <SortableTableHead className="text-right" align="right" active={sort.key === "preventivo"} direction={sort.direction} onClick={() => handleSort("preventivo")}>{t("Ricavi")}</SortableTableHead>,
                     costi: <SortableTableHead className="text-right" align="right" active={sort.key === "consuntivo"} direction={sort.direction} onClick={() => handleSort("consuntivo")}>{t("Costi diretti")}</SortableTableHead>,
-                    margine: <SortableTableHead className="border-l border-sky-100 bg-sky-50 text-right" align="right" active={sort.key === "margine"} direction={sort.direction} onClick={() => handleSort("margine")}>{t("Margine diretto €")}</SortableTableHead>,
-                    marginePerc: <SortableTableHead className="w-20 bg-sky-50 text-center" align="center" active={sort.key === "marginePerc"} direction={sort.direction} onClick={() => handleSort("marginePerc")}>{t("Margine diretto %")}</SortableTableHead>,
+                    margine: <SortableTableHead className="border-l border-sky-100 bg-sky-50 text-right" align="right" active={sort.key === "margine"} direction={sort.direction} onClick={() => handleSort("margine")}>{t("Contratto − costi €")}</SortableTableHead>,
+                    marginePerc: <SortableTableHead className="w-20 bg-sky-50 text-center" align="center" active={sort.key === "marginePerc"} direction={sort.direction} onClick={() => handleSort("marginePerc")}>{t("Contratto − costi %")}</SortableTableHead>,
                     struttura: <SortableTableHead className="border-l border-amber-100 bg-amber-50 text-right" align="right" active={sort.key === "overhead"} direction={sort.direction} onClick={() => handleSort("overhead")}>{t("Struttura stimata")}</SortableTableHead>,
                     dopoStruttura: <SortableTableHead className="bg-amber-50 text-right" align="right" active={sort.key === "margineNetto"} direction={sort.direction} onClick={() => handleSort("margineNetto")}>{t("Dopo struttura")}</SortableTableHead>,
                     materiali: <SortableTableHead className="text-right" align="right" active={sort.key === "acquisti"} direction={sort.direction} onClick={() => handleSort("acquisti")}>{t("Materiali")}</SortableTableHead>,
@@ -1354,6 +1355,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                   const decision = getMarginDecision(row, t);
                   const anomaly = getOrderAnomalySummary(row.id);
                   const reliable = hasReliableMargin(row);
+                  const cdg = avanzamentoPerCommessa.get(row.id);
+                  const sulFatto = reliable && (!cdg?.work_state || cdg.work_state === "open")
+                    ? maturatoMenoCosti({ contratto: preventivoTotale, costi: consuntivo, avanzamentoPct: cdg == null ? null : cdg.pct_avanzamento * 100 }) : null;
                   return (
                     <TableRow
                       key={row.id}
@@ -1393,6 +1397,12 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         margine: (
                       <TableCell className={cn("border-l border-sky-100 bg-sky-50/50 text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(marginePerc))}>
                         {reliable ? formatCurrency(margine) : "—"}
+                        {sulFatto != null && (
+                          <div className={cn("whitespace-nowrap text-xs font-normal", sulFatto < 0 ? "text-red-700" : "text-muted-foreground")}
+                            title={t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round((cdg?.pct_avanzamento ?? 0) * 100)) })}>
+                            {t("maturato − costi {importo}", { importo: formatCurrency(sulFatto) })}
+                          </div>
+                        )}
                         {reliable && quotaMezzi(row.id) > 0 && (
                           <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">{t("con i mezzi {importo}", { importo: formatCurrency(margine - quotaMezzi(row.id)) })}</div>
                         )}
@@ -1505,7 +1515,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>
-                    <p className="text-muted-foreground">{t("Margine diretto")}</p>
+                    <p className="text-muted-foreground">{t("Contratto − costi")}</p>
                     <p className={cn("font-semibold", MargineColorClass(marginePerc))}>
                       {reliable ? formatCurrency(margine) : "—"}
                     </p>

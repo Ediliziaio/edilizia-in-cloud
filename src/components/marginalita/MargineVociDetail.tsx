@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { useCostiVociCollegati } from "@/hooks/useCostiVociCollegati";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -215,7 +216,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
               <p className="text-lg font-bold">{formatCurrency(consuntivo)}</p>
             </div>
             <div className="rounded-lg border p-3 space-y-1">
-              <p className="text-xs text-muted-foreground uppercase tracking-wide">{t("Margine diretto")}</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wide" title={t(TITOLO_CONTRATTO_MENO_COSTI)}>{t("Contratto − costi registrati")}</p>
               {affidabile ? (
                 <>
                   <p className={cn("inline-block mr-2 text-lg font-bold", margineTextColor)}>{formatCurrency(margine)}</p>

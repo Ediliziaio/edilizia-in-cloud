@@ -491,7 +491,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
           {showMargins && (
           <View style={styles.kpiBox}>
             <Text style={[styles.kpiValue, margine < 0 ? { color: colore.avviso } : {}]}>{fmtPerc(marginePerc)}</Text>
-            <Text style={styles.kpiLabel}>Margine</Text>
+            <Text style={styles.kpiLabel}>Contratto meno costi</Text>
           </View>
           )}
           {!perCliente && (
@@ -768,7 +768,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               </View>
             ))}
             <View style={[styles.financialRow, { borderTop: `${tabella.filettoTotale}pt solid ${colore.inchiostro}`, paddingTop: 6, marginTop: 4 }]}>
-              <Text style={styles.financialTotalLabel}>Margine diretto</Text>
+              <Text style={styles.financialTotalLabel}>Contratto meno costi registrati</Text>
               <Text style={[styles.financialTotal, { color: dossier.margineDiretto.importo >= 0 ? C.green : C.red }]}>{fmt(dossier.margineDiretto.importo)}</Text>
             </View>
             <View style={styles.financialRow}>
