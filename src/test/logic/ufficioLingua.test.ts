@@ -935,6 +935,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/AnnullaCostoDialog.tsx",
     "src/components/costi/CostiBankReconcileDialog.tsx",
     "src/components/costi/CostsOverviewTab.tsx",
+    "src/components/costi/MesiStruttura.tsx",
   ],
   "Altro — R1": [
     "src/components/CommandPalette.tsx",
