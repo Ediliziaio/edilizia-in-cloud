@@ -1411,7 +1411,7 @@ function OrderDetailInner() {
   }
   if (inManutenzioni && schedaManutenzione.data) {
     return <div className="md:px-6 md:py-4"><FeatureRoute featureKey="cantieri_avanzati"><Suspense fallback={<Skeleton className="h-40 w-full rounded-lg" />}>
-      <SchedaManutenzione id={schedaManutenzione.data} macro={{ id: generaleDi.data!.id, nome: generaleDi.data!.nome ?? t("Manutenzioni") }} />
+      <SchedaManutenzione id={schedaManutenzione.data} macro={{ id: generaleDi.data!.id, nome: generaleDi.data!.nome ?? t("Manutenzioni"), clienteId: generaleDi.data!.clienteId ?? null }} />
     </Suspense></FeatureRoute></div>;
   }
 

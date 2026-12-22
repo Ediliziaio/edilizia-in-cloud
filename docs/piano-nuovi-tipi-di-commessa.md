@@ -310,6 +310,15 @@ La 1 viene prima di tutto perché oggi l'app promette cose che non fa. La 2 è o
 - Garanzia: il costo sta sul cantiere che ha installato, anche se la garanzia si decide dopo.
 - Un contratto attivo sposta da solo il cliente dalla commessa comune alla sua.
 
+**Tappa 3b: fatta in locale il 22/12/2026, da pubblicare**
+- Migrazione `20291231210000_manutenzioni_contratto_unico.sql` in `migrations-pending`, subito dopo la `200000` e insieme a lei. Finché non c'è, contratto e scheda restano come oggi.
+- `contratti_manutenzione.commessa_generale_id` pieno = vale per tutte le cose della commessa, e allora `impianto_id` è vuoto. Uno solo attivo per commessa. Il contratto di una cosa sola resta possibile accanto a quello comune: i canoni si sommano e la pagina lo dice.
+- Compreso o extra: `manutenzione_copertura` conta nell'anno di contratto, non di calendario. Propone, decide chi apre l'intervento.
+- Canoni: `manutenzione_canoni_da_fatturare` conta i periodi dall'inizio del contratto. Se l'ultima fattura non finisce dove finisce un periodo (frequenza cambiata, date scelte a mano) riparte dal giorno dopo. La fattura nasce in bozza e la crea una persona. Cestinata la bozza, il periodo torna.
+- La fattura del canone **non** scrive `ordine_id` sulla macro (diverso da quanto previsto sopra): il conto usa il collegamento del canone, così i controlli sulle commesse normali non cambiano.
+- Rinnovo sempre confermato da una persona, con avviso 60 giorni prima; storico in `manutenzione_rinnovi`. Un contratto scaduto aspetta il rinnovo prima di dare canoni nuovi. Al 22/12/2026 online ci sono 5 contratti e nessuno è scaduto.
+- Una commessa col contratto vivo non va nel cestino.
+
 **Tappa 7**
 - `generale_contratti` ha già `tetto_accordo`, `accordo_unitario`, `coefficiente_prezzi`, `quota_pct`, `importo_totale_appalto`. `ResiduoAccordo` in `CostruisciGenerale.tsx` mostra già quanto resta e avvisa sotto il 10% e oltre il tetto.
 - Garanzia: `OrderAssistenzaTab.tsx` elenca già gli interventi della commessa; il costo per manutenzione è in `ImpiantoDetail.tsx` (`costoGaranzia`). Manca la somma per commessa.

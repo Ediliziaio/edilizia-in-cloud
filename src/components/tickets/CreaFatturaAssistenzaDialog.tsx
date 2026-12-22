@@ -31,6 +31,8 @@ interface Props {
   /** Assente per il canone di manutenzione, che non appartiene a un singolo intervento. */
   ticketId?: string;
   contrattoId?: string;
+  /** Periodo del canone già noto: si può comunque cambiare. */
+  periodo?: { dal: string; al: string };
   customerName: string;
   /** Descrizione proposta per la riga (es. oggetto dell'intervento). */
   defaultDescrizione: string;
@@ -52,7 +54,7 @@ function fmt(v: number): string {
 }
 
 export function CreaFatturaAssistenzaDialog({
-  open, onOpenChange, ticketId, contrattoId, customerId, customerName, defaultDescrizione, defaultImporto, orderId, defaultNota, onCreated,
+  open, onOpenChange, ticketId, contrattoId, periodo, customerId, customerName, defaultDescrizione, defaultImporto, orderId, defaultNota, onCreated,
 }: Props) {
   const t = useT();
   const navigate = useNavigate();
@@ -67,6 +69,8 @@ export function CreaFatturaAssistenzaDialog({
   const [periodoDal, setPeriodoDal] = useState("");
   const [periodoAl, setPeriodoAl] = useState("");
 
+  const dal = periodo?.dal ?? "";
+  const al = periodo?.al ?? "";
   // Riallinea i valori proposti a ogni apertura (il dialog resta montato).
   useEffect(() => {
     if (open) {
@@ -74,10 +78,10 @@ export function CreaFatturaAssistenzaDialog({
       setImporto(defaultImporto > 0 ? String(defaultImporto) : "");
       setAliquota("22");
       setNota(defaultNota ?? "");
-      setPeriodoDal("");
-      setPeriodoAl("");
+      setPeriodoDal(dal);
+      setPeriodoAl(al);
     }
-  }, [open, defaultDescrizione, defaultImporto, defaultNota]);
+  }, [open, defaultDescrizione, defaultImporto, defaultNota, dal, al]);
 
   const { data: matchedAnagrafica } = useQuery({
     queryKey: ["anagrafica-match-assistenza", customerId, companyId],
@@ -198,7 +202,7 @@ export function CreaFatturaAssistenzaDialog({
         </div>
 
         <div className="space-y-3">
-          {contrattoId && <div className="space-y-2 rounded-lg border bg-slate-50 p-3"><p className="text-sm font-medium">{t("Periodo del canone")}</p><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-xs">{t("Dal")}<Input aria-label={t("Periodo canone dal")} type="date" value={periodoDal} onChange={(e) => setPeriodoDal(e.target.value)} /></label><label className="space-y-1 text-xs">{t("Al")}<Input aria-label={t("Periodo canone al")} type="date" min={periodoDal || undefined} value={periodoAl} onChange={(e) => setPeriodoAl(e.target.value)} /></label></div><p className="text-xs text-muted-foreground">{t("Le fatture create da qui per lo stesso periodo vengono riaperte; verifica eventuali fatture precedenti non collegate.")}</p></div>}
+          {contrattoId && <div className="space-y-2 rounded-lg border bg-slate-50 p-3"><p className="text-sm font-medium">{t("Periodo del canone")}</p><div className="grid grid-cols-2 gap-2"><label className="grid gap-1 text-xs">{t("Dal")}<Input aria-label={t("Periodo canone dal")} type="date" value={periodoDal} onChange={(e) => setPeriodoDal(e.target.value)} /></label><label className="grid gap-1 text-xs">{t("Al")}<Input aria-label={t("Periodo canone al")} type="date" min={periodoDal || undefined} value={periodoAl} onChange={(e) => setPeriodoAl(e.target.value)} /></label></div><p className="text-xs text-muted-foreground">{t("Le fatture create da qui per lo stesso periodo vengono riaperte; verifica eventuali fatture precedenti non collegate.")}</p></div>}
           <div className="space-y-1.5">
             <Label className="text-xs">{t("Descrizione")}</Label>
             <Textarea rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)}

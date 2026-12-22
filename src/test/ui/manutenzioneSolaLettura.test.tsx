@@ -27,7 +27,7 @@ beforeEach(() => {
   state.data = {
     "commesse-generali-impostazioni": { modelli: [], commessaCliente: true, configurata: false },
     impianto: { id: "impianto-test", tipo_impianto: "infissi", marca: "Marca test", modello: "Modello test", attivo: true, data_installazione: "2025-01-01", customer: { id: "cliente-test", first_name: "Cliente", last_name: "test" } },
-    "contratto-impianto": { id: "contratto-test", nome_contratto: "Contratto test", stato: "attivo", importo_canone: 100, tipo_fatturazione: "annuale", data_inizio: "2025-01-01", rinnovo_automatico: false },
+    "contratto-impianto": { comune: null, suo: { id: "contratto-test", nome_contratto: "Contratto test", stato: "attivo", importo_canone: 100, tipo_fatturazione: "annuale", data_inizio: "2025-01-01", rinnovo_automatico: false } },
     "piani-impianto": [{ id: "piano-test", titolo: "Piano test", frequenza_tipo: "annuale", prossima_scadenza: "2030-01-01" }],
   };
 });

@@ -400,6 +400,8 @@ export function useMappaGenerali(): MappaGenerali {
 export interface SorellaGenerale { id: string; codice: string | null; nome: string }
 export interface GeneraleDi {
   id: string;
+  /** Vuoto: è la commessa comune di più clienti. */
+  clienteId?: string | null;
   codice: string | null;
   nome: string | null;
   modello: ModelloGenerale | null;
@@ -430,7 +432,7 @@ export function useGeneraleDellaCommessa(orderId: string | undefined) {
         const generaleId = figlia?.commessa_generale_id as string | null | undefined;
         if (error || !generaleId) return null;
         const [g, scheda, sorelle] = await Promise.all([
-          db.from("orders").select("id, order_code, description").eq("id", generaleId).eq("company_id", companyId!).is("deleted_at", null).maybeSingle(),
+          db.from("orders").select("id, order_code, description, customer_id").eq("id", generaleId).eq("company_id", companyId!).is("deleted_at", null).maybeSingle(),
           db.from("commesse_generali").select("modello").eq("order_id", generaleId).maybeSingle(),
           db.from("orders").select("id, order_code, description")
             .eq("company_id", companyId!).eq("commessa_generale_id", generaleId).is("deleted_at", null)
@@ -441,6 +443,7 @@ export function useGeneraleDellaCommessa(orderId: string | undefined) {
         return {
           id: g.data.id,
           codice: g.data.order_code ?? null,
+          clienteId: g.data.customer_id ?? null,
           nome: g.data.description ?? null,
           modello: isModelloGenerale(modello) ? modello : null,
           sorelle: ((sorelle.data ?? []) as { id: string; order_code: string | null; description: string | null }[])

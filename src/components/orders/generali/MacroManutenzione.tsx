@@ -3,7 +3,7 @@
 // Niente piano, unità o SAL: qui si guarda chi va visitato e quanto rende. Ogni riga apre la sua scheda.
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, HardHat, MoreHorizontal, Plus, Wrench } from "lucide-react";
+import { ArrowLeft, FileText, HardHat, MoreHorizontal, Plus, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -12,19 +12,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ContrattoCommessa } from "@/components/manutenzione/ContrattoCommessa";
+import { ContrattoDialog } from "@/components/manutenzione/ContrattoDialog";
 import { NuovoImpiantoWizard } from "@/components/manutenzione/NuovoImpiantoWizard";
 import { useAuth } from "@/contexts/AuthContext";
 import { messaggioGenerale } from "@/hooks/useCommesseGenerali";
 import { useAggiornaManutenzioniCommesse, useMacroManutenzione, useTogliDalleCommesse } from "@/hooks/useManutenzioniNelleCommesse";
+import { useContoMacro } from "@/hooks/useContrattoManutenzione";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { dataIt, type ContrattoManutenzione } from "@/lib/manutenzione/contratto";
 import type { RigaMacro } from "@/lib/manutenzione/macroManutenzione";
 import type { StatoManutenzione } from "@/lib/manutenzione/statoManutenzione";
 import { formattaEuro, totaliGenerale, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { cn } from "@/lib/utils";
 
 const PALLINO: Record<StatoManutenzione, string> = { scaduta: "bg-red-500", in_scadenza: "bg-amber-500", in_regola: "bg-emerald-500", senza_piano: "bg-slate-300" };
-const dataIt = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 function Stato({ riga }: { riga: RigaMacro }) {
   const t = useT();
@@ -45,10 +48,11 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
   const navigate = useNavigate();
   const { effectiveCompany } = useAuth();
   const permissions = usePermissions();
-  const { macro, isError, refetch } = useMacroManutenzione(r);
+  const { macro, contratto, isError, refetch } = useMacroManutenzione(r);
   const aggiorna = useAggiornaManutenzioniCommesse();
   const togli = useTogliDalleCommesse();
   const [nuova, setNuova] = useState(false);
+  const [modifica, setModifica] = useState<ContrattoManutenzione | "nuovo" | null>(null);
   const [confermaTogli, setConfermaTogli] = useState(false);
 
   const g = r.generale;
@@ -56,9 +60,15 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
   const diTutti = !g.clienteId;
   const puoManutenzioni = !permissions.solaLettura && permissions.canEditTickets !== false;
   const puoCommesse = !permissions.solaLettura && !!permissions.canEditOrders;
-  const costi = r.permessi.costi ? totaliGenerale(r).costo ?? 0 : null;
+  const anno = new Date().getFullYear();
+  const { data: letto } = useContoMacro(g.id, anno, !!permissions.canViewCosts && !!permissions.canViewBilling);
+  const conto = letto && (letto.canoni || letto.extra || letto.costi) ? letto : null;
+  // Col conto dell'anno i costi si leggono lì: due cifre diverse farebbero solo confusione.
+  const costi = r.permessi.costi && !conto ? totaliGenerale(r).costo ?? 0 : null;
   const canoni = permissions.canViewCosts && macro && macro.canoniAnno > 0 ? macro.canoniAnno : null;
   const extraPossibile = puoCommesse && !diTutti;
+  const puoContratto = !diTutti && (puoManutenzioni || puoCommesse);
+  const contrattoPossibile = puoContratto && !!macro?.righe.length && (!contratto || contratto.stato === "terminato");
 
   const togliTutte = () => togli.mutate((macro?.righe ?? []).map((x) => x.impiantoId), {
     onSuccess: () => { toast.success(t("Le manutenzioni sono di nuovo solo in Assistenza")); navigate("/azienda/assistenza?vista=manutenzioni", { replace: true }); },
@@ -88,14 +98,15 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
               {[g.codice, diTutti && t("Clienti con una manutenzione sola, senza contratto")].filter(Boolean).join(" · ")}
             </p>
           </div>
-          {(puoManutenzioni || extraPossibile) && (extraPossibile && puoManutenzioni ? (
+          {(puoManutenzioni || extraPossibile) && (extraPossibile || contrattoPossibile ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" className="shrink-0 max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Aggiungi")}><Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Aggiungi")}</span></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setNuova(true)}><Wrench className="mr-2 h-4 w-4" aria-hidden="true" />{t("Una manutenzione")}</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}&customer_id=${g.clienteId}`)}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro fuori contratto")}</DropdownMenuItem>
+                {puoManutenzioni && <DropdownMenuItem onSelect={() => setNuova(true)}><Wrench className="mr-2 h-4 w-4" aria-hidden="true" />{t("Una manutenzione")}</DropdownMenuItem>}
+                {contrattoPossibile && <DropdownMenuItem onSelect={() => setModifica("nuovo")}><FileText className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un contratto per tutte")}</DropdownMenuItem>}
+                {extraPossibile && <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}&customer_id=${g.clienteId}`)}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro fuori contratto")}</DropdownMenuItem>}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : puoManutenzioni && (
@@ -120,6 +131,8 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
           </p>
         )}
       </header>
+
+      {macro && <ContrattoCommessa macroId={g.id} contratto={contratto} conto={conto} anno={anno} unaCosa={macro.righe[0]?.impiantoId ?? null} onModifica={puoContratto ? () => setModifica(contratto) : undefined} />}
 
       {isError && !macro ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm">
@@ -147,7 +160,7 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
                       {[
                         x.contratto && (permissions.canViewCosts && x.canoneAnno > 0 ? t("{contratto}, {importo} all'anno", { contratto: x.contratto, importo: formattaEuro(x.canoneAnno) }) : x.contratto),
                         x.aperti > 0 && (x.aperti === 1 ? t("1 intervento aperto") : t("{n} interventi aperti", { n: x.aperti })),
-                      ].filter(Boolean).join(" · ") || t("Senza contratto")}
+                      ].filter(Boolean).join(" · ") || (macro.coperte ? "" : t("Senza contratto"))}
                     </span>
                     {r.permessi.costi && <span className="text-xs tabular-nums text-muted-foreground md:text-right">{(x.commessa.costo ?? 0) > 0 && t("{importo} di costi", { importo: formattaEuro(x.commessa.costo!) })}</span>}
                   </Link>
@@ -184,8 +197,20 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
           companyId={effectiveCompany.id}
           clienteIniziale={g.clienteId ?? undefined}
           macroId={diTutti ? null : g.id}
+          contrattoComune={macro?.coperte ? contratto?.nome_contratto : undefined}
           onClose={() => setNuova(false)}
           onSuccess={(macroId) => { aggiorna(); if (macroId && macroId !== g.id) navigate(`/azienda/ordini/${macroId}`); }}
+        />
+      )}
+
+      {modifica && g.clienteId && (
+        <ContrattoDialog
+          contratto={modifica === "nuovo" ? null : modifica}
+          clienteId={g.clienteId}
+          macroId={g.id}
+          cose={(macro?.righe ?? []).filter((x) => x.attiva).map((x) => ({ id: x.impiantoId, nome: x.commessa.nome }))}
+          altri={macro?.conContratto ?? 0}
+          onClose={() => setModifica(null)}
         />
       )}
 

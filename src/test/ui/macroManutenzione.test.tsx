@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
-import { canoneAllAnno, componiMacro } from "@/lib/manutenzione/macroManutenzione";
+import { canoneAllAnno } from "@/lib/manutenzione/contratto";
+import { componiMacro } from "@/lib/manutenzione/macroManutenzione";
 import { leggiCruscottoGenerali } from "@/lib/orders/generali/cruscottoGenerali";
 import { leggiRiepilogo, modelliAMano, modelliValidi } from "@/lib/orders/commesseGenerali";
 
@@ -16,7 +17,9 @@ vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string) => {
     m.letture.push(tabella);
     const p: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: m.tabelle[tabella] ?? [], error: null }).then(ok) };
-    for (const k of ["select", "eq", "in", "not", "is", "order", "range", "limit"]) p[k] = () => p;
+    for (const k of ["select", "eq", "not", "is", "order", "range", "limit"]) p[k] = () => p;
+    // Qui nessun contratto vale per tutta la commessa.
+    p.in = (k: string) => (k === "commessa_generale_id" ? { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok) } : p);
     return p;
   };
   return { supabase: { from: catena, rpc: m.rpc } };

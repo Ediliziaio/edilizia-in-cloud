@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { invalidaAppartenenza } from "@/hooks/useCommesseGenerali";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { componiMacro, type ContrattoMacro, type ImpiantoMacro, type PianoMacro } from "@/lib/manutenzione/macroManutenzione";
+import { contrattoPrincipale, type ContrattoManutenzione } from "@/lib/manutenzione/contratto";
 import { leggiPagine } from "@/lib/manutenzione/storico";
 
 // Colonna e RPC non sono ancora nei tipi generati: cast localizzato.
@@ -101,18 +102,19 @@ export function useMacroManutenzione(r: RiepilogoGenerale) {
         ...i, cliente: customer?.business_name || [customer?.first_name, customer?.last_name].filter(Boolean).join(" ") || null,
       }));
       const cose = impianti.map((i) => i.id);
-      const [piani, contratti, tickets] = await Promise.all([
+      const [piani, contratti, tickets, comuni] = await Promise.all([
         aLotti<PianoMacro>(cose, (l) => db.from("piani_manutenzione").select("impianto_id, prossima_scadenza").eq("company_id", companyId!).eq("attivo", true).in("impianto_id", l)),
-        aLotti<ContrattoMacro>(cose, (l) => db.from("contratti_manutenzione").select("impianto_id, nome_contratto, stato, importo_canone, tipo_fatturazione").eq("company_id", companyId!).in("impianto_id", l)),
+        aLotti<ContrattoMacro>(cose, (l) => db.from("contratti_manutenzione").select("impianto_id, nome_contratto, stato, importo_canone, tipo_fatturazione, commessa_generale_id").eq("company_id", companyId!).in("impianto_id", l)),
         aLotti<{ impianto_id: string }>(cose, (l) => db.from("tickets").select("impianto_id").eq("company_id", companyId!).in("impianto_id", l).not("status", "in", CHIUSI)),
+        aLotti<ContrattoManutenzione>([r.generale.id], (l) => db.from("contratti_manutenzione").select("*").eq("company_id", companyId!).in("commessa_generale_id", l)),
       ]);
       const aperti: Record<string, number> = {};
       for (const x of tickets) aperti[x.impianto_id] = (aperti[x.impianto_id] ?? 0) + 1;
-      return { impianti, piani, contratti, aperti };
+      return { impianti, piani, contratti, aperti, contratto: contrattoPrincipale(comuni) };
     },
   });
   const d = query.data;
-  return { ...query, macro: d ? componiMacro(r.figlie, d.impianti, d.piani, d.contratti, new Map(Object.entries(d.aperti))) : null };
+  return { ...query, contratto: d?.contratto ?? null, macro: d ? componiMacro(r.figlie, d.impianti, d.piani, d.contratti, new Map(Object.entries(d.aperti)), d.contratto) : null };
 }
 
 /** La manutenzione di cui questa commessa è la scheda; null per un lavoro extra. */

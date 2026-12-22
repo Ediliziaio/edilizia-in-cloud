@@ -54,9 +54,11 @@ interface Props {
   /** Dalla pagina di una commessa «Manutenzioni»: il suo cliente è già scelto e la commessa è quella. */
   clienteIniziale?: string;
   macroId?: string | null;
+  /** Il contratto della commessa, se vale per tutte: la nuova manutenzione è già compresa. */
+  contrattoComune?: string;
 }
 
-export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelleCommesse = false, clienteIniziale, macroId = null }: Props) {
+export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelleCommesse = false, clienteIniziale, macroId = null, contrattoComune }: Props) {
   const tr = useT();
   const fieldId = useId();
   const focusReturn = useDialogFocusReturn();
@@ -440,10 +442,10 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess, nelle
           {/* Step 3 */}
           {step === 3 && (
             <>
-              <label className="flex items-center gap-3 cursor-pointer">
+              {contrattoComune ? <p className="text-sm">{tr("È già compresa nel contratto «{nome}», che vale per tutta la commessa.", { nome: contrattoComune })}</p> : <label className="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" checked={hasContratto} onChange={(e) => setHasContratto(e.target.checked)} className="h-4 w-4 rounded" />
                 <span className="font-medium">{tr("Crea contratto di manutenzione")}</span>
-              </label>
+              </label>}
               {hasContratto && (
                 <div className="space-y-3 pl-7 max-sm:pl-0">
                   <div className="space-y-1.5">

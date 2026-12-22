@@ -36,8 +36,14 @@ import {
 import { format, differenceInDays } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAggiornaManutenzioniCommesse, useCommessaDellaScheda } from "@/hooks/useManutenzioniNelleCommesse";
+import { ContrattoDialog } from "@/components/manutenzione/ContrattoDialog";
+import { RinnovaContrattoDialog } from "@/components/manutenzione/RinnovaContrattoDialog";
+import { useAggiornaContratti, useCanoniDaFatturare, useContratto } from "@/hooks/useContrattoManutenzione";
+import { dataIt, FATTURAZIONE, statoRinnovo } from "@/lib/manutenzione/contratto";
+import { useCommessaDellaScheda } from "@/hooks/useManutenzioniNelleCommesse";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+const STATI_CONTRATTO: Record<string, string> = { sospeso: "Sospeso", terminato: "Cessato" };
 
 const SchedaIntervento = lazy(() => import("@/pages/azienda/TicketDetail").then((m) => ({ default: m.SchedaTicket })));
 const LavorazioniManutenzione = lazy(() => import("@/components/tickets/LavorazioniAssistenza").then((m) => ({ default: m.LavorazioniAssistenza })));
@@ -57,7 +63,7 @@ export default function ImpiantoDetail() {
  * La scheda di una manutenzione. È la stessa nelle due strade: da sola (Assistenza → Manutenzioni) o come
  * sottocommessa di una commessa «Manutenzioni» (`macro`). Se è in una commessa, si apre sempre lì: una pagina sola.
  */
-export function SchedaManutenzione({ id, macro = null }: { id: string | undefined; macro?: { id: string; nome: string } | null }) {
+export function SchedaManutenzione({ id, macro = null }: { id: string | undefined; macro?: { id: string; nome: string; clienteId: string | null } | null }) {
   const t = useT();
   const { search } = useLocation();
   const permissions = usePermissions();
@@ -81,11 +87,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
     tipo_impianto: "", marca: "", modello: "", matricola: "",
     data_installazione: "", garanzia_scadenza: "", note_tecniche: "",
   });
-  const [modificaContrattoOpen, setModificaContrattoOpen] = useState(false);
-  const [formContratto, setFormContratto] = useState({
-    nome_contratto: "", importo_canone: "", data_inizio: "", data_scadenza: "",
-    stato: "attivo", rinnovo_automatico: false, note: "",
-  });
+  const [contrattoAperto, setContrattoAperto] = useState<"modifica" | "nuovo" | "rinnova" | null>(null);
 
   const { data: impianto, isLoading, isError: impiantoError } = useQuery({
     queryKey: ["impianto", id, effectiveCompany?.id],
@@ -106,20 +108,15 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
   const commessaCollegata = (impianto as { commessa_manutenzione_id?: string | null } | undefined)?.commessa_manutenzione_id;
   const { data: commessaViva } = useCommessaDellaScheda(commessaCollegata, !macro && !!permissions.canViewOrders);
 
-  const { data: contratto } = useQuery({
-    queryKey: ["contratto-impianto", id, effectiveCompany?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("contratti_manutenzione")
-        .select("*")
-        .eq("company_id", effectiveCompany!.id)
-        .eq("impianto_id", id!)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!id && !!effectiveCompany?.id,
-  });
+  // Il suo contratto e quello di tutta la commessa: possono esserci tutti e due, e i canoni si sommano.
+  const { data: contratti } = useContratto(id, macro?.id ?? null);
+  const contratto = contratti?.suo ?? null;
+  const comune = contratti?.comune ?? null;
+  // Rinnovo e canoni maturati ci sono solo dove il database li conosce: la colonna lo dice.
+  const conCanoni = !!contratto && "visite_comprese" in contratto;
+  const { data: canoni = [] } = useCanoniDaFatturare(macro?.id ?? null, conCanoni && !!permissions.canViewBilling);
+  const canone = canoni.find((c) => c.contratto_id === contratto?.id);
+  const aggiornaContratti = useAggiornaContratti();
 
   const { data: piani = [], isPending: caricamentoPiani, isError: errorePiani, refetch: ricaricaPiani } = useQuery({
     queryKey: ["piani-impianto", id, effectiveCompany?.id],
@@ -333,53 +330,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
     onError: (e: Error) => toast.error(e.message || t("Operazione non riuscita")),
   });
 
-  const aggiornaCommesse = useAggiornaManutenzioniCommesse();
-  const apriModificaContratto = () => {
-    if (!contratto) return;
-    setFormContratto({
-      nome_contratto: contratto.nome_contratto ?? "",
-      importo_canone: contratto.importo_canone != null ? String(contratto.importo_canone) : "",
-      data_inizio: contratto.data_inizio ?? "",
-      data_scadenza: contratto.data_scadenza ?? "",
-      stato: contratto.stato ?? "attivo",
-      rinnovo_automatico: contratto.rinnovo_automatico === true,
-      note: contratto.note ?? "",
-    });
-    setModificaContrattoOpen(true);
-  };
-
-  const salvaContratto = useMutation({
-    mutationFn: async () => {
-      if (permissions.solaLettura) throw new Error(t("Modalità di sola lettura"));
-      if (!contratto?.id) throw new Error(t("Contratto non disponibile"));
-      if (!formContratto.nome_contratto.trim()) throw new Error(t("Il nome del contratto è obbligatorio"));
-      if (!formContratto.data_inizio) throw new Error(t("La data di inizio è obbligatoria"));
-      const canone = Number(formContratto.importo_canone.replace(",", "."));
-      if (!Number.isFinite(canone) || canone < 0) throw new Error(t("Il canone non è un importo valido"));
-      const { error } = await supabase
-        .from("contratti_manutenzione")
-        .update({
-          nome_contratto: formContratto.nome_contratto.trim(),
-          importo_canone: canone,
-          data_inizio: formContratto.data_inizio,
-          data_scadenza: formContratto.data_scadenza || null,
-          stato: formContratto.stato,
-          rinnovo_automatico: formContratto.rinnovo_automatico,
-          note: formContratto.note.trim() || null,
-        })
-        .eq("id", contratto.id)
-        .eq("company_id", effectiveCompany!.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success(t("Contratto aggiornato"));
-      queryClient.invalidateQueries({ queryKey: ["contratto-impianto", id] });
-      // Col contratto attivo il cliente passa dalla commessa comune alla sua: ci pensa il database.
-      if (macro) aggiornaCommesse();
-      setModificaContrattoOpen(false);
-    },
-    onError: (e: Error) => toast.error(e.message || t("Salvataggio non riuscito")),
-  });
+  const rinnovo = contratto ? statoRinnovo(contratto, new Date().toLocaleDateString("en-CA")) : null;
 
   if (isLoading) return (
     <div className="p-6 space-y-4">
@@ -586,7 +537,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
           </span>
           {contratto && permissions.canViewCosts && (
             <span className="text-muted-foreground">
-              {t("Canone:")} <span className="font-medium text-violet-700">{eur(Number(contratto.importo_canone))}</span> {contratto.tipo_fatturazione}
+              {t("Canone:")} <span className="font-medium text-violet-700">{eur(Number(contratto.importo_canone))}</span> {t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno")}
             </span>
           )}
         </div>
@@ -620,7 +571,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
       {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm max-sm:p-3 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-blue-100 max-sm:hidden">{t("Valori degli interventi, parziali e da verificare")}</span></div>
         <div className="mt-3 grid gap-2 max-sm:mt-2 max-sm:gap-1 sm:grid-cols-3">
-          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Canone contrattuale")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{contratto ? t("{valore} · non equivale all'incassato", { valore: String(contratto.tipo_fatturazione ?? "") }) : t("Nessun contratto collegato")}</span></button>
+          <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Canone contrattuale")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{comune && !contratto ? t("Compreso") : contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{comune && !contratto ? t("Nel contratto della commessa") : contratto ? t("{valore} · non equivale all'incassato", { valore: t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno") }) : t("Nessun contratto collegato")}</span></button>
           <button type="button" onClick={() => vaiAScheda("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Costi indicativi interventi")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : costiIndicati ? eur(costoTotale) : t("Da definire")}</strong><span className="text-xs text-blue-100 max-sm:hidden">{t("Fatture e stime non ancora riconciliate")}</span></button>
           <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-blue-100">{t("Corrispettivi interventi")}</span><strong className="mt-1 block max-sm:mt-0 max-sm:shrink-0">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : ricaviDaDefinire ? t("Dati incompleti") : eur(incassato + daIncassare)}</strong><span className="text-xs text-blue-100 max-sm:hidden">{t("Importi indicati, escluso il canone")}</span></button>
         </div>
@@ -751,7 +702,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                           </Button>
                         </div>
                         {/* Senza la colonna (migrazione non ancora applicata) la scelta non compare. */}
-                        {"prepara_intervento" in piano && (!contratto || contratto.stato === "attivo") && (
+                        {"prepara_intervento" in piano && (!(contratto || comune) || contratto?.stato === "attivo" || comune?.stato === "attivo") && (
                           <label className="mt-2 flex items-center justify-between gap-3 border-t pt-2 text-xs">
                             <span>{t("Prepara l'intervento {n} giorni prima", { n: (piano as { giorni_anticipo?: number }).giorni_anticipo ?? 14 })}</span>
                             <Switch
@@ -790,30 +741,45 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   <FileText className="h-4 w-4 text-muted-foreground" /> {t("Contratto")}
                 </h3>
-                {!contratto ? (
-                  <p className="text-sm text-muted-foreground">{t("Nessun contratto collegato a questa manutenzione.")}</p>
+                {comune && (
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{comune.nome_contratto}{STATI_CONTRATTO[comune.stato ?? ""] && <span className="font-normal text-muted-foreground"> · {t(STATI_CONTRATTO[comune.stato!])}</span>}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t("Vale per tutte le manutenzioni della commessa")}</p>
+                    </div>
+                    <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={`/azienda/ordini/${macro!.id}`}>{t("Apri la commessa")}</Link></Button>
+                  </div>
+                )}
+                {!contratto ? !comune && (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">{t("Nessun contratto")}</p>
+                    <Button variant="outline" size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setContrattoAperto("nuovo")}>{t("Aggiungi")}</Button>
+                  </div>
                 ) : (
                   <div className="space-y-3 text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-semibold">{contratto.nome_contratto}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">{t("{tipo_fatturazione} · Inizio {valore}", { tipo_fatturazione: String(contratto.tipo_fatturazione ?? ""), valore: format(new Date(contratto.data_inizio), "dd/MM/yyyy") })}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {contratto.data_scadenza ? t("Dal {dal} al {al}", { dal: dataIt(contratto.data_inizio), al: dataIt(contratto.data_scadenza) }) : t("Dal {dal}", { dal: dataIt(contratto.data_inizio) })}
+                        </p>
                       </div>
                       <div className="shrink-0 text-right">
-                        {permissions.canViewCosts && <div className="text-lg font-bold text-violet-700">{eur(Number(contratto.importo_canone))}</div>}
-                        <Badge className={cn("text-xs capitalize", contratto.stato === "attivo" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600")}>{t(({ attivo: "Attivo", sospeso: "Sospeso", terminato: "Cessato" } as Record<string, string>)[contratto.stato ?? ""] ?? contratto.stato ?? "")}</Badge>
+                        {permissions.canViewCosts && <div className="font-bold">{eur(Number(contratto.importo_canone))} <span className="text-xs font-normal text-muted-foreground">{t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno")}</span></div>}
+                        {contratto.stato !== "attivo" && <Badge className="bg-slate-100 text-xs text-slate-600">{t(STATI_CONTRATTO[contratto.stato ?? ""] ?? contratto.stato ?? "")}</Badge>}
                       </div>
                     </div>
-                    {contratto.rinnovo_automatico && contratto.stato === "attivo" && <p className="text-xs text-muted-foreground">{t("Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.")}</p>}
+                    {rinnovo && <p className={cn("text-xs font-medium", rinnovo === "scaduto" ? "text-red-700" : "text-amber-700")}>{rinnovo === "scaduto" ? t("Scaduto il {data}", { data: dataIt(contratto.data_scadenza!) }) : t("Scade il {data}", { data: dataIt(contratto.data_scadenza!) })}</p>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" disabled={permissions.solaLettura} onClick={apriModificaContratto}>
-                        <Pencil className="h-4 w-4" /> {t("Modifica")}
-                      </Button>
-                      <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" disabled={permissions.solaLettura || !permissions.canViewBilling} onClick={() => setFatturaOpen(true)}>
-                        <Receipt className="h-4 w-4" /> {t("Fattura canone")}
-                      </Button>
-                    </div>
+                      <div className="flex flex-wrap gap-2">
+                        {conCanoni && rinnovo && permissions.canViewCosts && <Button size="sm" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("rinnova")}>{t("Rinnova")}</Button>}
+                        <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura} onClick={() => setContrattoAperto("modifica")}>
+                          <Pencil className="h-4 w-4" /> {t("Modifica")}
+                        </Button>
+                        <Button variant="outline" size="sm" className="gap-2" disabled={permissions.solaLettura || !permissions.canViewBilling} onClick={() => setFatturaOpen(true)}>
+                          <Receipt className="h-4 w-4" /> {t("Fattura canone")}
+                        </Button>
+                      </div>
                   </div>
                 )}
               </CardContent>
@@ -1091,66 +1057,16 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         </DialogContent>
       </Dialog>
 
-      {/* Modifica contratto */}
-      <Dialog open={modificaContrattoOpen} onOpenChange={setModificaContrattoOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t("Modifica contratto")}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="ctr-nome">{t("Nome contratto *")}</Label>
-              <Input id="ctr-nome" value={formContratto.nome_contratto} onChange={(e) => setFormContratto((f) => ({ ...f, nome_contratto: e.target.value }))} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-canone">{t("Canone (€)")}</Label>
-                <Input id="ctr-canone" inputMode="decimal" value={formContratto.importo_canone} onChange={(e) => setFormContratto((f) => ({ ...f, importo_canone: e.target.value }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-stato">{t("Stato")}</Label>
-                <Select value={formContratto.stato} onValueChange={(v) => setFormContratto((f) => ({ ...f, stato: v }))}>
-                  <SelectTrigger id="ctr-stato"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="attivo">{t("Attivo")}</SelectItem>
-                    <SelectItem value="sospeso">{t("Sospeso")}</SelectItem>
-                    <SelectItem value="terminato">{t("Cessato")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-inizio">{t("Data inizio *")}</Label>
-                <Input id="ctr-inizio" type="date" value={formContratto.data_inizio} onChange={(e) => setFormContratto((f) => ({ ...f, data_inizio: e.target.value }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ctr-scadenza">{t("Data scadenza")}</Label>
-                <Input id="ctr-scadenza" type="date" value={formContratto.data_scadenza} onChange={(e) => setFormContratto((f) => ({ ...f, data_scadenza: e.target.value }))} />
-              </div>
-            </div>
-            <label className="flex items-center gap-2 rounded-lg border p-3 text-sm">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-border"
-                checked={formContratto.rinnovo_automatico}
-                onChange={(e) => setFormContratto((f) => ({ ...f, rinnovo_automatico: e.target.checked }))}
-              />
-              {t("Il contratto prevede il rinnovo")}
-            </label>
-            <div className="space-y-1.5">
-              <Label htmlFor="ctr-note">{t("Note")}</Label>
-              <Textarea id="ctr-note" rows={3} value={formContratto.note} onChange={(e) => setFormContratto((f) => ({ ...f, note: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter className="flex-col gap-2 sm:flex-row">
-            <Button variant="outline" className="w-full sm:w-auto max-sm:hidden" onClick={() => setModificaContrattoOpen(false)}>{t("Annulla")}</Button>
-            <Button className="w-full sm:w-auto" onClick={() => salvaContratto.mutate()} disabled={permissions.solaLettura || salvaContratto.isPending}>
-              {salvaContratto.isPending ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("Salvataggio...")}</> : t("Salva")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {(contrattoAperto === "modifica" || contrattoAperto === "nuovo") && (
+        <ContrattoDialog
+          contratto={contrattoAperto === "nuovo" ? null : contratto ?? null}
+          clienteId={impianto.customer_id}
+          macroId={macro?.clienteId ? macro.id : null}
+          cose={[{ id: impianto.id, nome: impianto.tipo_impianto?.replace(/_/g, " ") || t("questa manutenzione") }]}
+          onClose={() => setContrattoAperto(null)}
+        />
+      )}
+      {contrattoAperto === "rinnova" && contratto?.data_scadenza && <RinnovaContrattoDialog contratto={contratto} onClose={() => setContrattoAperto(null)} />}
 
       {/* Archivia / ripristina impianto */}
       <AlertDialog open={archiviaOpen} onOpenChange={setArchiviaOpen}>
@@ -1261,12 +1177,14 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         open={fatturaOpen && !permissions.solaLettura && !!permissions.canViewBilling && !!contratto?.id}
         onOpenChange={setFatturaOpen}
         contrattoId={contratto?.id}
+        periodo={canone && { dal: canone.dal, al: canone.al }}
+        onCreated={aggiornaContratti}
         customerId={(impianto.customer as { id?: string } | null)?.id ?? null}
         customerName={[(impianto.customer as { first_name?: string | null } | null)?.first_name, (impianto.customer as { last_name?: string | null } | null)?.last_name].filter(Boolean).join(" ") || "Cliente"}
         defaultDescrizione={contratto?.nome_contratto
           ? `Canone manutenzione — ${contratto.nome_contratto}`
           : `Manutenzione ${impianto.tipo_impianto ?? ""}`.trim()}
-        defaultImporto={Number(contratto?.importo_canone ?? 0)}
+        defaultImporto={Number(canone?.importo ?? contratto?.importo_canone ?? 0)}
         defaultNota={contratto?.nome_contratto ? `Rif. contratto ${contratto.nome_contratto}` : "Rif. manutenzione"}
       />
     </div>
