@@ -20,8 +20,17 @@ import de from "@/lib/campo/lingua/dizionari/de?dizionario";
 import fr from "@/lib/campo/lingua/dizionari/fr?dizionario";
 import en from "@/lib/campo/lingua/dizionari/en?dizionario";
 import es from "@/lib/campo/lingua/dizionari/es?dizionario";
+import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
+
+it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
+  const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
 
 it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in tutte le lingue", () => {
   const frasi = [
@@ -910,7 +919,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/RicorrentiDialog.tsx",
     "src/components/costi/UtenzeTab.tsx",
     "src/components/creativita/PostComposerDialog.tsx",
-    "src/components/credits/ConsumoForecastChart.tsx",
     "src/components/credits/ConsumptionByService.tsx",
     "src/components/credits/CreditsHistory.tsx",
     "src/components/credits/DebitoAiAlert.tsx",
@@ -2606,6 +2614,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ai/BrainSemanticSearch.tsx",
     "src/components/api/ApiDocsTab.tsx",
     "src/components/api/ApiUsageChart.tsx",
+    "src/components/api/IstruzioniChiave.tsx",
+    "src/components/api/NuovaChiaveDialog.tsx",
     "src/components/appointments/AppointmentDialog.tsx",
     "src/components/appointments/LinkedAppointments.tsx",
     "src/components/archivio/ArchivioTable.tsx",

@@ -216,7 +216,7 @@ export default function BankAccountSelection({
         </p>
       )}
       {data.automatic && next && data.selected.length>0 && <p className="text-xs font-medium">
-        Prossima sincronizzazione prevista · {next.toLocaleString(intlCampo(),{timeZone:"Europe/Rome",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}
+        {t("Prossimo aggiornamento: {data}", { data: next.toLocaleString(intlCampo(),{timeZone:"Europe/Rome",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) })}
       </p>}
       {runs.data?.filter((r,i,rows)=>data.banks[r.connection_id] && rows.findIndex(x=>x.connection_id===r.connection_id)===i).map((r, i) => (
         <p key={i} className="text-xs text-muted-foreground">
@@ -287,7 +287,7 @@ export default function BankAccountSelection({
                 className={`flex gap-3 items-center border rounded-lg p-3 text-sm ${data.selected.includes(a.id) ? "border-emerald-200 bg-emerald-50/40" : "bg-background"} ${disabled && !checked ? "opacity-60" : ""}`}
               >
                 <Checkbox
-                  aria-label={`Seleziona conto ${a.iban?.slice(-4) ?? a.account_name ?? a.id}`}
+                  aria-label={t("Seleziona conto {nome}", { nome: a.iban?.slice(-4) ?? a.account_name ?? a.id })}
                   checked={checked}
                   disabled={disabled}
                   onCheckedChange={(v) =>

@@ -10,6 +10,9 @@
  * «Agenti AI» e «WhatsApp» facevano pagare un prodotto Stripe che accredita lo specchio non più letto (vedi
  * stripe-webhook, `ai_credits`/`whatsapp_credits`): chi pagasse da lì non riceverebbe credito. Il webhook non è
  * cambiato; la correzione (far passare quei prodotti da `pool_ricarica`) è un lavoro a parte.
+ *
+ * 22/12/2026: ogni saldo una volta sola. L'autonomia si calcola su tutto quello che esce dal portafoglio, non più
+ * sulle sole email, e il grafico delle sole email lascia il posto a quello di tutti i servizi.
  */
 
 import { useEffect, useState } from "react";
@@ -27,7 +30,6 @@ import { RechargeDialog } from "@/components/credits/RechargeDialog";
 import { UnifiedAutoTopupCard } from "@/components/credits/UnifiedAutoTopupCard";
 import { ConsumptionByService } from "@/components/credits/ConsumptionByService";
 import { CreditsHistory } from "@/components/credits/CreditsHistory";
-import { ConsumoForecastChart } from "@/components/credits/ConsumoForecastChart";
 import { EmailQuotaWidget } from "@/components/email-marketing/EmailQuotaWidget";
 import TeamAIUsage from "@/components/credits/TeamAIUsage";
 import { DebitoAiAlert } from "@/components/credits/DebitoAiAlert";
@@ -36,9 +38,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import {
-  Wallet, AlertTriangle, TrendingDown, Clock, Mail, Bot, Plus, Sparkles,
+  Wallet, AlertTriangle, TrendingDown, Clock, Bot, Plus, Sparkles,
 } from "lucide-react";
-import { computeCreditForecast } from "@/lib/creditForecasting";
+import { autonomiaCredito, FINESTRA_AUTONOMIA } from "@/lib/crediti/portafoglio";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -64,7 +66,8 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
   // v8.8 — auto-ricarica spostata in alto come card unica (UnifiedAutoTopupCard):
   // i Tabs gestiscono solo storico e consumo AI team.
   const [activeTab, setActiveTab] = useState<"team_ai" | "storico">("storico");
-  const { wallets, totalBalanceEur, hasBlocked, isLoading } = useWallets();
+  const { wallets, totalBalanceEur, hasBlocked, isLoading, isError, refetch } = useWallets();
+  const [adesso] = useState(() => Date.now());
 
   // Dialog state per ricarica
   const [rechargeWallet, setRechargeWallet] = useState<WalletType | null>(null);
@@ -77,30 +80,30 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
     } else if (payment === "cancelled") {
       toast.info(t("Pagamento annullato."));
     }
-  }, [searchParams]);
+  }, [searchParams, t]);
 
-  // Forecast email per ETA su WalletCard
-  const { data: emailLogShort } = useQuery({
-    queryKey: ["email-credits-log-forecast", companyId],
+  // Tutto quello che è uscito dal portafoglio nelle ultime due settimane: da qui l'autonomia.
+  const { data: uscite } = useQuery({
+    queryKey: ["credits-uscite-14g", companyId],
     queryFn: async () => {
-      if (!companyId) return [];
-      const from = subDays(new Date(), 14).toISOString();
-      const { data } = await supabase
-        .from("email_credits_log")
-        .select("created_at, amount_eur, type")
-        .eq("company_id", companyId)
-        .gte("created_at", from)
-        .order("created_at", { ascending: true });
+      const { data, error } = await supabase
+        .from("company_credit_pool_ledger")
+        .select("amount_eur, created_at")
+        .eq("company_id", companyId!)
+        .eq("direction", "out")
+        .gte("created_at", subDays(new Date(), FINESTRA_AUTONOMIA).toISOString())
+        .order("created_at", { ascending: false });
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!companyId,
   });
 
   const emailWallet = wallets.find((w) => w.type === "email");
-  const emailForecast =
-    emailLogShort && emailLogShort.length > 0 && emailWallet
-      ? computeCreditForecast(emailWallet.balance, emailLogShort as never, 14)
-      : null;
+  const autonomia = uscite ? autonomiaCredito(totalBalanceEur, uscite, adesso) : undefined;
+  const inclusi = emailWallet?.freeBalance ?? 0;
+  // Ricaricato a zero ma crediti del piano ancora disponibili: l'AI va avanti, non «è tutto fermo».
+  const vannoGliInclusi = hasBlocked && inclusi > 0 && !emailWallet?.aiFerma;
 
   // Wallets con saldo basso (non bloccati)
   const lowWallets = wallets.filter(
@@ -125,18 +128,38 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
     );
   }
 
+  // Un errore di lettura non è un saldo a zero.
+  if (isError) {
+    return (
+      <Card>
+        <CardContent role="alert" className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+          {t("Non riusciamo a leggere il saldo. I tuoi crediti non cambiano.")}
+          <Button size="sm" variant="outline" onClick={refetch}>{t("Riprova")}</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Niente testata: il titolo della pagina lo mette già il layout delle impostazioni (un solo h1) e il saldo
           sta nel riquadro qui sotto. Una sola frase per i servizi bloccati, sia qui sia dentro Piano abbonamento. */}
       {emailWallet?.welcomeAI && (
         <Alert><AlertDescription>
           {(emailWallet.freeBalance ?? 0) > 0
-            ? "Il credito di benvenuto è riservato all’AI e separato dalle ricariche aziendali."
-            : "Credito di benvenuto esaurito. I tuoi documenti e le funzioni manuali restano disponibili."}
+            ? t("Il credito di benvenuto è riservato all’AI e separato dalle ricariche aziendali.")
+            : t("Credito di benvenuto esaurito. I tuoi documenti e le funzioni manuali restano disponibili.")}
         </AlertDescription></Alert>
       )}
-      {hasBlocked && !emailWallet?.welcomeAI && (
+      {vannoGliInclusi && !emailWallet?.welcomeAI && (
+        <Alert className="border-amber-300 bg-amber-50/50 dark:border-amber-900/50 dark:bg-amber-950/20">
+          <AlertTriangle className="h-4 w-4 text-amber-600" />
+          <AlertDescription className="text-amber-900 dark:text-amber-200">
+            {t("Le ricariche sono finite. L'AI continua con i {inclusi} inclusi nel piano; email e WhatsApp a consumo restano fermi finché non ricarichi.", { inclusi: formatEur(inclusi) })}
+          </AlertDescription>
+        </Alert>
+      )}
+      {hasBlocked && !vannoGliInclusi && !emailWallet?.welcomeAI && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
@@ -158,28 +181,32 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
       {/* AI fatta a credito finito: si scala alla prossima ricarica (16/11/2026). */}
       <DebitoAiAlert companyId={companyId} />
 
-      {/* ─── 1. RICARICA (in alto): saldo totale + ricarica manuale + auto ── */}
-      <div className="space-y-5">
-        {/* Hero saldo totale + bottone Ricarica unico */}
-        <Card className="overflow-hidden border-l-4 border-l-primary">
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
-                <Wallet className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t("Saldo ricaricato")}
+      <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-4">
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground">{t("Saldo ricaricato")}</p>
+                <p className="text-xl font-semibold tabular-nums">{formatEur(totalBalanceEur)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("Vale per AI, email e WhatsApp e non scade.")}{" "}
+                  {autonomia === null ? t("Nessuna spesa negli ultimi 14 giorni.")
+                    : autonomia && totalBalanceEur > 0 ? (
+                      <span className={autonomia.giorni < 7 ? "font-medium text-destructive" : undefined}>
+                        {autonomia.giorni > 90 ? t("Al ritmo di oggi dura più di 3 mesi")
+                          : autonomia.giorni < 1.5 ? t("Al ritmo di oggi dura circa un giorno")
+                            : t("Al ritmo di oggi dura circa {n} giorni", { n: Math.round(autonomia.giorni) })}
+                        {autonomia.giorni <= 90 && <> ({t("{importo} al giorno", { importo: formatEur(autonomia.alGiorno) })})</>}.
+                      </span>
+                    ) : null}
                 </p>
-                <p className="text-3xl font-bold tabular-nums text-primary">
-                  {formatEur(totalBalanceEur)}
-                </p>
-                <p className="text-xs text-muted-foreground">{t("Esclude la quota inclusa nel piano, mostrata nel saldo disponibile per servizio.")}</p>
+                {emailWallet && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("Finora: speso {speso}, ricevuto {ricevuto} fra ricariche e bonus.", { speso: formatEur(emailWallet.spent), ricevuto: formatEur(emailWallet.recharged) })}
+                  </p>
+                )}
               </div>
-            </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="lg" className="gap-2">
+                <Button className="gap-2">
                   <Plus className="h-4 w-4" /> {t("Ricarica")}
                 </Button>
               </DropdownMenuTrigger>
@@ -196,46 +223,27 @@ export default function SettingsCredits({ embedded = false }: SettingsCreditsPro
           </CardContent>
         </Card>
 
-        {/* Auto-ricarica UNICA per tutti i servizi */}
-        <UnifiedAutoTopupCard onRecharge={() => setRechargeWallet("email")} />
-
-        {/* ─── 2. COME STAI USANDO I CREDITI (consumi per servizio/periodo) ── */}
-        <ConsumptionByService />
-
-        {/* Saldi per servizio (dettaglio + ricarica puntuale) */}
-        <div>
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            <Wallet className="h-3.5 w-3.5" />
-            {t("Saldo per servizio")}
-          </h2>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-            {wallets.map((w) => (
-              <WalletCard
-                key={w.type}
-                wallet={w}
-                lowBalanceThreshold={LOW_BALANCE_THRESHOLD}
-                daysRemaining={w.type === "email" ? emailForecast?.daysRemaining ?? null : null}
-                onRecharge={() => setRechargeWallet(w.type)}
-              />
-            ))}
-            <SmsWalletCard />
-          </div>
+      {/* Gli altri saldi: la quota AI del piano, i render a pacchetti, gli SMS. */}
+      <section>
+        <h2 className="mb-2 text-sm font-semibold">{t("Saldo per servizio")}</h2>
+        <div className="grid grid-cols-1 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
+          {wallets.filter((w) => w.currency === "count" || (w.freeGranted ?? 0) > 0).map((w) => (
+            <WalletCard
+              key={w.type}
+              wallet={w}
+              lowBalanceThreshold={LOW_BALANCE_THRESHOLD}
+              onRecharge={w.currency === "count" ? () => setRechargeWallet(w.type) : undefined}
+            />
+          ))}
+          <SmsWalletCard />
         </div>
+      </section>
 
-        {/* Quota inclusa nel piano */}
-        <div>
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            <Mail className="h-3.5 w-3.5" />
-            {t("Quota inclusa nel piano")}
-          </h2>
-          <EmailQuotaWidget />
-        </div>
+      <EmailQuotaWidget />
 
-        {/* Grafico consumo email */}
-        {emailWallet && (
-          <ConsumoForecastChart currentBalanceEur={emailWallet.balance} />
-        )}
-      </div>
+      <UnifiedAutoTopupCard onRecharge={() => setRechargeWallet("email")} />
+
+      <ConsumptionByService />
 
       {/* ─── Sezioni aggiuntive ──────────────────────────────────────────────
           v8.6.61 — In embedded mode (dashboard abbonamento), niente doppio

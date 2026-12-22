@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import { eAbbonamentoDelPiano } from "../../../supabase/functions/_shared/statoAbbonamentoStripe";
 
 const path = "supabase/functions/customer-portal/index.ts";
 const code = ts.transpileModule(readFileSync(path, "utf8").replace(/^import .*;$/gm, ""), {
@@ -40,9 +41,9 @@ function makeFixture({ lookupError = false, admin = true, resolvedCompany = acti
   const reply = (data: unknown, status: number) => new Response(JSON.stringify(data), { status });
   runInNewContext(code, {
     Deno: { serve: (fn: typeof handler) => { handler = fn; }, env: { get: () => "fake" } },
-    Request, Response, console,
+    Request, Response, console, eAbbonamentoDelPiano,
     Stripe: class {
-      subscriptions = { list: async () => ({ data: [{ id: "sub_b", status: "active" }] }) };
+      subscriptions = { list: async () => ({ data: [{ id: "sub_whatsapp", status: "active", metadata: { type: "whatsapp_addon" } }, { id: "sub_b", status: "active", metadata: {} }] }) };
       billingPortal = { sessions: { create } };
     },
     getCorsHeaders: () => ({}),

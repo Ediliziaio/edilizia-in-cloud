@@ -8,7 +8,7 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { from: () => {
  const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, gte: () => q,
- then: (resolve: (v: unknown) => unknown) => Promise.resolve({ error: stato.error, data: [{ id: 'mov', type: 'deduct', amount_eur: stato.amount, created_at: '2026-11-05T09:00:00Z', description: 'Consumo demo' }] }).then(resolve) };
+ then: (resolve: (v: unknown) => unknown) => Promise.resolve({ error: stato.error, data: [{ id: 'mov', service: 'email', direction: 'out', balance_after: 5, amount_eur: stato.amount, created_at: '2026-11-05T09:00:00Z', description: 'Consumo demo' }] }).then(resolve) };
  return q;
 } } }));
 it('BUG-16: un deduct è presentato come consumo con segno negativo', async () => {
