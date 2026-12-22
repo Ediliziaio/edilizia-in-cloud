@@ -76858,5 +76858,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "أنواع الكوميسات",
   "Scegli quali commesse si possono creare in azienda.": "ختار شنو الكوميسات اللي يمكن يتصاوبو فالشركة.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "خاص تبقى شاعلة على الأقل وحدة: كوميسا ديال كليان ولا كوميسا عامة.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "الزيارة ما تسجلاتش: حلها من الصيانة وعاود جرب.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "الزيارة تسجلات: الموعد الجاي تحدّث.",
+  "Era una visita programmata. La segno come fatta?": "كانت زيارة مبرمجة. نسجلها دارت؟",
+  "Così si aggiorna la prossima scadenza.": "هكا كيتحدّث الموعد الجاي.",
+  "Segna fatta": "سجلها دارت",
+  "Prepara l'intervento {n} giorni prima": "وجّد التدخل {n} يوم قبل",
+  "Prepara da solo l'intervento di {titolo}": "وجّد بوحدو التدخل ديال {titolo}",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "فيه التجديد: ملي يتجدد، حدّث تاريخ الانتهاء.",
+  "Il contratto prevede il rinnovo": "العقد فيه التجديد",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "هاد الزيارة عندها التدخل ديالها: سدّو من هنا.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "هاد الزيارة تعطلات: برمجها نتا، الجايين كيتوجدو بوحدهم.",
 };
 export default dizionario;

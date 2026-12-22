@@ -76858,5 +76858,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "Tipos de encargo",
   "Scegli quali commesse si possono creare in azienda.": "Elige qué encargos se pueden crear en la empresa.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "Al menos uno debe quedar activo: encargo de cliente o encargos generales.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "Visita no marcada: ábrela desde Mantenimientos e inténtalo de nuevo.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "Visita marcada: el próximo vencimiento está actualizado.",
+  "Era una visita programmata. La segno come fatta?": "Era una visita programada. ¿La marco como hecha?",
+  "Così si aggiorna la prossima scadenza.": "Así se actualiza el próximo vencimiento.",
+  "Segna fatta": "Marcar hecha",
+  "Prepara l'intervento {n} giorni prima": "Preparar la intervención {n} días antes",
+  "Prepara da solo l'intervento di {titolo}": "Preparar automáticamente la intervención de {titolo}",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "Prevé la renovación: cuando se renueve, actualiza la fecha de vencimiento.",
+  "Il contratto prevede il rinnovo": "El contrato prevé la renovación",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "Esta visita ya tiene su intervención: ciérrala desde aquí.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "Esta visita va con retraso: prográmala tú, las próximas se preparan solas.",
 };
 export default dizionario;

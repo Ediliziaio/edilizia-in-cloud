@@ -55,6 +55,7 @@ import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { TicketAttachments } from "@/components/tickets/TicketAttachments";
 import { RapportiniIntervento } from "@/components/tickets/RapportiniIntervento";
 import type { TicketDetail as TicketDetailType } from "@/types/tickets";
+import { chiudeUnaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 import { useTicketMessages } from "@/hooks/useTicketMessages";
 import { SUPPORT_PRIORITIES, TICKET_STATI, TICKET_FASI } from "@/types/tickets";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
@@ -378,7 +379,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         .from("tickets")
         .update({
           status: "risolto" as const,
-          data_intervento_effettiva: new Date().toISOString(),
+          // Se il giorno della visita c'è già, chiudere dopo non lo cambia.
+          data_intervento_effettiva: ticket?.data_intervento_effettiva ?? new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
         .eq("id", id)
@@ -387,6 +389,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     },
     onSuccess: () => {
       toast.success(tr("Intervento chiuso"));
+      if (id && effectiveCompany?.id && chiudeUnaVisita(ticket?.status, "risolto")) {
+        void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: [id], t: tr, queryClient });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
@@ -413,6 +418,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         setBozzaNote((corrente) => corrente === (updates.internal_notes ?? "") ? undefined : corrente);
       }
       toast.success(tr("Ticket aggiornato con successo."));
+      if (id && effectiveCompany?.id && chiudeUnaVisita(ticket?.status, updates.status)) {
+        void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: [id], t: tr, queryClient });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });

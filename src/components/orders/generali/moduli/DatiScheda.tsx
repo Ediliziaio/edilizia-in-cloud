@@ -23,7 +23,7 @@ import { messaggioGenerale, useSalvaDatiGenerale } from "@/hooks/useCommesseGene
 import { useUnitaGenerale } from "@/hooks/useGeneraleUnita";
 import { trovaFornitore, useFornitoriAnagrafica, type FornitoreContatti } from "@/hooks/useFornitoriAnagrafica";
 import { leggiImporto } from "@/lib/controlloGestione/formatCG";
-import { DEFINIZIONI_MODELLI } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, DEFINIZIONI_MODELLI } from "@/lib/orders/commesseGenerali";
 import {
   SEZIONI_ACCANTO,
   SEZIONI_PER_MODELLO,
@@ -230,7 +230,7 @@ function ModuloDati({ riepilogo, puoModificare }: PropsScheda) {
           <>
             <ScegliCliente id="dati-cliente" valore={comune.cliente} onCambia={(c) => setComune((x) => ({ ...x, cliente: c }))} />
             {!comune.cliente && g.cliente && <p className="text-xs text-muted-foreground">{t("{cliente} · da collegare alla rubrica", { cliente: String(g.cliente ?? "") })}</p>}
-            {!comune.cliente && g.modello !== "appalto" && <p className="text-xs text-muted-foreground">{t("La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.")}</p>}
+            {!comune.cliente && eImmobiliare(g.modello) && <p className="text-xs text-muted-foreground">{t("La società che compra e vende: si sceglie dalla rubrica, dove servono partita IVA e dati per fatturare.")}</p>}
           </>
         ) : <p id="dati-cliente" className="text-sm">{g.cliente ?? "—"}</p>}
       </div>

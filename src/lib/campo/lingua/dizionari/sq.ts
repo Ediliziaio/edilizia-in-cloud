@@ -77135,5 +77135,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "Llojet e porosive",
   "Scegli quali commesse si possono creare in azienda.": "Zgjidh cilat porosi mund të krijohen në firmë.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "Duhet të mbetet e ndezur të paktën një mes porosisë për klient dhe porosive të përgjithshme.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "Vizita nuk u shënua: hape te Mirëmbajtjet dhe provo sërish.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "Vizita u shënua: afati i ardhshëm u përditësua.",
+  "Era una visita programmata. La segno come fatta?": "Ishte një vizitë e programuar. Ta shënoj si të kryer?",
+  "Così si aggiorna la prossima scadenza.": "Kështu përditësohet afati i ardhshëm.",
+  "Segna fatta": "Shëno të kryer",
+  "Prepara l'intervento {n} giorni prima": "Përgatit ndërhyrjen {n} ditë përpara",
+  "Prepara da solo l'intervento di {titolo}": "Përgatit vetë ndërhyrjen për {titolo}",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "Parashikon rinovimin: kur rinovohet, përditëso datën e skadimit.",
+  "Il contratto prevede il rinnovo": "Kontrata parashikon rinovimin",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "Kjo vizitë e ka tashmë ndërhyrjen e saj: mbylle nga këtu.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "Kjo vizitë është me vonesë: programoje ti, të ardhshmet përgatiten vetë.",
 };
 export default dizionario;

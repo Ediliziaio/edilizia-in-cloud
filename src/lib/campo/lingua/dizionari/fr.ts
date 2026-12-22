@@ -76858,5 +76858,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "Types d'affaires",
   "Scegli quali commesse si possono creare in azienda.": "Choisis quelles affaires peuvent être créées dans l'entreprise.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "Au moins une doit rester active : affaire client ou affaires générales.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "Visite non enregistrée : ouvre-la dans Entretiens et réessaie.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "Visite enregistrée : la prochaine échéance est à jour.",
+  "Era una visita programmata. La segno come fatta?": "C'était une visite programmée. La marquer comme faite ?",
+  "Così si aggiorna la prossima scadenza.": "Ainsi, la prochaine échéance est mise à jour.",
+  "Segna fatta": "Marquer faite",
+  "Prepara l'intervento {n} giorni prima": "Préparer l'intervention {n} jours avant",
+  "Prepara da solo l'intervento di {titolo}": "Préparer automatiquement l'intervention pour {titolo}",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "Renouvellement prévu : au renouvellement, mets à jour la date d'échéance.",
+  "Il contratto prevede il rinnovo": "Le contrat prévoit le renouvellement",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "Cette visite a déjà son intervention : clôture-la ici.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "Cette visite est en retard : programme-la toi-même, les prochaines se préparent toutes seules.",
 };
 export default dizionario;

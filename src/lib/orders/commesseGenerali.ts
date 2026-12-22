@@ -22,6 +22,11 @@ export interface DefinizioneModello {
   /** Come si chiama chi sta sopra: il committente o nessuno (l'operazione è dell'azienda). */
   cliente: { etichetta: string; facoltativo: boolean };
   esempio: string;
+  /**
+   * Si comprano e si vendono immobili: unità, vendite, società, soci, rendimenti. Le pagine
+   * leggono questo e non «non è un appalto», altrimenti un tipo nuovo nascerebbe immobiliare.
+   */
+  immobiliare: boolean;
 }
 
 export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = {
@@ -33,6 +38,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     valore: { etichetta: "Valore del contratto", aiuto: "L'importo del contratto con il committente. Le commesse dentro lo «scalano»." },
     cliente: { etichetta: "Committente", facoltativo: false },
     esempio: "Appalto manutenzione scuole 2027",
+    immobiliare: false,
   },
   sviluppo: {
     id: "sviluppo",
@@ -42,6 +48,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     valore: { etichetta: "Incassi stimati", aiuto: "Quanto pensi di incassare vendendo tutte le unità." },
     cliente: { etichetta: "Società dell'operazione", facoltativo: true },
     esempio: "Residenza Via Roma — 6 appartamenti",
+    immobiliare: true,
   },
   compravendita: {
     id: "compravendita",
@@ -51,11 +58,14 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     valore: { etichetta: "Incassi stimati", aiuto: "Quanto pensi di incassare rivendendo." },
     cliente: { etichetta: "Società dell'operazione", facoltativo: true },
     esempio: "Appartamento Corso Italia — diviso in due",
+    immobiliare: true,
   },
 };
 
 export const isModelloGenerale = (v: unknown): v is ModelloGenerale =>
   typeof v === "string" && (MODELLI_GENERALE as readonly string[]).includes(v);
+
+export const eImmobiliare = (modello: ModelloGenerale): boolean => DEFINIZIONI_MODELLI[modello].immobiliare;
 
 /** I modelli accesi, sempre nell'ordine di lettura e senza doppioni né valori sconosciuti. */
 export function modelliValidi(v: unknown): ModelloGenerale[] {

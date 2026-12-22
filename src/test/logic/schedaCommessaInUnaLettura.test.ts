@@ -93,7 +93,7 @@ describe("semina della scheda", () => {
     expect(qc.getQueryState(["documenti-cliente-commessa", "o1"])).toBeUndefined();
 
     seminaSchedaCommessa(qc, scheda({
-      ticket: [{ id: "k1" }],
+      ticket: [{ id: "k1", motivo_gratuito: null }],
       documenti_cliente: [{ id: "d1" }],
       economia: { canonica: { margine: 10 }, mezzi: null, dipendenti: [], squadre: [], venditori: [], errori: [{ amount: 5 }] },
     }), ids);
@@ -102,6 +102,12 @@ describe("semina della scheda", () => {
     expect(qc.getQueryData(["oes-errors", "o1"])).toEqual([{ amount: 5 }]);
     expect(qc.getQueryData(["order-tickets", "o1", "c1"])).toHaveLength(1);
     expect(qc.getQueryData(["documenti-cliente-commessa", "o1"])).toHaveLength(1);
+  });
+
+  it("senza il motivo dell'intervento gratuito la scheda Assistenza legge da sola", () => {
+    const qc = new QueryClient();
+    seminaSchedaCommessa(qc, scheda({ ticket: [{ id: "k1" }] }), ids);
+    expect(qc.getQueryState(["order-tickets", "o1", "c1"])).toBeUndefined();
   });
 });
 

@@ -358,7 +358,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
     if (permissions.solaLettura) return;
     const piano = pianoPerImpianto.get(impiantoId);
     if (!piano || erroreVisite) return;
-    if (visite.some(v=>v.piano_visita_id===piano.id)) return prepara(piano);
+    if (puoPianificare && visite.some(v=>v.piano_visita_id===piano.id)) return prepara(piano);
     if (window.confirm(t("Confermi che la visita è stata eseguita? La prossima scadenza verrà aggiornata."))) completaMutation.mutate(piano);
   };
   const busy = pianificaMutation.isPending || completaMutation.isPending;

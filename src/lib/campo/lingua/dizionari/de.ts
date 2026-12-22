@@ -76858,5 +76858,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "Auftragsarten",
   "Scegli quali commesse si possono creare in azienda.": "Wähle, welche Aufträge in der Firma angelegt werden können.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "Mindestens eins muss aktiv bleiben: Kundenauftrag oder ein Gesamtauftrag.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "Besuch nicht vermerkt: Öffne ihn unter Wartungen und versuche es erneut.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "Besuch vermerkt: Der nächste Termin ist aktualisiert.",
+  "Era una visita programmata. La segno come fatta?": "Das war ein geplanter Besuch. Als erledigt vermerken?",
+  "Così si aggiorna la prossima scadenza.": "So wird der nächste Termin aktualisiert.",
+  "Segna fatta": "Als erledigt vermerken",
+  "Prepara l'intervento {n} giorni prima": "Einsatz {n} Tage vorher vorbereiten",
+  "Prepara da solo l'intervento di {titolo}": "Einsatz für {titolo} automatisch vorbereiten",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "Verlängerung vorgesehen: Aktualisiere bei der Verlängerung das Ablaufdatum.",
+  "Il contratto prevede il rinnovo": "Der Vertrag sieht eine Verlängerung vor",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "Für diesen Besuch gibt es schon einen Einsatz: Schließe ihn hier ab.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "Dieser Besuch ist überfällig: Plane ihn selbst, die nächsten werden automatisch vorbereitet.",
 };
 export default dizionario;

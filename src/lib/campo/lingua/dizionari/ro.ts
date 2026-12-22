@@ -77155,5 +77155,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "Tipuri de lucrări",
   "Scegli quali commesse si possono creare in azienda.": "Alege ce lucrări se pot crea în firmă.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "Trebuie să rămână pornită cel puțin una dintre lucrare client și lucrări generale.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "Vizita nu a fost marcată: deschide-o din Întreținere și încearcă din nou.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "Vizită marcată: următorul termen este actualizat.",
+  "Era una visita programmata. La segno come fatta?": "Era o vizită programată. O marchez ca efectuată?",
+  "Così si aggiorna la prossima scadenza.": "Astfel se actualizează următorul termen.",
+  "Segna fatta": "Marchează efectuată",
+  "Prepara l'intervento {n} giorni prima": "Pregătește intervenția cu {n} zile înainte",
+  "Prepara da solo l'intervento di {titolo}": "Pregătește automat intervenția pentru {titolo}",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "Prevede reînnoirea: când se reînnoiește, actualizează data de expirare.",
+  "Il contratto prevede il rinnovo": "Contractul prevede reînnoirea",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "Această vizită are deja intervenția ei: închide-o de aici.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "Această vizită este întârziată: programeaz-o tu, următoarele se pregătesc singure.",
 };
 export default dizionario;

@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tickets";
+import { TICKET_MOTIVI_GRATUITO, TICKET_STATI, TICKET_STATI_CHIUSI, ticketStatoLabel } from "@/types/tickets";
 import { EmptyRow } from "./EmptyRow";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -28,7 +28,7 @@ interface TicketRiga {
   created_at: string; data_intervento_prevista: string | null;
   a_pagamento: boolean | null; pagato: boolean | null;
   importo_finale: number | null; importo_preventivato: number | null;
-  merce_richiesta: boolean | null;
+  merce_richiesta: boolean | null; motivo_gratuito: string | null;
 }
 
 function useAssistenzeCommessa(orderId: string) {
@@ -42,7 +42,7 @@ function useAssistenzeCommessa(orderId: string) {
     queryFn: async (): Promise<TicketRiga[]> => {
       const { data, error } = await supabase
         .from("tickets")
-        .select("id, subject, status, priority, tipo, created_at, data_intervento_prevista, a_pagamento, pagato, importo_finale, importo_preventivato, merce_richiesta")
+        .select("id, subject, status, priority, tipo, created_at, data_intervento_prevista, a_pagamento, pagato, importo_finale, importo_preventivato, merce_richiesta, motivo_gratuito")
         .eq("order_id", orderId)
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false });
@@ -149,9 +149,9 @@ export function OrderAssistenzaTab({ orderId, customerId }: { orderId: string; c
                         ? ` ${Number(t.importo_finale ?? t.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: true })}`
                         : ""}
                     </span>
-                  ) : (
-                    <span>· {tr("in garanzia")}</span>
-                  ))}
+                  ) : t.motivo_gratuito ? (
+                    <span>· {tr(TICKET_MOTIVI_GRATUITO.find((m) => m.value === t.motivo_gratuito)?.label ?? "Gratuito")}</span>
+                  ) : null)}
                 </div>
               </Link>
             );

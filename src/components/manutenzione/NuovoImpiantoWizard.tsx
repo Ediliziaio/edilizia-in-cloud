@@ -88,7 +88,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
   const [nomeContratto, setNomeContratto] = useState("");
   const [importoCanone, setImportoCanone] = useState("");
   const [tipoFatturazione, setTipoFatturazione] = useState("annuale");
-  const [rinnovoAutomatico, setRinnovoAutomatico] = useState(true);
+  const [rinnovoAutomatico, setRinnovoAutomatico] = useState(false);
   // Listino manutenzione (opt-in): suggerisce il canone dal listino tariffe
   const [canoneTipoImpiantoId, setCanoneTipoImpiantoId] = useState("");
   const [canoneTipoInterventoId, setCanoneTipoInterventoId] = useState("");
@@ -248,7 +248,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
     setPrimaManutenzione(""); setTecnicoPreferito("__none__");
     setProgrammaPrimo(false); setPrimoData(""); setPrimoTecnico("__none__"); setPrimoSquadra("__none__"); setPrimoNote("");
     setHasContratto(false); setNomeContratto(""); setImportoCanone(""); setTipoFatturazione("annuale");
-    setRinnovoAutomatico(true);
+    setRinnovoAutomatico(false);
     setCanoneTipoImpiantoId(""); setCanoneTipoInterventoId("");
     onClose();
   };
@@ -515,7 +515,7 @@ export function NuovoImpiantoWizard({ open, onClose, companyId, onSuccess }: Pro
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={rinnovoAutomatico} onChange={(e) => setRinnovoAutomatico(e.target.checked)} className="h-4 w-4 rounded" />
-                    <span className="text-sm">{tr("Rinnovo automatico")}</span>
+                    <span className="text-sm">{tr("Il contratto prevede il rinnovo")}</span>
                   </label>
                   {(!nomeContratto.trim() || !importoCanone.trim()) && (
                     <p className="text-xs text-amber-600">

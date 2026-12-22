@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, AlertCircle, Plus, Loader2, Wrench, Pencil, Archive, ArchiveRestore, MessageCircle, Mail, History, Camera, Receipt, Settings, FileText, Calendar, LayoutDashboard, Package, Wallet, Users, ClipboardCheck } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { statoManutenzione, etichettaScadenza } from "@/lib/manutenzione/statoManutenzione";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
@@ -127,7 +128,7 @@ export default function ImpiantoDetail() {
       if (!id || !effectiveCompany?.id) return [];
       const { data, error } = await supabase
         .from("tickets")
-        .select(`id, subject, status, priority, tipo, data_intervento_prevista, created_at, assigned_to, order_id, merce_stato, merce_mancante${permissions.canViewCosts ? ", a_pagamento, motivo_gratuito, pagato, importo_finale, importo_preventivato, costo_materiale, costo_trasferta, costo_orario_applicato, ore_effettive, durata_ore" : ""}`)
+        .select(`id, subject, status, priority, tipo, data_intervento_prevista, created_at, assigned_to, order_id, merce_stato, merce_mancante, piano_visita_id${permissions.canViewCosts ? ", a_pagamento, motivo_gratuito, pagato, importo_finale, importo_preventivato, costo_materiale, costo_trasferta, costo_orario_applicato, ore_effettive, durata_ore" : ""}`)
         .eq("impianto_id", id)
         .eq("company_id", effectiveCompany.id)
         .order("created_at", { ascending: false });
@@ -235,6 +236,20 @@ export default function ImpiantoDetail() {
       setEsecuzioneOpen(false);
     },
     onError: (e: Error) => toast.error(e.message || t("Errore nella registrazione")),
+  });
+
+  /** La visita vicina diventa un intervento da sola: scelta su ogni ricorrenza, spenta di base. */
+  const preparaVisita = useMutation({
+    mutationFn: async ({ pianoId, attiva }: { pianoId: string; attiva: boolean }) => {
+      if (permissions.solaLettura) throw new Error(t("Modalità di sola lettura"));
+      const { data, error } = await supabase.from("piani_manutenzione")
+        .update({ prepara_intervento: attiva } as never)
+        .eq("id", pianoId).eq("company_id", effectiveCompany!.id).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error(t("Salvataggio non riuscito"));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["piani-impianto", id] }),
+    onError: (e: Error) => toast.error(e.message || t("Salvataggio non riuscito")),
   });
 
   /** Riempie il modulo di modifica coi dati attuali e lo apre. */
@@ -437,6 +452,9 @@ export default function ImpiantoDetail() {
   };
 
   const interventoAperto = searchParams.get("intervento_manutenzione");
+  // Quelle preparate da sole non hanno ancora una data: sono visite lo stesso, da programmare.
+  const visiteInArrivo = interventiImpianto.filter((iv) => (iv.data_intervento_prevista || iv.piano_visita_id) && !["risolto", "chiuso", "annullato"].includes(iv.status ?? ""));
+
   const apriIntervento = (ticketId: string, sezione: "panoramica" | "lavoro" | "materiali" | "costi" | "economia" = "panoramica", vista?: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -450,6 +468,19 @@ export default function ImpiantoDetail() {
       if (sezione === "materiali" && vista) next.set("vista_materiali", vista);
       return next;
     });
+  };
+
+  /** Se la visita ha già il suo intervento aperto si chiude quello: registrarla qui lo lascerebbe in sospeso. */
+  const segnaVisita = (pianoId: string | null) => {
+    const aperto = permissions.canEditTickets === false ? undefined
+      : visiteInArrivo.find((iv) => iv.piano_visita_id === pianoId && iv.status !== "da_fatturare");
+    if (pianoId && aperto) {
+      toast.info(t("Questa visita ha già il suo intervento: chiudilo da qui."));
+      apriIntervento(aperto.id, "lavoro", "intervento");
+      return;
+    }
+    setSelectedPianoId(pianoId);
+    setEsecuzioneOpen(true);
   };
   const chiudiIntervento = () => {
     void queryClient.invalidateQueries({ queryKey: ["attivita-manutenzione"] });
@@ -558,7 +589,7 @@ export default function ImpiantoDetail() {
         {(impianto.customer as { phone?: string | null } | null)?.phone && <Button size="sm" variant="outline" className="gap-2 text-emerald-700" onClick={() => setContattoCanale("whatsapp")}><MessageCircle className="h-4 w-4" /> {t("WhatsApp")}</Button>}
         {(impianto.customer as { email?: string | null } | null)?.email && <Button size="sm" variant="outline" className="gap-2 text-blue-700" onClick={() => setContattoCanale("email")}><Mail className="h-4 w-4" /> {t("Email")}</Button>}
         <Button size="sm" variant="outline" className="gap-2" disabled={permissions.solaLettura || errorePiani || piani.length === 0}
-          onClick={() => { setSelectedPianoId(piani[0]?.id ?? null); setEsecuzioneOpen(true); }}>
+          onClick={() => segnaVisita(piani[0]?.id ?? null)}>
           <ClipboardCheck className="h-4 w-4" /> {t("Segna la visita fatta")}
         </Button>
         <Button size="sm" variant="outline" className="gap-2" onClick={() => navigate(`/azienda/impianti/${id}/storico`)}>
@@ -696,10 +727,25 @@ export default function ImpiantoDetail() {
                               {piano.ultima_esecuzione && t(" · Ultima: {valore}", { valore: format(new Date(piano.ultima_esecuzione), "dd MMM yyyy", { locale: dateFnsCampo() }) })}
                             </div>
                           </div>
-                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={permissions.solaLettura} onClick={() => { setSelectedPianoId(piano.id); setEsecuzioneOpen(true); }}>
+                          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={permissions.solaLettura} onClick={() => segnaVisita(piano.id)}>
                             {t("Esegui")}
                           </Button>
                         </div>
+                        {/* Senza la colonna (migrazione non ancora applicata) la scelta non compare. */}
+                        {"prepara_intervento" in piano && (!contratto || contratto.stato === "attivo") && (
+                          <label className="mt-2 flex items-center justify-between gap-3 border-t pt-2 text-xs">
+                            <span>{t("Prepara l'intervento {n} giorni prima", { n: (piano as { giorni_anticipo?: number }).giorni_anticipo ?? 14 })}</span>
+                            <Switch
+                              checked={(piano as { prepara_intervento?: boolean }).prepara_intervento === true}
+                              disabled={permissions.solaLettura || preparaVisita.isPending}
+                              onCheckedChange={(v) => preparaVisita.mutate({ pianoId: piano.id, attiva: v })}
+                              aria-label={t("Prepara da solo l'intervento di {titolo}", { titolo: piano.titolo })}
+                            />
+                          </label>
+                        )}
+                        {(piano as { prepara_intervento?: boolean }).prepara_intervento && piano.prossima_scadenza && piano.prossima_scadenza < new Date().toLocaleDateString("en-CA") && (
+                          <p className="mt-1 text-xs text-amber-700">{t("Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.")}</p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -736,10 +782,10 @@ export default function ImpiantoDetail() {
                       </div>
                       <div className="shrink-0 text-right">
                         {permissions.canViewCosts && <div className="text-lg font-bold text-violet-700">{eur(Number(contratto.importo_canone))}</div>}
-                        <Badge className={cn("text-xs capitalize", contratto.stato === "attivo" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600")}>{contratto.stato}</Badge>
+                        <Badge className={cn("text-xs capitalize", contratto.stato === "attivo" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600")}>{t(({ attivo: "Attivo", sospeso: "Sospeso", terminato: "Cessato" } as Record<string, string>)[contratto.stato ?? ""] ?? contratto.stato ?? "")}</Badge>
                       </div>
                     </div>
-                    {contratto.rinnovo_automatico && <Badge className="bg-blue-100 text-blue-800 text-xs">{t("Rinnovo automatico")}</Badge>}
+                    {contratto.rinnovo_automatico && contratto.stato === "attivo" && <p className="text-xs text-muted-foreground">{t("Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.")}</p>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" disabled={permissions.solaLettura} onClick={apriModificaContratto}>
@@ -812,7 +858,7 @@ export default function ImpiantoDetail() {
             </Card>
             </div>
             <div hidden={vistaLavoro !== "visite"}>
-            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : interventiImpianto.filter((iv) => iv.data_intervento_prevista && !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{format(new Date(iv.data_intervento_prevista!), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() })}</span></button>)}</CardContent></Card>
+            <Card className="mb-4"><CardContent className="space-y-3 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold">{t("Visite programmate")}</h3><p className="text-sm text-muted-foreground">{t("Date pianificate negli interventi collegati alla manutenzione.")}</p></div><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo intervento")}</Button></div>{caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert" className="text-sm">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : visiteInArrivo.length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{t("Nessuna visita programmata negli interventi aperti.")}</p> : visiteInArrivo.map((iv) => <button key={iv.id} type="button" onClick={() => apriIntervento(iv.id, "lavoro", "intervento")} className="flex w-full flex-wrap justify-between gap-2 rounded-lg border p-3 text-left text-sm hover:bg-slate-50"><strong>{iv.subject}</strong><span>{iv.data_intervento_prevista ? format(new Date(iv.data_intervento_prevista), "dd MMM yyyy, HH:mm", { locale: dateFnsCampo() }) : t("Da programmare")}</span></button>)}</CardContent></Card>
             <Card>
               <CardContent className="space-y-2 p-4">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
@@ -1049,7 +1095,7 @@ export default function ImpiantoDetail() {
                   <SelectContent>
                     <SelectItem value="attivo">{t("Attivo")}</SelectItem>
                     <SelectItem value="sospeso">{t("Sospeso")}</SelectItem>
-                    <SelectItem value="cessato">{t("Cessato")}</SelectItem>
+                    <SelectItem value="terminato">{t("Cessato")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1071,7 +1117,7 @@ export default function ImpiantoDetail() {
                 checked={formContratto.rinnovo_automatico}
                 onChange={(e) => setFormContratto((f) => ({ ...f, rinnovo_automatico: e.target.checked }))}
               />
-              {t("Rinnovo automatico")}
+              {t("Il contratto prevede il rinnovo")}
             </label>
             <div className="space-y-1.5">
               <Label htmlFor="ctr-note">{t("Note")}</Label>

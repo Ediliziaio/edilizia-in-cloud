@@ -76858,5 +76858,16 @@ const dizionario: Dizionario = {
   "Tipi di commessa": "Job types",
   "Scegli quali commesse si possono creare in azienda.": "Choose which jobs can be created in your company.",
   "Deve restare accesa almeno una tra commessa cliente e commesse generali.": "At least one must stay on: customer job or a master job type.",
+  "Visita non segnata: aprila da Manutenzioni e riprova.": "Visit not marked: open it from Maintenance and try again.",
+  "Visita segnata: la prossima scadenza è aggiornata.": "Visit marked: the next due date is updated.",
+  "Era una visita programmata. La segno come fatta?": "This was a scheduled visit. Mark it as done?",
+  "Così si aggiorna la prossima scadenza.": "This updates the next due date.",
+  "Segna fatta": "Mark as done",
+  "Prepara l'intervento {n} giorni prima": "Prepare the job {n} days before",
+  "Prepara da solo l'intervento di {titolo}": "Automatically prepare the job for {titolo}",
+  "Prevede il rinnovo: quando si rinnova, aggiorna la data di scadenza.": "Renewal is included: when it renews, update the expiry date.",
+  "Il contratto prevede il rinnovo": "The contract includes renewal",
+  "Questa visita ha già il suo intervento: chiudilo da qui.": "This visit already has its job: close it here.",
+  "Questa visita è in ritardo: programmala tu, le prossime si preparano da sole.": "This visit is overdue: schedule it yourself, the next ones are prepared automatically.",
 };
 export default dizionario;

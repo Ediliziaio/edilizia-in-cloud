@@ -53,7 +53,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRiepilogoGenerale } from "@/hooks/useCommesseGenerali";
 import { useUnitaDalPiano } from "@/hooks/useUnitaDalPiano";
-import {
+import { eImmobiliare,
   DEFINIZIONI_MODELLI, avvisiGenerale, formattaEuro, quota, totaliGenerale,
   type FigliaGenerale, type RiepilogoGenerale, type TotaliGenerale,
 } from "@/lib/orders/commesseGenerali";
@@ -114,7 +114,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
 
   const totali = useMemo(() => (r ? totaliGenerale(r) : null), [r]);
   // Un'operazione immobiliare appena nata da un business plan: le unità sono già scritte nelle vendite del piano.
-  const senzaUnita = !!r && r.generale.modello !== "appalto" && r.figlie.length === 0;
+  const senzaUnita = !!r && eImmobiliare(r.generale.modello) && r.figlie.length === 0;
   const dalPiano = useUnitaDalPiano(generaleId, NESSUNA_SIGLA, puoModificare && senzaUnita && !!r?.permessi.margini);
 
   if (isLoading) {
@@ -140,7 +140,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   }
 
   const def = DEFINIZIONI_MODELLI[r.generale.modello];
-  const immobiliare = r.generale.modello !== "appalto";
+  const immobiliare = eImmobiliare(r.generale.modello);
   const nomeNuovaFiglia = immobiliare ? t(def.figlia.nuova) : t("Nuovo lavoro collegato");
   const avvisi = avvisiGenerale(r, totali).filter(a => a.id !== "vuota");
   // Un'unità divisa non è più un'unità: si contano le sue parti.
@@ -463,13 +463,14 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const def = DEFINIZIONI_MODELLI[r.generale.modello];
   const appalto = r.generale.modello === "appalto";
   const base = `/azienda/ordini/${r.generale.id}`;
-  const linkUnita = appalto ? undefined : `${base}?scheda=unita&vista-unita=tabella`;
+  const immobiliare = eImmobiliare(r.generale.modello);
+  const linkUnita = immobiliare ? `${base}?scheda=unita&vista-unita=tabella` : undefined;
   const linkCosti = r.permessi.costi ? `${base}?scheda=cantiere&vista-cantiere=contabilita` : undefined;
   const linkPiano = r.permessi.margini ? `${base}?scheda=piano&vista-piano=voci` : undefined;
   // Un'operazione immobiliare che non ha ancora venduto né fatturato sta costruendo: la testata
   // parla di spesa contro budget, non di «da incassare 0 €» e barre di vendita vuote (14/11/2026).
   const inVendita = r.figlie.some((f) => !f.divisa && !!f.statoVendita && f.statoVendita !== "libera") || (t.fatturato ?? 0) > 0 || (t.incassato ?? 0) > 0;
-  const costruzione = !appalto && !inVendita;
+  const costruzione = immobiliare && !inVendita;
   const mostraDettaglio = r.permessi.importi || r.permessi.margini || (costruzione && r.permessi.costi);
   const compatto = telefono && !inPanoramica;
   const aperto = inPanoramica ? apertoInPanoramica ?? !telefono : apertoNelleSchede;
@@ -478,7 +479,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
     if (inPanoramica) setApertoInPanoramica(!aperto);
     else setApertoNelleSchede(!aperto);
   };
-  const n = useGeneralePianoNumeri(r, { enabled: dettagliAperti || !appalto });
+  const n = useGeneralePianoNumeri(r, { enabled: dettagliAperti || immobiliare });
   const piano = pianoPerNumeri(n.piano);
   // Il SAL è del contratto: senza il valore del contratto non c'è né la riga né il residuo.
   const contratto = useDatiContratto(r.generale.id, appalto && dettagliAperti && r.permessi.importi);
@@ -508,11 +509,11 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   // ── Previsionale e reale, col €/m² (16/11/2026) ──────────────────────────
   // I metri quadri: la somma delle unità (si aggiorna da sola), se no quelli scritti a mano
   // nella scheda Dati, se no la superficie dell'immobile comprato.
-  const unita = useUnitaGenerale(aperto && !appalto && r.permessi.importi ? r.generale.id : undefined);
+  const unita = useUnitaGenerale(aperto && immobiliare && r.permessi.importi ? r.generale.id : undefined);
   // «Lavori fatti»: dalle fasi di cantiere, non da `percentuale_avanzamento` delle figlie — su
   // un'operazione immobiliare le figlie sono le unità in vendita, e lì quella percentuale è
   // zero per tutti (16/11/2026).
-  const lavori = useAvanzamentoCantiere(r.generale.id, r.figlie.map((f) => f.id), !appalto);
+  const lavori = useAvanzamentoCantiere(r.generale.id, r.figlie.map((f) => f.id), immobiliare);
   const superficie = superficieOperazione({
     unitaMq: unita.data?.unita?.filter(u => !u.divisaIl).map((u) => u.mq),
     mqVendibili: r.generale.dati?.area?.mq_vendibili,
@@ -580,7 +581,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   // Solo per l'operazione immobiliare in costruzione: nell'appalto e con le vendite avviate il
   // quadro parla di fatturato e le caselle dicono cose che lì non ci sono (valore del contratto,
   // da incassare).
-  const quadroCompleto = dettagliAperti && conPrevReale && costruzione && !appalto;
+  const quadroCompleto = dettagliAperti && conPrevReale && costruzione;
   const barraLavori = conBudget && !catena;
   const mostraValore = !quadroCompleto;
   const mostraAvanzamento = !(quadroCompleto && barraLavori);
@@ -589,7 +590,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const mostraMargine = !quadroCompleto;
   // Il confronto del margine (sotto) e il fabbisogno stanno in una riga sola: il fabbisogno non ha più
   // una riga intera con un solo numero (19/12/2026).
-  const confrontoMargine = !appalto && !n.isError && !n.isLoading && !!linkPiano && r.permessi.costi && r.permessi.importi && !!n.piano;
+  const confrontoMargine = immobiliare && !n.isError && !n.isLoading && !!linkPiano && r.permessi.costi && r.permessi.importi && !!n.piano;
   const fabbisognoNelMargine = quadroCompleto && confrontoMargine && conCapitale
     && n.piano!.confronto.totali.ricavi.stima > 0 && n.piano!.confronto.totali.costi.stima > 0;
   const sintesiVuota = quadroCompleto && barraLavori && fabbisognoNelMargine
@@ -803,7 +804,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
               </dl>
               <div className="generale-hero-note flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px]">
                 <span>{tr("Importi al netto dell'IVA.")}</span>
-                {!appalto && !costruzione && t.daAssegnare !== null && r.figlie.length > 0 && (
+                {immobiliare && !costruzione && t.daAssegnare !== null && r.figlie.length > 0 && (
                   <span>{tr("Differenza ricavi previsti / prezzi unità: {importo}", { importo: euro(t.daAssegnare) })}</span>
                 )}
               </div>
