@@ -44,6 +44,17 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
     if (daCancellare.length > 0) await supabase.storage.from("company-logos").remove(daCancellare);
   };
 
+  /**
+   * La pagina di accesso tiene una sua copia del logo: prima la aggiornava solo «Marchio e colori», e chi cambiava il logo
+   * dal Profilo aziendale lasciava lì quello vecchio. Si aggiorna solo se la copia c'è, e non ferma il logo se non riesce.
+   */
+  const aggiornaPaginaDiAccesso = async (companyId: string, logoUrl: string | null) => {
+    try {
+      const { error } = await supabase.from("company_branding").update({ logo_url: logoUrl }).eq("company_id", companyId);
+      if (error) throw error;
+    } catch (errore) { logger.warn("Logo della pagina di accesso non aggiornato:", errore); }
+  };
+
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !company || disabled) return;
@@ -92,7 +103,9 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
       if (updateError) throw updateError;
       if (righeToccate(aggiornate) === 0) throw new MessaggioPerUtente(t(NON_PUO_MODIFICARE));
 
-      // Il database ha accettato: ora si possono togliere i logo con un'altra estensione.
+      // Prima la copia della pagina di accesso, poi via i logo con un'altra estensione: al contrario, per un momento lì
+      // resterebbe l'indirizzo di un file già cancellato.
+      await aggiornaPaginaDiAccesso(company.id, logoUrl);
       try { await cancellaFileVecchi(company.id, filePath); } catch (erroreCoda) { logger.warn("Pulizia dei vecchi logo non riuscita:", erroreCoda); }
 
       toast.success(t("Logo caricato"), { description: t("Il logo dell'azienda è stato aggiornato.") });
@@ -133,6 +146,7 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
       if (updateError) throw updateError;
       if (righeToccate(aggiornate) === 0) throw new MessaggioPerUtente(t(NON_PUO_MODIFICARE));
 
+      await aggiornaPaginaDiAccesso(company.id, null);
       try { await cancellaFileVecchi(company.id); } catch (erroreCoda) { logger.warn("Pulizia dei file del logo non riuscita:", erroreCoda); }
 
       toast.success(t("Logo rimosso"), { description: t("Il logo dell'azienda è stato rimosso.") });
@@ -149,11 +163,11 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
   const currentLogo = company?.logo_url;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-6 max-sm:gap-4">
+    <div>
+      <div className="flex items-start gap-4">
         {/* Logo Preview */}
         <div className="flex-shrink-0">
-          <div className="h-24 w-24 rounded-lg border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden bg-muted/50">
+          <div className="h-20 w-20 rounded-lg border-2 border-dashed border-muted-foreground/25 flex items-center justify-center overflow-hidden bg-muted/50">
             {currentLogo ? (
               <img
                 src={currentLogo}
@@ -162,7 +176,7 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
               />
             ) : (
               <div className="flex flex-col items-center gap-1 text-muted-foreground">
-                <ImageIcon className="h-8 w-8" />
+                <ImageIcon className="h-6 w-6" />
                 <span className="text-xs">{t("Nessun logo")}</span>
               </div>
             )}
@@ -170,12 +184,13 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
         </div>
 
         {/* Upload Controls */}
-        <div className="flex-1 space-y-3">
+        <div className="flex-1 space-y-2">
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="max-md:h-11"
               disabled={isUploading || isRemoving || disabled}
               onClick={() => fileInputRef.current?.click()}
             >
@@ -199,7 +214,7 @@ export function LogoUploader({ company, onLogoUpdated, disabled = false }: LogoU
                 size="sm"
                 disabled={isUploading || isRemoving || disabled}
                 onClick={handleRemoveLogo}
-                className="text-destructive hover:text-destructive"
+                className="text-destructive hover:text-destructive max-md:h-11"
               >
                 {isRemoving ? (
                   <>

@@ -10,12 +10,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -80,26 +81,32 @@ export function SoglieCollegamentiCard({ companyId, puoModificare }: { companyId
   const errori = valori ? (Object.keys(valori) as Array<keyof SoglieCollegamenti>).filter((k) => valori[k] == null) : [];
   const cambiate = !!(valori && q.data && (Object.keys(valori) as Array<keyof SoglieCollegamenti>).some((k) => valori[k] !== q.data![k]));
 
+  useSettingsDraftGuard(puoModificare && cambiate);
+
   const salva = useMutation({
     mutationFn: async () => {
       const { error } = await db.from("company_governance_settings")
         .upsert({ company_id: companyId, ...valori, updated_at: new Date().toISOString() }, { onConflict: "company_id" });
-      if (error) throw new Error(error.message);
+      if (error) throw error;
     },
     onSuccess: () => { toast.success(t("Soglie salvate")); void qc.invalidateQueries({ queryKey: ["soglie-collegamenti", companyId] }); },
-    onError: (e: Error) => toast.error(t("Soglie non salvate"), { description: e.message }),
+    onError: (e: Error) => toast.error(t("Soglie non salvate"), { description: messaggioErrore(e) }),
   });
 
-  if (q.isError) return null;
+  // Con dati già letti un aggiornamento fallito non toglie i campi (e la bozza) da sotto le mani.
+  if (q.isError && !q.data) return (
+    <p role="alert" className="text-sm">{t("Non riesco a leggere le soglie.")}{" "}
+      <button type="button" className="underline" onClick={() => void q.refetch()}>{t("Riprova")}</button>
+    </p>
+  );
   return (
-    <section className="rounded-lg border p-4" aria-labelledby="soglie-collegamenti">
-      <h3 id="soglie-collegamenti" className="flex items-center gap-2 font-medium"><SlidersHorizontal className="h-4 w-4" />{t("Soglie dei collegamenti")}</h3>
-      <p className="mt-1 text-sm text-muted-foreground">{t("Quanto può scostarsi un documento perché il gestionale lo colleghi o lo proponga. Valgono per questa azienda.")}</p>
+    <section aria-label={t("Soglie dei collegamenti")}>
+      <p className="text-sm text-muted-foreground">{t("Quanto può scostarsi un documento perché il gestionale lo colleghi o lo proponga. Valgono per questa azienda.")}</p>
       {!bozza ? (
         <p role="status" className="mt-3 text-sm text-muted-foreground">{t("Caricamento…")}</p>
       ) : (
         <>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {CAMPI.map((c) => (
               <div key={c.chiave} className="space-y-1">
                 <Label htmlFor={`soglia-${c.chiave}`}>{t(c.etichetta)}</Label>

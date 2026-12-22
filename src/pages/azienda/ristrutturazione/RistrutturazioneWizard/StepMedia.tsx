@@ -57,14 +57,20 @@ import {
   useEffectiveCompanyId,
 } from "@/hooks/useRistrutturazioneProgetto";
 import type { RstProgettoMedia } from "@/types/ristrutturazione";
+import type { RilievoDellaRistrutturazione } from "@/lib/ristrutturazione/collegamentoSopralluogo";
+import type { RilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
+import MediaDalRilievo from "@/pages/azienda/bagni/BagniWizard/MediaDalRilievo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   progettoId: string;
   media: RstProgettoMedia[];
+  /** Il sopralluogo da cui nasce il preventivo: le sue foto si aggiungono con un tocco. */
+  rilievo?: RilievoDellaRistrutturazione;
 }
 
 const BUCKET = BUCKET_MEDIA_PROGETTI;
+const SENZA_PIANTA: RilievoDelBagno["collegamento"] = { survey_id: null, survey_area_id: null, planimetria_id: null, planimetria_locale_id: null };
 const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB
 const ALLOWED_MIMES = new Set(["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"]);
 // Safari/iOS spesso non valorizza file.type per HEIC/HEIF: si ricava dall'estensione.
@@ -92,7 +98,7 @@ const tipoMeta = (tipo: string) =>
 
 const isPdf = (url: string) => /\.pdf($|\?)/i.test(url);
 
-export default function StepMedia({ progettoId, media }: Props) {
+export default function StepMedia({ progettoId, media, rilievo }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const confirm = useConfirm();
@@ -275,6 +281,7 @@ export default function StepMedia({ progettoId, media }: Props) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
+      {rilievo && companyId && <MediaDalRilievo modulo="rst" progettoId={progettoId} companyId={companyId} media={media} rilievo={{ codice: rilievo.codice, foto: rilievo.foto, misure: null, collegamento: SENZA_PIANTA }} />}
       {/* Header + azione upload */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Telefono: il titolo lo dice già il passo in alto. */}

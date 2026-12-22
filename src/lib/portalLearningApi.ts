@@ -95,15 +95,6 @@ export interface PortalCoursePersonProgress {
   completedAt: string | null;
 }
 
-/** Conteggi reali del pubblico Portale (da anagrafica dipendenti hr_profili). */
-export interface PortalAudienceCounts {
-  total: number;
-  operai: number;
-  ufficio: number;
-  commerciali: number;
-  capicantiere: number;
-}
-
 interface PortalCourseRow {
   id: string;
   company_id?: string;
@@ -165,6 +156,7 @@ interface PortalQueryBuilder<T = unknown> extends PromiseLike<QueryResult<T>> {
   range: (from: number, to: number) => PortalQueryBuilder<T>;
   select: (columns?: string) => PortalQueryBuilder<T>;
   eq: (column: string, value: unknown) => PortalQueryBuilder<T>;
+  in: (column: string, values: readonly unknown[]) => PortalQueryBuilder<T>;
   order: (column: string, options?: Record<string, unknown>) => PortalQueryBuilder<T>;
   upsert: (values: unknown, options?: Record<string, unknown>) => PortalQueryBuilder<T>;
   delete: () => PortalQueryBuilder<T>;
@@ -284,23 +276,27 @@ export async function listPortalCourses(companyId: string): Promise<PortalLearni
   const ASSET_COLS =
     "id,company_id,course_id,title,type,duration,module_id,storage_path,external_url,is_downloadable,content_text,file_name,file_size,mime_type,sort_order";
 
-  const [coursesRes, modulesRes, assetsRes] = await Promise.all([
+  // Moduli e contenuti si leggono fino in fondo e, se manca un pezzo, la lettura fallisce: il salvataggio riscrive tutto
+  // il corso, quindi quello che qui non arriva (un errore, o le righe oltre la prima pagina) andrebbe perso.
+  type ChildRow = { company_id?: string | null; course_id?: string | null };
+  const figli = <T>(tabella: string, colonne: string) => readAllPages<T>((da, a) => dbAny
+    .from(tabella).select(colonne).in("company_id", scope)
+    .order("company_id").order("course_id").order("id").range(da, a));
+
+  const [coursesRes, moduleRows, assetRows] = await Promise.all([
     dbAny
       .from("portal_courses")
       .select(PARENT_COLS)
       .in("company_id", scope)
       .order("sort_order", { ascending: true })
       .order("updated_at", { ascending: false }),
-    dbAny.from("portal_course_modules").select(MODULE_COLS).in("company_id", scope),
-    dbAny.from("portal_course_assets").select(ASSET_COLS).in("company_id", scope),
+    figli<PortalModuleRow & ChildRow>("portal_course_modules", MODULE_COLS),
+    figli<PortalAssetRow & ChildRow>("portal_course_assets", ASSET_COLS),
   ]);
 
   if (coursesRes.error) throw coursesRes.error;
 
-  type ChildRow = { company_id?: string | null; course_id?: string | null };
   const courseRows = (coursesRes.data ?? []) as PortalCourseRow[];
-  const moduleRows = (modulesRes.error ? [] : modulesRes.data ?? []) as (PortalModuleRow & ChildRow)[];
-  const assetRows = (assetsRes.error ? [] : assetsRes.data ?? []) as (PortalAssetRow & ChildRow)[];
 
   // La PK dei corsi è (company_id, id): raggruppa figli per company+course,
   // così due aziende con lo stesso course id ("sicurezza-base") non si mischiano.
@@ -404,13 +400,13 @@ export async function listPortalCourseProgress(
   const rows = (data ?? []) as PortalEnrollmentRow[];
   if (rows.length === 0) return [];
 
-  // Nomi dai profili della stessa azienda (best-effort: se RLS/assenza → fallback "Utente").
+  // Solo i nomi delle persone iscritte (best-effort: senza permesso di leggerli resta "Utente").
   const nameById = new Map<string, { name: string; email: string | null }>();
   try {
     const { data: profs } = await db
       .from("profiles")
       .select("id,first_name,last_name,email")
-      .eq("company_id", companyId);
+      .in("id", rows.map((row) => row.user_id));
     const list = (profs ?? []) as Array<{
       id: string;
       first_name: string | null;
@@ -437,33 +433,6 @@ export async function listPortalCourseProgress(
       completedAt: row.completed_at ?? null,
     };
   });
-}
-
-/**
- * Conteggi REALI del pubblico Portale a partire dall'anagrafica dipendenti
- * (hr_profili). `total` è esatto (dipendenti attivi); i sottogruppi sono
- * best-effort per parole chiave su reparto/mansione — ogni persona è contata
- * nel PRIMO gruppo che combacia (capicantiere → commerciali → ufficio → operai),
- * quindi i sottogruppi non sommano necessariamente al totale (onesto).
- */
-export async function getPortalAudienceCounts(companyId: string): Promise<PortalAudienceCounts> {
-  const db = getDb();
-  const { data, error } = await db
-    .from("hr_profili")
-    .select("reparto,mansione,attivo")
-    .eq("company_id", companyId);
-  if (error) throw error;
-  const rows = ((data ?? []) as Array<{ reparto: string | null; mansione: string | null; attivo: boolean | null }>)
-    .filter((r) => r.attivo !== false);
-  const counts: PortalAudienceCounts = { total: rows.length, operai: 0, ufficio: 0, commerciali: 0, capicantiere: 0 };
-  for (const r of rows) {
-    const hay = `${r.reparto ?? ""} ${r.mansione ?? ""}`.toLowerCase();
-    if (/capo|prepost|responsabil|direttore di cantiere/.test(hay)) counts.capicantiere += 1;
-    else if (/commerc|vendit|sales|agente|preventiv/.test(hay)) counts.commerciali += 1;
-    else if (/uffic|ammin|contab|segret|back ?office|risorse umane|\bhr\b|paghe|acquist/.test(hay)) counts.ufficio += 1;
-    else if (/oper|cantier|mura|manov|edil|posat|salda|elettr|idraul|carpent|escavat|gruista/.test(hay)) counts.operai += 1;
-  }
-  return counts;
 }
 
 export async function savePortalCourseEnrollment(
@@ -629,6 +598,18 @@ export async function savePortalCourse(companyId: string, course: PortalLearning
   });
 
   if (rpcResult.error) throw rpcResult.error;
+}
+
+/**
+ * Elimina un corso dell'azienda con i suoi moduli e contenuti (cascata nel database) e poi le iscrizioni, che non hanno
+ * un legame col corso e resterebbero orfane. Se il database non lo lascia eliminare non risponde con un errore ma con
+ * zero righe: per questo si chiede indietro la riga eliminata. I file caricati restano: una copia del corso li può usare.
+ */
+export async function deletePortalCourse(companyId: string, courseId: string): Promise<void> {
+  const { data, error } = await supabase.from("portal_courses").delete().eq("company_id", companyId).eq("id", courseId).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("corso_non_eliminato");
+  await supabase.from("portal_course_enrollments").delete().eq("company_id", companyId).eq("course_id", courseId);
 }
 
 function sanitizeStorageSegment(value: string) {

@@ -9,7 +9,9 @@ import {toast} from 'sonner';
 type Reply={id:string;table:string;channel:string;contact_id:string|null;from:string|null;to:string|null;body:string|null;created_at:string};
 export function CommercialReplyReview({companyId}:{companyId:string}){
  const t=useT();const replies=useQuery({queryKey:['commercial-unresolved-replies',companyId],retry:false,queryFn:()=>commercialRpc<Reply[]>('commercial_unresolved_replies',{p_company_id:companyId,p_limit:50})});
- return <section className="space-y-4 rounded border p-4"><h3 className="font-medium">{t('Risposte da classificare')}</h3><p className="text-sm text-muted-foreground">{t('Scegli il percorso corretto prima di rendere visibile la risposta')}</p>{replies.isError?<p role="alert">{t('Impossibile verificare le autorizzazioni. Riprova.')}<Button variant="link" onClick={()=>void replies.refetch()}>{t('Riprova')}</Button></p>:replies.isPending?<p role="status">{t('Caricamento...')}</p>:!replies.data?.length?<p className="text-sm">{t('Nessuna risposta da classificare')}</p>:replies.data.map(reply=><ReplyCard key={`${reply.table}:${reply.id}`} companyId={companyId} reply={reply}/>)}</section>;
+ // Senza risposte da classificare il riquadro non c'è.
+ if(!replies.isError&&!replies.data?.length)return null;
+ return <section className="space-y-4 rounded border p-4"><h3 className="font-medium">{t('Risposte da classificare')}</h3><p className="text-sm text-muted-foreground">{t('Scegli il percorso corretto prima di rendere visibile la risposta')}</p>{replies.isError?<p role="alert">{t('Impossibile verificare le autorizzazioni. Riprova.')}<Button variant="link" onClick={()=>void replies.refetch()}>{t('Riprova')}</Button></p>:(replies.data??[]).map(reply=><ReplyCard key={`${reply.table}:${reply.id}`} companyId={companyId} reply={reply}/>)}</section>;
 }
 function ReplyCard({companyId,reply}:{companyId:string;reply:Reply}){
  const t=useT();const cache=useQueryClient();const [opportunity,setOpportunity]=useState('');const [calendar,setCalendar]=useState('');const [search,setSearch]=useState('');

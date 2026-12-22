@@ -65,6 +65,8 @@ export function useCreateHrProfilo() {
           indirizzo: data.indirizzo,
           citta_residenza: data.citta_residenza,
           cap_residenza: data.cap_residenza,
+          // Vuota finché la colonna non è nel database: un valore assente non viene spedito.
+          provincia_residenza: data.provincia_residenza,
           telefono_privato: data.telefono_privato,
           email_privata: data.email_privata,
           iban: data.iban,
@@ -73,6 +75,10 @@ export function useCreateHrProfilo() {
           pin_timbratura: data.pin_timbratura,
           // Operaio di cantiere: il database gli crea anche la scheda del costo.
           lavora_in_cantiere: data.lavora_in_cantiere ?? false,
+          // Scelti in creazione, andavano persi: la persona nasceva sempre con i valori di partenza (22/12/2026).
+          timbra_dall_app: data.timbra_dall_app ?? true,
+          vede_telefono_clienti: data.vede_telefono_clienti ?? false,
+          responsabilita: data.responsabilita ?? [],
         } as any)
         .select("id")
         .single();

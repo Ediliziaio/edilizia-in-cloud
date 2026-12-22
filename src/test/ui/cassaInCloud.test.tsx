@@ -65,6 +65,20 @@ describe("Integrazione scontrini", () => {
     expect(screen.queryByRole("button", { name: "Scollega" })).toBeNull();
   });
 
+  it("tra gli scontrini si legge l'errore di un punto vendita anche senza il permesso Integrazioni", async () => {
+    mocks.permessi.canEditSettingsIntegrations = false;
+    mocks.invoke.mockResolvedValue({ data: { collegamenti: [{ ...negozio, sync_attivo: true, errore_sync: "Chiave scaduta" }] } });
+    const query = {
+      select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), gte: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range: vi.fn().mockReturnThis(),
+      abortSignal: async () => ({ data: [] as unknown[], count: 0 }),
+    };
+    mocks.from.mockReturnValue(query);
+    vista(<ScontriniCassa />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Negozio Roma: Chiave scaduta");
+    mocks.permessi.canEditSettingsIntegrations = true;
+  });
+
   it("importa le finestre nell’ordine corretto e mostra i pagamenti misti dall’archivio", async () => {
     let importato = false;
     mocks.invoke.mockImplementation(async (_funzione, { body }) => {

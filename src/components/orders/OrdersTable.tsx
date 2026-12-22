@@ -16,6 +16,7 @@ import { useTableSort } from "@/hooks/useTableSort";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { format } from "date-fns";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { eInterna } from "@/lib/orders/commessaInterna";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -268,6 +269,9 @@ export const OrdersTable = React.memo(function OrdersTable({
   // Le righe visibili comprendono le commesse di una generale aperta che stanno in un'altra pagina.
   const allSelected = orders.length > 0 && orders.every((o) => selectedIds.has(o.id));
   const someSelected = selectedIds.size > 0 && !allSelected;
+  // Una commessa interna non sta in una generale: nel raggruppamento non entra.
+  const interne = new Set(orders.filter(eInterna).map((o) => o.id));
+  const raggruppabili = Array.from(selectedIds).filter((id) => !interne.has(id));
 
   const toggleAll = () => {
     if (allSelected) {
@@ -346,7 +350,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                     </span>
                   )}
                   <span className="min-w-0 truncate text-xs text-muted-foreground">
-                    {order.customer ? `${order.customer.first_name ?? ""} ${order.customer.last_name ?? ""}`.trim() : ""}
+                    {eInterna(order) ? t("Commessa interna") : order.customer ? `${order.customer.first_name ?? ""} ${order.customer.last_name ?? ""}`.trim() : ""}
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
@@ -359,7 +363,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                   {visibleColumns.has("pipeline") && (riferimentiPipeline?.get(order.id) ?? pipelineFallback) !== pipelineFallback && <span className="max-w-full truncate">{riferimentiPipeline?.get(order.id)}</span>}
                 </div>
               </div>
-              {mostraImporti && <div className="max-w-[45%] shrink-0 break-words text-right tabular-nums">
+              {mostraImporti && !eInterna(order) && <div className="max-w-[45%] shrink-0 break-words text-right tabular-nums">
                 {libera ? (
                   <p className="text-sm leading-tight text-muted-foreground">{formatCurrency(totalIvato)} <span className="text-[11px]">{t("listino")}</span></p>
                 ) : (
@@ -438,8 +442,8 @@ export const OrdersTable = React.memo(function OrdersTable({
             </AlertDialog>
           )}
 
-          {onRaggruppa && (
-            <Button variant="outline" size="sm" onClick={() => onRaggruppa(Array.from(selectedIds))}>
+          {onRaggruppa && raggruppabili.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => onRaggruppa(raggruppabili)}>
               <Layers className="h-4 w-4 mr-1" />
               {t("Raggruppa in una generale")}
             </Button>
@@ -545,6 +549,8 @@ export const OrdersTable = React.memo(function OrdersTable({
               const incassiIndietro = haLavorazioni && avanzamento != null && incassatoPct != null && avanzamento - incassatoPct >= 20;
               const costiAvanti = haLavorazioni && !previstoParziale && avanzamento != null && spesiPct != null && spesiPct - avanzamento >= 15;
               const isSelected = selectedIds.has(order.id);
+              // Un lavoro per sé: niente cliente, prezzo, incassi o margine da mostrare.
+              const interna = eInterna(order);
 
               return (
                 <TableRow
@@ -603,6 +609,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   <TableCell key="description" className="min-w-[160px] max-w-[240px] xl:max-w-[300px]" title={order.description ?? undefined}>
                     <span className="line-clamp-2 lg:line-clamp-1 whitespace-normal text-sm font-medium leading-5 text-slate-800">{order.description}</span>
+                    {visibleColumns.has("customer") && interna && <span className="block text-xs text-muted-foreground lg:hidden">{t("Commessa interna")}</span>}
                     {visibleColumns.has("customer") && order.customer && (
                       <span className="block truncate text-xs text-muted-foreground lg:hidden">
                         {order.customer.first_name} {order.customer.last_name}
@@ -611,16 +618,16 @@ export const OrdersTable = React.memo(function OrdersTable({
                   </TableCell>
                   {visibleColumns.has("customer") && (
                     <TableCell key="customer" className="">
-                      <span className="block max-w-[160px] truncate" title={order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : undefined}>
+                      {interna ? <Badge variant="outline" className="whitespace-nowrap font-normal">{t("Commessa interna")}</Badge> : <span className="block max-w-[160px] truncate" title={order.customer ? `${order.customer.first_name} ${order.customer.last_name}` : undefined}>
                         {order.customer
                           ? `${order.customer.first_name} ${order.customer.last_name}`
                           : "—"}
-                      </span>
+                      </span>}
                     </TableCell>
                   )}
                   {visibleColumns.has("totalIvato") && (
                     <TableCell key="totalIvato" className="text-right" title={generale ? t("Somma delle commesse dentro") : undefined}>
-                      {libera ? (
+                      {interna ? <span className="text-muted-foreground">—</span> : libera ? (
                         <span className="text-muted-foreground" title={t("Prezzo di listino: l'unità non è ancora venduta")}>
                           {formatCurrency(totalIvato)}<span className="block text-xs">{t("listino")}</span>
                         </span>
@@ -635,13 +642,13 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   {visibleColumns.has("imponibile") && (
                     <TableCell key="imponibile" className="text-right">
-                      {formatCurrency(generale ? ricaviFiglie : contrattoPattuito(order))}
+                      {interna ? <span className="text-muted-foreground">—</span> : formatCurrency(generale ? ricaviFiglie : contrattoPattuito(order))}
                     </TableCell>
                   )}
                   {visibleColumns.has("collected") && (
                     <TableCell key="collected" className="text-right">
                       <span className={collected > 0 ? "text-emerald-600 dark:text-emerald-400" : ""}>
-                        {formatCurrency(collected)}
+                        {interna ? "—" : formatCurrency(collected)}
                       </span>
                       {incassatoPct != null && (
                         <span className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground" title={t("Incassato sul contratto")}>
@@ -658,8 +665,8 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {(libera && due <= 0.01) || nienteVenduto ? (
                         <span className="text-muted-foreground">—<span className="block text-xs">{libera ? t("Non venduta") : t("Niente di venduto")}</span></span>
                       ) : (
-                      <span className={due > 0 ? "text-allerta-600 dark:text-allerta-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
-                        {formatCurrency(due)}
+                      <span className={interna ? "text-muted-foreground" : due > 0 ? "text-allerta-600 dark:text-allerta-400 font-medium" : "text-emerald-600 dark:text-emerald-400"}>
+                        {interna ? "—" : formatCurrency(due)}
                       </span>
                       )}
                       {due > 0.01 && <span className={`mt-0.5 block text-xs ${timing.overdueDays ? "font-medium text-red-700" : "text-muted-foreground"}`}>
@@ -706,7 +713,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   {visibleColumns.has("margin") && (
                     <TableCell key="margin" className="text-right">
-                      {costsState !== "ready" ? <span className="text-xs text-muted-foreground">{costsState === "loading" ? t("Verifica margine…") : t("Margine non disponibile")}</span> : marginReliable ? (
+                      {interna ? <span className="text-muted-foreground">—</span> : costsState !== "ready" ? <span className="text-xs text-muted-foreground">{costsState === "loading" ? t("Verifica margine…") : t("Margine non disponibile")}</span> : marginReliable ? (
                         <span className={`font-medium ${
                           grossMargin < 0 ? "text-destructive" : marginPercent < 20 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"
                         }`}>
@@ -722,13 +729,13 @@ export const OrdersTable = React.memo(function OrdersTable({
                           {t("Costi da completare")}
                         </span>
                       )}
-                      {costsState === "ready" && marginReliable && sulFatto != null && (
+                      {!interna && costsState === "ready" && marginReliable && sulFatto != null && (
                         <span className={`mt-0.5 block text-xs ${sulFatto < 0 ? "font-medium text-red-700" : "text-muted-foreground"}`}
                           title={t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round(avanzamento ?? 0)) })}>
                           {t("maturato − costi {importo}", { importo: formatCurrency(sulFatto) })}
                         </span>
                       )}
-                      {costsState === "ready" && marginReliable && marginePrevisto && (
+                      {!interna && costsState === "ready" && marginReliable && marginePrevisto && (
                         <span
                           className={`mt-0.5 block text-xs ${marginPercent < marginePrevisto.perc - 5 ? "font-medium text-red-700" : "text-muted-foreground"}`}
                           title={t("Margine previsto {importo}", { importo: formatCurrency(marginePrevisto.euro) })}
@@ -740,12 +747,12 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   {visibleColumns.has("deposit") && (
                     <TableCell key="deposit" className="text-right">
-                      {formatCurrency((order.deposit_amount || 0) + (order.deposit_2_amount || 0))}
+                      {interna ? "—" : formatCurrency((order.deposit_amount || 0) + (order.deposit_2_amount || 0))}
                     </TableCell>
                   )}
                   {visibleColumns.has("balance") && (
                     <TableCell key="balance" className="text-right">
-                      {formatCurrency(order.balance_amount || 0)}
+                      {interna ? "—" : formatCurrency(order.balance_amount || 0)}
                     </TableCell>
                   )}
                   {visibleColumns.has("salesperson") && (
@@ -796,9 +803,9 @@ export const OrdersTable = React.memo(function OrdersTable({
                   )}
                   {visibleColumns.has("payments") && (
                     <TableCell key="payments" className="">
-                      <Badge className={due <= 0.01 ? "bg-green-100 text-green-800 border-0" : timing.overdueDays ? "bg-red-100 text-red-800 border-0" : "bg-amber-100 text-amber-800 border-0"}>
+                      {interna ? <span className="text-muted-foreground">—</span> : <Badge className={due <= 0.01 ? "bg-green-100 text-green-800 border-0" : timing.overdueDays ? "bg-red-100 text-red-800 border-0" : "bg-amber-100 text-amber-800 border-0"}>
                         {order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura' && totalIvato<=0 ? t("Da rendicontare · stima nel piano") : totalIvato <= 0 ? t("Importo da definire") : due <= 0.01 ? t("Saldato") : timing.overdueDays ? t("Rate scadute") : t("Da incassare")}
-                      </Badge>
+                      </Badge>}
                     </TableCell>
                   )}
                   {visibleColumns.has("pipeline") && <TableCell key="pipeline" className="text-xs">{riferimentiPipeline?.get(order.id) ?? pipelineFallback}</TableCell>}

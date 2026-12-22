@@ -10,6 +10,8 @@ import { testoPianoPagamenti } from "./pianoPagamentiPdf";
 import { disegnaCronoprogramma } from "./stampaCronoprogramma";
 import { segnaClausoleDelDocumento } from "@/lib/fea/clausoleDelDocumento";
 import { geometriaLogo, nomeFontModello } from "./assetModello";
+import { blocchiContratto, haStile, impaginaTratti, trattiStampati, type BloccoContratto } from "./testoContratto";
+import { pennaContratto } from "./stampaContratto";
 import { segnaCopertinaComputoPdf, segnaVoceComputoPdf } from "./destinazioniPdf";
 import { haPaginaCopertina } from "./copertineComputo";
 import { disegnaPlanimetriaComputo } from "./stampaPlanimetria";
@@ -622,35 +624,42 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     for (const [titolo, testo] of note) { ensure(48); paragraph(titolo, 9, t.inchiostroMarca, true); y += 2; paragraph(testo, 9); y += 8; }
   }
   if (i.condizioniContrattuali?.trim()) {
-    const righeContratto = i.condizioniContrattuali.split("\n");
+    // Il titolo della sezione c'è già: un «# Condizioni contrattuali» in testa al testo sarebbe doppio.
+    const blocchi = blocchiContratto(i.condizioniContrattuali).filter(b => !(b.tipo === "titolo" && /^condizioni contrattuali$/i.test(b.testo.trim())));
+    const penna = pennaContratto(doc, nomeFontModello(i.veste), () => font(8.5));
+    const corpoTitolo = (livello: number) => livello === 1 ? 10.5 : 9.5;
+    const righeDi = (b: BloccoContratto) => {
+      if (b.tipo === "titolo") { font(corpoTitolo(b.livello), true); return wrap(b.testo).length; }
+      const tratti = trattiStampati(b);
+      if (haStile(tratti)) return impaginaTratti(tratti, width, penna.misura).length;
+      font(8.5); return wrap(tratti.map(x => x.t).join("")).length;
+    };
+    const altoTitolo = (b: BloccoContratto & { tipo: "titolo" }) => { const n = righeDi(b); return n * doc.getFontSize() * 1.35; };
     font(13, true); let altezzaContratto = doc.getFontSize() * 1.35 + 34 + (i.contrattoOrigine ? 17 * scalaTesto : 0);
-    for (const riga of righeContratto) {
-      const r = riga.trim();
-      if (!r) { altezzaContratto += 4; continue; }
-      if (/^#{1,3}\s+condizioni contrattuali\s*$/i.test(r)) continue;
-      const heading = /^#{1,3}\s/.test(r);
-      font(heading ? 9.5 : 8.5, heading);
-      const testo = r.replace(/^#{1,3}\s+/, "").replace(/^[-*]\s+/, "• ").replace(/\*\*(.+?)\*\*/g, "$1");
-      altezzaContratto += wrap(testo).length * doc.getFontSize() * 1.35 + (heading ? 5 : 0);
+    for (const b of blocchi) {
+      if (b.tipo === "vuota") altezzaContratto += 4;
+      else if (b.tipo === "titolo") altezzaContratto += altoTitolo(b) + 5;
+      else { const n = righeDi(b); font(8.5); altezzaContratto += n * doc.getFontSize() * 1.35; }
     }
     // Se il contratto sta in una pagina, si tiene unito invece di lasciare l'ultima clausola da sola.
     ensure(altezzaContratto < bottom - m - 65 ? altezzaContratto : 110);
     y += 14; paragraph("Condizioni contrattuali", 13, t.inchiostro, true);
     if (i.contrattoOrigine) { y += 3; paragraph(`${i.contrattoOrigine.nome} · versione ${i.contrattoOrigine.versione}`, 7.5, t.grigio); }
     y += 6; rule();
-    // Il testo arriva dal modello in Impostazioni: titoli «#»/«##» e righe «- » come nelle offerte del preventivo classico.
-    for (const [index, riga] of righeContratto.entries()) {
-      const r = riga.trim();
-      if (!r) { y += 4; continue; }
-      // Il titolo della sezione c'è già: un «# Condizioni contrattuali» in testa al testo sarebbe doppio.
-      if (/^#{1,3}\s+condizioni contrattuali\s*$/i.test(r)) continue;
-      if (/^#{1,3}\s/.test(r)) {
-        font(9.5, true); const hTitolo = wrap(r.replace(/^#{1,3}\s+/, "")).length * doc.getFontSize() * 1.35;
-        font(8.5); const seguente = righeContratto.slice(index + 1).find(s => s.trim()) ?? "";
-        ensure(hTitolo + Math.min(3, wrap(seguente).length) * doc.getFontSize() * 1.35 + 10);
-        y += 4; paragraph(r.replace(/^#{1,3}\s+/, ""), 9.5, t.inchiostroMarca, true); y += 1;
+    // Titoli, elenchi, grassetti e corsivi come si vedono nell'editor (22/12/2026).
+    for (const [index, b] of blocchi.entries()) {
+      if (b.tipo === "vuota") y += 4;
+      else if (b.tipo === "titolo") {
+        const hTitolo = altoTitolo(b);
+        const seguente = blocchi.slice(index + 1).find(x => x.tipo !== "vuota");
+        const righeDopo = seguente ? Math.min(3, righeDi(seguente)) : 0; font(8.5);
+        ensure(hTitolo + righeDopo * doc.getFontSize() * 1.35 + 10);
+        y += 4; paragraph(b.testo, corpoTitolo(b.livello), t.inchiostroMarca, true); y += 1;
+      } else {
+        const tratti = trattiStampati(b);
+        if (!haStile(tratti)) { paragraph(tratti.map(x => x.t).join(""), 8.5); continue; }
+        for (const riga of impaginaTratti(tratti, width, penna.misura)) { font(8.5); const passo = doc.getFontSize() * 1.35; ensure(passo); penna.scrivi(riga, m, y); y += passo; }
       }
-      else paragraph(r.replace(/^[-*]\s+/, "• ").replace(/\*\*(.+?)\*\*/g, "$1"), 8.5);
     }
   }
   // La pagina «Accettazione proposta», come negli altri preventivi (29/10/2026): il preventivo firmato è il

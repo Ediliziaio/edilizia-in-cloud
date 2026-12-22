@@ -20,6 +20,7 @@ import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { calcolaEnergyFlows, quotaAutoconsumo, type FvProfiloAutoconsumo } from "../_shared/fvCalcoli.ts";
 import { problemiConsumiFv, leggiAnalisiConsumi } from "../_shared/fvBollette.ts";
+import { detrazioneCasaFv } from "../_shared/fvDetrazione.ts";
 import { resaMappaFv } from "../_shared/fvMappa.ts";
 import { flussiAnnoOrarioFv, type BilancioOrarioFv } from "../_shared/fvSimulazioneEnergetica.ts";
 
@@ -257,7 +258,9 @@ Deno.serve(async (req: Request) => {
     const ricavi_rid = energia_immessa * prezzo_rid;
 
     // ── 5. Selezione incentivi ────────────────────────────────────────────
+    const casa = detrazioneCasaFv(prog);
     const incentivi = selezionaIncentivi({
+      detrazione_casa: casa,
       archetipo: prog.archetipo,
       prima_casa: prog.prima_casa ?? false,
       isee: prog.isee,
@@ -319,8 +322,9 @@ Deno.serve(async (req: Request) => {
     // Stessa aliquota della detrazione applicata sopra (50% prima casa, 36% le altre): è
     // `prima_casa` a deciderla. Prima contava anche l'archetipo «privato_prima», quello di
     // serie: su una seconda casa (Fase 2) la capienza si verificava con il 50% e non con il 36%.
-    const aliquota_detrazione = prog.prima_casa ? 0.5 : 0.36;
-    const capienza = verificaCapienzaIrpef({
+    // Dove la detrazione non spetta (azienda, capannone…) non c'è nessuna capienza da verificare.
+    const aliquota_detrazione = !casa ? null : prog.prima_casa ? 0.5 : 0.36;
+    const capienza = aliquota_detrazione === null ? { capienza_ok: null, recupero_pct: null, warning: null } : verificaCapienzaIrpef({
       costo_lavoro_eur: prezzo_vendita_iva_inclusa,
       aliquota_detrazione,
       reddito_annuo_lordo: reddito,
@@ -678,7 +682,7 @@ function verificaCapienzaIrpef(input: { costo_lavoro_eur: number; aliquota_detra
   const det_recuperabile = Math.min(det_annua, irpef_netta);
   const recupero = det_annua > 0 ? det_recuperabile / det_annua : 0;
   let warning: string | null = null;
-  if (recupero < 0.8) warning = "Capienza insufficiente — considera Reddito Energetico o cessione del credito";
+  if (recupero < 0.8) warning = "Capienza insufficiente — verifica con il commercialista quanta detrazione si recupera";
   return { capienza_ok: recupero >= 1, recupero_pct: round4(recupero), warning };
 }
 
@@ -759,14 +763,14 @@ function simulaScenario(args: { delta_autoconsumo: number; risparmio_extra_annuo
 
 interface IncentivoApplicato { codice: string; nome: string; tipo: string; importo_eur: number | null; durata_anni: number | null; info?: string }
 
-function selezionaIncentivi(input: { archetipo: string; prima_casa: boolean; isee: number | null; numero_figli: number; costo_totale: number; iva_aliquota_default: number; iva_aliquota_applicata?: number; prezzo_vendita_netto?: number; potenza_kwp: number; capacita_accumulo_kwh: number; energia_immessa_anno_kwh: number; prezzo_rid_kwh: number; durata_simulazione_anni: number; popolazione_comune: number | null }, catalogo: Array<{ codice: string; nome: string; tipo: string; aliquota: number | null; plafond_max_eur: number | null }>): IncentivoApplicato[] {
+function selezionaIncentivi(input: { detrazione_casa: boolean; archetipo: string; prima_casa: boolean; isee: number | null; numero_figli: number; costo_totale: number; iva_aliquota_default: number; iva_aliquota_applicata?: number; prezzo_vendita_netto?: number; potenza_kwp: number; capacita_accumulo_kwh: number; energia_immessa_anno_kwh: number; prezzo_rid_kwh: number; durata_simulazione_anni: number; popolazione_comune: number | null }, catalogo: Array<{ codice: string; nome: string; tipo: string; aliquota: number | null; plafond_max_eur: number | null }>): IncentivoApplicato[] {
   const cand: IncentivoApplicato[] = [];
   const get = (c: string) => catalogo.find((x) => x.codice === c);
   const isPriv = ["privato_prima","privato_seconda","privato_isee"].includes(input.archetipo);
   if (isPriv) {
     // Reddito Energetico
     const sogliaIsee = input.numero_figli >= 4 ? 30000 : 15000;
-    if (input.prima_casa && input.isee !== null && input.isee <= sogliaIsee) {
+    if (input.detrazione_casa && input.prima_casa && input.isee !== null && input.isee <= sogliaIsee) {
       const re = get("REDDITO_ENERGETICO");
       if (re) {
         const importo = Math.min(input.potenza_kwp * 2000 + input.capacita_accumulo_kwh * 1500, re.plafond_max_eur ?? 11000);
@@ -774,15 +778,16 @@ function selezionaIncentivi(input: { archetipo: string; prima_casa: boolean; ise
       }
     }
     const detCod = input.prima_casa ? "DETR_50_PRIMA" : "DETR_36_SECONDA";
-    const det = get(detCod);
+    const det = input.detrazione_casa ? get(detCod) : undefined;
     if (det) {
       const aliq = det.aliquota ?? (input.prima_casa ? 0.5 : 0.36);
       const plf = det.plafond_max_eur ?? 96000;
       const imp = Math.min(input.costo_totale * aliq, plf * aliq);
       cand.push({ codice: detCod, nome: det.nome, tipo: "detrazione_irpef", importo_eur: round2(imp), durata_anni: 10 });
     }
+    // Con l'IVA ordinaria (capannone, ufficio) non c'è nessuno sconto da dichiarare.
     const iva = get("IVA_10");
-    if (iva) {
+    if (iva && (input.iva_aliquota_applicata ?? 0.10) < input.iva_aliquota_default) {
       // F9 fix: il netto va derivato dall'aliquota EFFETTIVAMENTE applicata
       // (default 10% agevolata), non dividendo per 1.22 — `costo_totale` è già
       // IVA@10% inclusa, quindi /1.22 sottostimava il netto e gonfiava lo sconto.
@@ -796,7 +801,7 @@ function selezionaIncentivi(input: { archetipo: string; prima_casa: boolean; ise
     }
     if (input.popolazione_comune !== null && input.popolazione_comune < 50000) {
       const cer = get("CER_INFO");
-      if (cer) cand.push({ codice: "CER_INFO", nome: cer.nome, tipo: "informativa", importo_eur: null, durata_anni: 20, info: "Bonus PNRR 40% disponibile in questa zona" });
+      if (cer) cand.push({ codice: "CER_INFO", nome: cer.nome, tipo: "informativa", importo_eur: null, durata_anni: 20, info: "Tariffa sull'energia condivisa con una comunità energetica: requisiti da verificare con il GSE" });
     }
   }
   if (input.archetipo === "pmi") {

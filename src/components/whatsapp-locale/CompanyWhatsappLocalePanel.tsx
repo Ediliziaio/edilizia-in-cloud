@@ -358,9 +358,11 @@ function PostoLibero({
 }
 
 export default function CompanyWhatsappLocalePanel(
-  { companyId, canManage, onChat, onApriRegia }: {
+  { companyId, canManage, onChat, onApriRegia, compatto = false }: {
     companyId: string;
     canManage: boolean;
+    /** Nel popup di Integrazioni: un elenco di righe invece di tre schede affiancate. */
+    compatto?: boolean;
     /** Porta alla scheda Regia della pagina (numero operativo). */
     onChat?: (line:string) => void;
   onApriRegia?: () => void;
@@ -410,7 +412,7 @@ export default function CompanyWhatsappLocalePanel(
       </p>
       {!sessions.length && !canManage && <p role="status">Nessun numero collegato.</p>}
 
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className={compatto ? "divide-y rounded-lg border" : "grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3"}>
       {ORDINE_SCOPI.map((scopo) => {
         const delGruppo = sessions.filter((s) => (s.purpose ?? "marketing") === scopo);
         // Un solo numero operativo per azienda; negli altri gruppi si aggiunge se c'è posto.
@@ -418,20 +420,33 @@ export default function CompanyWhatsappLocalePanel(
           (delGruppo.length === 0 || !pieno);
         if (!delGruppo.length && !mostraPosto) return null;
         const { titolo, spiegazione, icona: Icona } = SCOPI_NUMERO[scopo];
+        const rigaVuota = compatto && delGruppo.length === 0;
         return (
-          <section key={scopo} className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby={`scopo-${scopo}`}>
+          <section key={scopo} className={cn("min-w-0 space-y-4 p-4", !compatto && "rounded-2xl border bg-card shadow-sm")} aria-labelledby={`scopo-${scopo}`}>
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                 <Icona className="h-4 w-4 text-primary" aria-hidden />
               </span>
-              <div>
+              <div className="min-w-0 flex-1">
                 <h3 id={`scopo-${scopo}`} className="font-semibold tracking-tight">
                   {titolo}
                 </h3>
                 <p className="text-sm text-muted-foreground">{spiegazione}</p>
               </div>
+              {rigaVuota && !pieno && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={busy}
+                  onClick={() => void collegaNuovo(scopo)}
+                  aria-label={`Collega nuovo numero ${titolo}`}
+                >
+                  Collega
+                </Button>
+              )}
             </div>
-            <div className="grid gap-4">
+            {(!rigaVuota || pieno) && <div className="grid gap-4">
               {delGruppo.map((s) => (
                 <NumeroLocale
                   key={s.id}
@@ -454,15 +469,15 @@ export default function CompanyWhatsappLocalePanel(
                   onCollega={() => void collegaNuovo(scopo)}
                 />
               )}
-            </div>
+            </div>}
           </section>
         );
       })}</div>
 
       {canManage && (
-        <section className="space-y-2 rounded-xl border bg-muted/30 p-5">
-          <Label htmlFor={`wa-provider-${companyId}`} className="mr-4 inline-block font-semibold">
-            Provider preferito nei nuovi messaggi del CRM
+        <section className={cn("space-y-2 rounded-lg border p-4", !compatto && "bg-muted/30")}>
+          <Label htmlFor={`wa-provider-${companyId}`} className="block font-semibold">
+            Nuovi messaggi ai contatti: da quale WhatsApp partono
           </Label>
           <select
             id={`wa-provider-${companyId}`}
@@ -471,13 +486,12 @@ export default function CompanyWhatsappLocalePanel(
             disabled={busy}
             onChange={(e) => void setProvider(e.target.value)}
           >
-            <option value="meta">WhatsApp Business API (Meta)</option>
+            <option value="meta">WhatsApp Business</option>
             <option value="openwa">WhatsApp Locale</option>
           </select>
           <p className="text-xs text-muted-foreground">
-            Puoi scegliere il canale nella scheda contatto. Se il provider scelto non funziona, il
-            sistema blocca l’invio senza cambiare numero. Gli invii automatici rispettano consenso,
-            finestre e limiti dell’azienda.
+            Puoi cambiarlo per ogni contatto. Se il WhatsApp scelto non funziona il messaggio non parte:
+            non usiamo mai l’altro numero al suo posto.
           </p>
         </section>
       )}

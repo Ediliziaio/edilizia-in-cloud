@@ -165,6 +165,7 @@ describe("appuntamenti e attività sulla card del kanban", () => {
 
   it("una scheda aperta da link, senza conteggio, tiene il segno dell'appuntamento", () => {
     const { container } = monta({ next_appointment: { date: tra(2), time: "10:00:00" } });
+    expect(container.textContent).toContain("10:00");
     expect(numeroSu(container, "calendar")!.textContent).toBe("1");
     expect(numeroSu(container, "list-todo")).toBeNull();
   });

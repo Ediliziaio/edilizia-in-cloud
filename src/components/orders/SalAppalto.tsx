@@ -4,7 +4,8 @@
  * Prende le righe CONFERMATE di un periodo e le chiude in un documento con un
  * numero progressivo per committente. Dal momento in cui il documento non è più
  * in bozza, quelle righe non si toccano più: è quello che lo rende una prova e
- * non un appunto. Si libera solo annullando una bozza.
+ * non un appunto. Finché il committente non l'ha accettato si può riportare in
+ * bozza, scrivendo il motivo; le righe si liberano annullando la bozza.
  *
  * Due modi, scelti sul contratto: per commessa, o un documento al mese con
  * tutte le commesse di quel committente. Lo stesso componente serve i due casi:
@@ -23,12 +24,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FileText, Plus, Loader2, Trash2, Send, CheckCircle2, Receipt, Lock,
-  Printer, Link2, Unlink, ExternalLink, ShieldCheck,
+  CalendarPlus, Printer, Link2, Undo2, Unlink, ExternalLink, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRendicontoAppaltoPDF } from "@/hooks/useRendicontoAppaltoPDF";
 import { MandaFirmaDialog, SegnaAccettatoDialog, StatoAccettazione, useRichiesteFirmaRendiconti } from "@/components/orders/AccettazioneRendiconto";
+import { AggiungiGiornateDialog } from "@/components/orders/AggiungiGiornate";
+import { NotaRiapertura, RiportaInBozzaDialog, useRiapertureRendiconti } from "@/components/orders/RiportaInBozza";
 import { raggruppaPerCantiere, prefillFatturaDaRendiconto } from "@/lib/appalto/fattura";
 import { leggiCantieriSal, leggiRigheSal } from "@/lib/appalto/righeSal";
 import { useToast } from "@/hooks/use-toast";
@@ -170,6 +173,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
   const [daFirmare, setDaFirmare] = useState<Sal | null>(null);
+  const [daRiportare, setDaRiportare] = useState<Sal | null>(null);
+  const [daRiaprire, setDaRiaprire] = useState<Sal | null>(null);
+  const [daAllungare, setDaAllungare] = useState<Sal | null>(null);
   const [daCollegare, setDaCollegare] = useState<Sal | null>(null);
   const [daStaccare, setDaStaccare] = useState<Sal | null>(null);
 
@@ -207,6 +213,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   }, [pronta, create]);
   const nascosti = (sal.data ?? []).length - elencoSal.length;
   const firme = useRichiesteFirmaRendiconti((sal.data ?? []).filter((s) => s.stato === "inviato").map((s) => s.id));
+  const riaperture = useRiapertureRendiconti((sal.data ?? []).filter((s) => s.stato === "bozza" || s.stato === "inviato").map((s) => s.id));
 
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
   // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
@@ -551,6 +558,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       {giornoIT(s.periodo_dal)} → {giornoIT(s.periodo_al)} · {t(s.righe_contate === 1 ? "{n} riga" : "{n} righe", { n: s.righe_contate })} · {info.spiega ? t(info.spiega) : ""}
                     </p>
                     {s.note && <p className="mt-0.5 text-xs text-slate-600">{s.note}</p>}
+                    {riaperture.get(s.id)?.evento === (s.stato === "inviato" ? "accettazione" : "bozza") && <NotaRiapertura riapertura={riaperture.get(s.id)} />}
                   </div>
                   <div className="text-right">
                     <p className="font-bold tabular-nums text-slate-900">{euro(s.netto, true)}</p>
@@ -645,10 +653,18 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       <Button size="sm" variant="outline" onClick={() => setDaMandare(s)}>
                         <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Mandato al committente")}
                       </Button>
+                      <Button size="sm" variant="outline" onClick={() => setDaAllungare(s)}>
+                        <CalendarPlus className="mr-1.5 h-3.5 w-3.5" /> {t("Aggiungi giornate")}
+                      </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaAnnullare(s)}>
                         <Trash2 className="mr-1.5 h-3.5 w-3.5 text-destructive" /> {t("Annulla")}
                       </Button>
                     </>
+                  )}
+                  {puoModificare && s.stato === "approvato" && !s.documento_fiscale_id && s.accettato_come !== "firma_elettronica" && (
+                    <Button size="sm" variant="ghost" onClick={() => setDaRiaprire(s)}>
+                      <Undo2 className="mr-1.5 h-3.5 w-3.5" /> {t("Annulla accettazione")}
+                    </Button>
                   )}
                   {puoModificare && s.stato === "inviato" && (
                     <>
@@ -657,6 +673,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDaFirmare(s)}>
                         <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Manda da firmare")}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setDaRiportare(s)}>
+                        <Undo2 className="mr-1.5 h-3.5 w-3.5" /> {t("Riporta in bozza")}
                       </Button>
                     </>
                   )}
@@ -839,7 +858,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Segnare il rendiconto n. {numero} come mandato al committente?", { numero: daMandare?.numero ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
+              {t("Le {righe} righe restano legate a questo rendiconto e non si modificano. Finché il committente non l'ha accettato puoi riportarlo in bozza. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -862,12 +881,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Annullare il rendiconto n. {numero}?", { numero: daAnnullare?.numero ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {/* Diceva «il numero non verrà riusato», e non era vero: il
-                  progressivo e' max(numero)+1, quindi il prossimo rendiconto
-                  riprende quel numero. Ed e' giusto cosi' — si annulla solo una
-                  BOZZA, che al committente non e' mai arrivata — ma la frase
-                  prometteva il contrario. */}
-              {t("Le {righe} righe tornano libere e modificabili. Il numero {numero} torna libero e lo prenderà il prossimo rendiconto: questa bozza al committente non è mai arrivata, quindi nella sua numerazione non resta un buco.", { righe: daAnnullare?.righe_contate ?? "", numero: daAnnullare?.numero ?? "" })}
+              {/* Il progressivo è max(numero)+1 per committente: annullando l'ultimo il numero si
+                  riprende, annullandone uno in mezzo resta il buco. Qui non si promette quale. */}
+              {t("Le {righe} righe tornano libere e modificabili. Il prossimo rendiconto di questo committente prenderà il numero dopo l'ultimo in uso.", { righe: daAnnullare?.righe_contate ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -905,6 +921,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         </AlertDialogContent>
       </AlertDialog>
       {daAccettare && <SegnaAccettatoDialog sal={daAccettare} onChiudi={() => setDaAccettare(null)} />}
+      {daRiportare && <RiportaInBozzaDialog sal={daRiportare} richiesta={firme.get(daRiportare.id)} onChiudi={() => setDaRiportare(null)} />}
+      {daRiaprire && <RiportaInBozzaDialog evento="accettazione" sal={daRiaprire} onChiudi={() => setDaRiaprire(null)} />}
+      {daAllungare && <AggiungiGiornateDialog sal={daAllungare} onChiudi={() => setDaAllungare(null)} />}
       {daFirmare && <MandaFirmaDialog sal={daFirmare} committenteId={committenteId} onChiudi={() => setDaFirmare(null)} />}
     </QuoteCard>
   );

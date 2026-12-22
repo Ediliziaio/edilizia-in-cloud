@@ -17,7 +17,7 @@
  * torna text/html.
  */
 const DEFAULT_SUPABASE_URL = "https://rsbrguhkodgnqfomrevo.supabase.co";
-const FUNZIONI_AMMESSE = new Set(["google-calendar-auth", "google-ads-oauth", "gbp-oauth"]);
+const FUNZIONI_AMMESSE = new Set(["google-calendar-auth", "google-ads-oauth", "gbp-oauth", "google-drive"]);
 
 function testo(messaggio, status) {
   return new Response(messaggio, {

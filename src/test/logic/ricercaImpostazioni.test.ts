@@ -544,7 +544,7 @@ describe("ogni voce porta a una pagina che esiste", () => {
     "modelli-pagamento": ["src/pages/azienda/settings/SettingsModelliPagamento.tsx", "src/components/settings/ModelliPagamentoConfig.tsx", "src/components/settings/SalMaturaConfig.tsx"],
     // Una pagina sola (07/11/2026): le schede «Firma del preventivo» e «Firma elettronica» vivono dentro l'archivio.
     "contratti-e-condizioni": ["src/pages/azienda/settings/SettingsFirmaElettronica.tsx", "src/pages/azienda/impostazioni/SettingsCondizioniFirma.tsx"],
-    "numeri-telefono": ["src/pages/azienda/settings/SettingsPhoneNumbers.tsx"],
+    "numeri-telefono": ["src/pages/azienda/settings/SettingsPhoneNumbers.tsx", "src/components/telephony/TelephonyComplianceCard.tsx"],
     "commesse-generali": ["src/components/settings/CommesseGeneraliConfig.tsx"],
     "acquisti-materiali": ["src/components/settings/AcquistiMaterialiConfig.tsx", "src/components/settings/NumerazioneOrdiniConfig.tsx"],
   };

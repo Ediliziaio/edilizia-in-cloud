@@ -378,12 +378,14 @@ export function useCruscottoData() {
         readAllOrderRows<OrderCostRow>((from, to) => supabase.from("orders")
           .select("id, total_amount")
           .eq("company_id", companyId!)
+          .neq("order_type", "interna")
           .is("deleted_at", null)
           .gte("created_at", dateFromStr).lte("created_at", dateToStr)
           .order("id").range(from, to)),
         readAllOrderRows<OrderCostRow>((from, to) => supabase.from("orders")
           .select("id, total_amount")
           .eq("company_id", companyId!)
+          .neq("order_type", "interna")
           .is("deleted_at", null)
           .gte("created_at", prevFromStr).lte("created_at", prevToStr)
           .order("id").range(from, to)),

@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261222-ordine-fornitore-riduzione-conferma",
+    "slug": "modificare-ordine-fornitore-quantita-conferma",
+    "title": "Ordine al fornitore: cosa controllare prima di ridurre le quantità",
+    "excerpt": "Il cantiere richiede 42 pezzi, ma ne risultano ancora 60 ordinati? Distingui la variante, la modifica inviata e le quantità confermate dal fornitore.",
+    "category": "Gestione Cantieri",
+    "tags": [
+      "guida generale",
+      "ordine fornitore edilizia",
+      "modifica ordine fornitore",
+      "conferma quantità"
+    ],
+    "publishedAt": "2026-12-22",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/modificare-ordine-fornitore-quantita-conferma.jpg"
+  },
+  {
     "id": "eic-20261221-scelte-cliente-finiture",
     "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
     "title": "Scelte del cliente in cantiere: quando confermare le finiture",

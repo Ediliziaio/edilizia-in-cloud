@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const s = vi.hoisted(() => ({
   permissions: {} as Record<string, boolean>, error: false, save: vi.fn(), retry: vi.fn(),
-  field: { id: "f", name: "Accesso concordato", field_type: "checkbox", options: null as string[] | null },
+  field: { id: "f", name: "Accesso concordato", field_type: "checkbox", options: null as string[] | null, is_required: false, help_text: null as string | null },
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "a" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => s.permissions }));
@@ -31,6 +31,31 @@ describe("campi entità: sola lettura e salvataggio confermato", () => {
     s.permissions.isAdmin = false;
     render(<EntityCustomFieldsSection entityType="warehouse" entityId="stock" />);
     expect(screen.queryByRole("checkbox")).toBeNull(); expect(screen.getByText(/Non hai il permesso di leggere/)).toBeTruthy(); expect(s.save).not.toHaveBeenCalled();
+  });
+  it.each([["supplier", "canEditSettingsSuppliers", "canViewSettingsSuppliers"], ["ticket", "canEditTickets", "canViewTickets"]])("%s: chi vede ma non modifica legge soltanto", (tipo, modifica, vede) => {
+    s.permissions = { isLoading: false, isAdmin: false, solaLettura: false, [vede]: true };
+    const { unmount } = render(<EntityCustomFieldsSection entityType={tipo} entityId="x" soloSeConfigurati />);
+    expect(screen.getByRole("checkbox").getAttribute("data-disabled")).not.toBeNull();
+    unmount();
+    s.permissions[modifica] = true;
+    render(<EntityCustomFieldsSection entityType={tipo} entityId="x" soloSeConfigurati />);
+    expect(screen.getByRole("checkbox").getAttribute("data-disabled")).toBeNull();
+  });
+  it("nelle schede nuove, senza permesso la sezione non occupa spazio", () => {
+    s.permissions = { isLoading: false, isAdmin: false, solaLettura: false };
+    const { container } = render(<EntityCustomFieldsSection entityType="supplier" entityId="x" soloSeConfigurati />);
+    expect(container.textContent).toBe("");
+  });
+  it("istruzioni e obbligo si vedono, e un campo obbligatorio non si svuota", async () => {
+    Object.assign(s.field, { field_type: "text", is_required: true, help_text: "Chiedi al portiere" });
+    try {
+      render(<EntityCustomFieldsSection entityType="warehouse" entityId="stock" />);
+      expect(screen.getByText("Chiedi al portiere")).toBeTruthy();
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Salva campo" }));
+      expect(screen.getByRole("alert").textContent).toBe("Compila questo campo.");
+      expect(s.save).not.toHaveBeenCalled();
+    } finally { Object.assign(s.field, { field_type: "checkbox", is_required: false, help_text: null }); }
   });
   it("gli errori di lettura non diventano 'nessun campo'", async () => {
     s.error = true; render(<EntityCustomFieldsSection entityType="task" entityId="task" />);

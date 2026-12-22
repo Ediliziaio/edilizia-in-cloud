@@ -41,6 +41,8 @@ import {
   mesiApertura, margineAlMese, mesiSostenibili, mesiRitardo, costoRitardo, fmtMesi,
 } from "@/lib/controlloGestione/tempoCommessa";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useSpesaInterne } from "@/hooks/useCommessaInterna";
+import { usePermissions } from "@/hooks/usePermissions";
 
 interface Props {
   anno: number;
@@ -80,6 +82,10 @@ export function TabCommesse({ anno }: Props) {
   const q = useMarginalitaCommesse(anno, statusFilter);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
+
+  // I lavori per sé non hanno un ricavo: una riga sola, fuori dai numeri qui sotto.
+  const { canViewCosts } = usePermissions();
+  const interne = useSpesaInterne(anno, !!canViewCosts);
 
   // Formula condivisa con il dettaglio commessa. I costi legati a un ordine e
   // gli operai già imputati restano costi diretti: qui entra solo la struttura.
@@ -262,6 +268,13 @@ export function TabCommesse({ anno }: Props) {
           </Card>
         )}
       </div>
+
+      {!!interne.data?.quante && (
+        <p className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl border bg-card px-4 py-2 text-sm">
+          <span>{t("Commesse interne")} <span className="text-muted-foreground">({interne.data.quante}) · {t("lavori per te, fuori da preventivato e margini")}</span></span>
+          <span className="font-semibold tabular-nums">{formatCurrency(interne.data.speso)}</span>
+        </p>
+      )}
 
       {/* Filtro stato + ordinamento + semaforo summary */}
       <div className="flex flex-wrap items-center justify-between gap-3">

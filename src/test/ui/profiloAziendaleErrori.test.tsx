@@ -131,7 +131,7 @@ describe("Logo", () => {
   it("carica, fa accettare l'indirizzo al database e SOLO DOPO cancella i file con un'altra estensione", async () => {
     scegli();
     await waitFor(() => expect(stato.toastSonner.success).toHaveBeenCalledOnce());
-    expect(stato.ordine).toEqual(["upload", "update", "list", "remove"]);
+    expect(stato.ordine).toEqual(["upload", "update", "update", "list", "remove"]);
     // il file appena caricato (logo.png) non si cancella; quello vecchio con un'altra estensione sì
     expect(stato.rimossi).toEqual([["az-1/logo.webp"]]);
     expect(stato.aggiornato).toHaveBeenCalledOnce();
@@ -159,7 +159,7 @@ describe("Logo", () => {
     render(<LogoUploader company={stato.azienda as never} onLogoUpdated={stato.aggiornato} />);
     fireEvent.click(screen.getByRole("button", { name: /Rimuovi/ }));
     await waitFor(() => expect(stato.toastSonner.success).toHaveBeenCalledOnce());
-    expect(stato.ordine).toEqual(["update", "list", "remove"]);
+    expect(stato.ordine).toEqual(["update", "update", "list", "remove"]);
     expect(stato.aggiornamenti[0]).toEqual({ logo_url: null });
     expect(stato.rimossi).toEqual([["az-1/logo.png", "az-1/logo.webp"]]);
     expect(stato.aggiornato).toHaveBeenCalledWith(null);

@@ -10,13 +10,23 @@ const db = vi.hoisted(() => ({
   single: vi.fn().mockResolvedValue({ error: null }),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({user:{id:"u"}}) }));
-vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({useT: () => (s:string) => s}));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({useT: () => (s:string, v?:Record<string,string>) => v ? s.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? "") : s}));
 vi.mock("@/integrations/supabase/client", () => ({supabase:{from:(table:string) => {
   expect(table).toBe("preventivi_fasi");
   return db;
 }}}));
 
 afterEach(cleanup);
+
+const menu = () => screen.getByRole("button", { name: /^Stato commerciale/ });
+/** Apre il menu e sceglie la fase: prima si aspetta che la lettura sia finita. */
+async function scegli(nome: string) {
+  await waitFor(() => expect(menu()).toBeEnabled());
+  fireEvent.keyDown(menu(), { key: "Enter" });
+  const voce = await screen.findByRole("menuitem", { name: nome });
+  await waitFor(() => expect(voce).not.toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(voce);
+}
 
 it.each([true,false])("registra la consegna e passa in trattativa (computo=%s)", async (computo) => {
   vi.clearAllMocks();
@@ -26,14 +36,11 @@ it.each([true,false])("registra la consegna e passa in trattativa (computo=%s)",
   render(<QueryClientProvider client={new QueryClient()}>
     <FaseCommerciale companyId="a" computo={computo} id="d" status="bozza" />
   </QueryClientProvider>);
-  const select = screen.getByRole("combobox",{name:"Stato commerciale"});
-  await waitFor(() => expect(select).toBeEnabled());
-  fireEvent.change(select,{target:{value:"inviato"}});
-  await waitFor(() => expect(select).toHaveValue("inviato"));
+  await scegli("Inviato al cliente");
+  await waitFor(() => expect(menu()).toHaveAccessibleName(/Inviato al cliente/));
   expect(db.insert).toHaveBeenCalledWith({company_id:"a",computo_id:computo ? "d" : null,quote_id:computo ? null : "d",fase:"inviato"});
-  await waitFor(() => expect(select).toBeEnabled());
-  fireEvent.change(select,{target:{value:"trattativa"}});
-  await waitFor(() => expect(select).toHaveValue("trattativa"));
+  await scegli("In trattativa");
+  await waitFor(() => expect(menu()).toHaveAccessibleName(/In trattativa/));
   expect(db.update).toHaveBeenCalledWith({fase:"trattativa"});
   expect(db.eq).toHaveBeenCalledWith("fase","inviato");
 });
@@ -45,10 +52,8 @@ it.each(["sr","fv","rst","bagni","tetti","clm","ele","idr","pav","pis"] as const
     render(<QueryClientProvider client={new QueryClient()}>
       <FaseCommerciale companyId="a" modulo={modulo} id="p" status="bozza" />
     </QueryClientProvider>);
-    const select = screen.getByRole("combobox",{name:"Stato commerciale"});
-    await waitFor(() => expect(select).toBeEnabled());
-    fireEvent.change(select,{target:{value:"attesa"}});
-    await waitFor(() => expect(select).toHaveValue("attesa"));
+    await scegli("In attesa di risposta");
+    await waitFor(() => expect(menu()).toHaveAccessibleName(/In attesa di risposta/));
     expect(db.insert).toHaveBeenCalledWith({company_id:"a",computo_id:null,quote_id:null,[modulo+"_id"]:"p",fase:"attesa"});
   },
 );

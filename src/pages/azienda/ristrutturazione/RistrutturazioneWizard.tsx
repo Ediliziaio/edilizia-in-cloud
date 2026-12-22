@@ -1,4 +1,5 @@
 import { specializzazione } from "@/lib/moduli-vendita/settori";
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
@@ -53,6 +54,9 @@ import { anteprimaComputo } from "@/lib/preventivatore/anteprimaComputo";
 import { RITENTA_SALVATAGGIO_DOPO_MS } from "@/lib/moduli/salvataggioProgetto";
 import { avvisaSalvataggioFallito, motivoSalvataggioNonRiuscito, type OpzioniAvviso } from "@/lib/preventivatore/salvataggioFallito";
 import { leggiClienteDelContatto, riempiClienteVuoto } from "@/lib/preventivatore/clienteDalContatto";
+import { leggiSopralluogoRst } from "@/lib/ristrutturazione/catenaSopralluogo";
+import { salvaSopralluogoRst, sopralluogoDelProgetto, useRilievoRst } from "@/lib/ristrutturazione/collegamentoSopralluogo";
+import { riempiBagnoVuoto as riempiVuoti } from "@/lib/bagni/catenaSopralluogo";
 import { righeSenzaPrezzo } from "@/lib/preventivatore/anteprima";
 import * as calcoliRst from "@/lib/ristrutturazione/calcoli";
 import {
@@ -70,7 +74,8 @@ import StepEconomia from "./RistrutturazioneWizard/StepEconomia";
 import StepPdf from "./RistrutturazioneWizard/StepPdf";
 import { EsigenzeCliente } from "@/components/preventivatore/EsigenzeCliente";
 import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esigenze";
-import { ESIGENZE_DI_SERIE } from "@/lib/preventivatore/esigenzeDiSerie";
+import { esigenzeRistrutturazione } from "@/lib/preventivatore/esigenzeDiSerie";
+import { misurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -213,6 +218,33 @@ export default function RistrutturazioneWizard() {
     }
   }, [isNew, urlContactId, urlOpportunityId]);
 
+  // Dal sopralluogo (?sopralluogo=…): il preventivo nasce con misure, indirizzo e note già scritti e resta collegato.
+  const progettoGrezzo = detail?.progetto as unknown as ({ id: string; company_id: string } & Record<string, unknown>) | undefined;
+  const sopralluogoId = isNew ? leggiSopralluogoRst(searchParams) : sopralluogoDelProgetto(progettoGrezzo);
+  const rilievo = useRilievoRst(sopralluogoId);
+  const didPrefillDalRilievoRef = useRef(false);
+  useEffect(() => {
+    if (!isNew || didPrefillDalRilievoRef.current || !rilievo.data) return;
+    didPrefillDalRilievoRef.current = true;
+    const dati = rilievo.data.dati;
+    // Solo i campi ancora vuoti: quello che si è già scritto nel frattempo non si tocca.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- prefill one-shot dal sopralluogo
+    setForm((prev) => riempiVuoti(prev, dati));
+    setDirty(true);
+    if (dati.cliente_id && !urlContactId) {
+      void leggiClienteDelContatto(dati.cliente_id).then((cliente) => {
+        if (cliente) setForm((prev) => riempiClienteVuoto(prev, cliente));
+      });
+    }
+  }, [isNew, rilievo.data, urlContactId]);
+  // Collegamento rimasto nel browser: si riprova a salvarlo, una volta per apertura.
+  const didRisalvaSopralluogoRef = useRef(false);
+  useEffect(() => {
+    if (isNew || !progettoGrezzo || !sopralluogoId || didRisalvaSopralluogoRef.current) return;
+    didRisalvaSopralluogoRef.current = true;
+    if (!leggiSopralluogoRst(progettoGrezzo)) void salvaSopralluogoRst(progettoGrezzo.id, progettoGrezzo.company_id, sopralluogoId);
+  }, [isNew, progettoGrezzo, sopralluogoId]);
+
   // Auto-advance Step 1 → Step 2 dopo creazione iniziale (single-fire).
   const didAutoAdvanceRef = useRef(false);
   useEffect(() => {
@@ -330,9 +362,10 @@ export default function RistrutturazioneWizard() {
   // coi dati dell'immobile, non col tipo preimpostato. Senza useMemo, come Tetti:
   // il compilatore di React non riesce a conservarlo con il modello tra le dipendenze.
   const spec = specializzazione(model?.id);
-  const completion = stepCompletion(model ? { ...form, tipo_intervento: spec ? "altro" : null, immobile_tipo: isSport(model.id) && form.immobile_superficie_mq ? "altro" : form.immobile_tipo } : form, vociAnteprima);
+  const completion = stepCompletion(model ? { ...form, tipo_intervento: null } : form, vociAnteprima);
 
   const { data: templatePdf } = useRstTemplatePdf();
+  const esigenzeEdili = esigenzeRistrutturazione(model?.id, leggiEsigenze(templatePdf?.esigenze));
   // «Come mostrare il computo nel PDF»: le usano il passo PDF e il PDF vero a destra, quindi stanno qui.
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
   const titoloModello = model?.title ?? null;
@@ -341,6 +374,8 @@ export default function RistrutturazioneWizard() {
       titolo: titoloModello,
       ivaDefault: IVA_PREDEFINITA_PCT,
     });
+  // Le misure del passo 2, come sono a video adesso: il computo le propone alle voci.
+  const misure = useMemo(() => misurePasso2("ristrutturazione", form), [form]);
   const statoSalvataggio: StatoSalvataggio = isNew
     ? "nuovo"
     : (upsertMut.isPending || statoComputo === "salvando") ? "salvando"
@@ -354,6 +389,7 @@ export default function RistrutturazioneWizard() {
       setCreating(true);
       try {
         const created = await upsertMut.mutateAsync(await createInput());
+        if (sopralluogoId) await salvaSopralluogoRst(created.id, created.company_id, sopralluogoId);
         navigate(`/azienda/ristrutturazione/${created.id}/modifica`, { replace: true });
       } catch (e) {
         toast.error(tr("Creazione progetto fallita"), {
@@ -446,7 +482,7 @@ export default function RistrutturazioneWizard() {
   return (
     <>
       {/* ── Riprendi bozza: su "nuovo", se esiste una bozza propria ── */}
-      <AlertDialog open={Boolean(isNew && !requestedModel && ultimaBozza && !resumeDismissed)}>
+      <AlertDialog open={Boolean(isNew && !requestedModel && !sopralluogoId && ultimaBozza && !resumeDismissed)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Hai un preventivo in bozza")}</AlertDialogTitle>
@@ -494,7 +530,8 @@ export default function RistrutturazioneWizard() {
             <AlertDialogAction
               onClick={async () => {
                 try {
-                  await upsertMut.mutateAsync(isNew ? await createInput() : { ...form });
+                  const salvato = await upsertMut.mutateAsync(isNew ? await createInput() : { ...form });
+                  if (isNew && sopralluogoId) await salvaSopralluogoRst(salvato.id, salvato.company_id, sopralluogoId);
                   toast.success(tr("Bozza salvata — la ritrovi nella lista"));
                 } catch (e) {
                   toast.error(tr("Salvataggio bozza fallito"), { description: motivoSalvataggioNonRiuscito(e) });
@@ -518,6 +555,7 @@ export default function RistrutturazioneWizard() {
           intervento: isNew ? null : model?.title,
           azioni: !isNew && detail && (
             <>
+              <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="rst" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />
               <ModelloDelPreventivo modulo="ristrutturazione" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} onAggiornato={refetch} />
               <CopiaConAltroModello modulo="ristrutturazione" progetto={detail.progetto} snapshot={savedModel.snapshot} costruisci={modelloAttuale} />
             </>
@@ -547,7 +585,7 @@ export default function RistrutturazioneWizard() {
           onAvanti: handleSaveAndContinue,
           onSalva: isNew ? undefined : () => { void saveProgetto(); },
           etichettaAvanti: isNew ? "Crea e continua" : ultimoPasso ? "Salva" : "Salva e continua",
-          avantiDisabilitato: upsertMut.isPending || creating || Boolean(isNew && requestedModel && !modelSupport.supported),
+          avantiDisabilitato: upsertMut.isPending || creating || (isNew && rilievo.isLoading) || Boolean(isNew && requestedModel && !modelSupport.supported),
           inCorso: upsertMut.isPending || creating,
           ultimoPasso,
           // Al passo PDF, sul telefono, la barra la disegna lo step: indietro · PDF · invia.
@@ -569,15 +607,15 @@ export default function RistrutturazioneWizard() {
             <EsigenzeCliente
               valore={esigenzeDelPreventivo(form)}
               onChange={(v) => onChange("esigenze", v)}
-              libreria={leggiEsigenze(spec || isSport(model?.id) ? (savedModel.snapshot?.template as { esigenze?: unknown } | undefined)?.esigenze : templatePdf?.esigenze)}
+              libreria={spec || isSport(model?.id) ? leggiEsigenze((savedModel.snapshot?.template as { esigenze?: unknown } | undefined)?.esigenze) : esigenzeEdili.libreria}
               dellaCasa={spec ? [{titolo:spec.focus},{titolo:spec.area.start},{titolo:spec.area.end}] : isSport(model?.id) ? [
                 { titolo: "Ridurre i giorni di chiusura", descrizione: "Coordinare i lavori con il calendario di gare e allenamenti." },
                 { titolo: "Mantenere gli accessi aperti", descrizione: "Separare i percorsi degli atleti dalle aree di lavoro." },
                 { titolo: "Semplificare la manutenzione", descrizione: "Definire le attività di cura e la loro frequenza." },
                 { titolo: "Programmare la riapertura", descrizione: "Concordare i controlli da completare prima di riprendere le attività." },
-              ] : ESIGENZE_DI_SERIE.ristrutturazione}
+              ] : esigenzeEdili.dellaCasa}
             />
-            <StepImmobile form={form} onChange={onChange} model={model} />
+            <StepImmobile form={form} onChange={onChange} model={model} rilievo={rilievo.data} />
           </>
         )}
         {currentStep === "computo" && id && detail && (
@@ -594,10 +632,12 @@ export default function RistrutturazioneWizard() {
             aiContext={{ module: "ristrutturazione", title: model?.title ?? "Ristrutturazione", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
             media={detail.media}
+            misure={misure}
+            rilievo={rilievo.data}
           />
         )}
         {currentStep === "media" && id && detail && (
-          <StepMedia progettoId={id} media={detail.media} />
+          <StepMedia progettoId={id} media={detail.media} rilievo={rilievo.data} />
         )}
         {currentStep === "economia" && detail && (
           <StepEconomia

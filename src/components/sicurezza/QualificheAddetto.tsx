@@ -18,6 +18,7 @@ import {
 } from "@/lib/sicurezza/qualificheAddetti";
 import { oggiSicurezza } from "@/lib/sicurezza/fascicolo";
 import { apriFileRiservato } from "@/lib/storagePrivato";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -170,11 +171,12 @@ export function QualificheAddetto({
     <section className="rounded-lg border p-3 space-y-3">
       <button
         type="button"
-        className="w-full text-left text-sm font-semibold"
+        className="flex w-full items-center justify-between gap-2 text-left text-sm font-semibold"
         aria-expanded={aperto}
         onClick={() => setAperto(!aperto)}
       >
-        {t("Formazione, abilitazioni e addestramento")} {aperto ? "−" : "+"}
+        {t("Formazione, abilitazioni e addestramento")}
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${aperto ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {aperto && (
         <>

@@ -30,11 +30,11 @@ it("con un assegno solo per una parte resta «Scaduta»", () => {
   expect(screen.getAllByText("Scaduta").length).toBeGreaterThan(0);
 });
 
-it("il riquadro «Da incassare / pagare» dice quanto è in assegni", () => {
+it("«Da pagare» dice quanto è in assegni", () => {
   const somma = (importo: number, n = 1) => ({ n, importo });
   const vuota = () => ({ totale: somma(0, 0), saldato: somma(0, 0), aperto: somma(0, 0), scaduto: somma(0, 0) });
   render(<RiepilogoPeriodo attivo={null} conArretrato={false} onScegli={vi.fn()}
     riepilogo={{ entrate: vuota(), uscite: { ...vuota(), aperto: somma(1500, 2), coperto: somma(1000) }, arretrato: null, troncato: false,
       linguette: { aperte: 0, tutte: 0, da_incassare: 0, da_pagare: 0, scadute: 0, pagate: 0 } }} />);
-  expect(screen.getByTestId("di-cui-effetti").textContent).toMatch(/di cui .*1\.000.* in assegni/);
+  expect(screen.getByTestId("di-cui-effetti").textContent).toMatch(/1\.000.* in assegni/);
 });

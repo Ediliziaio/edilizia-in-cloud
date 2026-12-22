@@ -14,6 +14,7 @@
  *  5. Economia  — sconto/IVA/detrazione + riepilogo              (Task 19, in arrivo)
  *  6. PDF       — generazione preventivo brandizzato             (Task 22, in arrivo)
  */
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { useStatoPreventivoModulo } from "@/hooks/useStatoPreventivoModulo";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
@@ -70,6 +71,7 @@ import { useTettiModelSupport } from "@/hooks/useTettiModelSupport";
 import { TETTI_TEMPLATE_MODULES, findTettiTemplateModule, type TettiTemplateModuleId } from "@/lib/moduli-vendita/tettiTemplateModules";
 import { makeTetQuoteModel, readTetQuoteModel } from "@/lib/tetti/quoteModel";
 import { getTetTemplatePdf } from "@/hooks/useTettiProgetto";
+import { misurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -339,6 +341,8 @@ export default function TettiWizard() {
     }),
     [vociAnteprima, detail?.progetto, form, templatePdf?.ragione_sociale, effectiveCompany?.name, model],
   );
+  // Le misure del passo 2, come sono a video adesso: il computo le propone alle voci.
+  const misure = useMemo(() => misurePasso2("tetti", form), [form]);
   const statoSalvataggio: StatoSalvataggio = isNew
     ? "nuovo"
     : (upsertMut.isPending || statoComputo === "salvando") ? "salvando"
@@ -515,7 +519,9 @@ export default function TettiWizard() {
           stato: !isNew && detail ? statoMeta : null,
           intervento: isNew ? null : model?.title,
           azioni: !isNew && detail && (
-            <ModelloDelPreventivo
+            <>
+              <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="tetti" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />
+              <ModelloDelPreventivo
               tabella="tet_progetti"
               interventi={TETTI_TEMPLATE_MODULES.filter((m) => !detail.progetto.tipo_intervento || TET_INTERVENTION_TYPES[m.id] === detail.progetto.tipo_intervento)
                 .concat(detail.progetto.tipo_intervento && !TETTI_TEMPLATE_MODULES.some((m) => TET_INTERVENTION_TYPES[m.id] === detail.progetto.tipo_intervento) ? TETTI_TEMPLATE_MODULES : [])}
@@ -524,6 +530,7 @@ export default function TettiWizard() {
               costruisci={(companyId, m) => modelloAttuale(companyId, m as { id: TettiTemplateModuleId })}
               onAggiornato={refetch}
             />
+            </>
           ),
           onEsci: () => { void esci(); },
         }}
@@ -592,6 +599,8 @@ export default function TettiWizard() {
             aiContext={{ module: "tetti", title: model?.title ?? "Tetti", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
             media={detail.media}
+            misure={misure}
+            amianto={form.amianto}
           />
         )}
         {currentStep === "media" && id && detail && (

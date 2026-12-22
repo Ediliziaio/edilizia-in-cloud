@@ -8,7 +8,6 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
@@ -85,17 +84,14 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
-        <div>
-          <CardTitle className="text-base">{t("Cassa in Cloud")}</CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">{t("Collega i punti vendita da cui vuoi importare gli scontrini.")}</p>
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t("Collega i punti vendita da cui vuoi importare gli scontrini.")}</p>
         <Button asChild variant="outline" size="sm">
           <Link to={ARCHIVIO_CASSA}><ReceiptText className="mr-2 h-4 w-4" />{t("Scontrini")}</Link>
         </Button>
-      </CardHeader>
-      <CardContent className="space-y-5">
+      </div>
+      <div className="space-y-5">
         {collegamenti.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento punti vendita…")}</p>}
         {collegamenti.isError && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
@@ -172,7 +168,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
         )}
         {occupato && <p role="status" className="text-sm text-muted-foreground">{t("Operazione in corso…")}</p>}
         {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
-      </CardContent>
+      </div>
       {puoGestire && configAuto && <CassaInCloudAuto companyId={companyId} punto={configAuto} onClose={() => setPuntoAuto(null)} />}
       <AlertDialog open={!!daScollegare} onOpenChange={(open) => { if (!open) setDaScollegare(null); }}>
         <AlertDialogContent>
@@ -186,7 +182,7 @@ function ConfiguraCassa({ companyId }: { companyId: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </div>
   );
 }
 

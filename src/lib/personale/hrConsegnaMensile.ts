@@ -1,6 +1,8 @@
 import type { OstacoloHrMensile } from "@/hooks/useHrMensile";
 import { meseValido } from "./presenze";
 
+/** Quante volte manca la stessa cosa alla stessa persona. */
+export interface RigaRiepilogoMese { tipo: OstacoloHrMensile["tipo"]; profilo_id: string | null; n: number; dal: string | null; al: string | null }
 export interface ControlloHrMese {
   companyId: string;
   mese: string;
@@ -9,6 +11,8 @@ export interface ControlloHrMese {
   pronto: boolean;
   mese_concluso: boolean;
   giornate: number;
+  /** Il conto completo: c'è dopo la migrazione 20300102090000. */
+  riepilogo?: RigaRiepilogoMese[];
 }
 const TIPI = new Set(["giornata_hr", "timbratura_orfana", "richiesta", "calendario", "giornata_mancante", "rapportino_da_consolidare", "assenza_rapportino", "rapportino_attesa", "rapportino_senza_persona", "profilo_ambiguo"]);
 const intero = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
@@ -28,7 +32,10 @@ export function leggiControlloHrMese(raw: unknown, companyId: string, mese: stri
         Number.isFinite(Date.parse(`${o.data}T00:00:00Z`)) && new Date(`${o.data}T00:00:00Z`).toISOString().slice(0, 10) === o.data)) throw errore();
   }
   if (r.pronto && (!r.mese_concluso || !r.giornate || r.totale !== 0)) throw errore();
-  return { companyId, mese, ostacoli: r.ostacoli as OstacoloHrMensile[], totale: r.totale, pronto: r.pronto,
+  // Un riepilogo che non torna col totale non si mostra: meglio l'elenco parziale dichiarato tale.
+  const righe = Array.isArray(r.riepilogo) ? r.riepilogo as RigaRiepilogoMese[] : null;
+  const torna = !!righe && righe.every(x => x && TIPI.has(x.tipo) && intero(x.n) && x.n > 0) && righe.reduce((s, x) => s + x.n, 0) === r.totale;
+  return { ...(torna ? { riepilogo: righe! } : {}), companyId, mese, ostacoli: r.ostacoli as OstacoloHrMensile[], totale: r.totale, pronto: r.pronto,
     mese_concluso: r.mese_concluso, giornate: r.giornate };
 }
 

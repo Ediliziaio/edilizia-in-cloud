@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { TabCedolini } from "@/pages/azienda/personale/tabs/TabCedolini";
 
 const rpc = vi.hoisted(() => vi.fn());
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" }, userRoles: [] as string[] }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true }) }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s, intlCampo: () => "it-IT" }));
 vi.mock("@/pages/azienda/personale/tabs/CaricaBustePagaDialog", () => ({ CaricaBustePagaDialog: (): null => null }));
@@ -26,25 +27,31 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 } }));
 
 it("pubblica solo le bozze della pagina confermata rispettando mese, ricerca e annullamento", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+  const conferma = async (risposta: "Annulla" | "Pubblica") => {
+    fireEvent.click(await screen.findByRole("button", { name: /^Pubblica ora/ }));
+    const domanda = await screen.findByRole("alertdialog");
+    fireEvent.click(within(domanda).getByRole("button", { name: risposta }));
+    return domanda.textContent;
+  };
   rpc.mockResolvedValue({data: 1, error: null});
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   try {
-    render(<QueryClientProvider client={client}><TabCedolini annoIniziale="2026" meseIniziale="4" /></QueryClientProvider>);
+    render(<MemoryRouter><QueryClientProvider client={client}><TabCedolini annoIniziale="2026" meseIniziale="4" /></QueryClientProvider></MemoryRouter>);
     const busta = await screen.findByLabelText("Scarica · Busta paga · Nome00");
     const presenze = screen.getByLabelText("Scarica · Foglio presenze · Nome00");
     expect(busta.closest("tr")).toBe(presenze.closest("tr"));
     expect(busta.closest("td")).not.toBe(presenze.closest("td"));
     fireEvent.click(await screen.findByText("Successivi"));
-    fireEvent.click(screen.getByText("Pubblica ora"));
+    // Prima di pubblicare si legge a chi arriva.
+    expect(await conferma("Annulla")).toContain("Nome20");
     expect(rpc).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Pubblica ora"));
+    await conferma("Pubblica");
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("hr_pubblica_selezione_paghe", {
       p_anno: 2026, p_mese: 4, p_company: "azienda", p_documenti: ["doc20"],
     }));
     fireEvent.change(screen.getByPlaceholderText("Cerca dipendente"), {target:{value:"nome02"}});
-    fireEvent.click(await screen.findByText("Pubblica ora"));
+    await conferma("Pubblica");
     await waitFor(() => expect(rpc).toHaveBeenLastCalledWith("hr_pubblica_selezione_paghe",
       expect.objectContaining({p_documenti: ["doc2"]})));
-  } finally { confirm.mockRestore(); client.clear(); }
+  } finally { client.clear(); }
 });

@@ -77,6 +77,7 @@ beforeEach(() => {
   // ripulire, il «rap_periodo=tutti» di una prova si rimetterebbe nella prova dopo, che
   // invece entra dall'indirizzo nudo.
   sessionStorage.clear();
+  localStorage.clear();
   stato.ruolo = undefined;
   stato.canViewCosts = true;
   stato.canViewGiornale = false;

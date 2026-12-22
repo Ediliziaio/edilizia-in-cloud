@@ -125,7 +125,7 @@ begin
     'ticket', case when p_con_ticket then coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'subject', t.subject, 'status', t.status,
                  'priority', t.priority, 'tipo', t.tipo, 'created_at', t.created_at, 'data_intervento_prevista', t.data_intervento_prevista,
                  'a_pagamento', t.a_pagamento, 'pagato', t.pagato, 'importo_finale', t.importo_finale,
-                 'importo_preventivato', t.importo_preventivato, 'merce_richiesta', t.merce_richiesta) order by t.created_at desc)
+                 'importo_preventivato', t.importo_preventivato, 'merce_richiesta', t.merce_richiesta, 'motivo_gratuito', t.motivo_gratuito) order by t.created_at desc)
         from public.tickets t where t.order_id = p_order_id and t.company_id = p_company_id), '[]'::jsonb) end,
     'rapportini_da_approvare', (select count(*) from public.campo_rapportini r where r.order_id = p_order_id and r.stato = 'inviato'),
     'correzioni_da_approvare', (select count(*) from public.campo_timbrature_correzioni c where c.order_id = p_order_id and c.stato = 'in_attesa'),

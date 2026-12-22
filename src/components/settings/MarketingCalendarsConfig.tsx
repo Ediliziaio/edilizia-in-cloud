@@ -734,9 +734,9 @@ export default function MarketingCalendarsConfig() {
   }, {});
 
   const calendarTypeMeta = (type: string) => {
-    if (type === "team") return { label: t("Team"), variant: "default" as const };
+    if (type === "team") return { label: t("Team"), variant: "outline" as const };
     if (type === "event") return { label: t("Evento"), variant: "outline" as const };
-    return { label: t("Commerciale"), variant: "secondary" as const };
+    return { label: t("Commerciale"), variant: "outline" as const };
   };
 
   const calendarStats = {
@@ -832,9 +832,9 @@ export default function MarketingCalendarsConfig() {
               {calendarStats.total === 1 ? t("1 calendario") : t("{total} calendari", { total: String(calendarStats.total ?? "") })} · {calendarStats.active === 1 ? t("1 abilitato") : t("{active} abilitati", { active: String(calendarStats.active ?? "") })}
             </p>
           )}
-          <p className="text-xs text-muted-foreground">{t("Abilitato non significa pronto per le prenotazioni: completa link e orari segnalati nella riga del calendario.")}</p>
-          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
-            <div className="flex gap-2 flex-wrap items-center">
+          <p className="hidden text-xs text-muted-foreground sm:block">{t("Abilitato non significa pronto per le prenotazioni: completa link e orari segnalati nella riga del calendario.")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="contents">
               <div className="relative max-md:w-full">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="pl-9 w-56 max-md:h-11 max-md:w-full" />
@@ -853,26 +853,26 @@ export default function MarketingCalendarsConfig() {
                 </Button>
               )}
               <Select value={filterStatus} onValueChange={value => { setSoloSenzaOrari(false); setFilterStatus(value); }}>
-                <SelectTrigger className="w-32 max-md:h-11" aria-label={t("Filtra per stato")}><SelectValue placeholder={t("Stato")} /></SelectTrigger>
+                <SelectTrigger className="w-40 max-md:h-11 max-md:w-[calc(50%-0.25rem)]" aria-label={t("Filtra per stato")}><SelectValue placeholder={t("Stato")} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t("Tutti")}</SelectItem>
+                  <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
                   <SelectItem value="active">{t("Attivi")}</SelectItem>
                   <SelectItem value="inactive">{t("Inattivi")}</SelectItem>
                   <SelectItem value="unassigned">{t("Senza responsabile")}</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-32 max-md:h-11" aria-label={t("Filtra per tipo")}><SelectValue placeholder={t("Tipo")} /></SelectTrigger>
+                <SelectTrigger className="w-36 max-md:h-11 max-md:w-[calc(50%-0.25rem)]" aria-label={t("Filtra per tipo")}><SelectValue placeholder={t("Tipo")} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t("Tutti")}</SelectItem>
+                  <SelectItem value="all">{t("Tutti i tipi")}</SelectItem>
                   <SelectItem value="personal">{t("Commerciale")}</SelectItem>
                   <SelectItem value="team">{t("Team")}</SelectItem>
                   <SelectItem value="event">{t("Evento")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="min-h-11">{t("Configura showroom")}</Button>}
-            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="gap-2 max-md:h-11 max-md:w-full">
+            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="max-md:h-11 max-md:grow max-md:basis-[calc(50%-0.25rem)] md:ml-auto">{t("Configura showroom")}</Button>}
+            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className={cn("gap-2 max-md:h-11 max-md:grow max-md:basis-[calc(50%-0.25rem)]", !advancedBooking && "md:ml-auto")}>
               <Plus className="h-4 w-4" /> {t("Nuovo calendario")}
             </Button>
           </div>
@@ -911,22 +911,21 @@ export default function MarketingCalendarsConfig() {
             </Card>
           ) : (
             <div className="min-w-0 max-w-full rounded-md border">
-              <Table wrapperClassName="isolate max-h-[65dvh] rounded-md" className="w-max min-w-full border-separate border-spacing-0 whitespace-nowrap [&_th]:h-10 [&_th]:px-3 [&_th]:text-xs [&_td]:border-t [&_td]:px-3 [&_td]:py-1">
+              <Table wrapperClassName="isolate max-h-[65dvh] rounded-md" className="w-max min-w-full border-separate border-spacing-0 whitespace-nowrap [&_th]:h-10 [&_th]:px-3 [&_th]:text-xs [&_th]:!bg-muted [&_td]:border-t [&_td]:px-3 [&_td]:py-1">
                 <TableHeader className="sticky top-0 z-20 bg-background">
                   <TableRow className="bg-muted/50">
                     <TableHead className="sm:sticky sm:left-0 sm:z-10 bg-muted border-r">{t("Nome")}</TableHead>
+                    <TableHead>{t("Configurazione")}</TableHead>
+                    <TableHead>{t("Stato")}</TableHead>
                     <TableHead>{t("Responsabile")}</TableHead>
                     <TableHead>{t("Durata")}</TableHead>
                     <TableHead>{t("Tipo")}</TableHead>
-                    <TableHead>{t("Stato")}</TableHead>
-                    <TableHead>{t("Configurazione")}</TableHead>
                     <TableHead>{t("Link di prenotazione")}</TableHead>
                     <TableHead>{t("Calendario esterno")}</TableHead>
-                    <TableHead>{t("Account")}</TableHead>
                     <TableHead>{t("Sede base")}</TableHead>
                     <TableHead className="text-right">{t("Appuntamenti")}</TableHead>
                     <TableHead>{t("Aggiornato")}</TableHead>
-                    <TableHead className="text-right lg:sticky lg:right-0 bg-muted border-l">{t("Azioni")}</TableHead>
+                    <TableHead className="text-right lg:sticky lg:right-0 lg:z-10 bg-muted border-l">{t("Azioni")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -938,7 +937,20 @@ export default function MarketingCalendarsConfig() {
                     return (
                     <TableRow key={cal.id} className="group">
                       <TableCell className="sm:sticky sm:left-0 sm:z-10 border-r bg-background group-hover:bg-muted">
-                        <span className="block max-w-[min(22rem,65vw)] truncate font-medium sm:max-w-[min(22rem,30vw)]" title={cal.name}>{cal.name}</span>
+                        <span className="block max-w-[min(22rem,45vw)] truncate font-medium sm:max-w-[min(22rem,30vw)]" title={cal.name}>{cal.name}</span>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          {warnings.length ? (
+                            <span className="text-xs text-amber-700 dark:text-amber-400">{t("Da completare: {valore}", { valore: warnings.join(", ") })}</span>
+                          ) : orariVerificati ? <span className="text-xs text-emerald-700 dark:text-emerald-400">{t("Completa")}</span> : "—"}
+                          {orariVerificati && !calendariConOrari.has(cal.id) && canConfigureCalendar(cal.id) && (
+                            <Button type="button" variant="link" className="h-9 p-0 text-xs" onClick={() => cambiaCalendarioOrari(cal.id)}>{t("Imposta gli orari")}</Button>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-sm:px-2">
+                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
                       </TableCell>
                       <TableCell className="text-muted-foreground">{ownerName(cal.owner_id)}</TableCell>
                       <TableCell>{t("{duration_minutes} min", { duration_minutes: String(cal.duration_minutes ?? "") })}</TableCell>
@@ -950,19 +962,6 @@ export default function MarketingCalendarsConfig() {
                             {cal.default_meeting_provider === "google_meet" && <Badge variant="outline" className="gap-1"><Video className="size-3" />{t("Meet")}</Badge>}
                           </span>;
                         })()}
-                      </TableCell>
-                      <TableCell className="max-sm:px-2">
-                        <Switch checked={cal.is_active} aria-label={t("Attivo: {name}", { name: String(cal.name ?? "") })} disabled={!canConfigureCalendar(cal.id) || toggleActive.isPending} onCheckedChange={(v) => toggleActive.mutate({ id: cal.id, is_active: v })} className="max-md:relative max-md:before:absolute max-md:before:-inset-x-1 max-md:before:-inset-y-2.5 max-md:before:content-['']" />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {warnings.length ? (
-                            <span className="text-xs text-amber-700 dark:text-amber-400">{t("Da completare: {valore}", { valore: warnings.join(", ") })}</span>
-                          ) : orariVerificati ? <span className="text-xs text-emerald-700 dark:text-emerald-400">{t("Completa")}</span> : "—"}
-                          {orariVerificati && !calendariConOrari.has(cal.id) && canConfigureCalendar(cal.id) && (
-                            <Button type="button" variant="link" className="h-9 p-0 text-xs" onClick={() => cambiaCalendarioOrari(cal.id)}>{t("Imposta gli orari")}</Button>
-                          )}
-                        </div>
                       </TableCell>
                       <TableCell>
                         {cal.booking_slug ? (
@@ -993,6 +992,11 @@ export default function MarketingCalendarsConfig() {
                               {cal.external_provider ? <CalendarBrand provider={cal.external_provider} className="size-4" /> : <CalendarDays className="h-4 w-4" />}
                               <span className="truncate">{cal.external_calendar_name || t("Collegato")}</span>
                             </span>
+                            {(account && account !== cal.external_calendar_name ? account : provider) && (
+                              <span className="block truncate text-xs text-muted-foreground" title={account || undefined}>
+                                {account && account !== cal.external_calendar_name ? account : provider}
+                              </span>
+                            )}
                           </button>
                         ) : (
                           <button
@@ -1003,11 +1007,6 @@ export default function MarketingCalendarsConfig() {
                             {t("Non collegato")}
                           </button>
                         )}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        <span className="block max-w-[220px] truncate" title={account || undefined}>
-                          {cal.external_calendar_id ? (account && account !== cal.external_calendar_name ? account : provider || "—") : "—"}
-                        </span>
                       </TableCell>
                       <TableCell className="text-muted-foreground"><span className="block max-w-[200px] truncate" title={address || undefined}>{address || "—"}</span></TableCell>
                       <TableCell className="text-right tabular-nums">{appointmentCountsByCalendar[cal.id] || 0}</TableCell>
@@ -1022,9 +1021,9 @@ export default function MarketingCalendarsConfig() {
                           return format(d, "dd MMM yyyy", { locale: dateFnsCampo() });
                         })()}
                       </TableCell>
-                      <TableCell className="text-right lg:sticky lg:right-0 border-l bg-background group-hover:bg-muted">
+                      <TableCell className="text-right lg:sticky lg:right-0 lg:z-10 border-l bg-background group-hover:bg-muted">
                         <div className="flex items-center justify-end gap-1">
-                          {advancedBooking&&<Button variant="ghost" size="icon" disabled={!canConfigureCalendar(cal.id)} onClick={()=>setWizardCalendarId(cal.id)} aria-label={t("Configura prenotazioni showroom")} className="min-h-11 min-w-11"><CalendarDays className="h-4 w-4"/></Button>}
+                          {advancedBooking&&<Button variant="ghost" size="icon" disabled={!canConfigureCalendar(cal.id)} onClick={()=>setWizardCalendarId(cal.id)} title={t("Configura prenotazioni showroom")} aria-label={t("Configura prenotazioni showroom")} className="max-md:h-11 max-md:w-11"><CalendarDays className="h-4 w-4"/></Button>}
                           <Button variant="ghost" size="icon" onClick={() => setSharingCalendar(cal)} title={t("Condividi il link di prenotazione")} aria-label={t("Condividi il link di «{name}»", { name: String(cal.name ?? "") })} className="max-md:h-11 max-md:w-11">
                             <Share2 className="h-4 w-4" />
                           </Button>

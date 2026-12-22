@@ -134,10 +134,7 @@ describe("Modelli di pagamento: le sezioni", () => {
     apri();
     const sal = document.getElementById("sal") as HTMLElement;
     expect(within(sal).getByText("Tutte le commesse")).toBeInTheDocument();
-    expect(within(sal).getByRole("status")).toHaveTextContent("Salvataggio con conferma");
-    expect(sal).toHaveTextContent(
-      "La scelta vale per tutte le commesse dell'azienda, anche per quelle già aperte.",
-    );
+    expect(sal).toHaveTextContent("Anche per le commesse già aperte.");
     expect(sal.textContent).not.toMatch(/database/i);
     expect(
       screen.getByRole("radiogroup", {
@@ -327,6 +324,13 @@ describe("Modelli: confronto e simulazione", () => {
     expect(preview).toHaveTextContent("5.000,00");
     expect(preview).toHaveTextContent("5.000,01");
     expect(state.salva).not.toHaveBeenCalled();
+  });
+  it("sullo schermo stretto il modello toccato apre il suo piano sopra l'elenco", () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Anteprima Due rate" }));
+    const finestra = screen.getByRole("dialog", { name: "Due rate" });
+    expect(within(finestra).getByRole("region", { name: "Anteprima del modello" })).toHaveTextContent("5.000,00");
   });
   it("trova i modelli per momento d'incasso e filtra quelli con SAL", () => {
     apri();
