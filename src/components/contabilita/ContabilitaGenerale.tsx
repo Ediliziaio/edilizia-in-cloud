@@ -2018,6 +2018,7 @@ function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) 
 /**
  * Un'azienda che inizia la partita doppia a metà vita non ha l'apertura: i saldi di banca, crediti e debiti
  * dell'anno prima non ci sono, e il bilancio mostra solo i flussi dell'anno senza dirlo.
+ * Lo stesso vale se l'anno prima ha scritture ma non è mai stato chiuso: i saldi non sono stati riportati.
  */
 function AperturaMancante({ companyId, anno, scritture }: { companyId: string | undefined; anno: number; scritture: readonly Scrittura[] }) {
   const tr = useT();
@@ -2031,11 +2032,13 @@ function AperturaMancante({ companyId, anno, scritture }: { companyId: string | 
       return count ?? 0;
     },
   });
-  if (scritture.length === 0 || annoPrima.data !== 0) return null;
+  if (scritture.length === 0 || annoPrima.data === undefined) return null;
   if (scritture.some((s) => s.origine === "apertura")) return null;
   return (
     <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
-      {tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
+      {annoPrima.data > 0
+        ? tr("Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.", { anno, prima: anno - 1 })
+        : tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
     </div>
   );
 }

@@ -15,6 +15,7 @@
  */
 import { useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { luogoConsegnaDDT } from "@/lib/ddt/luogoConsegna";
@@ -281,11 +282,13 @@ export function useShipmentDDTPDF() {
           .from("documenti-fiscali")
           .upload(filePath, blob, { upsert: true, contentType: "application/pdf" });
         if (upErr) throw upErr;
-        const { error: updErr } = await supabase
+        const { data: aggiornati, error: updErr } = await supabase
           .from("documenti_fiscali")
           .update({ pdf_url: filePath })
-          .eq("id", docId);
+          .eq("id", docId)
+          .select("id");
         if (updErr) throw updErr;
+        pretendiRigheToccate(aggiornati);
         toast.success("PDF salvato", { description: `DDT-${numero}.pdf allegato al documento` });
         return filePath;
       } catch (e) {
