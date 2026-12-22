@@ -10,7 +10,7 @@ import type { PDFDocumentProxy, PDFDocumentLoadingTask, RenderTask } from "pdfjs
 type Anteprima = { file: File; url: string | null; tipo: "pdf" | "foto" | "tabella" | "non_disponibile" };
 
 /** Disegna solo una pagina su canvas: niente iframe, link, JavaScript o annotazioni del PDF. */
-function PdfLocaleOda({ file }: { file: File }) {
+export function PdfLocaleOda({ file, errorLabel }: { file: File; errorLabel?: string }) {
   const t = useT();
   const contenitore = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -88,7 +88,7 @@ function PdfLocaleOda({ file }: { file: File }) {
       <span>{t("Pagina")} {pagina} {t("di")} {documento.numPages}</span>
       <button type="button" aria-label={t("Pagina successiva")} disabled={pagina >= documento.numPages} onClick={() => setPagina(p => Math.min(documento.numPages, p + 1))} className="rounded border p-1.5 disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
     </div>}
-    {errore ? <p className="p-4 text-sm text-muted-foreground">{t("Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.")}</p>
+    {errore ? <p className="p-4 text-sm text-muted-foreground">{errorLabel ?? t("Anteprima non disponibile per questo file. L'originale resta selezionato: puoi correggere i dati o scegliere un altro documento.")}</p>
       : <><div className="max-h-[72vh] overflow-auto p-3"><canvas ref={canvas} role="img" aria-label={t("Anteprima del documento originale")} className="mx-auto h-auto max-w-full bg-white" /></div>
         {(!documento || disegno) && <p role="status" className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Preparo l'anteprima…")}</p>}</>}
   </div>;
