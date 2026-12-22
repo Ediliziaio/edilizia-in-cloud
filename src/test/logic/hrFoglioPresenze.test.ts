@@ -44,6 +44,11 @@ describe("foglio presenze per il consulente", () => {
     expect(f.giorni[1]).toMatchObject({ settimana: "L", festivo: false });
     // L'8 dicembre è martedì, ma è festa.
     expect(foglio([], { month: "2026-12" }).giorni[7]).toMatchObject({ settimana: "M", festivo: true });
+    // Patrono (salvato in un altro anno) e chiusura dell'azienda sono grigi come le feste nazionali.
+    const festivita = [{ data: "2024-12-10", descrizione: "Santo patrono", ricorrente: true }, { data: "2026-12-24", descrizione: "Chiusura natalizia", ricorrente: false }, { data: "2025-12-23", descrizione: "Chiusura natalizia", ricorrente: false }];
+    const grigi = foglio([], { month: "2026-12", festivita }).giorni.filter((d) => d.festivo).map((d) => d.numero);
+    expect(grigi).toEqual(expect.arrayContaining([10, 24]));
+    expect(grigi).not.toContain(23);
   });
 
   it("scrive le ore come numero e separa ordinarie e straordinari nei totali", () => {

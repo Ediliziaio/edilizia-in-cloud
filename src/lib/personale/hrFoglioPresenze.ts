@@ -3,7 +3,7 @@
  * È il primo foglio dell'Excel e la prima pagina del PDF: il resto del fascicolo serve solo per approfondire.
  */
 import { etichetteAnagraficheHr } from "./hrAnagraficheControllo";
-import { italianHolidays } from "./calendarioLavorativo";
+import { italianHolidays, projectHoliday, type Holiday } from "./calendarioLavorativo";
 import { anomalieCella, causaleGiornata, periodoMensile, type CellaMensile, type RigaMensile } from "./hrMensile";
 import { statoPresenzaHr } from "./presenze";
 
@@ -73,7 +73,7 @@ function cella(c: CellaMensile, data: string, oggi: string, somma: (key: string,
   return { testo: `${it(ore)}\n${causale.sigla}${ass ? ` ${it(ass)}` : ""}`, controlla, fuori: false };
 }
 
-export function preparaFoglioPresenze({ month, rows, codici, oggi, mancanti, controlloCompleto }: {
+export function preparaFoglioPresenze({ month, rows, codici, oggi, mancanti, controlloCompleto, festivita = [] }: {
   month: string; rows: readonly RigaMensile[];
   /** Matricola o codice fiscale, per profilo. */
   codici: ReadonlyMap<string, string>;
@@ -81,9 +81,12 @@ export function preparaFoglioPresenze({ month, rows, codici, oggi, mancanti, con
   /** «profilo|giorno» senza niente di registrato, secondo il controllo del mese. */
   mancanti: ReadonlySet<string>;
   controlloCompleto: boolean;
+  /** Patrono e chiusure dell'azienda; le feste nazionali ci sono sempre. */
+  festivita?: readonly Holiday[];
 }): FoglioPresenze {
   const { giorni } = periodoMensile(month);
-  const feste = new Set(italianHolidays(Number(month.slice(0, 4))).map((h) => h.data));
+  const anno = Number(month.slice(0, 4));
+  const feste = new Set([...italianHolidays(anno).map((h) => h.data), ...festivita.map((h) => projectHoliday(h, anno)?.projectedDate)]);
   const etichette = etichetteAnagraficheHr(rows.map((r) => r.persona));
   const usate = new Set<string>(), totali: Record<string, number> = {}, perGiorno = giorni.map(() => 0);
   let fuori = 0, vuoti = 0, timbrati = 0;
@@ -121,7 +124,7 @@ export function preparaFoglioPresenze({ month, rows, codici, oggi, mancanti, con
       ...causali.map((k) => ({ key: k, label: `${statoPresenzaHr(k).label} (${CAUSALI[k].conta === "ore" ? "ore" : "gg"})` })),
       ...(totali.controllare ? [{ key: "controllare", label: "Da controllare" }] : [])],
     righe, totali, perGiorno: perGiorno.map(due),
-    legenda: ["I numeri sono le ore lavorate, straordinari compresi", ...[...nomi].map(([sigla, nome]) => `${sigla} = ${nome}`), "grigio = sabato, domenica e festivi",
+    legenda: ["I numeri sono le ore lavorate, straordinari compresi", ...[...nomi].map(([sigla, nome]) => `${sigla} = ${nome}`), "grigio = sabato, domenica, festivi e chiusure",
       ...(totali.controllare ? ["arancione = da controllare"] : []), ...(fuori + vuoti + timbrati ? ["? = non confermato, fuori dai totali"] : [])].join("  ·  "),
     avvisi: [
       ...(fuori ? [`${fuori === 1 ? "1 giornata ha" : `${fuori} giornate hanno`} ore o assenze non ancora confermate in Presenze: non ${fuori === 1 ? "è" : "sono"} nei totali.`] : []),

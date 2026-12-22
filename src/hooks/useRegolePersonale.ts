@@ -13,7 +13,7 @@ const DI_PARTENZA: RegolePersonale = { presenze_da_orario_dal: null, presenze_es
 
 export function useRegolePersonale(companyId: string | null | undefined) {
   const qc = useQueryClient();
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["hr-regole-personale", companyId],
     enabled: !!companyId,
     staleTime: 10 * 60 * 1000,
@@ -37,5 +37,5 @@ export function useRegolePersonale(companyId: string | null | undefined) {
     },
     onError: (e) => toast.error(messaggioErrore(e, "Scelta non salvata. Riprova.")),
   });
-  return { disponibile: !!data?.disponibile, regole: data?.regole ?? DI_PARTENZA, salva };
+  return { disponibile: !!data?.disponibile, isLoading, regole: data?.regole ?? DI_PARTENZA, salva };
 }

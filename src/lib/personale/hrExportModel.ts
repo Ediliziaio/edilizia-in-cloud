@@ -2,6 +2,7 @@ import { anomalieCella, causaleGiornata, periodoMensile, type RigaMensile } from
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import type { OstacoloHrMensile } from "@/hooks/useHrMensile";
 import type { HrExportPackage, HrExportColumn, HrExportTable } from "./hrExportDocuments";
+import type { Holiday } from "./calendarioLavorativo";
 import { preparaFoglioPresenze } from "./hrFoglioPresenze";
 import { statoPresenzaHr } from "./presenze";
 
@@ -20,6 +21,8 @@ export interface InputPacchettoHr {
   unassigned: DailyHoursUnassigned[]; orders: Map<string, string>; sites: Map<string, string>;
   canReadSites: boolean; canReadCosts: boolean; obstacles: OstacoloHrMensile[];
   preflightComplete: boolean;
+  /** Calendario dell'azienda: patrono e chiusure in grigio sul foglio presenze. */
+  festivita?: readonly Holiday[];
 }
 
 export function preparaPacchettoHr(input: InputPacchettoHr): HrExportPackage {
@@ -201,7 +204,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     if (!input.preflightComplete) notes.push("Il controllo completo di chiusura non è disponibile o è parziale. Le informazioni esportate non attestano la validazione del mese.");
   }
   const foglio = recipient !== "consulente" ? undefined : preparaFoglioPresenze({
-    month: input.month, rows, oggi, controlloCompleto: input.preflightComplete,
+    month: input.month, rows, oggi, controlloCompleto: input.preflightComplete, festivita: input.festivita,
     codici: new Map(people.map(p => [p.id, p.matricola?.trim() || p.codice_fiscale?.trim() || ""])),
     mancanti: new Set(input.obstacles.filter(o => o.tipo === "giornata_mancante" && o.profilo_id && o.data).map(o => `${o.profilo_id}|${o.data}`)),
   });
