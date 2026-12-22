@@ -76191,5 +76191,6 @@ const dizionario: Dizionario = {
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "You can create the job right away. The signed contract can be uploaded later, if there is one: it is not mandatory.",
   "Aggiornato {quando}": "Updated {quando}",
   "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Grab a card anywhere and drop it on the right column, or use «Move». Actions that need sending or signing are completed in the document.",
+  "Validità scaduta": "Validity expired",
 };
 export default dizionario;

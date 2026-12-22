@@ -76191,5 +76191,6 @@ const dizionario: Dizionario = {
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "تقدر تخلق الطلبية دابا. العقد الموقع تقدر تطلعو من بعد، إلا كان: ماشي ضروري.",
   "Aggiornato {quando}": "تحدّث {quando}",
   "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "شد البطاقة من أي بلاصة وحطها فالعمود المناسب، ولا استعمل «نقل». الإجراءات اللي فيها إرسال ولا توقيع كتكمل فالوثيقة.",
+  "Validità scaduta": "الصلاحية سالات",
 };
 export default dizionario;

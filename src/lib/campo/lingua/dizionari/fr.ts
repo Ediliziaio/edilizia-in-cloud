@@ -76191,5 +76191,6 @@ const dizionario: Dizionario = {
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Tu peux créer le chantier tout de suite. Le contrat signé peut être chargé plus tard, s'il existe : ce n'est pas obligatoire.",
   "Aggiornato {quando}": "Mis à jour {quando}",
   "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Saisissez une fiche n'importe où et déposez-la dans la bonne colonne, ou utilisez «Déplacer». Les actions d'envoi ou de signature se terminent dans le document.",
+  "Validità scaduta": "Validité expirée",
 };
 export default dizionario;

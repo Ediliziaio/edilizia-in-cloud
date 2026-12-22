@@ -76191,5 +76191,6 @@ const dizionario: Dizionario = {
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Puedes crear el encargo enseguida. El contrato firmado se puede subir después, si lo hay: no es obligatorio.",
   "Aggiornato {quando}": "Actualizado {quando}",
   "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Toma una ficha desde cualquier punto y suéltala en la columna correcta, o usa «Mover». Las acciones que requieren envío o firma se completan en el documento.",
+  "Validità scaduta": "Validez vencida",
 };
 export default dizionario;

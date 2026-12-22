@@ -144,8 +144,7 @@ export interface UnifiedRow {
   href: string;
 }
 
-const SCADUTO = { label: "Scaduto", className: "bg-amber-100 text-amber-800 border-amber-200" };
-export const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
+export const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : STATO_UNIF_LABEL[r.stato_unif];
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
 function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
@@ -984,6 +983,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         r.stato_unif = "in_corso";
       }
     }
+    // «Scaduto» non è uno stato (decisione del founder, 22/12/2026): la validità passata è un'informazione,
+    // il preventivo resta aperto e lo stato si cambia come per gli altri (vinto, perso, riapertura).
+    for (const r of rows) if (r.scaduto && r.stato_unif === "perso") r.stato_unif = "in_corso";
     return rows;
   }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   /** Stessa mossa della pipeline: usata dalla pipeline e dal popup del preventivo. */
@@ -1521,7 +1523,8 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                     const tipo = TIPO_LABEL[r.tipo];
                     const stato = targaStato(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
-                    const situazione = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
+                    const situazioneCalcolata = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
+                    const situazione = situazioneCalcolata === "—" && r.scaduto && r.stato_unif === "in_corso" ? tr("Validità scaduta") : situazioneCalcolata;
                     return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {

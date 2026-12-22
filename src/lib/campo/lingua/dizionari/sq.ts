@@ -76468,5 +76468,6 @@ const dizionario: Dizionario = {
   "Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.": "Mund ta krijosh porosinë menjëherë. Kontrata e nënshkruar mund të ngarkohet më vonë, nëse ka: nuk është e detyrueshme.",
   "Aggiornato {quando}": "Përditësuar {quando}",
   "Prendi una scheda in qualsiasi punto e lasciala sulla colonna giusta, oppure usa «Sposta». Le azioni che richiedono invio o firma si completano nel documento.": "Kap një kartë nga çdo pikë dhe lëre në kolonën e duhur, ose përdor «Zhvendos». Veprimet që kërkojnë dërgim ose nënshkrim përfundojnë në dokument.",
+  "Validità scaduta": "Vlefshmëria ka skaduar",
 };
 export default dizionario;

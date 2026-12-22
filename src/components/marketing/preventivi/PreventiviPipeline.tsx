@@ -60,7 +60,8 @@ function ContenutoScheda({ riga: r, selezionata, alterna, correlati, puoModifica
     </div>
     <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
       <span className="text-sm font-semibold tabular-nums text-slate-900">{r.totale != null ? formatCurrency(r.totale) : "—"}</span>
-      {(r.senzaFirma || r.fase || r.scaduto) && <span className={cn("truncate rounded-full border px-1.5 py-px text-[10px] font-medium", stato.className)}>{t(stato.label)}</span>}
+      {(r.senzaFirma || r.fase) ? <span className={cn("truncate rounded-full border px-1.5 py-px text-[10px] font-medium", stato.className)}>{t(stato.label)}</span>
+        : r.scaduto && !scadenza ? <span className="truncate rounded-full border border-amber-200 bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-800">{t("Validità scaduta")}</span> : null}
     </div>
     <div className="flex items-center gap-0.5 border-t px-1.5 py-1 text-slate-500" onPointerDown={e => e.stopPropagation()}>
       <Button type="button" variant="ghost" size="icon" className="size-8" title={t("Apri preventivo")} aria-label={t("Apri {nome}", { nome: r.numero })} onClick={() => navigate(r.href)}><ExternalLink className="size-4" /></Button>
