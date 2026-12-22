@@ -58,12 +58,13 @@ describe("automation email variable contract", () => {
     expect(result.text).toContain("01/10/2026");
     expect(result.text).toContain("example.invalid");
   });
+  // «rapportino.stato» arriva dal dato del segnale (rapportini di cantiere), non da un record.
   it.each(visibleKeys)("every offered variable resolves: %s", async key => {
     const record: Record<string,any> = { id: relatedId };
     for (const fields of Object.values(email.EMAIL_RECORD_FIELDS)) for (const field of fields) record[field] = `value-${field}`;
     Object.assign(record, { id: relatedId, appointment_date: "2026-10-06", appointment_time: "09:30", appointment_end_time: "10:00", value: 0, total: 0 });
     const mock = db(q=>["marketing_custom_fields","marketing_contact_field_values"].includes(q.table) ? { data: [] } : q.table === "companies" ? { data: {name:"Impresa Test",email:"info@example.invalid",phone:"123"} } : q.table === "marketing_contacts" ? {data: contact} : { data: record });
-    const rendered = await resolveText(mock, `{{${key}}}`, contact, company, { strict: true, entityId: contactId, queueItem: { entity_type: "contact", context_json: { payload: { opportunity_id: relatedId, appointment_id: relatedId, order_id: relatedId, quote_id: relatedId, invoice_id: relatedId, task_id: relatedId, ticket_id: relatedId } } } });
+    const rendered = await resolveText(mock, `{{${key}}}`, contact, company, { strict: true, entityId: contactId, queueItem: { entity_type: "contact", context_json: { payload: { opportunity_id: relatedId, appointment_id: relatedId, order_id: relatedId, quote_id: relatedId, invoice_id: relatedId, task_id: relatedId, ticket_id: relatedId, "rapportino.stato": "inviato" } } } });
     expect(rendered).not.toContain("{{"); expect(String(rendered).length).toBeGreaterThan(0);
     for (const q of mock.calls.filter(q=>q.table!=="companies" && !q.table.endsWith("field_values"))) expect(eq(q,"company_id")).toBe(company);
   });
