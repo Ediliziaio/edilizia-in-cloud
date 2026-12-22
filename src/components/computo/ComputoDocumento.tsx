@@ -7,8 +7,7 @@
  * o si spegne si vede subito nell'anteprima.
  */
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import { Briefcase, FileSignature, Loader2, Lock, RotateCcw } from "lucide-react";
+import { FileSignature, Loader2, Lock, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,7 +41,7 @@ const sommarioContratto = (testo: string) => {
   return titoli.length ? titoli.join(" · ") : blocchi.map(b => trattiStampati(b).map(x => x.t).join("")).join(" ").replace(/\s+/g, " ").trim().slice(0, 220);
 };
 
-export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, creaCommessa, sezioniDelModello, premessaDelModello, bozza, onChange, onSostituisci, spesaCliente, ivaInclusa = true, controlli, onVaiA, companyId, disabilitato, condizioniDelModello, invioFirma, puoRiscrivereCondizioni = true }: {
+export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, sezioniDelModello, premessaDelModello, bozza, onChange, onSostituisci, spesaCliente, ivaInclusa = true, controlli, onVaiA, companyId, disabilitato, condizioniDelModello, invioFirma, puoRiscrivereCondizioni = true }: {
   bozza: BozzaComputo;
   onChange: (patch: Partial<BozzaComputo>) => void;
   /** Cambio di formato: tocca più campi insieme (`applicaVarianteComputo`). */
@@ -62,8 +61,6 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
   invioFirma?: ReactNode;
   /** Senza il permesso «Riscrivere le condizioni su un documento» le condizioni contrattuali si leggono e basta. */
   puoRiscrivereCondizioni?: boolean;
-  /** Prepara righe e rate e apre la commessa nuova precompilata. */
-  creaCommessa?: () => Promise<void>;
   /** Le sezioni che il modello dell'azienda ammette: quelle spente lì non escono, qualunque cosa dica la bozza. */
   sezioniDelModello?: Partial<Record<Sezione, boolean>>;
   premessaDelModello?: string;
@@ -73,7 +70,6 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
   campiPersonali?: { chiave: string; etichetta: string }[];
 }) {
   const tr = useT();
-  const [creando, setCreando] = useState(false);
   const [testo, setTesto] = useState<(typeof TESTI)[number][0]>("condizioni");
   const [contrattoAperto, setContrattoAperto] = useState(false);
   const sez = bozza.sezioniPdf;
@@ -260,13 +256,5 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
     </Dialog>
 
     {invioFirma}
-    {creaCommessa && <section aria-label={tr("Commessa")} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-3">
-      <div className="min-w-0"><h3 className="text-sm font-semibold">{tr("Dal preventivo alla commessa")}</h3>
-        <p className="text-xs text-muted-foreground">{tr("Con il preventivo firmato trasferisci cliente, voci e rate. Puoi anche registrare la firma su carta.")}</p></div>
-      <Button type="button" className="min-h-11" size="sm" variant="outline" disabled={creando || disabilitato || !bozza.voci.length} onClick={async () => {
-        setCreando(true);
-        try { await creaCommessa(); } catch (e) { toast.error((e as Error).message); } finally { setCreando(false); }
-      }}>{creando ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Briefcase className="mr-1 h-4 w-4" />}{tr("Crea la commessa")}</Button>
-    </section>}
   </div>;
 }

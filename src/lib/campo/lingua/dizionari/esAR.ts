@@ -3103,7 +3103,6 @@ const dizionario: Dizionario = {
   "Aggiungi il fascicolo di progetto": "Agregar el dossier del proyecto",
   "I capitoli compariranno qui.": "Los capítulos aparecerán acá.",
   "Scegli l'intervento": "Elegí la intervención",
-  "Con il preventivo firmato trasferisci cliente, voci e rate. Puoi anche registrare la firma su carta.": "Con el presupuesto firmado transferís cliente, partidas y plazos. También podés registrar la firma en papel.",
   "L’economia riepiloga il computo completo. In testata trovi gli importi dei capitoli inclusi nel PDF.": "La economía resume las mediciones completas. En el encabezado encontrás los importes de los capítulos incluidos en el PDF.",
   "Le percentuali sono sul totale che paga il cliente: decidi l'IVA nel riquadro sopra per vedere gli importi.": "Los porcentajes son sobre el total que paga el cliente: decidí el IVA en el recuadro de arriba para ver los importes.",
   "Paga a misura la rata {k}": "Pagá por medición el plazo {k}",
