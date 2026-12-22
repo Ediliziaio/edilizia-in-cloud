@@ -13,11 +13,10 @@ const radice = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 // Difetti noti, di altri lotti del piano del 22/12/2026. `oggi` è il valore sbagliato di adesso.
 // Quando il lotto arriva la prova passa e lo script lo dice: si toglie la riga.
 const DICHIARATE = {
-  "STR-singola-spesa": { anomalia: "A09", lotto: 5, oggi: 18 },
-  "STR-variabile": { anomalia: "A07", lotto: 5, oggi: { righe: 0, totale: 0 } },
-  "STR-una-tantum": { anomalia: "A07", lotto: 5, oggi: false },
+  // Arrotondamento: al massimo 1,43 centesimi in 11 mesi, su 3 spese di 180. I totali quadrano.
+  "STR-singola-spesa": { anomalia: "A09", lotto: 5, oggi: 3 },
+  // Segnalato a schermo, non sottratto: va registrato come nota di credito.
   "STR-storno": { anomalia: "A08", lotto: 5, oggi: 0 },
-  "PREV-budget-esaurito": { anomalia: "A05", lotto: 1, oggi: true },
   "FASI-contratto-zero": { anomalia: "A11", lotto: 2, oggi: false },
   // Il database rifiuta la riga (trigger costo_ripartizione_valida): resta un limite della sola formula.
   "QUOTE-oltre-100": { anomalia: "impedito dal database", lotto: null, oggi: 12000 },
@@ -135,12 +134,12 @@ const cent = (euro) => Math.round(euro * 100);
   const foto = (fixedCosts) => m.calculateCompanyStructureSnapshot({
     fixedCosts, employees: [], operationalEmployeeIds: [], orders: [], today: "2026-11-10",
   });
-  prova("STR-variabile", "costo variabile generale senza commessa: si vede fra quelli da attribuire",
+  prova("STR-variabile", "costo variabile generale senza commessa: si vede fra quelli fuori dal riparto",
     { righe: 1, totale: 500 },
-    foto([{ amount: 500, recurrence: "once", cost_type: "variable", category: "Cancelleria" }]).daAttribuire);
+    foto([{ amount: 500, recurrence: "once", cost_type: "variable", category: "Cancelleria" }]).fuoriRiparto);
   const una = foto([{ amount: 1200, recurrence: "once", cost_type: "fixed", category: "Consulenza" }]);
   prova("STR-una-tantum", "spesa fissa una tantum: compare da qualche parte", true,
-    una.fixedCostsMonthly + una.daAttribuire.totale + una.giaContati.totale > 0);
+    una.fixedCostsMonthly + una.daAttribuire.totale + una.giaContati.totale + una.fuoriRiparto.totale > 0);
   prova("STR-storno", "nota di credito su un affitto: abbassa la struttura", -100,
     m.spesaFissaMensile({ amount: -100, recurrence: "monthly", cost_type: "fixed", category: "Affitto" }));
 }

@@ -199,7 +199,7 @@ it("008 distingue la perdita già a budget dallo scostamento, anche nella vista 
 });
 
 it("con la struttura nota la perdita minima la comprende, anche se il margine diretto resta positivo", () => {
-  const vista = render(<PrevisioneFineLavori orderId="008" mostraMargini maturatoStimato={false} impegniOda={0} subappaltiDaMaturare={0}
+  const vista = render(<PrevisioneFineLavori orderId="008" mostraMargini maturatoStimato={false} impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0}
     ricavi={{ budget: 1000, maturati: 500, finali: 1000 }} struttura={{ budget: 300, maturata: 100, futura: 200 }}
     righe={[{ key: "manodopera", label: "Manodopera", preventivo: 900, consuntivo: 900, gruppo: "diretti" }]} />);
   expect(vista.container.textContent).toContain("Perdita minima dopo struttura · 200,00");
