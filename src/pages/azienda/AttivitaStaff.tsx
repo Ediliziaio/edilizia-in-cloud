@@ -739,7 +739,9 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
               </div>
             </details>
             <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
-            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
+            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}
+              {formCollegamento && <span className="ml-2 break-words text-primary">{formCollegamento.etichetta}</span>}
+            </summary>
             <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
               {companyId && dialogOpen && <Suspense fallback={null}><TaskLinks key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra}/></Suspense>}
               {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
@@ -1216,6 +1218,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               {isDone ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
             </button>
           )}
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
           {/* Title */}
           <button draggable={!!calendarDrag && canManage && !isDone && !blocked && (isAdmin || !t.ufficio_id || t.created_by === user?.id)}
             onDragStart={event => {
@@ -1228,6 +1231,13 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             }}
             onDragEnd={() => { if (calendarDrag) calendarDrag.current = null; }}
             ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" className={`min-w-0 flex-1 break-words py-1 text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          {collegata && (hrefCollegata ? (
+            <Link to={hrefCollegata} onClick={e => { e.stopPropagation(); ricorda(t.id); }}
+              className="max-w-[52%] truncate text-xs font-medium text-primary hover:underline" title={collegata.testo}>
+              {collegata.testo}
+            </Link>
+          ) : <span className="max-w-[52%] truncate text-xs text-muted-foreground" title={collegata.testo}>{collegata.testo}</span>)}
+          </div>
           {indicators}
           {columns.order&&<span style={{width:columns.width}} className="hidden min-w-0 truncate text-xs text-muted-foreground lg:block" title={t.order?.order_code}>{t.order?.order_code || (t.order_id ? tr("Commessa") : "—")}</span>}
           {columns.status&&<span className={cn("hidden w-24 rounded-md border py-1 text-center text-xs sm:block",stCfg.className)}>{tr(stCfg.label)}</span>}
