@@ -12,8 +12,9 @@ import {
   type DocumentoCantiere,
 } from "@/lib/orders/documentiCantiere";
 import {
-  cantiereSuDueRighe,
+  clienteCommessa,
   codiceAccanto,
+  commessaInColonna,
   nomeCantiere,
   oreDi,
   personeDi,
@@ -101,9 +102,12 @@ export function TabellaDocumentiCantiere({
     { chiave: "data", titolo: t("Data"), prima: true, valore: (d) => d.data, classe: "w-[6.5rem] px-3 py-2 font-medium" },
     { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
     ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
-    { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => Object.values(cantiereSuDueRighe(d.riga.order)).join(" "), classe: "w-[19%] px-3 py-2 font-medium" },
+    { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => commessaInColonna(d.riga.order), classe: "w-[17%] px-3 py-2 font-medium" },
+    { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-[13%] px-3 py-2 font-medium" },
+    { chiave: "descrizione_commessa", titolo: t("Descrizione commessa"), spenta: true, valore: (d) => d.riga.order?.description?.trim() || null, classe: "w-[15%] px-3 py-2 font-medium" },
+    { chiave: "indirizzo", titolo: t("Indirizzo"), spenta: true, valore: (d) => (d.riga.order as RapportinoRiga["order"])?.work_address?.trim() || null, classe: "w-[14%] px-3 py-2 font-medium" },
     { chiave: "lavori", titolo: t("Lavori eseguiti"), valore: (d) => descrizioneDi(d), classe: "px-3 py-2 font-medium" },
-    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-[17%] px-3 py-2 font-medium" },
+    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-[14%] px-3 py-2 font-medium" },
     { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-20 px-3 py-2 font-medium" },
     { chiave: "foto", titolo: t("Foto"), destra: true, valore: (d) => fotoDi(d) || null, classe: "w-14 px-3 py-2 font-medium" },
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-24" : "w-20", "px-3 py-2 font-medium") },
@@ -142,13 +146,13 @@ export function TabellaDocumentiCantiere({
                   ? nomeCantiereGiornale(d.riga)
                   : nomeCantiere(d.riga);
               const cantiere = cantiereDi(d);
-              const sopraSotto = cantiereSuDueRighe(d.riga.order);
-              const interoCantiere = [sopraSotto.titolo, sopraSotto.dettaglio].filter(Boolean).join(" · ");
-              const vistaCantiere = (
-                <>
-                  <span className="line-clamp-2 break-words">{sopraSotto.titolo}</span>
-                  {sopraSotto.dettaglio && <span className="block truncate text-xs font-normal text-slate-500">{sopraSotto.dettaglio}</span>}
-                </>
+              const commessa = d.riga.order as RapportinoRiga["order"];
+              const interoCantiere = [...new Set([commessaInColonna(commessa), clienteCommessa(commessa), commessa?.description?.trim()])].filter(Boolean).join(" · ");
+              const vistaCantiere = <span className="line-clamp-2 break-words">{commessaInColonna(commessa)}</span>;
+              const testoBreve = (voce: string, testo: string | null | undefined) => (
+                <td data-voce={voce} className={cn("break-words px-3 py-2 text-slate-600", !testo && "vuota")} title={testo || undefined}>
+                  <span className="whitespace-normal line-clamp-2">{testo || "—"}</span>
+                </td>
               );
               const descrizione = descrizioneDi(d) || t("Nessuna descrizione");
               const persone =
@@ -233,6 +237,9 @@ export function TabellaDocumentiCantiere({
                         )}
                       </td>
                     ),
+                    cliente: testoBreve("cliente", clienteCommessa(commessa)),
+                    descrizione_commessa: testoBreve("descrizione_commessa", commessa?.description?.trim()),
+                    indirizzo: testoBreve("indirizzo", commessa?.work_address?.trim()),
                     lavori: (
                       <td data-voce="lavori" className="break-words px-3 py-2 text-slate-700">
                         <span className="whitespace-normal line-clamp-2" title={descrizione}>{descrizione}</span>

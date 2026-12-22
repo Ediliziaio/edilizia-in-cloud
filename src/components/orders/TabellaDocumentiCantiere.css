@@ -34,6 +34,9 @@
   .documenti-cantiere td[data-voce="cantiere"] > :is(button, a) {
     padding: .375rem 0;
   }
+  .documenti-cantiere td[data-voce].vuota {
+    display: none;
+  }
   .documenti-cantiere td[data-voce="azioni"] {
     margin-left: auto;
   }

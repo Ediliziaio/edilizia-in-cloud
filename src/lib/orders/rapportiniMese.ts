@@ -32,7 +32,7 @@ export interface RapportinoRiga {
   campi_extra?: unknown;
   foto_urls?: string[] | null;
   costo_manodopera?: number | string | null;
-  order?: { order_code?: string | null; client_name?: string | null; description?: string | null; work_address?: string | null } | null;
+  order?: { order_code?: string | null; client_name?: string | null; cliente_scheda?: string | null; description?: string | null; work_address?: string | null } | null;
   operaio?: { first_name?: string | null; last_name?: string | null } | null;
   dipendente?: { first_name?: string | null; last_name?: string | null } | null;
 }
@@ -87,6 +87,13 @@ export function codiceAccanto(o: CommessaNome): string {
   return codice === nomeCommessa(o) ? "" : codice;
 }
 
+/** Il cliente: il nome scritto sulla commessa, altrimenti quello della sua scheda. */
+export const clienteCommessa = (o: RapportinoRiga["order"]) => pulito(o?.client_name) || pulito(o?.cliente_scheda);
+
+/** La colonna «Cantiere» accanto alla colonna «Cliente»: il codice, che spesso è già il nome. */
+export const commessaInColonna = (o: RapportinoRiga["order"]) =>
+  pulito(o?.order_code) || pulito(o?.description) || clienteCommessa(o) || "Commessa non disponibile";
+
 /** Il cantiere su due righe: sopra il cliente o il codice, sotto il resto. Il codice si vede sempre. */
 export function cantiereSuDueRighe(o: CommessaNome): { titolo: string; dettaglio: string } {
   const cliente = pulito(o?.client_name), codice = pulito(o?.order_code), lavoro = pulito(o?.description);
@@ -123,7 +130,7 @@ export function campiRicercaRapportino(r: RapportinoRiga): readonly unknown[] {
     return [[item.nome, item.name, item.descrizione, item.description, item.note, item.codice, item.codice_articolo, item.unita, item.unita_misura]];
   }) : [];
   return [[r.descrizione_lavori, r.note, r.meteo, r.motivo_rifiuto,
-    nomeCantiere(r), r.order?.client_name, r.order?.order_code, r.order?.description, r.order?.work_address,
+    nomeCantiere(r), r.order?.client_name, r.order?.cliente_scheda, r.order?.order_code, r.order?.description, r.order?.work_address,
     ...personeDi(r).map(p => p.nome)], ...descrizioni(r.fasi_lavorate),
     ...descrizioni(r.materiali_usati), ...descrizioni(r.mezzi_usati),
     ...leggiValori(r.campi_extra).map(v => [v.etichetta, valoreInTesto(v), v.fase_nome]),
