@@ -97,23 +97,32 @@ function CartelleDocumentiConfig() {
 
       <SezioneImpostazione
         id="cartelle"
-        titolo={t("Cartelle dei documenti")}
-        descrizione={t("Le stesse cartelle valgono per tutte le commesse. Ogni modifica si salva subito.")}
+        titolo={t("Le stesse cartelle in tutte le commesse")}
+        descrizione={t("Ogni modifica si salva subito.")}
         ambito={!isLoading && !isError ? <Badge variant="outline">{t("{n} attive", { n: attive.length })}</Badge> : undefined}
         azione={busy ? <span role="status" className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />{t("Salvataggio…")}</span> : undefined}
       >
-        <div className="space-y-2 px-4 py-3 text-xs text-muted-foreground">
-          <p>
-            <strong className="font-medium text-foreground">{t("Visibile al cliente:")}</strong> {t("i file nuovi di quella cartella si vedono nell'area clienti.")} <strong className="font-medium text-foreground">{t("Obbligatoria:")}</strong> {t("la commessa segnala «Mancano» finché la cartella è vuota.")}
-          </p>
-          <p>{t("La visibilità è proposta per i nuovi file: i documenti già caricati conservano la scelta impostata sul singolo file.")}</p>
-          <AvvisoAreaClienti />
+        <div className="space-y-2.5 px-4 py-3 text-xs text-muted-foreground">
+          <dl className="grid gap-x-8 gap-y-2.5 md:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-foreground">{t("Visibile al cliente")}</dt>
+              <dd>
+                {t("I nuovi file della cartella si vedono nell'area clienti.")}
+                <AvvisoAreaClienti className="mt-0.5" />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-foreground">{t("Obbligatoria")}</dt>
+              <dd>{t("Se la cartella è vuota, la commessa lo segnala.")}</dd>
+            </div>
+          </dl>
           <details>
-            <summary className="cursor-pointer">{t("Come si sceglie la cartella di un file e cosa si conta")}</summary>
-            <p className="mt-2">
-              {t("Quando carichi un file, la cartella viene proposta dal nome tra quelle attive dell’azienda («fattura…» cerca una cartella per le fatture). Puoi cambiarla: non viene creata una cartella nuova.")}
-            </p>
-            <p className="mt-2">{t("File caricati in tutte le commesse dell’azienda. I documenti del cliente collegati alla commessa, senza copiarli, restano nella sua anagrafica e non entrano in questo conteggio.")}</p>
+            <summary className="cursor-pointer">{t("Come funziona")}</summary>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              <li>{t("I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.")}</li>
+              <li>{t("Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.")}</li>
+              <li>{t("Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.")}</li>
+            </ul>
           </details>
         </div>
 

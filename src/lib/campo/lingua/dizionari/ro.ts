@@ -77122,6 +77122,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "Diferența trebuie să depășească ambele valori. Gol: este valabil numărul gri.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Marfă sosită și nicio factură legată: după aceste zile avizul ajunge printre cele «niciodată facturate». Gol: este valabil numărul gri.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Oprit: niciun avertisment. Comparația rămâne în pagina scadențarului, dar trebuie să mergi să o vezi.",
-  "Come si sceglie la cartella di un file e cosa si conta": "Cum se alege dosarul unui fișier și ce se numără",
+  "Le stesse cartelle in tutte le commesse": "Aceleași dosare în toate lucrările",
+  "Ogni modifica si salva subito.": "Fiecare modificare se salvează imediat.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "Fișierele noi din dosar se văd în zona clienților.",
+  "Se la cartella è vuota, la commessa lo segnala.": "Dacă dosarul este gol, lucrarea o semnalează.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "Fișierele deja încărcate rămân cum sunt: «Vizibil clientului» este valabil doar pentru cele noi.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "Când încarci un fișier, dosarul este propus după nume: «fattura…» merge în cel al facturilor. Îl poți schimba.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "Numărul include fișierele din toate lucrările, nu documentele din fișa clientului.",
 };
 export default dizionario;

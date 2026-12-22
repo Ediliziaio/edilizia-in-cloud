@@ -76825,6 +76825,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "Die Differenz muss beide Werte überschreiten. Leer: Es gilt die graue Zahl.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Ware eingetroffen und keine Rechnung verknüpft: Nach diesen Tagen gilt der Lieferschein als «nie berechnet». Leer: Es gilt die graue Zahl.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Aus: keine Warnung. Der Vergleich bleibt auf der Seite der Fälligkeiten, man muss ihn aber selbst ansehen.",
-  "Come si sceglie la cartella di un file e cosa si conta": "Wie der Ordner einer Datei gewählt wird und was gezählt wird",
+  "Le stesse cartelle in tutte le commesse": "Dieselben Ordner in allen Aufträgen",
+  "Ogni modifica si salva subito.": "Jede Änderung wird sofort gespeichert.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "Neue Dateien im Ordner sind im Kundenbereich sichtbar.",
+  "Se la cartella è vuota, la commessa lo segnala.": "Ist der Ordner leer, weist der Auftrag darauf hin.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "Bereits hochgeladene Dateien bleiben unverändert: «Für den Kunden sichtbar» gilt nur für neue.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "Beim Hochladen wird der Ordner nach dem Namen vorgeschlagen: «fattura…» kommt zu den Rechnungen. Du kannst ihn ändern.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "Die Zahl zählt die Dateien aller Aufträge, nicht die Dokumente der Kundenkartei.",
 };
 export default dizionario;

@@ -76825,6 +76825,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "خاص الفرق يفوت القيمتين بجوج. خاوي: كيتحسب الرقم الرمادي.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "السلعة وصلات وما كاين حتى فاتورة مربوطة: من بعد هاد الأيام البون كيمشي مع «ما تفوترش». خاوي: كيتحسب الرقم الرمادي.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "مطفي: ما كاين حتى تنبيه. المقارنة كتبقى فصفحة الاستحقاقات، ولكن خاصك تمشي تشوفها.",
-  "Come si sceglie la cartella di un file e cosa si conta": "كيفاش كيتختار الدوسي ديال الملف وشنو كيتحسب",
+  "Le stesse cartelle in tutte le commesse": "نفس الدوسيات فجميع الأشغال",
+  "Ogni modifica si salva subito.": "كل تغيير كيتسجل دغيا.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "الملفات الجداد ديال الدوسي كيبانو ففضاء الزبناء.",
+  "Se la cartella è vuota, la commessa lo segnala.": "إلا كان الدوسي خاوي، الشغل كينبه عليه.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "الملفات اللي طلعو من قبل كيبقاو كيف ما هوما: «يبان للزبون» كيخدم غير على الجداد.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "ملي كتطلع ملف، الدوسي كيتقترح من السمية: «fattura…» كيمشي لدوسي الفواتير. تقدر تبدلو.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "الرقم كيحسب ملفات جميع الأشغال، ماشي وثائق بطاقة الزبون.",
 };
 export default dizionario;

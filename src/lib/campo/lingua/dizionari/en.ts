@@ -76825,6 +76825,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "The difference must exceed both values. Empty: the grey number applies.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Goods received and no linked invoice: after these days the delivery note is listed as «never invoiced». Empty: the grey number applies.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Off: no alert. The comparison stays on the due dates page, but you have to go and look at it.",
-  "Come si sceglie la cartella di un file e cosa si conta": "How a file's folder is chosen and what is counted",
+  "Le stesse cartelle in tutte le commesse": "The same folders in every job",
+  "Ogni modifica si salva subito.": "Every change is saved right away.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "New files in the folder are visible in the customer area.",
+  "Se la cartella è vuota, la commessa lo segnala.": "If the folder is empty, the job flags it.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "Files already uploaded stay as they are: «Visible to the customer» applies only to new ones.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "When you upload a file, the folder is suggested from its name: «fattura…» goes to the invoices one. You can change it.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "The number counts files from all jobs, not the documents in the customer record.",
 };
 export default dizionario;

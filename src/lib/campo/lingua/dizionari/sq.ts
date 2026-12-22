@@ -77102,6 +77102,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "Diferenca duhet t'i kalojë të dyja vlerat. Bosh: vlen numri në gri.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Malli ka mbërritur dhe asnjë faturë e lidhur: pas këtyre ditëve fletëdërgesa kalon te «të pafaturuarat». Bosh: vlen numri në gri.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Fikur: asnjë njoftim. Krahasimi mbetet te faqja e afateve, por duhet të shkosh ta shohësh.",
-  "Come si sceglie la cartella di un file e cosa si conta": "Si zgjidhet dosja e një skedari dhe çfarë numërohet",
+  "Le stesse cartelle in tutte le commesse": "Të njëjtat dosje në të gjitha punimet",
+  "Ogni modifica si salva subito.": "Çdo ndryshim ruhet menjëherë.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "Skedarët e rinj të dosjes shihen në zonën e klientëve.",
+  "Se la cartella è vuota, la commessa lo segnala.": "Nëse dosja është bosh, punimi e sinjalizon.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "Skedarët e ngarkuar mbeten siç janë: «I dukshëm për klientin» vlen vetëm për të rinjtë.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "Kur ngarkon një skedar, dosja propozohet nga emri: «fattura…» shkon te faturat. Mund ta ndryshosh.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "Numri përfshin skedarët e të gjitha punimeve, jo dokumentet e kartelës së klientit.",
 };
 export default dizionario;

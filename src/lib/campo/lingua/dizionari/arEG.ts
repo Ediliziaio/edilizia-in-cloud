@@ -76825,6 +76825,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "لازم الفرق يعدّي القيمتين. فاضي: يتحسب الرقم الرمادي.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "البضاعة وصلت ومفيش فاتورة مربوطة: بعد الأيام دي الإذن يبقى ضمن «ما اتفوترش». فاضي: يتحسب الرقم الرمادي.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "مقفول: مفيش تنبيه. المقارنة تفضل في صفحة الاستحقاقات، بس لازم تروح تشوفها.",
-  "Come si sceglie la cartella di un file e cosa si conta": "إزاي بيتحدد فولدر الملف وإيه اللي بيتحسب",
+  "Le stesse cartelle in tutte le commesse": "نفس الفولدرات في كل الشغلانات",
+  "Ogni modifica si salva subito.": "كل تعديل بيتحفظ على طول.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "الملفات الجديدة في الفولدر بتظهر في منطقة العملاء.",
+  "Se la cartella è vuota, la commessa lo segnala.": "لو الفولدر فاضي، الشغلانة بتنبّه.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "الملفات اللي اترفعت قبل كده تفضل زي ما هي: «ظاهر للعميل» للجديد بس.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "لما ترفع ملف، الفولدر بيتقترح من الاسم: «fattura…» يروح لفولدر الفواتير. تقدر تغيّره.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "الرقم بيحسب ملفات كل الشغلانات، مش مستندات بيانات العميل.",
 };
 export default dizionario;

@@ -76825,6 +76825,12 @@ const dizionario: Dizionario = {
   "La differenza deve superare tutti e due i valori. Vuoto: vale il numero in grigio.": "La diferencia debe superar los dos valores. Vacío: vale el número en gris.",
   "Merce arrivata e nessuna fattura collegata: dopo questi giorni la bolla finisce fra le «mai fatturate». Vuoto: vale il numero in grigio.": "Mercancía recibida y ninguna factura vinculada: tras estos días el albarán pasa a «nunca facturados». Vacío: vale el número en gris.",
   "Spento: nessun avviso. Il confronto resta nella pagina dello scadenzario, ma bisogna andarlo a guardare.": "Apagado: ningún aviso. La comparación sigue en la página de vencimientos, pero hay que ir a mirarla.",
-  "Come si sceglie la cartella di un file e cosa si conta": "Cómo se elige la carpeta de un archivo y qué se cuenta",
+  "Le stesse cartelle in tutte le commesse": "Las mismas carpetas en todas las obras",
+  "Ogni modifica si salva subito.": "Cada cambio se guarda al momento.",
+  "I nuovi file della cartella si vedono nell'area clienti.": "Los archivos nuevos de la carpeta se ven en el área de clientes.",
+  "Se la cartella è vuota, la commessa lo segnala.": "Si la carpeta está vacía, la obra lo avisa.",
+  "I file già caricati restano come sono: «Visibile al cliente» vale solo per i nuovi.": "Los archivos ya subidos quedan como están: «Visible para el cliente» vale solo para los nuevos.",
+  "Quando carichi un file, la cartella viene proposta dal nome: «fattura…» va in quella delle fatture. Puoi cambiarla.": "Al subir un archivo, la carpeta se propone según el nombre: «fattura…» va a la de facturas. Puedes cambiarla.",
+  "Il numero conta i file di tutte le commesse, non i documenti dell'anagrafica del cliente.": "El número cuenta los archivos de todas las obras, no los documentos de la ficha del cliente.",
 };
 export default dizionario;

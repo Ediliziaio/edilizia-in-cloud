@@ -56,14 +56,14 @@ describe("Cartelle documenti: si capisce cosa fanno i due interruttori", () => {
 
   it("la spiegazione dei due interruttori si legge subito: non è chiusa in un «dettaglio»", () => {
     apri();
-    const spiegazione = screen.getByText(/i file nuovi di quella cartella si vedono/);
+    const spiegazione = screen.getByText(/I nuovi file della cartella si vedono/);
     expect(spiegazione.closest("details")).toBeNull();
-    expect(spiegazione).toHaveTextContent("la commessa segnala «Mancano» finché la cartella è vuota");
+    expect(screen.getByText("Se la cartella è vuota, la commessa lo segnala.").closest("details")).toBeNull();
   });
 
   it("resta chiuso solo il dettaglio su come si sceglie la cartella di un file", () => {
     apri();
-    const dettaglio = screen.getByText("Come si sceglie la cartella di un file e cosa si conta").closest("details");
+    const dettaglio = screen.getByText("Come funziona").closest("details");
     expect(dettaglio).not.toBeNull();
     expect(dettaglio).not.toHaveAttribute("open");
     expect(within(dettaglio as HTMLElement).getByText(/viene proposta dal nome/)).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe("Cartelle documenti: si capisce cosa fanno i due interruttori", () => {
   it("nessun titolo di primo livello; i riquadri sono titoli di secondo livello", () => {
     apri();
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cartelle dei documenti", "Archiviate"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Le stesse cartelle in tutte le commesse", "Archiviate"]);
   });
 
   it("lo spazio di archiviazione è del piano, non delle cartelle: sta in fondo, dopo le archiviate", () => {
