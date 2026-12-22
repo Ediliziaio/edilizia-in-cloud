@@ -38,8 +38,9 @@ END $x$;`;
       grant all on f24_entries, fiscal_reports to authenticated, anon; grant usage on schema auth, private to authenticated;
       insert into f24_entries(company_id,importo) values('${az}',10),('${altra}',20);
       insert into fiscal_reports(company_id,report_type,status) values('${az}','lipe','draft'),('${az}','cu','draft'),('${altra}','lipe','draft');
-      ${cu("commercial_raw_rpc_602651", "security definer")} ${cu("commercial_rls_rpc_602651", "")}
-      insert into private.commercial_rpc_versions select 'cu_componi(uuid,integer)', pg_get_functiondef('private.commercial_raw_rpc_602651(uuid,integer)'::regprocedure);`);
+      ${cu("commercial_raw_rpc_4242", "security definer")} ${cu("commercial_rls_rpc_4242", "")}
+      insert into private.commercial_rpc_versions select 'cu_componi(uuid,integer)', pg_get_functiondef('private.commercial_raw_rpc_4242(uuid,integer)'::regprocedure);
+      create function public.cu_componi(p_company_id uuid, p_anno integer) returns text language sql as $$select private.commercial_raw_rpc_4242(p_company_id,p_anno)$$;`);
     expect(await come(impiegato, "select 1 from f24_entries")).toHaveLength(1); // il difetto di partenza
     await db.exec(await migrazione());
     await db.exec(await migrazione()); // si può rilanciare
@@ -63,7 +64,7 @@ END $x$;`;
     await expect(come(admin, "truncate fiscal_reports")).rejects.toThrow(/permission denied/);
   });
   it("la CU con le paghe esce solo a chi amministra", async () => {
-    const cu = `select private.commercial_raw_rpc_602651('${az}',2026) v`;
+    const cu = `select private.commercial_raw_rpc_4242('${az}',2026) v`;
     await expect(come(impiegato, cu)).rejects.toThrow(/Accesso negato/);
     await expect(come(finanza, cu)).rejects.toThrow(/Accesso negato/);
     expect(await come(admin, cu)).toEqual([{ v: "paghe" }]);

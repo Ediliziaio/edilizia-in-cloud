@@ -49,11 +49,15 @@ $elenco$;
 
 DO $contabilita_doppi$
 DECLARE
-  v_def text; x record; v_dove text;
+  v_def text; x record; v_dove text; v_n text;
 BEGIN
+ -- Il numero delle copie interne cambia da un database all'altro: si legge dalla funzione pubblica.
+ v_n := substring(pg_get_functiondef('public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure)
+                  from 'commercial_[a-z]+_rpc_([0-9]+)');
  -- Le due copie della funzione e quella da cui il controllo commerciale la ricostruisce restano uguali.
- FOREACH v_dove IN ARRAY ARRAY['private.commercial_raw_rpc_1159044(uuid,integer,uuid)',
-                               'private.commercial_rls_rpc_1159044(uuid,integer,uuid)', 'originale'] LOOP
+ FOREACH v_dove IN ARRAY CASE WHEN v_n IS NULL THEN ARRAY['public.contabilita_genera_da_documenti(uuid,integer,uuid)']
+   ELSE ARRAY[format('private.commercial_raw_rpc_%s(uuid,integer,uuid)', v_n),
+              format('private.commercial_rls_rpc_%s(uuid,integer,uuid)', v_n), 'originale'] END LOOP
   IF v_dove = 'originale' THEN
     SELECT original_definition INTO v_def FROM private.commercial_rpc_versions
      WHERE signature = 'contabilita_genera_da_documenti(uuid,integer,uuid)';
