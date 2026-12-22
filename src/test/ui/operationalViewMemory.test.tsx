@@ -124,3 +124,13 @@ it("ricorda la vista dopo la chiusura del browser senza conservare il testo cerc
   expect(screen.getByTestId("url")).toHaveTextContent("rdo_vista=elenco");
   expect(screen.getByTestId("url")).not.toHaveTextContent("privato");
 });
+
+it("mantiene la disposizione ma lascia scadere il mese scelto alla chiusura", () => {
+  function Periodo() {
+    useOperationalViewMemory("rapportini", ["rap_vista", "rap_mese", "rap_periodo"]);
+    return null;
+  }
+  render(<MemoryRouter initialEntries={["/?rap_vista=elenco&rap_mese=2026-10&rap_periodo=mese"]}><Periodo /></MemoryRouter>);
+  expect(localStorage.getItem("operational-view:u:co:rapportini")).toBe("rap_vista=elenco");
+  expect(sessionStorage.getItem("operational-view:u:co:rapportini")).toContain("rap_mese=2026-10");
+});

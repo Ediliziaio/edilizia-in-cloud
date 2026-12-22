@@ -84,11 +84,11 @@ export function useOperationalViewMemory(
         if (value !== null) selected.set(name, value);
       }
       sessionStorage.setItem(key, selected.toString());
-      // Testi liberi, ricerche, pagine e date puntuali restano nella scheda.
+      // Solo preferenze di vista. Ricerche, record e intervalli restano nella scheda.
       const durable = new URLSearchParams();
       for (const [name, value] of selected) {
-        if (/(^|_)(q|cerca|ricerca|search|searchQuery|pagina|page|data|dal|al|da|a|giorno|inizio|fine|filtri|filters)$/i.test(name)) continue;
-        if (value.length <= 256) durable.set(name, value);
+        if (!/(^|_)(vista|view|vistaPersonale|vistaRegia|visualizzazione|tab|sezione|gruppo|raggruppa|ordina|dir|per_pagina|stato|status|priorita|ambito|qualita|nascondi_completati)$/i.test(name)) continue;
+        if (value.length <= 128) durable.set(name, value);
       }
       localStorage.setItem(key, durable.toString());
     } catch {
