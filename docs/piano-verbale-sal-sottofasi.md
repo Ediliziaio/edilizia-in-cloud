@@ -72,6 +72,18 @@ Difetti visti su una commessa vera con computo a misura, da sistemare insieme:
   in `sal_certificati` letta da `certificatoProposto`. Per ora l'arrotondamento si scrive a mano.
   Non fatto neanche l'avviso «eseguito non ancora certificato».
 - Resta D (le sottofasi seguono il verbale emesso).
+- **22/12/2026, la scheda «SAL al cliente» rivista** (`SalTab.tsx`, `SalScheda.tsx`):
+  - **Una bozza alla volta.** Il database ne ammette una sola per commessa: finché c'è, il pulsante è
+    «Continua la bozza n. X» e non apre un secondo verbale.
+  - **Bozza riaperta** (`campiDelCertificatoSalvato`): un valore del certificato uguale al calcolo torna
+    vuoto e segue i lavori; se è diverso è stato scritto a mano e resta, zero compreso. Vale per recupero
+    dell'acconto, altre detrazioni, quota di variante e arrotondamento.
+  - **Numeri all'italiana** (`campoSal`, `campoQuantita`): «8.000,00» è ottomila e «1.020» m² sono mille
+    e venti. Un testo che non si legge ferma il riepilogo, col nome della voce.
+  - **Oltre il contratto** (`oltreContratto.ts`): i metri dichiarati in più non entrano nel SAL (il tetto
+    resta contratto più varianti approvate), ma il verbale li mostra col loro valore e porta alle varianti.
+  - **Certificato approvato o firmato:** non si modifica (lo vieta `sal_certificati_controlla`); la voce
+    «Modifica certificato» resta nel menu, spenta, col motivo.
 
 ## Lotti
 

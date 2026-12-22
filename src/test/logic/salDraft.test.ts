@@ -1,12 +1,26 @@
 import {describe,it,expect} from "vitest";
-import {prepareSalLines,salListIssues,salLineAmount,salEmissionIssue} from "@/lib/orders/salDraft";
+import {campoSal,nomeVoceSal,prepareSalLines,salListIssues,salLineAmount,salEmissionIssue,salNumber} from "@/lib/orders/salDraft";
 import {saveSalDraft,SalSaveError} from "@/lib/orders/saveSalDraft";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database} from "@/integrations/supabase/types";
 const line=(amount="100",percent="50")=>({descrizione:"Opere murarie",importo_contrattuale:amount,percentuale_avanzamento:percent,note:""});
 describe("Bozza SAL: numeri coerenti con le colonne generate del database",()=>{
-  it.each(["","abc","1.000,00","1,2,3","1e3","-1","Infinity"])("rifiuta importo %s senza salvarlo come zero",amount=>expect(()=>prepareSalLines([line(amount)])).toThrow());
+  it.each(["","abc","1,2,3","1e3","-1","Infinity","1.00.000","0.500","1,250"])("rifiuta importo %s senza salvarlo come zero",amount=>expect(()=>prepareSalLines([line(amount)])).toThrow());
+  // 22/12/2026: «8.000,00» si scrive così in Italia. Prima valeva zero mentre si compilava, senza dirlo.
+  it.each([["1.000,00",1000],["8.000",8000],["€ 1.250,5",1250.5],["12 500,75",12500.75],["1.234.567",1234567],["8000.50",8000.5]] as const)("legge «%s» come %d",(testo,valore)=>{
+    expect(salNumber(testo)).toBe(valore);
+    expect(prepareSalLines([line(testo,"100")]).total).toBe(valore);
+  });
+  it("quello che scrive il programma si rilegge uguale: la virgola, mai il punto",()=>{
+    expect(campoSal(1234.5)).toBe("1234,5");expect(campoSal(150)).toBe("150");expect(campoSal(33.333)).toBe("33,33");
+    for(const n of [0,0.05,33.33,1020,8000.5,99_999_999.99])expect(salNumber(campoSal(n))).toBe(n);
+  });
   it.each(["-1","101","NaN",""])("rifiuta percentuale %s senza clamp silenziosi",percent=>expect(()=>prepareSalLines([line("100",percent)])).toThrow());
+  it("l'errore chiama la voce per nome: nella tabella i numeri non si vedono",()=>{
+    expect(nomeVoceSal(" Opere murarie ",1)).toBe("Voce 2, «Opere murarie»");expect(nomeVoceSal("  ",0)).toBe("Voce 1");
+    expect(()=>prepareSalLines([line(),line("100","150")])).toThrow("Voce 2, «Opere murarie»: l'avanzamento deve essere tra 0 e 100%.");
+    expect(()=>prepareSalLines([{...line(),descrizione:""}])).toThrow("Voce 1: scrivi la descrizione o rimuovi la riga.");
+  });
   it("somma le righe già arrotondate, non un totale diverso dal documento",()=>{
     expect(prepareSalLines([line("0,05","10"),line("0,05","10")],1).total).toBe(0.02);
     expect(prepareSalLines([line("100,50","25,50")],200).total).toBe(25.63);

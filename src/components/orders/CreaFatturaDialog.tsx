@@ -173,6 +173,8 @@ interface CreaFatturaDialogProps {
   indirizzoLavori?: string | null;
   /** La rata da cui si è cliccato «Crea fattura» (id, o `pos-N`): senza, la prima ancora da fatturare. */
   rataIniziale?: string | null;
+  /** Il verbale da cui si è premuto «Crea fattura»: si apre su «Da SAL», già scelto. */
+  salIniziale?: string | null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -326,6 +328,7 @@ export function CreaFatturaDialog({
   installments,
   indirizzoLavori,
   rataIniziale,
+  salIniziale,
 }: CreaFatturaDialogProps) {
   const tr = useT();
   const navigate = useNavigate();
@@ -418,9 +421,9 @@ export function CreaFatturaDialog({
         setImporto({ descrizione: descrizioneImporto(undefined, orderCode, orderDescription, indirizzoLavori), lordo: "", aliquota: String(defaultVat) });
       }
       // reset composizione a ogni apertura
-      setModoScelto(null);
+      setModoScelto(salIniziale ? "sal" : null);
       setRataRichiesta(richiesta?.id ?? null);
-      setSalScelto(null);
+      setSalScelto(salIniziale ?? null);
       setSalSenzaRata(null);
       setScelteRighe({});
       setExcludedItemIds(new Set());

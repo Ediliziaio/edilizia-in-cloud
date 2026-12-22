@@ -153,8 +153,11 @@ describe("SAL = rata: la vita del verbale", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Imposta la rata a/ }));
     await waitFor(() => expect(stato.sostituisci).toHaveBeenCalledTimes(1));
     expect(stato.conferma).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: "Cambia la rata" }));
+    // Il saldo si sposta con la rata (22/12/2026): 24.400 − 3.000 − 12.200 − 5.000. Prima restava quello vecchio
+    // e il piano non faceva più il totale del contratto. Chi conferma lo legge nella domanda.
+    expect(stato.conferma.mock.calls[0][0].description).toMatch(/Il saldo «Saldo» passa da .*0,00.* a .*4\.200,00/);
     const mandate = stato.sostituisci.mock.calls[0][0] as Array<Record<string, unknown>>;
-    expect(mandate.map((r) => [r.id, r.amount])).toEqual([["r0", 3000], ["r1", 12200], ["r2", 5000], ["r3", 0]]);
+    expect(mandate.map((r) => [r.id, r.amount])).toEqual([["r0", 3000], ["r1", 12200], ["r2", 5000], ["r3", 4200]]);
   });
 
   it("se non si conferma, la rata resta com'è", async () => {
@@ -235,8 +238,10 @@ describe("SAL standard, lotto 1: il verbale nasce dalle fasi", () => {
     disegna([]);
     await screen.findByText("SAL #1");
     fireEvent.click(screen.getByRole("button", { name: /Nuovo verbale/ }));
-    // Massetti è uguale al SAL 1: per default non si mostra (lotto C), ma si salva così.
-    fireEvent.click(await screen.findByRole("button", { name: "Mostra tutte le voci" }));
+    // Demolizioni e Massetti sono tutte e due uguali al SAL 1: si mostrano da sole (22/12/2026), perché
+    // nasconderle tutte lasciava una tabella vuota e un pulsante da trovare.
+    expect(await screen.findByText(/Niente è cambiato dal SAL n\. 1/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mostra tutte le voci" })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Descrizione *", { selector: "#sal-desc-1" })).toHaveValue("Massetti"));
     // il cantiere dice 40%, il SAL 1 ha già certificato 60%: si riparte da 60
     expect(screen.getByLabelText("Avanzamento cumulativo (%)", { selector: "#sal-pct-1" })).toHaveValue("60");
@@ -250,7 +255,6 @@ describe("SAL standard, lotto 1: il verbale nasce dalle fasi", () => {
     disegna([]);
     await screen.findByText("SAL #1");
     fireEvent.click(screen.getByRole("button", { name: /Nuovo verbale/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Mostra tutte le voci" }));
     const pct = await screen.findByDisplayValue("60");
     fireEvent.change(pct, { target: { value: "50" } });
     fireEvent.click(screen.getByRole("button", { name: "Controlla riepilogo" }));

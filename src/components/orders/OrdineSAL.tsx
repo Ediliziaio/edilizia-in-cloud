@@ -16,6 +16,8 @@ interface OrdineSALProps {
   /** La vista commessa tiene gli incassi in Economia, senza scollegare le rate dai SAL. */
   showPaymentProgress?: boolean;
   onApriBozzaFattura?: (id: string) => void;
+  onCreaFattura?: (da: { salId: string; rataId: string | null }) => void;
+  onApriVarianti?: () => void;
 }
 
 export function OrdineSAL({
@@ -28,6 +30,8 @@ export function OrdineSAL({
   financingCostMode,
   showPaymentProgress,
   onApriBozzaFattura,
+  onCreaFattura,
+  onApriVarianti,
 }: OrdineSALProps) {
   return (
     <SalTab
@@ -40,6 +44,8 @@ export function OrdineSAL({
       financingCostMode={financingCostMode}
       showPaymentProgress={showPaymentProgress}
       onApriBozzaFattura={onApriBozzaFattura}
+      onCreaFattura={onCreaFattura}
+      onApriVarianti={onApriVarianti}
     />
   );
 }

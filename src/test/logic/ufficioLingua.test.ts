@@ -1391,6 +1391,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/SalAppalto.tsx",
     "src/components/orders/SalDraftPhases.tsx",
     "src/components/orders/SalRecordPhases.tsx",
+    "src/components/orders/SalScheda.tsx",
+    "src/components/orders/oltreContratto.ts",
     "src/components/orders/SalTab.tsx",
     "src/components/orders/InviaLinkFirmaSal.tsx",
     "src/components/orders/SalvaFasiComeModello.tsx",

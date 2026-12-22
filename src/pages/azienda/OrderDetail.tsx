@@ -511,6 +511,8 @@ function OrderDetailInner() {
   const [creaFatturaOpen, setCreaFatturaOpen] = useState(false);
   // La rata da cui si è cliccato «Crea fattura»; null = la prima ancora da fatturare.
   const [rataDaFatturare, setRataDaFatturare] = useState<string | null>(null);
+  // Il SAL da cui si è premuto «Crea fattura» (22/12/2026): la finestra si apre già su quel verbale.
+  const [salDaFatturare, setSalDaFatturare] = useState<string | null>(null);
   const [fatturazioneSpenta, setFatturazioneSpenta] = useState(false);
   // Le finestre del menu «Importa» delle varianti: da un preventivo accettato, o dal contratto letto con l'AI.
   const [importaVariante, setImportaVariante] = useState<"preventivo" | "contratto" | null>(null);
@@ -1440,6 +1442,8 @@ function OrderDetailInner() {
     financingCostMode: order.financing_cost_mode,
     varianti: variantiDatate,
   };
+  // Con l'IVA mista le rate valgono l'IVA vera del contratto: il SAL «con l'IVA» usa la stessa, non l'aliquota scritta sulla commessa.
+  const aliquotaSal = inputIncassi.totalePattuitoLordo && agreedAmount > 0 ? (inputIncassi.totalePattuitoLordo / agreedAmount - 1) * 100 : order.vat_rate ?? 22;
   const incassiDocumenti = incassiAffidabili ? incassiConFatture(inputIncassi, fattureCollegate) : null;
   const incassiBase = conIncassiUnita(incassiDocumenti ?? incassiDellaCommessa(inputIncassi), incassiUnita.data?.cassa ?? 0, order.vat_rate ?? 22, nettoUnitaInLordo(incassiUnita.data?.permute ?? 0, order.vat_rate ?? 22));
   const aMisura=order.order_type==='appaltatore_lavoro' && order.valorizzazione==='a_misura';
@@ -2077,17 +2081,19 @@ function OrderDetailInner() {
             </div>
             <OrderViewTransition viewKey={activeEconomiaView}>
             <Suspense fallback={vistaInCaricamento}>
-            {activeEconomiaView === "sal" && <details open className="rounded-xl border border-slate-300 bg-white">
-              <summary id="section-sal" className="cursor-pointer scroll-mt-24 px-4 py-3 text-sm font-medium">{t("SAL e avanzamento economico")}</summary>
-              <div className="p-4 pt-0">
+            {activeEconomiaView === "sal" && <div id="section-sal" className="scroll-mt-24">
                 {companyId && <OrdineSAL orderId={id!} companyId={companyId}
                   showPaymentProgress={false} orderTotalAmount={agreedAmount}
                   onApriBozzaFattura={setFatturaInEditor}
-                  installments={displayInstallments} vatRate={order.vat_rate ?? 22}
+                  onCreaFattura={permissions.canViewBilling && !permissions.solaLettura ? ({ salId, rataId }) => {
+                    if (!isNativeBilling) { setFatturazioneSpenta(true); return; }
+                    setSalDaFatturare(salId); setRataDaFatturare(rataId); setCreaFatturaOpen(true);
+                  } : undefined}
+                  onApriVarianti={() => navigateTo({ tab: "finanza", economiaView: "varianti" })}
+                  installments={displayInstallments} vatRate={aliquotaSal}
                   financingCostMode={order.financing_cost_mode}
                   financingCost={order.payment_type === "financing" ? (order.financing_cost ?? 0) : 0} />}
-              </div>
-            </details>}
+            </div>}
             {/* ── Card commessa: ognuna isolata in ErrorBoundary (fallback vuoto) così
                un errore in una NON può buttare giù il dettaglio commessa. ── */}
             {/* Conto economico: riepilogo a colpo d'occhio, sempre in cima */}
@@ -2559,7 +2565,8 @@ function OrderDetailInner() {
         onApriBozza={setFatturaInEditor}
         indirizzoLavori={order.work_address || order.indirizzo_lavori}
         rataIniziale={rataDaFatturare}
-        onOpenChange={(aperto) => { setCreaFatturaOpen(aperto); if (!aperto) setRataDaFatturare(null); }}
+        salIniziale={salDaFatturare}
+        onOpenChange={(aperto) => { setCreaFatturaOpen(aperto); if (!aperto) { setRataDaFatturare(null); setSalDaFatturare(null); } }}
         orderId={id!}
         orderCode={order.order_code}
         orderDescription={order.description}
