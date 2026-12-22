@@ -683,6 +683,13 @@ verify_jwt = false
 [functions.gbp-oauth]
 verify_jwt = false
 
+# Il ritorno da Google arriva senza accesso; le altre azioni controllano da sé amministratore o segreto del cron.
+[functions.google-drive]
+verify_jwt = false
+
+[functions.gps-mezzi]
+verify_jwt = false
+
 [functions.gbp-sync-reviews]
 verify_jwt = true
 

@@ -281,6 +281,20 @@ describe("Marchio: gli errori dicono il motivo", () => {
     expect(stato.error).toHaveBeenCalledWith("Sottodominio non salvato", { description: "Questo sottodominio è già di un'altra azienda: provane un altro." });
   });
 
+  it("i nomi della piattaforma (app, clienti…) non si possono prendere: l'indirizzo non sarebbe mai dell'azienda", () => {
+    apri("/azienda/impostazioni/branding?tab=indirizzo");
+    fireEvent.change(screen.getByLabelText("Il tuo sottodominio"), { target: { value: "app" } });
+    expect(screen.getByText("Questo nome lo usa già la piattaforma: provane un altro.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salva sottodominio" })).toBeDisabled();
+  });
+
+  it("se il piano non si legge non dice «funzione a pagamento»: dice che non riesce a leggere", () => {
+    conWhiteLabel({ isWhiteLabel: false, isError: true });
+    apri();
+    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere il marchio dell'azienda");
+    expect(screen.queryByRole("button", { name: "Chiedi l'attivazione" })).toBeNull();
+  });
+
   it("un dominio già di un'altra azienda: si legge la frase della funzione, non «non-2xx»", async () => {
     stato.dominioErrore = Object.assign(new Error("Edge Function returned a non-2xx status code"), {
       context: { json: async () => ({ error: "Questo dominio è già associato a un'altra azienda" }) },

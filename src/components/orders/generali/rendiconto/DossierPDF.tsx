@@ -591,8 +591,9 @@ function Unita({ d }: { d: DatiDossier }) {
         <Titolo sezione="unita" sotto={`${u.totale} ${d.operazione.figliaTante.toLowerCase()}`} />
         <View style={{ flexDirection: "row", height: 12, borderRadius: 3, overflow: "hidden", marginBottom: 3 }}>
           {stati.map((x) => (u.conteggi[x.k] > 0 ? <View key={x.k} style={{ flex: u.conteggi[x.k], backgroundColor: x.colore }} /> : null))}
+          {u.affittate ? <View style={{ flex: u.affittate, backgroundColor: C.gray500 }} /> : null}
         </View>
-        <Legenda voci={stati.map((x) => ({ colore: x.colore, testo: `${x.nome} ${u.conteggi[x.k]}` }))} />
+        <Legenda voci={[...stati.map((x) => ({ colore: x.colore, testo: `${x.nome} ${u.conteggi[x.k]}` })), ...(u.affittate ? [{ colore: C.gray500, testo: `In affitto ${u.affittate}${u.canoni ? `, ${soldi(u.canoni)} al mese` : ""}` }] : [])]} />
       </View>
       {conImporti ? (
         <View style={s.numeri} wrap={false}>

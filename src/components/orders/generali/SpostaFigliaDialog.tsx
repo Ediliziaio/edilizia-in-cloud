@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   messaggioGenerale, useAltreGenerali, useMisureDellaCommessa, useRiepilogoGenerale, useScollegaCommessa, useSpostaCommessa,
 } from "@/hooks/useCommesseGenerali";
-import {
+import { eImmobiliare,
   DEFINIZIONI_MODELLI, formattaEuro, totaliGenerale,
   type FigliaGenerale, type RiepilogoGenerale, type TotaliGenerale,
 } from "@/lib/orders/commesseGenerali";
@@ -132,7 +132,7 @@ export function SpostaFigliaDialog({ riepilogo, totali, figlia, azione, onClose 
               {t(nMisure === 1 ? "Ha una misura nel contratto di «{nome}»: resta lì, con i SAL già fatti." : "Ha {n} misure nel contratto di «{nome}»: restano lì, con i SAL già fatti.", { n: nMisure, nome: g.nome })}
             </p>
           )}
-          {g.modello !== "appalto" && (
+          {eImmobiliare(g.modello) && (
             <p className="text-xs text-muted-foreground">{t("I costi comuni di «{nome}» si ridividono tra {tipo} che restano.", { nome: g.nome, tipo: t(def.figlia.tante).toLowerCase() })}</p>
           )}
         </div>

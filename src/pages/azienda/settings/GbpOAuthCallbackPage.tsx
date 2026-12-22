@@ -29,9 +29,9 @@ const TRUSTED_ORIGINS = [
   "https://www.app.ediliziaincloud.com",
 ];
 
-function postResultToOpener(status: "ok" | "error", message: string | null) {
+function postResultToOpener(source: string, status: "ok" | "error", message: string | null) {
   if (!window.opener) return;
-  const payload = { source: "gbp-oauth", status, message };
+  const payload = { source, status, message };
   const origins = [...TRUSTED_ORIGINS, window.location.origin];
   for (const origin of origins) {
     try {
@@ -47,16 +47,18 @@ export default function GbpOAuthCallbackPage() {
   const [searchParams] = useSearchParams();
   const status: "ok" | "error" = searchParams.get("status") === "ok" ? "ok" : "error";
   const message = searchParams.get("message");
+  // Google Drive torna qui con ?servizio=google-drive: stessa finestra che si chiude da sola.
+  const drive = searchParams.get("servizio") === "google-drive";
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    postResultToOpener(status, message);
+    postResultToOpener(drive ? "google-drive" : "gbp-oauth", status, message);
     const handle = setTimeout(() => {
       setClosing(true);
       try { window.close(); } catch { /* fallthrough */ }
     }, 800);
     return () => clearTimeout(handle);
-  }, [status, message]);
+  }, [drive, status, message]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-blue-50 via-white to-orange-50 p-6">
@@ -66,7 +68,7 @@ export default function GbpOAuthCallbackPage() {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
               <CheckCircle2 className="h-7 w-7 text-emerald-600" />
             </div>
-            <h1 className="text-xl font-semibold text-slate-900">{t("Google Business Profile collegato")}</h1>
+            <h1 className="text-xl font-semibold text-slate-900">{drive ? t("Google Drive collegato") : t("Google Business Profile collegato")}</h1>
             <p className="mt-2 text-sm text-slate-600">
               {t("Tutto fatto. Puoi chiudere questa finestra — l'app si aggiorna da sola.")}
             </p>

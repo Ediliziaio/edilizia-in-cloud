@@ -169,6 +169,8 @@ describe("Avvisi sulle scadenze: solo quello che qualcuno legge, e parole oneste
     expect(screen.getByText("I promemoria dei pagamenti in uscita arrivano già in campanella ogni mattina, a chi amministra l'azienda: non dipendono da questa pagina.")).toBeInTheDocument();
     expect(screen.getByText("Un riepilogo per email delle scadenze scadute e in arrivo.")).toBeInTheDocument();
     expect(screen.getByText("L'invio di queste email non parte ancora da solo: la scelta resta salvata e varrà quando lo attiveremo.")).toBeInTheDocument();
+    // Detto una volta sola, non in un secondo riquadro.
+    expect(screen.queryByText("Invio automatico email non disponibile")).toBeNull();
   });
   it("il titolo della pagina lo mette il layout: qui nessun titolo di primo livello né «Automazioni Finanziarie»", async () => {
     open();

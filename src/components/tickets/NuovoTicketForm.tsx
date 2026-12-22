@@ -7,7 +7,7 @@
  * ordinare. Niente è obbligatorio tranne cliente e oggetto: l'ufficio riempie
  * quel che sa al momento della chiamata e completa dopo.
  */
-import { useState, useRef, useId } from "react";
+import { useEffect, useState, useRef, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +15,7 @@ import { completaAllegato, preparaAllegato, type AllegatoDaCaricare } from "@/li
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyCustomers } from "@/hooks/useCompanyCustomers";
 import { CreateCustomerDialog } from "@/components/orders/CreateCustomerDialog";
+import { useCopertura } from "@/hooks/useContrattoManutenzione";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +87,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
   const [merceMancante, setMerceMancante] = useState("");
   const [motivoGratuito, setMotivoGratuito] = useState<string>("garanzia");
   const [importoPreventivato, setImportoPreventivato] = useState<string>("");
+  const pagaScelto = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const rawTipo = initial?.tipo ?? "supporto";
@@ -97,6 +99,13 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
   const [squadraId, setSquadraId] = useState("");
   const [noteTecnico, setNoteTecnico] = useState("");
   const [impiantoId, setImpiantoId] = useState(initial?.impiantoId ?? "__none__");
+  const { data: copertura } = useCopertura(impiantoId === "__none__" ? null : impiantoId, true, dataInterventoPrevista.slice(0, 10) || null);
+  // Il contratto propone chi paga; chi scrive l'intervento può cambiare, e da lì decide lui.
+  useEffect(() => {
+    if (pagaScelto.current) return;
+    setAPagamento(!!copertura && !copertura.compreso);
+    setMotivoGratuito(copertura?.compreso ? "contratto_manutenzione" : "garanzia");
+  }, [copertura]);
   // Ticket appena creato per cui aprire subito l'ordine d'acquisto della merce.
   const [merceOdaTicketId, setMerceOdaTicketId] = useState<string | null>(null);
 
@@ -438,9 +447,11 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <Label htmlFor={`${fieldId}-aPagamento`} className="text-sm font-semibold">{tr("Intervento a pagamento")}</Label>
-            <p className="text-xs text-muted-foreground">{tr("Se è in garanzia lascialo spento: resta scritto perché non si fattura.")}</p>
+            <p className="text-xs text-muted-foreground">{!copertura ? tr("Se è in garanzia lascialo spento: resta scritto perché non si fattura.")
+              : copertura.comprese === null ? tr("Contratto «{nome}»: visite comprese.", { nome: copertura.nome })
+              : tr("Contratto «{nome}»: visite comprese usate {usate} su {comprese}.", { nome: copertura.nome, usate: copertura.usate, comprese: copertura.comprese })}</p>
           </div>
-          <Switch id={`${fieldId}-aPagamento`} checked={aPagamento} onCheckedChange={setAPagamento} />
+          <Switch id={`${fieldId}-aPagamento`} checked={aPagamento} onCheckedChange={(v) => { pagaScelto.current = true; setAPagamento(v); }} />
         </div>
         {aPagamento ? (
           <div className="space-y-2">
@@ -452,7 +463,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
         ) : (
           <div className="space-y-2">
             <Label htmlFor={`${fieldId}-motivoGratuito`} className="text-xs">{tr("Perché non si paga")}</Label>
-            <Select value={motivoGratuito} onValueChange={setMotivoGratuito}>
+            <Select value={motivoGratuito} onValueChange={(v) => { pagaScelto.current = true; setMotivoGratuito(v); }}>
               <SelectTrigger id={`${fieldId}-motivoGratuito`}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {TICKET_MOTIVI_GRATUITO.map((m) => <SelectItem key={m.value} value={m.value}>{tr(m.label)}</SelectItem>)}

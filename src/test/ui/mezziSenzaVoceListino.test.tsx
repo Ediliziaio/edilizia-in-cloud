@@ -40,9 +40,9 @@ const draw = (puoModificare = true) => render(
 
 it("dice quanti sono e perché conta, poi li elenca con la proposta", async () => {
   draw();
+  fireEvent.click(await screen.findByRole("button", { name: /Senza prezzo\s*1/ }));
   expect(await screen.findByText("1 mezzo senza voce di listino")).toBeVisible();
   expect(screen.getByText(/nei rendiconti nascono a prezzo zero/)).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Sistemali" }));
   expect(await screen.findByLabelText("Voce di listino per MAN CAMION 3 ASSI")).toBeTruthy();
 });
 

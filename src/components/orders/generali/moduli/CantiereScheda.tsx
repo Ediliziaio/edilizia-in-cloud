@@ -21,7 +21,7 @@ import { useSearchParams } from "react-router-dom";
 import { AspettoOperativoProvider } from "../design/ContestoOperativo";
 import { InvitoFasiDalPiano } from "../design/FasiDalPianoDialog";
 import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
-import { DEFINIZIONI_MODELLI } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, DEFINIZIONI_MODELLI } from "@/lib/orders/commesseGenerali";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -369,12 +369,12 @@ export function CantiereGenerale({ riepilogo, puoModificare }: PropsScheda) {
                         <MovimentiOperazione riepilogo={riepilogo} vista="lavorazioni" onApri={setAmbito}
                           onApriRapportino={(id, reportId) => setAmbito(id, undefined, "rapportini", reportId)} />
                       ) : <>
-                        {orderId === g.id && puoModificare && g.modello !== "appalto" && riepilogo.permessi.margini && (
+                        {orderId === g.id && puoModificare && eImmobiliare(g.modello) && riepilogo.permessi.margini && (
                           <InvitoFasiDalPiano riepilogo={riepilogo} />
                         )}
                         <Lavorazioni key={orderId} orderId={orderId} orderCode={scelto.codice} figlia={!!figlia}
                           importo={figlia ? figlia.importo : g.valore} fase={fase} onApriCronoprogramma={() => setVista("cronoprogramma")} />
-                        {effectiveCompany?.id && permessi.canViewOrders && g.modello !== "appalto" && (
+                        {effectiveCompany?.id && permessi.canViewOrders && eImmobiliare(g.modello) && (
                           <Sezione id="computi" titolo={tr("Computi del cantiere")}>
                             <Computo key={`${orderId}:${parametri.get("computo") ?? ""}`} orderId={orderId} companyId={effectiveCompany.id}
                               canEdit={puoModificare} canViewAmounts={riepilogo.permessi.importi} orderLabel={scelto.codice}

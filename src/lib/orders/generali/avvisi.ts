@@ -23,6 +23,7 @@ import {
   penaleMaturata,
   type DatiContratto,
 } from "./contratto.ts";
+import { accordoQuadro } from "./accordoQuadro.ts";
 import {
   calcolaChecklist,
   vociDelModello,
@@ -87,6 +88,23 @@ export function avvisiDaMandare(c: ContestoAvvisi): AvvisoDaMandare[] {
   const def = DEFINIZIONI_MODELLI[g.modello];
   const out: AvvisoDaMandare[] = [];
 
+  // ── Accordo quadro ────────────────────────────────────────────────────────
+  // Accordo quadro: quello che non si usa entro la scadenza si perde. Ha avvisi suoi, anche se la data sta solo nella scheda.
+  const accordo = accordoQuadro(r, totaliGenerale(r), c.contratto, c.oggi);
+  if (accordo?.scadenza && (accordo.avviso === "scade" || accordo.avviso === "scaduto")) {
+    const resta = formattaEuroContratto(accordo.resta);
+    const giorni = accordo.mancano ?? 0;
+    const soglia = giorni < 0 ? "scaduto" : giorni <= 7 ? 7 : giorni <= 30 ? 30 : 90;
+    out.push({
+      chiave: `accordo:${accordo.scadenza}:${soglia}`, tipo: "fine_lavori", urgente: giorni <= 7, richiede: "importi",
+      titolo: `Accordo quadro ${giorni < 0 ? "scaduto" : "in scadenza"} · ${nome}`,
+      testo: giorni < 0
+        ? `L'accordo quadro è scaduto il ${dataIt(accordo.scadenza)} con ${resta} non usati. Se è stato prorogato, aggiorna la data.`
+        : `L'accordo quadro scade il ${dataIt(accordo.scadenza)} (${traGiorni(giorni)}): ${resta} non ancora usati si perdono. Chiedi al committente i prossimi lavori.`,
+      link: scheda("contratto"),
+    });
+  }
+
   // ── Contratto: garanzie, fine lavori, penali ──────────────────────────────
   const d = c.contratto;
   if (d && d.permessi.importi) {
@@ -133,7 +151,7 @@ export function avvisiDaMandare(c: ContestoAvvisi): AvvisoDaMandare[] {
 
     const ct = d.contratto;
     const fine = fineAggiornata(ct, d.atti).data;
-    if (ct && fine && !ct.dataUltimazione) {
+    if (ct && fine && !ct.dataUltimazione && !accordo) {
       const mancano = giorniTra(c.oggi, fine);
       if (mancano < 0) {
         const penale = penaleMaturata(ct, d.atti, c.oggi);

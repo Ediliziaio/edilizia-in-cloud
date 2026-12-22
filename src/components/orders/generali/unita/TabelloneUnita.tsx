@@ -5,9 +5,10 @@
 // 07/12/2026: senza edifici né piani le unità si raggruppano per tipo — prima le unità
 // abitative e commerciali, poi box e posti auto, posti moto, cantine — con quante sono e
 // quanto valgono a listino. Prima erano in ordine di creazione e i posti auto venivano per primi.
-import { NOMI_STATO, prezzoCorrente, raggruppaPerTipo, raggruppaTabellone, type UnitaGenerale } from "@/lib/orders/generali/unita";
+import { inAffitto, nomeStatoUnita } from "@/lib/orders/generali/affitti";
+import { prezzoCorrente, raggruppaPerTipo, raggruppaTabellone, type UnitaGenerale } from "@/lib/orders/generali/unita";
 import { formattaNumero } from "@/lib/orders/generali/unitaConti";
-import { STILE_STATO, euro, euroBreve } from "@/components/orders/generali/unita/aspetto";
+import { euro, euroBreve, stileUnita } from "@/components/orders/generali/unita/aspetto";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -32,7 +33,7 @@ export function TabelloneUnita({ unita, vedeImporti, onApri, telefono }: Props) 
     return (
       <div className="space-y-4">
         {gruppi.map((g) => {
-          const listino = g.unita.reduce((s, u) => s + (prezzoCorrente(u) ?? 0), 0);
+          const listino = g.unita.reduce((s, u) => s + (inAffitto(u) ? 0 : prezzoCorrente(u) ?? 0), 0);
           return (
             <section key={g.categoria} aria-label={t(g.nome)} className="space-y-2">
               {gruppi.length > 1 && (
@@ -93,30 +94,31 @@ export function TabelloneUnita({ unita, vedeImporti, onApri, telefono }: Props) 
  */
 function Casella({ u, vedeImporti, telefono, onApri }: { u: UnitaGenerale; vedeImporti: boolean; telefono: boolean; onApri: (id: string) => void }) {
   const t = useT();
-  const prezzo = vedeImporti ? prezzoCorrente(u) : null;
+  const affittata = inAffitto(u);
+  const prezzo = vedeImporti && !affittata ? prezzoCorrente(u) : null;
   const tipoNelNome = !!u.tipologia && u.sigla.toLowerCase().includes(u.tipologia.toLowerCase());
   const dettagli = [tipoNelNome ? null : u.tipologia, u.mq !== null ? `${formattaNumero(u.mq)} m²` : null].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
       onClick={() => onApri(u.orderId)}
-      aria-label={`${u.sigla}, ${t(NOMI_STATO[u.stato].una)}${u.acquirente ? `, ${u.acquirente}` : ""}`}
+      aria-label={`${u.sigla}, ${t(nomeStatoUnita(u))}${u.acquirente ? `, ${u.acquirente}` : ""}`}
       className={cn(
         "tap-compact flex w-full flex-col items-start rounded-md border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        STILE_STATO[u.stato].casella,
+        stileUnita(u).casella,
         telefono ? "min-h-[3rem] px-2 py-1.5" : "h-[4.25rem] w-40 px-2.5 py-1.5",
       )}
     >
       <span className="w-full truncate text-sm font-semibold leading-tight">{u.sigla}</span>
       {!telefono && (
         <span className="flex w-full items-center gap-1 truncate text-[11px] leading-tight">
-          <span className={cn("size-1.5 shrink-0 rounded-full", STILE_STATO[u.stato].punto)} aria-hidden="true" />
-          <span className="font-medium">{t(NOMI_STATO[u.stato].una)}</span>
+          <span className={cn("size-1.5 shrink-0 rounded-full", stileUnita(u).punto)} aria-hidden="true" />
+          <span className="font-medium">{t(nomeStatoUnita(u))}</span>
           {dettagli && <span className="truncate opacity-75">· {dettagli}</span>}
         </span>
       )}
       <span className="mt-auto w-full truncate text-[11px] leading-tight tabular-nums opacity-90">
-        {telefono ? euroBreve(prezzo) : u.stato !== "libera" && u.acquirente ? u.acquirente : euroBreve(prezzo)}
+        {affittata ? (vedeImporti && u.affitto?.canone != null ? t("{importo} al mese", { importo: euro(u.affitto.canone) }) : u.affitto?.inquilino ?? "") : telefono ? euroBreve(prezzo) : u.stato !== "libera" && u.acquirente ? u.acquirente : euroBreve(prezzo)}
       </span>
     </button>
   );

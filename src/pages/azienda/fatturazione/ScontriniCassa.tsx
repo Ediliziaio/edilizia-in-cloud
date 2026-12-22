@@ -191,7 +191,10 @@ function ArchivioCassa({ companyId }: { companyId: string }) {
           </div>
           {!dateValide && <p className="text-sm text-muted-foreground">{t("Scegli un intervallo valido, fino a oggi.")}</p>}
           {collegamenti.isError && <p role="alert" className="text-sm text-destructive">{t("Impossibile verificare i punti vendita.")} <button className="underline" onClick={() => void collegamenti.refetch()}>{t("Riprova")}</button></p>}
-          {collegamenti.isSuccess && !punti.length && <p className="text-sm text-muted-foreground">{t("Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Fatturazione → Cassa in Cloud.")}</p>}
+          {punti.filter((p) => p.sync_attivo && p.errore_sync).map((p) => (
+            <p key={p.punto_vendita_id} role="alert" className="text-sm text-destructive">{p.nome}: {p.errore_sync}</p>
+          ))}
+          {collegamenti.isSuccess && !punti.length && <p className="text-sm text-muted-foreground">{t("Per importare nuovi scontrini, collega un punto vendita in Impostazioni → Integrazioni → Cassa in Cloud.")}</p>}
           {puoImportare && punti.length > 0 && dateValide && !intervalli.length && (
             <p className="text-sm text-muted-foreground">{t("Per l’importazione puoi selezionare fino a {GIORNI_IMPORT_CASSA} giorni alla volta.", { GIORNI_IMPORT_CASSA: String(GIORNI_IMPORT_CASSA ?? "") })}</p>
           )}

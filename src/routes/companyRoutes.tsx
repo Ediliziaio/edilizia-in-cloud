@@ -300,6 +300,7 @@ const ManodoperaPage = lazy(() => import("@/pages/azienda/manodopera/ManodoperaP
 const OperaioDetail = lazy(() => import("@/pages/azienda/manodopera/OperaioDetail"));
 const MezzoDetail = lazy(() => import("@/pages/azienda/MezzoDetail"));
 const MezziInventario = lazy(() => import("@/pages/azienda/MezziInventario"));
+const MezziPedaggi = lazy(() => import("@/pages/azienda/MezziPedaggi"));
 const CompanyCosts = lazy(() => import("@/pages/azienda/CompanyCosts"));
 const AnalisiAcquisti = lazy(() => import("@/pages/azienda/AnalisiAcquisti"));
 const FabbisognoMateriali = lazy(() => import("@/pages/azienda/FabbisognoMateriali"));
@@ -720,6 +721,7 @@ export default function CompanyRoutesContainer() {
         {/* Inventario con lo scanner (05/10): rotte fisse prima di «mezzi/:id». */}
         <Route path="mezzi/inventario" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
         <Route path="mezzi/inventario/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
+        <Route path="mezzi/pedaggi" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nei pedaggi"><MezziPedaggi /></ErrorBoundary>)} />
         <Route path="mezzi/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nella scheda del mezzo"><MezzoDetail /></ErrorBoundary>)} />
         <Route path="calendario" element={withCompanyPermission("canViewCalendar", <CalendarioUnico />, (p) => p.canViewCalendar || p.canViewMarketingAppointments)} />
         <Route path="clienti" element={withCompanyPermission("canViewCustomers", <ErrorBoundary title="Errore nel caricamento clienti"><CustomersList /></ErrorBoundary>)} />

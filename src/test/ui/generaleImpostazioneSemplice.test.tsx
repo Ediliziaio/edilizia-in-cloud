@@ -3,19 +3,19 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 
-/** Impostazioni → Commesse generali: dire come si lavora e partire da lì (02/11/2026). */
+/** Impostazioni → Tipi di commessa, e la finestra che crea una commessa generale. */
 const m = vi.hoisted(() => ({
-  modelli: [] as string[], conti: {} as Record<string, number>, ultime: [] as { id: string; codice: string; nome: string; modello: string }[], mobile: false, canEditOrders: true,
+  modelli: [] as string[], commessaCliente: true, disponibile: true, appaltatore: false, salva: vi.fn(), rileggi: vi.fn(),
   avvia: vi.fn(), navigate: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: (): { data: { conti: Record<string, number>; ultime: { id: string; codice: string; nome: string; modello: string }[] } } => ({ data: { conti: m.conti, ultime: m.ultime } }) }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.canEditOrders, canViewMargins: true }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined }) }));
+vi.mock("@/hooks/useAppaltatoreModule", () => ({ useAppaltatoreModuleEnabled: () => m.appaltatore }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewMargins: true }) }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({
   messaggioGenerale: () => "errore",
-  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: vi.fn(), isPending: false }, commessaCliente: true, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
+  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: m.disponibile, isLoading: false, refetch: m.rileggi, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock("@/hooks/useAvviaGenerale", () => ({ useAvviaGenerale: () => ({ mutate: m.avvia, isPending: false }) }));
 vi.mock("@/components/orders/generali/ScegliCliente", () => ({ ScegliCliente: ({ onCambia }: { onCambia: (v: string) => void }): ReactElement => <button type="button" onClick={() => onCambia("cli")}>Cliente</button> }));
@@ -23,6 +23,7 @@ vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router-dom")>()),
   useNavigate: () => m.navigate,
 }));
+import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
 import CommesseGeneraliConfig from "@/components/settings/CommesseGeneraliConfig";
 
 // Il mondo finto dei test non ha ResizeObserver: gli interruttori nel dialogo lo chiedono.
@@ -31,57 +32,64 @@ globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} 
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
-  m.modelli = []; m.conti = {}; m.ultime = []; m.mobile = false; m.canEditOrders = true;
+  m.modelli = []; m.commessaCliente = true; m.disponibile = true; m.appaltatore = false;
 });
 
 const disegna = () => render(<MemoryRouter><CommesseGeneraliConfig puoModificare /></MemoryRouter>);
 
-describe("impostazione delle commesse generali", () => {
-  it("spento: si legge cosa comprende, ma non si offre di creare", () => {
+const crea = (iniziale: "sviluppo" | "appalto" | "compravendita") => render(<MemoryRouter><NuovaGeneraleDialog open onOpenChange={vi.fn()} modelli={["sviluppo", "appalto", "compravendita"]} iniziale={iniziale} /></MemoryRouter>);
+
+describe("tipi di commessa in Impostazioni", () => {
+  it("dice a chi serve ogni tipo, senza elencare commesse e senza offrire di crearne", () => {
+    m.modelli = ["appalto", "sviluppo"];
     disegna();
-    expect(screen.getByText("Come lavori?")).toBeInTheDocument();
-    expect(screen.getByText("Contratto e SAL")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Crea la prima/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("switch")).toHaveLength(7);
+    expect(screen.getByText(/Un contratto con un committente/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Manutenzioni" })).not.toBeChecked();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/azienda/impostazioni/cartelle-documenti#documenti-generali"]);
   });
 
-  it("acceso e mai usato: «Crea la prima» apre la creazione col tipo giusto", () => {
+  it("i documenti richiesti si propongono solo se c'è almeno un tipo di commessa generale", () => {
+    disegna();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("il lavoro per appaltatore si vede solo a chi ce l'ha, e non finge di potersi spegnere", () => {
+    disegna();
+    expect(screen.queryByText("Lavoro per appaltatore")).not.toBeInTheDocument();
+    cleanup();
+    m.appaltatore = true;
+    disegna();
+    expect(screen.getByText("Lavoro per appaltatore")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Lavoro per appaltatore" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Attivo");
+  });
+
+  it("se le scelte non si leggono non mostra interruttori spenti: lo dice e si riprova", () => {
+    m.disponibile = false;
+    disegna();
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(m.rileggi).toHaveBeenCalled();
+  });
+
+  it("l'ultima scelta accesa non si può spegnere, da qualunque parte stia", () => {
+    disegna();
+    expect(screen.getByRole("switch", { name: "Commessa cliente" })).toBeDisabled();
+    cleanup();
+    m.commessaCliente = false;
     m.modelli = ["sviluppo"];
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Nuova commessa generale");
-    expect(screen.getByLabelText(/Quante unità/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Sviluppo immobiliare" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Commessa cliente" })).toBeEnabled();
+    expect(screen.getByText(/Deve restare accesa almeno una/)).toBeInTheDocument();
   });
+});
 
-  it("già usato: porta all'elenco e si può crearne un'altra", () => {
-    m.modelli = ["appalto"];
-    m.conti = { appalto: 2 };
-    disegna();
-    expect(screen.getByRole("link", { name: /Vedi le 2 che hai/ })).toHaveAttribute("href", "/azienda/ordini?generali=solo");
-    expect(screen.getByRole("button", { name: /Creane un'altra/ })).toBeInTheDocument();
-  });
-
-  it("le generali che ci sono già si aprono da qui", () => {
-    m.ultime = [{ id: "g1", codice: "O-1", nome: "Residenza", modello: "sviluppo" }];
-    disegna();
-    expect(screen.getByRole("link", { name: /Residenza/ })).toHaveAttribute("href", "/azienda/ordini/g1");
-  });
-
-  it("da telefono o senza permesso non si crea", () => {
-    m.modelli = ["appalto"];
-    m.mobile = true;
-    disegna();
-    expect(screen.queryByRole("button", { name: /Crea la prima/ })).not.toBeInTheDocument();
-    cleanup();
-    m.mobile = false;
-    m.canEditOrders = false;
-    disegna();
-    expect(screen.queryByRole("button", { name: /Crea la prima/ })).not.toBeInTheDocument();
-  });
-
+describe("creare una commessa generale", () => {
   it("si parte con le unità e il piano; niente unità per l'appalto", () => {
-    m.modelli = ["sviluppo", "appalto"];
-    disegna();
-    fireEvent.click(screen.getAllByRole("button", { name: /Crea la prima/ })[1]);
+    crea("sviluppo");
     fireEvent.change(screen.getByLabelText("Codice commessa"), { target: { value: "  INT-02 " } });
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
     fireEvent.change(screen.getByLabelText(/Quante unità/), { target: { value: "4" } });
@@ -93,9 +101,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("un numero sbagliato di unità ferma la creazione e lo dice", () => {
-    m.modelli = ["sviluppo"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("sviluppo");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
     fireEvent.change(screen.getByLabelText(/Quante unità/), { target: { value: "tante" } });
     expect(screen.getByRole("button", { name: "Crea commessa generale" })).toBeDisabled();
@@ -103,9 +109,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("partendo da Excel non aggiunge voci tipiche e apre l'importazione del piano", () => {
-    m.modelli = ["sviluppo"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("sviluppo");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Nuova operazione" } });
     fireEvent.click(screen.getByRole("radio", { name: /Ho già un business plan Excel/ }));
     fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
@@ -117,9 +121,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("appalto: senza committente non si crea; il tipo e la consegna lavori vanno nei dati", () => {
-    m.modelli = ["appalto"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("appalto");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Scuole 2027" } });
     expect(screen.getByRole("button", { name: "Crea commessa generale" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
@@ -132,9 +134,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("compravendita: immobile, prezzo e rogito nei dati, e il prezzo diventa la voce d'acquisto del piano", () => {
-    m.modelli = ["compravendita"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("compravendita");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Corso Italia" } });
     fireEvent.change(screen.getByLabelText(/Indirizzo dell'immobile/), { target: { value: "Corso Italia 10, Torino" } });
     fireEvent.change(screen.getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
@@ -153,9 +153,7 @@ describe("impostazione delle commesse generali", () => {
   const voce = (voci: { tipo: string; categoria: string; mese: string }[], categoria: string) => voci.find((v) => v.categoria === categoria)?.mese;
 
   it("appalto: il piano parte dalla consegna lavori", () => {
-    m.modelli = ["appalto"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("appalto");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Scuole 2027" } });
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
     fireEvent.change(screen.getByLabelText(/Consegna lavori/), { target: { value: "2027-01-10" } });
@@ -167,9 +165,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("sviluppo: la costruzione cade sull'inizio lavori, il terreno prima", () => {
-    m.modelli = ["sviluppo"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("sviluppo");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
     fireEvent.change(screen.getByLabelText(/Inizio lavori/), { target: { value: "2027-03-01" } });
     expect(screen.getByText("La costruzione parte da mar 2027; terreno e progetto prima, da nov 2026.")).toBeInTheDocument();
@@ -180,9 +176,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("compravendita: rogito e inizio ristrutturazione, ognuno sulla sua voce; si dice in quante parti si rivende", () => {
-    m.modelli = ["compravendita"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("compravendita");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Corso Italia" } });
     fireEvent.change(screen.getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
     fireEvent.change(screen.getByLabelText("Rogito d'acquisto"), { target: { value: "2027-02-15" } });
@@ -199,9 +193,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("compravendita da Excel: non promette che il prezzo entri nel piano", () => {
-    m.modelli = ["compravendita"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("compravendita");
     fireEvent.change(screen.getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
     expect(screen.getByText(/Il prezzo d'acquisto entra nel piano/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /Ho già un business plan Excel/ }));
@@ -209,9 +201,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("appalto con contratto da importare e budget da Excel: dice che il file si carica dopo, e apre il contratto", () => {
-    m.modelli = ["appalto"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("appalto");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Scuole 2027" } });
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
     fireEvent.click(screen.getByRole("checkbox", { name: /importalo con l’AI/ }));
@@ -226,17 +216,13 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("l'esempio del nome è un nome, senza l'importo dentro", () => {
-    m.modelli = ["appalto"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("appalto");
     expect(screen.getByLabelText("Nome")).toHaveAttribute("placeholder", "Appalto manutenzione scuole 2027");
     expect(screen.getByRole("dialog")).toHaveTextContent("Ordini di lavoro e commesse da collegare si aggiungono anche dopo");
   });
 
   it("crea l'appalto con l'originale da 26 MB senza passare dall'AI e apre il contratto", () => {
-    m.modelli = ["appalto"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("appalto");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Accordo quadro" } });
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
     const file = new File(["originale"], "Contratto registrato.pdf", { type: "application/pdf" });
@@ -251,9 +237,7 @@ describe("impostazione delle commesse generali", () => {
   });
 
   it("se il file supera 50 MB ferma la creazione prima di salvare e si può rimuoverlo", () => {
-    m.modelli = ["appalto"];
-    disegna();
-    fireEvent.click(screen.getByRole("button", { name: /Crea la prima/ }));
+    crea("appalto");
     fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Accordo quadro" } });
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
     const file = new File(["x"], "Contratto.pdf", { type: "application/pdf" });
