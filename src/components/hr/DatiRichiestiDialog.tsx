@@ -1,5 +1,5 @@
 /** Ogni azienda sceglie quali dati vuole in ogni scheda persona: da qui dipendono «Mancano…» e «Schede incomplete». */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +12,11 @@ export function DatiRichiestiDialog({ aperto, onAperto, regola }: { aperto: bool
   const t = useT();
   const [scelti, setScelti] = useState<string[]>([]);
   // Solo all'apertura: un ricaricamento non deve annullare le spunte appena messe.
-  useEffect(() => { if (aperto) setScelti([...regola.richiesti]); }, [aperto]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [eraAperto, setEraAperto] = useState(false);
+  if (aperto !== eraAperto) {
+    setEraAperto(aperto);
+    if (aperto) setScelti([...regola.richiesti]);
+  }
   const salva = async () => {
     try { await regola.salva.mutateAsync(scelti); onAperto(false); } catch { /* già detto a schermo */ }
   };

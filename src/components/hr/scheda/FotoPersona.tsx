@@ -18,12 +18,13 @@ export async function caricaFotoPersona(profilo: Pick<HrProfilo, "id" | "company
 export function FotoPersona({ profilo, file, onFile }: { profilo: HrProfilo; file: File | null; onFile: (file: File) => void }) {
   const t = useT();
   const scelta = useRef<HTMLInputElement>(null);
-  const [anteprima, setAnteprima] = useState<string | null>(null);
+  const [anteprima, setAnteprima] = useState<{ file: File; url: string } | null>(null);
   useEffect(() => {
-    if (!file) { setAnteprima(null); return; }
-    const url = URL.createObjectURL(file);
-    setAnteprima(url);
-    return () => URL.revokeObjectURL(url);
+    if (!file) return;
+    const lettore = new FileReader();
+    lettore.onload = () => setAnteprima({ file, url: String(lettore.result) });
+    lettore.readAsDataURL(file);
+    return () => lettore.abort();
   }, [file]);
   const { data: salvata } = useQuery({
     queryKey: ["hr-foto-persona", profilo.foto_url],
@@ -31,7 +32,7 @@ export function FotoPersona({ profilo, file, onFile }: { profilo: HrProfilo; fil
     staleTime: 50 * 60 * 1000, // il collegamento firmato dura un'ora
     queryFn: () => getHrFileUrl(profilo.foto_url!),
   });
-  const immagine = anteprima ?? salvata;
+  const immagine = file && anteprima?.file === file ? anteprima.url : salvata;
   return (
     <>
       <button type="button" onClick={() => scelta.current?.click()} title={immagine ? t("Cambia foto") : t("Aggiungi foto")}
