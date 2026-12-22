@@ -107,6 +107,8 @@ export interface DocumentoOperativo {
    * `applicaModelloAlDocumento`, non si salvano sul singolo documento.
    */
   clausole?: Record<string, SceltaClausola>;
+  /** Le condizioni generali d'acquisto dell'azienda, già compilate. Assente = il PDF le legge da sé; null = nessuna. */
+  condizioniContratto?: string | null;
   inversioneContabile?: boolean;
   /** Quale lettera dell'art. 17 c. 6 cita il documento; senza, la dicitura generica. */
   clausolaInversione?: ClausolaInversione | null;
@@ -117,6 +119,7 @@ export interface DocumentoOperativo {
 /** Il tipo di modello PDF da leggere per questo documento: unico punto per PDF, email e anteprima. */
 export const tipoModelloDocumento = (d: Pick<DocumentoOperativo, "tipo" | "modelloPdf">): TipoModelloPdf =>
   d.modelloPdf ?? d.tipo;
+export const TITOLO_CONDIZIONI_ACQUISTO = "Condizioni generali d’acquisto";
 export const TESTO_BOZZA_NON_APPROVATI = "BOZZA – contiene rapportini non approvati";
 export const TESTO_BOZZA_RENDICONTO = "BOZZA – rendiconto non ancora confermato";
 export const testoBozza = (d: Pick<DocumentoOperativo, "rendicontoGiornaliero">) =>
@@ -552,7 +555,7 @@ export function corpoDocumento(
     .map(([k, v]) => `<li><strong>${esc(k)}:</strong> ${esc(v)}</li>`)
     .join(
     "",
-    )}</ul><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>${d.tipo === "richiesta" || senzaPrezzi(d) ? "" : `<p>${documentoIncompleto(d) ? `<strong>Riepilogo da completare: ${importiIvaEsclusa(d) ? "prezzi mancanti" : "prezzi o IVA mancanti"}. Gli importi seguenti riguardano solo le voci valorizzate.</strong><br>` : ""}${importiIvaEsclusa(d) ? `Totale IVA esclusa: ${haImportiDocumento(d) ? euro(t.imponibile) : "Da definire"}` : `Imponibile: ${euro(t.imponibile)}<br>IVA: ${d.inversioneContabile ? "Inversione contabile" : euro(t.iva)}<br><strong>Totale: ${euro(t.totale)}</strong>`}</p>`}${d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}<p>${esc(condizioniDocumento(d))}</p><p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
+    )}</ul><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>${d.tipo === "richiesta" || senzaPrezzi(d) ? "" : `<p>${documentoIncompleto(d) ? `<strong>Riepilogo da completare: ${importiIvaEsclusa(d) ? "prezzi mancanti" : "prezzi o IVA mancanti"}. Gli importi seguenti riguardano solo le voci valorizzate.</strong><br>` : ""}${importiIvaEsclusa(d) ? `Totale IVA esclusa: ${haImportiDocumento(d) ? euro(t.imponibile) : "Da definire"}` : `Imponibile: ${euro(t.imponibile)}<br>IVA: ${d.inversioneContabile ? "Inversione contabile" : euro(t.iva)}<br><strong>Totale: ${euro(t.totale)}</strong>`}</p>`}${d.note ? `<p style="white-space:pre-line"><strong>Note:</strong> ${esc(d.note)}</p>` : ""}<p>${esc(condizioniDocumento(d))}</p>${d.condizioniContratto ? `<p style="white-space:pre-line;font-size:12px"><strong>${TITOLO_CONDIZIONI_ACQUISTO}</strong>\n${esc(d.condizioniContratto)}</p>` : ""}<p>Cordiali saluti,<br>${esc(a.business_name || a.name)}</p>`;
 }
 export const nomeFileDocumento = (d: DocumentoOperativo) =>
   `${d.numero}-${d.tipo}`.replace(/[^a-zA-Z0-9_-]/g, "_") + ".pdf";

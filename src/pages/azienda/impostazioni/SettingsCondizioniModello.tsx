@@ -14,7 +14,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ChevronDown, ChevronUp, Copy, Eye, History, Plus, Save, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Copy, Eye, EyeOff, History, Plus, Save, SplitSquareVertical, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
@@ -37,10 +37,13 @@ import { CronologiaModello } from "@/components/condizioni/CronologiaModello";
 import { useBozzaRecuperabile } from "@/hooks/useBozzaRecuperabile";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { campiContratto, nomeDelSegnaposto } from "@/lib/condizioni/campi";
+import { dividiInArticoli } from "@/lib/condizioni/dividiArticoli";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Il testo di prima (Markdown importato) diventa HTML una volta sola, all'apertura. */
 const comeHtml = (testo: string | null | undefined): string => DOMPurify.sanitize(htmlPerEditorContratto(String(testo ?? "")));
+
+const PDF_NASCOSTO = "condizioni-pdf-nascosto";
 
 interface Bozza {
   nome: string; ambito: AmbitoCondizioni; predefinito: boolean; clausole: Clausola[];
@@ -69,6 +72,9 @@ export default function SettingsCondizioniModello() {
   const [conflitto, setConflitto] = useState(false);
   const [cronologia, setCronologia] = useState(false);
   const [pdfAperto, setPdfAperto] = useState(false);
+  // Da computer il PDF si può chiudere per scrivere più largo, e resta come lo si è lasciato.
+  const [pdfNascosto, setPdfNascosto] = useState(() => { try { return localStorage.getItem(PDF_NASCOSTO) === "1"; } catch { return false; } });
+  const alternaPdf = () => setPdfNascosto((v) => { try { localStorage.setItem(PDF_NASCOSTO, v ? "0" : "1"); } catch { /* resta per questa volta */ } return !v; });
   const editor = useRef<RichTextEditorHandle>(null);
   const base: Bozza | null = useMemo(() => {
     if (nuovo) {
@@ -92,11 +98,11 @@ export default function SettingsCondizioniModello() {
   const modificato = bozza !== null;
   useSettingsDraftGuard(modificato);
   const recupero = useBozzaRecuperabile<Bozza>(`condizioni-bozza:${effectiveCompany?.id ?? ""}:${id ?? ""}${nuovo ? `:${parametri.get("ambito") ?? ""}` : ""}`, bozza);
-  // ⌘S / Ctrl+S salva, come in ogni editor: il ref tiene sempre la versione aggiornata di `salva`.
-  const salvaRef = useRef<(() => void) | null>(null);
+  // ⌘S / Ctrl+S salva, come in ogni editor: è lo stesso pulsante, coi suoi stessi divieti.
+  const pulsanteSalva = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const tasto = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); salvaRef.current?.(); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); pulsanteSalva.current?.click(); }
     };
     window.addEventListener("keydown", tasto);
     return () => window.removeEventListener("keydown", tasto);
@@ -107,6 +113,9 @@ export default function SettingsCondizioniModello() {
     aziendaPerAnteprima(effectiveCompany),
   ), [attiva, salvato, effectiveCompany]);
   const chiaveAnteprima = JSON.stringify(attiva?.clausole ?? []) + (attiva?.nome ?? "");
+
+  const daDividere = attiva?.clausole[scelta];
+  const pezzi = useMemo(() => (daDividere ? dividiInArticoli(daDividere) : null), [daDividere]);
 
   if (archivio.inCaricamento) return <p role="status" className="p-4 text-sm text-muted-foreground">{t("Apro il modello…")}</p>;
   if (!attiva) {
@@ -134,6 +143,13 @@ export default function SettingsCondizioniModello() {
   const aggiungi = (c: Clausola) => { cambia({ clausole: [...dentro, c] }); setScelta(dentro.length); };
   const togli = (i: number) => { cambia({ clausole: dentro.filter((_, j) => j !== i) }); setScelta(Math.max(0, Math.min(i, dentro.length - 2))); setGiro((g) => g + 1); };
 
+  const dividi = () => {
+    if (!pezzi) return;
+    cambia({ clausole: dentro.flatMap((c, j) => (j === scelta ? pezzi : [c])) });
+    setGiro((g) => g + 1);
+    toast.success(t("Diviso in {n} parti: il testo è rimasto uguale. Premi Salva per tenerlo.", { n: pezzi.length }));
+  };
+
   const valido = attiva.nome.trim().length > 0 && dentro.some((c) => testoPiano(c.testo) || c.titolo.trim());
   const salva = (sopra = false) => {
     if (!puoGestire || !valido || !bozza || archivio.salvaModello.isPending) return;
@@ -155,7 +171,6 @@ export default function SettingsCondizioniModello() {
     );
   };
 
-  salvaRef.current = () => salva();
   const campiDelModello = campiContratto(...dentro.map((c) => c.testo));
   const collegato = AMBITI_COLLEGATI.has(attiva.ambito);
 
@@ -180,8 +195,11 @@ export default function SettingsCondizioniModello() {
         <Button variant="outline" size="sm" className="h-9 lg:hidden" aria-expanded={pdfAperto} onClick={() => setPdfAperto((v) => !v)}>
           <Eye className="mr-1.5 h-4 w-4" />{pdfAperto ? t("Torna al testo") : t("Vedi il PDF")}
         </Button>
+        <Button variant="outline" size="sm" className="h-9 max-lg:hidden" aria-pressed={!pdfNascosto} onClick={alternaPdf}>
+          {pdfNascosto ? <Eye className="mr-1.5 h-4 w-4" /> : <EyeOff className="mr-1.5 h-4 w-4" />}{pdfNascosto ? t("Mostra il PDF") : t("Nascondi il PDF")}
+        </Button>
         {puoGestire && (
-          <Button size="sm" className="h-9" disabled={!valido || archivio.salvaModello.isPending || !bozza} onClick={() => salva()}>
+          <Button ref={pulsanteSalva} size="sm" className="h-9" disabled={!valido || archivio.salvaModello.isPending || !bozza} onClick={() => salva()}>
             <Save className="mr-1.5 h-4 w-4" />{archivio.salvaModello.isPending ? t("Salvo…") : bozza ? t("Salva") : t("Salvato")}
             {bozza && !archivio.salvaModello.isPending && <kbd className="ml-2 hidden rounded bg-primary-foreground/20 px-1 text-[10px] sm:inline">⌘S</kbd>}
           </Button>
@@ -216,7 +234,7 @@ export default function SettingsCondizioniModello() {
           }} />
       )}
 
-      <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_minmax(0,26rem)]">
+      <div className={cn("grid gap-3", pdfNascosto ? "lg:grid-cols-[16rem_minmax(0,1fr)]" : "lg:grid-cols-[14rem_minmax(0,1.35fr)_minmax(0,1fr)]")}>
         {/* ── Le clausole, nell'ordine in cui escono ── */}
         <nav aria-label={t("Clausole del modello")} className={cn("space-y-1", pdfAperto && "max-lg:hidden")}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Clausole ({n})", { n: dentro.length })}</p>
@@ -225,7 +243,7 @@ export default function SettingsCondizioniModello() {
               i === scelta ? "border-primary bg-primary/5" : "hover:bg-muted/50")}>
               <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}.</span>
               <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => setScelta(i)} aria-current={i === scelta}>
-                {c.titolo.trim() || <span className="italic text-muted-foreground">{t("Senza titolo")}</span>}
+                {c.titolo.trim() || <span className="italic text-muted-foreground">{testoPiano(c.testo).slice(0, 60) || t("Senza titolo")}</span>}
                 {c.vessatoria && <span className="ml-1 text-[10px] font-medium text-amber-700">{t("· a parte")}</span>}
               </button>
               {puoGestire && (
@@ -270,6 +288,12 @@ export default function SettingsCondizioniModello() {
                   </>
                 )}
               </div>
+              {puoGestire && pezzi && (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">{t("Qui dentro ci sono {n} parti. Divise, le ritrovi e le correggi una per una; il PDF resta uguale.", { n: pezzi.length })}</span>
+                  <Button size="sm" variant="outline" onClick={dividi}><SplitSquareVertical className="mr-1.5 h-4 w-4" />{t("Dividi in articoli")}</Button>
+                </div>
+              )}
               {puoGestire && <InserisciCampo esistenti={campiDelModello} onInserisci={(campo) => editor.current?.insertContent(campo)} />}
               {/* `key`: cambiando clausola l'editor riparte dal suo testo, senza portarsi dietro il cursore dell'altra. */}
               <RichTextEditor key={`${scelta}:${giro}`} ref={editor} campi={(tag) => t(nomeDelSegnaposto(tag))} senzaFont value={corrente.testo} readOnly={!puoGestire} minHeight={420}
@@ -291,7 +315,7 @@ export default function SettingsCondizioniModello() {
         </section>
 
         {/* ── Il PDF vero ── */}
-        <aside aria-label={t("Come esce sul documento")} className={cn("min-w-0 lg:sticky lg:top-4 lg:self-start", !pdfAperto && "max-lg:hidden")}>
+        <aside aria-label={t("Come esce sul documento")} className={cn("min-w-0 lg:sticky lg:top-4 lg:self-start", !pdfAperto && "max-lg:hidden", pdfNascosto && "lg:hidden")}>
           <p className="mb-1 text-xs text-muted-foreground">{campiDelModello.length > 0
             ? t("Come esce, con dati d'esempio. I {n} campi da compilare escono come righe vuote.", { n: campiDelModello.length }) : t("Come esce, con dati d'esempio.")}</p>
           <div className="h-[70dvh] min-h-[420px]">

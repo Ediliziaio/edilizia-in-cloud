@@ -15,7 +15,6 @@ import { ArrowLeft, Download, Loader2, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
-import { nomeDelSegnaposto, segnapostiRimasti } from "@/lib/condizioni/campi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
 import { useToast } from "@/hooks/use-toast";
@@ -229,9 +228,7 @@ export default function ContrattoCommittentePagina() {
     return createPdfPreviewUrl(await contrattoClienteBlob(await datiPdf()));
   }, [datiPdf]);
 
-  const rimasti = segnapostiRimasti(b?.condizioni);
-  const mancante = !b?.nome.trim() ? tr("Scrivi il nome del contratto.") : campiLavori && !b.oggetto_lavori.trim() ? tr("Scrivi l'oggetto dei lavori.")
-    : rimasti.length ? tr("Nel contratto mancano: {campi}.", { campi: rimasti.map((c) => tr(nomeDelSegnaposto(c))).join(", ") }) : "";
+  const mancante = !b?.nome.trim() ? tr("Scrivi il nome del contratto.") : campiLavori && !b.oggetto_lavori.trim() ? tr("Scrivi l'oggetto dei lavori.") : "";
   const salva = useMutation({
     mutationFn: async () => {
       if (!b) return;

@@ -154,6 +154,16 @@ describe("chi legge", () => {
     await expect(comeUtente("can_view_preventivi", () => una("select * from condizioni_usi($1)", [A]))).rejects.toMatchObject({ code: "42501" });
   });
 
+  it("ordini, manutenzioni e contratti di lavoro: ognuno legge solo il suo", async () => {
+    await db.exec(`insert into condizioni_modelli(company_id, nome, ambito, clausole) values ('${A}', 'Assunzione', 'lavoro', '${clausole("L")}'), ('${A}', 'Acquisti', 'acquisto', '${clausole("O")}')`);
+    const leggi = (permesso: string, ambito: string, c = A) => comeUtente(permesso, () => una<{ r: { nome: string }[] }>("select condizioni_per_documento($1,$2) r", [c, ambito]));
+    expect((await leggi("can_view_orders", "acquisto")).r.map((m) => m.nome)).toEqual(["Acquisti"]);
+    expect((await leggi("can_edit_persone", "lavoro")).r.map((m) => m.nome)).toEqual(["Assunzione"]);
+    for (const [permesso, ambito, c] of [["can_view_orders", "lavoro"], ["can_view_persone", "lavoro"], ["can_edit_persone", "acquisto"], ["can_view_condizioni", "subappalto"], ["can_view_orders", "acquisto", B]] as const) {
+      await expect(leggi(permesso, ambito, c)).rejects.toMatchObject({ code: "42501" });
+    }
+  });
+
   it("dice dove è usato un modello", async () => {
     await db.exec(`insert into rst_template_pdf values ('${A}', '${M2}'); insert into rst_progetti(id, company_id) values ('${P}', '${A}'); update rst_progetti set stato = 'consegnato';`);
     const righe = await comeUtente("can_view_condizioni", async () => (await db.query("select * from condizioni_usi($1)", [A])).rows);

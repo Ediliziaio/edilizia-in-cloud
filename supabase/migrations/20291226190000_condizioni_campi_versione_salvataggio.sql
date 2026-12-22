@@ -243,6 +243,28 @@ $$;
 revoke all on function public.condizioni_per_preventivo(uuid, uuid, integer) from public, anon;
 grant execute on function public.condizioni_per_preventivo(uuid, uuid, integer) to authenticated;
 
+-- Ordini, manutenzioni e contratti di lavoro: i modelli di quel documento li legge chi quel documento lo fa.
+-- I modelli di lavoro sono testi senza nomi, ma restano a chi modifica il personale (o vede l'archivio).
+create or replace function public.condizioni_per_documento(p_company uuid, p_ambito text)
+returns jsonb language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_utente uuid := (select auth.uid());
+  v_permesso text := case p_ambito when 'acquisto' then 'can_view_orders' when 'manutenzione' then 'can_view_tickets'
+    when 'lavoro' then 'can_edit_persone' end;
+begin
+  if v_permesso is null or not coalesce(public.has_permission_for_company(v_utente, 'can_view_condizioni', p_company)
+          or public.has_permission_for_company(v_utente, v_permesso, p_company), false) then
+    raise exception 'Non hai il permesso di vedere le condizioni di questo documento.' using errcode = '42501';
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'nome', m.nome, 'ambito', m.ambito,
+      'predefinito', m.predefinito, 'attivo', m.attivo, 'versione', m.versione, 'clausole', m.clausole) order by m.predefinito desc, m.nome)
+    from public.condizioni_modelli m where m.company_id = p_company and m.ambito = p_ambito and m.attivo), '[]'::jsonb);
+end;
+$$;
+revoke all on function public.condizioni_per_documento(uuid, text) from public, anon;
+grant execute on function public.condizioni_per_documento(uuid, text) to authenticated;
+
 -- ── 5. Dove è usato un modello ───────────────────────────────────────────────
 create or replace function public.condizioni_usi(p_company uuid)
 returns table (modello_id uuid, dove text, documenti bigint)

@@ -7,12 +7,12 @@
  */
 import { buildMergeContext } from "../../../supabase/functions/_shared/quoteTemplateComposer";
 import {
-  campiContratto, etichettaDelCampo, valoriPerIlDocumento, type TipoCampoContratto,
+  RIGA_DA_COMPILARE, campiContratto, etichettaDelCampo, valoriPerIlDocumento, type TipoCampoContratto,
 } from "../../../supabase/functions/_shared/campiContratto";
 
 export {
-  RIGA_DA_COMPILARE, campiContratto, campiDaCompletare, erroriCampiContratto, etichettaDelCampo, leggiValoriContratto,
-  nomeDelCampo, trasformaPunti, trovaPuntiDaCompilare,
+  RIGA_DA_COMPILARE, GRUPPI_CAMPI, campiContratto, campiNonValidi, erroriCampiContratto, etichettaDelCampo, leggiValoriContratto,
+  gruppoDelCampo, nomeDelCampo, trasformaPunti, trovaPuntiDaCompilare, valoriConNoti,
   type CampoContratto, type PuntoDaCompilare, type TipoCampoContratto,
 } from "../../../supabase/functions/_shared/campiContratto";
 
@@ -84,6 +84,9 @@ export function riempiAutomatici(testo: string, dati: DatiAutomatici): string {
     return v || tutto;
   });
 }
+
+/** I campi lasciati vuoti diventano righe da riempire a penna: al cliente non arriva mai «{{…}}». */
+export const conRigheVuote = (testo: string | null | undefined): string => String(testo ?? "").replace(SEGNAPOSTO, RIGA_DA_COMPILARE);
 
 /** Mette i valori scritti a mano al posto dei campi. Un campo lasciato vuoto resta nel testo. */
 export function riempiAMano(testo: string, valori: Record<string, string>): string {

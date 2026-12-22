@@ -14,6 +14,7 @@ import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
 import { intestatoAdEnte, rigaDatiFiscali, tipoCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { calcRigaImporto } from "@/lib/preventivi/calcoliComputo";
 import { applicaMergeTagModulo, scadenzaDaGiorni } from "@/lib/mergeTagsModuli";
+import { valoriConNoti } from "../../../../supabase/functions/_shared/campiContratto";
 import { leggiTestoRiccoContratto, separaFirmeContratto } from '../../../../supabase/functions/_shared/testoRiccoContratto';
 import { renderTemplateText, buildStandardReplacements } from "@/lib/pdf/renderTemplateText";
 import { COLORE_DI_FABBRICA_MARCHIO, coloreDelDocumento as coloreDocumento, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
@@ -281,7 +282,7 @@ export function leggiModello(
         scadenza: scadenzaDaGiorni(p.created_at, numero(t.default_validita_giorni)),
         pagamentoFasi: pianoDelDocumento(p.piano_pagamento, Number(contesto.totale) || 0)?.righe
           .map((r) => ({ label: r.nome, percent: r.percent, amount: r.importo })) ?? null,
-        contrattoValori: p.contratto_valori,
+        contrattoValori: valoriConNoti(p.contratto_valori, p),
         companyEmail: stringa(t.email) || azienda?.email || null,
         companyPhone: stringa(t.telefono) || azienda?.telefono || null,
         companyAddress: stringa(t.indirizzo_completo) || azienda?.indirizzo || null,

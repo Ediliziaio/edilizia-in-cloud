@@ -10,9 +10,32 @@ const tipoDelNome = (nome: string): TipoCampoContratto =>
   nome.startsWith('data_') ? 'data' : nome.startsWith('importo_') ? 'importo'
     : nome.startsWith('num_') || /(?:giorni|giorno)$/.test(nome) ? 'numero' : 'testo';
 
+/** I campi che tornano in quasi tutti i contratti, detti per esteso: «Tecnico pratica» non lo capisce nessuno. */
+const NOMI_CHIARI: Readonly<Record<string, string>> = {
+  cantiere_indirizzo: 'Indirizzo del cantiere', cantiere_comune: 'Comune del cantiere', cantiere_citta: 'Comune del cantiere',
+  cantiere_provincia: 'Provincia del cantiere', cantiere_cap: 'CAP del cantiere',
+  catasto_foglio: 'Foglio catastale', catasto_particella: 'Particella catastale', catasto_subalterno: 'Subalterno catastale',
+  pratica_edilizia: 'Pratica edilizia (CILA, SCIA…)', tecnico_pratica: 'Tecnico che segue la pratica',
+  data_inizio: 'Data di inizio lavori', data_fine: 'Data di fine lavori', durata_giorni: 'Durata dei lavori in giorni',
+  penale_dal_giorno: 'Penale: da quale giorno di ritardo',
+  luogo_sottoscrizione: 'Luogo della firma', data_sottoscrizione: 'Data della firma',
+};
+
+/** I gruppi in cui si leggono i campi, nell'ordine in cui si mostrano. */
+export const GRUPPI_CAMPI = ['Cantiere', 'Catasto', 'Pratica edilizia', 'Tempi', 'Penali e importi', 'Altri dati', 'Firma'] as const;
+export function gruppoDelCampo(nome: string): typeof GRUPPI_CAMPI[number] {
+  if (/sottoscrizione|firma/.test(nome)) return 'Firma';
+  if (/catast|foglio|particella|mappale|subalterno/.test(nome)) return 'Catasto';
+  if (/pratica|cila|scia|permesso_di_costruire/.test(nome)) return 'Pratica edilizia';
+  if (/^importo_|penal|caparra|acconto|millesim/.test(nome)) return 'Penali e importi';
+  if (/cantiere|immobile/.test(nome)) return 'Cantiere';
+  if (/^data_|giorni|giorno|durata|mesi/.test(nome)) return 'Tempi';
+  return 'Altri dati';
+}
+
 /** «num_penale_giornaliera» → «Penale giornaliera». */
 export const etichettaDelCampo = (nome: string): string =>
-  nome.replace(/^num_/, '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  Object.hasOwn(NOMI_CHIARI, nome) ? NOMI_CHIARI[nome] : nome.replace(/^num_/, '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 
 /** Da quello che scrive l'azienda («Penale giornaliera», importo) al nome nel testo («importo_penale_giornaliera»). */
 export function nomeDelCampo(etichetta: string, tipo: TipoCampoContratto = 'testo'): string {
@@ -38,6 +61,32 @@ export function leggiValoriContratto(value: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(value).filter(([k, v]) => /^[a-z][a-z0-9_]{0,63}$/.test(k) && typeof v === 'string'));
 }
 
+/**
+ * Quello che il preventivo sa già del cantiere, coi nomi che usano i contratti: non lo si chiede due volte.
+ * Il cliente vale come cantiere solo se il cantiere non è scritto affatto: mai la via di uno col comune dell'altro.
+ */
+export function valoriNoti(preventivo: unknown): Record<string, string> {
+  const p = (preventivo && typeof preventivo === 'object' ? preventivo : {}) as Record<string, unknown>;
+  const v = (k: string) => String(p[k] ?? '').trim();
+  const luogo = v('cantiere_indirizzo') || v('cantiere_citta')
+    ? [v('cantiere_indirizzo'), v('cantiere_citta'), v('cantiere_provincia'), v('cantiere_cap')]
+    : v('indirizzo') || v('comune') ? [v('indirizzo'), v('comune'), v('provincia'), v('cap')]
+      : [v('cliente_indirizzo'), v('cliente_citta'), v('cliente_provincia'), v('cliente_cap')];
+  const [indirizzo, comune, provincia, cap] = luogo;
+  const nomi: Array<[string, string[]]> = [
+    [indirizzo, ['cantiere_indirizzo', 'indirizzo_cantiere', 'via_cantiere']],
+    [comune, ['cantiere_comune', 'comune_cantiere', 'cantiere_citta', 'citta_cantiere']],
+    [provincia, ['cantiere_provincia', 'provincia_cantiere']],
+    [cap, ['cantiere_cap', 'cap_cantiere']],
+    [v('cliente_codice_fiscale'), ['cliente_codice_fiscale', 'codice_fiscale_cliente']],
+  ];
+  return Object.fromEntries(nomi.flatMap(([valore, chiavi]) => valore ? chiavi.map((k) => [k, valore]) : []));
+}
+
+/** I valori scritti, più quelli già noti dove non si è scritto niente. Un campo svuotato a mano resta vuoto. */
+export const valoriConNoti = (valori: unknown, preventivo: unknown): Record<string, string> =>
+  ({ ...valoriNoti(preventivo), ...leggiValoriContratto(valori) });
+
 /** «1.250,50», «1250.50», «€ 1250» → 1250.5. Null se non è un importo solo (allora si stampa com'è scritto). */
 function leggiImporto(v: string): number | null {
   const s = v.replace(/€|euro/gi, '').replace(/\s/g, '');
@@ -49,10 +98,11 @@ const inEuro = (n: number): string => {
   return `${intero.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${decimali} €`;
 };
 
+/** Solo quello che è scritto male. Nessun campo è obbligatorio: vuoto, nel PDF esce una riga da riempire (22/12/2026). */
 export function erroriCampiContratto(fields: CampoContratto[], values: Record<string, string>): string[] {
   return fields.flatMap(field => {
     const v = Object.hasOwn(values, field.nome) ? values[field.nome].trim() : '';
-    if (!v) return [`${field.etichetta}: da compilare`];
+    if (!v) return [];
     if (field.tipo === 'numero' && !/^\d+(?:[.,]\d+)?$/.test(v)) return [`${field.etichetta}: numero non valido`];
     if (field.tipo === 'data' && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || !Number.isFinite(Date.parse(v)) || new Date(v).toISOString().slice(0, 10) !== v)) return [`${field.etichetta}: data non valida`];
     return [];
@@ -85,8 +135,8 @@ export function valoriPerIlDocumento(testo: string | null | undefined, valori: u
   }));
 }
 
-/** I campi del testo che non hanno ancora un valore buono, con l'etichetta da mostrare. */
-export function campiDaCompletare(testo: string | null | undefined, valori: unknown): CampoContratto[] {
+/** I campi con un valore scritto male (una data impossibile, un numero con le lettere). I vuoti vanno bene. */
+export function campiNonValidi(testo: string | null | undefined, valori: unknown): CampoContratto[] {
   const v = leggiValoriContratto(valori);
   return campiContratto(testo).filter((c) => erroriCampiContratto([c], v).length > 0);
 }

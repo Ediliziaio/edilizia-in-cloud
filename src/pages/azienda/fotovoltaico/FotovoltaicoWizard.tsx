@@ -6514,6 +6514,7 @@ function Step8Genera({
           <CondizioniDelPreventivoCard
             progetto={{ condizioni_nel_pdf: data.condizioni_nel_pdf, condizioni_testo: data.condizioni_testo, contratto_valori: data.contratto_valori,
               condizioni_origine: data.condizioni_origine }}
+            datiPreventivo={{ indirizzo: data.indirizzo, comune: data.comune, provincia: data.provincia, cap: data.cap }}
             onChange={(patch) => {
               if ("condizioni_nel_pdf" in patch) update("condizioni_nel_pdf", patch.condizioni_nel_pdf ?? null);
               if ("condizioni_testo" in patch) update("condizioni_testo", patch.condizioni_testo ?? null);

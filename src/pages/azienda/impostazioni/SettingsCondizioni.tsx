@@ -132,9 +132,9 @@ export default function SettingsCondizioni() {
   };
   const includi = (chiave: string, si: boolean): void => setEsclusi((e) => { const n = new Set(e); if (si) n.delete(chiave); else n.add(chiave); return n; });
 
-  // Il modello mostrato a destra: quello scelto, altrimenti il primo predefinito, altrimenti il primo.
+  // Il modello mostrato a destra: quello scelto, altrimenti il predefinito dei preventivi, poi il primo nell'ordine della pagina.
   const [scelto, setScelto] = useState<string | null>(null);
-  const mostrato = attivi.find((m) => m.id === scelto) ?? attivi.find((m) => m.predefinito) ?? attivi[0] ?? null;
+  const mostrato = attivi.find((m) => m.id === scelto) ?? AMBITI_CONDIZIONI.map((a) => attivi.find((m) => m.ambito === a && m.predefinito)).find(Boolean) ?? attivi[0] ?? null;
   const anteprima = useCallback(() => anteprimaCondizioniUrl(mostrato!, aziendaPerAnteprima(effectiveCompany)), [mostrato, effectiveCompany]);
 
   // Un modello si scrive nella sua pagina (07/11/2026), non più in un popup.

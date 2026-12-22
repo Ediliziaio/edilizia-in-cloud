@@ -91,10 +91,35 @@ describe("I dati del contratto (22/12/2026)", () => {
 
   it("si compilano su ogni preventivo, anche senza il permesso di riscrivere", () => {
     const onChange = disegna({ contratto_valori: { unita: "Int. 4" } });
-    expect(screen.getByRole("status")).toHaveTextContent("1 su 2 da compilare");
+    // Nessun campo è obbligatorio: niente asterischi, conteggi o avvisi.
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/da compilare/)).toBeNull();
     expect(screen.getByLabelText("Unita")).toHaveValue("Int. 4");
     fireEvent.change(screen.getByLabelText("Importo penale"), { target: { value: "100" } });
     expect(onChange).toHaveBeenCalledWith({ contratto_valori: { unita: "Int. 4", importo_penale: "100" } });
+  });
+
+  it("il comune del cantiere si trova già scritto, e si può correggere", () => {
+    stato.modelli = [modello({ clausole: [{ titolo: "Oggetto", testo: "In {{contratto.cantiere_comune}}, foglio {{contratto.catasto_foglio}}." }] })];
+    const onChange = disegna({ cantiere_citta: "Lecco" });
+    expect(screen.getByLabelText("Comune del cantiere")).toHaveValue("Lecco");
+    fireEvent.change(screen.getByLabelText("Comune del cantiere"), { target: { value: "Como" } });
+    expect(onChange).toHaveBeenCalledWith({ contratto_valori: { cantiere_comune: "Como" } });
+  });
+
+  it("si sceglie un altro contratto senza poterlo riscrivere", () => {
+    stato.modelli = [modello(), modello({ id: "m2", nome: "Appalto", predefinito: false, versione: 5 })];
+    const onChange = disegna();
+    changeFormControl(screen.getByLabelText("Contratto da usare per questo preventivo"), { target: { value: "m2" } });
+    expect(onChange).toHaveBeenCalledWith({ condizioni_origine: expect.objectContaining({ modello_id: "m2", versione: 5 }) });
+  });
+
+  it("un contratto scelto, diverso dal predefinito, non viene detto vecchio", () => {
+    const m2 = modello({ id: "m2", nome: "Appalto", predefinito: false });
+    stato.modelli = [modello(), m2]; stato.fissate = m2;
+    disegna({ condizioni_origine: { modello_id: "m2", versione: 2 } });
+    expect(screen.queryByRole("button", { name: "Usa la versione di oggi" })).toBeNull();
   });
 
   it("un testo senza campi non mostra niente", () => {

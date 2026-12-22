@@ -1,5 +1,6 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
+import { datiContrattoManutenzione } from "@/lib/contratti/contrattiDaModello";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { NuovoInterventoDialog } from "@/components/interventi/NuovoInterventoDialog";
@@ -42,6 +43,7 @@ const ArticoliIntervento = lazy(() => import("@/components/tickets/ArticoliAssis
 const OfferteIntervento = lazy(() => import("@/components/tickets/RichiesteOffertaAssistenza").then((m) => ({ default: m.RichiesteOffertaAssistenza })));
 const OrdiniIntervento = lazy(() => import("@/components/tickets/TicketMerceCard").then((m) => ({ default: m.TicketMerceCard })));
 const DdtIntervento = lazy(() => import("@/components/tickets/BolleAssistenza").then((m) => ({ default: m.BolleAssistenza })));
+const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
 const FattureCanone = lazy(() => import("@/components/tickets/FattureCanoneManutenzione").then((m) => ({ default: m.FattureCanoneManutenzione })));
 type InterventoImpianto = Pick<Tables<"tickets">, "id" | "subject" | "status" | "priority" | "tipo" | "data_intervento_prevista" | "created_at" | "assigned_to" | "order_id" | "merce_stato" | "merce_mancante"> & Partial<Tables<"tickets">>;
 
@@ -63,6 +65,7 @@ export default function ImpiantoDetail() {
   // impianto smantellato restavano lì com'erano, per sempre.
   const [modificaOpen, setModificaOpen] = useState(false);
   const [fatturaOpen, setFatturaOpen] = useState(false);
+  const [contrattoPdfOpen, setContrattoPdfOpen] = useState(false);
   const [contattoCanale, setContattoCanale] = useState<"whatsapp" | "email" | null>(null);
   const [archiviaOpen, setArchiviaOpen] = useState(false);
   const [formImpianto, setFormImpianto] = useState({
@@ -80,7 +83,7 @@ export default function ImpiantoDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("impianti_cliente")
-        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone)")
+        .select("*, customer:profiles!impianti_cliente_customer_id_fkey(id, first_name, last_name, email, phone, business_name, fiscal_code, vat_number, address, city, postal_code, province)")
         .eq("company_id", effectiveCompany!.id)
         .eq("id", id!)
         .single();
@@ -739,7 +742,10 @@ export default function ImpiantoDetail() {
                     </div>
                     {contratto.rinnovo_automatico && <Badge className="bg-blue-100 text-blue-800 text-xs">{t("Rinnovo automatico")}</Badge>}
                     {contratto.note && <p className="rounded bg-muted/50 p-2 text-muted-foreground">{contratto.note}</p>}
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                      <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" onClick={() => setContrattoPdfOpen(true)}>
+                        <FileText className="h-4 w-4" /> {t("Contratto da firmare")}
+                      </Button>
                       <Button variant="outline" size="sm" className="w-full gap-2 sm:flex-1" disabled={permissions.solaLettura} onClick={apriModificaContratto}>
                         <Pencil className="h-4 w-4" /> {t("Modifica")}
                       </Button>
@@ -1024,6 +1030,13 @@ export default function ImpiantoDetail() {
         </DialogContent>
       </Dialog>
 
+      {/* Il contratto di manutenzione, dal modello di «Contratti e condizioni» (22/12/2026) */}
+      {contrattoPdfOpen && contratto && (
+        <Suspense fallback={null}>
+          <ContrattoDaModelloDialog ambito="manutenzione" onChiudi={() => setContrattoPdfOpen(false)} nomeFile={`Contratto ${contratto.nome_contratto}`}
+            {...datiContrattoManutenzione({ contratto, impianto, conImporto: !!permissions.canViewCosts })} />
+        </Suspense>
+      )}
       {/* Modifica contratto */}
       <Dialog open={modificaContrattoOpen} onOpenChange={setModificaContrattoOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">

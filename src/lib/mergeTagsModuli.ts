@@ -8,8 +8,8 @@
  * edge generate-quote-pdf (file senza dipendenze Deno, importabile dal client).
  */
 import { buildMergeContext, substituteMergeTags } from "../../supabase/functions/_shared/quoteTemplateComposer";
-import { campiDaCompletare, valoriPerIlDocumento } from "../../supabase/functions/_shared/campiContratto";
-import { segnaCampiMancanti } from "@/lib/fea/clausoleDelDocumento";
+import { campiNonValidi, valoriPerIlDocumento } from "../../supabase/functions/_shared/campiContratto";
+import { segnaCampiNonValidi } from "@/lib/fea/clausoleDelDocumento";
 
 export interface DatiMergeModulo {
   companyName?: string | null;
@@ -54,8 +54,8 @@ export function scadenzaDaGiorni(dal: string | null | undefined, giorni: number 
 
 export function applicaMergeTagModulo(testo: string | null | undefined, dati: DatiMergeModulo): string {
   if (!testo || !testo.includes("{{")) return testo ?? "";
-  // Chi manda in firma si ferma se manca qualcosa: glielo dice il documento stesso, mentre si disegna.
-  segnaCampiMancanti(campiDaCompletare(testo, dati.contrattoValori).map((c) => c.etichetta));
+  // Un campo vuoto esce come riga da riempire; una data impossibile no: chi manda in firma si ferma e la corregge.
+  segnaCampiNonValidi(campiNonValidi(testo, dati.contrattoValori).map((c) => c.etichetta));
   const nomeCompleto = [[dati.clienteNome, dati.clienteCognome].filter(Boolean).join(" ").trim(), dati.cointestatario?.trim()]
     .filter(Boolean).join(" e ");
   const ctx = buildMergeContext({

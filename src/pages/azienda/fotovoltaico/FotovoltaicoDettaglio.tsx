@@ -119,7 +119,7 @@ export default function FotovoltaicoDettaglio() {
     // congela la pagina già emessa, quindi se quella è la versione «senza» si rigenera adesso con le condizioni
     // dentro — ed è questa che il cliente legge e firma.
     // Lo stesso se il contratto ha campi da compilare: la pagina già emessa può averli vuoti o coi valori di prima.
-    // È il server a dire cosa manca, con la stessa regola del PDF.
+    // È il server a dire se un dato è scritto male, con la stessa regola del PDF.
     if ((progetto as { pdf_vendita_con_condizioni?: boolean | null }).pdf_vendita_con_condizioni === false
       || await contrattoConCampi(progetto as unknown as Parameters<typeof contrattoConCampi>[0])) {
       // Il disegno dei pannelli sul tetto, l'orientamento e l'inclinazione arrivano dalla chiamata, non dal
@@ -138,9 +138,9 @@ export default function FotovoltaicoDettaglio() {
         },
       });
       if (error) {
-        // La funzione dice cosa manca nel contratto: è quello che serve a chi sta mandando in firma.
+        // La funzione dice cosa non va nel contratto: è quello che serve a chi sta mandando in firma.
         const corpo = await (error as { context?: Response }).context?.clone?.().json().catch((): null => null) as { error?: string } | null | undefined;
-        if (corpo?.error?.startsWith("Nel contratto mancano")) throw new Error(corpo.error);
+        if (corpo?.error?.startsWith("Nel contratto c'è un dato")) throw new Error(corpo.error);
         throw new Error("Il preventivo da firmare va rigenerato con le condizioni contrattuali, e la generazione non è riuscita. Riprova.");
       }
       await queryClient.invalidateQueries({ queryKey: ["fv", "progetto"] });

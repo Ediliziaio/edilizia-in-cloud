@@ -1,11 +1,11 @@
 /** I campi personalizzati: nomi, contratto incollato, valori sul documento, testi copiati (22/12/2026). */
 import { describe, expect, it } from "vitest";
 import {
-  RIGA_DA_COMPILARE, automaticoProposto, campiContratto, campiDaCompletare, nomeDelCampo, riempiAMano, riempiAutomatici,
+  RIGA_DA_COMPILARE, automaticoProposto, campiContratto, campiNonValidi, nomeDelCampo, riempiAMano, riempiAutomatici,
   segnapostiRimasti, soloCampiCompilati, trasformaPunti, trovaPuntiDaCompilare,
 } from "@/lib/condizioni/campi";
 import { valoriPerIlDocumento } from "../../../supabase/functions/_shared/campiContratto";
-import { segnaCampiMancanti, conClausoleDelDocumento } from "@/lib/fea/clausoleDelDocumento";
+import { segnaCampiNonValidi, conClausoleDelDocumento } from "@/lib/fea/clausoleDelDocumento";
 import { applicaMergeTagModulo } from "@/lib/mergeTagsModuli";
 import { articoliContratto, valoriCampiDelContratto, type DatiContrattoSubappalto } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 
@@ -60,15 +60,17 @@ describe("i valori cambiano da appartamento ad appartamento", () => {
     const html = pdf({ unita: "Int. 4" });
     expect(html).not.toContain("{{");
     expect(html.split(RIGA_DA_COMPILARE)).toHaveLength(3);
-    expect(campiDaCompletare(testo, { unita: "Int. 4" }).map((c) => c.nome)).toEqual(["importo_penale", "data_inizio"]);
+    expect(campiNonValidi(testo, { unita: "Int. 4" })).toEqual([]);
   });
   it("un valore non può portare codice nel documento", () => {
     expect(valoriPerIlDocumento("{{contratto.nota}}", { nota: "<img src=x onerror=1>" }).nota).not.toContain("<img");
   });
-  it("chi manda in firma sa cosa manca", async () => {
+  it("chi manda in firma si ferma solo per un dato scritto male, non per un campo vuoto", async () => {
     const r = await conClausoleDelDocumento(async () => { pdf({ unita: "Int. 4" }); return "ok"; });
-    expect(r.campiMancanti).toHaveLength(2);
-    expect(segnaCampiMancanti).toBeTypeOf("function");
+    expect(r.campiNonValidi).toEqual([]);
+    const sbagliata = await conClausoleDelDocumento(async () => { pdf({ data_inizio: "31/02/2027" }); return "ok"; });
+    expect(sbagliata.campiNonValidi).toHaveLength(1);
+    expect(segnaCampiNonValidi).toBeTypeOf("function");
   });
 });
 

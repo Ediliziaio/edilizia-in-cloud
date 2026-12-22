@@ -54,6 +54,7 @@ import { completaUwDaScheda, leggiAnalisiIntervento } from "@/lib/serramenti/ana
 import { ConfrontoInterventoPdf, IpotesiRisparmioPdf, PosaInterventoPdf, SintesiAnalisiPdf } from "./AnalisiInterventoPdf";
 import { serramentiModuleExclusions } from "@/lib/moduli-vendita/serramentiOfferScope";
 import { applicaMergeTagModulo, scadenzaDaGiorni } from "@/lib/mergeTagsModuli";
+import { valoriConNoti } from "../../../supabase/functions/_shared/campiContratto";
 import { generateInterventoSintesi } from "@/lib/serramenti/sintesiIntervento";
 import { lavoriDiversiDalCliente } from "@/lib/preventivatore/indirizzoLavori";
 import { testoScelta } from "@/lib/listino/scelteVariante";
@@ -2542,7 +2543,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
       imponibile: totaleImponibile,
       iva: totaleIva,
       scadenza: p.valido_fino_data ?? scadenzaDaGiorni(p.created_at, validoGiorni),
-      contrattoValori: p.contratto_valori,
+      contrattoValori: valoriConNoti(p.contratto_valori, p),
       // Il piano della pagina economica: senza, l'Art. 4 diceva «…secondo il piano concordato: come da
       // condizioni di pagamento concordate» anche con le tappe stampate due pagine prima.
       pagamentoModalita: milestones.length > 0 ? schemaCfg?.label ?? null : null,

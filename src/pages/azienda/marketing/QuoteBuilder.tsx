@@ -25,7 +25,7 @@ const ImportaVociPreventivo = lazy(() => import("@/components/computo/ImportaVoc
 import type { QuoteWizardProjectContext } from '@/components/quotes/dev/QuoteWizardProjectPanel';
 const QuoteWizardProjectPanel = lazy(() => import('@/components/quotes/dev/QuoteWizardProjectPanel'));
 import { descrizioneCommerciale, prezziVenditaCompleti } from "@/lib/preventivi/configurazioneSemplice";
-import { campiContratto, erroriCampiContratto, leggiValoriContratto, formattaValoriContratto, RIGA_DA_COMPILARE } from '../../../../supabase/functions/_shared/campiContratto';
+import { campiContratto, erroriCampiContratto, leggiValoriContratto, valoriConNoti, valoriPerIlDocumento } from '../../../../supabase/functions/_shared/campiContratto';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -121,7 +121,9 @@ import { Switch } from "@/components/ui/switch";
 import { CondizioniDelPreventivoCard } from "@/components/moduli/CondizioniDelPreventivoCard";
 import { haTesto } from "@/lib/preventivi/condizioniDelPreventivo";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
-import { htmlDelModello } from "@/lib/condizioni/archivio";
+import { htmlDelModello, type ModelloCondizioni } from "@/lib/condizioni/archivio";
+import { DatiDelContratto } from "@/components/condizioni/DatiDelContratto";
+import { useCondizioniFissate } from "@/hooks/useCondizioniFissate";
 import {
   Select,
   SelectContent,
@@ -526,6 +528,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   const [pdfCondizioni, setPdfCondizioni] = useState(true);
   // Le condizioni contrattuali riscritte per QUESTO preventivo (27/10/2026): null = quelle del modello.
   const [condizioniTesto, setCondizioniTesto] = useState<string | null>(null);
+  /** Il contratto scelto per questo preventivo, o la versione fissata quando è partito. */
+  const [condizioniOrigine, setCondizioniOrigine] = useState<Record<string, unknown> | null>(null);
+  const condizioniFissate = useCondizioniFissate(condizioniOrigine);
   const [pdfWatermarkText, setPdfWatermarkText] = useState<string>("");
   const [pdfCopiaDestinatario, setPdfCopiaDestinatario] = useState<string>("cliente");
 
@@ -565,17 +570,20 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   // preventivo non chiederebbe un campo che il PDF poi pretende («Completa i dati contrattuali»).
   const dallArchivio = useMemo(() => {
     const perPreventivi = archivioCondizioni.modelli.filter((m) => m.attivo && m.ambito === "preventivo");
+    if (condizioniFissate) return htmlDelModello({ clausole: (condizioniFissate.clausole ?? []) as ModelloCondizioni["clausole"] });
     const modello = perPreventivi.find((m) => m.id === effectiveTemplate.condizioni_modello_id)
       ?? perPreventivi.find((m) => m.predefinito) ?? null;
     return modello ? htmlDelModello(modello) : null;
-  }, [archivioCondizioni.modelli, effectiveTemplate.condizioni_modello_id]);
+  }, [archivioCondizioni.modelli, effectiveTemplate.condizioni_modello_id, condizioniFissate]);
   const condizioniEffettive = haTesto(condizioniTesto) ? condizioniTesto : (dallArchivio ?? effectiveTemplate.contractual_terms_text);
   // Quando vengono dall'archivio sono un testo solo: i termini legali del modello non si aggiungono (come nel PDF).
   const legaliEffettivi = !haTesto(condizioniTesto) && dallArchivio ? null : effectiveTemplate.legal_terms_text;
   const contractFields = pdfCondizioni ? campiContratto(condizioniEffettive, legaliEffettivi) : [];
-  const contractErrors = erroriCampiContratto(contractFields, templateValues);
-  const formattedContractValues = formattaValoriContratto(templateValues);
-  const contractPreviewValues = Object.fromEntries(contractFields.map(f => [f.nome, formattedContractValues[f.nome] || RIGA_DA_COMPILARE]));
+  // Nessun campo è obbligatorio: si ferma solo un valore scritto male (una data o un numero impossibile).
+  const datiNotiContratto = { cantiere_indirizzo: indirizzoLavori };
+  const valoriContratto = valoriConNoti(templateValues, datiNotiContratto);
+  const contractErrors = erroriCampiContratto(contractFields, valoriContratto);
+  const contractPreviewValues = valoriPerIlDocumento(`${condizioniEffettive ?? ""}\n${legaliEffettivi ?? ""}`, valoriContratto);
 
   // P03: load impostazioni, tariffe, articoli, categorie
   const {
@@ -854,6 +862,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (q.pdf_mostra_note_cliente != null) setPdfNoteCliente(q.pdf_mostra_note_cliente as boolean);
     if (q.pdf_mostra_condizioni != null) setPdfCondizioni(q.pdf_mostra_condizioni as boolean);
     if (typeof q.condizioni_testo === "string" || q.condizioni_testo === null) setCondizioniTesto((q.condizioni_testo as string | null) || null);
+    setCondizioniOrigine((q.condizioni_origine ?? null) as Record<string, unknown> | null);
     if (typeof q.pdf_watermark_text === "string") setPdfWatermarkText(q.pdf_watermark_text);
     if (typeof q.pdf_copia_destinatario === "string") setPdfCopiaDestinatario(q.pdf_copia_destinatario);
     if (typeof q.render_url === "string" && q.render_url) {
@@ -1743,7 +1752,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     renderUrl, renderSessionId, renderOriginalUrl, selectedTemplateId: effectiveSelectedTemplateId, templateValues, layoutOverride, financingProposal,
     pdfPrezziRiga, pdfSoloTotale, pdfSconti, pdfImmagini, pdfSchedeTecniche, pdfFirma,
     pdfMisure, pdfAttributi, pdfNoteCliente, pdfCondizioni, pdfWatermarkText, pdfCopiaDestinatario,
-    condizioniTesto,
+    condizioniTesto, condizioniOrigine,
   };
   const draftSerialized = JSON.stringify(draftSnapshot);
   const latestDraftSerializedRef = useRef(draftSerialized);
@@ -1893,6 +1902,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     if (d.pdfNoteCliente !== undefined) setPdfNoteCliente(d.pdfNoteCliente);
     if (d.pdfCondizioni !== undefined) setPdfCondizioni(d.pdfCondizioni);
     if (d.condizioniTesto !== undefined) setCondizioniTesto(d.condizioniTesto);
+    if (d.condizioniOrigine !== undefined) setCondizioniOrigine(d.condizioniOrigine);
     if (d.pdfWatermarkText !== undefined) setPdfWatermarkText(d.pdfWatermarkText);
     if (d.pdfCopiaDestinatario !== undefined) setPdfCopiaDestinatario(d.pdfCopiaDestinatario);
     setRecoverableDraft(null);
@@ -2110,6 +2120,8 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     // Le condizioni riscritte per questo preventivo: colonna del 27/10/2026, che i tipi generati non conoscono
     // ancora. Si scrive qui, fuori dal corpo tipizzato, invece di aspettare la rigenerazione dei tipi.
     (quoteData as Record<string, unknown>).condizioni_testo = condizioniTesto;
+    // Vuoto non si manda: la versione fissata all'invio la scrive il database, e un null la cancellerebbe.
+    if (condizioniOrigine) (quoteData as Record<string, unknown>).condizioni_origine = condizioniOrigine;
     // Aperto dalla scheda di un cliente o di un committente: il preventivo resta suo, e compare nel suo storico
     // anche senza email e senza contatto CRM (colonna del 10/11/2026, tipi non ancora rigenerati).
     Object.assign(quoteData as Record<string, unknown>, clienteDaCollegare(isEdit, clienteDaUrl));
@@ -2170,7 +2182,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       return;
     }
     if ((opts?.anteprima || opts?.complete || status !== 'bozza') && contractErrors.length) {
-      toast.error(tr("Completa i dati contrattuali"), { description: contractErrors.slice(0, 3).join(' · ') });
+      toast.error(tr("Controlla i dati del contratto"), { description: contractErrors.slice(0, 3).join(' · ') });
       return;
     }
     if ((opts?.anteprima || opts?.complete || status !== "bozza") && !prezziVenditaCompleti(items, prezzoManuale)) {
@@ -3598,18 +3610,9 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
               </div>
             )}
             {/* Client summary */}
-            {contractFields.length > 0 && <section className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-4">
-              <h3 className="font-semibold">{tr("Dati per le condizioni contrattuali")}</h3>
-              <p className="text-sm text-slate-600">{tr("Questi valori vengono inseriti nel contratto allegato al preventivo. Puoi salvare una bozza anche se mancano dati.")}</p>
-              <div className="grid gap-3 sm:grid-cols-2">{contractFields.map(field => <div key={field.nome} className="space-y-1">
-                <Label htmlFor={`contract-${field.nome}`}>{field.etichetta} *</Label>
-                <Input id={`contract-${field.nome}`} type={field.tipo === 'data' ? 'date' : 'text'}
-                  inputMode={field.tipo === 'numero' ? 'decimal' : undefined}
-                  value={templateValues[field.nome] ?? ''}
-                  onChange={e => setTemplateValues(v => ({ ...v, [field.nome]: e.target.value }))} />
-              </div>)}</div>
-              {contractErrors.length > 0 && <p role="status" className="text-sm text-amber-800">{tr("{n} campi da completare prima di generare il PDF.", { n: contractErrors.length })}</p>}
-            </section>}
+            {contractFields.length > 0 && <div className="overflow-hidden rounded-lg border [&>section]:border-t-0">
+              <DatiDelContratto testo={`${condizioniEffettive ?? ""}\n${legaliEffettivi ?? ""}`} valori={templateValues} preventivo={datiNotiContratto} onChange={setTemplateValues} />
+            </div>}
             <div>
               <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-orange-500" /> {tr("Cliente")}
@@ -3897,11 +3900,12 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                 {/* Il PDF con o senza la parte contrattuale, e le condizioni riscritte per questo cliente: la
                     stessa scheda dei preventivatori edili. In firma le condizioni ci sono sempre, le rimette
                     generate-quote-pdf. */}
-                <CondizioniDelPreventivoCard campiAltrove
-                  progetto={{ condizioni_nel_pdf: pdfCondizioni ? null : false, condizioni_testo: condizioniTesto }}
+                <CondizioniDelPreventivoCard campiAltrove datiPreventivo={datiNotiContratto}
+                  progetto={{ condizioni_nel_pdf: pdfCondizioni ? null : false, condizioni_testo: condizioniTesto, condizioni_origine: condizioniOrigine }}
                   onChange={(patch) => {
                     if ("condizioni_nel_pdf" in patch) setPdfCondizioni(patch.condizioni_nel_pdf !== false);
                     if ("condizioni_testo" in patch) setCondizioniTesto(patch.condizioni_testo ?? null);
+                    if ("condizioni_origine" in patch) setCondizioniOrigine((patch.condizioni_origine ?? null) as Record<string, unknown> | null);
                   }}
                   testoDelModello={effectiveTemplate.contractual_terms_text}
                   modelloAssociatoId={effectiveTemplate.condizioni_modello_id}

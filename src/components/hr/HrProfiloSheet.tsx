@@ -9,7 +9,7 @@ import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
 import { NUOVO_PROFILO_CONTRATTO } from "@/lib/personale/nuovoProfilo";
 import { AccessoAppInScheda } from "@/components/manodopera/AccessoAppOperaio";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,10 @@ import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { datiContrattoLavoro } from "@/lib/contratti/contrattiDaModello";
 import { LinguaAppDipendente } from "@/components/hr/LinguaAppDipendente";
+
+const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
 
 interface Props {
   open: boolean;
@@ -90,9 +93,11 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const { data: sedi = [] } = useHrSedi();
   const isEditing = !!profilo;
   const [tab, setTab] = useState("anagrafica");
+  const [contrattoAperto, setContrattoAperto] = useState(false);
 
   const companyIdAttiva = useEffectiveCompanyId();
-  const adminWa = usePermissions().isAdmin;
+  const permissions = usePermissions();
+  const adminWa = permissions.isAdmin;
   const [numeroWa, setNumeroWa] = useState("");
   const [lineaWa, setLineaWa] = useState<Linea | null>(null);
   const [invioWa, setInvioWa] = useState(false);
@@ -419,6 +424,17 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
                 <Button type="submit" disabled={isPending}>{isEditing ? t("Salva rapporto e orario") : t("Crea profilo")}</Button>
               </form>
+              {profilo && permissions.canEditPersone && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                  <span className="text-sm text-muted-foreground">{t("Dal tuo modello di «Contratti e condizioni», coi dati di questa persona.")}</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setContrattoAperto(true)}><FileText className="mr-1.5 h-4 w-4" />{t("Contratto da firmare")}</Button>
+                </div>
+              )}
+              {contrattoAperto && profilo && (
+                <Suspense fallback={null}>
+                  <ContrattoDaModelloDialog ambito="lavoro" onChiudi={() => setContrattoAperto(false)} nomeFile={`Contratto ${profilo.nome} ${profilo.cognome}`} {...datiContrattoLavoro(profilo)} />
+                </Suspense>
+              )}
               {profilo && companyIdAttiva ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id}/> : <p className="text-sm text-muted-foreground">{t("Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.")}</p>}
             </div></ScrollArea>
           </TabsContent>

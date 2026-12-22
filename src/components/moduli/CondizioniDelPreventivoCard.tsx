@@ -32,7 +32,7 @@ import {
 import { DatiDelContratto } from "@/components/condizioni/DatiDelContratto";
 import { useCondizioniFissate } from "@/hooks/useCondizioniFissate";
 import { origineDelModello } from "../../../supabase/functions/_shared/condizioniArchivio";
-import { nomeDelSegnaposto } from "@/lib/condizioni/campi";
+import { nomeDelSegnaposto, valoriConNoti } from "@/lib/condizioni/campi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -46,9 +46,11 @@ interface Props {
   spenteNelModello?: boolean;
   /** I campi del contratto si compilano altrove (il preventivo classico li ha già nella sua pagina). */
   campiAltrove?: boolean;
+  /** Cantiere e cliente, quando `progetto` porta solo le condizioni: comune, provincia e CAP si trovano già scritti. */
+  datiPreventivo?: unknown;
 }
 
-export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModello, modelloAssociatoId, spenteNelModello, campiAltrove }: Props) {
+export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModello, modelloAssociatoId, spenteNelModello, campiAltrove, datiPreventivo }: Props) {
   const t = useT();
   const permessi = usePermissions();
   const puoRiscrivere = puoRiscrivereLeCondizioni(permessi);
@@ -68,7 +70,13 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
   const delPreventivo = fissate ?? dallArchivio;
   const base = delPreventivo ? htmlDelModello({ clausole: (delPreventivo.clausole ?? []) as Clausola[] }) : String(testoDelModello ?? "");
   const testoStampato = riscritte ? String(progetto?.condizioni_testo ?? "") : base;
-  const piuRecente = !riscritte && fissate && dallArchivio && (dallArchivio.id !== fissate.id || dallArchivio.versione > (fissate.versione ?? 0)) ? dallArchivio : null;
+  // Lo stesso contratto, corretto dopo: si propone. Un contratto diverso dal predefinito è una scelta, non un ritardo.
+  const oggi = fissate ? perPreventivi.find((m) => m.id === fissate.id) : undefined;
+  const piuRecente = !riscritte && fissate && oggi && oggi.versione > (fissate.versione ?? 0) ? oggi : null;
+  const scegliContratto = (id: string) => {
+    const m = perPreventivi.find((x) => x.id === id);
+    if (m && m.id !== delPreventivo?.id) onChange({ condizioni_origine: origineDelModello(m) });
+  };
 
   const apriEditor = () => {
     // L'editor vero (07/11/2026): grassetti, titoli ed elenchi del modello restano, e si riscrive sopra.
@@ -107,7 +115,7 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
                 : riscritte
                   ? t("Nel PDF escono le condizioni scritte per questo preventivo.")
                   : fissate
-                    ? t("Nel PDF esce «{nome}», versione {n}: quella con cui il preventivo è partito.", { nome: fissate.nome, n: Number(fissate.versione ?? 1) })
+                    ? t("Nel PDF esce «{nome}», versione {n}.", { nome: fissate.nome, n: Number(fissate.versione ?? 1) })
                   : dallArchivio
                     ? t("Nel PDF esce «{nome}», da Contratti e condizioni.", { nome: String(dallArchivio.nome ?? "") })
                     : t("Nel PDF escono le condizioni del modello dell'azienda.")}
@@ -133,9 +141,21 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
         )}
       </div>
 
-      {/* Sempre in vista, anche dal telefono: sono da compilare su ogni preventivo. */}
+      {!spenteNelModello && !apertoEditor && !riscritte && (perPreventivi.length > 1 || (perPreventivi.length > 0 && !delPreventivo)) && (
+        <label className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t px-3 py-2 text-xs font-medium">
+          {t("Contratto da usare")}
+          <UniformSelect aria-label={t("Contratto da usare per questo preventivo")} className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm font-normal"
+            value={delPreventivo?.id ?? ""} onChange={(e) => scegliContratto(e.target.value)}>
+            {!delPreventivo && <option value="">{t("Scegli un contratto…")}</option>}
+            {delPreventivo && !perPreventivi.some((m) => m.id === delPreventivo.id) && <option value={delPreventivo.id}>{delPreventivo.nome}</option>}
+            {perPreventivi.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </UniformSelect>
+        </label>
+      )}
+
+      {/* Sempre in vista, anche dal telefono: cambiano da un preventivo all'altro. */}
       {!spenteNelModello && !campiAltrove && !apertoEditor && (
-        <DatiDelContratto testo={testoStampato} valori={progetto?.contratto_valori} onChange={(v) => onChange({ contratto_valori: v })} />
+        <DatiDelContratto testo={testoStampato} valori={progetto?.contratto_valori} preventivo={datiPreventivo ?? progetto} onChange={(v) => onChange({ contratto_valori: v })} />
       )}
 
       {!spenteNelModello && (
@@ -149,7 +169,7 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
 
           {piuRecente && !apertoEditor && (
             <p className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              {t("«{nome}» è cambiato dopo l'invio.", { nome: piuRecente.nome })}
+              {t("Di «{nome}» c'è una versione più recente.", { nome: piuRecente.nome })}
               <Button type="button" size="sm" variant="outline" className="h-7 text-xs"
                 onClick={() => onChange({ condizioni_origine: origineDelModello(piuRecente) })}>{t("Usa la versione di oggi")}</Button>
             </p>
@@ -208,7 +228,7 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
             </p>
           )}
 
-          {!riscritte && !haTesto(base) && (
+          {!riscritte && !archivio.inCaricamento && !haTesto(base) && (
             <p className="text-[11px] text-muted-foreground">
               {t("L'azienda non ha ancora scritto le sue condizioni: il documento usa quelle di base del tuo settore.")}{" "}
               <Link to={PAGINA_CONDIZIONI} className="underline">{t("Scrivile in Contratti e condizioni")}</Link> {t("per averle su tutti i preventivi.")}
@@ -216,7 +236,7 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
           )}
         </div>
       )}
-      <AnteprimaCondizioniDialog open={anteprima} onOpenChange={setAnteprima} modello={daMostrare} valori={progetto?.contratto_valori}
+      <AnteprimaCondizioniDialog open={anteprima} onOpenChange={setAnteprima} modello={daMostrare} valori={valoriConNoti(progetto?.contratto_valori, datiPreventivo ?? progetto)}
         titolo={riscritte ? t("Le condizioni di questo preventivo, come escono nel PDF") : undefined} />
     </div>
   );

@@ -41,7 +41,7 @@ import { CHIAVE_CLAUSOLE_FISSATE, testoConCampiSubappalto, valoriCampiDelContrat
 import { generaPdfContrattoSubappalto, generaPdfElencoCantiere } from "./ContrattoSubappaltoPDF";
 import { modelloPredefinitoDellAzienda } from "../../../supabase/functions/_shared/condizioniArchivio";
 import { caricaDatiSocietari, righeSocietarie } from "../../../supabase/functions/_shared/datiSocietari";
-import { campiDaCompletare } from "@/lib/condizioni/campi";
+import { campiNonValidi } from "@/lib/condizioni/campi";
 import { CondizioniContrattoDialog } from "./CondizioniContrattoDialog";
 import { vesteContratto } from "@/lib/subappaltatori/vesteContratto";
 import { clienteCommessa } from "@/lib/subappaltatori/clienteCommessa";
@@ -698,8 +698,8 @@ export function ContrattiSubappalto({
       if (!azienda) throw new Error("Mancano i dati della tua azienda: completa l'anagrafica aziendale");
       // Si manda il testo del modello di oggi, e resta fissato sul contratto: il modello può cambiare, questo no.
       const datiInvio = datiContratto(c, { rileggi: true });
-      const campiVuoti = campiDaCompletare(testoConCampiSubappalto(datiInvio), datiInvio.valoriCampi);
-      if (campiVuoti.length) throw new Error(t("Nel contratto mancano: {campi}. Compilali in «Condizioni».", { campi: campiVuoti.map((x) => x.etichetta).join(", ") }));
+      const nonValidi = campiNonValidi(testoConCampiSubappalto(datiInvio), datiInvio.valoriCampi);
+      if (nonValidi.length) throw new Error(t("Nel contratto c'è un dato scritto male: {campi}. Correggilo o lascialo vuoto.", { campi: nonValidi.map((x) => x.etichetta).join(", ") }));
       const blob = await generaPdfContrattoSubappalto(datiInvio);
       const percorso = `${companyId}/subappalti/${c.id}/${Date.now()}.pdf`;
       const { error: errFile } = await supabase.storage.from("quote-pdfs").upload(percorso, blob, { contentType: "application/pdf" });

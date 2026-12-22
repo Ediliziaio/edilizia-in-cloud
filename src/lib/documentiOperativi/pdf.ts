@@ -5,6 +5,7 @@ import {
   type ModelloPdf,
 } from "../../../supabase/functions/_shared/modelliPdfOperativi";
 import { STANDARD_DOCUMENTI } from "./standard";
+import { condizioniDellOrdine } from "@/lib/condizioni/perDocumento";
 import {
   type AziendaDocumento,
   type DocumentoOperativo,
@@ -15,6 +16,7 @@ import {
   senzaPrezzi,
   footerAzienda,
   condizioniDocumento,
+  TITOLO_CONDIZIONI_ACQUISTO,
   applicaModelloAlDocumento,
   totaliDocumento,
   importoRiga,
@@ -842,6 +844,10 @@ export function creaPdfOperativo(
     section(standard.condizioni);
     paragraph(condizioni);
   }
+  if (d.condizioniContratto?.trim()) {
+    section(TITOLO_CONDIZIONI_ACQUISTO);
+    paragraph(d.condizioniContratto, true);
+  }
   if (modello.conclusione) {
     font(corpo);
     ensure(
@@ -938,6 +944,7 @@ export async function generaPdfOperativo(
     (await (
       await import("@/lib/modelliPdf/repository")
     ).leggiModelloPdf(a.id, tipoModelloDocumento(d)));
+  if (d.condizioniContratto === undefined) d = { ...d, condizioniContratto: await condizioniDellOrdine(d, a) };
   let logo: string | undefined;
   if (a.logo_url && modello.mostraLogo) {
     const response = await fetch(a.logo_url, {
