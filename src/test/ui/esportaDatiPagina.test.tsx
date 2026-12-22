@@ -1,21 +1,25 @@
 /**
- * Sicurezza & Privacy → Esporta i dati, 10/10/2026.
+ * Impostazioni → Esporta i dati (rifatta il 22/12/2026).
  *
- *  - Il pulsante dice cosa scarica («Scarica i 17 elenchi (zip)») e la pagina dice
- *    cosa NON c'è ancora (costi, scadenze, prima nota, movimenti bancari,
- *    dipendenti): prima prometteva «tutto» e «consegnare tutto al commercialista».
- *  - Il titolo morto (visibile solo sotto 768 px, dove la pagina mostra un altro
- *    avviso) è sparito.
- *  - Il motivo per cui un elenco non è stato scaricato arriva in italiano, nella
- *    pagina e nel LEGGIMI.txt dentro l'archivio.
- *  - Il registro scritto prima di consegnare il file resta (esportazioniCrm.test).
+ *  - Si parte da «A cosa ti serve?»: la risposta sceglie elenchi, periodo e
+ *    formato, e tutto resta correggibile.
+ *  - La pagina dice cosa NON c'è, e a chi non è amministratore che vede solo la
+ *    sua parte.
+ *  - Il motivo per cui un elenco manca arriva in italiano, nella pagina e nel file.
+ *  - Il registro si scrive prima di consegnare il file.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const stato = vi.hoisted(() => ({
   mobile: false,
   canExportClients: true,
+  isAdmin: true,
+  filtri: [] as Array<Record<string, unknown>>,
+  leggimiExcel: "",
+  fogliExcel: [] as string[],
+  registroRotto: false,
   tabellaInErrore: null as string | null,
   fileNelloZip: {} as Record<string, string>,
   registrate: [] as Array<Record<string, unknown>>,
@@ -23,7 +27,7 @@ const stato = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canExportClients: stato.canExportClients }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canExportClients: stato.canExportClients, isAdmin: stato.isAdmin }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1", name: "Demo Srl" } }) }));
 vi.mock("@/utils/logger", () => ({ logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} } }));
 vi.mock("sonner", () => ({
@@ -37,16 +41,33 @@ vi.mock("sonner", () => ({
   ),
 }));
 vi.mock("@/lib/export/esportazioniCrm", () => ({
-  registraEsportazioneCrm: async (e: Record<string, unknown>) => { stato.registrate.push(e); },
+  registraEsportazioneCrm: async (e: Record<string, unknown>) => {
+    if (stato.registroRotto) throw new Error("no");
+    stato.registrate.push(e);
+  },
   messaggioEsportazioneNonRiuscita: () => "Esportazione non riuscita",
 }));
 vi.mock("@/lib/export/esportaDatiAzienda", async () => {
   const vero = await vi.importActual<typeof import("@/lib/export/esportaDatiAzienda")>("@/lib/export/esportaDatiAzienda");
   return {
     ...vero,
-    scaricaTabella: async (tabella: string) => {
+    contaRighe: async () => 7,
+    scaricaTabella: async (tabella: string, _azienda: string, filtro: Record<string, unknown>) => {
+      stato.filtri.push(filtro);
       if (tabella === stato.tabellaInErrore) throw new Error('permission denied for table "tickets"');
       return [{ id: `${tabella}-1` }];
+    },
+  };
+});
+vi.mock("@/lib/export/excelEsportazione", async () => {
+  const vero = await vi.importActual<typeof import("@/lib/export/excelEsportazione")>("@/lib/export/excelEsportazione");
+  return {
+    ...vero,
+    risolviNomi: async () => [],
+    creaExcel: async (leggimi: string, fogli: Array<{ nome: string }>) => {
+      stato.leggimiExcel = leggimi;
+      stato.fogliExcel = fogli.map((f) => f.nome);
+      return new Blob(["xlsx"]);
     },
   };
 });
@@ -58,96 +79,144 @@ vi.mock("jszip", () => ({
 }));
 
 import SettingsEsportaDati from "@/pages/azienda/settings/SettingsEsportaDati";
-import { TABELLE_EXPORT } from "@/lib/export/esportaDatiAzienda";
+import { ELENCHI_COMMERCIALISTA, ELENCHI_GESTIONALE } from "@/lib/export/esportaDatiAzienda";
+
+const apri = () => render(
+  <QueryClientProvider client={new QueryClient()}><SettingsEsportaDati /></QueryClientProvider>,
+);
+const casella = (nome: string) => screen.getByRole("checkbox", { name: nome });
+let cliccato: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   stato.mobile = false;
   stato.canExportClients = true;
+  stato.isAdmin = true;
+  stato.registroRotto = false;
+  stato.filtri = [];
   stato.tabellaInErrore = null;
   stato.fileNelloZip = {};
   stato.registrate = [];
   stato.toasts = [];
   (URL as unknown as { createObjectURL: () => string }).createObjectURL = () => "blob:finto";
   (URL as unknown as { revokeObjectURL: () => void }).revokeObjectURL = () => {};
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  cliccato = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
+describe("Esporta i dati: la scelta iniziale", () => {
+  it("parte dal commercialista: Excel, i suoi elenchi, con quante righe", async () => {
+    apri();
+    expect(screen.getByRole("radio", { name: "Per il commercialista" })).toBeChecked();
+    expect(casella("Fatture ricevute")).toBeChecked();
+    expect(casella("Commesse")).not.toBeChecked();
+    expect(casella("Tutto: Amministrazione")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Scarica l'Excel" })).toBeEnabled();
+    await waitFor(() => expect(screen.getAllByText("7")).toHaveLength(ELENCHI_COMMERCIALISTA.length));
+  });
+
+  it("«Per cambiare gestionale»: CSV e tutti gli elenchi, tranne il registro attività", () => {
+    apri();
+    fireEvent.click(screen.getByRole("radio", { name: "Per cambiare gestionale" }));
+    expect(screen.getByRole("button", { name: "Scarica i CSV (zip)" })).toBeEnabled();
+    expect(casella("Contatti")).toBeChecked();
+    expect(casella("Registro attività")).not.toBeChecked();
+  });
+
+  it("toccare un elenco passa a «Scelgo io»; senza elenchi non si scarica", () => {
+    apri();
+    fireEvent.click(casella("Costi"));
+    expect(screen.getByRole("radio", { name: "Scelgo io" })).toBeChecked();
+    expect(casella("Costi")).not.toBeChecked();
+    expect(casella("Scadenze")).toBeChecked();
+    fireEvent.click(casella("Tutto: Amministrazione"));
+    expect(casella("Costi")).toBeChecked();
+    fireEvent.click(casella("Tutto: Amministrazione"));
+    expect(screen.getByRole("button", { name: "Scegli almeno un elenco" })).toBeDisabled();
+  });
+});
+
 describe("Esporta i dati: testi onesti", () => {
-  it("il pulsante dice cosa scarica; niente «Esporta tutto»", () => {
-    render(<SettingsEsportaDati />);
-    expect(screen.getByRole("button", { name: `Scarica i ${TABELLE_EXPORT.length} elenchi (zip)` })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Esporta tutto/ })).toBeNull();
+  it("dice cosa non c'è", () => {
+    apri();
+    expect(screen.getByText(/Non ci sono prima nota, movimenti bancari, dipendenti e file allegati/)).toBeVisible();
   });
 
-  it("dice cosa non c'è ancora e non promette «tutto al commercialista»", () => {
-    render(<SettingsEsportaDati />);
-    expect(screen.getByText(/Non ci sono ancora costi, scadenze, prima nota, movimenti bancari e dipendenti/)).toBeVisible();
-    expect(screen.queryByText(/per consegnare tutto al commercialista\./)).toBeNull();
-    expect(screen.getByText(/una copia di sicurezza o per passare a un altro gestionale/)).toBeVisible();
-  });
-
-  it("niente titolo morto e niente «così come sono nel database»", () => {
-    render(<SettingsEsportaDati />);
-    expect(screen.queryByRole("heading", { name: "Esporta i dati dell'azienda" })).toBeNull();
-    expect(screen.queryByText(/così come sono/)).toBeNull();
-    expect(screen.getByText(/con tutte le colonne, anche quelle tecniche/)).toBeVisible();
+  it("a chi non è amministratore dice che vede solo la sua parte", () => {
+    stato.isAdmin = false;
+    apri();
+    expect(screen.getByText(/solo i dati che il tuo ruolo può vedere/)).toBeVisible();
+    cleanup();
+    stato.isAdmin = true;
+    apri();
+    expect(screen.queryByText(/solo i dati che il tuo ruolo può vedere/)).toBeNull();
   });
 
   it("senza «Esporta Clienti» non c'è il pulsante e la spiegazione dice cosa serve", () => {
     stato.canExportClients = false;
-    render(<SettingsEsportaDati />);
-    expect(screen.queryByRole("button", { name: /Scarica i \d+ elenchi/ })).toBeNull();
+    apri();
+    expect(screen.queryByRole("button", { name: /Scarica/ })).toBeNull();
     expect(screen.getByText(/serve anche il permesso «Esporta Clienti»/)).toBeVisible();
+    expect(stato.registrate).toHaveLength(0);
   });
 
   it("su telefono c'è solo l'avviso «Da computer»", () => {
     stato.mobile = true;
-    render(<SettingsEsportaDati />);
+    apri();
     expect(screen.getByText("Da computer")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
   });
 });
 
-describe("Esporta i dati: l'archivio", () => {
-  it("scarica gli elenchi, scrive il registro prima e mette nel LEGGIMI.txt cosa non c'è", async () => {
-    render(<SettingsEsportaDati />);
-    fireEvent.click(screen.getByRole("button", { name: /Scarica i \d+ elenchi/ }));
+describe("Esporta i dati: il file", () => {
+  it("Excel: solo gli elenchi scelti, col periodo, registrato prima di consegnarlo", async () => {
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Scarica l'Excel" }));
     await waitFor(() => expect(stato.toasts.some((t) => t.tipo === "ok")).toBe(true));
-    expect(stato.toasts.find((t) => t.tipo === "ok")!.testo).toBe("Archivio scaricato");
+    expect(stato.fogliExcel).toEqual(["Documenti emessi", "Fatture ricevute", "Costi", "Scadenze", "Fornitori"]);
+    const anno = new Date().getFullYear();
+    expect(stato.filtri[0]).toMatchObject({ periodo: { dal: `${anno}-01-01`, al: `${anno}-12-31` }, conCestino: false });
     expect(stato.registrate).toHaveLength(1);
-    expect(stato.registrate[0]).toMatchObject({ companyId: "c1", oggetto: "archivio_azienda", formato: "zip", righe: TABELLE_EXPORT.length });
-    expect(Object.keys(stato.fileNelloZip)).toContain("commesse.csv");
-    // I file CSV partono col BOM (senza, Excel rompe gli accenti).
-    expect(stato.fileNelloZip["commesse.csv"].charCodeAt(0)).toBe(0xfeff);
-    expect(stato.fileNelloZip["LEGGIMI.txt"]).toContain("NON COMPRESI (per ora): costi, scadenze, prima nota, movimenti bancari e dipendenti.");
+    expect(stato.registrate[0]).toMatchObject({ companyId: "c1", oggetto: "archivio_azienda", formato: "xlsx", righe: 5 });
+    expect(stato.leggimiExcel).toContain("NON COMPRESI (per ora): prima nota");
+    expect(cliccato).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("Ultimo archivio")).toBeVisible();
-    // «Commesse» sta fra i riquadri dell'elenco e nel riepilogo dell'ultimo archivio.
-    expect(screen.getAllByText("Commesse").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText("1 riga").length).toBe(TABELLE_EXPORT.length);
+    expect(screen.getAllByText("1 riga")).toHaveLength(5);
   });
 
-  it("un elenco che non si legge finisce nel riepilogo con il motivo in italiano, non in inglese", async () => {
-    stato.tabellaInErrore = "tickets";
-    render(<SettingsEsportaDati />);
-    fireEvent.click(screen.getByRole("button", { name: /Scarica i \d+ elenchi/ }));
+  it("CSV: un file per elenco, col BOM, e il LEGGIMI", async () => {
+    apri();
+    fireEvent.click(screen.getByRole("radio", { name: "Per cambiare gestionale" }));
+    fireEvent.click(casella("Includi anche cestino e costi annullati"));
+    fireEvent.click(screen.getByRole("button", { name: "Scarica i CSV (zip)" }));
+    await waitFor(() => expect(stato.toasts.some((t) => t.tipo === "ok")).toBe(true));
+    expect(stato.filtri[0]).toMatchObject({ periodo: null, conCestino: true });
+    expect(Object.keys(stato.fileNelloZip)).toHaveLength(ELENCHI_GESTIONALE.length + 1);
+    // Senza BOM Excel rompe gli accenti.
+    expect(stato.fileNelloZip["commesse.csv"].charCodeAt(0)).toBe(0xfeff);
+    expect(stato.fileNelloZip["LEGGIMI.txt"]).toContain("Cestino e annullati: compresi");
+    expect(stato.registrate[0]).toMatchObject({ formato: "zip" });
+  });
+
+  it("se il registro rifiuta, il file non parte", async () => {
+    stato.registroRotto = true;
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Scarica l'Excel" }));
+    await waitFor(() => expect(stato.toasts.some((t) => t.tipo === "errore")).toBe(true));
+    expect(cliccato).not.toHaveBeenCalled();
+  });
+
+  it("un elenco che non si legge finisce nel riepilogo con il motivo in italiano", async () => {
+    stato.tabellaInErrore = "scadenze";
+    apri();
+    fireEvent.click(screen.getByRole("button", { name: "Scarica l'Excel" }));
     await waitFor(() => expect(stato.toasts.some((t) => t.tipo === "avviso")).toBe(true));
     expect(stato.toasts.find((t) => t.tipo === "avviso")!.testo).toBe("Archivio scaricato, ma incompleto");
-    const leggimi = stato.fileNelloZip["LEGGIMI.txt"];
-    expect(leggimi).toContain("NON ESPORTATO");
-    expect(leggimi).toContain("Ticket di assistenza");
-    expect(leggimi).not.toMatch(/permission denied/i);
+    expect(stato.leggimiExcel).toMatch(/NON ESPORTATO[\s\S]*Scadenze/);
+    expect(stato.leggimiExcel).not.toMatch(/permission denied/i);
     expect(await screen.findByText(/non esportato — /)).toBeVisible();
     expect(document.body.textContent).not.toMatch(/permission denied/i);
-  });
-
-  it("non parte nulla senza il permesso", async () => {
-    stato.canExportClients = false;
-    render(<SettingsEsportaDati />);
-    expect(screen.queryByRole("button", { name: /Scarica i \d+ elenchi/ })).toBeNull();
-    expect(stato.registrate).toHaveLength(0);
   });
 });
