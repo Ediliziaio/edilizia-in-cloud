@@ -237,7 +237,16 @@ export function LinkedTasks({
       if (orderId) query = query.eq("order_id", orderId);
       else if (stockItemId) query = query.eq("stock_item_id", stockItemId);
       else if (costId) query = query.eq("cost_id", costId);
-      else if (ticketId) query = query.eq("ticket_id", ticketId);
+      else if (ticketId) {
+        if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ticketId)) return [];
+        const secondary = await supabase.from("tasks").select(SELECT_TASK).eq("company_id",companyId)
+          .contains("linked_documents",[{kind:"tickets",id:ticketId}]);
+        if (secondary.error && !["42703","PGRST204"].includes(secondary.error.code)) throw secondary.error;
+        const direct = await query.or("ticket_id.eq." + ticketId + ",and(source_kind.eq.tickets,source_id.eq." + ticketId + ")");
+        if (direct.error) throw direct.error;
+        const unique=new Map([...(direct.data??[]),...(secondary.data??[])].map(t=>[t.id,t]));
+        return withDependencies([...unique.values()],companyId);
+      }
       else return [];
 
       const { data, error } = await query;
@@ -674,7 +683,7 @@ export function LinkedTasks({
         </Card>
       )}
 
-      <TaskDialog
+      <TaskDialog workspace
         open={dialogOpen}
         onOpenChange={(v) => {
           setDialogOpen(v);

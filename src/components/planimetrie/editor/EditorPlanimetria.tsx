@@ -2516,7 +2516,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setSuperficiAperte(true)}>{tr("Superfici e strati")}</Button>
               {vista === "progetto" && <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setInterventiAperti(true)}>{tr("Interventi edilizi")}</Button>}
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setProspettiAperti(true)}>{tr("Prospetti e sezioni")}</Button>
-              <Button size="sm" variant="outline" disabled={bloccoChat || !statoImpianti.locali.length} onClick={() => setParetiAperte(true)}>{tr("Prospetti pareti")}</Button>
+              <Button size="sm" variant="outline" disabled={bloccoChat || !statoImpianti.locali.length} onClick={() => setParetiAperte(true)}>{tr("Le pareti una per una")}</Button>
             </>}
             {strumentiVisibili && <Button size="sm" variant="outline" onClick={() => setCompletezzaAperta(true)}>{tr("Controlla completezza")}</Button>}
             {strumentiVisibili && vista === "progetto" && livelloCorrente.proposte.some(p=>p.id===propostaId) &&

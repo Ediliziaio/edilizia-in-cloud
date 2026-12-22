@@ -44,7 +44,7 @@ describe("Bagni", () => {
   });
   it("il rivestimento è al netto di porte e finestre quando la pianta le conosce", () => {
     const m = misurePasso2("bagni", BAGNO, { aperture: [{ larghezzaCm: 80, altezzaCm: 210, davanzaleCm: 0 }] });
-    expect(m.valori.rivestimento).toEqual({ valore: 20.3, unita: "mq", stima: false });
+    expect(m.valori.rivestimento).toEqual({ valore: 20.32, unita: "mq", stima: false });
   });
   it("senza altezza scritta è una stima; senza misure niente", () => {
     expect(misurePasso2("bagni", { ...BAGNO, altezza_rivestimento_m: null }).valori.rivestimento?.stima).toBe(true);

@@ -958,6 +958,33 @@ export default function MarketingCalendar() {
     setDialogOpen(true);
   };
 
+  // Rispetta gli stessi filtri e permessi della griglia. Un aggiornamento non riapre il dialogo.
+  const linkedId = searchParams.get("appuntamento");
+  const linkedDay = searchParams.get("giorno");
+  const openedLink = useRef("");
+  const positionedLink = useRef("");
+  useEffect(() => {
+    if (!linkedId || !linkedDay || !/^\d{4}-\d{2}-\d{2}$/.test(linkedDay)) return;
+    const day = parseISO(linkedDay);
+    if (positionedLink.current === linkedId + linkedDay || Number.isNaN(day.getTime())) return;
+    positionedLink.current = linkedId + linkedDay;
+    setCurrentDate(day);
+  }, [linkedDay, linkedId, setCurrentDate]);
+  useEffect(() => {
+    if (!linkedId) { openedLink.current = ""; return; }
+    if (!companyId || dialogOpen || appuntamentiInCaricamento || appointmentsError) return;
+    const key = companyId + ":" + linkedId;
+    if (openedLink.current === key) return;
+    const item = filteredAppointments.find(a => a.id === linkedId);
+    if (!item) return;
+    // Aspetta il montaggio della griglia per restituire il focus alla chiusura.
+    const frame = window.requestAnimationFrame(() => {
+      openedLink.current = key;
+      openEditDialog(item);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [companyId, linkedId, dialogOpen, appuntamentiInCaricamento, appointmentsError, filteredAppointments, openEditDialog]);
+
   const apriSchedaMappa = async (id: string, proposta?: PropostaAppuntamentoMappa) => {
     const { data, error } = await supabase.from("appointments").select("*")
       .eq("company_id", companyId!).eq("id", id).maybeSingle();

@@ -1,3 +1,4 @@
+import { useSecondaryTasks, type TaskRef } from "./TaskLinks";
 import {useT} from "@/lib/campo/lingua/LinguaCampo";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useState } from "react";
@@ -53,6 +54,10 @@ function useDocs(company: string, kind: string, id?: string, search = "") {
   });
 }
 export type Extra = {
+  linked_documents?: TaskRef[];
+  is_recurring?: boolean;
+  recurrence_rule?: string | null;
+  recurrence_end_date?: string | null;
   source_kind?: string | null;
   source_id?: string | null;
   planned_start?: string | null;
@@ -85,7 +90,7 @@ export function TaskContext({
       const { data, error } = await supabase
         .from("tasks")
         .select(
-          "id,source_kind,source_id,planned_start,estimated_hours,actual_hours",
+          "id,source_kind,source_id,planned_start,estimated_hours,actual_hours,is_recurring,recurrence_rule,recurrence_end_date",
         )
         .eq("company_id", company)
         .eq("id", taskId!)
@@ -111,6 +116,19 @@ export function TaskContext({
     "block w-full min-w-0 rounded-md border bg-background p-2 text-sm";
   return (
     <div className="space-y-2 py-2 text-xs">
+      {change && <div className="grid gap-2 sm:grid-cols-2">
+        <label>Ripetizione
+          <select className={css} value={values.is_recurring ? values.recurrence_rule ?? "none" : "none"}
+            onChange={e => change({...patch,is_recurring:e.target.value!=="none",recurrence_rule:e.target.value==="none"?null:e.target.value,
+              recurrence_end_date:e.target.value==="none"?null:values.recurrence_end_date??null})}>
+            <option value="none">Nessuna ripetizione</option>
+            <option value="daily">Ogni giorno</option><option value="weekly">Ogni settimana</option>
+            <option value="biweekly">Ogni 2 settimane</option><option value="monthly">Ogni mese</option>
+          </select>
+        </label>
+        {values.is_recurring && <label>Fine ripetizione<input className={css} type="date" min={due || undefined}
+          value={values.recurrence_end_date??""} onChange={e=>change({...patch,recurrence_end_date:e.target.value||null})}/></label>}
+      </div>}
       {values.source_id &&
         (doc && route ? (
           <DocumentLink
@@ -270,9 +288,11 @@ export function RegistryDocument({
 export function RelatedTasks({
   company,
   path,
+  search = "",
 }: {
   company: string;
   path: string;
+  search?: string;
 }) {
   const { user } = useAuth();
   const route = useRoutes().find(
@@ -280,17 +300,25 @@ export function RelatedTasks({
       path.startsWith("/azienda/" + r[2] + "/") ||
       (r[0] === "invoices" && path.startsWith("/azienda/documenti/importata/")),
   );
-  const id = path.split("/").filter(Boolean).pop();
-  const kind = route?.[0];
-  const { data } = useQuery({
+  const access = usePermissions();
+  const params = new URLSearchParams(search);
+  const direct = path === "/azienda/costi" && (access.isAdmin || access.canViewCosts) ? "cost_id"
+    : path === "/azienda/magazzino" && (access.isAdmin || access.canViewWarehouse) ? "stock_item_id" : null;
+  const id = direct ? params.get(direct === "cost_id" ? "costo" : "articolo") : path.split("/").filter(Boolean).pop();
+  const kind = direct ?? route?.[0];
+  const secondary = useSecondaryTasks(company,path,params);
+  const { data: base } = useQuery({
     queryKey: ["tasks", "related", company, user?.id, kind, id],
-    enabled: !!kind && z.string().uuid().safeParse(id).success,
+    enabled: !access.isLoading && !!kind && z.string().uuid().safeParse(id).success,
     queryFn: async () => {
       let q = supabase
         .from("tasks")
         .select("id,title,status")
         .eq("company_id", company);
-      if (kind === "campo_rapportini") {
+      if (direct) q = q.eq(direct, id!);
+      else if (kind === "tickets") {
+        q = q.or("ticket_id.eq." + id + ",and(source_kind.eq.tickets,source_id.eq." + id + ")");
+      } else if (kind === "campo_rapportini") {
         const parents = await supabase
           .from("campo_rapportini")
           .select("id")
@@ -316,7 +344,8 @@ export function RelatedTasks({
       return res.data;
     },
   });
-  if (!data?.length || !kind) return null;
+  const data = [...new Map([...(base??[]), ...secondary].map(t=>[t.id,t])).values()].slice(0,50);
+  if (!data.length) return null;
   return (
     <details className="relative text-sm">
       <summary className="cursor-pointer">
@@ -328,7 +357,7 @@ export function RelatedTasks({
           <Link
             className="block rounded p-2 hover:bg-muted"
             key={t.id}
-            to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?vista=progetti&commenti=" + t.id}
+            to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?tab=posta&scheda=" + encodeURIComponent(t.id)}
           >
             {t.title} · {t.status.replaceAll("_", " ")}
           </Link>

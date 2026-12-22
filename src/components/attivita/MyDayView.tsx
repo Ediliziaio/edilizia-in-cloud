@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
 import { MyDayHeader } from "./MyDayHeader";
 import { MyDayTimeline } from "./MyDayTimeline";
 import { MyDayEmptyState } from "./MyDayEmptyState";
-import { TaskDialog } from "@/components/tasks/TaskDialog";
+import { TaskById } from "./TaskById";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { startOfDay, endOfDay, addDays } from "date-fns";
@@ -27,11 +27,11 @@ export function MyDayView({ onNewTask, senzaSaluto = false }: MyDayViewProps) {
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const userId = user?.id;
-  const queryClient = useQueryClient();
+
   const isMobile = useIsMobile();
 
   const [editingTask, setEditingTask] = useState<any>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
+
 
   const { data: allTasks = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: [...queryKeys.tasks.all, "my-day", userId, companyId],
@@ -95,12 +95,7 @@ export function MyDayView({ onNewTask, senzaSaluto = false }: MyDayViewProps) {
 
   const handleTaskSelect = (task: any) => {
     setEditingTask(task);
-    setDialogOpen(true);
-  };
 
-  const handleSaved = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
-    queryClient.invalidateQueries({ queryKey: ["my-task-count"] });
   };
 
   if (isLoading) {
@@ -162,12 +157,7 @@ export function MyDayView({ onNewTask, senzaSaluto = false }: MyDayViewProps) {
         </div>
       )}
 
-      <TaskDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        task={editingTask}
-        onSaved={handleSaved}
-      />
+      {editingTask && companyId && <TaskById key={editingTask.id} company={companyId} id={editingTask.id} close={()=>setEditingTask(null)}/>}
     </div>
   );
 }

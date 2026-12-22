@@ -348,7 +348,7 @@ export async function loadForecastDataset(
       build: () =>
         scoped(
           "hr_cedolini",
-          "id,employee_id,anno,mese,netto,stato,data_pagamento,ritenute_irpef,contributi_dipendente,contributi_datore,scadenza_id",
+          "id,employee_id,anno,mese,netto,stato,data_pagamento,ritenute_irpef,contributi_dipendente,contributi_datore,scadenza_id,mensilita",
         )
           .neq("stato", "bozza")
           // I cedolini pagati servono solo per i periodi recenti e per il giorno di paga.
@@ -371,6 +371,14 @@ export async function loadForecastDataset(
         scoped("f24_entries", "id,anno,mese,tributo_code,stato,importo")
           .in("tributo_code", ["1001", "1040", "DM10"])
           .neq("stato", "annullato")
+          .gte("anno", String(year - 1)),
+    },
+    {
+      // Gli F24 letti dal PDF del consulente: hanno già la loro scadenza, le stime di quei cedolini si tolgono.
+      key: "f24Consulente",
+      label: "F24 del consulente",
+      build: () =>
+        scoped("f24_versamenti", "id,anno,mese,righe:f24_versamenti_righe(codice,causale,debito,anno,mese)")
           .gte("anno", String(year - 1)),
     },
     {

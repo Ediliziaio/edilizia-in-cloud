@@ -247,7 +247,7 @@ export default function BagniWizard() {
   }, [isNew, detail?.progetto, collegamento]);
   // Pavimento e rivestimento come sono scritti nel passo «Dati bagno» (quindi già corretti a mano, se serve);
   // con la pianta il rivestimento è al netto di porte e finestre.
-  const misure = useMemo(() => misurePasso2("bagni", form, { aperture: rilievo.data?.misure?.aperture }), [form, rilievo.data]);
+  const misure = useMemo(() => misurePasso2("bagni", form, { aperture: rilievo.data?.misure?.aperture, zone: rilievo.data?.misure?.zoneRivestimento }), [form, rilievo.data]);
   /** Dopo la creazione: il preventivo ricorda da quale sopralluogo e da quale pianta arriva. */
   const collegaAlRilievo = async (creato: { id: string; company_id: string }) => {
     const c = rilievo.data?.collegamento ?? collegamentoUrl;

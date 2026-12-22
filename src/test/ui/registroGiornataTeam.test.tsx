@@ -11,25 +11,26 @@ vi.mock("@/hooks/useRegistroRoster", () => ({useRoster: () => [] as unknown[]}))
 vi.mock("@/lib/csv", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/csv")>(), scaricaCsv: state.download,
 }));
+vi.mock("@/components/attivita/TaskById",()=>({TaskById:({id,close}:{id:string;close:()=>void})=><button onClick={close}>Chiudi {id}</button>}));
 const id = "77777777-7777-4777-a777-777777777777";
 vi.mock("@/integrations/supabase/client", () => ({supabase:{
   rpc: (name:string, args:Record<string,unknown>)=>({abortSignal:async()=>{
     state.calls(name,args);
     if(state.denied) throw new Error("access denied");
     const operations=[
-      {tabella:"tasks",azione:"insert",numero:25,esempio:null},
+      {tabella:"tasks",azione:"insert",numero:args.p_day==="2026-10-01" ? 15 : 25,esempio:null},
       {tabella:"task_comments",azione:"insert",numero:20,esempio:null},
       {tabella:"orders",azione:"update",numero:8,esempio:null},
     ].filter(o=>!args.p_area || (args.p_area==="cantieri" ? o.tabella==="orders" : o.tabella!=="orders"));
     const total=operations.reduce((n,o)=>n+o.numero,0);
     return {data:{totale:total,creazioni:operations.length>1?45:0,modifiche:operations.some(o=>o.tabella==="orders")?8:0,eliminazioni:0,
-      persone:[{id,nome:"Anna Rossi"}],riepilogo:[{user_id:id,persona:"Anna Rossi",operazioni:operations}],eventi:[] as unknown[]}};
+      persone:[{id,nome:"Anna Rossi"}],riepilogo:[{user_id:id,persona:"Anna Rossi",operazioni:operations}],eventi:[{id:"evt",user_id:id,persona:"Anna Rossi",tabella:"tasks",azione:"update",area:"attivita",etichetta:"Scheda prova",record_id:id,campi:[] as string[],created_at:"2026-10-12T10:00:00Z"}]}};
   }})
 }}));
-function mount(query="periodo=7"){
+function mount(query="periodo=7",team=false){
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   render(<MemoryRouter initialEntries={["/azienda/attivita?tab=registro&giorno=2026-10-14&"+query]}>
-    <QueryClientProvider client={client}><RegistroGiornata companyId="company" canOpenOrders={false} canOpenTeam={false}/></QueryClientProvider>
+    <QueryClientProvider client={client}><RegistroGiornata companyId="company" canOpenOrders={false} canOpenTeam={team}/></QueryClientProvider>
   </MemoryRouter>);
 }
 beforeEach(()=>{state.calls.mockClear();state.download.mockClear();state.denied=false;state.role="company_staff";});
@@ -82,6 +83,21 @@ it("confronta solo su richiesta con il periodo precedente di pari durata", async
     p_company:"company",p_day:"2026-10-01",p_end:"2026-10-07",p_offset:0
   })));
   expect(await screen.findByText("01/10/2026 – 07/10/2026")).toBeVisible();
+  expect(await screen.findByRole("button",{name:/Anna Rossi 53.*Periodo precedente 43.*Variazione \+10/})).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Esporta CSV"}));
+  expect(state.download.mock.calls.at(-1)?.[1]).toContain("2026-10-01");
   fireEvent.click(button);
   expect(screen.queryByText("01/10/2026 – 07/10/2026")).toBeNull();
+});
+
+
+it("apre l’attività senza perdere periodo e confronto",async()=>{
+  mount("periodo=7",true);
+  fireEvent.click(await screen.findByRole("button",{name:"30 giorni"}));
+  await waitFor(()=>expect(state.calls).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({p_day:"2026-09-15"})));
+  fireEvent.click(await screen.findByRole("button",{name:/Confronta.*Periodo precedente/}));
+  fireEvent.click(screen.getByRole("button",{name:"Scheda prova"}));
+  fireEvent.click(await screen.findByText("Chiudi "+id));
+  expect(screen.getByRole("button",{name:"30 giorni"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("button",{name:/Confronta.*Periodo precedente/})).toHaveAttribute("aria-expanded","true");
 });

@@ -1,10 +1,13 @@
+import { TaskWorkspaceDialog } from "@/components/attivita/TaskWorkspaceDialog";
+import { TaskById } from "@/components/attivita/TaskById";
+import { TaskLinks } from "@/components/attivita/TaskLinks";
+import type { Extra } from "@/components/attivita/TaskDocuments";
 import { useUfficiAttivi } from "@/hooks/useUffici";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { useMemo, useState, useRef, useId } from "react";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import {
-  Dialog,
-  DialogContent,
+
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -111,6 +114,7 @@ interface TaskData {
 }
 
 interface TaskDialogProps {
+  workspace?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   task?: TaskData | null;
@@ -258,6 +262,11 @@ function inferTitleFromText(text: string) {
 export function TaskDialog(props: TaskDialogProps) {
   const { effectiveCompany, user } = useAuth();
   if (!props.open) return null;
+  if (props.workspace && props.task?.id) {
+    if (!effectiveCompany?.id || !user?.id) return null;
+    return <TaskById key={[effectiveCompany.id,user.id,props.task.id].join(":")}
+      id={props.task.id} company={effectiveCompany.id} close={() => props.onOpenChange(false)} onSaved={props.onSaved}/>;
+  }
   return (
     <TaskEditor
       key={[effectiveCompany?.id, user?.id, props.task?.id ?? "new"].join(":")}
@@ -267,6 +276,7 @@ export function TaskDialog(props: TaskDialogProps) {
 }
 
 function TaskEditor({
+  workspace,
   open,
   onOpenChange,
   task: sourceTask,
@@ -291,6 +301,7 @@ function TaskEditor({
   const companyId = effectiveCompany?.id;
   // La bozza e la versione da confrontare devono provenire dalla stessa apertura.
   const [task] = useState(sourceTask);
+  const [secondary, setSecondary] = useState<Extra>({});
   const isEditing = !!task?.id;
   const {
     onlyAssigned: onlyAssignedCrm,
@@ -653,6 +664,7 @@ function TaskEditor({
         (!isEditing ? defaultActivityScope : undefined) ??
         (newOfficeLink ? "ufficio" : undefined);
       const payload: Omit<TablesInsert<"tasks">, "created_by"> = {
+        ...(secondary.linked_documents?.length ? {linked_documents:secondary.linked_documents} : {}),
         ...(activityScope ? { activity_scope: activityScope } : {}),
         company_id: companyId,
         title: title.trim(),
@@ -818,13 +830,13 @@ function TaskEditor({
 
   return (
     <>
-      <Dialog
+      <TaskWorkspaceDialog editing={false} expanded={false} chat={false}
         open={open}
         onOpenChange={(next) => {
           if (!savingRef.current) onOpenChange(next);
         }}
       >
-        <DialogContent struttura="scorrevole" className="sm:max-w-2xl">
+
           <DialogHeader>
             <div className="flex items-start justify-between gap-2 pr-6">
               <div>
@@ -1009,6 +1021,11 @@ function TaskEditor({
                   </Popover>
                 </div>
               </div>
+              {workspace && companyId && !isEditing && !officeReadOnly && (
+                <fieldset disabled={saving} className="min-w-0">
+                  <TaskLinks company={companyId} patch={secondary} change={setSecondary}/>
+                </fieldset>
+              )}
               {(canViewOrders || task?.order_id || defaultOrderId) && (
                 <TaskOrderLink
                   companyId={companyId}
@@ -1580,8 +1597,7 @@ function TaskEditor({
                   : t("Crea attività")}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      </TaskWorkspaceDialog>
       <AlertDialog
         open={deleteConfirmOpen}
         onOpenChange={(next) => {

@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import "./WarehouseCompact.css";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
@@ -142,6 +143,8 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
     item?.warehouse_id ?? warehouseFilter ?? defaultWarehouse?.id ?? null;
 
   const [tableContainer, setTableContainer] = useState<HTMLDivElement | null>(null);
+  const [params, setParams] = useSearchParams();
+  const linkedItem = params.get("articolo");
   const [searchQuery, setSearchQuery] = useState("");
   // Gli articoli a zero restano fuori finché non si chiedono; la scelta resta ricordata.
   const [mostraAZero, setMostraAZero] = useState(() => {
@@ -601,6 +604,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
     if (lottoFilter !== "all") {
       items = lottoStockItemId ? items.filter((i) => i.id === lottoStockItemId) : [];
     }
+    if (linkedItem) items = items.filter(item=>item.id===linkedItem);
     if (!searchQuery) return items;
     const q = searchQuery.toLowerCase();
     return items.filter(
@@ -610,11 +614,11 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
         (item.internal_code && item.internal_code.toLowerCase().includes(q)) ||
         (item.barcode && item.barcode.toLowerCase().includes(q))
     );
-  }, [stockItems, searchQuery, sectionFilter, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
+  }, [linkedItem, stockItems, searchQuery, sectionFilter, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
 
   // Chi cerca un nome o usa un filtro vuole vedere tutto ciò che corrisponde, zeri compresi
   // (anche per caricare un articolo finito).
-  const nascondeAZero = !mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all";
+  const nascondeAZero = !linkedItem && !mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all";
   const { visibili: filtered, nascosti: aZeroNascosti } = useMemo(
     () => separaArticoliAZero(tuttiFiltrati, nascondeAZero, inArrivo),
     [tuttiFiltrati, nascondeAZero, inArrivo],
@@ -664,7 +668,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   }, [readOnly]);
 
   // Il cambio di perimetro annulla la selezione prima che le righe siano utilizzabili.
-  const selectionScope = useMemo(() => ({ companyId, warehouseFilter, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter }), [companyId, warehouseFilter, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter]);
+  const selectionScope = useMemo(() => ({ companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter }), [companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter]);
   const [previousSelectionScope, setPreviousSelectionScope] = useState(selectionScope);
   if (previousSelectionScope !== selectionScope) {
     setPreviousSelectionScope(selectionScope);
@@ -779,6 +783,12 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 text-xs max-sm:h-11" />
             </div>
+            {linkedItem && <Button variant="outline" size="sm" onClick={()=>{
+              const next = new URLSearchParams(params);
+              next.delete("articolo");
+              setParams(next, {replace:true});
+              setStockPage(0);
+            }}>{t("Articolo")} · {t("Rimuovi filtri")}</Button>}
             {warehouseSelect && <div className="min-w-0 sm:w-auto">{warehouseSelect}</div>}
             <Button variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-11 [&_svg]:h-3.5 [&_svg]:w-3.5" onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
             <DropdownMenu>

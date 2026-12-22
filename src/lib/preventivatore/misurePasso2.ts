@@ -8,7 +8,7 @@
  * Regola: nel dubbio non si propone niente. Una quantità mancante si vede, una sbagliata finisce nel prezzo.
  * E una quantità già scritta non si cambia mai da sola: qui nascono proposte, le conferma chi scrive il preventivo.
  */
-import type { AperturaBagno } from "@/lib/bagni/catenaSopralluogo";
+import type { AperturaBagno, ZonaRivestitaBagno } from "@/lib/bagni/catenaSopralluogo";
 import { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, mqRivestimento } from "@/lib/bagni/calcoli";
 import { calcSuperficieFalda, stimaLattoneria } from "@/lib/tetti/calcoli";
 import { stimaSuperficiVani } from "@/lib/ristrutturazione/calcoli";
@@ -61,7 +61,7 @@ const PAVIMENTI_SENZA_POSA = new Set(["giardino", "verde", "irrigazione", "recin
 export function misurePasso2(
   modulo: ModuloEdile,
   dati: DatiPasso2,
-  extra: { aperture?: ReadonlyArray<Pick<AperturaBagno, "larghezzaCm" | "altezzaCm" | "davanzaleCm">> } = {},
+  extra: { aperture?: ReadonlyArray<Pick<AperturaBagno, "larghezzaCm" | "altezzaCm" | "davanzaleCm">>; zone?: readonly ZonaRivestitaBagno[] } = {},
 ): MisurePasso2 {
   const valori: MisurePasso2["valori"] = {};
   const avvisi: AvvisoMisure[] = [];
@@ -82,7 +82,7 @@ export function misurePasso2(
       metti("pavimento", mq, "mq");
       if (perimetro) {
         const altezza = positivo(dati.altezza_rivestimento_m);
-        metti("rivestimento", mqRivestimento(perimetro, altezza ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, extra.aperture ?? []).nettoMq, "mq", altezza === null);
+        metti("rivestimento", mqRivestimento(perimetro, altezza ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, extra.aperture ?? [], extra.zone).nettoMq, "mq", altezza === null);
       }
       break;
     }
@@ -166,7 +166,7 @@ const lavoroDiPosa = (t: string) => {
 };
 
 function lavorazioneBagni(t: string, capitolo: string): Lavorazione | null {
-  if (NON_A_SUPERFICIE.test(t) || /\b(docci|vasc|nicchi|tinteggi|pittur|non rivestit|soffitt|scal[ae])/.test(t)) return null;
+  if (NON_A_SUPERFICIE.test(t) || /\b(docci|vasc|nicchi|tinteggi|pittur|verniciat|rasatur|intonac|cartongess|tramezz|mosaic|isolament|non rivestit|soffitt|scal[ae])/.test(t)) return null;
   const diChe = (x: string) => {
     const p = PAVIMENTO.test(x), r = RIVESTIMENTO.test(x);
     return p && r ? "ambigua" as const : p ? "pavimento" as const : r ? "rivestimento" as const : null;

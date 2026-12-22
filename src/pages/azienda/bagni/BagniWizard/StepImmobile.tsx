@@ -89,7 +89,7 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
   // Dal sopralluogo: cosa è diverso da quello che c'è scritto qui, e i m² al netto di porte e finestre.
   const diversi = rilievo ? differenzeLocale(form, rilievo.dati) : [];
   const netto = rilievo?.misure && form.perimetro_ml
-    ? mqRivestimento(form.perimetro_ml, form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, rilievo.misure.aperture) : null;
+    ? mqRivestimento(form.perimetro_ml, form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, rilievo.misure.aperture, rilievo.misure.zoneRivestimento) : null;
   const num = (n: number | null) => (n == null ? "—" : n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }));
   const ETICHETTE_LOCALE = { immobile_superficie_mq: "Superficie", perimetro_ml: "Perimetro", altezza_rivestimento_m: "Altezza rivestimento" } as const;
   const riallinea = () => { for (const d of diversi) onChange(d.campo, d.nelRilievo); };
