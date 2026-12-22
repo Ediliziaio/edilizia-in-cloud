@@ -1,4 +1,4 @@
-// Migrazione 20291229140000 su un Postgres vero (PGlite): le funzioni sono quelle delle
+// Migrazione 20291230090700 su un Postgres vero (PGlite): le funzioni sono quelle delle
 // migrazioni, non copie. Stessa fattura su due strade una volta sola, TD08 come TD04,
 // nessun privilegio ad anon sulla vista del margine, rilancio senza effetti.
 import { PGlite } from "@electric-sql/pglite";
@@ -15,7 +15,7 @@ const pezzo = (sql: string, da: string, a: string) => {
 };
 const quote = migrazione("20281030100000_fattura_ricevuta_su_piu_ordini.sql");
 const attive = pezzo(migrazione("20291224204000_ce_consuntivo_quote_attive.sql"), "do $oda$", "$oda$;");
-const correzione = migrazione("20291229140000_ce_fattura_due_strade_una_volta.sql");
+const correzione = migrazione("20291230090700_ce_fattura_due_strade_una_volta.sql");
 const funzioni = [
   pezzo(quote, "create or replace function public.oda_quote_fatturate()", "$function$;"),
   pezzo(quote, "create or replace function public.marginalita_costo_oda()", "$function$;"),

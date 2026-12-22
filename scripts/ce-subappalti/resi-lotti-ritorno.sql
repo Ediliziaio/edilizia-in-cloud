@@ -1,4 +1,4 @@
--- RITORNO da 20291229110000_ce_resi_prezzo_certo.sql. NON è una migrazione: per usarlo va
+-- RITORNO da 20291230090400_ce_resi_prezzo_certo.sql. NON è una migrazione: per usarlo va
 -- copiato in un file di migrazione nuovo. Rimette la vista com'era dopo 20291225150000 e
 -- riallinea i due lettori. Nessun dato cambia. Rieseguibile.
 do $fix$

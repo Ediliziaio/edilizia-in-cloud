@@ -41,7 +41,7 @@ begin
   update warehouse_movements set lot_number='A', costo_provvisorio=true where id=r;
   select round(costo_acquisti,2) into strict actual from private.office_order_economics_base where id=o;
   if actual is distinct from 196.36 then raise exception 'Prezzo provvisorio %',actual; end if;
-  -- Regola del prezzo certo (20291229110000). Stessi casi del test resoAcquisto.
+  -- Regola del prezzo certo (20291230090400). Stessi casi del test resoAcquisto.
   -- m: articolo, lotto, uscito, reso, prezzo, prezzo del reso, provvisorio.
   for c in select * from (values
     ('consumo parziale: 10 X e 90 Y su 200',200::numeric,1::numeric,'[["x","A",10,2,10,10,false],["y","B",90,0,1,1,false]]'::jsonb,180::numeric,0),

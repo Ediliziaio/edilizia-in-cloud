@@ -53,7 +53,7 @@ const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
  * Quanto togliere dal costo di una riga di contratto coperta da ordini d'acquisto quando del
  * materiale rientra. `movimenti`: solo scarichi e rientri di quella riga; `valore` e `coperta`:
  * importo e quantità ordinati. Regola gemella di private.office_order_economics_base
- * (20291229110000_ce_resi_prezzo_certo.sql): si cambiano insieme.
+ * (20291230090400_ce_resi_prezzo_certo.sql): si cambiano insieme.
  *
  * - Prezzo del lotto se è certo per tutti i pezzi resi (stesso articolo e lotto, un solo prezzo,
  *   non provvisorio, reso non superiore all'uscito, riga mai divisa tra le fasi).

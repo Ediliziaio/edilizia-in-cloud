@@ -1,5 +1,5 @@
 -- Verifica: struttura congelata alla chiusura del mese e storico delle retribuzioni
--- (migrazioni 20291229130000 e 20291229130100). Solo per un database di prova con la commessa CE33 e gli
+-- (migrazioni 20291230090500 e 20291230090600). Solo per un database di prova con la commessa CE33 e gli
 -- utenti ce22-admin (amministratore dell'azienda) e ce22-other (amministratore di un'altra azienda).
 -- Non lascia niente: finisce con rollback. Ogni «ok» è un controllo passato, un errore ferma tutto.
 begin;

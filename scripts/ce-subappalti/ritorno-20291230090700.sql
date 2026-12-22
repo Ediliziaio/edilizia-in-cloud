@@ -1,4 +1,4 @@
--- Ritorno indietro della migrazione 20291229140000: rimette il calcolo e i
+-- Ritorno indietro della migrazione 20291230090700: rimette il calcolo e i
 -- permessi di prima. Non tocca righe. Va eseguito solo se si decide di annullarla.
 do $ritorno$
 declare
