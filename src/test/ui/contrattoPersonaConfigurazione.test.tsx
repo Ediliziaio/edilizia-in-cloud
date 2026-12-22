@@ -15,7 +15,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 beforeEach(() => { state.data = []; state.save.mockReset().mockResolvedValue({}); state.pending = false; state.edit = true; });
 afterEach(cleanup);
 const scheda = (persona: Partial<HrProfilo> = {}) => <ContrattoPersonaSection companyId="c" profiloId="p" persona={persona} />;
-const dati = (ccnl: string) => ({ ccnl, versioneCcnl: '1', qualifica: 'operaio', livello: '2', minutiSettimana: [0, 480, 480, 480, 480, 480, 0], integrativoTerritoriale: null, eccezioni: {} });
+const dati = (ccnl: string) => ({ ccnl, versioneCcnl: '1', qualifica: 'operaio', livello: '2', minutiSettimana: [0, 480, 480, 480, 480, 480, 0], integrativoTerritoriale: null as string | null, eccezioni: {} });
 
 it('parte da quello che la scheda sa già e chiede solo ciò che manca', async () => {
   render(scheda({ ccnl: 'Edilizia Industria', livello_ccnl: '3', ore_giornaliere: 8, giorni_lavorativi: ['Lun', 'Ven'] }));

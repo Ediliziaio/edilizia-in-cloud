@@ -6,7 +6,7 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  */
 import { useId, useState } from "react";
 import { useHrTask, useHrTaskMutations } from "@/hooks/useHrTask";
-import type { HrTask, TaskPriorita, TaskStato } from "@/types/hr";
+import type { TaskPriorita, TaskStato } from "@/types/hr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
