@@ -5,17 +5,17 @@ import type { ReactElement } from "react";
 
 /** Impostazioni → Commesse generali: dire come si lavora e partire da lì (02/11/2026). */
 const m = vi.hoisted(() => ({
-  modelli: [] as string[], conti: {} as Record<string, number>, ultime: [] as { id: string; codice: string; nome: string; modello: string }[], mobile: false, canEditOrders: true,
+  modelli: [] as string[], commessaCliente: true, disponibile: true, nonLette: false, salva: vi.fn(), rileggi: vi.fn(), generali: [] as { id: string; codice: string; nome: string; modello: string }[], mobile: false, canEditOrders: true,
   avvia: vi.fn(), navigate: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: (): { data: { conti: Record<string, number>; ultime: { id: string; codice: string; nome: string; modello: string }[] } } => ({ data: { conti: m.conti, ultime: m.ultime } }) }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: m.nonLette ? undefined : m.generali, isError: m.nonLette, refetch: m.rileggi }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.canEditOrders, canViewMargins: true }) }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({
   messaggioGenerale: () => "errore",
-  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: vi.fn(), isPending: false }, commessaCliente: true, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
+  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: m.disponibile, isLoading: false, refetch: m.rileggi, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock("@/hooks/useAvviaGenerale", () => ({ useAvviaGenerale: () => ({ mutate: m.avvia, isPending: false }) }));
 vi.mock("@/components/orders/generali/ScegliCliente", () => ({ ScegliCliente: ({ onCambia }: { onCambia: (v: string) => void }): ReactElement => <button type="button" onClick={() => onCambia("cli")}>Cliente</button> }));
@@ -31,16 +31,17 @@ globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} 
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
-  m.modelli = []; m.conti = {}; m.ultime = []; m.mobile = false; m.canEditOrders = true;
+  m.modelli = []; m.generali = []; m.commessaCliente = true; m.disponibile = true; m.nonLette = false; m.mobile = false; m.canEditOrders = true;
 });
 
+const residenza = (n: number) => ({ id: `g${n}`, codice: `O-${n}`, nome: `Residenza ${n}`, modello: "sviluppo" });
 const disegna = () => render(<MemoryRouter><CommesseGeneraliConfig puoModificare /></MemoryRouter>);
 
 describe("impostazione delle commesse generali", () => {
-  it("spento: si legge cosa comprende, ma non si offre di creare", () => {
+  it("spento: si legge a chi serve, senza numeri d'esempio e senza offrire di creare", () => {
     disegna();
-    expect(screen.getByText("Come lavori?")).toBeInTheDocument();
-    expect(screen.getByText("Contratto e SAL")).toBeInTheDocument();
+    expect(screen.getByText(/Un contratto con un committente/)).toBeInTheDocument();
+    expect(screen.queryByText(/esempio/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Crea la prima/ })).not.toBeInTheDocument();
   });
 
@@ -52,18 +53,51 @@ describe("impostazione delle commesse generali", () => {
     expect(screen.getByLabelText(/Quante unità/)).toBeInTheDocument();
   });
 
-  it("già usato: porta all'elenco e si può crearne un'altra", () => {
-    m.modelli = ["appalto"];
-    m.conti = { appalto: 2 };
+  it("già usato: le sue commesse stanno sotto il loro tipo, al massimo tre, e una volta sola", () => {
+    m.modelli = ["appalto", "sviluppo"];
+    m.generali = [1, 2, 3, 4, 5].map(residenza);
     disegna();
-    expect(screen.getByRole("link", { name: /Vedi le 2 che hai/ })).toHaveAttribute("href", "/azienda/ordini?generali=solo");
+    expect(screen.getAllByRole("link", { name: /Residenza/ }).map((l) => l.getAttribute("href"))).toEqual(["/azienda/ordini/g1", "/azienda/ordini/g2", "/azienda/ordini/g3"]);
+    expect(screen.getByText("e altre 2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Vedi tutte le commesse generali" })).toHaveAttribute("href", "/azienda/ordini?generali=solo&anno=all");
     expect(screen.getByRole("button", { name: /Creane un'altra/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Crea la prima/ })).toBeInTheDocument();
   });
 
-  it("le generali che ci sono già si aprono da qui", () => {
-    m.ultime = [{ id: "g1", codice: "O-1", nome: "Residenza", modello: "sviluppo" }];
+  it("un tipo spento mostra lo stesso quelle che ci sono già, ma non ne fa creare", () => {
+    m.generali = [residenza(1)];
     disegna();
-    expect(screen.getByRole("link", { name: /Residenza/ })).toHaveAttribute("href", "/azienda/ordini/g1");
+    expect(screen.getByRole("link", { name: /Residenza 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Creane/ })).not.toBeInTheDocument();
+  });
+
+  it("se le scelte non si leggono non mostra interruttori spenti: lo dice e si riprova", () => {
+    m.disponibile = false;
+    disegna();
+    expect(screen.queryAllByRole("switch")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(m.rileggi).toHaveBeenCalled();
+  });
+
+  it("se non si leggono le commesse non dice che è la prima", () => {
+    m.modelli = ["sviluppo"];
+    m.nonLette = true;
+    disegna();
+    expect(screen.getByRole("alert")).toHaveTextContent("Non riesco a leggere le commesse generali");
+    expect(screen.queryByRole("button", { name: /Crea la prima/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crea" })).toBeInTheDocument();
+  });
+
+  it("l'ultima scelta accesa non si può spegnere, da qualunque parte stia", () => {
+    disegna();
+    expect(screen.getByRole("switch", { name: "Commessa cliente" })).toBeDisabled();
+    cleanup();
+    m.commessaCliente = false;
+    m.modelli = ["sviluppo"];
+    disegna();
+    expect(screen.getByRole("switch", { name: "Sviluppo immobiliare" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Commessa cliente" })).toBeEnabled();
+    expect(screen.getByText(/È l'unica accesa/)).toBeInTheDocument();
   });
 
   it("da telefono o senza permesso non si crea", () => {

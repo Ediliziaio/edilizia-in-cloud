@@ -32,8 +32,8 @@ export function messaggioGenerale(e: unknown, cosa: string): string {
 }
 
 /**
- * Quali modelli di commessa generale ha acceso l'azienda. Senza scelta, o se la lettura
- * fallisce (tabella non ancora creata, rete): nessuno, cioè funzione spenta e niente di nuovo in giro.
+ * Quali modelli di commessa generale ha acceso l'azienda. Senza scelta: nessuno. Se la lettura fallisce si
+ * riprova e restano le ultime scelte lette; prima un errore di rete valeva come «tutto spento» per cinque minuti.
  */
 export function useImpostazioniCommesseGenerali() {
   const { effectiveCompany } = useAuth();
@@ -45,23 +45,19 @@ export function useImpostazioniCommesseGenerali() {
     enabled: !!companyId,
     staleTime: 5 * 60_000,
     queryFn: async (): Promise<{ modelli: ModelloGenerale[]; disponibile: boolean; configurata: boolean; commessaCliente: boolean }> => {
-      try {
-        const { data, error } = await db
-          .from("company_commesse_generali_settings")
-          .select("modelli_attivi, commessa_cliente_attiva")
-          .eq("company_id", companyId!)
-          .maybeSingle();
-        if (error) throw error;
-        return {
-          modelli: modelliValidi(data?.modelli_attivi),
-          disponibile: true,
-          configurata: !!data,
-          // Senza riga, o con una riga vecchia: la commessa cliente è accesa.
-          commessaCliente: data?.commessa_cliente_attiva !== false,
-        };
-      } catch {
-        return { modelli: [], disponibile: false, configurata: false, commessaCliente: true };
-      }
+      const { data, error } = await db
+        .from("company_commesse_generali_settings")
+        .select("modelli_attivi, commessa_cliente_attiva")
+        .eq("company_id", companyId!)
+        .maybeSingle();
+      if (error) throw error;
+      return {
+        modelli: modelliValidi(data?.modelli_attivi),
+        disponibile: true,
+        configurata: !!data,
+        // Senza riga, o con una riga vecchia: la commessa cliente è accesa.
+        commessaCliente: data?.commessa_cliente_attiva !== false,
+      };
     },
   });
 
@@ -100,8 +96,9 @@ export function useImpostazioniCommesseGenerali() {
     /** false = «Commessa cliente» non compare in «Nuova Commessa» e la rotta di creazione rimanda all'elenco. */
     commessaCliente: query.data?.commessaCliente ?? true,
     salvaCommessaCliente,
-    /** false = la funzione non c'è ancora sul database: la pagina lo dice invece di mostrare interruttori che non salvano. */
-    disponibile: query.data?.disponibile ?? true,
+    /** false = le scelte non si leggono: la pagina lo dice invece di mostrare interruttori spenti che non sono i tuoi. */
+    disponibile: query.data !== undefined,
+    refetch: query.refetch,
     attiva: (query.data?.modelli.length ?? 0) > 0,
     /** L'azienda ha toccato almeno una volta questa impostazione: solo allora possono esistere generali. */
     configurata: query.data?.configurata ?? false,

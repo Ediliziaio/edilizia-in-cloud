@@ -55,7 +55,7 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.canEditOrders, isLoading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: () => ({ data: {} }) }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "commesse-generali-per-modello" ? [] : {} }) }));
 vi.mock("@/components/orders/generali/CollegaCommesseDialog", () => ({ CollegaCommesseDialog: (): null => null }));
 vi.mock("@/components/orders/generali/ModificaGeneraleDialog", () => ({ ModificaGeneraleDialog: (): null => null }));
 vi.mock("react-router-dom", async (importOriginal) => ({
