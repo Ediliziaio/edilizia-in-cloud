@@ -250,7 +250,7 @@ export default function BagniWizard() {
     const aperture = rilievo.data?.misure?.aperture;
     return {
       pavimentoMq: form.immobile_superficie_mq && form.immobile_superficie_mq > 0 ? form.immobile_superficie_mq : null,
-      rivestimentoMq: perimetro > 0 ? mqRivestimento(perimetro, h, aperture ?? []).nettoMq : null,
+      rivestimentoMq: perimetro > 0 ? mqRivestimento(perimetro, h, aperture ?? [], rilievo.data?.misure?.zoneRivestimento).nettoMq : null,
       netto: !!aperture?.length,
     };
   }, [form.immobile_superficie_mq, form.perimetro_ml, form.altezza_rivestimento_m, rilievo.data]);

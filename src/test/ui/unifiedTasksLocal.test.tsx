@@ -35,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  }
 } }));
 vi.mock("@/components/attivita/SortableTaskRow", () => ({ SortableTaskRow: ({ task, onSelect, onToggleSelect, isSelected, dragDisabled, azioni }: any) => <tr><td>{task.id==="task-0" && azioni?.onAssign && <button onClick={()=>azioni.onAssign("user-b")}>Riassegna</button>}<button onClick={onSelect}>{task.title}</button><input aria-label={`Seleziona ${task.title}`} type="checkbox" checked={isSelected} onChange={onToggleSelect} /><span data-testid="drag-state">{dragDisabled ? "disabled" : "enabled"}</span></td></tr> }));
-vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task }: any) => task ? <div data-testid="task-detail">{task.title}</div> : null }));
+vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task, onClose }: any) => task ? <div data-testid="task-detail">{task.title}<button onClick={onClose}>Chiudi scheda</button></div> : null }));
 vi.mock("@/components/attivita/MyDayView", () => ({ MyDayView: () => <div>Giornata personale</div> }));
 vi.mock("@/components/attivita/TaskQuickAdd", () => ({ TaskQuickAdd: (): null => null }));
 vi.mock("@/components/attivita/VistiSalvate", () => ({ VistiSalvate: (): null => null }));
@@ -44,9 +44,9 @@ vi.mock("@/components/tasks/TaskDialog", () => ({ TaskDialog: (): null => null }
 vi.mock("@/components/tasks/TaskStatusSettingsDialog", () => ({ TaskStatusSettingsDialog: (): null => null }));
 vi.mock("@/components/tasks/BulkActionsBar", () => ({ BulkActionsBar: ({ selectedIds }: any) => <p data-testid="selection-count">{selectedIds.size}</p> }));
 afterEach(cleanup); beforeEach(() => { data.admin = true; data.writes = []; data.office = false; data.readOnly = false; data.reads = []; data.companyId = "tenant-a"; data.count = 125; data.denyLink = false; data.holdLink = null; });
-function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita") {
+function mount(initialTab: "all" | "myday" = "all", url = "/azienda/attivita", withTeam=false) {
  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
- const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded /></QueryClientProvider></MemoryRouter>);
+ const result = render(<MemoryRouter initialEntries={[url]}><QueryClientProvider client={client}><UnifiedTasks initialTab={initialTab} embedded teamView={withTeam?<div>Pianificazione della squadra</div>:undefined} /></QueryClientProvider></MemoryRouter>);
  return {...result, client};
 }
 describe("Regia Attività: navigazione veloce senza perdere dati", () => {
@@ -91,7 +91,7 @@ describe("Regia Attività: navigazione veloce senza perdere dati", () => {
   fireEvent.change(screen.getByPlaceholderText(/Cerca/), { target: { value: "Lavoro 124" } });
   await screen.findByRole("button", { name: "Lavoro 124" }, { timeout: 5000 });
   await waitFor(() => expect(screen.getAllByTestId("drag-state")).toHaveLength(1));
-  expect(screen.getByRole("button", { name: "Precedenti" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Precedenti" })).toBeNull();
  });
  it("con 50.000 attività richiede una sola pagina server e monta solo 50 righe", async () => {
   data.count = 50_000; mount();
@@ -150,7 +150,7 @@ it("mantiene il periodo tra lista, kanban e agenda e lo rimuove senza perdere la
   mount("all", "/azienda/attivita?priorita=alta&dal=2026-11-02&al=2026-11-20");
   const expected = {fromDay:"2026-11-02",toDay:"2026-11-20",priority:"alta"};
   await waitFor(() => expect(data.filters).toMatchObject(expected));
-  fireEvent.click(screen.getByRole("button", {name:"Vista kanban"}));
+  fireEvent.click(screen.getByRole("button", {name:"Vista bacheca"}));
   await waitFor(() => expect(data.filters).toMatchObject({...expected, columns:"true"}), {timeout:5000});
   fireEvent.click(screen.getByRole("button", {name:"Vista agenda"}));
   await waitFor(() => expect(data.filters).toMatchObject({...expected, columns:"false"}), {timeout:5000});
@@ -188,4 +188,36 @@ it("applica sette giorni inclusivi prima della paginazione", async () => {
   });
   fireEvent.click(screen.getByRole("button", {name:"Rimuovi filtro data"}));
   await waitFor(() => expect(data.filters).toMatchObject({fromDay:"",toDay:""}));
+});
+
+it("Gestione Team apre Per persona, nasconde la lista e consente di rientrare",async()=>{
+ mount("all","/azienda/attivita?tab=regia",true);
+ await screen.findByRole("button",{name:"Lavoro 0"},{timeout:5000});
+ fireEvent.click(screen.getByRole("button",{name:"Persone"}));
+ expect(await screen.findByText("Pianificazione della squadra")).toBeVisible();
+ expect(screen.queryByRole("button",{name:"Lavoro 0"})).toBeNull();
+ fireEvent.click(screen.getByRole("button",{name:"Elenco"}));
+ expect(await screen.findByRole("button",{name:"Lavoro 0"})).toBeVisible();
+});
+
+it("il team passa dalla bacheca al calendario e alla lista per data", async()=>{
+ mount("all","/azienda/attivita?tab=regia",true);
+ await screen.findByRole("button",{name:"Lavoro 0"},{timeout:5000});
+ expect(screen.queryByRole("combobox",{name:"Vista"})).toBeNull();
+ for(const name of ["Bacheca","Calendario","Agenda","Mese","Elenco"]){
+   const button=screen.getByRole("button",{name});
+   fireEvent.click(button);
+   expect(button).toHaveAttribute("aria-pressed","true");
+ }
+});
+
+it("apre dalla riga del team, chiude e apre una seconda attività senza perdere la vista", async () => {
+  mount("all", "/azienda/attivita?tab=regia", true);
+  for (const title of ["Lavoro 1", "Lavoro 3"]) {
+    fireEvent.click(await screen.findByRole("button", {name: title}));
+    expect(await screen.findByTestId("task-detail")).toHaveTextContent(title);
+    fireEvent.click(screen.getByRole("button", {name:"Chiudi scheda"}));
+    expect(screen.queryByTestId("task-detail")).toBeNull();
+    expect(screen.getByRole("button", {name:"Elenco"})).toHaveAttribute("aria-pressed","true");
+  }
 });

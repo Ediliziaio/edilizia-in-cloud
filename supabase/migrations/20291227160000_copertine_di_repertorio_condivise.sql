@@ -1,11 +1,3 @@
--- Le foto di copertina di repertorio (`cover-stock/…`, cartella `public/cover-stock` del sito)
--- sono di tutti, come `pdf-stock/…` e `module-art/…` (20290801150300). Mancavano dall'elenco:
--- la prima azienda che le citava se le prendeva, e alle altre ogni modifica al modello
--- Serramenti rispondeva 42501 «Storage reference company mismatch». Trovato il 22/12/2026:
--- due aziende bloccate, nessuno di quei percorsi è un file caricato su storage.
---
--- Resta identico il resto: un percorso sotto l'uuid di un'azienda non è mai condiviso.
-
 SET LOCAL lock_timeout = '5s';
 
 CREATE OR REPLACE FUNCTION private.commercial_storage_grafica_condivisa(p_bucket text, p_path text)

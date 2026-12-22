@@ -121,3 +121,22 @@ describe("Agenda della Dashboard", () => {
     expect(screen.queryByRole("button", { name: "Attività" })).toBeNull();
   });
 });
+
+it("filtra per giorno dalla settimana e annulla la selezione sul giorno attivo", () => {
+  page();
+  fireEvent.click(screen.getByRole("button", { name: "giovedì 15 ottobre 2026" }));
+  expect(handlers.onDateSelect).toHaveBeenLastCalledWith("2026-10-15");
+  fireEvent.click(screen.getByRole("button", { name: "mercoledì 14 ottobre 2026" }));
+  expect(handlers.onDateSelect).toHaveBeenLastCalledWith(null);
+});
+
+it("accetta solo trascinamenti di attività sulla data scelta", () => {
+  const onTaskDrop = vi.fn();
+  page({onTaskDrop});
+  const day = screen.getByRole("button", {name:"giovedì 15 ottobre 2026"});
+  fireEvent.drop(day,{dataTransfer:{getData:()=>""}});
+  expect(onTaskDrop).not.toHaveBeenCalled();
+  fireEvent.drop(day,{dataTransfer:{getData:(type:string)=>type==="application/x-eic-task"?"date":""}});
+  expect(onTaskDrop).toHaveBeenCalledWith("2026-10-15");
+  expect(handlers.onDateSelect).not.toHaveBeenCalled();
+});

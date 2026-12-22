@@ -1,3 +1,5 @@
+import { TaskById } from "./TaskById";
+import RegistroOverview from "./RegistroOverview";
 import Giornata from "./Giornata";
 import {useRoster} from "@/hooks/useRegistroRoster";
 import { RegistryDocument } from "./TaskDocuments";
@@ -9,7 +11,7 @@ import ReportRegistro from "./ReportRegistro";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
   ChevronLeft,
   ChevronRight,
@@ -119,6 +121,7 @@ export default function RegistroGiornata({
   const [text, setText] = useState("");
   const perPersona = params.get("riepilogo") === "persone";
   function setPerPersona(byPerson: boolean) {
+    setPage(0);
     const next = new URLSearchParams(params);
     if (byPerson) next.set("riepilogo", "persone");
     else next.delete("riepilogo");
@@ -127,15 +130,24 @@ export default function RegistroGiornata({
   const [page, setPage] = useState(0);
   const search = useDebounce(text.trim(), 250);
   const today = oggiRoma();
-  const period =
-    params.get("periodo") === "7" ? 7 : params.get("periodo") === "30" ? 30 : 1;
-  function setPeriod(n: number) {
+  const preset = params.get("periodo") ?? "1";
+  const custom = preset === "custom";
+  const requestedStart = params.get("inizioRegistro") ?? "";
+  const earliest = format(addDays(parseISO(day), -365), "yyyy-MM-dd");
+  const validStart = /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) &&
+    !isNaN(parseISO(requestedStart).getTime()) && requestedStart >= earliest && requestedStart <= day;
+  const days = ["7", "30", "90"].includes(preset) ? Number(preset) : 1;
+  const from = custom && validStart ? requestedStart : format(addDays(parseISO(day), 1 - days), "yyyy-MM-dd");
+  const period = differenceInCalendarDays(parseISO(day), parseISO(from)) + 1;
+  const range = period === 1 ? day : format(parseISO(from),"dd/MM/yyyy") + " – " + format(parseISO(day),"dd/MM/yyyy");
+  function setPeriod(value: string, start = from) {
     const next = new URLSearchParams(params);
-    next.set("periodo", String(n));
+    next.set("periodo", value);
+    if (value === "custom") next.set("inizioRegistro", start);
+    else next.delete("inizioRegistro");
     setParams(next, { replace: true });
+    setPage(0);
   }
-  const from = format(addDays(parseISO(day), 1 - period), "yyyy-MM-dd");
-  const range = period === 1 ? day : from + " – " + day;
   const areas: Record<string, string> = {
     attivita: t("Attività"),
     commerciale: t("Commerciale"),
@@ -209,6 +221,26 @@ export default function RegistroGiornata({
       return { ...first, eventi };
     },
   });
+  const [openedTask, setOpenedTask] = useState("");
+  const [compare, setCompare] = useState(false);
+  const previousStart = format(addDays(parseISO(from), -period), "yyyy-MM-dd");
+  const previousEnd = format(addDays(parseISO(from), -1), "yyyy-MM-dd");
+  const previous = useQuery({
+    queryKey: ["registro-confronto", companyId, user?.id, role, previousStart, previousEnd, person, area, search],
+    enabled: allowed && compare && !!data && !isError && !singleDay,
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data: result, error } = await supabase.rpc("attivita_registro_periodo" as never, {
+        p_company: companyId, p_day: previousStart, p_end: previousEnd,
+        p_person: person || null, p_area: area, p_search: search, p_offset: 0,
+      } as never).abortSignal(signal);
+      if (error) throw error;
+      const { totale, creazioni, modifiche, eliminazioni, riepilogo } = giornoSchema.parse(result);
+      return { totale, creazioni, modifiche, eliminazioni, riepilogo };
+    },
+  });
+  const baseline = compare && !singleDay && previous.isSuccess ? previous.data : undefined;
   const [exporting, setExporting] = useState("");
   if (!allowed) return null;
   const people = Array.from(
@@ -280,7 +312,7 @@ export default function RegistroGiornata({
         "Registro-" +
         name.replace(/[^\p{L}\d-]+/gu, "-") +
         "-" +
-        range +
+        (period === 1 ? day : from + "_" + day) +
         "." +
         format;
       link.click();
@@ -319,6 +351,10 @@ export default function RegistroGiornata({
     if (value && value <= today && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       const next = new URLSearchParams(params);
       next.set("giorno", value);
+      if (custom) {
+        const min = format(addDays(parseISO(value), -365), "yyyy-MM-dd");
+        next.set("inizioRegistro", from > value ? value : from < min ? min : from);
+      }
       setParams(next, { replace: true });
       setPage(0);
     }
@@ -340,7 +376,6 @@ export default function RegistroGiornata({
   const dayLabel = format(date, "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
   return (
     <section aria-label={t("Registro operativo")} className="space-y-4 pb-12">
-      {role === "company_admin" && <ReportRegistro companyId={companyId} />}
       <Card className="space-y-2.5 p-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -351,7 +386,23 @@ export default function RegistroGiornata({
               {period === 1 ? dayLabel : range}
             </h2>
           </div>
-          <div className="flex w-full items-center gap-1 sm:w-auto">
+          <div role="group" aria-label={t("Periodo")} className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-muted p-1">
+            {([["1","Giorno"],["7","7 giorni"],["30","30 giorni"],["90","90 giorni"],["custom","Personalizzato"]] as const)
+              .map(([value,label]) => <button key={value} type="button" aria-pressed={(custom ? "custom" : String(days)) === value}
+                className="min-h-8 shrink-0 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm"
+                onClick={()=>setPeriod(value)}>{t(label)}</button>)}
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto">
+            {custom && <>
+              <label className="flex items-center gap-2 text-sm">{t("Dal")}
+                <Input type="date" min={earliest} max={day} value={from} className="w-40"
+                  onChange={e => {
+                    const value = e.currentTarget.value;
+                    if (value && e.currentTarget.validity.valid) setPeriod("custom", value);
+                  }} />
+              </label>
+              <span className="text-sm">{t("Al")}</span>
+            </>}
             <Button
               size="icon"
               variant="outline"
@@ -362,7 +413,7 @@ export default function RegistroGiornata({
             </Button>
             <Input
               type="date"
-              aria-label={t("Data")}
+              aria-label={custom ? t("Al") : t("Data")}
               max={today}
               value={day}
               onChange={(e) => chooseDay(e.target.value)}
@@ -377,19 +428,6 @@ export default function RegistroGiornata({
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
-            <select
-              className="h-10 rounded-md border bg-background px-2 text-sm"
-              aria-label="Periodo"
-              value={period}
-              onChange={(e) => {
-                setPeriod(+e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="1">Giorno</option>
-              <option value="7">7 giorni</option>
-              <option value="30">30 giorni</option>
-            </select>
             <Button variant="outline" onClick={() => chooseDay(today)}>
               {t("Oggi")}
             </Button>
@@ -451,7 +489,7 @@ export default function RegistroGiornata({
             className="col-span-2 gap-2 sm:col-span-1"
             variant="outline"
             disabled={isFetching}
-            onClick={() => void refetch()}
+            onClick={() => { void refetch(); if (compare && !singleDay) void previous.refetch(); }}
           >
             <RefreshCw className="h-4 w-4" />
             {t("Aggiorna")}
@@ -526,26 +564,52 @@ export default function RegistroGiornata({
                     personName ||
                     t("Persona"),
                 )}
-              {[
-                [t("Creazioni"), data.creazioni],
-                [t("Modifiche"), data.modifiche],
-                [t("Eliminazioni"), data.eliminazioni],
-              ].map(([label, n]) => (
-                <span key={label}>
-                  {label} <strong className="text-foreground">{n}</strong>
-                </span>
-              ))}
+              {!singleDay && <Button size="sm" variant={compare ? "secondary" : "outline"} aria-expanded={compare}
+                onClick={() => setCompare(value => !value)}>{t("Confronta")} · {t("Periodo precedente")}</Button>}
             </div>
           </div>
+          <div className="border-b px-4 py-3">
+            {compare && !singleDay && <div aria-live="polite" className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              {t("Periodo precedente")} · <span>{format(parseISO(previousStart),"dd/MM/yyyy")} – {format(parseISO(previousEnd),"dd/MM/yyyy")}</span>
+              {previous.isError ? <button type="button" className="text-destructive underline" onClick={()=>void previous.refetch()}>{t("Riprova")}</button> :
+                previous.isFetching ? t("Caricamento…") : null}
+            </div>}
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              {([["totale","Totale","bg-primary"],["creazioni","Creazioni","bg-teal-600"],["modifiche","Modifiche","bg-amber-500"],["eliminazioni","Eliminazioni","bg-rose-500"]] as const).map(([field,label,tone])=>{
+                const count = data[field];
+                const before = compare && !singleDay && previous.isSuccess ? previous.data[field] : null;
+                const delta = count - (before ?? 0);
+                return <section key={field} aria-label={t(label)} className="min-w-0 rounded-lg border px-3 py-2">
+                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <span className={"size-2 rounded-full "+tone}/>{t(label)}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-1 tabular-nums">
+                    <strong className="text-xl">{count}</strong>
+                    {before !== null ? <span className="text-xs text-muted-foreground">
+                      <span className="sr-only">{t("Periodo precedente")}</span>{before} · <span className="sr-only">{t("Variazione")}</span>{delta>0?"+":""}{delta}
+                      {before>0 && " ("+(delta>0?"+":"")+Math.round(100*delta/before)+"%)"}
+                    </span> : field !== "totale" && data.totale>0 && <span className="text-xs text-muted-foreground">{Math.round(100*count/data.totale)}%</span>}
+                  </div>
+                </section>;
+              })}
+            </div>
+          </div>
+          {!!(data.totale || baseline?.totale) && !perPersona && (
+            <RegistroOverview previous={baseline && { summary: baseline.riepilogo, from: previousStart, day: previousEnd }}
+              summary={data.riepilogo} areas={areas} from={from} day={day}
+              area={area} person={person}
+              onArea={id => { setArea(id); setPage(0); }}
+              onPerson={(id, name) => { setPerson(id); setPersonName(name); setPage(0); }} />
+          )}
           {!data.totale && (
             <p className="p-8 text-center text-sm text-muted-foreground">
               {t("Nessuna operazione registrata per questa selezione.")}
             </p>
           )}
           {!!data.totale && (
-            <div className="overflow-x-auto">
+            <div className="max-h-[65vh] overflow-auto">
               <table className="w-full whitespace-nowrap text-left text-[13px] [&_td]:px-3 [&_td]:py-2 [&_th]:px-3 [&_th]:py-2">
-                <thead className="border-y bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <thead className="sticky top-0 z-10 border-y bg-muted text-[11px] uppercase tracking-wide text-muted-foreground">
                   <tr>
                     {(perPersona
                       ? [
@@ -629,22 +693,20 @@ export default function RegistroGiornata({
                         : data.eventi
                       ).map((e) => {
                         const { icon: Icon, style } = azioni[e.azione];
+                        const projectView = canOpenTeam ? "/azienda/attivita?tab=regia&vista=progetti" : "/azienda/attivita?vista=progetti";
                         const href =
                           e.record_id &&
                           (e.tabella === "task_projects"
-                            ? "/azienda/attivita?vista=progetti&progetto=internal:" +
+                            ? projectView + "&progetto=internal:" +
                               e.record_id
                             : [
                                   "task_comments",
                                   "task_checklist_items",
                                   "task_attachments",
                                 ].includes(e.tabella)
-                              ? "/azienda/attivita?vista=progetti&commenti=" +
+                              ? projectView + "&commenti=" +
                                 e.record_id
-                              : e.tabella === "tasks" && canOpenTeam
-                                ? "/azienda/attivita?tab=regia&attivita=" +
-                                  e.record_id
-                                : e.tabella === "orders" && canOpenOrders
+                              : e.tabella === "orders" && canOpenOrders
                                   ? "/azienda/ordini/" + e.record_id
                                   : null);
                         const who = e.persona || t("Nome non disponibile");
@@ -671,7 +733,10 @@ export default function RegistroGiornata({
                               </button>
                             </td>
                             <td className="text-muted-foreground">
-                              {areas[e.area]}
+                              <button type="button" className="hover:text-primary hover:underline" aria-pressed={area === e.area}
+                                onClick={()=>{setArea(area === e.area ? "" : e.area); setPage(0);}}>
+                                {areas[e.area] ?? e.area}
+                              </button>
                             </td>
                             <td>
                               <span
@@ -688,7 +753,12 @@ export default function RegistroGiornata({
                               className="max-w-[32rem] truncate"
                               title={e.etichetta || ""}
                             >
-                              {href ? (
+                              {e.tabella === "tasks" && e.record_id && canOpenTeam && e.azione !== "delete" ? (
+                                <button type="button" className="max-w-full truncate text-start text-primary hover:underline"
+                                  onClick={()=>setOpenedTask(e.record_id!)}>
+                                  {e.etichetta || t("Apri")}
+                                </button>
+                              ) : href && e.azione !== "delete" ? (
                                 <Link
                                   to={href}
                                   className="text-primary hover:underline"
@@ -696,7 +766,7 @@ export default function RegistroGiornata({
                                   {e.etichetta || t("Apri")}
                                   <ArrowUpRight className="ml-1 inline size-3" />
                                 </Link>
-                              ) : e.record_id ? (
+                              ) : e.record_id && e.azione !== "delete" ? (
                                 <RegistryDocument
                                   company={companyId}
                                   kind={e.tabella}
@@ -748,6 +818,8 @@ export default function RegistroGiornata({
           "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.",
         )}
       </p>
+      {openedTask && canOpenTeam && !isError && <TaskById id={openedTask} key={openedTask} company={companyId} close={()=>setOpenedTask("")}/>}
+      {role === "company_admin" && <ReportRegistro companyId={companyId} />}
     </section>
   );
 }

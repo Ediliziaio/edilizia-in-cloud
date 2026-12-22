@@ -18,7 +18,7 @@ export function usePagheVerifica(
       const rows = await readAllPages((da, a) =>
         supabase
           .from("cedolini")
-          .select("employee_id,mese,stato,lordo,contributi_datore")
+          .select("employee_id,mese,stato,lordo,contributi_datore,mensilita")
           .eq("company_id", company)
           .eq("anno", anno)
           .order("id")

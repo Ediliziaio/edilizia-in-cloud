@@ -1,3 +1,4 @@
+import { usePagheAltrove } from "@/hooks/usePagheScoperte";
 import {
   contoInsolito,
   contoPaghe,
@@ -112,6 +113,7 @@ export function PrimaNotaMese({
   const [replace, X] = useState(false);
   const [revision, U] = useState(0);
   const [motivoAltrove, setMotivoAltrove] = useState<string>();
+  const altrove = usePagheAltrove(company, anno);
   async function rpc<T>(action: string, input: object = {}): Promise<T> {
     const { data, error } = await supabase.rpc(
       "paghe_mese" as never,
@@ -625,10 +627,7 @@ export function PrimaNotaMese({
                   disabled={motivoAltrove.trim().length < 5}
                   onClick={() =>
                     void run(async () => {
-                      await rpc("altrove", {
-                        versione: s.versione,
-                        motivo: motivoAltrove,
-                      });
+                      await altrove.mutateAsync({ mesi: [mese], motivo: motivoAltrove.trim() });
                       setMotivoAltrove(undefined);
                       M("Mese segnato come registrato altrove");
                       U((n) => n + 1);
@@ -644,6 +643,21 @@ export function PrimaNotaMese({
       {s.altrove && (
         <p className="rounded-md bg-slate-50 px-3 py-2 text-muted-foreground">
           Costo del personale registrato altrove: {s.altrove.motivo}
+          {!s.solaLettura && (
+            <button
+              type="button"
+              className="ml-2 text-primary"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await altrove.mutateAsync({ mesi: [mese] });
+                  U((n) => n + 1);
+                })
+              }
+            >
+              Togli il segno
+            </button>
+          )}
         </p>
       )}
       {vista === "Storico" && (

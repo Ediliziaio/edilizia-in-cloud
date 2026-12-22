@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { etichettaMensilita } from "@/lib/paghe/mensilita";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
@@ -152,7 +153,7 @@ export default function CampoCedolini() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
                         <span className="text-sm font-semibold text-foreground">
-                          {meseLabel} {c.anno}
+                          {meseLabel} {c.anno}{etichettaMensilita(c.mensilita) && ` · ${t(etichettaMensilita(c.mensilita)!)}`}
                         </span>
                         <Badge className={cn("text-[10px]", statoConf.className)}>
                           {t(statoConf.label)}

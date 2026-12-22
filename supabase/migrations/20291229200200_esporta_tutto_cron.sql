@@ -1,3 +1,13 @@
+-- Il servizio di esportazione è distribuito separatamente. Su un database nuovo
+-- il processo resta disattivato finché non viene installata la funzione.
+-- Conserva la configurazione delle installazioni esistenti.
+do $install$
+declare
+  v_job bigint;
+begin
+  if exists (select from cron.job where jobname = 'esporta-tutto-giro') then
+    return;
+  end if;
 -- DOPO il deploy di `esporta-tutto`: ogni 10 minuti riprende un archivio fermo e toglie quelli
 -- scaduti. Chiama la funzione solo se c'è qualcosa da fare.
 select cron.schedule('esporta-tutto-giro', '*/10 * * * *', $c$
@@ -11,4 +21,6 @@ select cron.schedule('esporta-tutto-giro', '*/10 * * * *', $c$
                  where (stato = 'in_corso' and (presa_fino is null or presa_fino < now()))
                     or (stato = 'pronta' and scade_il < now())
                     or (stato in ('scaduta', 'annullata', 'errore') and not file_tolti));
-$c$);
+$c$) into v_job;
+  perform cron.alter_job(v_job, active := false);
+end $install$;
