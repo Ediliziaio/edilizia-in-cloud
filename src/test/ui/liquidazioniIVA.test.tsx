@@ -11,6 +11,7 @@ const s = vi.hoisted(() => ({
   righi: {} as Record<string, unknown>,
   f24: [] as Record<string, unknown>[],
   admin: true,
+  erroreElenco: null as { code: string; message: string } | null,
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: s.admin, solaLettura: false }) }));
@@ -22,7 +23,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: () => { const b = { select: () => b, eq: () => b, neq: () => b, limit: async () => ({ data: s.f24, error: null as null }) }; return b; },
     rpc: (fn: string, args: Record<string, unknown>) => {
       s.rpc.push({ fn, args });
-      if (fn === "liquidazioni_iva_anno") return Promise.resolve({ data: s.anno, error: null });
+      if (fn === "liquidazioni_iva_anno") return Promise.resolve(s.erroreElenco ? { data: null, error: s.erroreElenco } : { data: s.anno, error: null });
       if (fn === "liquidazione_iva_righi") return Promise.resolve({ data: s.righi, error: null });
       return Promise.resolve({ data: {}, error: null });
     },
@@ -37,7 +38,7 @@ const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryCli
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
-  s.imp = imp; s.rpc = []; s.anno = []; s.f24 = []; s.admin = true; s.righi = { calcolabile: true, trimestre: 1, righi }; });
+  s.imp = imp; s.rpc = []; s.anno = []; s.f24 = []; s.admin = true; s.erroreElenco = null; s.righi = { calcolabile: true, trimestre: 1, righi }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("liquidazione IVA", () => {
@@ -71,6 +72,14 @@ describe("liquidazione IVA", () => {
     expect(screen.getByRole("button", { name: "Conferma liquidazione" })).toBeDisabled();
   });
 
+  // 22/12/2026: con la lettura rifiutata la tabella diceva «0 confermati» e «Da confermare» su mesi già confermati.
+  it("se l'elenco delle confermate non si legge non dice che mancano", async () => {
+    s.erroreElenco = { code: "42501", message: "Accesso negato" };
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText(/Impossibile leggere le liquidazioni confermate/)).toBeInTheDocument();
+    expect(screen.queryByText("Da confermare")).toBeNull();
+    expect(screen.queryByText(/periodi già finiti confermati/)).toBeNull();
+  });
   it("un importo scritto male blocca la conferma", async () => {
     wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText("Versamenti auto F24 elementi identificativi"), { target: { value: "abc" } });

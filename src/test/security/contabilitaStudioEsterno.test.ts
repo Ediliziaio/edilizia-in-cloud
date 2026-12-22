@@ -31,6 +31,26 @@ const FUNZIONI: Array<[string, string, string, "rls" | "raw"]> = [
   ["iva_assegna_protocollo", "p_sezionale uuid,p_documento uuid,p_data date,p_numero integer", "iva_protocolli", "raw"],
 ];
 const tipi = (args: string) => args.split(",").map((a) => a.split(" ")[1]);
+/** Le liquidazioni come sono in produzione prima della correzione: chi scrive usa la lettura come serratura. */
+const CANCELLO = `IF auth.uid() IS NULL OR public.user_can_access_company(p_company) IS NOT TRUE
+     OR NOT (public.e_amministratore_di(p_company) OR public.has_role(auth.uid(), 'super_admin')
+             OR public.user_can_write_accountant_company(p_company)) THEN
+    RAISE EXCEPTION 'Accesso negato' USING ERRCODE = '42501';
+  END IF;`;
+const solaLettura = (azienda: string) => `IF public.utente_sola_lettura(${azienda}) THEN
+    RAISE EXCEPTION 'Accesso in sola lettura' USING ERRCODE = '42501';
+  END IF;`;
+const SUL_REPORT = `DECLARE f public.fiscal_reports; BEGIN
+  SELECT * INTO f FROM public.fiscal_reports WHERE id = p_report;
+  PERFORM public.liquidazioni_iva_anno(f.company_id, 2026);
+  ${solaLettura("f.company_id")}
+  RETURN '{"strada":"ufficiale"}'::jsonb; END;`;
+const LIQUIDAZIONI: Record<string, string> = {
+  liquidazione_iva_righi: `${CANCELLO} RETURN '{"strada":"ufficiale"}'::jsonb;`,
+  liquidazione_iva_conferma: `${solaLettura("p_company")} RETURN public.liquidazione_iva_righi(p_company, p_anno, p_periodo, p_manuali);`,
+  liquidazione_iva_riapri: SUL_REPORT,
+  liquidazione_iva_crea_f24: SUL_REPORT,
+};
 /** Il testo dell'involucro come lo scrive in produzione la migrazione della parte commerciale. */
 const involucro = ([nome, args, ritorno, copia]: (typeof FUNZIONI)[number], n: number) => {
   const p = tipi(args).map((_, i) => `$${i + 1}`).join(",");
@@ -41,10 +61,11 @@ const involucro = ([nome, args, ritorno, copia]: (typeof FUNZIONI)[number], n: n
     RAISE EXCEPTION 'Accesso negato' USING ERRCODE = '42501';
   END IF;
   RETURN '{"vp2":10100}'::jsonb;`
+    : LIQUIDAZIONI[nome] ? LIQUIDAZIONI[nome]
     : nome === "contabilita_genera_da_documenti" ? `IF NOT public.contabilita_puo_scrivere(p_company) THEN RAISE EXCEPTION 'Accesso negato' USING ERRCODE='42501'; END IF; RETURN '{"strada":"ufficiale"}'::jsonb;`
     : ritorno === "void" ? "RETURN;" : ritorno === "uuid" ? `RETURN '${id(9)}'::uuid;` : ritorno === "jsonb" ? `RETURN '{"strada":"ufficiale"}'::jsonb;` : "RETURN null;";
   return `create function private.commercial_raw_rpc_${n}(${args}) returns ${ritorno} language plpgsql security definer set search_path to 'public' as $f$ BEGIN ${corpo} END $f$;
-    create function private.commercial_rls_rpc_${n}(${args}) returns ${ritorno} language plpgsql set search_path to 'public' as $f$ BEGIN ${nome === "liquidazione_iva_periodo" ? corpo : "RAISE EXCEPTION 'copia ristretta' USING ERRCODE='42501';"} END $f$;
+    create function private.commercial_rls_rpc_${n}(${args}) returns ${ritorno} language plpgsql set search_path to 'public' as $f$ BEGIN ${nome === "liquidazione_iva_periodo" || LIQUIDAZIONI[nome] ? corpo : "RAISE EXCEPTION 'copia ristretta' USING ERRCODE='42501';"} END $f$;
     create function public.commercial_guard_rpc_${n}(${args}) returns ${ritorno} language plpgsql security definer set search_path to '' as $f$ BEGIN ${chiama(`private.commercial_raw_rpc_${n}`)} END $f$;
     create function public.${nome}(${args}) returns ${ritorno} language plpgsql set search_path to '' as $f$ BEGIN  IF coalesce(current_setting('role',true),'')='anon' AND auth.uid() IS NULL THEN ${chiama(`public.commercial_guard_rpc_${n}`)} END IF;IF private.commercial_rpc_restricted($1) THEN IF coalesce(current_setting('role',true),'')<>'authenticated' OR current_user<>'authenticated' OR auth.uid() IS NULL THEN RAISE EXCEPTION 'Authenticated resource-aware reader required' USING ERRCODE='42501';END IF;${chiama(`private.commercial_${copia}_rpc_${n}`)} ELSE ${chiama(`public.commercial_guard_rpc_${n}`)} END IF;END $f$;
     revoke all on function private.commercial_raw_rpc_${n}(${tipi(args).join(",")}), private.commercial_rls_rpc_${n}(${tipi(args).join(",")}) from public;
@@ -126,6 +147,18 @@ create table cespiti(id uuid primary key, company_id uuid);
 create table fiscalita_impostazioni_iva(company_id uuid, anno int, note text);
 create table f24_entries(id uuid primary key default gen_random_uuid(), company_id uuid, importo numeric);
 create table iva_protocolli(id uuid);
+create table fiscal_reports(id uuid primary key, company_id uuid);
+create function liquidazioni_iva_anno(p_company uuid, p_anno integer) returns jsonb language plpgsql stable security definer set search_path to 'public' as $f$
+BEGIN
+  ${CANCELLO}
+  RETURN coalesce((SELECT jsonb_agg(id) FROM public.fiscal_reports WHERE company_id = p_company), '[]'::jsonb);
+END $f$;
+create function liquidazione_iva_segna_inviata(p_company uuid, p_dal date, p_al date, p_protocollo text) returns integer language plpgsql security definer set search_path to 'public' as $f$
+BEGIN
+  PERFORM public.liquidazioni_iva_anno(p_company, extract(year FROM p_dal)::int);
+  ${solaLettura("p_company")}
+  RETURN 3;
+END $f$;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 alter table invoices enable row level security; alter table fatture_ricevute enable row level security; alter table contabilita_scritture enable row level security;
 alter table cespiti enable row level security; alter table fiscalita_impostazioni_iva enable row level security; alter table f24_entries enable row level security;
@@ -195,7 +228,8 @@ describe("contabilità: il commercialista esterno", () => {
     await db.exec(`insert into companies values('${az}'),('${altra}');
       insert into profiles values('${U.titolare}','${az}'),('${U.ufficio}','${az}'),('${U.fatturazione}','${az}'),('${U.operaio}','${az}');
       insert into user_roles values('${U.titolare}','company_admin');
-      insert into permessi values('${U.ufficio}','${az}','can_view_prima_nota'),('${U.fatturazione}','${az}','can_view_billing');`);
+      insert into permessi values('${U.ufficio}','${az}','can_view_prima_nota'),('${U.fatturazione}','${az}','can_view_billing');
+      insert into fiscal_reports values('${az}','${az}'),('${altra}','${altra}');`);
     for (const [i, [u, stato, modo]] of DELEGHE.entries()) await db.exec(`insert into profiles values('${U[u]}',null); insert into accountant_firm_members values('${id(50 + i)}','${U[u]}','active');
       insert into accountant_company_access values('${id(50 + i)}','${az}','${stato}','${modo}','{}');`);
     for (const [i, c] of [az, altra].entries()) await db.exec(`insert into invoices values('${id(200 + i)}','${c}'); insert into fatture_ricevute values('${id(210 + i)}','${c}'); insert into contabilita_scritture values('${id(220 + i)}','${c}');
@@ -205,6 +239,13 @@ describe("contabilità: il commercialista esterno", () => {
   }, 60000);
   afterAll(() => db.close());
 
+  const elenco = (c = az) => `select liquidazioni_iva_anno('${c}',2026)::text v`;
+  const calcolo = (c = az) => `select liquidazione_iva_righi('${c}',2026,1,'{}')->>'strada' v`;
+  const scritture = (c = az) => ({
+    conferma: `select liquidazione_iva_conferma('${c}',2026,1,'{}')->>'strada' v`, riapre: `select liquidazione_iva_riapri('${c}')->>'strada' v`,
+    f24: `select liquidazione_iva_crea_f24('${c}')->>'strada' v`, protocollo: `select liquidazione_iva_segna_inviata('${c}','2026-01-01','2026-03-31','P')::text v`,
+  });
+
   it("prima della correzione: lo studio si ferma e l'operaio legge l'IVA dell'azienda", async () => {
     expect(await prova("operativo", chiama(FUNZIONI[0]))).toEqual({ no: "42501 copia ristretta" });
     expect(await prova("operativo", chiama(FUNZIONI[2]))).toEqual({ no: "42501 Authenticated resource-aware reader required" });
@@ -212,6 +253,7 @@ describe("contabilità: il commercialista esterno", () => {
     expect(await legge("lettura")).toEqual({ ...NIENTE, ricevute: 1 });
     expect(await legge("sospeso")).toEqual({ ...NIENTE, ricevute: 1 });
     expect(await prova("operaio", chiama(FUNZIONI[7]))).toEqual({ ok: '{"vp2": 10100}' });
+    for (const u of ["ufficio", "fatturazione", "lettura"] as const) expect([u, await prova(u, elenco())]).toEqual([u, { no: "42501 Accesso negato" }]);
     expect(await prova("operativo", `select crea_f24_della_liquidazione('${az}')::text v`)).toEqual({ no: "42501 Operazione fiscale non autorizzata" });
   });
 
@@ -270,6 +312,28 @@ describe("contabilità: il commercialista esterno", () => {
     it("l'IVA del periodo la legge chi vede le fatture o la prima nota, non l'operaio", async () => {
       for (const u of ["titolare", "ufficio", "fatturazione", "operativo", "lettura"] as const) expect([u, await prova(u, chiama(FUNZIONI[7]))]).toEqual([u, { ok: '{"vp2": 10100}' }]);
       for (const u of ["operaio", "sospeso"] as const) expect([u, await prova(u, chiama(FUNZIONI[7]))]).toEqual([u, { no: "42501 Accesso negato" }]);
+    });
+
+    // 22/12/2026, dal browser: chi vede le fatture ma non amministra leggeva «0 di 12 periodi confermati» con tre LIPE
+    // confermate. Le scritture usavano quella lettura come serratura: aprirla senza di loro le avrebbe aperte tutte.
+    it("le liquidazioni confermate le legge chi vede l'IVA; le conferma, riapre e invia solo chi scrive il fisco", async () => {
+      for (const u of ["titolare", "ufficio", "fatturazione", "operativo", "lettura"] as const) {
+        expect([u, await prova(u, elenco())]).toEqual([u, { ok: `["${az}"]` }]);
+        expect([u, await prova(u, calcolo())]).toEqual([u, { ok: "ufficiale" }]);
+      }
+      for (const u of ["operaio", "sospeso", "invitato", "revocato"] as const) for (const s of [elenco(), calcolo()]) expect([u, await prova(u, s)]).toEqual([u, { no: "42501 Accesso negato" }]);
+      for (const [che, s] of Object.entries(scritture())) {
+        for (const u of ["titolare", "operativo"] as const) expect([che, u, await prova(u, s)]).toEqual([che, u, { ok: che === "protocollo" ? "3" : "ufficiale" }]);
+        for (const u of ["ufficio", "fatturazione", "lettura", "approvazione", "sospeso", "operaio"] as const) expect([che, u, await prova(u, s)]).toEqual([che, u, { no: "42501 Accesso negato" }]);
+      }
+      for (const s of [elenco(altra), calcolo(altra), ...Object.values(scritture(altra))]) for (const u of ["titolare", "operativo"] as const) expect([u, s, await prova(u, s)]).toEqual([u, s, { no: "42501 Accesso negato" }]);
+    });
+
+    it("la migrazione si ferma se una funzione che scrive si affida ancora alla sola lettura", async () => {
+      await db.exec(`create function private.scrive_di_nascosto(p uuid) returns void language plpgsql security definer as $f$ begin perform public.liquidazioni_iva_anno(p, 2026); delete from public.fiscal_reports where company_id=p; end $f$;`);
+      const esito = await applica().then(() => "passa", (e: Error) => e.message);
+      await db.exec("rollback; drop function private.scrive_di_nascosto(uuid);");
+      expect(esito).toContain("Scrivono appoggiandosi alla sola lettura delle liquidazioni: private.scrive_di_nascosto(uuid)");
     });
 
     // 22/12/2026, dal browser: creava l'F24 e poi «Segna pagato» rispondeva «non è più da pagare: aggiorna la pagina».

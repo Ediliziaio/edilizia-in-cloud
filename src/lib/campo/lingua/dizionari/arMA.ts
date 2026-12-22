@@ -76425,5 +76425,10 @@ const dizionario: Dizionario = {
   "F24 di {importo} nel registro, da pagare": "F24 ديال {importo} فالسجل، خاصو يتخلّص",
   "Apri il Registro F24": "فتح سجل F24",
   "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "المرفقات كيشوفهم وكيرفعهم غير اللي عندو صلاحية «الفاتورات».",
+  "Manca 1 mese da confermare": "باقي شهر واحد خاصو يتأكد",
+  "Un protocollo assegnato": "تعطى بروتوكول واحد",
+  "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "وثيقة وحدة خاصها تترقم، {n2} ديجا تعطاو. رقم البروتوكول مختلف على رقم الفاتورة.",
+  "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "باش تشوف TVA خاصك الإذن تشوف كاع فواتير الشركة: كيعطيه اللي كيسيّرها.",
+  "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "الاقتطاعات البنكية كيشوفها اللي كيسيّر الشركة والمحاسب ديالها.",
 };
 export default dizionario;

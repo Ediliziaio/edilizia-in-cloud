@@ -76425,5 +76425,10 @@ const dizionario: Dizionario = {
   "F24 di {importo} nel registro, da pagare": "F24 über {importo} im Register, zu bezahlen",
   "Apri il Registro F24": "F24-Register öffnen",
   "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Anhänge sieht und lädt nur hoch, wer die Berechtigung «Rechnungsstellung» hat.",
+  "Manca 1 mese da confermare": "Es fehlt noch 1 Monat zur Bestätigung",
+  "Un protocollo assegnato": "Eine Protokollnummer vergeben",
+  "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Ein Dokument zu protokollieren, {n2} bereits vergeben. Die Protokollnummer ist von der Rechnungsnummer verschieden.",
+  "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Um die MwSt. zu sehen, brauchst du die Berechtigung für alle Rechnungen des Unternehmens: Sie wird von der Verwaltung erteilt.",
+  "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Die Bankeinbehalte sehen die Verwaltung des Unternehmens und sein Steuerberater.",
 };
 export default dizionario;

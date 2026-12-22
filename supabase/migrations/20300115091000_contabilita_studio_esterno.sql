@@ -29,6 +29,7 @@
 --    leggere fatture e documenti fiscali. Ora legge ogni delega attiva e nessun'altra; scrive solo l'operativa.
 -- 5. L'IVA DEL PERIODO (totali e fornitori) rispondeva a chiunque avesse accesso all'azienda, operai compresi:
 --    ora a chi vede le fatture o la prima nota, e allo studio.
+--    Le liquidazioni confermate, al contrario, erano chiuse a chi vede l'IVA: la pagina diceva «0 confermate».
 -- 6. L'F24 DELLA LIQUIDAZIONE lo può creare chi può confermare la liquidazione, studio operativo compreso.
 --
 -- In più: la generazione aveva un tempo massimo suo (120 s), perso quando è nato l'involucro. Restano gli 8 s
@@ -143,6 +144,58 @@ BEGIN
      WHERE signature LIKE '%liquidazione_iva_periodo(%' AND strpos(original_definition, v_prima) > 0;
   END IF;
 END $iva$;
+
+-- CHI VEDE L'IVA VEDE ANCHE LE LIQUIDAZIONI CONFERMATE. La tabella le fa già leggere a chi vede la finanza, ma la
+-- pagina passa da due funzioni aperte solo a chi amministra: l'amministrativo che vede le fatture e lo studio in sola
+-- lettura leggevano «0 periodi confermati» con le LIPE confermate.
+-- ATTENZIONE ALL'ORDINE. Conferma, riapertura, F24 e protocollo non avevano un controllo loro: usavano quella lettura
+-- come serratura. Prima il permesso di scrivere va dentro di loro (le stesse persone di oggi, fisco_puo_scrivere), poi
+-- si apre la lettura. In fondo la migrazione si ferma se una funzione che scrive si appoggia ancora alla sola lettura.
+DO $liquidazioni$
+DECLARE
+  v_nome text; v_prima text; v_dopo text; v_n text; v_argomenti text; v_firma text; v_def text; v_scoperte text;
+  v_gate constant text := E'IF auth.uid() IS NULL OR public.user_can_access_company(p_company) IS NOT TRUE\n'
+    || E'     OR NOT (public.e_amministratore_di(p_company) OR public.has_role(auth.uid(), ''super_admin'')\n'
+    || '             OR public.user_can_write_accountant_company(p_company)) THEN';
+  v_legge constant text := 'IF auth.uid() IS NULL OR private.iva_puo_leggere(p_company) IS NOT TRUE THEN';
+  v_scrive constant text := 'IF private.fisco_puo_scrivere(%1$s) IS NOT TRUE THEN RAISE EXCEPTION ''Accesso negato'' USING ERRCODE = ''42501''; END IF;'
+    || E'\n  IF public.utente_sola_lettura(%1$s) THEN';
+BEGIN
+  FOR v_nome, v_prima, v_dopo IN
+    SELECT x.nome, x.prima, x.dopo FROM (VALUES
+      (1, 'liquidazione_iva_conferma(uuid,integer,integer,jsonb)', 'IF public.utente_sola_lettura(p_company) THEN', format(v_scrive, 'p_company')),
+      (2, 'liquidazione_iva_riapri(uuid)', 'IF public.utente_sola_lettura(f.company_id) THEN', format(v_scrive, 'f.company_id')),
+      (3, 'liquidazione_iva_crea_f24(uuid)', 'IF public.utente_sola_lettura(f.company_id) THEN', format(v_scrive, 'f.company_id')),
+      (4, 'liquidazione_iva_segna_inviata(uuid,date,date,text)', 'IF public.utente_sola_lettura(p_company) THEN', format(v_scrive, 'p_company')),
+      (5, 'liquidazioni_iva_anno(uuid,integer)', v_gate, v_legge),
+      (6, 'liquidazione_iva_righi(uuid,integer,integer,jsonb)', v_gate, v_legge)
+    ) AS x(ordine, nome, prima, dopo) ORDER BY x.ordine
+  LOOP
+    v_argomenti := substring(v_nome from '\(.*$');
+    v_n := substring(pg_get_functiondef(('public.' || v_nome)::regprocedure) from 'private\.commercial_r(?:ls|aw)_rpc_([0-9]+)\(');
+    FOREACH v_firma IN ARRAY CASE WHEN v_n IS NULL THEN ARRAY['public.' || v_nome]
+        ELSE ARRAY[format('private.commercial_raw_rpc_%s%s', v_n, v_argomenti), format('private.commercial_rls_rpc_%s%s', v_n, v_argomenti)] END LOOP
+      CONTINUE WHEN to_regprocedure(v_firma) IS NULL;
+      v_def := pg_get_functiondef(v_firma::regprocedure);
+      CONTINUE WHEN strpos(v_def, v_dopo) > 0;
+      IF length(v_def) - length(replace(v_def, v_prima, '')) <> length(v_prima) THEN
+        RAISE EXCEPTION '% è cambiata: rileggere prima di toccare chi legge e chi scrive le liquidazioni', v_firma;
+      END IF;
+      EXECUTE replace(v_def, v_prima, v_dopo);
+    END LOOP;
+    IF to_regclass('private.commercial_rpc_versions') IS NOT NULL THEN
+      UPDATE private.commercial_rpc_versions SET original_definition = replace(original_definition, v_prima, v_dopo)
+       WHERE signature LIKE '%' || split_part(v_nome, '(', 1) || '(%' AND strpos(original_definition, v_dopo) = 0;
+    END IF;
+  END LOOP;
+
+  SELECT string_agg(p.oid::regprocedure::text, ', ') INTO v_scoperte FROM pg_proc p
+   WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prokind = 'f' AND p.provolatile = 'v'
+     AND p.prosrc ~ 'liquidazion(i_iva_anno|e_iva_righi)\(' AND p.prosrc !~ 'fisco_puo_scrivere\(';
+  IF v_scoperte IS NOT NULL THEN
+    RAISE EXCEPTION 'Scrivono appoggiandosi alla sola lettura delle liquidazioni: %', v_scoperte;
+  END IF;
+END $liquidazioni$;
 
 -- 2. Lo studio con una delega ATTIVA: legge con ogni tipo di delega, scrive solo con quella «operational».
 -- Un invito non ancora accettato e una delega sospesa non tolgono il veto.

@@ -124,6 +124,12 @@ it("il bilancio si legge diviso: stato patrimoniale e conto economico, con l'uti
   expect(ce.textContent).toMatch(/Ricavi100,00/);
   fireEvent.click(screen.getByRole("button", { name: "Bilancio di verifica" }));
   expect(await screen.findByText("Dare")).toBeTruthy();
+  // La prova del bilancio di verifica è la riga dei totali: dare e avere uguali, saldi dare e avere uguali.
+  const totali = screen.getByText("Totali").closest("tr")!;
+  const [, dare, avere, saldi] = [...totali.querySelectorAll("td")].map((c) => c.textContent);
+  expect(dare).toBe(avere);
+  expect(dare).not.toMatch(/^0,00/);
+  expect(saldi).toMatch(/^(.+) D\1 A$/);
 });
 
 it("le scritture si filtrano per origine: fatture ricevute, emesse, incassi", async () => {

@@ -76720,5 +76720,10 @@ const dizionario: Dizionario = {
   "F24 di {importo} nel registro, da pagare": "F24 de {importo} în registru, de plătit",
   "Apri il Registro F24": "Deschide Registrul F24",
   "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Atașamentele le vede și le încarcă cine are permisiunea «Facturare».",
+  "Manca 1 mese da confermare": "Mai este 1 lună de confirmat",
+  "Un protocollo assegnato": "Un număr de înregistrare atribuit",
+  "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Un document de înregistrat, {n2} deja atribuite. Numărul de înregistrare este diferit de numărul facturii.",
+  "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Pentru a vedea TVA-ul ai nevoie de permisiunea de a vedea toate facturile firmei: o acordă administratorul.",
+  "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Reținerile bancare le văd administratorul firmei și contabilul ei.",
 };
 export default dizionario;

@@ -64,6 +64,7 @@ import { customerRoutes, employeeRoutes, salespersonRoutes, partnerRoutes, produ
 // (TecnicoRoutesContainer/CampoRoutesContainer sopra) → rimossi gli import diretti
 // che non erano più usati (lint error: 'tecnicoRoutes'/'campoRoutes' defined but never used).
 import { userErrorMessage, isTransientTimeoutError, isNetworkError } from "@/lib/userErrorMessage";
+import { avvisaScritturaFallita } from "@/lib/avvisoScritturaFallita";
 import { segnalaErroreDiRete } from "@/hooks/useOnlineStatus";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
@@ -436,7 +437,7 @@ const queryClient = new QueryClient({
       // background): la "Riprova" generica non aiuta e l'azione si ripete da sé; i
       // flussi utente hanno comunque il proprio onError locale. Niente falso allarme.
       if (isTransientTimeoutError(error)) return;
-      toast.error(userErrorMessage(error));
+      avvisaScritturaFallita(error);
     },
   }),
   defaultOptions: {

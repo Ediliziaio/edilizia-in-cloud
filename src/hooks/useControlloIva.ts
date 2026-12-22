@@ -69,18 +69,23 @@ async function tutteLePagine(leggi: (da: number, a: number) => PromiseLike<{ dat
   }
 }
 
-export function useControlloIva(companyId: string, anno: number) {
+/**
+ * `vedeFatture`: chi vede solo la prima nota non può leggere le fatture. Prima quella lettura rifiutata faceva
+ * cadere tutta la scheda IVA («riprova»), anche il giroconto che invece può vedere. `null`: permessi in lettura.
+ */
+export function useControlloIva(companyId: string, anno: number, vedeFatture: boolean | null) {
   return useQuery({
-    queryKey: ["contabilita-generale", companyId, "controllo-iva", anno],
+    queryKey: ["contabilita-generale", companyId, "controllo-iva", anno, vedeFatture],
+    enabled: vedeFatture !== null,
     queryFn: async ({ signal }): Promise<StatoControlloIva> => {
       const dal = `${anno}-01-01`, al = `${anno}-12-31`;
       const [impostazioni, ricezione, emesse, ricevute, lipe, f24] = await Promise.all([
         db.from("fiscalita_impostazioni_iva").select("anno, periodicita").eq("company_id", companyId).eq("anno", anno).maybeSingle(),
-        db.from("fatture_ricevute").select("id", { count: "exact", head: true }).eq("company_id", companyId)
+        !vedeFatture ? { count: 0, error: null } : db.from("fatture_ricevute").select("id", { count: "exact", head: true }).eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .is("data_ricezione_sdi", null).is("ricezione_dichiarata_il", null),
-        leggiDocumentiIva<EmessaSenzaImporti>(companyId, dal, al, signal, true),
-        tutteLePagine((da, a) => db.from("fatture_ricevute").select("data_fattura, numero_fattura, totale_documento, cedente_ragione_sociale").eq("company_id", companyId)
+        !vedeFatture ? [] : leggiDocumentiIva<EmessaSenzaImporti>(companyId, dal, al, signal, true),
+        !vedeFatture ? [] : tutteLePagine((da, a) => db.from("fatture_ricevute").select("data_fattura, numero_fattura, totale_documento, cedente_ragione_sociale").eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .or("imponibile_totale.is.null,iva_totale.is.null").order("data_fattura").range(da, a)),
         leggiLipe(companyId, anno),

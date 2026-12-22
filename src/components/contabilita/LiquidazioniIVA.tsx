@@ -539,6 +539,14 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
     );
   }
 
+  // Senza l'elenco delle confermate la tabella direbbe «Da confermare» su tutti i mesi, anche su quelli confermati.
+  if (company && lista.isPending) return <p className="p-4 text-sm text-muted-foreground">{tr("Caricamento…")}</p>;
+  if (lista.isError) return (
+    <p role="alert" className="rounded-xl border p-4 text-sm text-destructive">
+      {tr("Impossibile leggere le liquidazioni confermate.")} <button type="button" className="underline" onClick={() => void lista.refetch()}>{tr("Riprova")}</button>
+    </p>
+  );
+
   const mensile = impostazioni.periodicita === "mensile";
   const periodi = periodiAnno(anno, mensile);
   const confermate = new Map((lista.data ?? []).map((c) => [c.dal, c]));
@@ -679,15 +687,11 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
         )}
       </div>
 
-      {company && (lista.isError ? (
-        <p role="alert" className="rounded-xl border p-4 text-sm text-destructive">
-          {tr("Impossibile leggere le liquidazioni confermate.")} <button type="button" className="underline" onClick={() => void lista.refetch()}>{tr("Riprova")}</button>
-        </p>
-      ) : lista.isSuccess && (
+      {company && (
         <ComunicazioniLipe key={`${company}:${anno}`} company={company} anno={anno} oggi={oggi} impostazioni={impostazioni}
           partitaIva={String(intestazione.partita_iva ?? "").replace(/^IT/i, "").replace(/\s/g, "")}
           confermate={confermate} puoScrivere={puoScrivere} onApriImpostazioni={onApriImpostazioni} onCambiato={aggiorna} />
-      ))}
+      )}
     </div>
   );
 }

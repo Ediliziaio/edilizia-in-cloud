@@ -76700,5 +76700,10 @@ const dizionario: Dizionario = {
   "F24 di {importo} nel registro, da pagare": "F24 prej {importo} në regjistër, për t'u paguar",
   "Apri il Registro F24": "Hap Regjistrin F24",
   "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Bashkëngjitjet i sheh dhe i ngarkon kush ka lejen «Faturimi».",
+  "Manca 1 mese da confermare": "Mungon 1 muaj për t'u konfirmuar",
+  "Un protocollo assegnato": "Një numër protokolli i caktuar",
+  "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Një dokument për t'u protokolluar, {n2} tashmë të caktuara. Numri i protokollit është i ndryshëm nga numri i faturës.",
+  "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Për të parë TVSH-në duhet leja për të parë të gjitha faturat e kompanisë: e jep administratori.",
+  "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Mbajtjet bankare i shohin administratori i kompanisë dhe kontabilisti i saj.",
 };
 export default dizionario;

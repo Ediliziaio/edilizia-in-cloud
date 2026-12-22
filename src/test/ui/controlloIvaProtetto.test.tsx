@@ -18,7 +18,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  from(tabella: string) { const q: Record<string, unknown> = {}; for (const n of ["select", "eq", "gte", "lte", "neq", "is", "or", "order", "range", "like", "maybeSingle"]) q[n] = () => q; q.in = (colonna: string, valori: unknown) => { state.tributi.push([colonna, valori]); return q; }; q.then = (ok: (x: unknown) => void) => Promise.resolve({ data: tabella === "f24_entries" ? [{ tributo_code: "6002", stato: "da_pagare" }, { tributo_code: "6003", stato: "pagato" }] : [], count: 0, error: null }).then(ok); return q; },
 } }));
 import { useControlloIva } from "@/hooks/useControlloIva";
-function apri() { return renderHook(() => useControlloIva("azienda", 2026), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> }); }
+function apri(vedeFatture: boolean | null = true) { return renderHook(() => useControlloIva("azienda", 2026, vedeFatture), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> }); }
 beforeEach(() => { state.collisione = false; state.calls = []; state.lipe = []; state.tributi = []; });
 afterEach(cleanup);
 describe("Controllo IVA protetto", () => {
@@ -40,6 +40,16 @@ describe("Controllo IVA protetto", () => {
   expect(filtri.tributo_code).not.toContain("6035");
   expect(filtri.stato).toEqual(["da_pagare", "pagato"]); // un annullato non è un versamento
   expect(result.current.data?.f24Iva).toEqual([{ codice: "6002", pagato: false }, { codice: "6003", pagato: true }]);
+ });
+ it("chi vede solo la prima nota legge liquidazioni e F24 senza chiedere le fatture", async () => {
+  state.lipe = [{ dal: "2026-01-01", al: "2026-01-31", stato: "reviewed_commercialista", dati: { righi: { vp4: 10, vp5: 0 } } }];
+  const { result } = apri(false); await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(state.calls.map((c) => c.nome)).not.toContain("fattura_iva_documenti_protetti");
+  expect(result.current.data).toMatchObject({ senzaImporti: [], lipe: [{ dal: "2026-01-01" }], lipeRegistrate: 1 });
+ });
+ it("finché i permessi non sono arrivati non legge niente", async () => {
+  const { result } = apri(null); await new Promise((r) => setTimeout(r, 30));
+  expect(result.current.isPending).toBe(true); expect(state.calls).toEqual([]);
  });
  it("non interpreta una collisione come elenco vuoto", async () => {
   state.collisione = true; const { result } = apri(); await waitFor(() => expect(result.current.isError).toBe(true));

@@ -86,9 +86,13 @@ vi.mock("@/pages/azienda/fatturazione/RegistroIVA", () => ({
 vi.mock("@/pages/azienda/ContabilitaFiscale", () => ({
   LiquidazioneIvaEF24: (p: { chiaveVista?: string }) => <div>LIQUIDAZIONE E F24 DI FISCALITÀ ({p.chiaveVista})</div>,
 }));
-const controllo = vi.hoisted(() => ({ stato: undefined as undefined | import("@/hooks/useControlloIva").StatoControlloIva }));
+const controllo = vi.hoisted(() => ({ stato: undefined as undefined | import("@/hooks/useControlloIva").StatoControlloIva,
+  errore: null as { code: string; message: string } | null, vedeFatture: undefined as boolean | null | undefined }));
 const rilegge = vi.hoisted(() => ({ volte: 0, fn: () => { rilegge.volte += 1; return Promise.resolve(); } }));
-vi.mock("@/hooks/useControlloIva", () => ({ useControlloIva: () => ({ data: controllo.stato, refetch: rilegge.fn }) }));
+vi.mock("@/hooks/useControlloIva", () => ({ useControlloIva: (_a: string, _b: number, vedeFatture: boolean | null) => {
+  controllo.vedeFatture = vedeFatture;
+  return { data: controllo.stato, error: controllo.errore, isError: !!controllo.errore, refetch: rilegge.fn };
+} }));
 const csv = vi.hoisted(() => ({ file: [] as Array<{ nome: string; contenuto: string }> }));
 vi.mock("@/lib/csv", () => ({ scaricaCsv: (nome: string, contenuto: string) => { csv.file.push({ nome, contenuto }); } }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));
@@ -112,6 +116,7 @@ beforeEach(() => {
   state.daRiconfermare = new Set();
   state.puoScrivere = true;
   controllo.stato = undefined;
+  controllo.errore = null;
   accesso.fatturazione = true;
   state.rpc = [];
   state.liquidati = new Set();
@@ -172,9 +177,26 @@ it("vista IVA: si apre sui registri IVA, che portano alla liquidazione periodica
 
 it("vista IVA: senza il permesso sulla fatturazione i registri lo dicono", async () => {
   accesso.fatturazione = false;
-  apri("iva");
+  apri("iva&iva=registri");
   expect(await screen.findByText(/servono il permesso di vedere la fatturazione/)).toBeTruthy();
   expect(screen.queryByText("REGISTRO IVA DI FISCALITÀ")).toBeNull();
+});
+
+// 22/12/2026: con la sola prima nota la scheda IVA cadeva tutta («riprova prima di proseguire»), giroconto compreso.
+it("vista IVA: chi vede solo la prima nota trova il giroconto, senza il percorso che legge le fatture", async () => {
+  accesso.fatturazione = false;
+  controllo.stato = { impostazioniCompilate: true, periodicita: "mensile", acquistiSenzaRicezione: 0, senzaImporti: [], lipe: [], lipeRegistrate: 0, f24Iva: null };
+  apri("iva");
+  expect(await screen.findByText("gennaio 2026")).toBeTruthy();
+  expect(controllo.vedeFatture).toBe(false);
+  expect(screen.queryByRole("region", { name: "Percorso IVA 2026" })).toBeNull();
+});
+
+it("vista IVA: un permesso che manca non si presenta come un guasto da riprovare", async () => {
+  controllo.errore = { code: "42501", message: "Dati fiscali non disponibili con i permessi correnti" };
+  apri("iva");
+  expect(await screen.findByText(/serve il permesso di vedere tutte le fatture dell'azienda/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Riprova" })).toBeNull();
 });
 
 it("scritture: «Stampa registri IVA» porta ai registri", async () => {
@@ -247,10 +269,13 @@ it("un periodo registrato la cui LIPE è stata riaperta dice di riconfermarla", 
   expect(await screen.findByText("LIQUIDAZIONE E F24 DI FISCALITÀ (iva_vista)")).toBeTruthy();
 });
 
-it("chi può solo leggere vede le liquidazioni senza «Registra»", async () => {
+it("chi può solo leggere vede le liquidazioni senza «Registra» né «Conferma la LIPE»", async () => {
   state.puoScrivere = false;
+  state.fonte["2026-02-01"] = "scritture";
   apri("iva&iva=contabile");
   expect(await screen.findByText("gennaio 2026")).toBeTruthy();
   await waitFor(() => expect(screen.getAllByText("da registrare").length).toBeGreaterThan(0));
   expect(screen.queryByRole("button", { name: "Registra" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Conferma la LIPE" })).toBeNull();
+  expect(screen.getAllByText("da confermare nella LIPE").length).toBeGreaterThan(0);
 });

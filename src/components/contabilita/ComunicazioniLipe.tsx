@@ -130,7 +130,8 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
           {inviata ? <span className="text-emerald-700">{t("Inviata · protocollo {protocollo}", { protocollo: [...protocolli][0] ?? t("da verificare") })}</span>
             : incoerente ? t("Verifica periodi e protocolli delle liquidazioni del trimestre.")
             : scartata ? t("Comunicazione scartata. Verifica la ricevuta e riapri i periodi da correggere.")
-            : mancanti.length ? (mensile ? t("Mancano {n} mesi da confermare", { n: mancanti.length }) : t("Da confermare"))
+            : mancanti.length ? (!mensile ? t("Da confermare")
+              : mancanti.length === 1 ? t("Manca 1 mese da confermare") : t("Mancano {n} mesi da confermare", { n: mancanti.length }))
             : pronto && !conDati ? t("Nessun dato da comunicare nel quadro VP.") : null}
         </div>
         {pronto && conDati && (

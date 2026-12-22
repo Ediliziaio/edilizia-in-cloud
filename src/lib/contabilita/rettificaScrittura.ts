@@ -52,6 +52,14 @@ export function dataPropostaStorno(s: Pick<Scrittura, "esercizio" | "data_regist
   return oggi > fine ? fine : oggi;
 }
 
+/**
+ * La data da proporre per una scrittura nuova: dentro l'esercizio che si sta guardando, finché è aperto.
+ * Con la data di oggi, una scrittura aggiunta dal 2025 finiva nel 2026 e nell'elenco non compariva.
+ */
+export function dataPropostaScrittura(anno: number, esercizio: StatoEsercizio, oggi: string): string {
+  return dataPropostaStorno({ esercizio: anno, data_registrazione: `${anno}-01-01` }, esercizio, oggi);
+}
+
 export function scritturaProvvisoria(s: Scrittura, esercizio: StatoEsercizio): boolean {
   return esercizio !== undefined && !esercizio?.chiuso_il && !s.storno_di && !s.stornata
     && (!esercizio?.stampato_fino_al || s.data_registrazione > esercizio.stampato_fino_al);

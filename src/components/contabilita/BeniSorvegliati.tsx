@@ -88,7 +88,8 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
   if (r.isLoading || r.isError)
     return <FiscalQueryState loading={r.isLoading} error={r.isError} onRetry={() => void r.refetch()} />;
 
-  const dovute = r.prospetto.righe.filter((x) => x.dovuta);
+  // Una vendita con IVA di un bene detratto al 100% si guarda, ma non dà importo: non è una rettifica da fare.
+  const dovute = r.prospetto.righe.filter((x) => x.dovuta && x.variazioneDetrazione !== 0);
 
   return (
     <div className="space-y-4">
@@ -130,7 +131,7 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
       {r.percentualeAnno === null && (
         <p className="rounded-xl border border-amber-300 bg-amber-100 p-3 text-sm">
           La percentuale di detrazione del {anno} non è impostata: i beni sono elencati, ma la
-          rettifica non si calcola. Niente zero dato per buono.
+          rettifica non si calcola. Si imposta in Impostazioni IVA, alla voce pro-rata.
         </p>
       )}
       {r.provvisoria && r.prospetto.righe.length > 0 && (

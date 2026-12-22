@@ -76425,5 +76425,10 @@ const dizionario: Dizionario = {
   "F24 di {importo} nel registro, da pagare": "F24 de {importo} en el registro, por pagar",
   "Apri il Registro F24": "Abrir el registro F24",
   "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Los adjuntos los ve y los carga quien tiene el permiso «Facturación».",
+  "Manca 1 mese da confermare": "Falta 1 mes por confirmar",
+  "Un protocollo assegnato": "Un número de registro asignado",
+  "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Un documento por numerar, {n2} ya asignados. El número de registro es distinto del número de la factura.",
+  "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Para ver el IVA hace falta el permiso de ver todas las facturas de la empresa: lo da quien la administra.",
+  "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Las retenciones bancarias las ven quien administra la empresa y su asesor fiscal.",
 };
 export default dizionario;

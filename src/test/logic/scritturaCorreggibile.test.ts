@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Scrittura } from "@/lib/contabilita/libroGiornale";
 import { readFileSync } from "node:fs";
 import {
+  dataPropostaScrittura,
   dataPropostaStorno,
   dalGiroAutomatico,
   dopoLAnnullo,
@@ -110,5 +111,21 @@ describe("dopo uno storno o un'eliminazione", () => {
     expect(dataPropostaStorno(vecchia, { chiuso_il: "2026-02-01T10:00:00Z", stampato_fino_al: null }, "2026-03-10")).toBe("2026-03-10");
     expect(dataPropostaStorno(vecchia, { chiuso_il: null, stampato_fino_al: "2025-12-31" }, "2026-03-10")).toBe("2026-03-10");
     expect(dataPropostaStorno({ esercizio: 2026, data_registrazione: "2026-12-31" }, aperto, "2026-12-22")).toBe("2026-12-31");
+  });
+});
+
+describe("la data di una scrittura nuova resta nell'esercizio che si guarda", () => {
+  it("dal 2025 aperto, a dicembre 2026, propone il 31/12/2025 e non oggi", () => {
+    expect(dataPropostaScrittura(2025, null, "2026-12-22")).toBe("2025-12-31");
+  });
+  it("nell'esercizio in corso propone oggi", () => {
+    expect(dataPropostaScrittura(2026, null, "2026-12-22")).toBe("2026-12-22");
+  });
+  it("dopo una stampa definitiva parte dal giorno dopo", () => {
+    expect(dataPropostaScrittura(2026, { chiuso_il: null, stampato_fino_al: "2026-12-31" }, "2026-12-22")).toBe("2026-12-22");
+    expect(dataPropostaScrittura(2027, { chiuso_il: null, stampato_fino_al: "2027-01-31" }, "2027-01-10")).toBe("2027-02-01");
+  });
+  it("a esercizio chiuso propone oggi", () => {
+    expect(dataPropostaScrittura(2025, { chiuso_il: "2026-05-01T10:00:00Z", stampato_fino_al: null }, "2026-12-22")).toBe("2026-12-22");
   });
 });

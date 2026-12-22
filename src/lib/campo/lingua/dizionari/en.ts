@@ -76425,5 +76425,10 @@ const dizionario: Dizionario = {
   "F24 di {importo} nel registro, da pagare": "F24 of {importo} in the register, to be paid",
   "Apri il Registro F24": "Open the F24 register",
   "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Attachments are visible to, and uploaded by, whoever has the «Invoicing» permission.",
+  "Manca 1 mese da confermare": "1 month still to confirm",
+  "Un protocollo assegnato": "One registration number assigned",
+  "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "One document to number, {n2} already assigned. The registration number is separate from the invoice number.",
+  "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "To see VAT you need permission to view all the company's invoices: the administrator grants it.",
+  "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Bank withholdings are visible to the company's administrator and its accountant.",
 };
 export default dizionario;

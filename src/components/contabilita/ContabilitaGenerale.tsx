@@ -49,7 +49,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { eseguiPerRiga, messaggioErroreOperazione } from "@/lib/operazioniPerRiga";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
-import { dalGiroAutomatico, dataPropostaStorno, dopoLAnnullo, doveSiAnnulla, percheScritturaNonCorreggibile, percheScritturaNonRettificabile, scritturaProvvisoria } from "@/lib/contabilita/rettificaScrittura";
+import { dalGiroAutomatico, dataPropostaScrittura, dataPropostaStorno, dopoLAnnullo, doveSiAnnulla, percheScritturaNonCorreggibile, percheScritturaNonRettificabile, scritturaProvvisoria } from "@/lib/contabilita/rettificaScrittura";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { scaricaCsv } from "@/lib/csv";
 import { FiscalSectionHeader } from "@/components/fatturazione/FiscalSectionLayout";
@@ -858,6 +858,7 @@ function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyI
           setStampa(htmlLibroGiornale({ azienda: intestazione, scritture: lette.data, conti, dal, al, definitiva: true }));
         }} />
       <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
+        dataProposta={dataPropostaScrittura(anno, esercizio, oggi())}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
       <StornaScrittura key={storno?.id ?? "nessuna"} scrittura={storno} esercizio={esercizio} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
@@ -961,6 +962,7 @@ function RaccordoControlloGestione({ companyId, scritturaId, puoScrivere }: {
   const q = useQuery({ queryKey: key, queryFn: () => call() });
   const aggiorna = useMutation({
     mutationFn: call,
+    meta: { silent: true }, // il perché si legge sotto la spunta
     onSuccess: (value) => {
       qc.setQueryData(key, value);
       void qc.invalidateQueries({ queryKey: ["cg"] });
@@ -1081,20 +1083,24 @@ function SceltaConto({ conti, value, onChange, companyId, tutti }: { conti: Cont
   );
 }
 
-function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRettificare, modificaProvvisoria = false, apertura }: {
+function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRettificare, modificaProvvisoria = false, apertura, dataProposta }: {
   open: boolean; onOpenChange: (v: boolean) => void; companyId: string; conti: ContoContabile[]; onFatto: () => void; daRettificare?: Scrittura | null; modificaProvvisoria?: boolean;
   /** L'anno di cui si scrivono i saldi iniziali: data e causale sono fisse e si usano solo i conti del patrimonio. */
   apertura?: number;
+  /** Per una scrittura nuova: un giorno dell'esercizio che si sta guardando. */
+  dataProposta?: string;
 }) {
   const t = useT();
-  const [data, setData] = useState(daRettificare?.data_registrazione ?? oggi());
+  // La data proposta arriva con lo stato dell'esercizio, che può essere ancora in lettura: vale finché non se ne sceglie un'altra.
+  const [dataScelta, setData] = useState<string | null>(daRettificare?.data_registrazione ?? null);
+  const data = dataScelta ?? dataProposta ?? oggi();
   const [causale, setCausale] = useState(daRettificare?.causale ?? "Giroconto");
   const [descrizione, setDescrizione] = useState(daRettificare?.descrizione ?? "");
   const [docNumero, setDocNumero] = useState(daRettificare?.documento_numero ?? "");
   const [righe, setRighe] = useState<RigaBozza[]>(() => daRettificare ? [...daRettificare.contabilita_righe].sort((a,b) => a.riga-b.riga).map((r) => ({ conto_id: r.conto_id, dare: Number(r.dare) ? String(r.dare) : "", avere: Number(r.avere) ? String(r.avere) : "", descrizione: r.descrizione ?? "" })) : apertura ? [rigaVuota(), rigaVuota(), rigaVuota(), rigaVuota()] : [rigaVuota(), rigaVuota()]);
   const movimentabili = conti.filter((c) => c.movimentabile && c.attivo && (!apertura || c.natura === "attivo" || c.natura === "passivo"));
   const esito = controllaBozza(righe, conti, t);
-  const reset = () => { setData(oggi()); setCausale("Giroconto"); setDescrizione(""); setDocNumero(""); setRighe([rigaVuota(), rigaVuota()]); };
+  const reset = () => { setData(null); setCausale("Giroconto"); setDescrizione(""); setDocNumero(""); setRighe([rigaVuota(), rigaVuota()]); };
   const cambia = (i: number, k: keyof RigaBozza, v: string) => setRighe((rr) => rr.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
 
   const registra = useMutation({
@@ -1349,6 +1355,17 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
               </tr>
             ))}
           </tbody>
+          {saldi.length > 0 && (
+            // I totali sono la prova del bilancio di verifica: dare e avere devono essere uguali.
+            <tfoot>
+              <tr className="border-t-2 bg-muted/30 font-semibold">
+                <td className="p-2">{t("Totali")}</td>
+                <td className={cn("p-2 text-right tabular-nums", !verifica.quadra && "text-destructive")}>{euro(verifica.totaleDare)}</td>
+                <td className={cn("p-2 text-right tabular-nums", !verifica.quadra && "text-destructive")}>{euro(verifica.totaleAvere)}</td>
+                <td className="p-2 text-right tabular-nums"><span className="block">{euro(verifica.saldiDare)} D</span><span className="block">{euro(verifica.saldiAvere)} A</span></td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </TabellaContabile>
       )}
@@ -1811,12 +1828,15 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
   const permessi = usePermissions();
   const documenti = useFeatureAccess("documenti");
   const richiesta = p.params.get("iva");
-  const sotto: SottovistaIva = richiesta === "liquidazione" || richiesta === "contabile" ? richiesta : "registri";
+  // Chi vede la prima nota ma non le fatture ha il giroconto e le liquidazioni, non i registri né il percorso.
+  const vedeFatture = permessi.isLoading ? null : permessi.canViewBilling;
+  const sotto: SottovistaIva = richiesta === "liquidazione" || richiesta === "contabile" || richiesta === "registri" ? richiesta
+    : vedeFatture === false ? "contabile" : "registri";
   const vistaLiquidazione = p.params.get("iva_vista");
   // Mese o trimestre servono ai registri, all'F24 e alle ritenute; la liquidazione elenca da sola i periodi dell'anno.
   const conPeriodo = sotto === "registri" || (sotto === "liquidazione" && (vistaLiquidazione === "f24" || vistaLiquidazione === "ritenute_bancarie"));
   const registriAperti = permessi.canViewBilling && (documenti.isEnabled || documenti.isPreview);
-  const controllo = useControlloIva(companyId, anno);
+  const controllo = useControlloIva(companyId, anno, vedeFatture);
   const intestazione = useIntestazioneAzienda();
   // Il percorso segue quello che si fa nelle sottoschede (LIPE confermata, giroconto, F24): si rilegge cambiando scheda.
   const { refetch: rileggiPercorso } = controllo;
@@ -1834,10 +1854,12 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
     : dove === "f24" ? { iva: "liquidazione", iva_vista: "f24", ...(periodo ? { mese: String(periodo) } : {}) }
     : { iva: "contabile" });
   if (controllo.isPending) return <p role="status">{t("Caricamento…")}</p>;
+  // Un permesso che manca non è un guasto: «Riprova» non servirebbe mai.
+  if ((controllo.error as { code?: string } | null)?.code === "42501") return <p role="alert" className="rounded-xl border p-4 text-sm text-muted-foreground">{t("Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.")}</p>;
   if (controllo.isError) return <div className="space-y-3"><div role="alert">{t("Dati fiscali non disponibili: riprova prima di proseguire.")} <Button variant="outline" onClick={() => void controllo.refetch()}>{t("Riprova")}</Button></div>{String((controllo.error as { message?: string } | null)?.message ?? "").includes("Documenti potenzialmente sovrapposti") && <VerificaCollisioniFatture />}</div>;
   return (
     <div className="space-y-3">
-      <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} />
+      {vedeFatture && <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} />}
       <FattureSenzaImporti anno={anno} documenti={controllo.data?.senzaImporti ?? []} azienda={intestazione} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div role="group" aria-label={t("Strumenti IVA")} className="flex flex-wrap gap-1">
@@ -2006,12 +2028,12 @@ function LiquidazioneIva({ companyId, anno, puoScrivere, senzaImporti = [], peri
                     <td className="p-2 text-right">
                       {r.gia_liquidato && r.da_aggiornare && puoScrivere ? (
                         <Button size="sm" variant="outline" disabled={registra.isPending} onClick={() => registra.mutate({ dal: per.dal, al: per.al, aggiorna: true })}>{t("Aggiorna la registrazione")}</Button>
-                      ) : r.gia_liquidato && r.lipe_da_riconfermare && onApriLipe ? (
+                      ) : r.gia_liquidato && r.lipe_da_riconfermare && onApriLipe && puoScrivere ? (
                         <Button size="sm" variant="outline" onClick={onApriLipe} title={t("La contabilità registra la liquidazione periodica confermata")}>{t("Conferma la LIPE")}</Button>
                       ) : r.gia_liquidato ? (
                         <span className="rounded bg-emerald-50 px-1.5 text-xs text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t("registrata")}</span>
                       ) : vuoto ? null : !dallaLipe ? (
-                        onApriLipe ? <Button size="sm" variant="outline" onClick={onApriLipe} title={t("La contabilità registra la liquidazione periodica confermata")}>{t("Conferma la LIPE")}</Button>
+                        onApriLipe && puoScrivere ? <Button size="sm" variant="outline" onClick={onApriLipe} title={t("La contabilità registra la liquidazione periodica confermata")}>{t("Conferma la LIPE")}</Button>
                           : <span className="text-xs text-muted-foreground">{t("da confermare nella LIPE")}</span>
                       ) : !puoScrivere ? <span className="text-xs text-muted-foreground">{t("da registrare")}</span> : (
                         <Button size="sm" variant="outline" disabled={registra.isPending || primaInSospeso}
