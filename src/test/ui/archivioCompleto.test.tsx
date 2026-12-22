@@ -14,6 +14,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   } } },
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import ArchivioCompleto from "@/components/settings/ArchivioCompleto";
 
 const base = {
@@ -21,7 +22,7 @@ const base = {
   righe: 347008, elenchi_incompleti: 0, file_attesi: 10, file_fatti: 9, mancanti_totali: 1, mancanti: [{ file: "documenti/x.pdf", motivo: "non letto (404)" }],
   parti: [{ nome: "Dati 1.zip", byte: 30_000_000, tipo: "dati" }, { nome: "File 1.zip", byte: 90_000_000, tipo: "file" }],
 };
-const apri = () => render(<QueryClientProvider client={new QueryClient()}><ArchivioCompleto companyId="c1" /></QueryClientProvider>);
+const apri = () => render(<QueryClientProvider client={new QueryClient()}><ConfirmProvider><ArchivioCompleto companyId="c1" /></ConfirmProvider></QueryClientProvider>);
 let click: ReturnType<typeof vi.spyOn>;
 beforeEach(() => { s.ora = null; s.errore = null; s.chiamate = []; click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {}); });
 afterEach(() => { cleanup(); click.mockRestore(); });
@@ -50,4 +51,17 @@ it("servizio assente: lo dice in italiano e non offre di preparare", async () =>
   apri();
   expect(await screen.findByText(/Il servizio che prepara l'archivio non risponde/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Prepara l'archivio completo" })).toBeNull();
+});
+
+it("un archivio pronto non si sostituisce senza conferma", async () => {
+  s.ora = base;
+  apri();
+  fireEvent.click(await screen.findByRole("button", { name: "Preparane uno nuovo" }));
+  expect(await screen.findByText("Sostituire l'archivio pronto?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+  await waitFor(() => expect(screen.queryByText("Sostituire l'archivio pronto?")).toBeNull());
+  expect(s.chiamate.map((c) => c.azione)).toEqual(["stato"]);
+  fireEvent.click(screen.getByRole("button", { name: "Preparane uno nuovo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Sostituisci" }));
+  await waitFor(() => expect(s.chiamate.map((c) => c.azione)).toEqual(["stato", "avvia"]));
 });

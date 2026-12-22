@@ -76531,5 +76531,7 @@ const dizionario: Dizionario = {
   "Operazione non riuscita. Riprova fra poco.": "Veprimi nuk u krye. Provo përsëri pas pak.",
   "Archivio non più disponibile": "Arkivi nuk është më i disponueshëm",
   "Solo un amministratore dell'azienda può preparare l'archivio completo": "Vetëm një administrator i kompanisë mund ta përgatisë arkivin e plotë",
+  "Sostituire l'archivio pronto?": "Të zëvendësohet arkivi gati?",
+  "Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti.": "Ai aktual fshihet menjëherë dhe nuk mund të shkarkohet më. I riu mund të kërkojë disa minuta.",
 };
 export default dizionario;

@@ -76254,5 +76254,7 @@ const dizionario: Dizionario = {
   "Operazione non riuscita. Riprova fra poco.": "العملية ما نجحتش. جرّب تاني بعد شوية.",
   "Archivio non più disponibile": "الأرشيف مش متاح دلوقتي",
   "Solo un amministratore dell'azienda può preparare l'archivio completo": "مسؤول الشركة بس اللي يقدر يجهز الأرشيف الكامل",
+  "Sostituire l'archivio pronto?": "تستبدل الأرشيف الجاهز؟",
+  "Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti.": "الأرشيف الحالي هيتمسح فورًا ومش هينفع يتنزّل تاني. الجديد ممكن ياخد كذا دقيقة.",
 };
 export default dizionario;

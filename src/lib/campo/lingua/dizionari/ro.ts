@@ -76551,5 +76551,7 @@ const dizionario: Dizionario = {
   "Operazione non riuscita. Riprova fra poco.": "Operațiunea nu a reușit. Încearcă din nou în curând.",
   "Archivio non più disponibile": "Arhiva nu mai este disponibilă",
   "Solo un amministratore dell'azienda può preparare l'archivio completo": "Doar un administrator al firmei poate pregăti arhiva completă",
+  "Sostituire l'archivio pronto?": "Înlocuiești arhiva pregătită?",
+  "Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti.": "Cea actuală se șterge imediat și nu mai poate fi descărcată. Cea nouă poate dura câteva minute.",
 };
 export default dizionario;

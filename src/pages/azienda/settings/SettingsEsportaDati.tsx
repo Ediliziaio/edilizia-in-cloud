@@ -355,7 +355,7 @@ export default function SettingsEsportaDati() {
 
           {inCorso && (
             <div className="space-y-2">
-              <Progress value={percentuale} className="h-2" aria-label={tr("Avanzamento dell'esportazione")} />
+              <Progress value={percentuale} className="h-2 bg-muted-foreground/15" aria-label={tr("Avanzamento dell'esportazione")} />
               <p role="status" className="text-xs text-muted-foreground">
                 {inLavorazione ? tr("Sto raccogliendo: {inLavorazione}", { inLavorazione: tr(inLavorazione) }) : tr("Preparo l'archivio…")}
                 {" "}({fatte}/{daFare})

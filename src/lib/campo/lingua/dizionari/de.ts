@@ -76254,5 +76254,7 @@ const dizionario: Dizionario = {
   "Operazione non riuscita. Riprova fra poco.": "Vorgang fehlgeschlagen. Versuche es gleich noch einmal.",
   "Archivio non più disponibile": "Archiv nicht mehr verfügbar",
   "Solo un amministratore dell'azienda può preparare l'archivio completo": "Nur ein Administrator des Unternehmens kann das vollständige Archiv vorbereiten",
+  "Sostituire l'archivio pronto?": "Fertiges Archiv ersetzen?",
+  "Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti.": "Das aktuelle wird sofort gelöscht und kann nicht mehr heruntergeladen werden. Das neue kann mehrere Minuten dauern.",
 };
 export default dizionario;

@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Download, FileArchive, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
@@ -50,6 +51,7 @@ const peso = (b: number) => `${numero(Math.max(1, Math.round(b / 1_000_000)))} M
 export default function ArchivioCompleto({ companyId }: { companyId: string }) {
   const tr = useT();
   const coda = useQueryClient();
+  const conferma = useConfirm();
   const chiave = ["esporta-tutto", companyId];
   const [scarico, setScarico] = useState<number | null>(null);
   const [presi, setPresi] = useState<string[]>([]);
@@ -97,8 +99,18 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
     : a.fase === "dati" ? (a.elenchi ? (a.elenchi_fatti / a.elenchi) * 20 : 0)
       : a.fase === "file" ? 20 + (a.file_attesi ? Math.min(1, a.file_fatti / a.file_attesi) * 78 : 0) : 99;
 
+  const prepara = async () => {
+    // Avviarne uno nuovo cancella subito quello pronto.
+    if (pronta && !(await conferma({
+      title: tr("Sostituire l'archivio pronto?"),
+      description: tr("Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti."),
+      confirmLabel: tr("Sostituisci"), variant: "destructive",
+    }))) return;
+    azione.mutate("avvia");
+  };
+
   const avvia = (testo: string, variante: "default" | "outline" = "default") => (
-    <Button variant={variante} onClick={() => azione.mutate("avvia")} disabled={azione.isPending} className="gap-2">
+    <Button variant={variante} onClick={() => void prepara()} disabled={azione.isPending || scarico !== null} className="gap-2">
       {azione.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FileArchive className="h-4 w-4" aria-hidden="true" />}
       {testo}
     </Button>
@@ -130,7 +142,7 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
 
       {inCorso && a && (
         <div className="space-y-2">
-          <Progress value={avanzamento} className="h-2" aria-label={tr("Avanzamento dell'esportazione")} />
+          <Progress value={avanzamento} className="h-2 bg-muted-foreground/15" aria-label={tr("Avanzamento dell'esportazione")} />
           <p role="status" className="text-sm">
             {a.fase === "dati" ? tr("Raccolgo i dati: {n} elenchi su {tot}", { n: numero(a.elenchi_fatti), tot: numero(a.elenchi) })
               : a.fase === "file" && a.file_attesi !== null ? tr("Raccolgo i file: {n} su {tot}", { n: numero(a.file_fatti), tot: numero(a.file_attesi) })
@@ -163,9 +175,17 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
               </ul>
             </details>
           )}
-          <ul className="max-w-xl divide-y border-y">
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => scarica(a.parti.map((_, i) => i))} disabled={scarico !== null} className="gap-2">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {tr("Scarica tutto ({n} zip, {peso})", { n: a.parti.length, peso: peso(a.parti.reduce((s, p) => s + p.byte, 0)) })}
+            </Button>
+            {avvia(tr("Preparane uno nuovo"), "outline")}
+          </div>
+          <p className="text-xs text-muted-foreground">{tr("Se il browser chiede di scaricare più file, consentilo. Contengono dati personali: conservali in un posto protetto.")}</p>
+          <ul className="grid gap-x-8 sm:grid-cols-2">
             {a.parti.map((p, i) => (
-              <li key={p.nome} className="flex items-center gap-3 py-1.5 text-sm">
+              <li key={p.nome} className="flex items-center gap-3 border-b py-0.5 text-sm">
                 <span className="min-w-0 flex-1 truncate">{p.nome}</span>
                 {presi.includes(`${a.id}-${i}`) && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-label={tr("Scaricato")} />}
                 <span className="shrink-0 tabular-nums text-muted-foreground">{peso(p.byte)}</span>
@@ -175,14 +195,6 @@ export default function ArchivioCompleto({ companyId }: { companyId: string }) {
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => scarica(a.parti.map((_, i) => i))} disabled={scarico !== null} className="gap-2">
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {tr("Scarica tutto ({n} zip, {peso})", { n: a.parti.length, peso: peso(a.parti.reduce((s, p) => s + p.byte, 0)) })}
-            </Button>
-            {avvia(tr("Preparane uno nuovo"), "outline")}
-          </div>
-          <p className="text-xs text-muted-foreground">{tr("Se il browser chiede di scaricare più file, consentilo. Contengono dati personali: conservali in un posto protetto.")}</p>
         </div>
       )}
     </div>

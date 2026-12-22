@@ -76254,5 +76254,7 @@ const dizionario: Dizionario = {
   "Operazione non riuscita. Riprova fra poco.": "العملية ما نجحاتش. عاود من بعد شوية.",
   "Archivio non più disponibile": "الأرشيف ما بقاش متوفر",
   "Solo un amministratore dell'azienda può preparare l'archivio completo": "غير مسؤول الشركة يقدر يوجد الأرشيف الكامل",
+  "Sostituire l'archivio pronto?": "نبدلو الأرشيف الواجد؟",
+  "Quello attuale viene cancellato subito e non si può più scaricare. Il nuovo può richiedere diversi minuti.": "الأرشيف الحالي كيتمسح دابا وما يبقاش يتيليشارجا. الجديد يقدر ياخد شي دقايق.",
 };
 export default dizionario;
