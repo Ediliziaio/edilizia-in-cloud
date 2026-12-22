@@ -31,7 +31,6 @@ export function PdfMessaggio({url, nome}: {url: string; nome: string}) {
   const [file, setFile] = useState<File | null | undefined>();
   useEffect(() => {
     const controller = new AbortController();
-    setFile(undefined);
     void leggiPdf(url, nome, controller.signal).then(result => {
       if (!controller.signal.aborted) setFile(result);
     }).catch(() => { if (!controller.signal.aborted) setFile(null); });
