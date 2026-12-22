@@ -2296,6 +2296,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",
+    "src/components/settings/CampoNumero.tsx",
     "src/components/settings/AnteprimaModelloFasi.tsx",
     "src/components/settings/AnteprimaModelloPagamento.tsx",
     "src/components/settings/AppleCalendarConnectionTab.tsx",
