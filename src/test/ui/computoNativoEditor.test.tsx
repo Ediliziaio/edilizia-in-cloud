@@ -1,7 +1,7 @@
 import {progressioneIniziale} from "@/lib/preventivi/progressioneVoce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import { fireEvent, render as renderRtl, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderRtl, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ComputoNativoEditor from "@/components/computo/ComputoNativoEditor";
 import { bozzaVuota, leggiBozzaComputo, voceVuota } from "@/lib/computo/editorNativo";
@@ -39,13 +39,16 @@ describe("editor computo integrato", () => {
       voci: [{ ...voceVuota(), descrizione: "Bagno demo", quantita: "1", prezzo: "6890" }],
       sconto: { tipo: "importo", valore: "10000", descrizione: "" } }));
     render(<ComputoNativoEditor initialFase={3} storageKey={key} />);
-    const testata = within(screen.getByLabelText("Importi del documento"));
-    expect(testata.getAllByText("—")).toHaveLength(3);
-    expect(testata.queryByText("7.579,00 €")).not.toBeInTheDocument();
+    // Nel passo Economia i totali stanno solo nel conto; negli altri passi tornano in testata.
+    expect(screen.queryByLabelText("Importi del documento")).not.toBeInTheDocument();
     const riepilogo = within(screen.getByRole("region", { name: "Importi del preventivo" }));
     expect(riepilogo.getAllByText("—")).toHaveLength(3);
     expect(riepilogo.getByRole("status")).toHaveTextContent("Lo sconto supera");
     expect(screen.getByRole("button", { name: "Scarica preventivo" })).toBeDisabled();
+    cleanup(); render(<ComputoNativoEditor initialFase={2} storageKey={key} />);
+    const testata = within(screen.getByLabelText("Importi del documento"));
+    expect(testata.getAllByText("—")).toHaveLength(3);
+    expect(testata.queryByText("7.579,00 €")).not.toBeInTheDocument();
   });
   it("apre i dettagli sotto la riga e inserisce la nuova voce nella tabella", async () => {
     const key = "ui-computo-inline";
@@ -420,7 +423,8 @@ describe("editor computo integrato", () => {
     localStorage.setItem("ui-preset", JSON.stringify({ ...bozzaVuota(), titolo: "Edificio", voci: [{ ...voceVuota(), descrizione: "Scavo", quantita: "10", prezzo: "100" }],
       pianoPagamenti: { rate: [{ id: crypto.randomUUID(), descrizione: "Come d'accordo", percentuale: "100", quando: "fine", giorno: null, giorniPagamento: 0 }] } }));
     render(<ComputoNativoEditor initialFase={3} storageKey="ui-preset" />);
-    fireEvent.click(screen.getByRole("button", { name: "30 · 40 · 30" }));
+    const menu = screen.getByRole("button", { name: "Cambia piano" }); fireEvent.keyDown(menu, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "30 · 40 · 30" }));
     expect(screen.getByRole("alert")).toHaveTextContent("sostituisce la rata che hai scritto");
     expect(screen.getByLabelText("Nome della rata 1")).toHaveValue("Come d'accordo");
     fireEvent.click(screen.getByRole("button", { name: "Sostituisci" }));

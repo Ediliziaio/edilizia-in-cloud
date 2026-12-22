@@ -760,7 +760,8 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
     <BarraFasi compatta passi={[{ key: "0", label: "Dati" }, { key: "1", label: "Progetto" }, { key: "2", label: "Computo" }, { key: "3", label: "Economia" }, { key: "4", label: "Documento" }]}
       corrente={String(step)} completati={new Set([!!bozza.titolo.trim() && !!bozza.committente.trim(), true, !!bozza.voci.length && !invalide, !!bozza.voci.length && !invalide && !erroreIva && !sconto.errore, documentoPronto].flatMap((ok, n) => ok ? [String(n)] : []))}
       onSelect={n => cambiaFase(Number(n))} className="min-w-0 flex-1 border-0 shadow-none" ariaLabel={tr("Fasi del preventivo / computo metrico")} />
-      {importiVisibili && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 xl:shrink-0 xl:border-l xl:border-t-0 xl:bg-transparent">
+      {/* Nel passo Economia i totali stanno nel conto; restano qui solo se il PDF ne porta altri (capitoli esclusi). */}
+      {importiVisibili && (step !== 3 || !!bozza.capitoliEsclusiPdf.length) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 xl:shrink-0 xl:border-l xl:border-t-0 xl:bg-transparent">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           {sconto.errore ? <span className="text-amber-800">{tr("Da correggere")}</span> : importiParziali && <span className="text-amber-800">{tr("Parziale")}</span>}
           {!!bozza.capitoliEsclusiPdf.length && <span className="text-muted-foreground">{tr("Capitoli inclusi nel PDF")}</span>}
