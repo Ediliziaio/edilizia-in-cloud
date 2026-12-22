@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Clock, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,12 +14,14 @@ const PUNTO: Record<GruppoOggi, string> = {
   non_timbra: "bg-blue-500", altrove: "bg-indigo-500", assente: "bg-sky-500", riposo: "bg-slate-300", senza_orario: "bg-slate-300",
 };
 const TUTTI = "__tutti__";
+/** Due righe da tre: la pagina serve anche a guardare il registro qui sotto. */
+const PER_PAGINA = 6;
 
 /**
  * «Chi è atteso oggi»: per primi quelli che mancano, col telefono e la registrazione a portata di mano.
  * Fino al 22/12/2026 diceva solo chi aveva timbrato: chi era di riposo, in ferie o non timbra mai finiva in «Non ha timbrato».
  */
-export function PannelloPresenze({ persone, onRegistra }: { persone: PersonaOggi[]; /** Solo per chi può modificare. */ onRegistra?: (profiloId: string) => void }) {
+export function PannelloPresenze({ persone, onRegistra, azioni }: { persone: PersonaOggi[]; /** Accanto al titolo. */ azioni?: ReactNode; /** Solo per chi può modificare. */ onRegistra?: (profiloId: string) => void }) {
   const t = useT();
   const [reparto, setReparto] = useState(TUTTI);
   const [scelto, setScelto] = useState<GruppoOggi | null>(null);
@@ -38,7 +40,7 @@ export function PannelloPresenze({ persone, onRegistra }: { persone: PersonaOggi
   const elenco = attivo ? perGruppo.get(attivo)! : [];
   const dentro = (perGruppo.get("in_azienda")?.length ?? 0) + (perGruppo.get("in_pausa")?.length ?? 0);
   const key = `${reparto}:${attivo}`;
-  const page = Math.min(paging.key === key ? paging.page : 0, Math.max(0, Math.ceil(elenco.length / 12) - 1));
+  const page = Math.min(paging.key === key ? paging.page : 0, Math.max(0, Math.ceil(elenco.length / PER_PAGINA) - 1));
 
   const dettaglio = (p: PersonaOggi) => {
     if (p.nota) return t(p.nota);
@@ -57,6 +59,8 @@ export function PannelloPresenze({ persone, onRegistra }: { persone: PersonaOggi
             {t("Chi è atteso oggi")}
             <span className="text-sm font-normal text-muted-foreground tabular-nums">{t("{n} in azienda ora", { n: dentro })}</span>
           </CardTitle>
+          <div className="flex flex-wrap items-center gap-2 max-sm:-ml-3">
+          {azioni}
           {reparti.length > 1 && (
             <Select value={reparto} onValueChange={setReparto}>
               <SelectTrigger className="h-8 w-[180px] text-xs max-sm:hidden" aria-label={t("Reparto")}><SelectValue /></SelectTrigger>
@@ -66,6 +70,7 @@ export function PannelloPresenze({ persone, onRegistra }: { persone: PersonaOggi
               </SelectContent>
             </Select>
           )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-3 max-sm:p-3 max-sm:pt-0">
@@ -81,7 +86,7 @@ export function PannelloPresenze({ persone, onRegistra }: { persone: PersonaOggi
             ))}
           </div>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {elenco.slice(page * 12, (page + 1) * 12).map((p) => (
+            {elenco.slice(page * PER_PAGINA, (page + 1) * PER_PAGINA).map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-lg border p-2">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: p.colore || "#0EA5E9" }} aria-hidden="true">
                   {p.nome?.[0]}{p.cognome?.[0]}
@@ -100,7 +105,7 @@ export function PannelloPresenze({ persone, onRegistra }: { persone: PersonaOggi
             ))}
           </ul>
         </>}
-        <HrPager total={elenco.length} pageSize={12} page={page} onPage={(value) => setPaging({ key, page: value })} />
+        <HrPager total={elenco.length} pageSize={PER_PAGINA} page={page} onPage={(value) => setPaging({ key, page: value })} />
         {attivo === "manca" && <p className="text-xs text-muted-foreground">{t("Di solito timbrano, l'orario è iniziato da almeno un quarto d'ora e non risulta un'assenza.")}</p>}
         {attivo === "non_timbra" && <p className="text-xs text-muted-foreground">{t("Secondo l'orario oggi lavorano, ma nell'ultimo mese non hanno timbrato con regolarità.")}</p>}
         {attivo === "senza_orario" && <p className="text-xs text-muted-foreground">{t("Con giorni e orario nella scheda si può dire se manca qualcuno.")}</p>}

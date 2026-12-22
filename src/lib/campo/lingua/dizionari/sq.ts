@@ -76560,5 +76560,6 @@ const dizionario: Dizionario = {
   "{n} giornate sistemate": "{n} ditë të rregulluara",
   "{n} in azienda ora": "{n} tani në firmë",
   "{n} volte, dal {dal} al {al}": "{n} herë, nga {dal} deri më {al}",
+  "Guarda gli ultimi 7 giorni": "Shiko 7 ditët e fundit",
 };
 export default dizionario;

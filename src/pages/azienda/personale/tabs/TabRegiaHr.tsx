@@ -127,7 +127,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
     return [pieni([
       { ...persone("mancano", t("Attesi, non hanno ancora timbrato"), UserRoundX, attesiQ.persone.filter((p) => p.gruppo === "manca")), tab: "timbrature", parametri: undefined },
       cosa("richieste", t("Richieste da decidere"), (richieste ?? []).map((r) => nomeDi(r.profilo ?? {})), CalendarCheck, "richieste"),
-      cosa("uscite", t("Uscite non timbrate"), usciteQ.uscite.map((u) => u.nome), AlarmClock, "timbrature"),
+      cosa("uscite", t("Uscite non timbrate"), usciteQ.uscite.map((u) => u.nome), AlarmClock, "timbrature", { filtro: "uscite" }),
       ...(daChiudereQ.data ? [{ chiave: "mese", titolo: t("Mese da chiudere"), quante: 1, icona: CalendarCheck, tab: "presenze", parametri: { chiudi_mese: meseScorso },
         nomi: [new Date(`${meseScorso}-15T12:00:00`).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" })] }] : []),
       cosa("scaduti", t("Documenti scaduti"), docs.filter((d) => d.stato === "scaduto").map((d) => d.persona), FileWarning, "documenti", { filtro: "scaduto" }),

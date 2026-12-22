@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -9,31 +11,35 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 import type { UscitaDimenticata } from "@/lib/personale/usciteDimenticate";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const PRIME = 5;
-
-/** Chi ha dimenticato di timbrare l'uscita, con l'orario da mettere sulla stessa riga. Se non manca niente non si vede. */
-export function UsciteDimenticate() {
+/**
+ * Chi ha dimenticato di timbrare l'uscita: un pulsante piccolo che apre l'elenco. Se non manca niente non si vede.
+ * Prima l'elenco stava aperto in cima alle Timbrature e spingeva giù il resto (Florin, 22/12/2026).
+ */
+export function UsciteDimenticate({ aperte = false }: { /** Si arriva già con l'elenco aperto, dalla Regia. */ aperte?: boolean }) {
   const t = useT();
   const permessi = usePermissions();
   const { uscite, isError, refetch } = useUsciteDimenticate();
-  const [tutte, setTutte] = useState(false);
+  const [aperto, setAperto] = useState(aperte);
   if (isError) return <HrQueryError label={t("Uscite non timbrate")} onRetry={refetch} />;
   if (!uscite.length) return null;
   const scrive = !permessi.isLoading && !!permessi.canEditPersone && !permessi.solaLettura;
-  return (
-    <section aria-label={t("Uscite non timbrate")} className="overflow-hidden rounded-lg border border-amber-300 bg-card">
-      <div className="bg-amber-50 px-3 py-2">
-        <h3 className="text-sm font-semibold text-amber-950">{t("Uscite non timbrate")} · {uscite.length}</h3>
-        <p className="text-xs text-amber-900">{t("Senza uscita le ore di quel giorno non si contano. Metti l'orario: le ore si calcolano da sole.")}</p>
-      </div>
-      <ul className="divide-y">
-        {(tutte ? uscite : uscite.slice(0, PRIME)).map((u) => <Riga key={`${u.profiloId}-${u.giorno}`} uscita={u} scrive={scrive} />)}
-      </ul>
-      {uscite.length > PRIME && <Button variant="ghost" size="sm" className="w-full rounded-none border-t" onClick={() => setTutte((v) => !v)}>
-        {tutte ? t("Mostra meno") : t("Mostra tutte ({n})", { n: uscite.length })}
-      </Button>}
-    </section>
-  );
+  return <>
+    <Button type="button" variant="ghost" size="sm" className="min-h-9 gap-2 font-normal max-sm:min-h-11" aria-haspopup="dialog" onClick={() => setAperto(true)}>
+      <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />{t("Uscite non timbrate")} · {uscite.length}
+      <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+    </Button>
+    <Dialog open={aperto} onOpenChange={setAperto}>
+      <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t("Uscite non timbrate")} · {uscite.length}</DialogTitle>
+          <DialogDescription>{t("Senza uscita le ore di quel giorno non si contano. Metti l'orario: le ore si calcolano da sole.")}</DialogDescription>
+        </DialogHeader>
+        <ul className="min-h-0 divide-y overflow-y-auto rounded-lg border">
+          {uscite.map((u) => <Riga key={`${u.profiloId}-${u.giorno}`} uscita={u} scrive={scrive} />)}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  </>;
 }
 
 function Riga({ uscita, scrive }: { uscita: UscitaDimenticata; scrive: boolean }) {

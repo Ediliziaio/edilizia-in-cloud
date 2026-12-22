@@ -76283,5 +76283,6 @@ const dizionario: Dizionario = {
   "{n} giornate sistemate": "{n} أيام تصلحو",
   "{n} in azienda ora": "{n} دابا فالشركة",
   "{n} volte, dal {dal} al {al}": "{n} مرات، من {dal} حتى {al}",
+  "Guarda gli ultimi 7 giorni": "شوف آخر 7 أيام",
 };
 export default dizionario;

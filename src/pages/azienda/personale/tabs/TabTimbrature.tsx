@@ -7,6 +7,8 @@ import { useTimbratureAdmin, scaricaTimbratureAdmin, LIMITE_ELENCO_TIMBRATURE, t
 import { useAttesiOggi } from "@/hooks/useAttesiOggi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
+import { UsciteDimenticate } from "@/components/personale/UsciteDimenticate";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { PannelloPresenze } from "./PannelloPresenze";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { filtraTimbrature, valoriDistinti, type Raggruppa, type RigaTimbratura } from "@/lib/personale/timbrature";
@@ -58,11 +60,7 @@ type CampoOrfanaRow = Tables<"campo_timbrature"> & {
   order?: { order_code: string | null; description: string | null } | null;
 };
 
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Dati temporaneamente non disponibili";
-}
-
-export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoIniziale?: string | null; profiloIniziale?: string | null } = {}) {
+export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }: { usciteAperte?: boolean; giornoIniziale?: string | null; profiloIniziale?: string | null } = {}) {
   const tr = useT();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const giorno = giornoIniziale && /^\d{4}-\d{2}-\d{2}$/.test(giornoIniziale) && !Number.isNaN(Date.parse(giornoIniziale)) ? giornoIniziale : today;
@@ -113,6 +111,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
     },
     enabled: !!companyId,
   });
+  const uscite = giornoIniziale ? null : <UsciteDimenticate aperte={usciteAperte} />;
   const timbratureTimedOut = useLoadingTimeout(isLoading);
 
   const normalizedFilter = filterName.trim().toLowerCase();
@@ -143,6 +142,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
     { chiave: "note", titolo: tr("Note"), valore: (t) => t.note, classe: "hidden lg:table-cell" },
   ]);
 
+  const giornoBreve = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlCampo(), { weekday: "short", day: "numeric", month: "short", ...(d.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" as const }) });
   const impostaPeriodo = (da: string, a: string) => { setDateFrom(da); setDateTo(a); };
   const inizioMese = (offset: number) => {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offset);
@@ -166,7 +166,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
       else await esportaTimbratureXlsx({ righe, da: rangeFrom, a: rangeTo, raggruppa });
       toast.success(tr("{n} timbrature esportate", { n: righe.length }));
     } catch (e) {
-      toast.error(tr("Esportazione non riuscita"), { description: getErrorMessage(e) });
+      toast.error(tr("Esportazione non riuscita"), { description: messaggioErrore(e, tr("Dati temporaneamente non disponibili")) });
     } finally {
       setEsportando(false);
     }
@@ -182,9 +182,10 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
   return (
     <div className="space-y-4 max-sm:space-y-3">
       {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
+      {attesi.isError && uscite}
       {attesi.isError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={attesi.refetch} />
         : attesi.isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p>
-        : <PannelloPresenze persone={attesi.persone} onRegistra={scrive ? setDaRegistrare : undefined} />}
+        : <PannelloPresenze azioni={uscite} persone={attesi.persone} onRegistra={scrive ? setDaRegistrare : undefined} />}
       {daRegistrare && <Suspense fallback={null}>
         <RegistraPresenzaDialog personaIniziale={daRegistrare} modoIniziale="assenza" dataIniziale={today} oggi={today} onClose={() => setDaRegistrare(null)} onSaved={() => setDaRegistrare(null)} />
       </Suspense>}
@@ -221,7 +222,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
             ))}
           </div>
           <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-[150px]" aria-label={tr("Dal")} />
-          <span className="text-sm text-muted-foreground">a</span>
+          <span className="text-sm text-muted-foreground" aria-hidden="true">–</span>
           <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-[150px]" aria-label={tr("Al")} />
 
           <DropdownMenu>
@@ -248,6 +249,8 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
 
         <div className="flex flex-wrap items-center gap-2">
           <Input placeholder={tr("Cerca persona o cantiere...")} value={filterName} onChange={(e) => setFilterName(e.target.value)} className="max-w-[220px]" />
+          {/* Senza timbrature non c'è niente da filtrare: restano solo date e ricerca. */}
+          {(timbrature.length > 0 || nFiltri > 0) && <>
           <Select value={filtroReparto} onValueChange={setFiltroReparto}>
             <SelectTrigger className="h-9 w-[160px]" aria-label={tr("Reparto")}><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -272,6 +275,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
               <SelectItem value="pausa_fine">{tr("Fine pausa")}</SelectItem>
             </SelectContent>
           </Select>
+          </>}
           {nFiltri > 0 && (
             <Button variant="ghost" size="sm" onClick={() => { setFiltroReparto(TUTTI); setFiltroRuolo(TUTTI); setFiltroTipo(TUTTI); }}>
               {tr("Azzera filtri")}
@@ -317,7 +321,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
       <Card className={!isLoading && !isError && filtered.length > 0 ? "max-sm:hidden" : "max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"}>
         <CardContent className="p-0">
           <Table>
-            <TableHeader className="max-sm:hidden">
+            <TableHeader className={filtered.length ? "max-sm:hidden" : "hidden"}>
               <TableRow>
                 {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
               </TableRow>
@@ -336,7 +340,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
                       <AlertCircle className="h-10 w-10 text-amber-500" aria-hidden="true" />
                       <p className="text-sm font-medium text-foreground">{tr("Timbrature non caricate")}</p>
                       <p className="max-w-md text-xs text-muted-foreground">
-                        {isError ? getErrorMessage(error) : tr("La risposta sta impiegando troppo tempo. Puoi riprovare senza cambiare pagina.")}
+                        {isError ? messaggioErrore(error, tr("Dati temporaneamente non disponibili")) : tr("La risposta sta impiegando troppo tempo. Puoi riprovare senza cambiare pagina.")}
                       </p>
                       <Button size="sm" variant="outline" onClick={() => refetch()}>
                         {isFetching ? tr("Forza nuovo tentativo") : tr("Riprova")}
@@ -348,14 +352,15 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
                 <TableRow>
                   <TableCell colSpan={tab.quante}>
                     {/* Mobile: una riga di testo. */}
-                    <div className="flex flex-col items-center justify-center py-12 gap-2 text-center max-sm:py-1">
-                      <Clock className="h-10 w-10 text-muted-foreground/40 max-sm:hidden" aria-hidden="true" />
+                    <div className="flex flex-col items-center justify-center py-6 gap-1 text-center max-sm:py-1">
                       <p className="text-sm font-medium text-foreground max-sm:text-xs max-sm:font-normal max-sm:text-muted-foreground">{tr("Nessuna timbratura trovata")}</p>
                       <p className="text-xs text-muted-foreground max-sm:hidden">
                         {filterName
                           ? tr("Nessuna timbratura per \"{filterName}\" nel periodo selezionato.", { filterName: String(filterName ?? "") })
                           : tr("Non ci sono timbrature nel periodo selezionato. Prova a cambiare le date.")}
                       </p>
+                      {rangeFrom === today && rangeTo === today && !filterName && nFiltri === 0 && !profilo &&
+                        <Button size="sm" variant="outline" className="mt-2 max-sm:min-h-11" onClick={() => impostaPeriodo(settimana, today)}>{tr("Guarda gli ultimi 7 giorni")}</Button>}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -368,7 +373,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
                       {tab.celle({
                         quando: (
                       <TableCell className="text-sm">
-                        <div>{t.data_evento}</div>
+                        <div>{giornoBreve(t.data_evento)}</div>
                         <div className="text-muted-foreground">{t.ora_evento?.slice(0, 5)}</div>
                       </TableCell>
                         ),

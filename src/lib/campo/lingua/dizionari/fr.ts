@@ -76283,5 +76283,6 @@ const dizionario: Dizionario = {
   "{n} giornate sistemate": "{n} journées corrigées",
   "{n} in azienda ora": "{n} dans l'entreprise maintenant",
   "{n} volte, dal {dal} al {al}": "{n} fois, du {dal} au {al}",
+  "Guarda gli ultimi 7 giorni": "Voir les 7 derniers jours",
 };
 export default dizionario;

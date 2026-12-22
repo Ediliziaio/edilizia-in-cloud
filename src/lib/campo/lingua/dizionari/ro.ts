@@ -76580,5 +76580,6 @@ const dizionario: Dizionario = {
   "{n} giornate sistemate": "{n} zile rezolvate",
   "{n} in azienda ora": "{n} acum în firmă",
   "{n} volte, dal {dal} al {al}": "de {n} ori, din {dal} până în {al}",
+  "Guarda gli ultimi 7 giorni": "Vezi ultimele 7 zile",
 };
 export default dizionario;

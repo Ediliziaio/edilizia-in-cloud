@@ -87,6 +87,8 @@ it("accende le presenze di chi non timbra, lasciando fuori chi si toglie", async
 it("l'uscita dimenticata si corregge sulla riga, mai prima dell'ultima timbratura", async () => {
   m.uscite = [{ profiloId: "A", nome: "Persona A", giorno: "2026-12-21", entrata: "08:00", ultima: "13:00", proposta: "17:00" }];
   mostra(<UsciteDimenticate />);
+  expect(screen.queryByLabelText(/Uscita di Persona A/)).toBeNull(); // chiuso: solo il pulsante
+  fireEvent.click(screen.getByRole("button", { name: "Uscite non timbrate · 1" }));
   const ora = screen.getByLabelText(/Uscita di Persona A/) as HTMLInputElement;
   expect(ora.value).toBe("17:00");
   fireEvent.change(ora, { target: { value: "12:00" } });
@@ -94,7 +96,8 @@ it("l'uscita dimenticata si corregge sulla riga, mai prima dell'ultima timbratur
   fireEvent.change(ora, { target: { value: "17:30" } });
   fireEvent.click(screen.getByRole("button", { name: "Salva" }));
   await waitFor(() => expect(m.aggiungi.mock.calls[0][0]).toMatchObject({ ora: "17:30", uscita: { giorno: "2026-12-21" } }));
-  cleanup(); m.sola = true; mostra(<UsciteDimenticate />);
+  cleanup(); m.sola = true; mostra(<UsciteDimenticate aperte />);
+  expect(screen.getByText("Persona A")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Salva" })).toBeNull();
 });
 

@@ -23,7 +23,6 @@ const TabProfili = lazy(() => import("./tabs/TabProfili").then(m => ({ default: 
 const TabCedolini = lazy(() => import("./tabs/TabCedolini").then(m => ({ default: m.TabCedolini })));
 const TabGpsPercorsi = lazy(() => import("./tabs/TabGpsPercorsi").then(m => ({ default: m.TabGpsPercorsi })));
 const TabDocumenti = lazy(() => import("./tabs/TabDocumenti").then(m => ({ default: m.TabDocumenti })));
-const UsciteDimenticate = lazy(() => import("@/components/personale/UsciteDimenticate").then(m => ({ default: m.UsciteDimenticate })));
 const TabCandidati = lazy(() => import("./tabs/TabCandidati").then(m => ({ default: m.TabCandidati })));
 import { useFleetTrackAccess } from "@/hooks/useFleetTrackAccess";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -245,12 +244,12 @@ function PersonaleContent() {
           rimuoviProfiloIniziale={() => rimuoviParametro("hr_profilo")} /></Suspense></TabsContent>
         <TabsContent value="timbrature"><Suspense fallback={<TabFallback />}>
           <div className="space-y-4">
-            {!giornoIniziale && <UsciteDimenticate />}
+            {/* Sul telefono prima chi manca oggi, poi il registro delle ore: è lungo e lo spingeva in fondo. */}
+            <TabTimbrature usciteAperte={filtro === "uscite"} key={`${giornoIniziale ?? ""}:${profiloIniziale ?? ""}`} giornoIniziale={giornoIniziale}
+              profiloIniziale={giornoIniziale ? profiloIniziale : null} />
             {isMobile && <RegistroOreGiornaliere />}
             {isMobile && <button type="button" className="min-h-11 rounded-md border bg-white px-3 text-sm font-medium hover:bg-slate-50"
               onClick={() => handleTabChange("presenze")}>{t("Apri prospetto mensile")}</button>}
-            <TabTimbrature key={`${giornoIniziale ?? ""}:${profiloIniziale ?? ""}`} giornoIniziale={giornoIniziale}
-              profiloIniziale={giornoIniziale ? profiloIniziale : null} />
           </div>
         </Suspense></TabsContent>
         <TabsContent value="presenze"><Suspense fallback={<TabFallback />}><TabPresenze /></Suspense></TabsContent>
