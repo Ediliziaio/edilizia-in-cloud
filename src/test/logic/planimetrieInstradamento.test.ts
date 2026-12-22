@@ -43,7 +43,7 @@ const casaL: CasaDaAttraversare = {
 
 describe("dove passa una linea", () => {
   it("in una stanza sola fa un angolo, con gli stessi metri di prima", () => {
-    const stanza = { muri: [], stanze: [{ contorno: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }] }] };
+    const stanza: CasaDaAttraversare = { muri: [], stanze: [{ contorno: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }] }] };
     const p = intero(stanza, { x: 10, y: 20 }, { x: 300, y: 200 });
     expect(p).toHaveLength(3);
     expect(cm(p)).toBe(290 + 180);

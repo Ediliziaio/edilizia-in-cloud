@@ -13,8 +13,8 @@ function nelDisegno(el: Element, angoli: Punto[]): Riquadro {
   const passi: string[] = [];
   for (let e: Element | null = el; e && e.tagName !== "svg"; e = e.parentElement) passi.unshift(e.getAttribute("transform") ?? "");
   // Il primo passo è lo spostamento di tutta la pianta sullo schermo: uguale per tutti, non cambia i confronti.
-  const mosse = passi.join(" ").match(/(translate|rotate|scale)\([^)]*\)/g) ?? [];
-  const punti = angoli.map(p => mosse.reduceRight((q, mossa) => {
+  const mosse: string[] = passi.join(" ").match(/(translate|rotate|scale)\([^)]*\)/g) ?? [];
+  const punti = angoli.map(p => mosse.reduceRight<Punto>((q, mossa) => {
     const [a, b = 0] = mossa.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
     if (mossa.startsWith("translate")) return { x: q.x + a, y: q.y + b };
     if (mossa.startsWith("scale")) return { x: q.x * a, y: q.y * (mossa.includes(",") || mossa.trim().includes(" ") ? b : a) };

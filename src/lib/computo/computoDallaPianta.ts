@@ -106,7 +106,7 @@ export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPiant
       else if (lavoro.quantita > 0) disegnati.push({ ...voce, chiave, oggetto });
     });
     const grezze = preparate ?? righeOpere(doc, livello.id, proposta.id);
-    const righe = fonti ? conPrezziProposti(grezze, fonti) : grezze.map(r => ({ ...r, prezzo: undefined }));
+    const righe = fonti ? conPrezziProposti(grezze, fonti) : grezze.map((r): RigaStudio => ({ ...r, prezzo: undefined }));
     const perId = new Map(righe.map(r => [r.id, r]));
     // Un oggetto disegnato resta una misura sua, nella sua stanza, col prezzo della riga di studio che
     // lo conta. Quello che gli oggetti non coprono (il resto della riga) entra come riga di studio.
@@ -117,7 +117,7 @@ export function misureDalProgetto(doc: Planimetria, origine: OrigineComputoPiant
         capitolo: nomeGenere(d.lavoro.genere), unita: UNITA_LAVORO[d.lavoro.unita], quantita: d.lavoro.quantita, origine: d.origine, oggetto: d.oggetto, calcolo: d.calcolo,
       };
       const { ids, misuraPropria } = righeDiOggetto(doc, livello, proposta, d.oggetto);
-      const candidate = ids.flatMap(id => perId.get(id) ?? []);
+      const candidate = ids.map(id => perId.get(id)).filter(r => !!r);
       const riga = misuraPropria ? undefined : candidate.find(r => UNITA_STUDIO[r.unita] === base.unita &&
         (r.quantita ?? 0) - (coperte.get(r.id) ?? 0) >= d.lavoro.quantita - 0.011);
       if (!riga) {

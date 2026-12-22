@@ -219,7 +219,7 @@ function confronta(doc: Planimetria, livello: Livello, proposta: Proposta, fatto
     if (!dettaglio) { aggiungi(stanza, lavoro); return; }
     const { ids, misuraPropria } = indotta ? { ids: [indotta], misuraPropria: false } : righeDiOggetto(doc, livello, proposta, dettaglio.oggetto);
     if (misuraPropria) return; // la riga di studio entra in fondo, con la sua misura
-    const candidate = ids.flatMap(id => perId.get(id) ?? []);
+    const candidate = ids.map(id => perId.get(id)).filter(r => !!r);
     const unica = !!indotta || dettaglio.oggetto.tipo === "muro" || dettaglio.oggetto.tipo === "apertura";
     if (unica) {
       const r = candidate[0];

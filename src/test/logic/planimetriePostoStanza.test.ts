@@ -8,7 +8,7 @@ import { aggiungiStanza, aggiungiStanzaDaMisure, provaPosto, rettangolo, stanzaG
 import { comandiDaChatDisegno } from "@/components/planimetrie/editor/comandiChat";
 import { piantaCollaudo } from "../fixtures/piantaCollaudo";
 import { interniSovrapposti } from "../../../shared/planimetrie/geometria";
-import { verificaPianta } from "../../../shared/planimetrie/verifiche";
+import { controllaPlanimetria } from "../../../shared/planimetrie/controllo";
 
 const LATI: LatoStanza[] = ["destra", "sinistra", "sopra", "sotto"];
 const luce = (c: Punto[]) => {
@@ -127,6 +127,5 @@ it("la chat affianca una stanza anche a un muro da 30, che prima rifiutava", () 
   const { passi, avvisi } = comandiDaChatDisegno(base, "fatto", "Studio 3,00 x 2,50 m a sinistra della sala");
   expect(avvisi).toEqual([]);
   expect(luce(contornoInterno(passi[0].pianta, nuova(passi[0].pianta)))).toEqual([300, 250]);
-  const doc = aPlanimetria(passi[0].pianta);
-  expect(verificaPianta(doc, "fatto").filter(v => v.esito === "errore")).toEqual([]);
+  expect(controllaPlanimetria(aPlanimetria(passi[0].pianta)).filter(p => p.gravita === "errore")).toEqual([]);
 });

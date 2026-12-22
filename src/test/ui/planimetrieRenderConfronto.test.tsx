@@ -8,7 +8,7 @@ import bilocale from "../../../shared/planimetrie/esempi/bilocale.json";
 const richieste = vi.hoisted(() => ({ avvia: vi.fn(), aggiorna: vi.fn(), sessioni: [] as RenderDellaPianta[] }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" }, user: { id: "utente" } }) }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: richieste.aggiorna }) }));
-vi.mock("@/lib/planimetrie/fontiPrezzi", () => ({ useFontiPrezzi: () => ({ fonti: { listino: [], prezzario: {}, prezzarioNome: null }, pronte: true }) }));
+vi.mock("@/lib/planimetrie/fontiPrezzi", () => ({ useFontiPrezzi: () => ({ fonti: { listino: [] as unknown[], prezzario: {}, prezzarioNome: null as string | null }, pronte: true }) }));
 vi.mock("@/lib/planimetrie/archivio", () => ({ useSalvaVersionePlanimetria: () => ({}) }));
 vi.mock("@/lib/planimetrie/render/renderDallaPianta", () => ({
   useRenderDellaPianta: () => ({ data: richieste.sessioni }), chiaviRenderPianta: { dellaPianta: () => ["pianta"] },

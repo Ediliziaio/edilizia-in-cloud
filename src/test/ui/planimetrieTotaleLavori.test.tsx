@@ -12,7 +12,7 @@ import { piantaCollaudo, piantaCollaudoConVariante } from "../fixtures/piantaCol
 
 const f = vi.hoisted(() => ({ vede: true }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewPreventivi: f.vede }) }));
-vi.mock("@/lib/planimetrie/fontiPrezzi", () => ({ useFontiPrezzi: () => ({ fonti: { listino: [], prezzario: {}, prezzarioNome: null } }) }));
+vi.mock("@/lib/planimetrie/fontiPrezzi", () => ({ useFontiPrezzi: () => ({ fonti: { listino: [] as unknown[], prezzario: {}, prezzarioNome: null as string | null } }) }));
 
 /** Gli spazi dei formati numerici non sono quelli della tastiera. */
 const piano = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
@@ -22,7 +22,7 @@ function conParteSospesa() {
   const d = piantaCollaudoConVariante(), p = d.livelli[0].proposte[0];
   d.livelli[0].fatto.muri = d.livelli[0].fatto.muri.map(m => m.id === "t4" ? { ...m, funzioneDaVerificare: true } : m);
   p.muri = p.muri.map(m => m.id === "t4" ? { ...m, stato: "da_demolire", funzioneDaVerificare: true } : m);
-  p.aree = [{ id: "prato1", tipo: "prato", contorno: [{ x: -600, y: 800 }, { x: -100, y: 800 }, { x: -100, y: 1200 }, { x: -600, y: 1200 }], stato: "nuovo", origine: "rilevata" }];
+  p.aree = [{ id: "prato1", tipo: "prato", contorno: [{ x: -600, y: 800 }, { x: -100, y: 800 }, { x: -100, y: 1200 }, { x: -600, y: 1200 }], stato: "nuovo" }];
   return d;
 }
 const righe = (d: ReturnType<typeof conParteSospesa>) => conPrezziProposti(studioVariante(d, "A").righe, FONTI_VUOTE);
