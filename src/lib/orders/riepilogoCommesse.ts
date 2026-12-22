@@ -44,7 +44,7 @@ export const CATALOGO_RIQUADRI: readonly VoceCatalogo[] = [
   { id: "ticket_medio", nome: "Valore medio commessa", spiegazione: "Totale acquisito diviso per il numero di commesse.", permesso: "importi", gruppo: "commesse" },
   { id: "fatturato", nome: "Fatturato dell'anno", spiegazione: "Registro vendite dell'anno, imponibile, tutta l'azienda.", permesso: "fatturazione", gruppo: "commesse" },
   { id: "costi", nome: "Costi delle commesse", spiegazione: "Costi registrati sulle commesse del periodo; non include i costi fissi aziendali non attribuiti alle commesse.", permesso: "costi", gruppo: "commesse" },
-  { id: "margine", nome: "Margine", spiegazione: "Margine sulle commesse che hanno costi registrati.", permesso: "margini", gruppo: "commesse" },
+  { id: "margine", nome: "Contratto − costi", spiegazione: "Contratto meno costi registrati finora, sulle commesse con contratto e costi.", permesso: "margini", gruppo: "commesse" },
   { id: "appalti_valore", nome: "Valore appalti in corso", spiegazione: "Contratti con atti e varianti, appalti in corso.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_da_eseguire", nome: "Lavori da eseguire", spiegazione: "Valore degli appalti meno l'eseguito.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_da_incassare", nome: "Da incassare sugli appalti", spiegazione: "Fatturato agli appalti non ancora incassato.", permesso: "importi", gruppo: "appalti" },

@@ -160,6 +160,7 @@ var VESTE_VULCANO = Object.freeze({
   logoCopertinaLarghezzaMax: 460,
   piedeFont: FONT_EB_GARAMOND,
   piedeColore: "#1C1650",
+  numeroAutomaticoComputo: true,
   // Dall'esempio del titolare (10/11/2026), parola per parola: «–» nelle sedi, «/» fra le due, quattro spazi fra
   // P.IVA e telefono. L'email in azzurro sottolineata, come nell'esempio; il resto nel blu del piè.
   piedeRighe: Object.freeze([
@@ -747,7 +748,8 @@ function validateVariationWorkspace(raw, rawContext) {
   content.lines = source.lines.map((line) => {
     if (!line || typeof line !== "object" || !isVariationUuid(line.id) || typeof line.description !== "string" || line.description.length > 1e3 || typeof line.quantity !== "string" || line.quantity.length > 30 || typeof line.price !== "string" || line.price.length > 30) throw new Error("Voce della variante non valida.");
     if (line.unit !== void 0 && (typeof line.unit !== "string" || line.unit.length > 20)) throw new Error("Unit\xE0 di misura della voce non valida.");
-    return { id: line.id, description: line.description, quantity: line.quantity, price: line.price, ...line.unit ? { unit: line.unit } : {} };
+    if (line.cost !== void 0 && (typeof line.cost !== "string" || line.cost.length > 30)) throw new Error("Costo della voce non valido.");
+    return { id: line.id, description: line.description, quantity: line.quantity, price: line.price, ...line.unit ? { unit: line.unit } : {}, ...line.cost ? { cost: line.cost } : {} };
   });
   if (source.destinazione !== void 0) {
     if (!["nuova", "fase"].includes(String(source.destinazione))) throw new Error("Destinazione del lavoro non valida.");

@@ -11,7 +11,9 @@ const icons = {
   finanza: Wallet,
 };
 
-export function OrderDetailNavigation({operational=false,conCosti=true}:{operational?:boolean;conCosti?:boolean}) {
+export function OrderDetailNavigation({operational=false,conCosti=true,onAnticipa}:{operational?:boolean;conCosti?:boolean;
+  /** Il puntatore o il focus è sulla scheda: chi vuole ne prepara i dati prima del clic. */
+  onAnticipa?:(tab:string)=>void}) {
   const t = useT();
   const schede = ORDER_DETAIL_TABS.filter(tab => (!operational || tab.value !== "finanza") && (conCosti || tab.value !== "costi"));
   return (
@@ -30,6 +32,8 @@ export function OrderDetailNavigation({operational=false,conCosti=true}:{operati
             <TabsTrigger
               key={tab.value}
               value={tab.value}
+              onPointerEnter={onAnticipa && (() => onAnticipa(tab.value))}
+              onFocus={onAnticipa && (() => onAnticipa(tab.value))}
               aria-label={t(tab.label)}
               className="min-h-11 min-w-0 flex-1 flex-col gap-0.5 whitespace-normal px-1 py-1.5 text-[11px] leading-tight sm:gap-1 sm:py-2 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-800 lg:flex-row lg:gap-1.5 lg:px-3 sm:text-sm"
             >

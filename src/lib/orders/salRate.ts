@@ -35,18 +35,18 @@ export function rataDaSal(nettoDaFatturare: number, aliquotaIva: number): number
 
 /**
  * L'importo a cui proporre di portare la rata certificata da un SAL, o `null` se non c'è niente da proporre:
- * senza rata, rata incassata, saldo finale (lo calcola il modulo: totale meno le altre), SAL senza importo
- * da fatturare, o importi che già coincidono (per meno di un euro).
+ * senza rata, rata incassata o già fatturata (il documento è uscito con quell'importo), saldo finale (lo calcola
+ * il modulo: totale meno le altre), SAL senza importo da fatturare, o importi che già coincidono (per meno di un euro).
  */
 export function rataDaAllineareAlSal(p: {
-  rata: Pick<Installment, "is_paid"> | null | undefined;
+  rata: Pick<Installment, "is_paid" | "documento_fiscale_id"> | null | undefined;
   saldoFinale: boolean;
   /** L'importo che la rata mostra adesso. */
   importoMostrato: number;
   nettoDaFatturare: number;
   aliquotaIva: number;
 }): number | null {
-  if (!p.rata || p.rata.is_paid || p.saldoFinale || !(p.nettoDaFatturare > 0)) return null;
+  if (!p.rata || p.rata.is_paid || p.rata.documento_fiscale_id || p.saldoFinale || !(p.nettoDaFatturare > 0)) return null;
   const proposto = rataDaSal(p.nettoDaFatturare, p.aliquotaIva);
   return Math.abs(proposto - p.importoMostrato) > 1 ? proposto : null;
 }

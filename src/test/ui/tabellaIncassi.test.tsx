@@ -13,9 +13,9 @@ vi.mock('@/components/orders/RegistraIncassoPrimaNota', () => ({ RegistraIncasso
 const fattura = (c: Partial<FatturaCommessa> = {}): FatturaCommessa => ({ id: 'f1', numero: 'FT-1', data_emissione: '2026-03-10', tipo: 'fattura', stato: 'pagata', totale_documento: 300, totale_da_pagare: 300, importo_pagato: 300, importo_associato: null, ...c });
 const rata = (c: Partial<Installment> = {}): Installment => ({ id: 'r1', position: 0, label: 'Acconto', type: 'deposit', amount: 300, is_paid: true, paid_date: '2026-03-20', documento_fiscale_id: 'f1', fattura: { id: 'f1', numero: 'FT-1', stato: 'pagata', importo_pagato: 300 }, ...c });
 
-const mostra = (rates: Installment[], documents: FatturaCommessa[]) => render(<MemoryRouter>
+const mostra = (rates: Installment[], documents: FatturaCommessa[], onCreaFattura?: (r: Installment) => void) => render(<MemoryRouter>
   <FinancialSummaryReadOnly totalAmount={1000} vatRate={0} paymentType="standard" installments={rates} onInstallmentPaidToggle={vi.fn()}
-    elencoUnificato={(piano) => <FattureIncassiElenco vistaIniziale="tabella" piano={piano} documents={documents} onRetry={() => {}} onDownload={() => {}} />} />
+    elencoUnificato={(piano) => <FattureIncassiElenco vistaIniziale="tabella" piano={piano} documents={documents} onRetry={() => {}} onDownload={() => {}} onCreaFattura={onCreaFattura} />} />
 </MemoryRouter>);
 
 afterEach(cleanup);
@@ -43,7 +43,7 @@ describe('Fatture e incassi in colonna', () => {
     ], [fattura(), fattura({ id: 'f2', numero: 'FT-2', data_emissione: '2026-05-02', stato: 'parzialmente_pagata', totale_documento: 400, totale_da_pagare: 400, importo_pagato: 100 })]);
     const tabella = screen.getByRole('table', { name: 'Rate e fatture del cliente' });
     const teste = within(tabella).getAllByRole('columnheader').map((th) => th.textContent);
-    expect(teste.slice(0, 4)).toEqual(['Data fattura', 'Voce', 'N. fattura', 'Stato']);
+    expect(teste.slice(0, 5)).toEqual(['Data fattura', 'Voce', 'N. fattura', 'Stato fattura', 'Incasso']);
     const righe = within(tabella).getAllByRole('row').slice(1);
     expect(righe.map((r) => r.querySelector('td')?.textContent)).toEqual(['02/05/2026', '10/03/2026', '—']);
     expect(righe[0]).toHaveTextContent('Incassata in parte');
@@ -51,6 +51,37 @@ describe('Fatture e incassi in colonna', () => {
     expect(righe[0]).toHaveTextContent('300,00');
     expect(righe[2]).toHaveTextContent('Saldo');
     expect(righe[2]).toHaveTextContent('Scaduta');
+  });
+
+  it('lo stato della fattura è una colonna sua, diversa dall\'incasso', () => {
+    mostra([
+      rata({ is_paid: false, paid_date: null, amount: 300, fattura: { id: 'f1', numero: 'FT-1', stato: 'emessa', importo_pagato: 0 } }),
+      rata({ id: 'r2', position: 1, label: 'Saldo', type: 'balance', amount: 700, is_paid: false, paid_date: null, documento_fiscale_id: null, fattura: null }),
+    ], [fattura({ stato: 'emessa', importo_pagato: 0, sdi_stato: 'NS' }), fattura({ id: 'f9', numero: 'FT-9', data_emissione: '2026-06-01', stato: 'bozza', importo_pagato: 0 })]);
+    const righe = within(screen.getByRole('table', { name: 'Rate e fatture del cliente' })).getAllByRole('row').slice(1);
+    const riga = (testo: string) => righe.find((r) => r.textContent?.includes(testo))!;
+    expect(riga('Acconto')).toHaveTextContent('Scartata dallo SDI');
+    expect(riga('FT-9')).toHaveTextContent('Bozza');
+    // Una bozza non ha un incasso: lo stato non si ripete nella colonna accanto.
+    expect(within(riga('FT-9')).getAllByText('Bozza')).toHaveLength(1);
+    expect(riga('Saldo')).toHaveTextContent('Senza fattura');
+    expect(riga('Saldo')).toHaveTextContent('Da incassare');
+  });
+
+  it('«Crea fattura» sta solo sulla rata senza fattura e parte da quella', () => {
+    const crea = vi.fn();
+    mostra([rata(), rata({ id: 'r2', position: 1, label: 'Saldo', type: 'balance', amount: 700, is_paid: false, paid_date: null, documento_fiscale_id: null, fattura: null }),
+      rata({ id: 'r3', position: 2, label: 'Vecchia', amount: 50, documento_fiscale_id: null, invoice_id: 'non-letta', fattura: null })], [fattura()], crea);
+    const pulsanti = screen.getAllByRole('button', { name: 'Crea fattura' });
+    expect(pulsanti).toHaveLength(1);
+    fireEvent.click(pulsanti[0]);
+    expect(crea).toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('senza il permesso, o con la fatturazione spenta, la rata resta col trattino', () => {
+    mostra([rata({ documento_fiscale_id: null, fattura: null })], []);
+    expect(screen.queryByRole('button', { name: 'Crea fattura' })).not.toBeInTheDocument();
   });
 
   it('cliccando la testa si ordina, e la riga apre la scheda con i suoi comandi', () => {

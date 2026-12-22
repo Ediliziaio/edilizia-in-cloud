@@ -15,6 +15,7 @@ import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 import type { Ripartizione } from "@/lib/orders/prospettoDocumenti";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
+import type { VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/orders/SpiegazionePrevisioneDialog";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
@@ -25,7 +26,7 @@ import { useSalvaStimeAFinire, useStimeAFinire } from "@/hooks/useStimeAFinire";
 import { toast } from "sonner";
 import {
   previsioneAFinire, vociDaConto,
-  type ColonnePrevisione, type InputPrevisione, type RigaPrevisione,
+  type ColonnePrevisione, type InputPrevisione, type PrevisioneAFinire, type RigaPrevisione,
 } from "@/lib/orders/previsioneAFinire";
 
 type Vista = "oggi" | "fine";
@@ -33,7 +34,7 @@ const eur = (v: number | null | undefined) => (v == null ? "—" : formatCurrenc
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 const segno = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 
-/** Scostamento con testo e simbolo, non solo colore. `costo`: in più è sfavorevole. */
+/** La freccia segue il segno del numero; colore, suggerimento e testo dicono se è sfavorevole (`costo`: in più lo è). */
 function Delta({ v, costo, punti }: { v: number | null; costo?: boolean; punti?: boolean }) {
   const t = useT();
   if (v == null) return <span className="text-muted-foreground">—</span>;
@@ -43,8 +44,8 @@ function Delta({ v, costo, punti }: { v: number | null; costo?: boolean; punti?:
     ? `${segno(v)}${Math.abs(v).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} p.p.`
     : `${segno(v)}${formatCurrency(Math.abs(v))}`;
   return (
-    <span className={cn("font-medium", sfavorevole ? "text-red-700" : "text-emerald-700")}>
-      <span aria-hidden="true">{sfavorevole ? "▼ " : "▲ "}</span>{testo}
+    <span title={sfavorevole ? t("sfavorevole") : t("favorevole")} className={cn("font-medium", sfavorevole ? "text-red-700" : "text-emerald-700")}>
+      <span aria-hidden="true">{v > 0 ? "▲ " : "▼ "}</span>{testo}
       <span className="sr-only"> {sfavorevole ? t("sfavorevole") : t("favorevole")}</span>
     </span>
   );
@@ -77,7 +78,8 @@ export interface PrevisioneFineLavoriProps {
   ricavi: InputPrevisione["ricavi"];
   struttura: InputPrevisione["struttura"];
   /** ODA aperti già dentro il consuntivo dei materiali. */
-  impegniOda: number;
+  /** Impegni degli ordini aperti, per voce (acquistiPerVoce). */
+  impegniOda: Record<string, number>;
   /** Contratti di subappalto: la parte non ancora maturata. */
   subappaltiDaMaturare: number;
   righeSubappalti?: (voce: ColonnePrevisione | null, colonne: number, celle: (v: ColonnePrevisione) => ReactNode) => ReactNode;
@@ -90,6 +92,8 @@ export interface PrevisioneFineLavoriProps {
   approfondimenti?: Partial<Record<string, ReactNode>>;
   riepilogoAcquisti?: React.ReactNode;
   lavoriTerminati?: boolean;
+  /** Riceve la previsione mostrata, senza il ritardo simulato: è quella che va nel documento. */
+  suPrevisione?: (p: PrevisioneAFinire | null) => void;
   indicatori?: IndicatoriCommessa;
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
@@ -170,16 +174,24 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     requestAnimationFrame(() => document.getElementById("ce-riga-" + key)?.scrollIntoView({ block: "center" }));
   };
   const impatto = Math.round(ritardo * (props.quotaMensile ?? 0) * 100) / 100;
-  const { previsione, approssimate } = useMemo(() => {
+  const { previsione, approssimate, daStampare } = useMemo(() => {
     const { voci, approssimate } = vociDaConto(props.righe, {
       lavoriTerminati: props.lavoriTerminati,
-      impegniInclusi: { materiali: props.impegniOda },
+      impegniInclusi: props.impegniOda,
       impegniAggiuntivi: { subappalti: { label: "Subappalti e ditte", importo: props.subappaltiDaMaturare } },
       stime,
     });
-    return { previsione: previsioneAFinire({ ricavi: props.ricavi, voci, struttura: { ...props.struttura, futura: props.struttura.futura == null ? null : props.struttura.futura + impatto } }), approssimate };
+    const con = (ritardoSimulato: number) => previsioneAFinire({ ricavi: props.ricavi, voci,
+      struttura: { ...props.struttura, futura: props.struttura.futura == null ? null : props.struttura.futura + ritardoSimulato } });
+    const previsione = con(impatto);
+    return { previsione, approssimate, daStampare: impatto === 0 ? previsione : con(0) };
   }, [props.righe, props.ricavi, props.struttura, props.lavoriTerminati, props.impegniOda, props.subappaltiDaMaturare, stime, impatto]);
   const p = previsione;
+  const { suPrevisione } = props;
+  useEffect(() => {
+    suPrevisione?.(daStampare);
+    return () => suPrevisione?.(null);
+  }, [suPrevisione, daStampare]);
   const [estesa, estendi] = useState(false);
   useEffect(()=>{
     if(!estesa) return;
@@ -202,7 +214,13 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const periodo = vista === "fine" ? "finale" : "consuntivo";
   const limiteGrafico = vista === "fine" && p.margineDiretto.finale == null;
   const strutturaNota = p.struttura[periodo] != null;
-  const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
+  const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDopoStrutturaMassimo ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
+  // A finale aperto si mostra il limite già certo: una perdita certa non diventa un trattino.
+  const limiti = {
+    costi: `≥ ${formatCurrency(p.costiFinaliNoti)}`,
+    diretto: `≤ ${formatCurrency(p.margineDirettoMassimo)}`,
+    dopo: p.margineDopoStrutturaMassimo == null ? undefined : `≤ ${formatCurrency(p.margineDopoStrutturaMassimo)}`,
+  };
   const titoloMargine = strutturaNota ? t("Margine dopo struttura") : t("Margine diretto");
   const margine = strutturaNota ? p.margineDopoStruttura : p.margineDiretto;
   const percento = (m: number | null, r: number | null) => (m == null || r == null || r <= 0 ? null : Math.round((m / r) * 10000) / 100);
@@ -211,14 +229,14 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   // una voce cade sotto la colonna a cui appartiene.
   const cella = "whitespace-nowrap px-1 py-1.5 text-right tabular-nums max-md:text-[11px] md:px-2";
   const nasc = { budget: "max-md:hidden", oggi: vista === "fine" ? "max-md:hidden" : "", finire: "max-md:hidden", finale: vista === "oggi" ? "max-md:hidden" : "" };
-  const valori = ({ c, forte, costo, margineRiga, limite }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string }) => {
+  const valori = ({ c, forte, costo, margineRiga, limite, perdita }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean }) => {
     const tono = (v: number | null) => (margineRiga && v != null ? (v >= 0 ? "text-emerald-700" : "text-red-700") : "");
     return (
       <>
         <td className={cn(cella, nasc.budget, tono(c.budget))}>{eur(c.budget)}</td>
         <td className={cn(cella, nasc.oggi, tono(c.consuntivo))}>{eur(c.consuntivo)}</td>
         <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{eur(c.aFinire)}</td>
-        <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && "text-muted-foreground")}
+        <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && (perdita ? "text-red-700" : "text-muted-foreground"))}
           title={c.finale == null && limite ? t("Solo i costi già certi: mancano le stime delle voci da stimare.") : undefined}>{c.finale == null && limite ? limite : eur(c.finale)}</td>
         <td className={cn(cella,"ce-delta-cella")}>{margineRiga && c.delta === 0 && (c.finale ?? 0) < 0
             ? <span className="text-red-700">Perdita a budget</span>
@@ -287,7 +305,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             <tr><td colSpan={colonne} className="bg-muted/30 py-2 pl-7 text-xs text-muted-foreground">{t("Nessun costo ad oggi")}</td></tr>
           )}
           {provenienza.map((d) => {
-            const filtro = props.orderId && v.key !== "manodopera" ? filtroDelDettaglio(d.id) : null;
+            const filtro = props.orderId && v.key !== "manodopera" ? filtroDelDettaglio(d.id, v.key as VoceConto) : null;
             return sotto(`${v.key}-p-${d.id}`,
               filtro
                 ? <button type="button" className="max-w-full truncate text-left text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid"
@@ -351,7 +369,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     );
   };
 
-  const totale = ({ label, c, nota, forte, costo, margineRiga, limite, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; spiega: Totale }) => {
+  const totale = ({ label, c, nota, forte, costo, margineRiga, limite, perdita, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean; spiega: Totale }) => {
     const mostraCause = periodo === "finale" && spiega === (strutturaNota ? "margineDopo" : "margineDiretto");
     const extra = mostraCause ? <>
           <div className="max-w-xl py-1">
@@ -396,7 +414,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
         )}
       </th>
-      {valori({ c, forte, costo, margineRiga, limite })}
+      {valori({ c, forte, costo, margineRiga, limite, perdita })}
     </tr>
     {contenuto && aperte[key] && (
       <tr className="bg-muted/20">
@@ -491,7 +509,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             {risultatoFinale < 0 && (
               <p role="status" className="flex items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-300">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                {p.margineDiretto.finale == null ? "Perdita minima sui costi noti" :
+                {p.margineDiretto.finale == null ? (p.margineDopoStrutturaMassimo == null ? "Perdita minima sui costi noti" : t("Perdita minima dopo struttura")) :
                   p.margineDopoStruttura.finale == null ? "Perdita diretta prevista" : "Perdita prevista dopo struttura"}
                 {" · "}{eur(-risultatoFinale)}
               </p>
@@ -542,7 +560,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         <span className="text-muted-foreground">Impegni residui {eur(p.voci.reduce((s,v)=>s+v.coperto,0))} · Altre spese previste {p.voci.some(v=>v.libero==null)?"da stimare":eur(p.voci.reduce((s,v)=>s+(v.libero??0),0))}</span>
       </div>}
       <div className="ce-foglio mt-3 overflow-auto rounded-lg border" role="region" aria-labelledby="ce-fine-lavori" tabIndex={0}>
-        <table className="w-full min-w-[310px] table-fixed text-xs md:min-w-[860px] md:text-sm">
+        <table className="w-full table-fixed text-xs md:min-w-[860px] md:text-sm">
           <thead>
             <tr className="h-10 bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="pl-2 text-left font-medium">{t("Voce")}</th>
@@ -566,9 +584,9 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               </tr>
               {aperte.subappalti && contratti(null)}
             </>}
-            {totale({ label: t("Costi diretti"), c: p.costiDiretti, forte: true, costo: true, spiega: "costi", limite: `≥ ${formatCurrency(p.costiFinaliNoti)}` })}
+            {totale({ label: t("Costi diretti"), c: p.costiDiretti, forte: true, costo: true, spiega: "costi", limite: limiti.costi })}
             {props.mostraMargini && <>
-              {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: `≤ ${formatCurrency(p.margineDirettoMassimo)}` })}
+              {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: limiti.diretto, perdita: p.margineDirettoMassimo < 0 })}
               <tr className="border-t text-muted-foreground">
                 <th scope="row" className="pl-7 py-2 text-left font-medium">{t("Margine diretto %")}</th>
                 {(["budget", "consuntivo", "aFinire", "finale"] as const).map((key, i) => (
@@ -579,7 +597,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 <td className={cella}>—</td>
               </tr>
               {totale({ label: t("Quota struttura"), c: p.struttura, costo: true, spiega: "struttura" })}
-              {totale({ label: t("Margine dopo struttura"), c: p.margineDopoStruttura, forte: true, margineRiga: true, spiega: "margineDopo",
+              {totale({ label: t("Margine dopo struttura"), c: p.margineDopoStruttura, forte: true, margineRiga: true, spiega: "margineDopo", limite: limiti.dopo, perdita: (p.margineDopoStrutturaMassimo ?? 0) < 0,
                 nota: t("gestionale, non l'utile dell'azienda") })}
               {strutturaNota && (
               <tr className="border-t">
@@ -638,19 +656,19 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             note: [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
           costi: { titolo: t("Costi diretti"), descrizione: t("La somma delle voci di costo del cantiere. Clicca una voce per vederne fatture e costi."),
             righe: [...p.voci.map((v, i) => r(v.key, t(v.label), v, { segno: i === 0 ? "" : "+", ...(props.orderId && VOCI_DA_FATTURE.has(v.key) ? { onApri: () => apriVoce(v) } : {}) })),
-              r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true })],
+              r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true, limite: limiti.costi })],
             note: [t("Ad oggi: costi già maturati. A finire: ordini e contratti già firmati più quello che resta da spendere.")] },
           margineDiretto: { titolo: t("Margine diretto"), descrizione: t("Ricavi meno costi diretti, prima delle spese di struttura."),
-            righe: [r("ricavi", t("Ricavi"), contr), r("costi", t("Costi diretti"), p.costiDiretti, { segno: "−" }), r("margine", t("Margine diretto"), p.margineDiretto, { segno: "=", forte: true })],
+            righe: [r("ricavi", t("Ricavi"), contr), r("costi", t("Costi diretti"), p.costiDiretti, { segno: "−", limite: limiti.costi }), r("margine", t("Margine diretto"), p.margineDiretto, { segno: "=", forte: true, limite: limiti.diretto })],
             note: [fonteMaturato] },
           struttura: { titolo: t("Quota struttura"), descrizione: t("La parte delle spese fisse dell'azienda che tocca a questa commessa."),
             righe: [r("struttura", t("Quota struttura"), p.struttura, { forte: true })],
             note: [t("Le spese fisse (ufficio, affitti, personale non di cantiere) si dividono tra le commesse secondo le date dei lavori."), t("Ad oggi: la parte del periodo già trascorsa. A finire: quella che manca fino a fine lavori.")] },
           margineDopo: { titolo: t("Margine dopo struttura"), descrizione: t("Margine diretto meno la quota di struttura: è un dato gestionale, non l'utile dell'azienda."),
-            righe: [r("diretto", t("Margine diretto"), p.margineDiretto), r("struttura", t("Quota struttura"), p.struttura, { segno: "−" }), r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { segno: "=", forte: true })],
+            righe: [r("diretto", t("Margine diretto"), p.margineDiretto, { limite: limiti.diretto }), r("struttura", t("Quota struttura"), p.struttura, { segno: "−" }), r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { segno: "=", forte: true, limite: limiti.dopo })],
             note: [fonteMaturato] },
           marginePct: { titolo: t("Margine %"), descrizione: t("Margine dopo struttura diviso i ricavi della stessa colonna."),
-            righe: [r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura), r("ricavi", t("Ricavi"), contr, { segno: "÷" }), r("pct", t("Margine %"), pctC, { segno: "=", forte: true, percentuale: true })],
+            righe: [r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { limite: limiti.dopo }), r("ricavi", t("Ricavi"), contr, { segno: "÷" }), r("pct", t("Margine %"), pctC, { segno: "=", forte: true, percentuale: true })],
             note: [fonteMaturato] },
         };
         const s = spieg[spiegato];
@@ -658,7 +676,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       })()}
       {finestra && props.orderId && (
         <Suspense fallback={null}>
-          <DettaglioCostiVoceDialog riepilogoAcquisti={finestra.filtro.per === "ordini" || (finestra.filtro.per === "voce" && finestra.filtro.voce === "materiali") ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
+          <DettaglioCostiVoceDialog riepilogoAcquisti={(finestra.filtro.per === "ordini" && (finestra.filtro.voce ?? "materiali") === "materiali") || (finestra.filtro.per === "voce" && finestra.filtro.voce === "materiali") ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
         </Suspense>
       )}
     </section>

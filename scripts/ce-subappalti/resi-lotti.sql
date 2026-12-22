@@ -8,6 +8,9 @@ declare
   o uuid := gen_random_uuid();
   u uuid; i uuid; s uuid; p uuid; x uuid; y uuid; r uuid;
   actual numeric;
+  c record;
+  lettore numeric;
+  incerti bigint;
 begin
   if current_database() !~ '^ce22_[0-9a-f]{10}$'
     or not exists(select from companies where id=a and email='ce22@example.invalid')
@@ -38,6 +41,43 @@ begin
   update warehouse_movements set lot_number='A', costo_provvisorio=true where id=r;
   select round(costo_acquisti,2) into strict actual from private.office_order_economics_base where id=o;
   if actual is distinct from 196.36 then raise exception 'Prezzo provvisorio %',actual; end if;
+  -- Regola del prezzo certo (20291231180400). Stessi casi del test resoAcquisto.
+  -- m: articolo, lotto, uscito, reso, prezzo, prezzo del reso, provvisorio.
+  for c in select * from (values
+    ('consumo parziale: 10 X e 90 Y su 200',200::numeric,1::numeric,'[["x","A",10,2,10,10,false],["y","B",90,0,1,1,false]]'::jsonb,180::numeric,0),
+    ('un lotto non reso e provvisorio non toglie certezza',200,1,'[["x","A",10,2,10,10,false],["y","B",90,0,1,1,true]]',180,0),
+    ('sconto di testata 10%: 2 X valgono 18',180,1,'[["x","A",10,2,10,10,false],["y","B",100,0,1,1,false]]',162,0),
+    ('sconto di testata, reso completo: mai sotto zero',180,1,'[["x","A",10,10,10,10,false],["y","B",100,100,1,1,false]]',0,0),
+    ('un articolo solo, riga a corpo, lotto certo',200,1,'[["x","A",10,2,10,10,false]]',180,0),
+    ('un articolo solo, prezzo incerto: proporzione, senza segnale',200,1,'[["x","A",10,2,10,11,false]]',160,0),
+    ('articoli diversi, prezzo del reso diverso: storico e da verificare',200,1,'[["x","A",10,2,10,11,false],["y","B",90,0,1,1,false]]',196,1),
+    ('articoli diversi, reso oltre l uscito: storico e da verificare',200,1,'[["x","A",10,11,10,10,false],["y","B",90,0,1,1,false]]',178,1)
+  ) t(nome,valore,coperta,m,atteso,verificare) loop
+    delete from warehouse_movements where order_id=o;
+    update purchase_order_items set unit_price=c.valore where purchase_order_id=p;
+    insert into warehouse_movements(company_id,order_id,order_item_id,stock_item_id,movement_type,quantity,unit_cost,lot_number,performed_by,rientro_commessa,costo_provvisorio)
+      select a,o,i,case when v->>0='x' then x else y end,'scarico',(v->>2)::numeric,(v->>4)::numeric,v->>1,u,false,(v->>6)::boolean
+      from jsonb_array_elements(c.m) v;
+    insert into warehouse_movements(company_id,order_id,order_item_id,stock_item_id,movement_type,quantity,unit_cost,lot_number,performed_by,rientro_commessa)
+      select a,o,i,case when v->>0='x' then x else y end,'carico',(v->>3)::numeric,(v->>5)::numeric,v->>1,u,true
+      from jsonb_array_elements(c.m) v where (v->>3)::numeric>0;
+    select costo_acquisti,movimenti_magazzino_senza_costo into strict actual,incerti from private.office_order_economics_base where id=o;
+    if actual is distinct from c.atteso or incerti is distinct from c.verificare then
+      raise exception '%: costo % (atteso %), da verificare % (atteso %)',c.nome,actual,c.atteso,incerti,c.verificare; end if;
+    select costo_acquisti into strict lettore from public.v_ordine_marginalita where id=o;
+    if lettore is distinct from actual then raise exception '%: vista %',c.nome,lettore; end if;
+    perform public.ordine_margine_valuta(o,null);
+    select margine into strict lettore from public.ordine_margine_stato where order_id=o;
+    if lettore is distinct from 250-actual then raise exception '%: funzione %',c.nome,lettore; end if;
+  end loop;
+  -- Un solo arrotondamento: le voci mostrate sommano esattamente al consuntivo.
+  insert into order_errors(order_id,company_id,description,amount,created_by) values(o,a,'Terzi di centesimo',10.3333,u);
+  if exists(select from private.office_order_economics_base b where b.consuntivo<>round(b.consuntivo,2) or b.margine<>round(b.margine,2)
+      or b.consuntivo<>b.costo_acquisti+b.costo_materiali_magazzino+b.costo_errori+b.costo_manodopera+b.costo_provvigioni+b.costo_diretto+b.costo_rimborsi_km
+      or b.margine<>b.preventivo_totale-b.consuntivo)
+    or (select costo_errori from public.v_ordine_marginalita where id=o) is distinct from 10.33 then
+    raise exception 'Arrotondamento non coerente';
+  end if;
   raise notice 'CE resi OK';
 end
 $test$;

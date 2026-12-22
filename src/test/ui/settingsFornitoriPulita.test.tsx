@@ -906,7 +906,7 @@ describe("Fornitori: parole", () => {
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
-  it("le schede si chiamano Anagrafica, Ordini e pagamenti, Acquisti, Cosa è cambiato", async () => {
+  it("le schede si chiamano Anagrafica, Ordini e pagamenti, Accordi di pagamento, Acquisti, Cosa è cambiato", async () => {
     montaPagina();
     await screen.findByText("Rossi Serramenti Srl");
     expect(
@@ -917,6 +917,7 @@ describe("Fornitori: parole", () => {
     ).toEqual([
       "Anagrafica",
       "Ordini e pagamenti",
+      "Accordi di pagamento",
       "Acquisti",
       "Cosa è cambiato",
     ]);

@@ -265,7 +265,7 @@ export function ComeStiamoAndandoVista({ comeSezione = false, dati, tendenzaInca
             }
           />
           <RiquadroNumero
-            etichetta={t("Margine cantieri avviati")}
+            etichetta={t("Contratto − costi, cantieri avviati")}
             periodo={t("Cantieri aperti, a oggi")}
             to="/azienda/ordini?tab=marginalita"
             valore={margini.marginePerc == null ? "—" : `${margini.marginePerc.toFixed(1)}%`}

@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { useState } from "react";
 import { Info } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -20,11 +21,11 @@ export function OrdersMarginSummary({ average, completed, loading, error }: { av
   const t = useT();
   const description = (value: Margin, actual: boolean) => error ? t("Margini non disponibili.") : loading ? t("Calcolo in corso.")
     : (actual ? t("{n} commesse completate. Ricavi meno costi diretti, IVA esclusa. Percentuale ponderata sui ricavi.", { n: value.count })
-      : t("{n} commesse con costi registrati; dato provvisorio. Ricavi meno costi diretti, IVA esclusa. Percentuale ponderata sui ricavi.", { n: value.count }))
+      : `${t("{n} commesse con costi registrati; dato provvisorio. Ricavi meno costi diretti, IVA esclusa. Percentuale ponderata sui ricavi.", { n: value.count })} ${t(TITOLO_CONTRATTO_MENO_COSTI)}`)
       + (value.missing ? ` ${t("{n} commesse con dati economici incompleti escluse.", { n: value.missing })}` : "");
   const effective = completed.margin == null ? "—" : `${money(completed.margin)} · ${pct(completed.percentage)}`;
   return <div role="group" aria-label={t("Margini diretti delle commesse")} aria-busy={loading || undefined} className="mt-2 flex flex-wrap items-center gap-1.5">
-    <MarginNote label={t("Margine medio")} value={loading ? "…" : error ? "—" : pct(average.percentage)} note={description(average, false)} />
+    <MarginNote label={t("Contratto − costi")} value={loading ? "…" : error ? "—" : pct(average.percentage)} note={description(average, false)} />
     <MarginNote label={t("Conseguito")} value={loading ? "…" : error ? "—" : effective} note={description(completed, true)} />
   </div>;
 }

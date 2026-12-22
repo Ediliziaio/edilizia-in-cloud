@@ -20,7 +20,9 @@ vi.mock("@/components/ritenute/RitenuteClienteCommessa", () => ({
 }));
 vi.mock("@/components/orders/IvaCommessa", () => ({
   useIvaCommessa: () => ({ data: normalizzaIvaCommessa({ aliquota: 10, debito_previsto: 21200 }), isError: false }),
+  IvaCommessa: () => <p>Calcolo IVA</p>,
 }));
+vi.mock("@/components/ritenute/RitenuteTab", () => ({ RitenuteTab: () => <p>Gestione garanzie</p> }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const rate: Installment[] = [22000, 28611, 53790, 50782.53, 46308.34, 20048.13].map((amount, position) => ({
@@ -44,8 +46,24 @@ it("la demo spiega lo scarto di 11.660 euro e lascia invariati i 199.540 euro di
   expect(pane.getByText("Differenza").parentElement).toHaveTextContent("11.660,00");
   expect(pane.getByText(/già al netto di questa garanzia/)).toHaveTextContent("10.600,00");
   expect(pane.getByText(/Nessun bonifico parlante registrato/)).toBeInTheDocument();
+  // Il dettaglio si apre qui sotto: non porta più in un'altra scheda, uno alla volta.
   fireEvent.click(pane.getByRole("button", { name: "Dettaglio garanzie e svincoli" }));
-  expect(vaiA).toHaveBeenCalledWith("section-ritenute");
+  expect(pane.getByText("Gestione garanzie")).toBeInTheDocument();
+  fireEvent.click(pane.getByRole("button", { name: "Dettaglio IVA" }));
+  expect(pane.getByText("Calcolo IVA")).toBeInTheDocument();
+  expect(pane.queryByText("Gestione garanzie")).toBeNull();
+  fireEvent.click(pane.getByRole("button", { name: "Dettaglio IVA" }));
+  expect(pane.queryByText("Calcolo IVA")).toBeNull();
+  expect(vaiA).not.toHaveBeenCalled();
+});
+
+it("un link a IVA o ritenute apre il dettaglio", () => {
+  m.bancarie.mockReturnValue({ data: [], isLoading: false });
+  m.commerciali.mockReturnValue({ data: [] });
+  render(<MemoryRouter initialEntries={["/azienda/ordini/o1?tab=finanza#section-ritenute"]}><IncassiMarginiCommessa orderId="o1" rate={rate} documenti={[]}
+    residuoContratto={211200} incassato={22000} statoIncassi="pronto" conCommerciali
+    conRitenuteBancarie apriRegistroBancario vaiA={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByText("Gestione garanzie")).toBeInTheDocument();
 });
 
 it("mostra il commerciale e il netto di una fattura intera, esclusi gli storni", () => {

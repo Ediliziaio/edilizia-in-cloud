@@ -1,50 +1,130 @@
 /* Il verbale SAL: testata, riepilogo, certificato, pagamento.
    La griglia delle fasi (`.sal-phase-*`) sta in fasi-griglia.css, perché la usa anche
-   l'avanzamento del giorno nel rendiconto e nel rapportino. */
+   l'avanzamento del giorno nel rendiconto e nel rapportino: le misure che valgono solo
+   qui dentro stanno sotto `.sal-draft-dialog`. */
 @import "./fasi-griglia.css";
 
-/* Solo il verbale: testata e azioni restano ferme, le voci scorrono. */
+/* Testata, i tre numeri e i pulsanti restano fermi: scorrono solo le voci. */
 @media (min-width: 640px) {
   [role="dialog"].dialog-readable.sal-draft-dialog { width: min(1120px, calc(100vw - 40px)); }
 }
 .sal-draft-dialog { gap: 0; }
-.sal-draft-steps { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+/* Il fuoco d'apertura sta sulla finestra intera: il contorno del browser tutt'intorno non dice niente. */
+.sal-draft-dialog:focus-visible { outline: none; }
+.sal-draft-errore { flex: 0 0 auto; margin: 10px 16px 0; padding: 6px 12px; border-radius: 7px; background: hsl(var(--destructive) / .08); color: hsl(var(--destructive)); font-size: 13px; }
+.sal-draft-steps { display: flex; flex-wrap: wrap; gap: 4px 16px; color: hsl(var(--muted-foreground)); font-size: 12px; }
 .sal-draft-steps li { display: flex; align-items: center; gap: 6px; }
-.sal-draft-steps li span { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid hsl(var(--border)); border-radius: 50%; }
+.sal-draft-steps li span { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid hsl(var(--border)); border-radius: 50%; font-size: 11px; }
 .sal-draft-steps [aria-current="step"] { color: hsl(var(--primary)); font-weight: 600; }
 .sal-draft-steps [aria-current="step"] span { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
-.sal-draft-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--muted) / .2); }
-.sal-draft-overview > div { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
+.sal-draft-overview { display: grid; flex: 0 0 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 16px 0; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.sal-draft-overview > div { display: flex; flex-direction: column; gap: 1px; padding: 7px 12px; }
 .sal-draft-overview > div + div { border-left: 1px solid hsl(var(--border)); }
 .sal-draft-overview span, .sal-draft-overview small { font-size: 12px; color: hsl(var(--muted-foreground)); }
-.sal-draft-overview strong { font-size: 20px; font-variant-numeric: tabular-nums; }
-.sal-draft-overview > div:last-child { background: hsl(var(--primary) / .05); color: hsl(var(--primary)); }
-.sal-draft-overview [data-rettifica="true"] strong { color: hsl(var(--destructive)); }
+.sal-draft-overview strong { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sal-draft-overview > div:last-child strong { color: hsl(var(--primary)); }
+.sal-draft-overview > [data-rettifica="true"] strong { color: hsl(var(--destructive)); }
+
+.sal-contract-gap { border-left: 3px solid hsl(var(--border)); padding: 4px 10px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.sal-contract-gap[data-avviso] { border-left-color: hsl(38 92% 50%); color: hsl(32 90% 30%); }
+.dark .sal-contract-gap[data-avviso] { color: hsl(38 92% 62%); }
+
+.sal-payment-settings { display: grid; gap: 12px; padding: 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.sal-payment-settings > h3 { font-size: 13px; font-weight: 600; }
+.sal-rate { display: flex; flex-wrap: wrap; gap: 6px; }
+.sal-rata { min-height: 30px; padding: 4px 10px; border: 1px solid hsl(var(--border)); border-radius: 7px; font-size: 12.5px; text-align: left; }
+.sal-rata:hover:not(:disabled) { background: hsl(var(--muted)); }
+.sal-rata[aria-pressed="true"] { border-color: hsl(var(--primary)); background: hsl(var(--primary) / .08); color: hsl(var(--primary)); }
+.sal-rata:disabled { opacity: .55; }
+.sal-rata > span { color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 400; }
 .sal-certificate-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(250px, 1fr); gap: 20px; }
 .sal-certificate-calculation { background: hsl(var(--muted) / .35); padding: 12px; border-radius: 6px; }
 .sal-certificate-calculation dl > div { padding: 3px 0; gap: 12px; }
-.sal-payment-settings { border: 1px solid hsl(var(--border)); border-radius: 8px; }
-.sal-payment-settings > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
-.sal-payment-settings > summary::before { content: '›'; }
-.sal-payment-settings[open] > summary::before { transform: rotate(90deg); }
-.sal-payment-settings > summary > span:first-of-type { flex: 1; }
-.sal-payment-settings small { display: block; font-size: 11px; font-weight: 400; color: hsl(var(--muted-foreground)); }
-.sal-contract-gap { border-left: 3px solid hsl(var(--border)); padding: 6px 10px; font-size: 12px; color: hsl(var(--muted-foreground)); }
-.sal-review-payment dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
-.sal-review-payment dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sal-usa-calcolo { color: hsl(var(--primary)); font-size: 12px; text-align: left; }
+.sal-usa-calcolo:hover { text-decoration: underline; }
+
+.sal-review-payment { display: grid; gap: 6px; padding: 9px 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; font-size: 13px; }
 .sal-review-table th:first-child { width: 55%; }
 .sal-review-table :is(th, td):not(:first-child) { text-align: right; }
-.sal-payment-settings > summary:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
 .sal-draft-dialog [hidden] { display: none; }
+
+.sal-draft-piede { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 16px; border-top: 1px solid hsl(var(--border)); }
+.sal-draft-piede > p { flex: 1 1 200px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+
+/* La griglia dentro il verbale: colonne più strette di quelle del giorno, così «Eseguito» si vede
+   senza trascinare la tabella anche su uno schermo da 13 pollici. */
+.sal-draft-dialog .sal-phase-workspace { grid-template-columns: 160px minmax(0, 1fr); }
+.sal-draft-dialog .sal-phase-table, .sal-draft-dialog .sal-phase-table[data-confronto="true"] { min-width: 620px; }
+.sal-draft-dialog .sal-col-quantity { width: 108px; }
+.sal-draft-dialog .sal-col-previous { width: 64px; }
+.sal-draft-dialog .sal-col-progress { width: 88px; }
+.sal-draft-dialog .sal-col-money { width: 112px; }
+.sal-draft-dialog .sal-col-action { width: 38px; }
+.sal-draft-dialog .sal-phase-main > td:last-child { padding-inline: 4px; }
+.sal-phase-azioni { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+.sal-draft-dialog .sal-quantity-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.sal-draft-dialog .sal-quantity-field > input { width: 100%; }
+.sal-draft-dialog .sal-percent-field { grid-template-columns: minmax(0, 1fr) 1ch; justify-content: stretch; }
+.sal-draft-dialog .sal-percent-field > input { width: 100%; }
+/* I nomi lunghi vanno a capo invece di tagliarsi. */
+.sal-draft-dialog .sal-phase-description { height: auto; max-height: none; overflow: hidden; }
+.sal-draft-dialog .sal-subphase-row > td:first-child, .sal-draft-dialog .sal-phase-table td.sal-phase-detail { padding-left: 16px; }
+.sal-phase-sotto { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: 3px; padding-left: 8px; color: hsl(var(--muted-foreground)); font-size: 11px; line-height: 1.5; }
+.sal-phase-sotto button { color: hsl(var(--primary)); }
+.sal-phase-sotto button:hover { text-decoration: underline; }
+.sal-phase-sotto button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; border-radius: 3px; }
+.sal-draft-dialog .sal-phase-table input[aria-invalid="true"], .sal-draft-dialog .sal-payment-settings input[aria-invalid="true"] { border-color: hsl(var(--destructive)); }
+.sal-draft-dialog .sal-subphase-row small.sal-illegibile { color: hsl(var(--destructive)); font-size: 11px; }
+.sal-draft-dialog .sal-phase-nav-item .sal-illegibile { color: hsl(var(--destructive)); font-weight: 500; }
+.sal-draft-dialog .sal-subphase-row small.sal-oltre { color: hsl(32 90% 30%); font-size: 11px; }
+.dark .sal-draft-dialog .sal-subphase-row small.sal-oltre { color: hsl(38 92% 62%); }
+
+/* La percentuale del SAL prima sta sulla riga dei campi, che nella fase sono allineati in alto. */
+@media (min-width: 640px) {
+  .sal-draft-dialog .sal-phase-main > .sal-prima { line-height: 40px; }
+}
+/* Dentro una tabella i campi alti 40 px dei moduli fanno righe doppie: qui le misure della griglia, un filo più grandi. */
+@media (min-width: 640px) and (pointer: fine) {
+  .sal-draft-dialog .sal-phase-main > .sal-prima { line-height: 34px; }
+  [role="dialog"].dialog-readable.sal-draft-dialog .sal-phase-workspace .sal-phase-table :is(input, textarea) { min-height: 34px; font-size: 13px; }
+  .sal-draft-dialog .sal-phase-main > .sal-money-cell > span { min-height: 34px; }
+}
+/* Con posto a sufficienza nota e cestino stanno affiancati; sotto, uno sull'altro. */
+@media (min-width: 1000px) {
+  .sal-draft-dialog .sal-col-action { width: 66px; }
+}
 @media (max-width: 850px) {
   .sal-certificate-layout { grid-template-columns: 1fr; gap: 12px; }
+  .sal-draft-dialog .sal-phase-workspace { grid-template-columns: minmax(0, 1fr); }
 }
-.sal-draft-note { padding: 2px 0; }
-.sal-draft-note summary { cursor: pointer; font-size: 12px; color: hsl(var(--muted-foreground)); }
 @media (max-width: 639px) {
-  .sal-draft-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .sal-draft-overview > div { padding: 8px; }
-  .sal-draft-overview span { font-size: 10px; }
+  .sal-draft-overview { margin: 8px 12px 0; }
+  .sal-draft-overview > div { padding: 6px 8px; }
+  .sal-draft-overview span { font-size: 11px; }
   .sal-draft-overview small { display: none; }
-  .sal-draft-overview strong { font-size: 15px; }
+  .sal-draft-overview strong { font-size: 14px; }
+  .sal-draft-piede { padding: 8px 12px; }
+  .sal-draft-piede > p { flex-basis: 100%; }
+  .sal-rata { min-height: 40px; }
+
+  /* Sul telefono ogni riga è una scheda: niente tabella da trascinare di lato. */
+  .sal-draft-dialog .sal-phase-table, .sal-draft-dialog .sal-phase-table[data-confronto="true"] { display: block; min-width: 0; }
+  .sal-draft-dialog .sal-phase-table :is(colgroup, thead) { display: none; }
+  .sal-draft-dialog .sal-phase-table tbody { display: block; }
+  .sal-draft-dialog .sal-phase-table tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid hsl(var(--border)); }
+  .sal-draft-dialog .sal-phase-table tbody tr:last-child { border-bottom: 0; }
+  .sal-draft-dialog .sal-phase-table td { display: block; padding: 0; border: 0; text-align: left; }
+  .sal-draft-dialog .sal-phase-table td:first-child { grid-column: 1 / -1; padding-left: 0; }
+  .sal-draft-dialog .sal-phase-table td:empty { display: none; }
+  .sal-draft-dialog .sal-phase-table td[data-etichetta]::before { content: attr(data-etichetta); display: block; margin-bottom: 2px; color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 400; }
+  .sal-draft-dialog .sal-phase-main > td:first-child { padding-right: 82px; }
+  .sal-phase-azioni { flex-wrap: nowrap; }
+  .sal-phase-azioni > [data-ui="button"] { width: 38px; height: 38px; }
+  .sal-draft-dialog .sal-phase-main > td:last-child { position: absolute; top: 10px; right: 8px; }
+  .sal-draft-dialog .sal-phase-main > .sal-money-cell > span { justify-content: flex-start; min-height: 40px; font-size: 14px; }
+  .sal-draft-dialog .sal-subphase-row { margin-left: 12px; border-left: 2px solid hsl(var(--border)); }
+  /* 16 px in tutto il modulo: sotto, l'iPhone ingrandisce la pagina appena si tocca il campo. */
+  [role="dialog"].dialog-readable.sal-draft-dialog[data-ampiezza] :is(input:not([type="checkbox"]), textarea) { min-height: 40px; font-size: 16px; }
+  .sal-draft-errore { margin: 8px 12px 0; }
+  .sal-review-table td[data-etichetta] { font-variant-numeric: tabular-nums; }
 }

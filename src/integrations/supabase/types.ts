@@ -151003,7 +151003,9 @@ export type Database = {
       }
       order_external_teams_senza_prezzi: {
         Row: {
+          ce_contratto_id: string | null
           cost_preventivo: number | null
+          cost_preventivo_manuale: number | null
           costo_origine: string | null
           costo_unitario: number | null
           created_at: string | null
@@ -151021,7 +151023,9 @@ export type Database = {
           vat_rate: number | null
         }
         Insert: {
+          ce_contratto_id?: string | null
           cost_preventivo?: never
+          cost_preventivo_manuale?: number | null
           costo_origine?: string | null
           costo_unitario?: never
           created_at?: string | null
@@ -151039,7 +151043,9 @@ export type Database = {
           vat_rate?: number | null
         }
         Update: {
+          ce_contratto_id?: string | null
           cost_preventivo?: never
+          cost_preventivo_manuale?: number | null
           costo_origine?: string | null
           costo_unitario?: never
           created_at?: string | null
@@ -151344,6 +151350,7 @@ export type Database = {
           costo_stimato_iniziale: number | null
           created_at: string | null
           data_fabbisogno: string | null
+          ddt_riga_origine_id: string | null
           delivery_date: string | null
           deposit_amount: number | null
           deposit_expected_date: string | null
@@ -151383,7 +151390,9 @@ export type Database = {
           planimetria_documento_id: string | null
           position: number | null
           posizioni: Json | null
+          preparazione_prezzo: Json | null
           prezzo_aggiornato_il: string | null
+          prezzo_da_definire: boolean | null
           prezzo_fonte: string | null
           prezzo_prima_ordine: Json | null
           product_code: string | null
@@ -151411,6 +151420,8 @@ export type Database = {
           unita_misura: string | null
           updated_at: string | null
           vat_rate: number | null
+          warehouse_reserved_quantity: number | null
+          warehouse_supply_quantity: number | null
         }
         Insert: {
           article_template_id?: string | null
@@ -151427,6 +151438,7 @@ export type Database = {
           costo_stimato_iniziale?: never
           created_at?: string | null
           data_fabbisogno?: string | null
+          ddt_riga_origine_id?: string | null
           delivery_date?: string | null
           deposit_amount?: never
           deposit_expected_date?: string | null
@@ -151466,7 +151478,9 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
+          prezzo_da_definire?: boolean | null
           prezzo_fonte?: string | null
           prezzo_prima_ordine?: never
           product_code?: string | null
@@ -151494,6 +151508,8 @@ export type Database = {
           unita_misura?: string | null
           updated_at?: string | null
           vat_rate?: number | null
+          warehouse_reserved_quantity?: number | null
+          warehouse_supply_quantity?: number | null
         }
         Update: {
           article_template_id?: string | null
@@ -151510,6 +151526,7 @@ export type Database = {
           costo_stimato_iniziale?: never
           created_at?: string | null
           data_fabbisogno?: string | null
+          ddt_riga_origine_id?: string | null
           delivery_date?: string | null
           deposit_amount?: never
           deposit_expected_date?: string | null
@@ -151549,7 +151566,9 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
+          prezzo_da_definire?: boolean | null
           prezzo_fonte?: string | null
           prezzo_prima_ordine?: never
           product_code?: string | null
@@ -151577,6 +151596,8 @@ export type Database = {
           unita_misura?: string | null
           updated_at?: string | null
           vat_rate?: number | null
+          warehouse_reserved_quantity?: number | null
+          warehouse_supply_quantity?: number | null
         }
         Relationships: [
           {
@@ -152787,6 +152808,7 @@ export type Database = {
           company_id: string | null
           created_at: string | null
           description: string | null
+          destinazioni_previste: Json | null
           discount_percent: number | null
           id: string | null
           line_total: number | null
@@ -152822,6 +152844,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string | null
           description?: string | null
+          destinazioni_previste?: Json | null
           discount_percent?: never
           id?: string | null
           line_total?: never
@@ -152857,6 +152880,7 @@ export type Database = {
           company_id?: string | null
           created_at?: string | null
           description?: string | null
+          destinazioni_previste?: Json | null
           discount_percent?: never
           id?: string | null
           line_total?: never
@@ -162208,6 +162232,19 @@ export type Database = {
           p_bonus?: Json
           p_campi?: Json
           p_commessa: string
+          p_rate?: Json
+          p_venditore?: Json
+          p_versione?: number
+          p_voci?: Json
+        }
+        Returns: Json
+      }
+      commessa_salva_sotto_fasi: {
+        Args: {
+          p_bonus?: Json
+          p_campi?: Json
+          p_commessa: string
+          p_motivo: string
           p_rate?: Json
           p_venditore?: Json
           p_versione?: number

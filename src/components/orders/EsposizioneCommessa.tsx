@@ -239,7 +239,15 @@ export function EsposizioneCommessa({
     return <Skeleton className="h-40 w-full rounded-xl" />;
   }
   if (isError) return <p role="alert" className="rounded-xl border p-4 text-sm text-amber-700">{t("Non riesco a leggere i movimenti di cassa della commessa.")}</p>;
-  if (!esposizione.hasMovimenti) return null;
+  // Senza movimenti il riquadro resta e dice perché è vuoto: sparendo sembrava tolto dalla pagina.
+  if (!esposizione.hasMovimenti) return (
+    <Card id={anchorId} className="scroll-mt-24">
+      <CardHeader className="space-y-1 max-sm:p-3">
+        <CardTitle className="flex items-center gap-2 text-base"><HandCoins className="h-4 w-4 text-muted-foreground" />{t("Chi finanzia il cantiere")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{t("Nessun incasso o pagamento con la data su questa commessa. Appena ne registri uno, qui vedi chi sta anticipando i soldi.")}</p>
+      </CardHeader>
+    </Card>
+  );
 
   const { incassato, uscite, saldoOggi, picco, serieMensile } = esposizione;
   const daPagare = debitiQuadro ?? esposizione.daPagare;
@@ -314,8 +322,8 @@ export function EsposizioneCommessa({
                   {/* Sotto la linea dello zero il cantiere lo stai finanziando tu. */}
                   <ReferenceLine y={0} stroke="#94a3b8" />
                   <Area type="monotone" dataKey="saldo" stroke="#0284c7" strokeWidth={2} fill="url(#cassaCantiere)" dot={{ r: 3, fill: "#0284c7", strokeWidth: 0 }} activeDot={{ r: 4 }} />
-                  <Bar dataKey="entrate" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={16} />
-                  <Bar dataKey="uscite" fill="#f43f5e" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                  <Bar dataKey="entrate" fill="#10b981" radius={[4, 4, 0, 0]} barSize={16} />
+                  <Bar dataKey="uscite" fill="#f43f5e" radius={[4, 4, 0, 0]} barSize={16} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
@@ -412,7 +420,7 @@ export function EsposizioneCommessa({
                   </strong>
                 </div>
                 <p className="mt-1 text-[13px] text-muted-foreground">
-                  {t("Incassato meno pagato, meno le fatture già arrivate e non ancora pagate.")}
+                  {t("Incassato meno pagato, meno i costi già maturati e non ancora pagati, anche senza fattura.")}
                 </p>
               </>
             )}

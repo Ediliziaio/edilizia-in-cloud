@@ -1,31 +1,25 @@
 /**
- * In fondo a Economia → Incassi e pagamenti (01/11/2026): quello che riguarda gli incassi ma non è la
- * prima cosa da leggere. IVA della commessa e ritenute di garanzia in sezioni richiudibili con una riga
- * che dice cosa sono; blocca prezzo e ripartizione dei bonus come schede, e solo quando l'azienda li usa
- * (si nascondono da sé).
+ * In fondo a Economia → Fatture e Incassi: i soldi del cliente che stanno fuori dal piano rate.
+ * Blocca prezzo e ripartizione dei bonus si nascondono da sé quando l'azienda non li usa.
+ *
+ * IVA e ritenute di garanzia non sono più qui (22/12/2026): ripetevano il riepilogo di Margini e costi.
+ * Riepilogo e dettaglio stanno insieme là; qui resta una riga che ci porta.
  */
-import { useLocation } from "react-router-dom";
 import { BloccaPrezzoCard } from "./BloccaPrezzoCard";
 import { BonusRipartizioneCard } from "./BonusRipartizioneCard";
-import { IvaCommessa } from "./IvaCommessa";
-import { RitenuteTab } from "@/components/ritenute/RitenuteTab";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function AltroIncassiCommessa({ orderId, vatRate, hasBuildingBonus, customerId, saldoPagato, pivaImpresa, conIva, conImporti }: {
+export function AltroIncassiCommessa({ orderId, vatRate, hasBuildingBonus, customerId, saldoPagato, pivaImpresa, conImporti, onIvaRitenute }: {
   orderId: string; vatRate: number; hasBuildingBonus: boolean; customerId?: string | null; saldoPagato: boolean;
   pivaImpresa?: string | null;
-  /** IVA a debito e a credito: serve vedere sia gli importi sia i costi. */
-  conIva: boolean;
   /** Blocca prezzo e bonus sono importi del cliente. */
   conImporti: boolean;
+  /** Porta al riquadro «IVA, trattenute e cassa» di Margini e costi. */
+  onIvaRitenute: () => void;
 }) {
   const t = useT();
-  // Chi arriva da un link alle ritenute (#section-ritenute) le trova aperte, non una riga chiusa.
-  const { hash, search } = useLocation();
-  const sezione = hash.slice(1) || new URLSearchParams(search).get("section");
   return (
-    <section aria-labelledby="altri-dati-economici" className="space-y-2">
-      <h3 id="altri-dati-economici" className="pt-2 text-sm font-semibold">{t("Altri dati economici")}</h3>
+    <div className="space-y-2">
       {conImporti && (
         <>
           {/* Blocca prezzo: soldi che stanno FUORI dal contratto e vanno restituiti. */}
@@ -36,12 +30,9 @@ export function AltroIncassiCommessa({ orderId, vatRate, hasBuildingBonus, custo
           </div>
         </>
       )}
-      {conIva && <div id="section-iva-commessa" className="scroll-mt-24">
-        <IvaCommessa orderId={orderId} compatta aperta={sezione === "section-iva-commessa"} />
-      </div>}
-      <div id="section-ritenute" className="scroll-mt-24">
-        <RitenuteTab orderId={orderId} aperta={sezione === "section-ritenute"} />
-      </div>
-    </section>
+      <button type="button" className="px-1 text-xs font-medium text-primary hover:underline" onClick={onIvaRitenute}>
+        {t("IVA e ritenute di garanzia sono in Margini e costi")} <span aria-hidden="true">→</span>
+      </button>
+    </div>
   );
 }

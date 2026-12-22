@@ -11,6 +11,33 @@ import {
   type OrderDetailDestination,
 } from "@/lib/orders/detailNavigation";
 
+/**
+ * Chi arriva da un link a una sezione in fondo la perdeva: i riquadri sopra finiscono di caricarsi dopo lo
+ * scorrimento e la spingono giù (22/12/2026). Per 6 secondi, a ogni cambio di altezza, la si riporta in
+ * vista; al primo gesto di chi guarda si smette, la pagina è sua.
+ */
+function inseguiSezione(target: Element, vai: () => void) {
+  const area = document.getElementById("order-detail-sections")?.parentElement ?? target.parentElement;
+  if (typeof ResizeObserver === "undefined" || !area) return () => {};
+  let altezza = area.getBoundingClientRect().height;
+  const osserva = new ResizeObserver(() => {
+    const nuova = area.getBoundingClientRect().height;
+    if (Math.abs(nuova - altezza) < 1) return;
+    altezza = nuova;
+    if (target.isConnected) vai();
+  });
+  osserva.observe(area);
+  const gesti = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+  const smetti = () => {
+    osserva.disconnect();
+    clearTimeout(tempo);
+    gesti.forEach((g) => window.removeEventListener(g, smetti));
+  };
+  const tempo = setTimeout(smetti, 6000);
+  gesti.forEach((g) => window.addEventListener(g, smetti, { passive: true }));
+  return smetti;
+}
+
 export function useOrderDetailNavigation(ready: boolean) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -59,6 +86,7 @@ export function useOrderDetailNavigation(ready: boolean) {
     // a ogni fotogramma per al massimo 2 secondi.
     const inizio = performance.now();
     let frame = 0;
+    let smetti = () => {};
     const cerca = () => {
       if (section && !document.getElementById(section) && performance.now() - inizio < 2000) {
         frame = requestAnimationFrame(cerca);
@@ -98,10 +126,12 @@ export function useOrderDetailNavigation(ready: boolean) {
         if (parent instanceof HTMLDetailsElement) parent.open = true;
         parent = parent.parentElement;
       }
-      target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      const vai = () => target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      vai();
+      if (section && target) smetti = inseguiSezione(target, vai);
     };
     frame = requestAnimationFrame(cerca);
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); smetti(); };
   }, [ready, tab, section, location.key, location.search]);
 
   return { activeTab: tab, activeCantiereView, sezioneDiario, activeEconomiaView, activeMaterialiView, activeCostiView, navigateTo };

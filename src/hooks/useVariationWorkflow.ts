@@ -7,11 +7,14 @@ import type { Database } from "@/integrations/supabase/types";
 import { checkVariationDocument, type VariationDocument, type VariationWorkspace } from "@/lib/orders/variationWorkspace";
 export type WorkflowVariation = Database["public"]["Tables"]["ordini_variazione"]["Row"] & { current_document_id?: string | null; approval_channel?: "online" | "offline" | "interno" | null; offline_signed_on?: string | null; approval_evidence_id?: string | null; work_phase_id?: string | null; link_expires_at?: string | null; link_revoked_at?: string | null };
 export interface WorkflowEvidence { id: string; document_id: string; file_name: string; file_size: number; created_at: string }
-export interface WorkflowResponse { success: true; variation: WorkflowVariation; workspace: VariationWorkspace | null; document: VariationDocument | null; evidence?: WorkflowEvidence[] | WorkflowEvidence }
+export interface WorkflowResponse { success: true; variation: WorkflowVariation; workspace: VariationWorkspace | null; document: VariationDocument | null; evidence?: WorkflowEvidence[] | WorkflowEvidence; /** La bozza non è mai diventata un PDF: si può togliere del tutto. */ eliminabile?: boolean }
 export async function variationWorkflowRequest(order: string, company: string, id: string, action: string, payload: Record<string, unknown> = {}): Promise<WorkflowResponse> {
   const { data, error } = await supabase.functions.invoke("variante-commessa", { body: { ...payload, action, order_id: order, id } });
   if (error) {
-    let message = "Operazione non confermata. Riapri la variante prima di riprovare.";
+    // Salvare di nuovo la stessa bozza è sicuro (il server riconosce il contenuto identico): qui non serve riaprire.
+    let message = action === "save" ? "Non sono riuscito a salvare. Quello che hai scritto è ancora qui: controlla la connessione e riprova."
+      : action === "delete_draft" ? "Bozza non eliminata. Riprova."
+      : "Operazione non confermata. Riapri la variante prima di riprovare.";
     try { const body = await error.context?.json(); if (typeof body?.error === "string") message = body.error; } catch { /* Keep a safe localized error. */ }
     throw new Error(message);
   }

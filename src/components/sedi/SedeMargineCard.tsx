@@ -1,3 +1,4 @@
+import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -58,7 +59,7 @@ export function SedeMargineCard({ sede }: Props) {
             <p className="font-semibold">{formatCurrency(sede.ricavi)}</p>
           </div>
           <div>
-            <p className="text-muted-foreground text-xs">{t("Margine €")}</p>
+            <p className="text-muted-foreground text-xs" title={t(TITOLO_CONTRATTO_MENO_COSTI)}>{t("Contratto − costi €")}</p>
             <p className="font-semibold">{formatCurrency(sede.margine)}</p>
           </div>
           <div>

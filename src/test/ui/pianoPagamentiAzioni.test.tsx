@@ -5,13 +5,13 @@ import type { Installment } from "@/lib/orderUtils";
 import { modelliPagamentoDaOffrire, type ModelloPagamento, type RataModello } from "@/lib/orders/modelliPagamento";
 
 const state = vi.hoisted(() => ({
-  modelli: [] as unknown[], rateConSal: [] as string[], sostituisci: vi.fn(), conferma: vi.fn(),
+  modelli: [] as unknown[], rateConSal: [] as string[], legami: {} as { isLoading?: boolean; isError?: boolean }, sostituisci: vi.fn(), conferma: vi.fn(),
 }));
 vi.mock("@/hooks/useModelliPagamento", () => ({
   useModelliPagamento: () => ({ offerti: modelliPagamentoDaOffrire(true, state.modelli as ModelloPagamento[]) }),
 }));
 vi.mock("@/hooks/usePianoPagamenti", () => ({
-  useSalLegatiARate: () => ({ rateConSal: new Set(state.rateConSal) }),
+  useSalLegatiARate: () => ({ rateConSal: new Set(state.rateConSal), isLoading: false, isError: false, ...state.legami }),
   useSostituisciRate: () => ({ mutate: state.sostituisci, isPending: false }),
 }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => state.conferma }));
@@ -31,7 +31,7 @@ const props = { orderId: "o1", totalAmount: 10000, vatRate: 22, paymentType: "st
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.modelli = [treRate]; state.rateConSal = [];
+  state.modelli = [treRate]; state.rateConSal = []; state.legami = {};
   state.conferma.mockResolvedValue(true);
 });
 afterEach(cleanup);
@@ -104,6 +104,15 @@ describe("commessa con rate", () => {
     rerender(<PianoPagamentiAzioni {...props} installments={rate(3000, 9200)} />);
     expect(screen.queryByRole("button", { name: "Cambia il piano" })).not.toBeInTheDocument();
   });
+
+  it.each([["in arrivo", { isLoading: true }], ["non letti", { isError: true }]])(
+    "coi SAL legati %s il piano non si cambia: un elenco vuoto non vuol dire «nessun SAL»", (_, legami) => {
+      state.legami = legami;
+      const { rerender } = render(<PianoPagamentiAzioni {...props} installments={rate(3000, 9200)} />);
+      expect(screen.queryByRole("button", { name: "Cambia il piano" })).not.toBeInTheDocument();
+      rerender(<PianoPagamentiAzioni {...props} />);
+      expect(screen.queryByRole("button", { name: "Scegli il piano" })).not.toBeInTheDocument();
+    });
 
   it("il saldo salvato senza IVA si segnala, e «Allinea» chiede conferma e manda tutte le rate con i loro id", async () => {
     render(<PianoPagamentiAzioni {...props} installments={rate(3000, 7000)} />);

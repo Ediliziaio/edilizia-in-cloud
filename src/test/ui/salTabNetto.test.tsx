@@ -119,6 +119,10 @@ describe("Archivio SAL nella commessa", () => {
     fireEvent.click(toggle);
     const dialog = screen.getByRole("dialog", { name: "Voci del verbale · SAL n. 2" });
     const nav = within(dialog).getByRole("navigation", { name: "Macrofasi del verbale" });
+    // Si apre sul verbale intero: partendo da «Opere» sembrava che «Impianti» non ci fosse.
+    expect(within(nav).getByRole("button", { name: /Tutte le macrofasi/ })).toHaveAttribute("aria-pressed", "true");
+    for (const fase of ["Opere", "Impianti"]) expect(within(dialog).getByRole("table")).toHaveTextContent(fase);
+    fireEvent.click(within(nav).getByRole("button", { name: /Opere/ }));
     expect(within(nav).getByRole("button", { name: /Opere/ })).toHaveAttribute("aria-pressed", "true");
     expect(within(dialog).getByRole("table")).toHaveTextContent("Muratura0 / 100 m²");
     fireEvent.click(within(nav).getByRole("button", { name: /Impianti/ }));
@@ -207,6 +211,7 @@ describe("Archivio SAL nella commessa", () => {
     const card = await screen.findByRole("article", { name: "SAL #2" });
     fireEvent.click(within(card).getByRole("button", { name: "Voci del verbale (2)" }));
     const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(within(dialog.getByRole("table")).getByRole("button", { name: "Demolizioni" }));
     expect(dialog.getByRole("row", { name: /Demolizione tramezzi/ })).toHaveTextContent("100 / 100 m²");
     fireEvent.click(dialog.getByRole("button", { name: "Solo questo SAL" }));
     const riga = dialog.getByRole("row", { name: /Demolizione tramezzi/ });
