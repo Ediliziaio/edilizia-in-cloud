@@ -62,7 +62,7 @@ beforeAll(async () => {
   `);
   // Due volte: devono essere idempotenti.
   for (let i = 0; i < 2; i++) {
-    for (const f of ["20291227100000_limite_venduto_fasi", "20291227100100_importa_fasi_origine_e_detrazioni"]) await pg.exec(`begin;\n${migrazione(f)}\ncommit;`);
+    for (const f of ["20291229100000_limite_venduto_fasi", "20291229100100_importa_fasi_origine_e_detrazioni"]) await pg.exec(`begin;\n${migrazione(f)}\ncommit;`);
   }
   await pg.exec(`insert into companies values ('${AZIENDA}'); insert into profiles values ('${UTENTE}', 'Anna', 'Prova')`);
 }, 60_000);
