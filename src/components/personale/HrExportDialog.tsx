@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const DESTINATARI = {
   consulente: {
     nome: "Consulente del lavoro",
-    contenuto: "Anagrafica, riepilogo del mese e dettaglio delle giornate e causali HR.",
+    contenuto: "Foglio presenze: una riga per persona, i giorni in colonna, i totali in fondo. Dietro, dettaglio e anagrafica.",
   },
   cantiere: {
     nome: "Responsabile di cantiere",
@@ -119,7 +119,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
     && (!!datiCantiere?.lines.length || !!datiCantiere?.unassigned.length);
   const descrizioneSintesi = destinatario === "anagrafica" ? "Identificativi, contratto e organizzazione essenziale." :
     destinatario === "cantiere" ? "Ore per profilo, quote da attribuire e verifiche." :
-      destinatario === "commercialista" ? "Totali HR, ore dei cantieri e costi disponibili." : "Totali per persona e verifiche raggruppate.";
+      destinatario === "commercialista" ? "Totali HR, ore dei cantieri e costi disponibili." : "Foglio presenze, totali per persona e verifiche.";
 
   function chiudi() {
     operazione.current?.abort();
@@ -242,7 +242,7 @@ export function HrExportDialog({ mese, initialDestination = "consulente", onClos
                 <span className="block text-sm font-semibold">{t(label)}</span><span className="mt-1 block text-xs text-slate-600">{t(descrizione)}</span>
               </label>)}
           </div>
-          <p className="mt-2 text-xs text-slate-500">{t("L’Excel contiene sempre tutti i fogli di dettaglio per il destinatario scelto.")}</p>
+          <p className="mt-2 text-xs text-slate-500">{t(destinatario === "consulente" ? "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio." : "L’Excel contiene sempre tutti i fogli di dettaglio per il destinatario scelto.")}</p>
         </fieldset>
         {!caricaFonti && !erroreHR && <section aria-label={t("Contenuto dell’esportazione")} className="rounded-xl bg-slate-100 p-3 text-xs text-slate-700" aria-live="polite">
           <p className="font-semibold">{t("Nel documento")}: {t(selezionate.length === 1 ? "1 profilo" : "{n} profili", { n: selezionate.length })}{includeHr ? ` · ${t(giornateIncluse === 1 ? "1 giornata HR" : "{n} giornate HR", { n: giornateIncluse })}` : ""}</p>

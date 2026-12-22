@@ -76319,5 +76319,8 @@ const dizionario: Dizionario = {
   "Rapportino · approvato": "Daily report · approved",
   "Rapportini da approvare: ore non ancora in Presenze": "Daily reports to approve: hours not yet in attendance",
   "Rapportini senza le ore delle persone": "Daily reports without people's hours",
+  "Foglio presenze: una riga per persona, i giorni in colonna, i totali in fondo. Dietro, dettaglio e anagrafica.": "Attendance sheet: one row per person, days in columns, totals at the end. Then details and personal data.",
+  "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio.": "Excel opens on the attendance sheet. The other sheets contain the details.",
+  "Foglio presenze, totali per persona e verifiche.": "Attendance sheet, totals per person and checks.",
 };
 export default dizionario;

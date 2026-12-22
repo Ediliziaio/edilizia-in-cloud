@@ -76319,5 +76319,8 @@ const dizionario: Dizionario = {
   "Rapportino · approvato": "تقرير · معتمد",
   "Rapportini da approvare: ore non ancora in Presenze": "تقارير محتاجة موافقة: ساعات لسه مش في الحضور",
   "Rapportini senza le ore delle persone": "تقارير من غير ساعات الأشخاص",
+  "Foglio presenze: una riga per persona, i giorni in colonna, i totali in fondo. Dietro, dettaglio e anagrafica.": "كشف الحضور: سطر لكل شخص، الأيام في أعمدة، والإجماليات في الآخر. وبعده التفاصيل والبيانات الشخصية.",
+  "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio.": "ملف Excel بيفتح على كشف الحضور. باقي الأوراق فيها التفاصيل.",
+  "Foglio presenze, totali per persona e verifiche.": "كشف الحضور، إجماليات كل شخص والمراجعات.",
 };
 export default dizionario;

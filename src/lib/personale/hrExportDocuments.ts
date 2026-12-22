@@ -1,5 +1,7 @@
 import type { Row, Worksheet } from "exceljs";
 import { neutralizeXlsxCell } from "@/lib/csvExport";
+import type { FoglioPresenze } from "./hrFoglioPresenze";
+import { aggiungiFoglioPresenze, foglioPresenzePdf } from "./hrFoglioPresenzeDocumenti";
 
 export interface HrExportColumn {
   key: string;
@@ -32,12 +34,16 @@ export interface HrExportPackage {
   generatedAt: string;
   notes: string[];
   tables: HrExportTable[];
+  /** Persone per giorni: se c'è, apre l'Excel e il PDF. */
+  foglio?: FoglioPresenze;
 }
 
 const NAVY = "19324A";
 const ORANGE = "AD460F";
 const PALE = "E9EFF4";
 const FIRST_ROW = 3;
+/** «#,##0.######» mostrava «8,» al posto di 8, «Generale» arrotonda nelle colonne strette: il formato segue il numero. */
+const formatoNumero = (n: number) => Number.isInteger(n) ? "#,##0" : "#,##0.0#####";
 const numero = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 6 });
 
 function metadati(p: HrExportPackage) {
@@ -129,6 +135,7 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
   wb.creator = "Edilizia in Cloud";
   wb.title = `${pack.title ?? "Prospetto mensile"} ${pack.month} · ${pack.companyName}`;
   wb.calcProperties.fullCalcOnLoad = true;
+  if (pack.foglio) aggiungiFoglioPresenze(wb, pack.foglio, pack);
   const info = wb.addWorksheet("Informazioni");
   info.columns = [{ width: 23 }, { width: 82 }];
   info.mergeCells("A1:B1");
@@ -141,7 +148,7 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
     r.alignment = { vertical: "top", wrapText: true };
     r.getCell(1).font = { name: "Arial", size: 11, bold: true, color: { argb: `FF${ORANGE}` } };
   }
-  const names = new Set(["informazioni", "history"]);
+  const names = new Set(["informazioni", "history", ...(pack.foglio ? ["presenze"] : [])]);
   const fogli = new Map<string, Foglio>();
   for (const table of pack.tables) {
     if (!table.columns.length || fogli.has(table.name)) throw new Error(`Struttura foglio non valida: ${table.name}`);
@@ -157,7 +164,7 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
       x.width = Math.min(60, Math.max(6, col.width ?? col.label.length + 4));
       x.font = { name: "Arial", size: 10 };
       x.alignment = { vertical: "top", wrapText: true };
-      if (col.type === "number" || col.sumIf) x.numFmt = "#,##0.######";
+      if (col.type === "number" || col.sumIf) x.numFmt = "General";
       if (col.type === "date") x.numFmt = "dd/mm/yyyy";
     }
     const primaVisibile = Math.max(0, table.columns.findIndex(c => !c.hidden)) + 1;
@@ -176,6 +183,7 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
         const formula = formule[i];
         line.getCell(i + 1).value = formula && typeof v === "number" && Number.isFinite(v)
           ? { formula: formula(line.number), result: v } : neutralizeXlsxCell(v);
+        if (typeof v === "number") line.getCell(i + 1).numFmt = formatoNumero(v);
       });
     }
     const last = sheet.rowCount;
@@ -190,6 +198,7 @@ export async function creaHrXlsx(pack: HrExportPackage): Promise<ArrayBuffer> {
         if (n == null) return;
         const col = sheet.getColumn(i + 1).letter;
         totals.getCell(i + 1).value = { formula: `SUM(${col}${FIRST_ROW}:${col}${last})`, result: n };
+        totals.getCell(i + 1).numFmt = formatoNumero(n);
       });
       coloraRiga(totals, PALE, NAVY);
       totals.height = 24;
@@ -251,7 +260,8 @@ export async function creaHrPdf(pack: HrExportPackage): Promise<Uint8Array> {
   const [motore, fonts] = await Promise.all([import("pdfmake/build/pdfmake.min.js"), import("pdfmake/build/vfs_fonts.js")]);
   motore.default.addVirtualFileSystem(fonts.default);
   const content: object[] = [
-    { text: pack.title ?? "Prospetto mensile del personale", bold: true, fontSize: 21, color: `#${NAVY}`, margin: [0, 0, 0, 4] },
+    ...(pack.foglio ? foglioPresenzePdf(pack.foglio, pack, PDF_WIDTH) : []),
+    { text: pack.title ?? "Prospetto mensile del personale", bold: true, fontSize: 21, color: `#${NAVY}`, margin: [0, 0, 0, 4], ...(pack.foglio ? { pageBreak: "before" } : {}) },
     { text: pack.companyName, bold: true, fontSize: 14, margin: [0, 0, 0, 6] },
     { text: metadati(pack).slice(1).map(([label, v]) => `${label}  ${v ?? "—"}`).join("    ·    "), margin: [0, 0, 0, 8] },
     ...noteDocumento(pack).map(text => ({ text, margin: [0, 0, 0, 3] })),

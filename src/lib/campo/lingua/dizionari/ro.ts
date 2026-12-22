@@ -76616,5 +76616,8 @@ const dizionario: Dizionario = {
   "Rapportino · approvato": "Raport · aprobat",
   "Rapportini da approvare: ore non ancora in Presenze": "Rapoarte de aprobat: ore care nu sunt încă în Prezențe",
   "Rapportini senza le ore delle persone": "Rapoarte fără orele persoanelor",
+  "Foglio presenze: una riga per persona, i giorni in colonna, i totali in fondo. Dietro, dettaglio e anagrafica.": "Foaie de prezență: un rând pentru fiecare persoană, zilele pe coloane, totalurile la final. Urmează detaliile și datele personale.",
+  "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio.": "Fișierul Excel se deschide pe foaia de prezență. Celelalte foi conțin detaliile.",
+  "Foglio presenze, totali per persona e verifiche.": "Foaie de prezență, totaluri pe persoană și verificări.",
 };
 export default dizionario;

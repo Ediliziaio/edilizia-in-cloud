@@ -76596,5 +76596,8 @@ const dizionario: Dizionario = {
   "Rapportino · approvato": "Raport · i miratuar",
   "Rapportini da approvare: ore non ancora in Presenze": "Raporte për t'u miratuar: orë ende jo te Prezencat",
   "Rapportini senza le ore delle persone": "Raporte pa orët e personave",
+  "Foglio presenze: una riga per persona, i giorni in colonna, i totali in fondo. Dietro, dettaglio e anagrafica.": "Fleta e pranisë: një rresht për person, ditët në kolona, totalet në fund. Më pas, detajet dhe të dhënat personale.",
+  "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio.": "Excel-i hapet te fleta e pranisë. Fletët e tjera përmbajnë detajet.",
+  "Foglio presenze, totali per persona e verifiche.": "Fleta e pranisë, totalet për person dhe kontrollet.",
 };
 export default dizionario;

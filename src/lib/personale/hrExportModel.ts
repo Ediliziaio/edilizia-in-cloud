@@ -2,6 +2,7 @@ import { anomalieCella, causaleGiornata, periodoMensile, type RigaMensile } from
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import type { OstacoloHrMensile } from "@/hooks/useHrMensile";
 import type { HrExportPackage, HrExportColumn, HrExportTable } from "./hrExportDocuments";
+import { preparaFoglioPresenze } from "./hrFoglioPresenze";
 import { statoPresenzaHr } from "./presenze";
 
 export type DestinatarioHrExport = "consulente" | "commercialista" | "cantiere" | "anagrafica";
@@ -199,7 +200,12 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
       col("data", "Data", "date", 16), col("commessa", "Commessa", "text", 45)], rows: verifiche });
     if (!input.preflightComplete) notes.push("Il controllo completo di chiusura non è disponibile o è parziale. Le informazioni esportate non attestano la validazione del mese.");
   }
+  const foglio = recipient !== "consulente" ? undefined : preparaFoglioPresenze({
+    month: input.month, rows, oggi, controlloCompleto: input.preflightComplete,
+    codici: new Map(people.map(p => [p.id, p.matricola?.trim() || p.codice_fiscale?.trim() || ""])),
+    mancanti: new Set(input.obstacles.filter(o => o.tipo === "giornata_mancante" && o.profilo_id && o.data).map(o => `${o.profilo_id}|${o.data}`)),
+  });
   const destinatari: Record<DestinatarioHrExport, string> = { consulente: "Consulente del lavoro", commercialista: "Commercialista — manodopera", cantiere: "Responsabile di cantiere", anagrafica: "Anagrafica del personale" };
   return { companyName: input.companyName, month: input.month, state: input.state, revision: input.revision,
-    recipient: destinatari[recipient], generatedAt: input.generatedAt, notes, tables };
+    recipient: destinatari[recipient], generatedAt: input.generatedAt, notes, tables, ...(foglio ? { foglio } : {}) };
 }

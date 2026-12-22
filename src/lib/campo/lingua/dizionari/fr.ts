@@ -76319,5 +76319,8 @@ const dizionario: Dizionario = {
   "Rapportino · approvato": "Rapport · approuvé",
   "Rapportini da approvare: ore non ancora in Presenze": "Rapports à approuver : heures pas encore dans les présences",
   "Rapportini senza le ore delle persone": "Rapports sans les heures des personnes",
+  "Foglio presenze: una riga per persona, i giorni in colonna, i totali in fondo. Dietro, dettaglio e anagrafica.": "Feuille de présence : une ligne par personne, les jours en colonnes, les totaux à la fin. Ensuite, le détail et les données personnelles.",
+  "L’Excel si apre sul foglio presenze. Gli altri fogli contengono il dettaglio.": "Le fichier Excel s’ouvre sur la feuille de présence. Les autres feuilles contiennent le détail.",
+  "Foglio presenze, totali per persona e verifiche.": "Feuille de présence, totaux par personne et vérifications.",
 };
 export default dizionario;

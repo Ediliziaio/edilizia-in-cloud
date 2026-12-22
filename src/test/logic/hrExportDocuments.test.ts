@@ -34,6 +34,9 @@ it("scrive e rilegge XLSX con date, filtri, formule protette, risultati numerici
   expect(riepilogo.getCell("C3").formula).toContain("SUMIF('Giornate d''ufficio'!$A$3:$A$4,");
   expect(riepilogo.getCell("C3").formula).toContain("'Giornate d''ufficio'!$C$3:$C$4)");
   expect(riepilogo.getCell("C3").result).toBe(8.5);
+  // «8,5» intero e «8» senza virgola finale.
+  expect(riepilogo.getCell("C3").numFmt).toBe("#,##0.0#####");
+  expect(riepilogo.getCell("C5").numFmt).toBe("#,##0");
   expect(riepilogo.getCell("C4").value).toBeNull();
   expect(riepilogo.getCell("C5").result).toBe(0);
   expect(riepilogo.getCell("C6").value).toBeNull();
