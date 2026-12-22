@@ -67889,6 +67889,7 @@ const dizionario: Dizionario = {
   "maturato − costi {importo}": "realizat − costuri {importo}",
   "Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.": "Estimare: contract × avans ({n}%) minus costurile înregistrate. Cu situații de lucrări, contează fișa lucrării.",
   "{n} senza contratto": "{n} fără contract",
+  "Fatture e costi diretti": "Facturi și costuri directe",
   "Margine diretto %": "Marjă directă %",
   "Struttura stimata": "Structură estimată",
   "Dettaglio margine {commessa}": "Detaliu marjă {commessa}",

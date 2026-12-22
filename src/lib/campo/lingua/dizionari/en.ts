@@ -67793,6 +67793,7 @@ const dizionario: Dizionario = {
   "maturato − costi {importo}": "earned − costs {importo}",
   "Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.": "Estimate: contract × progress ({n}%) minus recorded costs. With progress statements, the job page is the reference.",
   "{n} senza contratto": "{n} without contract",
+  "Fatture e costi diretti": "Invoices and direct costs",
   "Margine diretto %": "Direct margin %",
   "Struttura stimata": "Estimated overheads",
   "Dettaglio margine {commessa}": "Margin breakdown {commessa}",

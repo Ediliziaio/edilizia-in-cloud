@@ -30,6 +30,7 @@ const NUOVE_FRASI: string[] = [
   "maturato − costi {importo}",
   "Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.",
   "{n} senza contratto",
+  "Fatture e costi diretti",
 ];
 /** File e le etichette ambigue di prima. */
 const ELENCHI: [string, string[]][] = [

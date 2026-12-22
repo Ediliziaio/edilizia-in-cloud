@@ -67793,6 +67793,7 @@ const dizionario: Dizionario = {
   "maturato − costi {importo}": "acquis − coûts {importo}",
   "Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.": "Estimation : contrat × avancement ({n}%) moins les coûts enregistrés. Avec des situations de travaux, la fiche du chantier fait foi.",
   "{n} senza contratto": "{n} sans contrat",
+  "Fatture e costi diretti": "Factures et coûts directs",
   "Margine diretto %": "Marge directe %",
   "Struttura stimata": "Structure estimée",
   "Dettaglio margine {commessa}": "Détail de la marge {commessa}",

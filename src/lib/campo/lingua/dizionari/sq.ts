@@ -67889,6 +67889,7 @@ const dizionario: Dizionario = {
   "maturato − costi {importo}": "e realizuar − kosto {importo}",
   "Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.": "Vlerësim: kontrata × ecuria ({n}%) minus kostot e regjistruara. Me situacione punimesh, vlen skeda e punës.",
   "{n} senza contratto": "{n} pa kontratë",
+  "Fatture e costi diretti": "Fatura dhe kosto të drejtpërdrejta",
   "Margine diretto %": "Marzh direkt %",
   "Struttura stimata": "Strukturë e vlerësuar",
   "Dettaglio margine {commessa}": "Detaj i marzhit {commessa}",

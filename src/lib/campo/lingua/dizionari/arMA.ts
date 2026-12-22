@@ -67793,6 +67793,7 @@ const dizionario: Dizionario = {
   "maturato − costi {importo}": "المنجز − التكاليف {importo}",
   "Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.": "تقدير: العقد × نسبة التقدم ({n}%) ناقص التكاليف المسجلة. إلا كانو كشوفات الأشغال، المرجع هو صفحة المشروع.",
   "{n} senza contratto": "{n} بلا عقد",
+  "Fatture e costi diretti": "الفاتورات والتكاليف المباشرة",
   "Margine diretto %": "الهامش المباشر %",
   "Struttura stimata": "الهيكل المقدّر",
   "Dettaglio margine {commessa}": "تفصيل الهامش {commessa}",
