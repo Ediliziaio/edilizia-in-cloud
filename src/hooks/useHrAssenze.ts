@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrAssenza } from "@/types/hrDocumenti";
 import { toast } from "sonner";
+import { TIPI_RICHIESTA_ASSENZA, type RichiestaAssenza } from "@/lib/personale/assenzeUnite";
 
 export function useHrAssenze(profiloId: string | null | undefined) {
   return useQuery({
@@ -16,6 +17,30 @@ export function useHrAssenze(profiloId: string | null | undefined) {
         .order("data_inizio", { ascending: false });
       if (error) throw error;
       return (data ?? []) as HrAssenza[];
+    },
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * Le richieste di assenza della persona, in sola lettura. La chiave inizia con
+ * "hr-richieste": chi crea o approva una richiesta aggiorna anche questo elenco.
+ */
+export function useRichiesteAssenzaPersona(companyId: string | null | undefined, profiloId: string | null | undefined, userId?: string | null) {
+  return useQuery({
+    queryKey: ["hr-richieste", "assenze-persona", companyId, profiloId, userId ?? null],
+    enabled: !!companyId && !!profiloId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("hr_richieste")
+        .select("id, tipo, stato, data_inizio, data_fine, ore_richieste")
+        .eq("company_id", companyId!)
+        // Chi chiede ferie dall'app senza scheda collegata lascia solo il suo account.
+        .or(userId ? `profilo_id.eq.${profiloId},and(profilo_id.is.null,user_id.eq.${userId})` : `profilo_id.eq.${profiloId}`)
+        .in("tipo", [...TIPI_RICHIESTA_ASSENZA])
+        .order("data_inizio", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as RichiestaAssenza[];
     },
     staleTime: 60 * 1000,
   });
@@ -54,9 +79,15 @@ export function useDeleteHrAssenza(profiloId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (a: HrAssenza) => {
-      if (a.certificato_path) { await supabase.storage.from("hr-documenti").remove([a.certificato_path]); }
-      const { error } = await supabase.from("hr_assenze_eventi").delete().eq("id", a.id);
+      // Prima la riga, poi il file: se la riga non si elimina, il certificato resta.
+      const { data, error } = await supabase.from("hr_assenze_eventi").delete().eq("id", a.id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("Assenza non eliminata. Aggiorna la pagina e riprova.");
+      if (a.certificato_path) {
+        // La riga non c'è più: un file rimasto non deve far sembrare fallita l'eliminazione.
+        const { error: erroreFile } = await supabase.storage.from("hr-documenti").remove([a.certificato_path]);
+        if (erroreFile) console.warn("Certificato non rimosso", erroreFile);
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-assenze", profiloId] });

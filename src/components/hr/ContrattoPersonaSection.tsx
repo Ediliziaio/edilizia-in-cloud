@@ -20,8 +20,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { HrQueryError } from "./HrQueryError";
+import { useBozzaScheda } from "@/components/hr/scheda/bozze";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
+import { formatDateShort } from "@/lib/formatters";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 const giorni = [
   "Domenica",
   "Lunedì",
@@ -50,29 +53,33 @@ export function ContrattoPersonaSection({
   companyId: string;
   profiloId: string;
 }) {
-  const [scope, setScope] = useState("persona");
+  const [modelloAperto, setModelloAperto] = useState(false);
   return (
     <div className="space-y-4">
-      <div className="max-w-sm">
-        <Label htmlFor="contratto-scope">Applica le impostazioni a</Label>
-        <Select value={scope} onValueChange={setScope}>
-          <SelectTrigger id="contratto-scope">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="persona">Contratto della persona</SelectItem>
-            <SelectItem value="azienda">
-              Modello predefinito dell’azienda
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <h3 className="text-sm font-semibold text-foreground">CCNL e calendario</h3>
       <Configurazione
-        key={scope + companyId + profiloId}
+        key={companyId + profiloId}
         companyId={companyId}
-        profile={scope === "persona" ? profiloId : null}
+        profile={profiloId}
       />
       <SaldiCassaSection companyId={companyId} profiloId={profiloId} />
+      {/* Resta montato dopo la prima apertura: richiudendo non si perde quello che si sta scrivendo. */}
+      <details
+        className="rounded-lg border p-3"
+        onToggle={(e) => { if (e.currentTarget.open) setModelloAperto(true); }}
+      >
+        <summary className="cursor-pointer text-sm font-medium">
+          Modello predefinito dell’azienda
+        </summary>
+        <div className="mt-3 space-y-3">
+          <p className="text-xs font-medium text-amber-800">
+            Vale per tutta l’azienda, non solo per questa persona.
+          </p>
+          {modelloAperto && (
+            <Configurazione key={companyId} companyId={companyId} profile={null} />
+          )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -93,8 +100,11 @@ function Configurazione({
     [dati, setDati] = useState(vuoto),
     [dal, setDal] = useState(""),
     [base, setBase] = useState(0);
+  useBozzaScheda(editing, "CCNL e calendario", "contratto");
   const request = useRef<string | null>(null);
-  if (q.isLoading) return <p role="status">Caricamento contratti…</p>;
+  // Il modello aziendale sta nella stessa pagina: i suoi campi hanno nomi diversi.
+  const pre = profile ? "contratto" : "contratto-azienda";
+  if (q.isLoading) return <p role="status" className="text-xs text-muted-foreground">Caricamento contratti…</p>;
   if (q.isError)
     return (
       <HrQueryError
@@ -153,40 +163,40 @@ function Configurazione({
       setEditing(false);
       toast.success("Versione contrattuale salvata");
     } catch (e) {
-      toast.error(
-        e instanceof Error ? e.message : "Configurazione non salvata",
-      );
+      toast.error(messaggioErrore(e, "Configurazione non salvata"));
     }
   };
   return (
     <section className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Qualifica, CCNL e calendario valgono dalla decorrenza indicata, conservando lo storico.
         Ferie e permessi retribuiti hanno saldi separati; i permessi non retribuiti non consumano quei saldi.
       </p>
       {!editing ? (
         <>
-          <div className="rounded-xl border p-4">
+          <div className="rounded-lg border p-3">
             {effective ? (
               <>
-                <p className="font-semibold">
+                <p className="text-sm font-medium">
                   {effective.dati.ccnl} · {effective.dati.versioneCcnl}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {effective.profilo_id === null ? "Modello aziendale applicato" : "Contratto individuale"} · dal{" "}
-                  {effective.valido_dal.split("-").reverse().join("/")} ·
+                  {formatDateShort(effective.valido_dal)} ·
                   versione {effective.revisione} · {effective.dati.qualifica}
                 </p>
               </>
             ) : (
-              <p>
-                {inherited
+              <p className="text-sm">
+                {!profile
+                  ? "Nessun modello aziendale valido oggi."
+                  : inherited
                   ? "È disponibile un modello aziendale. Registra la decorrenza per assegnarlo alla persona."
                   : "Nessuna versione individuale valida oggi."}
               </p>
             )}
             {planned.length > 0 && (
-              <p className="mt-2 text-sm text-muted-foreground">
+              <p className="mt-2 text-xs text-muted-foreground">
                 {planned.length} versioni con decorrenza futura · vedi lo
                 storico
               </p>
@@ -200,38 +210,38 @@ function Configurazione({
         <fieldset
           disabled={q.salva.isPending || !canEdit}
           aria-busy={q.salva.isPending}
-          className="space-y-4 rounded-xl border p-4"
+          className="space-y-4 rounded-lg border p-3"
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="contratto-ccnl">CCNL applicato</Label>
+              <Label htmlFor={`${pre}-ccnl`}>CCNL applicato</Label>
               <Input
-                id="contratto-ccnl"
+                id={`${pre}-ccnl`}
                 value={dati.ccnl}
                 onChange={(e) => changed({ ccnl: e.target.value })}
                 maxLength={200}
               />
             </div>
             <div>
-              <Label htmlFor="contratto-versione">
+              <Label htmlFor={`${pre}-versione`}>
                 Versione / riferimento contrattuale
               </Label>
               <Input
-                id="contratto-versione"
+                id={`${pre}-versione`}
                 value={dati.versioneCcnl}
                 onChange={(e) => changed({ versioneCcnl: e.target.value })}
                 maxLength={200}
               />
             </div>
             <div>
-              <Label htmlFor="contratto-qualifica">Qualifica</Label>
+              <Label htmlFor={`${pre}-qualifica`}>Qualifica</Label>
               <Select
                 value={dati.qualifica}
                 onValueChange={(v) =>
                   changed({ qualifica: v as "operaio" | "impiegato" })
                 }
               >
-                <SelectTrigger id="contratto-qualifica">
+                <SelectTrigger id={`${pre}-qualifica`}>
                   <SelectValue placeholder="Scegli qualifica" />
                 </SelectTrigger>
                 <SelectContent>
@@ -241,17 +251,17 @@ function Configurazione({
               </Select>
             </div>
             <div>
-              <Label htmlFor="contratto-livello">Livello</Label>
+              <Label htmlFor={`${pre}-livello`}>Livello</Label>
               <Input
-                id="contratto-livello"
+                id={`${pre}-livello`}
                 value={dati.livello}
                 onChange={(e) => changed({ livello: e.target.value })}
               />
             </div>
             <div>
-              <Label htmlFor="contratto-decorrenza">Decorrenza</Label>
+              <Label htmlFor={`${pre}-decorrenza`}>Decorrenza</Label>
               <Input
-                id="contratto-decorrenza"
+                id={`${pre}-decorrenza`}
                 type="date"
                 value={dal}
                 onInput={(e) => {
@@ -265,11 +275,11 @@ function Configurazione({
               />
             </div>
             <div>
-              <Label htmlFor="contratto-integrativo">
+              <Label htmlFor={`${pre}-integrativo`}>
                 Integrativo territoriale, se applicabile
               </Label>
               <Input
-                id="contratto-integrativo"
+                id={`${pre}-integrativo`}
                 value={dati.integrativoTerritoriale ?? ""}
                 onChange={(e) =>
                   changed({ integrativoTerritoriale: e.target.value || null })
@@ -288,9 +298,9 @@ function Configurazione({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {giorni.map((g, i) => (
                 <div key={g}>
-                  <Label htmlFor={"contratto-giorno-" + i}>{g}</Label>
+                  <Label htmlFor={`${pre}-giorno-${i}`}>{g}</Label>
                   <Input
-                    id={"contratto-giorno-" + i}
+                    id={`${pre}-giorno-${i}`}
                     type="number"
                     min="0"
                     max="24"
@@ -336,7 +346,7 @@ function Configurazione({
           </div>
         </fieldset>
       )}
-      <details className="rounded-xl bg-muted/30 p-3">
+      <details className="rounded-lg border p-3">
         <summary className="cursor-pointer text-xs font-medium">
           Causali edili e permessi virtuali
         </summary>
@@ -360,7 +370,7 @@ function Configurazione({
             {rows.map((r) => (
               <li key={r.id}>
                 {r.profilo_id ? "Persona" : "Modello aziendale"} ·{" "}
-                {r.valido_dal} · {r.dati.ccnl} · revisione {r.revisione}
+                {formatDateShort(r.valido_dal)} · {r.dati.ccnl} · revisione {r.revisione}
               </li>
             ))}
           </ul>

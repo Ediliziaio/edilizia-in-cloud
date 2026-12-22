@@ -9,7 +9,7 @@ it("preserves negative balances instead of resetting them to 26 days or 32 hours
 });
 it("validates hours and preserves unspecified numeric fields",()=>{
  expect(normalizeHrNumbers({nome:"Test"})).toEqual({});
- expect(()=>normalizeHrNumbers({ore_giornaliere:25})).toThrow();
+ expect(()=>normalizeHrNumbers({ore_giornaliere:25})).toThrow("Ore giornaliere: valore fuori intervallo");
  expect(()=>normalizeHrNumbers({ore_settimanali:-1})).toThrow();
  expect(normalizeHrNumbers({ore_giornaliere:"7.5"})).toEqual({ore_giornaliere:7.5});
 });

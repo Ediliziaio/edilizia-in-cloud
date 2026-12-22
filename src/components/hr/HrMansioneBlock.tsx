@@ -1,67 +1,53 @@
 /**
- * HrMansioneBlock — mansionario della persona.
- * Select mansione dal catalogo (salva mansione_id su hr_profili + sincronizza
- * il testo `mansione`), responsabilità ereditate (read-only) + editor delle
- * responsabilità extra della persona, bottone "Applica KPI del ruolo" e link al
- * catalogo (HrMansioniCatalogDialog).
+ * HrMansioneBlock — mansionario della persona: responsabilità ereditate dal ruolo (sola lettura), responsabilità
+ * in più della persona, «Applica KPI del ruolo» e catalogo. La mansione (mansione_id) si sceglie sopra, in SchedaRuolo,
+ * e le responsabilità in più si salvano con la scheda: aggiungendone due di fila la seconda cancellava la prima.
  */
 import { useMemo, useState } from "react";
 import { useHrMansioni } from "@/hooks/useHrMansioni";
-import { useUpdateHrProfilo } from "@/hooks/useOrganigramma";
 import { useHrKpi, useHrKpiMutations } from "@/hooks/useHrKpi";
 import { HrMansioniCatalogDialog } from "@/components/hr/HrMansioniCatalogDialog";
-import type { HrProfilo, HrMansione } from "@/types/hr";
+import type { HrMansione } from "@/types/hr";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
 import { Plus, X, Loader2, Settings2, Sparkles, ShieldCheck } from "lucide-react";
+import { SezioneScheda } from "@/components/hr/scheda/CampiScheda";
+import { useBozzaScheda } from "@/components/hr/scheda/bozze";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-interface Props { profilo: HrProfilo; companyId: string; }
+interface Props {
+  profiloId: string;
+  companyId: string;
+  mansioneId: string | null;
+  responsabilita: string[];
+  onResponsabilita: (v: string[]) => void;
+}
 
-const NONE = "__none__";
-
-export function HrMansioneBlock({ profilo, companyId }: Props) {
+export function HrMansioneBlock({ profiloId, companyId, mansioneId, responsabilita: extra, onResponsabilita }: Props) {
   const t = useT();
   const { data: mansioni = [] } = useHrMansioni(companyId);
-  const update = useUpdateHrProfilo();
-  const { data: kpis = [] } = useHrKpi(profilo.id);
-  const { create } = useHrKpiMutations(profilo.id, companyId);
+  const { data: kpis = [] } = useHrKpi(profiloId);
+  const { create } = useHrKpiMutations(profiloId, companyId);
 
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [extraInput, setExtraInput] = useState("");
+  useBozzaScheda(!!extraInput.trim(), t("Responsabilità extra della persona"), "ruolo");
   const [applying, setApplying] = useState(false);
 
   const selected: HrMansione | undefined = useMemo(
-    () => mansioni.find((m) => m.id === profilo.mansione_id),
-    [mansioni, profilo.mansione_id],
+    () => mansioni.find((m) => m.id === mansioneId),
+    [mansioni, mansioneId],
   );
-  const extra = profilo.responsabilita ?? [];
 
-  const onSelectMansione = async (value: string) => {
-    const mansione = value === NONE ? null : mansioni.find((m) => m.id === value);
-    await update.mutateAsync({
-      id: profilo.id,
-      mansione_id: mansione?.id ?? null,
-      mansione: mansione?.nome ?? null,
-    } as any);
-  };
-
-  const saveExtra = async (next: string[]) => {
-    await update.mutateAsync({ id: profilo.id, responsabilita: next } as any);
-  };
-  const addExtra = async () => {
+  const addExtra = () => {
     const v = extraInput.trim();
     if (!v) return;
-    await saveExtra([...extra, v]);
+    if (!extra.includes(v)) onResponsabilita([...extra, v]);
     setExtraInput("");
   };
-  const removeExtra = async (i: number) => saveExtra(extra.filter((_, idx) => idx !== i));
 
   const applyKpi = async () => {
     if (!selected || (selected.kpi_suggeriti ?? []).length === 0) return;
@@ -93,34 +79,11 @@ export function HrMansioneBlock({ profilo, companyId }: Props) {
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-muted-foreground">{t("RUOLO / MANSIONE")}</h4>
-        <Button size="sm" variant="ghost" onClick={() => setCatalogOpen(true)}>
-          <Settings2 className="h-4 w-4 mr-1" />{t("Gestisci catalogo")}
-        </Button>
-      </div>
-
-      <div>
-        <Label>{t("Mansione dal catalogo")}</Label>
-        <Select value={profilo.mansione_id ?? NONE} onValueChange={onSelectMansione} disabled={update.isPending}>
-          <SelectTrigger>
-            <SelectValue placeholder={t("Nessuna mansione")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>{t("Nessuna mansione")}</SelectItem>
-            {mansioni.map((m) => (
-              <SelectItem key={m.id} value={m.id}>{m.nome}{m.area ? ` · ${m.area}` : ""}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {mansioni.length === 0 && (
-          <p className="text-xs text-muted-foreground mt-1">
-            {t("Il catalogo è vuoto. Apri \"Gestisci catalogo\" per creare le mansioni.")}
-          </p>
-        )}
-      </div>
-
+    <SezioneScheda titolo={t("Responsabilità")} azione={
+      <Button type="button" size="sm" variant="ghost" onClick={() => setCatalogOpen(true)}>
+        <Settings2 className="mr-1 h-4 w-4" aria-hidden="true" />{t("Gestisci catalogo")}
+      </Button>
+    }>
       {selected && (
         <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -129,7 +92,7 @@ export function HrMansioneBlock({ profilo, companyId }: Props) {
               {t("Responsabilità del ruolo")}
             </div>
             {(selected.kpi_suggeriti ?? []).length > 0 && (
-              <Button size="sm" variant="outline" onClick={applyKpi} disabled={applying}>
+              <Button type="button" size="sm" variant="outline" onClick={applyKpi} disabled={applying}>
                 {applying ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1" />}
                 {t("Applica KPI del ruolo")}
               </Button>
@@ -147,16 +110,16 @@ export function HrMansioneBlock({ profilo, companyId }: Props) {
       )}
 
       <div>
-        <Label>{t("Responsabilità extra della persona")}</Label>
+        <Label htmlFor="hr-responsabilita-extra">{t("Responsabilità extra della persona")}</Label>
         <div className="flex gap-2 mt-1">
           <Input
+            id="hr-responsabilita-extra"
             value={extraInput}
             onChange={(e) => setExtraInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addExtra(); } }}
             placeholder={t("Aggiungi una responsabilità specifica e premi Invio")}
-            disabled={update.isPending}
           />
-          <Button type="button" variant="outline" onClick={addExtra} disabled={update.isPending || !extraInput.trim()}>
+          <Button type="button" variant="outline" onClick={addExtra} disabled={!extraInput.trim()} aria-label={t("Aggiungi")}>
             <Plus className="h-4 w-4" />
           </Button>
         </div>
@@ -164,7 +127,7 @@ export function HrMansioneBlock({ profilo, companyId }: Props) {
           {extra.map((r, i) => (
             <Badge key={i} variant="secondary" className="gap-1">
               {r}
-              <button type="button" onClick={() => removeExtra(i)} disabled={update.isPending}><X className="h-3 w-3" /></button>
+              <button type="button" className="-m-1 p-1" aria-label={t("Rimuovi {nome}", { nome: r })} onClick={() => onResponsabilita(extra.filter((_, idx) => idx !== i))}><X className="h-3 w-3" aria-hidden="true" /></button>
             </Badge>
           ))}
           {extra.length === 0 && <span className="text-xs text-muted-foreground">{t("Nessuna responsabilità extra.")}</span>}
@@ -172,6 +135,6 @@ export function HrMansioneBlock({ profilo, companyId }: Props) {
       </div>
 
       <HrMansioniCatalogDialog open={catalogOpen} onOpenChange={setCatalogOpen} companyId={companyId} />
-    </div>
+    </SezioneScheda>
   );
 }

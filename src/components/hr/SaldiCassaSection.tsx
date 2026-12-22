@@ -1,5 +1,6 @@
 import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
 import { useState, useRef } from "react";
+import { useBozzaScheda } from "@/components/hr/scheda/bozze";
 import {
   useRegistroPersonale,
   type ComandoPersonale,
@@ -26,6 +27,8 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { usePermissions } from "@/hooks/usePermissions";
 import { HrQueryError } from "./HrQueryError";
 import { toast } from "sonner";
+import { formatDateShort } from "@/lib/formatters";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { Download, Plus, Check, Undo2 } from "lucide-react";
 const oggi = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(
@@ -37,6 +40,10 @@ const ore = (n: number | null) =>
     : new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(
         n / 60,
       ) + " h";
+/** Le date dentro una frase preparata altrove, scritte come si leggono. */
+const conDate = (testo: string) => testo.replace(/\d{4}-\d{2}-\d{2}/g, (d) => formatDateShort(d));
+const nomeMese = (mese: string) =>
+  new Intl.DateTimeFormat("it-IT", { month: "long", year: "numeric" }).format(new Date(mese + "-15T12:00:00"));
 const baseCassa = (): CassaConfigurata => ({
   dal: "",
   al: null,
@@ -59,11 +66,11 @@ export function SaldiCassaSection({
   profiloId: string;
 }) {
   const [area, setArea] = useState("saldi"),
-    [azienda, setAzienda] = useState(false);
+    [aziendaAperta, setAziendaAperta] = useState(false);
   return (
     <section className="space-y-3 border-t pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Ferie, permessi e Cassa Edile</h3>
+        <h3 className="text-sm font-semibold text-foreground">Ferie, permessi e Cassa Edile</h3>
         <div className="inline-flex rounded-lg bg-muted p-1">
           {[
             ["saldi", "Saldi e movimenti"],
@@ -75,29 +82,39 @@ export function SaldiCassaSection({
               size="sm"
               variant={area === id ? "secondary" : "ghost"}
               className="h-8 text-xs"
-              onClick={() => setArea(id)}
+              aria-pressed={area === id}
+              onClick={() => { setArea(id); setAziendaAperta(false); }}
             >
               {label}
             </Button>
           ))}
         </div>
       </div>
-      {area === "cassa" &&
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={azienda}
-            onChange={(e) => setAzienda(e.target.checked)}
-          />{" "}
-          Impostazioni dell’azienda (disattiva per la singola persona)
-        </label>
-      }
       <Registro
-        key={companyId + profiloId + area + azienda}
+        key={companyId + profiloId + area}
         company={companyId}
-        profile={area === "cassa" && azienda ? null : profiloId}
+        profile={profiloId}
         area={area}
       />
+      {area === "cassa" && (
+        // Resta montato dopo la prima apertura: richiudendo non si perde quello che si sta scrivendo.
+        <details
+          className="rounded-lg border p-3"
+          onToggle={(e) => { if (e.currentTarget.open) setAziendaAperta(true); }}
+        >
+          <summary className="cursor-pointer text-sm font-medium">
+            Impostazioni Cassa dell’azienda
+          </summary>
+          <div className="mt-3 space-y-3">
+            <p className="text-xs font-medium text-amber-800">
+              Vale per tutta l’azienda, non solo per questa persona.
+            </p>
+            {aziendaAperta && (
+              <Registro key={companyId} company={companyId} profile={null} area="cassa" />
+            )}
+          </div>
+        </details>
+      )}
     </section>
   );
 }
@@ -113,6 +130,8 @@ function Registro({
   const q = useRegistroPersonale(company, profile),
     p = usePermissions();
   const edit = p.canEditPersone && !p.solaLettura && !p.isLoading;
+  // Le impostazioni dell'azienda stanno nella stessa pagina: i loro campi hanno nomi diversi.
+  const pre = profile ? "" : "azienda-";
   const [form, setForm] = useState<"movimento" | "cassa" | null>(null),
     [mese, setMese] = useState(oggi().slice(0, 7)),
     [data, setData] = useState(oggi()),
@@ -123,6 +142,7 @@ function Registro({
     [cassa, setCassa] = useState(baseCassa),
     [current, setCurrent] = useState<RigaRegistro | null>(null),
     [download, setDownload] = useState(false);
+  useBozzaScheda(!!form, "Ferie, permessi e Cassa Edile", "contratto");
   const request = useRef<string | null>(null);
   const rows = q.data ?? [];
   const ledger = rows.filter(
@@ -180,7 +200,7 @@ function Registro({
       toast.success("Registro aggiornato");
       return result;
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(messaggioErrore(e, "Registro non aggiornato. Riprova."));
       return null;
     }
   };
@@ -208,7 +228,7 @@ function Registro({
       );
       await scaricaRegistroEdile(row, format);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(messaggioErrore(e, "Esportazione non riuscita. Riprova."));
     } finally {
       setDownload(false);
     }
@@ -240,7 +260,7 @@ function Registro({
               </p>
               <ul className="mt-1 space-y-1">
                 {avvisiAttuali.map((r) => (
-                  <li key={r.id}>{r.dati.nota}</li>
+                  <li key={r.id}>{conDate(r.dati.nota)}</li>
                 ))}
               </ul>
               <a
@@ -253,13 +273,13 @@ function Registro({
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             {saldi.map((s) => (
-              <div key={s.causale} className="rounded-xl border bg-white p-3">
+              <div key={s.causale} className="rounded-lg border p-3">
                 <p className="text-xs text-muted-foreground">
                   {CAUSALI_EDILI[s.causale].label}
                 </p>
                 {s.dal && (
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    Saldo dal {s.dal}
+                    Saldo dal {formatDateShort(s.dal)}
                   </p>
                 )}
                 <p className="mt-1 text-xl font-semibold">
@@ -284,42 +304,13 @@ function Registro({
               <Plus className="mr-1 h-3.5 w-3.5" />
               Registra movimento
             </Button>
-            <details className="text-xs">
-              <summary className="cursor-pointer py-2">
-                Regole dei saldi
-              </summary>
-              <p className="max-w-lg pb-2 text-muted-foreground">
-                Le quote sono scelte dall’azienda. Nessuna maturazione viene
-                inventata. Le durate si inseriscono in ore e non cambiano i
-                saldi storici in giorni.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!edit || q.save.isPending}
-                onClick={() => {
-                  void command(
-                    "regole",
-                    {
-                      consentiSaldoNegativo: !negativeAllowed,
-                      nota: "Regola modificata esplicitamente dall’ufficio",
-                    },
-                    ownRule,
-                  );
-                }}
-              >
-                Saldi negativi:{" "}
-                {negativeAllowed ? "consentiti" : "non consentiti"} · cambia
-              </Button>
-            </details>
           </div>
           <p className="text-xs text-muted-foreground">
             Le richieste approvate sono prenotate una sola volta. I saldi
             storici in giorni e i ROL restano distinti; non vengono convertiti
             automaticamente. I permessi virtuali non producono movimenti.
           </p>
-          <div className="divide-y rounded-xl border">
+          <div className="divide-y rounded-lg border">
             {ultimeVersioni(ledger).length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">
                 Registra il saldo iniziale concordato con il consulente, anche
@@ -337,7 +328,7 @@ function Registro({
                       {r.dati.tipo.replaceAll("_", " ")}
                     </p>
                     <p className="mt-1 text-muted-foreground">
-                      {r.dati.giorni[0].data} ·{" "}
+                      {formatDateShort(r.dati.giorni[0].data)} ·{" "}
                       {ore(r.dati.giorni.reduce((n, g) => n + g.minuti, 0))} ·{" "}
                       {r.dati.stato} · {r.dati.nota}
                     </p>
@@ -347,6 +338,7 @@ function Registro({
                       <div className="flex gap-1">
                         {r.dati.stato === "approvata" && (
                           <Button
+                            type="button"
                             aria-label="Consuntiva assenza"
                             size="sm"
                             variant="outline"
@@ -366,6 +358,7 @@ function Registro({
                         )}
                         {r.revisione > 0 ? (
                           <Button
+                            type="button"
                             aria-label="Annulla assenza"
                             size="sm"
                             variant="ghost"
@@ -416,7 +409,7 @@ function Registro({
             </Button>
           </div>
           {casse.length === 0 ? (
-            <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            <div className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
               Cassa non configurata. Puoi registrare anche la non applicabilità
               motivata.
             </div>
@@ -424,7 +417,7 @@ function Registro({
             casse.map((r) => (
               <div
                 key={r.id}
-                className="flex items-center justify-between gap-3 rounded-xl border p-3 text-sm"
+                className="flex items-center justify-between gap-3 rounded-lg border p-3 text-sm"
               >
                 <div>
                   <p className="font-medium">
@@ -432,8 +425,8 @@ function Registro({
                     {r.profilo_id ? "Persona" : "Azienda"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Dal {r.dati.dal}
-                    {r.dati.al ? " al " + r.dati.al : ""} ·{" "}
+                    Dal {formatDateShort(r.dati.dal)}
+                    {r.dati.al ? " al " + formatDateShort(r.dati.al) : ""} ·{" "}
                     {r.dati.orderId
                       ? "Commessa specifica"
                       : "Tutte le commesse"}{" "}
@@ -464,12 +457,12 @@ function Registro({
             ))
           )}
           {profile && (
-            <div className="space-y-3 rounded-xl border p-3">
+            <div className="space-y-3 rounded-lg border p-3">
               <div className="flex flex-wrap items-end gap-2">
                 <div>
-                  <Label htmlFor="export-mese">Mese da esportare</Label>
+                  <Label htmlFor={pre + "export-mese"}>Mese da esportare</Label>
                   <Input
-                    id="export-mese"
+                    id={pre + "export-mese"}
                     type="month"
                     value={mese}
                     onInput={(e) => setMese(e.currentTarget.value)}
@@ -497,12 +490,12 @@ function Registro({
                 return (
                   <div key={r.id} className="space-y-2 border-t pt-3">
                     <p className="text-sm font-medium">
-                      {r.dati.mese} · {report.righe.length} righe ·{" "}
+                      {nomeMese(r.dati.mese)} · {report.righe.length} righe ·{" "}
                       {new Date(r.created_at).toLocaleString("it-IT")}
                     </p>
                     {report.anomalie.length > 0 && (
                       <p className="text-xs text-amber-700">
-                        {report.anomalie.join(" · ")}
+                        {conDate(report.anomalie.join(" · "))}
                       </p>
                     )}
                     <div className="flex flex-wrap gap-2">
@@ -530,10 +523,10 @@ function Registro({
       {form && (
         <fieldset
           disabled={q.save.isPending}
-          className="space-y-3 rounded-xl border bg-muted/20 p-4"
+          className="space-y-3 rounded-lg border bg-muted/20 p-3"
         >
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold">
+            <h4 className="text-sm font-medium">
               {form === "movimento" ? "Nuovo movimento" : "Destinazione Cassa"}
             </h4>
             <Button
@@ -549,9 +542,9 @@ function Registro({
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="mov-causale">Causale</Label>
+                  <Label htmlFor={pre + "mov-causale"}>Causale</Label>
                   <UniformSelect
-                    id="mov-causale"
+                    id={pre + "mov-causale"}
                     value={causale}
                     onChange={(e) => {
                       setCausale(e.target.value as CausaleEdile);
@@ -568,9 +561,9 @@ function Registro({
                   </UniformSelect>
                 </div>
                 <div>
-                  <Label htmlFor="mov-tipo">Tipo movimento</Label>
+                  <Label htmlFor={pre + "mov-tipo"}>Tipo movimento</Label>
                   <UniformSelect
-                    id="mov-tipo"
+                    id={pre + "mov-tipo"}
                     value={tipo}
                     onChange={(e) => {
                       setTipo(e.target.value as MovimentoEdile["tipo"]);
@@ -584,9 +577,9 @@ function Registro({
                   </UniformSelect>
                 </div>
                 <div>
-                  <Label htmlFor="mov-data">Giornata</Label>
+                  <Label htmlFor={pre + "mov-data"}>Giornata</Label>
                   <Input
-                    id="mov-data"
+                    id={pre + "mov-data"}
                     type="date"
                     value={data}
                     onInput={(e) => {
@@ -600,9 +593,9 @@ function Registro({
                   />
                 </div>
                 <div>
-                  <Label htmlFor="mov-minuti">Ore</Label>
+                  <Label htmlFor={pre + "mov-minuti"}>Ore</Label>
                   <Input
-                    id="mov-minuti"
+                    id={pre + "mov-minuti"}
                     type="number"
                     step="any"
                     value={minuti}
@@ -613,11 +606,11 @@ function Registro({
                   />
                 </div>
               </div>
-              <Label htmlFor="mov-nota">
+              <Label htmlFor={pre + "mov-nota"}>
                 Nota / riferimento del consulente
               </Label>
               <Textarea
-                id="mov-nota"
+                id={pre + "mov-nota"}
                 value={nota}
                 onChange={(e) => {
                   setNota(e.target.value);
@@ -636,7 +629,7 @@ function Registro({
                   }
                   let durata: number;
                   try { durata = Math.sign(Number(minuti)) * oreInMinuti(Math.abs(Number(minuti))); }
-                  catch (e) { toast.error((e as Error).message); return; }
+                  catch (e) { toast.error(messaggioErrore(e, "Indica una durata valida")); return; }
                   void command("movimento", {
                     causale,
                     tipo,
@@ -655,53 +648,53 @@ function Registro({
               <div className="grid gap-3 sm:grid-cols-2">
                 <Campo
                   label="Dal"
-                  id="cassa-dal"
+                  id={pre + "cassa-dal"}
                   type="date"
                   value={cassa.dal}
                   change={(v) => updateCassa({ dal: v })}
                 />
                 <Campo
                   label="Al, se previsto"
-                  id="cassa-al"
+                  id={pre + "cassa-al"}
                   type="date"
                   value={cassa.al ?? ""}
                   change={(v) => updateCassa({ al: v || null })}
                 />
                 <Campo
                   label="Cassa Edile / Edilcassa"
-                  id="cassa-nome"
+                  id={pre + "cassa-nome"}
                   value={cassa.nome}
                   change={(v) => updateCassa({ nome: v })}
                 />
                 <Campo
                   label="Codice Cassa"
-                  id="cassa-codice"
+                  id={pre + "cassa-codice"}
                   value={cassa.codice}
                   change={(v) => updateCassa({ codice: v })}
                 />
                 <Campo
                   label="Matricola aziendale in Cassa"
-                  id="cassa-matricola"
+                  id={pre + "cassa-matricola"}
                   value={cassa.matricolaAzienda}
                   change={(v) => updateCassa({ matricolaAzienda: v })}
                 />
                 {profile && (
                   <Campo
                     label="Matricola lavoratore in Cassa"
-                    id="cassa-lavoratore"
+                    id={pre + "cassa-lavoratore"}
                     value={cassa.matricolaLavoratore}
                     change={(v) => updateCassa({ matricolaLavoratore: v })}
                   />
                 )}
                 <Campo
                   label="Piattaforma destinataria"
-                  id="cassa-piattaforma"
+                  id={pre + "cassa-piattaforma"}
                   value={cassa.piattaforma}
                   change={(v) => updateCassa({ piattaforma: v })}
                 />
                 <Campo
                   label="Versione del tracciato"
-                  id="cassa-versione"
+                  id={pre + "cassa-versione"}
                   value={cassa.versione}
                   change={(v) => updateCassa({ versione: v })}
                 />
@@ -712,7 +705,7 @@ function Registro({
                 </summary>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
-                    <Label>Commessa (facoltativa)</Label>
+                    <p className="text-sm font-medium">Commessa (facoltativa)</p>
                     {p.canViewOrders ? (
                       <OrderSelectCombobox
                         companyId={company}
@@ -749,7 +742,7 @@ function Registro({
                       <Campo
                         key={k}
                         label={"Codice destinatario · " + v.label}
-                        id={"cassa-map-" + k}
+                        id={pre + "cassa-map-" + k}
                         value={cassa.mappatura[k as CausaleEdile] ?? ""}
                         change={(value) =>
                           updateCassa({
@@ -773,7 +766,7 @@ function Registro({
               {cassa.nonApplicabile && (
                 <Campo
                   label="Motivazione"
-                  id="cassa-motivo"
+                  id={pre + "cassa-motivo"}
                   value={cassa.motivo}
                   change={(v) => updateCassa({ motivo: v })}
                 />
@@ -787,6 +780,43 @@ function Registro({
             </>
           )}
         </fieldset>
+      )}
+      {area === "saldi" && (
+        <details className="rounded-lg border p-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            Regole dei saldi
+          </summary>
+          <div className="mt-2 space-y-2">
+            <p className="text-xs font-medium text-amber-800">
+              La scelta vale solo per questa persona.
+              {!ownRule && effectiveRule ? " Oggi segue la regola dell’azienda." : ""}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Le quote sono scelte dall’azienda. Nessuna maturazione viene
+              inventata. Le durate si inseriscono in ore e non cambiano i
+              saldi storici in giorni.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!edit || q.save.isPending}
+              onClick={() => {
+                void command(
+                  "regole",
+                  {
+                    consentiSaldoNegativo: !negativeAllowed,
+                    nota: "Regola modificata esplicitamente dall’ufficio",
+                  },
+                  ownRule,
+                );
+              }}
+            >
+              Saldi negativi:{" "}
+              {negativeAllowed ? "consentiti" : "non consentiti"} · cambia
+            </Button>
+          </div>
+        </details>
       )}
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">

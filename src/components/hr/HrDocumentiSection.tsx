@@ -29,14 +29,10 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { formatDateShort } from "@/lib/formatters";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
 import { preparaFilePersonale, ACCEPT_DOCUMENTO_PERSONALE } from "@/lib/documenti/filePersonale";
-
-function fmt(d: string | null): string {
-  if (!d) return "—";
-  const [y, m, g] = d.split("-");
-  return `${g}/${m}/${y}`;
-}
 
 interface Props { profiloId: string; companyId: string; }
 
@@ -94,7 +90,7 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
       toast.success(queue.length===1?t("Documento salvato"):`${queue.length} documenti salvati`);
       setOpen(false);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("Errore upload"));
+      toast.error(messaggioErrore(e, t("Errore upload")));
     } finally { setUploading(false); }
   };
 
@@ -112,8 +108,8 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
       <QualificheAddetto key={companyId+profiloId} companyId={companyId} tipo="hr" personaId={profiloId} />
       {/* Mobile: niente titolo (lo dice già la scheda), il bottone riempie la riga. */}
       <div className="flex items-center justify-between">
-        <div><h4 className="text-sm font-semibold">{t("Documenti e scadenze")}</h4><p className="mt-1 text-xs text-muted-foreground">Originali conservati, anche dopo una sostituzione.</p></div>
-        <Button disabled={!canEdit || isError} size="sm" variant="outline" onClick={openNew} className="max-sm:flex-1"><Plus className="h-4 w-4 mr-1" />{t("Aggiungi")}</Button>
+        <div><h3 className="text-sm font-semibold text-foreground">{t("Documenti e scadenze")}</h3><p className="mt-1 text-xs text-muted-foreground">Originali conservati, anche dopo una sostituzione.</p></div>
+        <Button type="button" disabled={!canEdit || isError} size="sm" variant="outline" onClick={openNew} className="max-sm:flex-1"><Plus className="h-4 w-4 mr-1" />{t("Aggiungi")}</Button>
       </div>
 
       <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={archiviati} onChange={e=>setArchiviati(e.target.checked)}/>Mostra anche gli archiviati</label>
@@ -149,13 +145,13 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
                     <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${sb.cls} max-sm:hidden`}>{t(sb.label)}</Badge>
                   </div>
                   <div className="text-xs text-muted-foreground mt-1 max-sm:mt-0.5 max-sm:truncate max-sm:text-[11px] max-sm:leading-tight">
-                    {d.data_scadenza ? <>{t("Scadenza")} <b>{fmt(d.data_scadenza)}</b></> : t("Scadenza non indicata")}
+                    {d.data_scadenza ? <>{t("Scadenza")} <b>{formatDateShort(d.data_scadenza)}</b></> : t("Scadenza non indicata")}
                     <span className="max-sm:hidden">
-                      {d.data_rilascio && <>{" "}{t("· rilascio {data_rilascio}", { data_rilascio: fmt(d.data_rilascio) })}</>}
+                      {d.data_rilascio && <>{" "}{t("· rilascio {data_rilascio}", { data_rilascio: formatDateShort(d.data_rilascio) })}</>}
                       {d.ente && <> · {d.ente}</>}
                     </span>
                   </div>
-                  {!!d.versioni?.length&&d.versioni.length>1&&<details className="mt-2 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}><summary className="cursor-pointer">Versioni precedenti ({d.versioni.length-1})</summary><ul className="mt-1 space-y-1">{d.versioni.slice(0,-1).reverse().map((v,i)=><li key={i}><button type="button" className="text-primary underline" disabled={!v.file_path} onClick={()=>void download({...d,file_path:v.file_path,file_name:v.file_name})}>{v.file_name??'Documento senza allegato'}</button> · {v.updated_at?.slice(0,10)}</li>)}</ul></details>}
+                  {!!d.versioni?.length&&d.versioni.length>1&&<details className="mt-2 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}><summary className="cursor-pointer">Versioni precedenti ({d.versioni.length-1})</summary><ul className="mt-1 space-y-1">{d.versioni.slice(0,-1).reverse().map((v,i)=><li key={i}><button type="button" className="text-primary underline" disabled={!v.file_path} onClick={()=>void download({...d,file_path:v.file_path,file_name:v.file_name})}>{v.file_name??'Documento senza allegato'}</button> · {v.updated_at?formatDateShort(v.updated_at):"—"}</li>)}</ul></details>}
                 </div>
                 {/* Stato a parole (solo il colore del testo del badge); «Senza scadenza» lo dice già la riga sotto. */}
                 {(stato !== "senza_scadenza" || !!statoDocumentoPersonale(d)) && (
@@ -163,18 +159,18 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
                 )}
                 <div className="flex items-center gap-1 shrink-0">
                   {d.file_path && (
-                    <Button size="icon" variant="ghost" className="h-8 w-8 max-sm:h-11 max-sm:w-11" disabled={documentoInApertura !== null}
+                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 max-sm:h-11 max-sm:w-11" disabled={documentoInApertura !== null}
                       onClick={(event) => { event.stopPropagation(); void download(d); }} title={t("Apri documento")}
                       aria-label={t("Apri {nome}", { nome: d.file_name || d.titolo || t(categoriaLabel(d.categoria)) })}>
                       {documentoInApertura === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                     </Button>
                   )}
-                  <Button disabled={!canEdit} size="icon" variant="ghost" className="h-8 w-8 max-sm:hidden" onClick={() => openEdit(d)} title={t("Modifica")}>
+                  <Button type="button" disabled={!canEdit} size="icon" variant="ghost" className="h-8 w-8 max-sm:hidden" onClick={() => openEdit(d)} title={t("Modifica")} aria-label={t("Modifica")}>
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  {d.archiviato?<Button size="sm" variant="outline" disabled={!canEdit||upsert.isPending} onClick={()=>void upsert.mutateAsync({...d,archiviato:false}).then(()=>toast.success("Documento ripristinato")).catch(():void=>{})}>Ripristina</Button>:<AlertDialog>
+                  {d.archiviato?<Button type="button" size="sm" variant="outline" disabled={!canEdit||upsert.isPending} onClick={()=>void upsert.mutateAsync({...d,archiviato:false}).then(()=>toast.success("Documento ripristinato")).catch(():void=>{})}>Ripristina</Button>:<AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button disabled={!canEdit} size="icon" variant="ghost" className="h-8 w-8 text-destructive max-sm:hidden" title={t("Archivia")}>
+                      <Button type="button" disabled={!canEdit} size="icon" variant="ghost" className="h-8 w-8 text-destructive max-sm:hidden" title={t("Archivia")} aria-label={t("Archivia")}>
                         <Archive className="h-4 w-4" />
                       </Button>
                     </AlertDialogTrigger>
@@ -236,10 +232,10 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
               </div>
             </div>
             <div>
-              <Label>{t("File")} {form.file_name && <span className="text-xs text-muted-foreground">{t("(attuale: {file_name})", { file_name: String(form.file_name ?? "") })}</span>}</Label>
+              <Label htmlFor="hr-doc-file">{t("File")} {form.file_name && <span className="text-xs text-muted-foreground">{t("(attuale: {file_name})", { file_name: String(form.file_name ?? "") })}</span>}</Label>
               <div className="flex items-center gap-2">
                 <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
-                <Input aria-label="Scegli documenti" type="file" multiple accept={ACCEPT_DOCUMENTO_PERSONALE+",.doc,.docx,.xls,.xlsx"} onChange={(e) => {const selected=Array.from(e.target.files??[]);selected.forEach((f,i)=>fileIds.current.set(f,i===0&&form.id?form.id:crypto.randomUUID()));setFiles(selected);}} />
+                <Input id="hr-doc-file" aria-label="Scegli documenti" type="file" multiple accept={ACCEPT_DOCUMENTO_PERSONALE+",.doc,.docx,.xls,.xlsx"} onChange={(e) => {const selected=Array.from(e.target.files??[]);selected.forEach((f,i)=>fileIds.current.set(f,i===0&&form.id?form.id:crypto.randomUUID()));setFiles(selected);}} />
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{t("PDF, foto, Word o Excel: massimo 15 MB per file. Puoi scegliere più documenti.")}</p>
             </div>
@@ -251,8 +247,8 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
             </div>
           </fieldset>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} className="max-sm:hidden">{t("Annulla")}</Button>
-            <Button onClick={save} disabled={!canEdit || uploading || upsert.isPending || (form.scadenza_tipo==='non_prevista'&&!form.note?.trim())}>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} className="max-sm:hidden">{t("Annulla")}</Button>
+            <Button type="button" onClick={save} disabled={!canEdit || uploading || upsert.isPending || (form.scadenza_tipo==='non_prevista'&&!form.note?.trim())}>
               {(uploading || upsert.isPending) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}{t("Salva")}
             </Button>
           </DialogFooter>
