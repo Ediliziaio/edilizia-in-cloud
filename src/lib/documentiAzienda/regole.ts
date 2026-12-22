@@ -2,7 +2,7 @@
  * Le regole dei documenti della ditta che non dipendono dallo schermo: quando scade una carta
  * rinnovata, quando le manca la data, quali file si possono caricare.
  */
-import type { DocumentoAzienda } from '@/types/documentiAzienda';
+import type { CartaDaLeggere, DocumentoAzienda } from '@/types/documentiAzienda';
 
 /**
  * Una data in `aaaa-mm-gg`, secondo l'orologio di chi guarda.
@@ -51,6 +51,30 @@ export function scadenzaDaRinnovo(dataDocumento: string, mesi: number | null): s
  */
 export function mancaScadenza(d: Pick<DocumentoAzienda, 'data_scadenza' | 'rinnovo_mesi'>): boolean {
   return !d.data_scadenza && !!d.rinnovo_mesi;
+}
+
+/** Rinnovandola serve una data nuova? No per una carta che non è mai scaduta (visura, organigramma). */
+export function serveScadenza(d: Pick<DocumentoAzienda, 'data_scadenza' | 'rinnovo_mesi'>): boolean {
+  return !!d.data_scadenza || !!d.rinnovo_mesi;
+}
+
+/** Il file nuovo di una carta scaduta, o che sta per scadere, quasi sempre è il rinnovo. */
+export function sembraUnRinnovo(d: Pick<DocumentoAzienda, 'stato'>): boolean {
+  return d.stato === 'scaduto' || d.stato === 'in_scadenza';
+}
+
+/**
+ * Cosa fare di un file caricato come rinnovo, vista la data confermata.
+ *
+ * Se la data non va oltre quella che la carta ha già, il file non è il rinnovo: è la carta di
+ * adesso. Se la carta era senza file glielo si attacca; se ne ha uno, non si tocca niente.
+ */
+export function esitoRinnovo(
+  rinnovo: NonNullable<CartaDaLeggere['rinnovo']>, scadenza: string,
+): 'rinnova' | 'allega' | 'manca_data' | 'stessa_data' {
+  if (!scadenza) return rinnovo.serveScadenza ? 'manca_data' : 'rinnova';
+  if (rinnovo.scadenzaAttuale && scadenza <= rinnovo.scadenzaAttuale) return rinnovo.fileAttuale ? 'stessa_data' : 'allega';
+  return 'rinnova';
 }
 
 /** Oltre questo non si carica: un PDF da quaranta mega è una scansione fatta male. */

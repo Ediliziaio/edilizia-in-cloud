@@ -76392,5 +76392,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} archivos quedan fuera: se suben PDF, fotos y Word.",
   "«{titolo}» ha già un file": "«{titolo}» ya tiene un archivo",
   "È il rinnovo": "Es la renovación",
+  "Che file è, per {titolo}": "Qué archivo es, para {titolo}",
+  "Conferma ({n})": "Confirmar ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "En las renovaciones, la versión anterior queda en el historial.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "No pasa del vencimiento actual: no parece la renovación. Corrige la fecha o déjalo todo como está.",
+  "Rinnovo · adesso scade il {data}": "Renovación · ahora vence el {data}",
+  "Scadenza di {titolo}": "Vencimiento de {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "Escribe el nuevo vencimiento: sin él no se registra la renovación.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "Una renovación no se ha registrado: el documento sigue como estaba.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} renovaciones no se han registrado: los documentos siguen como estaban.",
+  "{n} rinnovo: la data la confermi dopo": "{n} renovación: la fecha la confirmas después",
+  "{n} rinnovi: le date le confermi dopo": "{n} renovaciones: las fechas las confirmas después",
+  "È la carta di adesso": "Es el documento actual",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "Es el documento actual, no la renovación: solo le adjunto el archivo.",
 };
 export default dizionario;

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type {
   CartaDaLeggere, DatiDocumento, DocumentoAzienda, VersioneDocumento,
 } from '@/types/documentiAzienda';
-import { documentoCambiato, salvataggioRifiutato } from '@/lib/documentiAzienda/regole';
+import { dataISO, documentoCambiato, salvataggioRifiutato, serveScadenza } from '@/lib/documentiAzienda/regole';
 import { contaScadenze, type ConteggioScadenze } from '@/lib/documentiAzienda/rigaScadenze';
 
 const BUCKET = 'azienda-documenti';
@@ -183,6 +183,32 @@ async function collegaFileDocumento(
   if (documento.file_path) await rimuoviFileDocumento(documento.file_path).catch(() => {});
 }
 
+/** Il file caricato come rinnovo diventa la versione nuova della carta, o il file che le mancava. */
+async function registraFileRinnovato(
+  companyId: string | null,
+  documentoId: string,
+  dati: Partial<DatiDocumento>,
+  file: NonNullable<LetturaConfermata['file']>,
+) {
+  if (!companyId) throw new Error('Azienda non trovata');
+  if (file.modo === 'allega') {
+    await collegaFileDocumento(companyId, { id: documentoId, file_path: file.fileAttuale, updated_at: file.vistaIl }, file);
+    return;
+  }
+  const { error } = await db.rpc('azienda_documento_rinnova', {
+    p_documento_id: documentoId,
+    p_data_documento: dati.data_documento || dataISO(new Date()),
+    p_data_scadenza: dati.data_scadenza || null,
+    p_file_path: file.path,
+    p_file_name: file.name,
+    p_numero: dati.numero || null,
+  });
+  if (error) {
+    if (salvataggioRifiutato(error)) await rimuoviFileDocumento(file.path).catch(() => {});
+    throw error;
+  }
+}
+
 /** Link temporaneo (un'ora) per aprire un file. */
 export async function linkFileDocumento(path: string): Promise<string | null> {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
@@ -269,6 +295,8 @@ export interface FileDaCaricare {
   file: File;
   /** Il documento a cui attaccarlo. */
   documento?: DocumentoAzienda;
+  /** Il file è la versione rinnovata di `documento`: si carica, ma il rinnovo aspetta la data. */
+  rinnovo?: boolean;
   /** Oppure: un documento nuovo, da creare con questo titolo. */
   titoloNuovo?: string;
 }
@@ -308,6 +336,22 @@ export function useAllegaFileInBlocco() {
         const riga = righe[i];
         try {
           const caricato = await caricaFileDocumento(companyId, riga.file);
+          if (riga.documento && riga.rinnovo) {
+            const d = riga.documento;
+            esito.daLeggere.push({
+              documentoId: d.id, nomeFile: caricato.name, path: caricato.path, mime: riga.file.type || null,
+              titolo: d.titolo, ente: d.ente, categoria: d.categoria, titoloDalNome: false,
+              // Numero e data sono quelli della versione vecchia: vanno riletti sul file nuovo.
+              numero: null, data_documento: null,
+              rinnovo: {
+                scadenzaAttuale: d.data_scadenza, fileAttuale: d.file_path, vistaIl: d.updated_at,
+                serveScadenza: serveScadenza(d),
+              },
+            });
+            // Non è ancora «caricato»: lo diventa quando qualcuno conferma la data.
+            onProgresso?.(i + 1, righe.length);
+            continue;
+          }
           if (riga.documento) {
             await collegaFileDocumento(companyId, riga.documento, caricato);
             if (!riga.documento.data_scadenza) {
@@ -384,6 +428,8 @@ export function useAllegaFileInBlocco() {
 export interface LetturaConfermata {
   documentoId: string;
   dati: Partial<DatiDocumento>;
+  /** Il file è un rinnovo: si registra la versione nuova, o si allega se era la carta di adesso. */
+  file?: { modo: 'rinnova' | 'allega'; path: string; name: string; fileAttuale: string | null; vistaIl: string };
 }
 
 /**
@@ -397,10 +443,20 @@ export function useApplicaLettureDocumenti() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (righe: LetturaConfermata[]): Promise<{ messe: number; errori: number }> => {
+    mutationFn: async (righe: LetturaConfermata[]): Promise<{ messe: number; rinnovate: number; errori: number }> => {
       let messe = 0;
+      let rinnovate = 0;
       let errori = 0;
       for (const riga of righe) {
+        if (riga.file) {
+          try {
+            await registraFileRinnovato(companyId, riga.documentoId, riga.dati, riga.file);
+            if (riga.file.modo === 'rinnova') rinnovate++; else messe++;
+          } catch {
+            errori++;
+          }
+          continue;
+        }
         if (Object.keys(riga.dati).length === 0) continue;
         const { data, error } = await db
           .from('azienda_documenti')
@@ -412,10 +468,11 @@ export function useApplicaLettureDocumenti() {
         if (error || !data) errori++;
         else messe++;
       }
-      return { messe, errori };
+      return { messe, rinnovate, errori };
     },
-    onSuccess: ({ messe, errori }) => {
+    onSuccess: ({ messe, rinnovate, errori }) => {
       invalidaDocumentiAzienda(qc, companyId);
+      if (rinnovate > 0) toast.success(rinnovate === 1 ? 'Rinnovo registrato' : `${rinnovate} rinnovi registrati`);
       if (messe > 0) toast.success(messe === 1 ? 'Scadenza messa' : `${messe} carte aggiornate`);
       if (errori > 0) toast.error(errori === 1 ? 'Una carta non si è aggiornata' : `${errori} carte non si sono aggiornate`);
     },

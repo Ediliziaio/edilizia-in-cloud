@@ -76392,5 +76392,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} Dateien bleiben außen vor: nur PDF, Fotos und Word.",
   "«{titolo}» ha già un file": "«{titolo}» hat schon eine Datei",
   "È il rinnovo": "Es ist die Erneuerung",
+  "Che file è, per {titolo}": "Was diese Datei ist, für {titolo}",
+  "Conferma ({n})": "Bestätigen ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "Bei Erneuerungen bleibt die bisherige Version im Verlauf.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "Geht nicht über das aktuelle Ablaufdatum hinaus: Das sieht nicht nach der Erneuerung aus. Korrigiere das Datum oder lass alles, wie es ist.",
+  "Rinnovo · adesso scade il {data}": "Erneuerung · läuft derzeit am {data} ab",
+  "Scadenza di {titolo}": "Ablaufdatum von {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "Gib das neue Ablaufdatum ein: Ohne wird die Erneuerung nicht eingetragen.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "Eine Erneuerung wurde nicht eingetragen: Die Unterlage bleibt, wie sie war.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} Erneuerungen wurden nicht eingetragen: Die Unterlagen bleiben, wie sie waren.",
+  "{n} rinnovo: la data la confermi dopo": "{n} Erneuerung: Das Datum bestätigst du danach",
+  "{n} rinnovi: le date le confermi dopo": "{n} Erneuerungen: Die Daten bestätigst du danach",
+  "È la carta di adesso": "Es ist die aktuelle Unterlage",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "Es ist die aktuelle Unterlage, nicht die Erneuerung: Ich hänge nur die Datei an.",
 };
 export default dizionario;

@@ -76392,5 +76392,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} ملفات مش هتترفع: بنرفع PDF وصور وWord.",
   "«{titolo}» ha già un file": "«{titolo}» ليها ملف بالفعل",
   "È il rinnovo": "ده التجديد",
+  "Che file è, per {titolo}": "الملف ده إيه، لـ {titolo}",
+  "Conferma ({n})": "أكّد ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "في التجديد، النسخة القديمة بتفضل في السجل.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "مش بعد تاريخ الانتهاء الحالي: مش باين إنه التجديد. صلّح التاريخ أو سيب كل حاجة زي ما هي.",
+  "Rinnovo · adesso scade il {data}": "تجديد · دلوقتي بينتهي يوم {data}",
+  "Scadenza di {titolo}": "تاريخ انتهاء {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "اكتب تاريخ الانتهاء الجديد: من غيره التجديد مش هيتسجل.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "فيه تجديد ماتسجلش: الورقة فضلت زي ما كانت.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} تجديدات ماتسجلوش: الورق فضل زي ما كان.",
+  "{n} rinnovo: la data la confermi dopo": "{n} تجديد: التاريخ هتأكده بعدين",
+  "{n} rinnovi: le date le confermi dopo": "{n} تجديدات: التواريخ هتأكدها بعدين",
+  "È la carta di adesso": "دي الورقة الحالية",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "دي الورقة الحالية مش التجديد: هرفق الملف بس.",
 };
 export default dizionario;

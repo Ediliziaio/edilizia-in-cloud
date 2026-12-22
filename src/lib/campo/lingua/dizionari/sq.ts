@@ -76669,5 +76669,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} skedarë mbeten jashtë: ngarkohen PDF, foto dhe Word.",
   "«{titolo}» ha già un file": "«{titolo}» ka tashmë një skedar",
   "È il rinnovo": "Është rinovimi",
+  "Che file è, per {titolo}": "Çfarë skedari është, për {titolo}",
+  "Conferma ({n})": "Konfirmo ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "Te rinovimet, versioni i mëparshëm mbetet në historik.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "Nuk e kalon skadencën e tanishme: nuk duket si rinovimi. Korrigjo datën ose lëre gjithçka siç është.",
+  "Rinnovo · adesso scade il {data}": "Rinovim · tani skadon më {data}",
+  "Scadenza di {titolo}": "Skadenca e {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "Shkruaj skadencën e re: pa të, rinovimi nuk regjistrohet.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "Një rinovim nuk u regjistrua: dokumenti mbeti siç ishte.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} rinovime nuk u regjistruan: dokumentet mbetën siç ishin.",
+  "{n} rinnovo: la data la confermi dopo": "{n} rinovim: datën e konfirmon më pas",
+  "{n} rinnovi: le date le confermi dopo": "{n} rinovime: datat i konfirmon më pas",
+  "È la carta di adesso": "Është dokumenti i tanishëm",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "Është dokumenti i tanishëm, jo rinovimi: i bashkëngjis vetëm skedarin.",
 };
 export default dizionario;

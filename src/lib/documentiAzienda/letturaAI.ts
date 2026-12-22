@@ -139,9 +139,12 @@ export function siPuoLeggere(nomeOMime: string): boolean {
   return /\.(pdf|jpe?g|png)$/i.test(nomeOMime) || /^(application\/pdf|image\/(jpeg|png))$/i.test(nomeOMime);
 }
 
-/** Le carte su cui ha senso chiedere: un .doc o un .heic non si leggono. */
-export function daFarLeggere<T extends { nomeFile: string; mime: string | null }>(carte: T[]): T[] {
-  return carte.filter((c) => siPuoLeggere(c.nomeFile) || siPuoLeggere(c.mime ?? ''));
+/**
+ * Le carte su cui ha senso chiedere: un .doc o un .heic non si leggono. I rinnovi restano tutti:
+ * se il file non si legge, la data la scrive chi l'ha caricato.
+ */
+export function daFarLeggere<T extends { nomeFile: string; mime: string | null; rinnovo?: unknown }>(carte: T[]): T[] {
+  return carte.filter((c) => !!c.rinnovo || siPuoLeggere(c.nomeFile) || siPuoLeggere(c.mime ?? ''));
 }
 
 /**

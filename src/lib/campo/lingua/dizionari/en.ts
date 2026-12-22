@@ -76392,5 +76392,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} files are left out: only PDFs, photos and Word files are uploaded.",
   "«{titolo}» ha già un file": "«{titolo}» already has a file",
   "È il rinnovo": "It’s the renewal",
+  "Che file è, per {titolo}": "What this file is, for {titolo}",
+  "Conferma ({n})": "Confirm ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "For renewals, the previous version stays in the history.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "It doesn’t go past the current expiry date, so it doesn’t look like the renewal. Correct the date or leave everything as it is.",
+  "Rinnovo · adesso scade il {data}": "Renewal · currently expires on {data}",
+  "Scadenza di {titolo}": "Expiry date of {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "Enter the new expiry date: without it the renewal isn’t recorded.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "One renewal was not recorded: the document stays as it was.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} renewals were not recorded: the documents stay as they were.",
+  "{n} rinnovo: la data la confermi dopo": "{n} renewal: you confirm the date next",
+  "{n} rinnovi: le date le confermi dopo": "{n} renewals: you confirm the dates next",
+  "È la carta di adesso": "It’s the current document",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "It’s the current document, not the renewal: I’ll just attach the file.",
 };
 export default dizionario;

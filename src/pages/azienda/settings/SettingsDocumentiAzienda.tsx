@@ -39,7 +39,7 @@ import ConfermaDateLette from '@/components/documentiAzienda/ConfermaDateLette';
 import { daFarLeggere, siPuoLeggere } from '@/lib/documentiAzienda/letturaAI';
 import {
   dataISO, fileDiSistema, mancaScadenza, MASSIMO_MB, MESI_DURC, motivoRifiuto, salvataggioRifiutato, scadenzaDaRinnovo,
-  TIPI_AMMESSI,
+  sembraUnRinnovo, serveScadenza, TIPI_AMMESSI,
 } from '@/lib/documentiAzienda/regole';
 import {
   CATEGORIE_DOCUMENTO, ELENCO_DI_PARTENZA, ETICHETTA_CATEGORIA, PREAVVISO_PREDEFINITO,
@@ -644,7 +644,7 @@ function Riga({ documento, aperta, onApri, puoModificare, onModifica, onRinnova,
   const dettagli = [documento.ente, documento.numero, documento.sede_nome].filter(Boolean).join(' · ');
   // «Rinnovato» sta in riga solo dove è la mossa del giorno. Sugli altri si trova aprendo la riga:
   // ventiquattro righe con tre comandi ciascuna sono un muro, e nessuno rinnova una SOA del 2028.
-  const daRinnovare = documento.stato === 'scaduto' || documento.stato === 'in_scadenza';
+  const daRinnovare = sembraUnRinnovo(documento);
   const senzaData = mancaScadenza(documento);
 
   return (
@@ -921,6 +921,10 @@ function pesoLeggibile(byte: number): string {
  * da solo a una carta. Quello che il nome non dice diventa un documento nuovo col nome del
  * file — una riga in più la cancelli, un DURC che in realtà è la polizza incendio te lo
  * scopri in gara.
+ *
+ * Su una carta scaduta, o che sta per scadere, si propone il rinnovo invece della sostituzione:
+ * sostituire cancellava il file vecchio e lasciava la scadenza vecchia. Il rinnovo si registra
+ * dopo, quando la data letta dal file è confermata (`ConfermaDateLette`).
  */
 function CaricaInBlocco({ file, documenti, onChiudi }: {
   file: File[];
@@ -947,6 +951,11 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
   const { proposte, ordine } = iniziale;
   const [scelte, setScelte] = useState<string[]>(() => proposte.map((p) => p.documentoId ?? NUOVO));
 
+  // La scelta vale per quel file su quella carta: cambiando carta si riparte dalla proposta.
+  const [modi, setModi] = useState<Record<string, boolean>>({});
+  const eRinnovo = (i: number, bersaglio: DocumentoAzienda | undefined) =>
+    !!bersaglio && (modi[`${i}:${bersaglio.id}`] ?? sembraUnRinnovo(bersaglio));
+
   const perCategoria = useMemo(() => {
     const gruppi: Array<[CategoriaDocumento, DocumentoAzienda[]]> = [];
     for (const categoria of CATEGORIE_DOCUMENTO) {
@@ -969,6 +978,7 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
   const daCaricare = scelte.filter((s) => s !== SALTA).length;
   const nuovi = scelte.filter((s) => s === NUOVO).length;
   const abbinati = daCaricare - nuovi;
+  const rinnovi = scelte.filter((s, i) => eRinnovo(i, documenti.find((d) => d.id === s))).length;
 
   const avvia = () => {
     const righe: FileDaCaricare[] = [];
@@ -980,7 +990,7 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
         return;
       }
       const documento = documenti.find((d) => d.id === scelta);
-      if (documento) righe.push({ file: f, documento });
+      if (documento) righe.push({ file: f, documento, rinnovo: eRinnovo(i, documento) });
     });
     if (righe.length === 0) return;
     setFatti(0);
@@ -1043,7 +1053,7 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
                         <p className="text-xs text-muted-foreground">
                           {pesoLeggibile(f.size)}
                           {proposto && ` ${t("· riconosciuto dal nome")}`}
-                          {bersaglio?.file_path && (
+                          {bersaglio?.file_path && !eRinnovo(i, bersaglio) && (
                             <span className="text-amber-700 dark:text-amber-400">{` ${t("· sostituisce il file che c’è adesso")}`}</span>
                           )}
                         </p>
@@ -1071,6 +1081,23 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
                             ))}
                           </SelectContent>
                         </Select>
+                        {bersaglio && (sembraUnRinnovo(bersaglio) || bersaglio.file_path) && (
+                          <div className="mt-1.5 grid grid-cols-2 gap-1" role="group" aria-label={t("Che file è, per {titolo}", { titolo: bersaglio.titolo })}>
+                            {[true, false].map((rinnovo) => (
+                              <Button
+                                key={String(rinnovo)}
+                                type="button"
+                                size="sm"
+                                variant={eRinnovo(i, bersaglio) === rinnovo ? 'secondary' : 'ghost'}
+                                aria-pressed={eRinnovo(i, bersaglio) === rinnovo}
+                                className="h-8 px-2 text-xs"
+                                onClick={() => setModi((prima) => ({ ...prima, [`${i}:${bersaglio.id}`]: rinnovo }))}
+                              >
+                                {rinnovo ? t("È il rinnovo") : bersaglio.file_path ? t("Sostituisci il file") : t("È la carta di adesso")}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                         {doppioni.has(scelta) && (
                           <p className="mt-1 text-xs text-destructive">
                             {t("Due file su questa carta: scegline uno.")}
@@ -1087,6 +1114,7 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
               {abbinati > 0 && t("{abbinati} su carte che hai già", { abbinati: String(abbinati ?? "") })}
               {abbinati > 0 && nuovi > 0 && ', '}
               {nuovi > 0 && t(nuovi === 1 ? "{n} documento nuovo" : "{n} documenti nuovi", { n: nuovi })}
+              {rinnovi > 0 && ` · ${t(rinnovi === 1 ? "{n} rinnovo: la data la confermi dopo" : "{n} rinnovi: le date le confermi dopo", { n: rinnovi })}`}
               {daCaricare === 0 && t("Non hai scelto niente da caricare")}
             </p>
           </>
@@ -1581,7 +1609,7 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
   const [file, setFile] = useState<File | null>(fileIniziale ?? null);
   const [scadenzaAMano, setScadenzaAMano] = useState(false);
   // Una carta che non è mai scaduta (la visura, un organigramma) si aggiorna senza inventare una data.
-  const serveScadenza = !!documento.data_scadenza || !!documento.rinnovo_mesi;
+  const obbligatoria = serveScadenza(documento);
   const [inCorso, setInCorso] = useState(false);
   const richiestaInCorso = useRef(false);
 
@@ -1591,7 +1619,7 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
       toast.error(t("Metti la data del rinnovo"));
       return;
     }
-    if (serveScadenza && !dataScadenza) {
+    if (obbligatoria && !dataScadenza) {
       toast.error(t("Metti la nuova scadenza"));
       return;
     }
@@ -1643,7 +1671,7 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="rin-scad">{serveScadenza ? t("Nuova scadenza") : t("Nuova scadenza (se ce l’ha)")}</Label>
+              <Label htmlFor="rin-scad">{obbligatoria ? t("Nuova scadenza") : t("Nuova scadenza (se ce l’ha)")}</Label>
               <Input
                 id="rin-scad" type="date" value={dataScadenza}
                 onChange={(e) => { setDataScadenza(e.target.value); setScadenzaAMano(!!e.target.value); }}
@@ -1667,7 +1695,7 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
 
         <DialogFooter>
           <Button variant="outline" onClick={onChiudi} disabled={inCorso}>{t("Annulla")}</Button>
-          <Button onClick={conferma} disabled={inCorso || !dataDocumento || (serveScadenza && !dataScadenza)}>
+          <Button onClick={conferma} disabled={inCorso || !dataDocumento || (obbligatoria && !dataScadenza)}>
             <Upload className="mr-2 h-4 w-4" />
             {inCorso ? t("Salvo…") : t("Registra il rinnovo")}
           </Button>

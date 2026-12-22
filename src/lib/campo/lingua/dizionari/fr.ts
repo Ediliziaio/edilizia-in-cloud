@@ -76392,5 +76392,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} fichiers sont laissés de côté : on envoie des PDF, photos et Word.",
   "«{titolo}» ha già un file": "«{titolo}» a déjà un fichier",
   "È il rinnovo": "C’est le renouvellement",
+  "Che file è, per {titolo}": "Quel fichier c’est, pour {titolo}",
+  "Conferma ({n})": "Confirmer ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "Pour les renouvellements, la version précédente reste dans l’historique.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "Elle ne dépasse pas l’échéance actuelle : ça ne ressemble pas au renouvellement. Corrige la date ou laisse tout tel quel.",
+  "Rinnovo · adesso scade il {data}": "Renouvellement · échéance actuelle le {data}",
+  "Scadenza di {titolo}": "Échéance de {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "Indique la nouvelle échéance : sans elle, le renouvellement n’est pas enregistré.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "Un renouvellement n’est pas enregistré : la pièce est restée telle quelle.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} renouvellements ne sont pas enregistrés : les pièces sont restées telles quelles.",
+  "{n} rinnovo: la data la confermi dopo": "{n} renouvellement : tu confirmes la date après",
+  "{n} rinnovi: le date le confermi dopo": "{n} renouvellements : tu confirmes les dates après",
+  "È la carta di adesso": "C’est la pièce actuelle",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "C’est la pièce actuelle, pas le renouvellement : j’y joins seulement le fichier.",
 };
 export default dizionario;

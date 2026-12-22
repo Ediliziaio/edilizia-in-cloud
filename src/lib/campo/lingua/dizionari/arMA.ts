@@ -76392,5 +76392,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} ديال الملفات ما غاديش يطلعو: كيطلعو PDF وتصاور وWord.",
   "«{titolo}» ha già un file": "«{titolo}» عندها ملف من قبل",
   "È il rinnovo": "هادا هو التجديد",
+  "Che file è, per {titolo}": "هاد الملف شنو هو، لـ {titolo}",
+  "Conferma ({n})": "أكد ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "فالتجديد، النسخة القديمة كتبقى فالتاريخ.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "ما فايتش تاريخ الانتهاء ديال دابا: ما كيبانش هو التجديد. صحح التاريخ ولا خلي كلشي كيف ما هو.",
+  "Rinnovo · adesso scade il {data}": "تجديد · دابا كيسالي نهار {data}",
+  "Scadenza di {titolo}": "تاريخ انتهاء {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "كتب تاريخ الانتهاء الجديد: بلا بيه التجديد ما كيتسجلش.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "كاين تجديد ما تسجلش: الورقة بقات كيف ما كانت.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} ديال التجديدات ما تسجلوش: الوراق بقاو كيف ما كانو.",
+  "{n} rinnovo: la data la confermi dopo": "{n} تجديد: التاريخ كتأكدو من بعد",
+  "{n} rinnovi: le date le confermi dopo": "{n} ديال التجديدات: التواريخ كتأكدهم من بعد",
+  "È la carta di adesso": "هادي الورقة ديال دابا",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "هادي الورقة ديال دابا ماشي التجديد: غادي نلصق ليها الملف وصافي.",
 };
 export default dizionario;

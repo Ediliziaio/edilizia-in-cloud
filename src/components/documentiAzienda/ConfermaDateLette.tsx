@@ -14,9 +14,13 @@
  *
  * La stessa finestra serve tutti i punti in cui un file entra: il caricamento in
  * blocco, il bottone «Carica il file» sulla riga, il salvataggio dal modulo.
+ *
+ * I rinnovi si registrano qui, non prima: finché la data non è confermata la carta resta com'era,
+ * col suo file. Quelli lasciati senza data non si registrano, e lo si dice.
  */
 import { useEffect, useState } from 'react';
-import { CalendarCheck, Loader2, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { CalendarCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -26,11 +30,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
-import { useApplicaLettureDocumenti, type LetturaConfermata } from '@/hooks/useDocumentiAzienda';
+import { rimuoviFileDocumento, useApplicaLettureDocumenti, type LetturaConfermata } from '@/hooks/useDocumentiAzienda';
 import {
   campiDaScrivere, leggiCartaConAI, qualcosaDaProporre, siPuoLeggere,
-  type LetturaCarta,
+  LETTURA_VUOTA, type LetturaCarta,
 } from '@/lib/documentiAzienda/letturaAI';
+import { esitoRinnovo } from '@/lib/documentiAzienda/regole';
 import { ETICHETTA_CATEGORIA, type CartaDaLeggere, type DatiDocumento } from '@/types/documentiAzienda';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -59,6 +64,8 @@ function descrivi(dati: Partial<DatiDocumento>, t: (testo: string, valori?: Reco
 function leggibile(carta: CartaDaLeggere): boolean {
   return siPuoLeggere(carta.nomeFile) || siPuoLeggere(carta.mime ?? '');
 }
+
+const inItaliano = (iso: string) => iso.split('-').reverse().join('/');
 
 export default function ConfermaDateLette({ carte, onChiudi }: {
   carte: CartaDaLeggere[];
@@ -102,7 +109,11 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
           if (lettura.data_scadenza) {
             setScadenze((prima) => prima.map((s, k) => (k === i ? lettura.data_scadenza! : s)));
           }
-          if (qualcosaDaProporre(carte[i], lettura)) {
+          const rinnovo = carte[i].rinnovo;
+          const pronta = rinnovo
+            ? ['rinnova', 'allega'].includes(esitoRinnovo(rinnovo, lettura.data_scadenza ?? ''))
+            : qualcosaDaProporre(carte[i], lettura);
+          if (pronta) {
             setScelti((prima) => prima.map((s, k) => (k === i ? true : s)));
           }
         } catch (e) {
@@ -123,18 +134,43 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
 
   const daScrivere: LetturaConfermata[] = carte.flatMap((carta, i) => {
     const e = esiti[i];
-    if (!scelti[i] || e.stato !== 'letto') return [];
+    if (!scelti[i]) return [];
+    if (carta.rinnovo) {
+      const modo = esitoRinnovo(carta.rinnovo, scadenze[i]);
+      if (modo !== 'rinnova' && modo !== 'allega') return [];
+      return [{
+        documentoId: carta.documentoId,
+        dati: campiDaScrivere(carta, e.stato === 'letto' ? e.lettura : LETTURA_VUOTA, scadenze[i]),
+        file: { modo, path: carta.path, name: carta.nomeFile, fileAttuale: carta.rinnovo.fileAttuale, vistaIl: carta.rinnovo.vistaIl },
+      }];
+    }
+    if (e.stato !== 'letto') return [];
     const dati = campiDaScrivere(carta, e.lettura, scadenze[i]);
     return Object.keys(dati).length > 0 ? [{ documentoId: carta.documentoId, dati }] : [];
   });
 
+  const rinnovi = carte.filter((c) => c.rinnovo).length;
+
+  /** Chiude, e i file dei rinnovi non confermati escono dall'archivio: non sono di nessuna carta. */
+  const chiudi = (registrati: LetturaConfermata[]) => {
+    const presi = new Set(registrati.map((r) => r.file?.path));
+    const lasciati = carte.filter((c) => c.rinnovo && !presi.has(c.path));
+    for (const c of lasciati) void rimuoviFileDocumento(c.path).catch(() => {});
+    if (lasciati.length > 0) {
+      toast.warning(lasciati.length === 1
+        ? t("Un rinnovo non è registrato: la carta è rimasta com’era.")
+        : t("{n} rinnovi non sono registrati: le carte sono rimaste com’erano.", { n: lasciati.length }));
+    }
+    onChiudi();
+  };
+
   const salva = () => {
     if (daScrivere.length === 0) return;
-    applica.mutate(daScrivere, { onSuccess: () => onChiudi() });
+    applica.mutate(daScrivere, { onSuccess: () => chiudi(daScrivere) });
   };
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v && !applica.isPending) onChiudi(); }}>
+    <Dialog open onOpenChange={(v) => { if (!v && !applica.isPending) chiudi([]); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -143,6 +179,7 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
           </DialogTitle>
           <DialogDescription>
             {t("Le scadenze che ho trovato sul documento. Controllale: le metto solo quelle che spunti, e quelle che correggi le scrivo come le hai corrette.")}
+            {rinnovi > 0 && ` ${t("Nei rinnovi la versione di prima resta nello storico.")}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -160,6 +197,8 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
               const dati = e.stato === 'letto' ? campiDaScrivere(carta, e.lettura, scadenze[i]) : {};
               const proponibile = e.stato === 'letto' && qualcosaDaProporre(carta, e.lettura);
               const altro = descrivi({ ...dati, data_scadenza: undefined }, t);
+              const finita = e.stato !== 'attesa' && e.stato !== 'leggo';
+              const modo = carta.rinnovo ? esitoRinnovo(carta.rinnovo, scadenze[i]) : null;
               return (
                 <div key={carta.documentoId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
                   <div className="min-w-0 flex-1">
@@ -167,6 +206,14 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
                       {dati.titolo || carta.titolo}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{carta.nomeFile}</p>
+                    {carta.rinnovo && (
+                      <p className="mt-1 flex items-center gap-1 text-xs font-medium">
+                        <RotateCw className="h-3 w-3" aria-hidden />
+                        {carta.rinnovo.scadenzaAttuale
+                          ? t("Rinnovo · adesso scade il {data}", { data: inItaliano(carta.rinnovo.scadenzaAttuale) })
+                          : t("Rinnovo")}
+                      </p>
+                    )}
                     {e.stato === 'leggo' && (
                       <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                         <Loader2 className="h-3 w-3 animate-spin" /> {t("Leggo il documento…")}
@@ -181,7 +228,7 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
                     {e.stato === 'errore' && (
                       <p className="mt-1 text-xs text-destructive">{t("Non sono riuscito a leggerlo.")}</p>
                     )}
-                    {e.stato === 'letto' && !proponibile && (
+                    {e.stato === 'letto' && !proponibile && !carta.rinnovo && (
                       <p className="mt-1 text-xs text-muted-foreground">
                         {e.lettura.senza_scadenza
                           ? t("Il documento dice di non scadere: lascio vuota la scadenza.")
@@ -191,9 +238,18 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
                     {e.stato === 'letto' && proponibile && altro.length > 0 && (
                       <p className="mt-1 text-xs text-muted-foreground">{altro.join(' · ')}</p>
                     )}
+                    {finita && modo === 'manca_data' && (
+                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("Scrivi la nuova scadenza: senza, il rinnovo non si registra.")}</p>
+                    )}
+                    {finita && modo === 'stessa_data' && (
+                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.")}</p>
+                    )}
+                    {finita && modo === 'allega' && (
+                      <p className="mt-1 text-xs text-muted-foreground">{t("È la carta di adesso, non il rinnovo: le attacco il file e basta.")}</p>
+                    )}
                   </div>
 
-                  {e.stato === 'letto' && proponibile && (
+                  {(carta.rinnovo ? finita : proponibile) && (
                     <div className="flex items-center gap-2 sm:w-64">
                       <Checkbox
                         checked={scelti[i]}
@@ -205,10 +261,13 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
                       <Input
                         type="date"
                         value={scadenze[i]}
-                        disabled={!scelti[i]}
-                        onChange={(ev) =>
-                          setScadenze((prima) => prima.map((s, k) => (k === i ? ev.target.value : s)))
-                        }
+                        aria-label={t("Scadenza di {titolo}", { titolo: carta.titolo })}
+                        disabled={!scelti[i] && !carta.rinnovo}
+                        onChange={(ev) => {
+                          setScadenze((prima) => prima.map((s, k) => (k === i ? ev.target.value : s)));
+                          // In un rinnovo scrivere la data è già dire di sì.
+                          if (carta.rinnovo) setScelti((prima) => prima.map((s, k) => (k === i ? !!ev.target.value : s)));
+                        }}
                       />
                     </div>
                   )}
@@ -219,13 +278,14 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
         </ScrollArea>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onChiudi} disabled={applica.isPending}>
+          <Button variant="outline" onClick={() => chiudi([])} disabled={applica.isPending}>
             {t("Lascia stare")}
           </Button>
           <Button onClick={salva} disabled={applica.isPending || daScrivere.length === 0}>
             <CalendarCheck className="mr-2 h-4 w-4" />
             {applica.isPending
               ? t("Metto…")
+              : rinnovi > 0 ? t("Conferma ({n})", { n: daScrivere.length })
               : daScrivere.length === 1 ? t("Metti la data") : t("Metti {n} date", { n: daScrivere.length })}
           </Button>
         </DialogFooter>

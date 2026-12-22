@@ -30,8 +30,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 import {
-  useAllegaFileInBlocco, useEliminaDocumentoAzienda, useRinnovaDocumentoAzienda, useSalvaDocumentoAzienda,
+  useAllegaFileInBlocco, useApplicaLettureDocumenti, useEliminaDocumentoAzienda, useRinnovaDocumentoAzienda, useSalvaDocumentoAzienda,
 } from "@/hooks/useDocumentiAzienda";
+import type { DocumentoAzienda } from "@/types/documentiAzienda";
 
 const client = new QueryClient();
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -83,4 +84,40 @@ it("il numero cancellato nel rinnovo resta cancellato", async () => {
   const { result } = renderHook(() => useRinnovaDocumentoAzienda(), { wrapper });
   await act(async () => { await result.current.mutateAsync({ documentoId: "d1", dataDocumento: "2026-12-01", numero: "" }); });
   expect(s.rpc).toHaveBeenCalledWith("azienda_documento_rinnova", expect.objectContaining({ p_numero: "" }));
+});
+
+const scaduta = {
+  id: "d1", titolo: "DURC", categoria: "appalti_pubblici", ente: "INPS", numero: "V-1", data_documento: "2026-08-14",
+  data_scadenza: "2026-12-12", rinnovo_mesi: 4, file_path: "az/vecchio.pdf", updated_at: "t1", stato: "scaduto",
+} as DocumentoAzienda;
+const confermato = {
+  documentoId: "d1", dati: { data_documento: "2026-12-10", data_scadenza: "2027-04-09" },
+  file: { modo: "rinnova" as const, path: "az/nuovo.pdf", name: "nuovo.pdf", fileAttuale: "az/vecchio.pdf", vistaIl: "t1" },
+};
+
+it("un rinnovo caricato in blocco non tocca la carta finché la data non è confermata", async () => {
+  const { result } = renderHook(() => useAllegaFileInBlocco(), { wrapper });
+  let esito: Awaited<ReturnType<typeof result.current.mutateAsync>>;
+  await act(async () => { esito = await result.current.mutateAsync({ righe: [{ file: new File(["x"], "durc.pdf"), documento: scaduta, rinnovo: true }] }); });
+  expect(s.filtri).toEqual([]);
+  expect(s.tolti).toEqual([]);
+  expect(esito!.caricati).toBe(0);
+  expect(esito!.daLeggere[0]).toMatchObject({ documentoId: "d1", numero: null, rinnovo: { scadenzaAttuale: "2026-12-12", fileAttuale: "az/vecchio.pdf" } });
+});
+
+it("alla conferma il rinnovo si registra e il file vecchio resta nello storico", async () => {
+  s.rpc.mockResolvedValue({ data: "d2", error: null });
+  const { result } = renderHook(() => useApplicaLettureDocumenti(), { wrapper });
+  await act(async () => { expect(await result.current.mutateAsync([confermato])).toEqual({ messe: 0, rinnovate: 1, errori: 0 }); });
+  expect(s.rpc).toHaveBeenCalledWith("azienda_documento_rinnova", expect.objectContaining({
+    p_documento_id: "d1", p_data_documento: "2026-12-10", p_data_scadenza: "2027-04-09", p_file_path: "az/nuovo.pdf",
+  }));
+  expect(s.tolti).toEqual([]);
+});
+
+it("rinnovo rifiutato: si dice, e il file nuovo non resta orfano", async () => {
+  s.rpc.mockResolvedValue({ data: null, error: { code: "P0001", message: "già rinnovato" } });
+  const { result } = renderHook(() => useApplicaLettureDocumenti(), { wrapper });
+  await act(async () => { expect(await result.current.mutateAsync([confermato])).toEqual({ messe: 0, rinnovate: 0, errori: 1 }); });
+  expect(s.tolti).toEqual(["az/nuovo.pdf"]);
 });

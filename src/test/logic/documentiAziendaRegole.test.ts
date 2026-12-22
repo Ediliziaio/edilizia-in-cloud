@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileDiSistema, mancaScadenza, motivoRifiuto, scadenzaDaRinnovo } from "@/lib/documentiAzienda/regole";
+import { esitoRinnovo, fileDiSistema, mancaScadenza, motivoRifiuto, scadenzaDaRinnovo, sembraUnRinnovo } from "@/lib/documentiAzienda/regole";
 
 describe("scadenza calcolata dal rinnovo", () => {
   it("il DURC vale 120 giorni, non quattro mesi", () => {
@@ -28,4 +28,23 @@ it("i file trascinati passano lo stesso esame di quelli scelti", () => {
   expect(motivoRifiuto({ name: "archivio.zip", size: 10 })).toBe("tipo");
   expect(motivoRifiuto({ name: "scansione.pdf", size: 41 * 1024 * 1024 })).toBe("peso");
   expect([".DS_Store", "Thumbs.db", "durc.pdf"].map(fileDiSistema)).toEqual([true, true, false]);
+});
+
+describe("un file caricato come rinnovo", () => {
+  const base = { scadenzaAttuale: "2026-12-12", fileAttuale: "az/a.pdf", vistaIl: "t1", serveScadenza: true };
+  it("si propone solo per le carte scadute o in scadenza", () => {
+    expect((["scaduto", "in_scadenza", "valido", "senza_scadenza"] as const).map((stato) => sembraUnRinnovo({ stato })))
+      .toEqual([true, true, false, false]);
+  });
+  it("si registra quando la data va oltre quella di adesso", () => {
+    expect(esitoRinnovo(base, "2027-04-10")).toBe("rinnova");
+  });
+  it("senza data aspetta, tranne per una carta che non scade mai", () => {
+    expect(esitoRinnovo(base, "")).toBe("manca_data");
+    expect(esitoRinnovo({ ...base, scadenzaAttuale: null, serveScadenza: false }, "")).toBe("rinnova");
+  });
+  it("con la stessa data è la carta di adesso: si allega se manca il file, se no non si tocca", () => {
+    expect(esitoRinnovo(base, "2026-12-12")).toBe("stessa_data");
+    expect(esitoRinnovo({ ...base, fileAttuale: null }, "2026-12-12")).toBe("allega");
+  });
 });

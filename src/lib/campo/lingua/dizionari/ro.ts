@@ -76689,5 +76689,18 @@ const dizionario: Dizionario = {
   "{n} file restano fuori: si caricano PDF, foto e Word.": "{n} fișiere rămân pe dinafară: se încarcă PDF, poze și Word.",
   "«{titolo}» ha già un file": "«{titolo}» are deja un fișier",
   "È il rinnovo": "Este reînnoirea",
+  "Che file è, per {titolo}": "Ce fișier este, pentru {titolo}",
+  "Conferma ({n})": "Confirmă ({n})",
+  "Nei rinnovi la versione di prima resta nello storico.": "La reînnoiri, versiunea dinainte rămâne în istoric.",
+  "Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.": "Nu trece de termenul actual: nu pare reînnoirea. Corectează data sau lasă totul cum este.",
+  "Rinnovo · adesso scade il {data}": "Reînnoire · acum expiră pe {data}",
+  "Scadenza di {titolo}": "Termenul pentru {titolo}",
+  "Scrivi la nuova scadenza: senza, il rinnovo non si registra.": "Scrie termenul nou: fără el reînnoirea nu se înregistrează.",
+  "Un rinnovo non è registrato: la carta è rimasta com’era.": "O reînnoire nu este înregistrată: actul a rămas cum era.",
+  "{n} rinnovi non sono registrati: le carte sono rimaste com’erano.": "{n} reînnoiri nu sunt înregistrate: actele au rămas cum erau.",
+  "{n} rinnovo: la data la confermi dopo": "{n} reînnoire: data o confirmi după aceea",
+  "{n} rinnovi: le date le confermi dopo": "{n} reînnoiri: datele le confirmi după aceea",
+  "È la carta di adesso": "Este actul de acum",
+  "È la carta di adesso, non il rinnovo: le attacco il file e basta.": "Este actul de acum, nu reînnoirea: îi atașez doar fișierul.",
 };
 export default dizionario;
