@@ -104,7 +104,7 @@ export function CalendarioPresenze({ profiloId }: { profiloId: string }) {
           <p className="mb-2 text-xs text-slate-500 tabular-nums">
             {riepilogo.giorni === 1 ? tr("1 giorno") : tr("{giorni} giorni", { giorni: String(riepilogo.giorni ?? "") })} · {formatOre(riepilogo.ore)}
             {riepilogo.assenze > 0 && <> · {riepilogo.assenze === 1 ? tr("1 assenza") : tr("{assenze} assenze", { assenze: String(riepilogo.assenze ?? "") })}</>}
-            {riepilogo.daControllare > 0 && <span className="text-orange-700">{" "}{tr("· {daControllare} da controllare", { daControllare: String(riepilogo.daControllare ?? "") })}</span>}
+            {riepilogo.daControllare > 0 && <span className="text-amber-700">{" "}{tr("· {daControllare} da controllare", { daControllare: String(riepilogo.daControllare ?? "") })}</span>}
           </p>
           <div className="grid grid-cols-7 gap-1 text-center" role="grid" aria-label={`${MESI[m - 1]} ${y}`}>
             {INTESTAZIONE.map((g) => <span key={g} className="pb-1 text-[11px] font-medium text-slate-400">{tr(g)}</span>)}
@@ -141,7 +141,7 @@ export function CalendarioPresenze({ profiloId }: { profiloId: string }) {
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />{tr("al lavoro")}</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-sky-100 ring-1 ring-sky-200" />{tr("assente")}</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-rose-50 ring-1 ring-rose-200" />{tr("senza timbrature")}</span>
-            <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-orange-500" />{tr("da controllare")}</span>
+            <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{tr("da controllare")}</span>
           </p>
 
           {giorno && <DettaglioGiorno g={giorno} />}

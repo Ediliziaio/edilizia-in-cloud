@@ -1,7 +1,8 @@
+import { matchesTask } from "./workspace";
 import { format, addDays } from "date-fns";
-import { isTaskBlockedStatus, isTaskDoneStatus, type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { isTaskReviewStatus, isTaskBlockedStatus, isTaskDoneStatus, type TaskStatusDefinition } from "@/lib/taskStatuses";
 
-export type DashboardTaskFilter = "tutte" | "oggi" | "scadute" | "settimana" | "senza-data" | "completate";
+export type DashboardTaskFilter = "tutte" | "oggi" | "scadute" | "settimana" | "senza-data" | "completate" | "attesa" | "revisione";
 export interface DashboardTask {
   id: string;
   title: string;
@@ -11,6 +12,7 @@ export interface DashboardTask {
   due_date: string | null;
   category: string | null;
   assigned_to: string | null;
+  created_at?: string;
   updated_at?: string;
   sort_order?:number|null;
   planned_start?:string|null;
@@ -37,7 +39,13 @@ export function dashboardTasksForAssignee<T extends Pick<DashboardTask, "assigne
   return assignee === "all" ? tasks : tasks.filter(t => t.assigned_to === assignee);
 }
 
-type TaskForFilters = Pick<DashboardTask, "id" | "title" | "notes" | "category" | "status" | "due_date" | "priority">;
+type TaskForFilters = Pick<DashboardTask, "id" | "title" | "notes" | "category" | "status" | "due_date" | "priority"> & Partial<Pick<DashboardTask, "order" | "assignee" | "contatto" | "opportunita" | "stock_item">>;
+
+export function matchesTaskSearch(task: TaskForFilters, query: string, project = "") {
+  return matchesTask(query, task.title, task.notes, task.category, task.order?.order_code,
+    task.assignee?.first_name, task.assignee?.last_name, project, task.contatto?.first_name,
+    task.contatto?.last_name, task.opportunita?.name, task.stock_item?.name);
+}
 export function isDashboardTaskOverdue(task: Pick<DashboardTask, "status" | "due_date">, today: Date, statuses?: TaskStatusDefinition[]) {
   const due = dashboardDateKey(task.due_date);
   return !!due && due < format(today, "yyyy-MM-dd") && !isTaskDoneStatus(task.status, statuses) && !isTaskBlockedStatus(task.status, statuses);
@@ -70,6 +78,10 @@ export function filterDashboardTasks<T extends TaskForFilters>(tasks: T[], filte
     const due = dashboardDateKey(t.due_date);
     if (selectedDate) {
       if (done || due !== selectedDate) return false;
+    } else if (filter === "attesa") {
+      if (!blocked) return false;
+    } else if (filter === "revisione") {
+      if (!isTaskReviewStatus(t.status, statuses)) return false;
     } else if (filter === "completate") {
       if (!done) return false;
     } else {
@@ -80,7 +92,7 @@ export function filterDashboardTasks<T extends TaskForFilters>(tasks: T[], filte
       if (filter === "settimana" && (!due || due < key || due > end)) return false;
       if (filter === "senza-data" && due) return false;
     }
-    return !query || [t.title, t.notes, t.category].some(v => v?.toLocaleLowerCase("it").includes(query));
+    return matchesTaskSearch(t, query);
   }).sort((a, b) => {
     const aDate = dashboardDateKey(a.due_date);
     const bDate = dashboardDateKey(b.due_date);

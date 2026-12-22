@@ -6,6 +6,8 @@
  * si perdevano perché nell'indirizzo finivano solo quattro filtri su sette.
  * Una vista si può tenere per sé o condividerla con i colleghi.
  */
+import { useUfficiAttivi } from "@/hooks/useUffici";
+import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,6 +29,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 /** I filtri che compongono una vista. Deliberatamente piatto: finisce in jsonb. */
 export interface FiltriVista {
   vista?: string;
+  dal?: string;
+  al?: string;
   stato?: string;
   priorita?: string;
   categoria?: string;
@@ -53,13 +57,27 @@ interface Props {
   onApplica: (filtri: FiltriVista) => void;
 }
 
+function Audience({company,value,change}:{company:string;value:string;change:(s:string)=>void}){
+ const ready=useQuery({queryKey:["task-view-audience",company],retry:false,queryFn:async()=>{
+ const {error}=await supabase.from("task_saved_views").select("shared_profile,shared_office",{head:true}).eq("company_id",company).limit(1);
+ if(error)throw error;
+ return true;
+ }});
+ const offices=useUfficiAttivi(company);
+ const {data:staff=[]}=useCompanyStaffUsers(company);
+ if(!ready.data)return <p className="text-xs text-muted-foreground">{ready.isError?"Condivisione mirata non disponibile. La vista resta personale.":"Verifica condivisione…"}</p>;
+ return <label className="block text-sm">Destinatario della vista<select className="block w-full rounded-md border bg-background p-2" value={value} onChange={e=>change(e.target.value)}>
+ <option value="">Solo io</option><optgroup label="Uffici">{offices.data.map(o=><option key={o.id} value={"o"+o.id}>{o.nome}</option>)}</optgroup>
+ <optgroup label="Persone">{staff.map(u=><option key={u.id} value={"p"+u.id}>{u.first_name} {u.last_name}</option>)}</optgroup></select></label>
+}
 export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: Props) {
   const t = useT();
   const queryClient = useQueryClient();
   const [dialogAperto, setDialogAperto] = useState(false);
   const [nome, setNome] = useState("");
   const [condivisa, setCondivisa] = useState(false);
-  const chiave = ["task-saved-views", companyId];
+  const [target,select]=useState("");
+  const chiave = ["task-saved-views", companyId,userId];
 
   const { data: viste = [] } = useQuery<VistaSalvata[]>({
     queryKey: chiave,
@@ -83,6 +101,7 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
         name: nome.trim(),
         filters: filtriCorrenti as never,
         is_shared: condivisa,
+        ...(!condivisa&&target?(target.startsWith("o")?{shared_office:target.slice(1)}:{shared_profile:target.slice(1)}):{}),
       });
       if (error) throw error;
     },
@@ -91,7 +110,7 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
       queryClient.invalidateQueries({ queryKey: chiave });
       setDialogAperto(false);
       setNome("");
-      setCondivisa(false);
+      setCondivisa(false);select("");
     },
     onError: (e: Error) => toast.error(t("Vista non salvata"), { description: e.message }),
   });
@@ -155,7 +174,7 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={dialogAperto} onOpenChange={setDialogAperto}>
+      <Dialog open={dialogAperto} onOpenChange={open=>{setDialogAperto(open);if(!open){select("");setCondivisa(false)}}}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("Salva la vista")}</DialogTitle>
@@ -180,9 +199,10 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
                 <Label htmlFor="vista-condivisa" className="text-sm">{t("Condividi con il team")}</Label>
                 <p className="text-xs text-muted-foreground">{t("La vedono tutti, la modifichi solo tu.")}</p>
               </div>
-              <Switch id="vista-condivisa" checked={condivisa} onCheckedChange={setCondivisa} />
+              <Switch id="vista-condivisa" checked={condivisa} onCheckedChange={checked=>{setCondivisa(checked);select("")}} />
             </div>
           </div>
+          {!condivisa&&companyId&&dialogAperto&&<Audience company={companyId} value={target} change={select}/>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogAperto(false)}>{t("Annulla")}</Button>
             <Button onClick={() => salva.mutate()} disabled={!nome.trim() || salva.isPending}>

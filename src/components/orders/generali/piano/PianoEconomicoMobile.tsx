@@ -1,3 +1,9 @@
+import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
+import { Rendimenti, Scomposizione } from "./QuadroScenari";
+import { IvaVendite } from "./IvaVendite";
+import { ConsuntivoSviluppo } from "./ConsuntivoSviluppo";
+import { CollegaVendite } from "./CollegaVendite";
+import { SaldiPiano } from "./SaldiPiano";
 import { AccessoCassa } from "./AccessoCassa";
 import { useRef, useState } from "react";
 import { ArrowDown, ChevronDown, Search, Wallet } from "lucide-react";
@@ -17,7 +23,7 @@ import { cercaNellOperazione } from "@/lib/orders/generali/registroOperazione";
 import { cn } from "@/lib/utils";
 import type { PropsScheda } from "../tipiScheda";
 import { dataBreve, euro, euroSegno, nomeMese, tonoScostamento } from "./formato";
-import { gruppiPerCategoria, nomeCategoria } from "./TabellaVoci";
+import { gruppiPerCategoria, nomeCategoria } from "./gruppiVoci";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useConIvaRicordato, usePianoInVista } from "@/hooks/useIvaPiano";
 import { ALIQUOTE_IVA, aliquotaProposta } from "@/lib/orders/generali/pianoIva";
@@ -31,9 +37,9 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
   const [colori, setColori] = useState<ColoreVoce[]>([]);
   const [parametri, setParametri] = useSearchParams();
   const sezioneCosti = useRef<HTMLElement>(null);
-  const n = useGeneralePianoNumeri(riepilogo, { versioneId: parametri.get("versione-piano"), preferenza: "bozza" });
   // «Senza IVA / Con IVA», come sul computer: solo i numeri del piano, la cassa resta senza IVA.
-  const [conIva, setConIva] = useConIvaRicordato();
+  const [conIva, setConIva, pref] = useConIvaRicordato(riepilogo.generale.modello, riepilogo.generale.id);
+  const n = useGeneralePianoNumeri(riepilogo, { versioneId: parametri.get("versione-piano"), preferenza: pref && pref.scelte.vista !== "classica" ? "approvata" : "bozza" });
   const ivaVista = usePianoInVista(n.piano, riepilogo.generale.id, conIva);
   if (!riepilogo.permessi.margini) return <p className="generale-panel p-4 text-sm">{t("Piano economico riservato a chi può vedere i margini.")}</p>;
   if (n.isError) return <div role="alert" className="generale-panel flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
@@ -45,6 +51,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
 
   const { piano, inVista } = n;
   const { confronto } = ivaVista.piano ?? piano;
+  const vendita = riepilogoIvaVendite(confronto, ivaVista.conIva ? pref?.scelte.simulazione : null);
   const vedeCosti = riepilogo.permessi.costi && n.reale?.permessi.costi !== false;
   const realeCompleto = n.reale?.permessi.costi !== false && n.reale?.permessi.importi !== false;
   const vedeImporti = riepilogo.permessi.importi && n.reale?.permessi.importi !== false;
@@ -76,6 +83,9 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
         <h2 className="text-base font-semibold">{t("Piano economico")}</h2>
         {ivaVista.conIva ? <ScrittaConIva /> : <span className="text-xs text-muted-foreground">{t("Importi al netto dell’IVA")}</span>}
       </div>
+      {piano.chiusa && <ConsuntivoSviluppo r={riepilogo} />}
+      {vedeImporti && puoModificare && inVista.stato === "bozza" && riepilogo.generale.modello === "sviluppo" &&
+        <CollegaVendite key={inVista.id} generale={riepilogo.generale.id} versione={inVista.id} voci={n.voci} />}
       <div className="flex flex-wrap items-center gap-2">
         <InterruttoreIva conIva={conIva} onCambia={setConIva} />
         {ivaVista.caricamento && <span role="status" className="text-xs text-muted-foreground">{t("Lettura dell'IVA dei documenti…")}</span>}
@@ -94,6 +104,10 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
       {piano.chiusa && <p className="text-xs text-muted-foreground">{t("Operazione chiusa · valori finali dal registrato.")}</p>}
     </header>
 
+    {ivaVista.conIva && puoModificare && inVista.stato === "bozza" && !piano.chiusa && vedeImporti &&
+      <IvaVendite key={inVista.id} versione={inVista.id} voci={n.voci}/>}
+    <SaldiPiano dati={confronto} noto={pagatoNoto} lordo={!!ivaVista.conIva} attesa={conIva && !ivaVista.conIva} costi={vedeCosti} ricavi={vedeImporti} />
+    {vedeCosti && vedeImporti && !parziale && riepilogo.generale.modello !== "appalto" && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={piano.calendarioCompleto !== false} />}
     <section aria-label={t("Costi e margine del piano")} className="grid gap-2.5 min-[680px]:grid-cols-2">
       {vedeCosti && <div className="generale-panel min-w-0 p-3">
         <div className="flex items-center justify-between gap-2">
@@ -111,16 +125,18 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
       {/* Costi, poi ricavi, poi margine: l'ordine della tabella grande (18/12/2026). */}
       {vedeImporti && <div className="generale-panel min-w-0 p-3">
         <h3 className="mb-1 text-sm font-semibold">{t("Ricavi")}</h3>
-        <ValoriPiano valori={confronto.totali.ricavi} ricavi pagatoNoto={pagatoNoto} />
+        {ivaVista.conIva && <Scomposizione netto={piano.confronto} lordo={vendita} scenario="stima"/>}
+        {vendita !== confronto && <p>IVA simulata {pref.scelte.simulazione}% sulle vendite previste senza aliquota</p>}
+        <ValoriPiano valori={vendita.totali.ricavi} ricavi pagatoNoto={pagatoNoto} />
       </div>}
       <div className="generale-panel min-w-0 border-blue-200 p-3 dark:border-blue-900">
-        <h3 className="mb-1 text-sm font-semibold">{t("Margine")}</h3>
-        <ValoriPiano valori={confronto.totali.margine} margine realeDisponibile={realeCompleto} />
+        <h3 className="mb-1 text-sm font-semibold">{t("Margine")}{ivaVista.conIva && " · " + t("Senza IVA")}</h3>
+        <ValoriPiano valori={piano.confronto.totali.margine} margine realeDisponibile={realeCompleto} />
         {!parziale && realeCompleto && !piano.chiusa && <dl className="mt-2 border-t pt-1">
-          <Valore titolo={t("Differenza sul previsto")} cifra={confronto.totali.margine.scostamento} delta />
+          <Valore titolo={t("Differenza sul previsto")} cifra={piano.confronto.totali.margine.scostamento} delta />
         </dl>}
         {ivaVista.conIva && <p className="mt-1 text-xs text-muted-foreground">
-          <TestoDiCuiIva vendite={ivaVista.conIva.iva.vendite} acquisti={ivaVista.conIva.iva.acquisti} />
+          <TestoDiCuiIva vendite={vendita.totali.ricavi.stima - piano.confronto.totali.ricavi.stima} acquisti={ivaVista.conIva.iva.acquisti} />
         </p>}
       </div>
     </section>
@@ -217,7 +233,20 @@ function CategoriaCostoMobile({ nome, voci, totale, riepilogaCategoria, ricercaA
           {stato && riga.voce && <StatoVoceMobile riga={riga} dove={stato} pagatoNoto={pagatoNoto} />}
           {conIva && riga.voce && (stato ? <AliquotaMobile riga={riga} dove={stato} />
             : <AliquotaVoceRiga r={riga} nome={riga.etichetta} modificabile={false} onSalva={() => undefined} />)}
-          <ValoriPiano valori={riga} pagatoNoto={pagatoNoto} />
+          <dl className="divide-y">
+            <Valore titolo={t("Pagato")} cifra={pagatoNoto ? riga.pagato : null} />
+            <Valore titolo={t("Da pagare")} cifra={pagatoNoto ? riga.daPagare : null} />
+            <Valore titolo={t("Stima finale")} cifra={riga.stima} principale />
+            <Valore titolo={t("Differenza sul previsto")} cifra={riga.scostamento} delta costo />
+          </dl>
+          <details className="border-t py-1 text-sm">
+            <summary className="cursor-pointer py-2">{t("Dettagli")}</summary>
+            <dl className="divide-y">
+              <Valore titolo={t("Previsto")} cifra={riga.previsto} />
+              <Valore titolo={t("Registrato")} cifra={riga.reale} />
+              <Valore titolo={t("A finire")} cifra={riga.aFinire} />
+            </dl>
+          </details>
           {movimenti.length > 0 && <MovimentiCostoMobile movimenti={movimenti} filtrati={movimenti.length !== riga.righe.length} />}
         </li>)}
       </ul>
@@ -307,17 +336,17 @@ function ValoriPiano({ valori, margine = false, ricavi = false, realeDisponibile
   const t = useT();
   return <dl className="divide-y">
     <Valore titolo={t("Previsto")} cifra={valori.previsto} />
-    <Valore titolo={margine ? t("A oggi") : t("Fatturato")} cifra={realeDisponibile ? valori.reale : null} />
+    <Valore titolo={margine ? t("A oggi") : t("Registrato")} cifra={realeDisponibile ? valori.reale : null} />
     {!margine && <Valore titolo={ricavi ? t("Incassato") : t("Pagato")} cifra={realeDisponibile && pagatoNoto ? valori.pagato : null} />}
     {!margine && <Valore titolo={ricavi ? t("Da incassare") : t("Da pagare")} cifra={realeDisponibile && pagatoNoto ? valori.daPagare : null} />}
     <Valore titolo={t("Stima finale")} cifra={realeDisponibile ? valori.stima : null} principale />
   </dl>;
 }
 
-function Valore({ titolo, cifra, principale, delta }: { titolo: string; cifra: number | null; principale?: boolean; delta?: boolean }) {
+function Valore({ titolo, cifra, principale, delta, costo }: { titolo: string; cifra: number | null; principale?: boolean; delta?: boolean; costo?: boolean }) {
   return <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5">
     <dt className={cn("min-w-0 break-words text-xs text-muted-foreground", principale && "font-semibold text-foreground")}>{titolo}</dt>
     <dd className={cn("ml-auto max-w-full break-words text-right text-sm tabular-nums", principale && "text-base font-semibold",
-      delta && cifra !== null && tonoScostamento(cifra, "margine"))}>{delta && cifra !== null ? euroSegno(cifra) : euro(cifra)}</dd>
+      delta && cifra !== null && tonoScostamento(cifra, costo ? "costo" : "margine"))}>{delta && cifra !== null ? euroSegno(cifra) : euro(cifra)}</dd>
   </div>;
 }

@@ -46,7 +46,7 @@ describe("«Leggi la foto del prospetto»", () => {
     const { onAggiungi, scegli } = apri();
     scegli();
     await screen.findByText(/Prospetto parete lavabo/);
-    expect(invoke).toHaveBeenCalledWith("planimetria-genera", { body: { company_id: "azienda-1", ingresso: "prospetto", mime: "image/jpeg", file_base64: "QUJD", larghezza: 3000, altezza: 4000 } });
+    expect(invoke).toHaveBeenCalledWith("planimetria-genera", { body: { company_id: "azienda-1", ingresso: "prospetto", mime: "image/jpeg", file_base64: "QUJD", operazione_id: expect.any(String), larghezza: 3000, altezza: 4000 } });
     expect(onAggiungi).not.toHaveBeenCalled();
     expect(screen.getByText("Scarico · lavabo")).toBeInTheDocument();
     expect(screen.getByText("119 · H 48")).toBeInTheDocument();
@@ -118,4 +118,36 @@ describe("«Leggi la foto del prospetto»", () => {
     expect(screen.getByText("119 · H 48")).toBeInTheDocument();
     expect(invoke).toHaveBeenCalledTimes(1);
   });
+});
+
+it("dopo un errore di rete il reinvio della foto conserva l'operazione", async () => {
+  invoke.mockReset().mockResolvedValueOnce({ error: new Error("offline") }).mockResolvedValue({ data: { success: true, prospetto } });
+  const { scegli } = apri();
+  scegli();
+  await screen.findByRole("alert");
+  scegli();
+  await screen.findByText(/Prospetto parete lavabo/);
+  const id = invoke.mock.calls[0][1].body.operazione_id;
+  expect(id).toBeTruthy();
+  expect(invoke.mock.calls[1][1].body.operazione_id).toBe(id);
+});
+
+it("consegna le spunte in blocco e le ricorda tornando alla parete senza ripagare", async () => {
+  invoke.mockReset().mockResolvedValue({ data: { success: true, prospetto } });
+  const { locale, stato } = bagnoRettangolare();
+  const pareti = paretiDelLocale(locale, stato);
+  const props = { companyId: "azienda-1", localeId: locale.id, esistenti: stato.elementi, onAggiungi: vi.fn(), onAggiungiGruppo: vi.fn(), pareti };
+  const { container, rerender } = render(<LeggiFotoProspetto {...props} parete={pareti[1]} />);
+  fireEvent.change(container.querySelector("input[type=file]")!, { target: { files: [new File(["x"], "p.jpg")] } });
+  fireEvent.click(await screen.findByText("Presa"));
+  rerender(<LeggiFotoProspetto {...props} parete={pareti[0]} />);
+  fireEvent.click(screen.getByText("Presa"));
+  rerender(<LeggiFotoProspetto {...props} parete={pareti[1]} />);
+  expect(screen.getByText("Aggiungi 1 elemento")).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Presa"));
+  fireEvent.click(screen.getByText("Aggiungi 2 elementi"));
+  expect(props.onAggiungiGruppo).toHaveBeenCalledOnce();
+  expect(props.onAggiungiGruppo.mock.calls[0][0]).toHaveLength(2);
+  expect(props.onAggiungi).not.toHaveBeenCalled();
+  expect(invoke).toHaveBeenCalledOnce();
 });

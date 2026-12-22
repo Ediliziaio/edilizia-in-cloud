@@ -221,6 +221,13 @@ function recalculate(state: EditorState): EditorState {
     splitPayment: splitPayment,
   });
 
+  // L’acquisto resta sulla passiva. Una bozza integrativa senza debito
+  // non deve rigenerare un importo da pagare quando si riapre l’editor.
+  if (state.fattura_ricevuta_id && state.totale_da_pagare === 0 &&
+      ["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo ?? "")) {
+    totali.totale_da_pagare = 0;
+  }
+
   // Le scadenze erano scelte su un totale che può essere cambiato dopo (un articolo
   // aggiunto o modificato dopo aver premuto un preset, o scelto prima che ci fosse un
   // totale): si riallineano da sole, a meno che l'utente non le abbia già scostate a mano.

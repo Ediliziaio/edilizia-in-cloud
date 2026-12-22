@@ -7,6 +7,7 @@
  * sola fattura di quel fornitore, importo uguale al centesimo) la trova già pronta da confermare; negli altri
  * casi si vede la proposta e si sceglie. In ogni caso conferma una persona: qui niente si collega da solo.
  */
+import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -65,6 +66,7 @@ const testoImporto = (n: number) => (Math.round(n * 100) / 100).toString().repla
 
 export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaCollegare; onChiudi: () => void }) {
   const t = useT();
+  const saldi = useSaldiRicevute(nota.company_id, "all");
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
     queryKey: ["nota-credito-collega", nota.id],
@@ -244,6 +246,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
             ) : (
               <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
                 {elenco.map((c) => {
+                  const residuo = saldi.data?.get(c.id)?.residuo;
                   const scelta = importi[c.id] !== undefined;
                   const piena = capienza(c) <= 0;
                   return (
@@ -263,7 +266,8 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
                             ? t("Storico: pagata fuori dal gestionale")
                             : !c.company_cost_id
                               ? t("Non ancora contabilizzata")
-                              : Number(c.aperto) > 0 ? t("Da pagare {aperto}", { aperto: formatCurrency(c.aperto) }) : t("Niente da pagare")}
+                              : residuo == null || saldi.isError ? t("Saldo da verificare")
+                              : Number(residuo) > 0 ? t("Da pagare {aperto}", { aperto: formatCurrency(residuo) }) : t("Niente da pagare")}
                           {Number(c.stornato) > 0 ? ` · ${t("già stornati {stornato}", { stornato: formatCurrency(c.stornato) })}` : ""}
                         </span>
                       </label>

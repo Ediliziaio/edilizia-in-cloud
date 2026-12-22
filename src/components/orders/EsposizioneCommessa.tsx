@@ -167,7 +167,7 @@ export function CassaVerdettoBand({
                 : t("nessuna scadenza fissata")
           }
           icon={CalendarClock}
-          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-orange-300" : "text-blue-100"}
+          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-amber-300" : "text-blue-100"}
           onClick={onVaiPagamenti}
         />
       </div>
@@ -401,7 +401,7 @@ export function EsposizioneCommessa({
             utile è il modo più comune di finanziare un cantiere con un altro.
             Senza fatture in attesa la cifra sarebbe identica a quella della fascia qui
             sopra: in quel caso resta solo l'avviso sui costi che devono ancora arrivare. */}
-        {(cassa.daPagare > 0 || cassa.daSostenere != null) && (
+        {(cassa.daPagare > 0 || cassa.daSostenere != null && cassa.daSostenere > 0) && (
           <div className="rounded-lg border bg-slate-50/70 p-3 dark:bg-muted/20">
             {cassa.daPagare > 0 && (
               <>
@@ -416,7 +416,7 @@ export function EsposizioneCommessa({
                 </p>
               </>
             )}
-            {cassa.daSostenere != null && (
+            {cassa.daSostenere != null && cassa.daSostenere > 0 && (
               <p className={`text-[13px] ${cassa.copre ? "text-muted-foreground" : "text-amber-800"} ${cassa.daPagare > 0 ? "mt-1" : ""}`}>
                 {cassa.copre
                   ? t("Dal preventivo mancano ancora {costi} di costi, e la cassa li copre.", { costi: formatCurrency(cassa.daSostenere) })

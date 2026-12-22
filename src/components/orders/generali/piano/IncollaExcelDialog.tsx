@@ -1,3 +1,5 @@
+import { BaseImporto } from "./BaseImporto";
+import { importoPiano } from "@/lib/orders/generali/pianoIva";
 // src/components/orders/generali/piano/IncollaExcelDialog.tsx
 // «Incolla da Excel»: si copiano le righe del foglio, si incollano qui, si controlla
 // l'anteprima (tipo, categoria, importo, mese) e solo allora si aggiungono al piano.
@@ -30,6 +32,7 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
   partenza: string;
 }) {
   const tr = useT();
+  const [base, cambiaBase] = useState("netto");
   const [testo, setTesto] = useState("");
   // Le categorie cambiate a mano nell'anteprima, per numero di riga.
   const [scelte, setScelte] = useState<Record<number, CategoriaPiano>>({});
@@ -42,11 +45,12 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
   const righe: RigaIncollata[] = esito.righe.map((r) => (scelte[r.riga] ? { ...r, categoria: scelte[r.riga], categoriaSicura: true } : r));
   const buone = righe.filter((r) => r.problemi.length === 0 && r.importo !== null);
   const conProblemi = righe.length - buone.length;
-  const totale = (tipo: "ricavo" | "costo") => buone.filter((r) => r.tipo === tipo).reduce((t, r) => t + (r.importo ?? 0), 0);
+  const totale = (tipo: "ricavo" | "costo") => buone.filter((r) => r.tipo === tipo).reduce((t, r) => t + importoPiano(r.importo ?? 0, base).importo, 0);
 
   const chiudi = (o: boolean) => {
     if (!o) {
       setTesto("");
+      cambiaBase("netto");
       setScelte({});
     }
     onOpenChange(o);
@@ -55,7 +59,7 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
   const importa = () => {
     aggiungi.mutate(
       buone.map((r) => ({
-        tipo: r.tipo, categoria: r.categoria, descrizione: r.descrizione, importo: r.importo ?? 0,
+        tipo: r.tipo, categoria: r.categoria, descrizione: r.descrizione, ...importoPiano(r.importo ?? 0, base),
         mese: r.mese, durataMesi: r.durataMesi, figliaId: r.figliaId,
       })),
       {
@@ -74,10 +78,11 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
         <DialogHeader>
           <DialogTitle>{tr("Incolla da Excel")}</DialogTitle>
           <DialogDescription>
-            {tr("Copia le righe dal tuo foglio (con o senza la riga dei titoli) e incollale qui. Servono almeno descrizione e importo; mese, durata in mesi, categoria e commessa se ci sono. Importi al netto dell'IVA.")}
+            {tr("Incolla le righe con descrizione e importo. Le intestazioni sono facoltative.")}
           </DialogDescription>
         </DialogHeader>
 
+        <BaseImporto valore={base} cambia={cambiaBase} disabilitato={aggiungi.isPending} />
         <Textarea
           value={testo}
           onChange={(e) => {
@@ -106,7 +111,7 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
                     <th className="px-2 py-2 font-medium">{tr("Voce")}</th>
                     <th className="px-2 py-2 font-medium">{tr("Tipo")}</th>
                     <th className="px-2 py-2 font-medium">{tr("Categoria")}</th>
-                    <th className="px-2 py-2 text-right font-medium">{tr("Importo")}</th>
+                    <th className="px-2 py-2 text-right font-medium">{base === "netto" ? tr("Importo") : tr("Imponibile")}</th>
                     <th className="px-2 py-2 font-medium">{tr("Mese")}</th>
                     <th className="px-2 py-2 text-right font-medium">{tr("Mesi")}</th>
                   </tr>
@@ -133,7 +138,7 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
                           onSalva={(c) => setScelte((s) => ({ ...s, [r.riga]: c }))}
                         />
                       </td>
-                      <td className="px-2 py-1 text-right tabular-nums">{r.importo === null ? "—" : euro(r.importo)}</td>
+                      <td className="px-2 py-1 text-right tabular-nums">{r.importo === null ? "—" : euro(importoPiano(r.importo, base).importo)}</td>
                       <td className={cn("px-2 py-1", !r.mese && "text-amber-700 dark:text-amber-400")}>{r.mese ? nomeMese(r.mese) : tr("manca")}</td>
                       <td className="px-2 py-1 text-right tabular-nums">{r.durataMesi}</td>
                     </tr>

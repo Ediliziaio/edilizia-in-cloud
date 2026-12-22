@@ -1,3 +1,4 @@
+import { automationScopeError, destinationFlows } from "@/lib/automations/automationScope";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
@@ -498,6 +499,25 @@ export function useAutomationBuilder(flowId: string | undefined) {
         }
       }
       const currentFlow = queryClient.getQueryData<AutomationFlow>(queryKeys.automations.flow(flowId)) ?? flow;
+      if (newStatus === "published") {
+        const problem = automationScopeError(nodes, currentFlow.config_json?.commercial_scope);
+        if (problem) {
+          toast.error("Impossibile pubblicare", { description: problem });
+          return;
+        }
+        const targets = destinationFlows(nodes);
+        if (targets.length) {
+          if (targets.some(id => !id || id === flowId || id === "__tutte__")) {
+            throw new Error("Seleziona una diversa automazione di destinazione.");
+          }
+          const { data, error } = await supabase.from("automation_flows")
+            .select("id").eq("company_id", currentFlow.company_id).eq("status", "published")
+            .is("deleted_at", null).in("id", targets);
+          if (error || data?.length !== targets.length) {
+            throw new Error("Verifica che ogni automazione di destinazione sia accessibile e pubblicata.");
+          }
+        }
+      }
       const newVersion = newStatus === "published" ? currentFlow.version + 1 : currentFlow.version;
       // «Accesa dal» (18/12/2026): i controlli a tempo contano solo ciò che succede da qui in poi,
       // così un'automazione appena accesa non parte per tutto l'arretrato (vedi automationGuards).
@@ -509,7 +529,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
     } catch (err: any) {
       toast.error("Non sono riuscito a cambiare lo stato", { description: messaggioErrore(err) });
     }
-  }, [flow, updateFlowMutation, validateForPublish, hasUnsavedChanges, saveAll]);
+  }, [flow, updateFlowMutation, validateForPublish, hasUnsavedChanges, saveAll, nodes, queryClient, flowId]);
 
   const isLoading = flowLoading || nodesLoading || connectionsLoading;
   const applyRestoredGraph = useCallback((snapshot: RestoredAutomationGraph) => {

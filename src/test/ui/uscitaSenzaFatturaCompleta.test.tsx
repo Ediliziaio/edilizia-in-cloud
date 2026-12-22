@@ -74,6 +74,11 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return {
     supabase: {
+      rpc: async (_fn: string, { p_ids }: { p_ids: string[] }) => ({
+        data: p_ids.map((costo,i) => ({ costo, cantiere: "SG-USF-"+(i+1), saldo: {pagato:i?10:0,residuo:i?0:10,verifica:!i}, allegati: 0, letta: true, protocollo: "USF-2026-0000"+(i+1), netto: i ? 10 : 0,
+          movimenti: i ? 1 : 0, contabile: true, mancanti: 0, anomalie: 0, scritture: i ? "2026/"+i : null })),
+        error: null as unknown,
+      }),
       from: (t: string) => risposta(t),
       storage: {
         from: () => ({
@@ -369,6 +374,19 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     await screen.findByLabelText("Cerca nelle uscite");
     return screen;
   };
+
+  it("cerca il protocollo e isola il pagamento senza prima nota", async () => {
+    const popup = await apriElenco();
+    fireEvent.click(await popup.findByRole("button", { name: "Da verificare (1)" }));
+    expect(popup.getByText("Manca movimento")).toBeVisible();
+    expect(popup.getByText("SG-USF-1")).toBeVisible();
+    expect(popup.getByText("Disattivata")).toBeVisible();
+    expect(popup.queryByText("Commissioni bonifico")).toBeNull();
+    fireEvent.click(popup.getByText("Azzera i filtri"));
+    fireEvent.change(popup.getByLabelText("Cerca nelle uscite"), {target: {value:"usf-2026-00002"}});
+    expect(popup.getByText("Commissioni bonifico")).toBeVisible();
+    expect(popup.queryByText("Bollo furgone")).toBeNull();
+  });
 
   it("la ricerca e «da classificare» restringono l'elenco e il totale", async () => {
     const popup = await apriElenco();

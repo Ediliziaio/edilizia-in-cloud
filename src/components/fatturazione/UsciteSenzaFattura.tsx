@@ -1,3 +1,8 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { leggiColonneUscite } from "@/lib/costi/colonneUscite";
+import { MarginiUscita, RevisioneUscita } from "./RevisioneUscita";
+import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { usePianoUscite } from "@/hooks/usePianoUscite";
 import { assegnaConto, nomeConto, risolviConto, type ContoUscita } from "@/lib/costi/contoUscita";
 import { SelettoreContoPiano } from "./SelettoreContoPiano";
@@ -15,7 +20,8 @@ import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
 import { scaricaCsv } from "@/lib/csv";
 import { confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, suggerisciConto, suggerimentiPerConto, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
-import { daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { verificaUscita, type Riscontro } from "@/lib/costi/riscontroUscite";
+import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { DettaglioUscitaSenzaFattura } from "@/components/fatturazione/DettaglioUscitaSenzaFattura";
 import { caricaAllegati, dimensioneLeggibile } from "@/components/fatturazione/AllegatiFattura";
 
@@ -44,6 +50,7 @@ class AggiornamentoParziale extends Error {}
 const VOCE_NUOVO_CONTO = "__nuovo_conto__";
 
 interface Uscita {
+  payment_method: string | null; paid_date: string | null;
   updated_at: string;
   conto_generale_id?: string | null;
   category: string | null;
@@ -58,12 +65,16 @@ interface Uscita {
  * conteggio e totale; l'elenco e «Nuova uscita» si aprono in una finestra.
  */
 export function UsciteSenzaFattura(props: PropsUscite) {
-  return <UsciteAzienda key={props.companyId} {...props} />;
+  const {user} = useAuth();
+  const chiave = "uscite-colonne-v1:" + props.companyId + ":" + (user?.id ?? "");
+  return <UsciteAzienda key={chiave} chiave={chiave} {...props} />;
 }
 type PropsUscite = { fatture?: PerConfronto[]; periodo?: string; moduloAperto?: boolean; onModuloChange?: (open: boolean) => void; companyId: string; puoModificare: boolean; variante?: "fascia" | "pillola" };
-function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = "fascia", moduloAperto, onModuloChange }: PropsUscite) {
+function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, variante = "fascia", moduloAperto, onModuloChange }: PropsUscite & {chiave:string}) {
   const t = useT();
   const qc = useQueryClient();
+  const permessi = usePermissions();
+  const [pagamento, setPagamento] = useState<string | null>(null);
   const [aperto, setAperto] = useState(false);
   const [dialogoLocale, setDialogoLocale] = useState(false);
   const dialogo = moduloAperto ?? dialogoLocale;
@@ -100,7 +111,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   const { data: uscite = [], isLoading: caricaUscite, isError: erroreUscite, refetch: rileggiUscite } = useQuery({
     queryKey: ["uscite-senza-fattura", companyId],
     queryFn: () => tutteLePagine<Uscita>((from, to) => db.from("company_costs")
-      .select("id, updated_at, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
+      .select("id, updated_at, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, payment_method, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
       .eq("company_id", companyId).eq("senza_fattura", true).is("annullato_il", null).order("due_date", { ascending: false }).order("id").range(from, to)),
   });
   const { data: scelte } = useQuery({
@@ -210,12 +221,38 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   }, [scelte]);
   const costo = costoAperto;
   const contoForm = scelta ?? (contiPiano && risolviConto(contiPiano, form.categoria, uscite.find(u => u.id === inModifica)?.conto_generale_id));
-  const classificate = useMemo(() => contiPiano ? uscite.map(u => {
-    const conto = risolviConto(contiPiano, u.category, u.conto_generale_id);
-    return conto ? { ...u, category: nomeConto(conto) } : u;
-  }) : uscite, [uscite, contiPiano]);
+  const controlli = useQuery({
+    queryKey: ["uscite-senza-fattura", companyId, "riscontro", uscite.map(u => [u.id, u.updated_at])],
+    enabled: (aperto || !!dettaglio) && !!uscite.length,
+    retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async () => {
+      const risultato = new Map<string, Riscontro>();
+      for (let i = 0; i < uscite.length; i += 200) {
+        const ids = uscite.slice(i, i + 200).map(u => u.id);
+        const { data, error } = await db.rpc("riscontro_uscite", { p_company: companyId, p_ids: ids });
+        if (error) throw error;
+        for (const r of data as Riscontro[]) risultato.set(r.costo, r);
+        if (ids.some(id => !risultato.has(id))) throw new Error("Riscontro incompleto");
+      }
+      return risultato;
+    },
+  });
+  const riscontri = controlli.isError ? undefined : controlli.data;
+  const classificate = useMemo(() => uscite.map(u => {
+    const conto = contiPiano && risolviConto(contiPiano, u.category, u.conto_generale_id);
+    return { ...u, category: conto ? nomeConto(conto) : u.category, riscontro: verificaUscita(u, riscontri?.get(u.id), piano.data?.attiva) };
+  }), [uscite, contiPiano, riscontri, piano.data?.attiva]);
+  const controllo = classificate.find(u => u.id === dettaglio)?.riscontro;
+  const apriUscita = async (id: string) => {
+    setDettaglio(id);
+    if (!puoModificare || riscontri?.get(id)?.letta !== false) return;
+    const { error } = await db.from("uscite_lette").insert({company_id: companyId, costo: id});
+    if (error && error.code !== "23505") toast.error(t("Controlli non disponibili"));
+    else await qc.invalidateQueries({ queryKey: ["uscite-senza-fattura", companyId, "riscontro"] });
+  };
+  const daVerificare = classificate.filter(u => u.riscontro.verifica).length;
   const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
-  const totale = uscite.reduce((s, u) => s + Number(u.amount ?? 0), 0);
+  const totale = totaliVista(uscite).totale;
   // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
   const [filtri, setFiltri] = useState<FiltriUscite>(FILTRI_VUOTI);
   const imposta = <K extends keyof FiltriUscite>(k: K, v: FiltriUscite[K]) => setFiltri((f) => ({ ...f, [k]: v }));
@@ -316,12 +353,25 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   const MESI = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
   const nomeMese = (m: string) => new Date(2000, Number(m) - 1, 1).toLocaleDateString(intlCampo(), { month: "long" });
   const somme = totaliVista(visibili);
-  const titoli = ["Descrizione", "Fornitore o ente", "Conto di costo", "Commessa", "Data", "Imponibile", "Pagamento"];
-  const [ordine, cambiaOrdine] = useState([0,1,2,3,4,5,6]);
-  const [nascoste, nascondi] = useState<number[]>([]);
+  const sommaRiscontro = (campo: "netto" | "pagato" | "residuo") => {
+    if (!visibili.length || visibili.some(u => u.riscontro[campo] == null)) return "—";
+    return formatCurrency(visibili.reduce((acc,u) => acc + Math.round(100 * u.riscontro[campo]!), 0) / 100);
+  };
+  const titoli = ["Descrizione", "Fornitore o ente", "Conto di costo", "Collegata a", "Emessa il", "Imponibile", "Pagamento", "Protocollo interno", "IVA", "Totale", "Prima nota", "Stato", "Prossima scadenza", "Pagata il", "Competenza", "Numero", "Mezzo", "Prot. cantiere", "Pagato", "Residuo", "Modalità", "Lettura", "Verifica", "Allegati"];
+  const [{ordine, nascoste}, setColonne] = useState(() => leggiColonneUscite(chiave));
+  const salvaColonne = (prossimo: {ordine:number[]; nascoste:number[]}) => {
+    setColonne(prossimo);
+    try { localStorage.setItem(chiave, JSON.stringify(prossimo)); } catch { /* Solo sessione */ }
+  };
+  const nascondi = (v:number[]) => salvaColonne({ordine,nascoste:v});
+  const cambiaOrdine = (v:number[]) => salvaColonne({ordine:v,nascoste});
   const attive = ordine.filter(i => !nascoste.includes(i));
-  const colonne = "grid min-w-0 flex-1 grid-cols-2 items-center gap-x-3 gap-y-1 lg:[grid-template-columns:var(--uscite)]";
-  const griglia = { "--uscite": attive.map(i => ["2fr","1.3fr","1.4fr","1fr","7rem","7rem","8rem"][i]).join(" ") } as React.CSSProperties;
+  const colonne = "grid flex-1 items-center gap-x-3 text-xs";
+  const larghezze = [13,9,9,8,6,7,8,8,6,7,8,9,7,6,6,6,7,8,7,7,7,5,8,4];
+  const griglia = { gridTemplateColumns: attive.map(i => i === 0 ? "minmax(13rem,1fr)" : larghezze[i]+"rem").join(" ") };
+  const barra = useRef<HTMLDivElement>(null);
+  const tabella = useRef<HTMLDivElement>(null);
+  const minimo = { minWidth: (attive.reduce((n,i) => n + larghezze[i] + 0.75, 0) + (puoModificare ? 7 : 1) + (permessi.canViewCosts ? 6 : 0)) + "rem" };
   const cella = (i: number) => ({ order: attive.indexOf(i), display: attive.includes(i) ? undefined : "none" });
   const elenco = erroreUscite ? (
     <div role="alert" className="flex items-center gap-2 text-sm">
@@ -329,11 +379,11 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
       <Button variant="outline" size="sm" onClick={() => void rileggiUscite()}>{t("Riprova")}</Button>
     </div>
   ) : caricaUscite ? <p role="status">{t("Caricamento…")}</p> : (
-    <div className="mt-3 space-y-2">
+    <div className="mt-3 min-w-0 space-y-2">
       {uscite.length > 0 && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[14rem] flex-1 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
+            <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[14rem] flex-1 text-xs" placeholder={t("Protocollo interno") + " · " + t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
             <select aria-label={t("Conto di costo")} className={campoSel + " max-w-[16rem]"} value={filtri.conto} onChange={(e) => imposta("conto", e.target.value)}>
               <option value="">{t("Tutti i conti")}</option>{opzioni.conti.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -371,17 +421,23 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
                 {[...new Set(uscite.map(u => k === "mezzo" ? u.mezzi?.nome : u.suppliers?.name))].sort().map(v => v && <option key={v}>{v}</option>)}
               </select>)}
               <select aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
-                <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
+                <option value="protocollo">{t("Protocollo interno")}</option><option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
                 <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option><option value="nome">{t("Nome")}</option>
               </select>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span role="status">{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
+            <span>{t("Imponibile")}</span><span role="status">{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
             <span>{t("IVA")} {formatCurrency(somme.iva)} · {t("Totale")} {formatCurrency(somme.totale)}</span>
-            <span title={t("Importi interi per stato, inclusi eventuali acconti nelle aperte")}>{t("Saldate")} {formatCurrency(somme.saldate)} · {t("Aperte al lordo degli acconti")} {formatCurrency(somme.aperte)}</span>
+            <span className="font-medium tabular-nums text-foreground">{t("Prima nota")} {sommaRiscontro("netto")} · {t("Pagato")} {sommaRiscontro("pagato")} · {t("Residuo")} {sommaRiscontro("residuo")}</span>
+            {piano.data?.attiva === false && <span>{t("Contabilità generale")} · {t("Disattivata")}</span>}
             {(confronti.size > 0 || filtri.doppioni) && <button className="text-amber-800 underline" aria-pressed={!!filtri.doppioni} onClick={() => imposta("doppioni", !filtri.doppioni)}>{t("Possibili doppioni con fatture")} · {periodo} ({confronti.size})</button>}
-            <details><summary className="cursor-pointer text-primary">{t("Colonne")}</summary>
+            {controlli.isFetching ? <span aria-live="polite">{t("Caricamento…")}</span> : controlli.isError ?
+              <span role="alert">{t("Controlli non disponibili")} <button className="underline" onClick={() => void controlli.refetch()}>{t("Riprova")}</button></span> :
+              <button className="rounded border px-2 py-1 aria-pressed:bg-amber-100" aria-pressed={!!filtri.verifica} onClick={() => imposta("verifica", !filtri.verifica)}>{t("Da verificare")} ({daVerificare})</button>}
+            <button type="button" className="text-primary" onClick={() => nascondi(ordine.filter(i => ![0,7,17,9,10,11,22,3].includes(i)))}>{t("Compatta")}</button>
+            <details className="max-h-48 overflow-auto"><summary className="cursor-pointer text-primary">{t("Colonne")}</summary>
+              <button type="button" onClick={() => nascondi([])} className="text-primary">{t("Seleziona tutto")}</button>
               {ordine.map((i, j) => <div key={i} className="flex items-center gap-2 p-1">
                 <label><input disabled={i === 0} type="checkbox" checked={attive.includes(i)} onChange={() => nascondi(attive.includes(i) ? [...nascoste,i] : nascoste.filter(n => n !== i))} /> {t(titoli[i])}</label>
                 {j > 0 && <button aria-label={t("Sposta a sinistra") + " " + t(titoli[i])} onClick={() => {
@@ -417,7 +473,10 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
         </div>
       )}
       {filtri.soloDaClassificare && <p className="text-xs text-muted-foreground">{t("Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.")}</p>}
-      <div className="max-h-[55vh] overflow-y-auto divide-y rounded-md border">
+      {visibili.length > 0 && <div ref={barra} className="overflow-x-auto" onScroll={e => { if (tabella.current) tabella.current.scrollLeft = e.currentTarget.scrollLeft; }}>
+        <div style={minimo} className="h-px" />
+      </div>}
+      <div ref={tabella} onScroll={e => { if (barra.current) barra.current.scrollLeft = e.currentTarget.scrollLeft; }} className="max-h-[56vh] overflow-auto divide-y rounded-md border">
         {!uscite.length && <p className="p-3 text-sm text-muted-foreground">{t("Bollo, tasse, spese senza fattura: registrale qui, con i documenti. Non entrano nel registro IVA.")}</p>}
         {uscite.length > 0 && !visibili.length && <p className="p-3 text-sm text-muted-foreground">{t("Nessuna uscita con questi filtri.")}</p>}
         {puoModificare && visibili.length > 0 && (
@@ -426,29 +485,51 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
             {t("Seleziona tutte ({n})", { n: visibili.length })}
           </label>
         )}
-        {visibili.length > 0 && <div aria-hidden="true" className="sticky top-0 z-10 hidden items-center gap-2 bg-muted p-2 text-xs font-medium lg:flex">
+        {visibili.length > 0 && <div style={minimo} className="sticky top-0 z-10 flex items-center gap-2 bg-muted p-2 text-xs font-medium">
           {puoModificare && <span className="w-4" />}
           <div className={colonne} style={griglia}>
             {titoli.map((label, i) =>
-              <span style={cella(i)} key={label} className={i === 5 ? "text-right" : ""}>{t(label)}</span>)}
+              <span style={cella(i)} key={label} className={i === 0 ? "sm:sticky left-0 bg-muted" : [5,8,9,18,19].includes(i) ? "text-right" : ""}>{t(label)}</span>)}
           </div>
+          {permessi.canViewCosts && <span className="w-20 shrink-0">{t("Pagamenti")}</span>}
           {puoModificare && <span className="w-16" />}
         </div>}
         {visibili.map((u) => (
-          <div key={u.id} className="flex items-center gap-2 p-2 text-sm">
+          <div key={u.id} style={minimo} className="flex items-center gap-2 p-2 text-sm hover:bg-muted/40">
             {puoModificare && <Checkbox checked={selezionate.has(u.id)} onCheckedChange={() => attivaSelezione(u.id)} aria-label={t("Seleziona {name}", { name: u.name })} />}
-            <button type="button" style={griglia} className={colonne + " text-left hover:bg-muted/50"} aria-haspopup="dialog" onClick={() => setDettaglio(u.id)}>
-              <span style={cella(0)} className="min-w-0 break-words font-medium">{u.name}
+            <button type="button" style={griglia} className={colonne + " text-left hover:bg-muted/50"} aria-haspopup="dialog" onClick={() => void apriUscita(u.id)}>
+              <span style={cella(0)} className="sm:sticky left-0 z-[1] min-w-0 break-words bg-background py-1 font-medium">{u.name}
+                {u.riscontro.verifica && <span className="block text-xs font-medium text-amber-800">{t("Da verificare")} · {t(u.riscontro.prima === "Registrata" ? u.riscontro.contabile : u.riscontro.prima)}</span>}
                 {confronti.has(u.id) && <span className="block text-xs text-amber-800">{t("Verifica fattura")} {confronti.get(u.id)?.join(", ")} · {t("Stesso fornitore, data e importo")}</span>}
-                <span className="block text-xs font-normal text-muted-foreground">{[leggiNoteUscita(u.notes).movimentoBancaId ? t("Da banca") : t("Inserita a mano"), u.mezzi?.nome, u.documento_riferimento].filter(Boolean).join(" · ")}</span>
+                <span className="block text-xs font-normal text-muted-foreground">{[leggiNoteUscita(u.notes).movimentoBancaId ? t("Da banca") : t("Inserita a mano"), attive.includes(16) ? null : u.mezzi?.nome, attive.includes(15) ? null : u.documento_riferimento].filter(Boolean).join(" · ")}</span>
               </span>
               <span style={cella(1)} className="break-words">{u.suppliers?.name || "—"}</span>
               <span style={cella(2)} className="break-words text-xs">{daClassificare(u.category) ? t("Conto da scegliere") : u.category}</span>
-              <span style={cella(3)} className="break-words text-xs">{u.allocations?.length ? t("{n} commesse", { n: u.allocations.length }) : u.orders?.order_code || t("Senza commessa")}</span>
+              <span style={cella(3)} className="break-words text-xs">{u.allocations?.length ? t("{n} commesse", { n: u.allocations.length }) : u.orders?.order_code || (u.order_id ? "—" : t("Spese generali"))}</span>
               <span style={cella(4)} className="text-xs">{formatDateShort(u.documento_data ?? u.due_date)}</span>
               <span style={cella(5)} className="text-right font-medium tabular-nums">{formatCurrency(u.amount)}</span>
-              <span style={cella(6)} className={`text-xs ${u.is_paid ? "text-emerald-600" : "text-amber-700"}`}>{u.is_paid ? t("Pagata") : t("Scadenza {data}", { data: formatDateShort(u.due_date) })}</span>
+              <span style={cella(6)} className={`text-xs ${u.is_paid && !u.riscontro.verifica ? "text-emerald-600" : "text-amber-700"}`}>{u.is_paid ? <>{t("Pagata")} {u.paid_date && formatDateShort(u.paid_date)}</> : t("Da pagare")}</span>
+              <span style={cella(7)} className="font-mono">{u.riscontro.protocollo ?? (riscontri ? t("Da verificare") : "—")}</span>
+              <span style={cella(8)} className="text-right tabular-nums">{formatCurrency(totaleConIva(u.amount,u.vat_rate).iva)}</span>
+              <span style={cella(9)} className="text-right font-semibold tabular-nums">{formatCurrency(totaleConIva(u.amount,u.vat_rate).totale)}</span>
+              <span style={cella(10)} className={u.riscontro.verifica ? "text-amber-800" : ""}>{t(u.riscontro.prima)}
+                {u.riscontro.netto != null && <span className="block tabular-nums">{formatCurrency(u.riscontro.netto)}</span>}</span>
+              <span style={cella(11)} title={t("Contabilità generale")}><span className={u.riscontro.stato === "Contabilizzata" ? "rounded-full bg-primary px-2 py-1 text-primary-foreground" : "text-muted-foreground"}>{t(u.riscontro.stato)}</span><span className="block truncate text-muted-foreground">{u.riscontro.scritture}</span></span>
+              <span style={cella(12)}>{u.is_paid ? "—" : formatDateShort(u.due_date)}</span>
+              <span style={cella(13)}>{u.paid_date ? formatDateShort(u.paid_date) : "—"}</span>
+              <span style={cella(14)}>{u.mese_competenza || "—"}</span>
+              <span style={cella(15)} className="break-words">{u.documento_riferimento || "—"}</span>
+              <span style={cella(16)} className="break-words">{u.mezzi?.nome || "—"}</span>
+              <span style={cella(17)} className="break-words font-mono">{u.riscontro.cantiere || "—"}</span>
+              <span style={cella(18)} className="text-right tabular-nums">{u.riscontro.pagato == null ? "—" : formatCurrency(u.riscontro.pagato)}</span>
+              <span style={cella(19)} className="text-right tabular-nums">{u.riscontro.residuo == null ? "—" : formatCurrency(u.riscontro.residuo)}</span>
+              <span style={cella(20)} className="break-words capitalize">{u.payment_method?.replaceAll("_"," ") || "—"}</span>
+              <span style={cella(21)}>{u.riscontro.letta == null ? "—" : u.riscontro.letta ? t("Letta") : t("Non letta")}</span>
+              <span style={cella(22)} className={u.riscontro.verifica ? "w-fit rounded-full bg-amber-100 px-2 py-1 text-amber-900" : ["Approvata","Verificata"].includes(u.riscontro.esito) ? "w-fit rounded-full bg-emerald-100 px-2 py-1 text-emerald-900" : ""}>{t(u.riscontro.esito)}</span>
+              <span style={cella(23)} className="flex items-center gap-1"><Paperclip className="size-3" />{u.riscontro.allegati ?? "—"}</span>
             </button>
+            {permessi.canViewCosts && <button className="sticky right-0 w-20 shrink-0 rounded border bg-background py-1 text-xs text-primary"
+              type="button" onClick={() => setPagamento(u.id)}>{t("Movimenti")}</button>}
             {puoModificare && <button className="w-16 shrink-0 text-xs text-primary" type="button" aria-label={t("Modifica uscita")} aria-description={u.name}
               onClick={() => apriModifica(uscite.find(r => r.id === u.id) ?? u)}>{t("Modifica")}</button>}
           </div>
@@ -459,6 +540,9 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
 
   const dialoghi = (
     <>
+      {pagamento && permessi.canViewCosts && <ExpensePaymentDialog costId={pagamento} onClose={() => {
+        setPagamento(null); aggiornaCosti();
+      }} />}
       {costo && <Dialog open={!dialogo} onOpenChange={open => { if (!open) setDettaglio(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto w-[96vw] sm:max-w-[min(96vw,94rem)]">
           <DialogHeader>
@@ -479,6 +563,14 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           </DialogHeader>
           {puoModificare && <a className="text-xs text-primary underline" target="_blank" rel="noopener noreferrer"
             href={"/azienda/costi?tab=spese-fisse&costo=" + encodeURIComponent(costo.id)}>{t("Gestisci ricorrenza in Costi")}</a>}
+          {controllo && <div className="rounded-md border bg-muted/30 p-3 text-sm">
+            <strong>{t("Protocollo interno")} {controllo.protocollo || "—"}</strong> · {t("Prot. cantiere")} {controllo.cantiere || "—"} · {t("Prima nota")} {t(controllo.prima)} {controllo.netto != null && formatCurrency(controllo.netto)} · {t("Contabilità generale")} {t(controllo.contabile)} {controllo.scritture}
+            <p className="mt-1">{t("Mese di competenza")} · {(costo.mese_competenza || costo.documento_data || costo.due_date)?.slice(0,7) || "—"} · {t("Imponibile")} {formatCurrency(costo.amount)} · {t(controllo.esito)}</p>
+            {permessi.canViewCosts && permessi.canViewMargins && <MarginiUscita companyId={companyId} costo={costo} />}
+            {riscontri?.get(costo.id) && <RevisioneUscita companyId={companyId} versione={costo.updated_at} r={riscontri.get(costo.id)!}
+              coerente={!controllo.verifica && controllo.esito !== "Non disponibile"} aggiorna={aggiornaCosti} />}
+            {controllo.verifica && <p className="text-amber-800">{t("Verifica movimenti, acconti e storni prima di registrare altri pagamenti.")}</p>}
+          </div>}
           <DettaglioUscitaSenzaFattura key={costo.id} piano={contiPiano} statoPiano={statoPiano} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
             onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} onChiudi={() => setDettaglio(null)} aggiorna={aggiornaCosti}
@@ -500,6 +592,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
             <div className="space-y-1"><Label htmlFor="us-scadenza">{t("Scadenza pagamento")}</Label><Input id="us-scadenza" type="date" required value={form.scadenza ?? form.data} onChange={e => set("scadenza", e.target.value)} /></div>
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.pagata} onCheckedChange={v => set("pagata", v === true)} />{t("Già pagata")}</label>
+              {form.pagata && <p className="text-xs text-muted-foreground">{t("La spunta non crea un movimento di prima nota.")}</p>}
               <Label htmlFor="us-pagamento" className="sr-only">{t("Pagata il")}</Label>
               <Input id="us-pagamento" type="date" disabled={!form.pagata} required={form.pagata} value={form.pagata ? (form.dataPagamento ?? "") : ""} onChange={e => set("dataPagamento", e.target.value)} />
             </div>
@@ -614,7 +707,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           <span className="tabular-nums text-muted-foreground">{uscite.length}</span>
         </button>
         <Dialog open={aperto} onOpenChange={open => { setAperto(open); if (!open) { setSelezionate(new Set()); setBloccoCommessa(""); } }}>
-          <DialogContent className="max-h-[90vh] overflow-auto w-[96vw] sm:max-w-[min(96vw,94rem)]">
+          <DialogContent className="max-h-[94vh] min-w-0 grid-cols-[minmax(0,1fr)] overflow-auto w-[97vw] sm:max-w-[min(97vw,118rem)]">
             <DialogHeader>
               <DialogTitle>{t("Uscite senza fattura · {n}", { n: uscite.length })}{uscite.length > 0 ? ` · ${formatCurrency(totale)}` : ""}</DialogTitle>
               <DialogDescription>{t("Bollo, tasse, spese senza fattura, con i loro documenti. Non entrano nel registro IVA.")}</DialogDescription>

@@ -1,5 +1,5 @@
-import { beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 const mock = vi.hoisted(() => ({
@@ -116,6 +116,12 @@ function view(element: React.ReactNode) {
     </MemoryRouter>,
   );
 }
+afterEach(async () => {
+  cleanup();
+  // Radix ripristina il focus al tick successivo. Mantieni attivo il DOM fino ad allora.
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();

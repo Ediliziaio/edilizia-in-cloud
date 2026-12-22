@@ -58,6 +58,7 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     label: "Preventivi",
     description: "Preventivi e follow-up",
     scopes: [
+      { id: "quotes:write", label: "Modifica preventivi", description: "Azioni sui preventivi consentite alla chiave API" },
       { id: "quotes:read", label: "Leggi preventivi", description: "Riepiloghi, da ricontattare, probabilità di chiusura" },
     ],
   },

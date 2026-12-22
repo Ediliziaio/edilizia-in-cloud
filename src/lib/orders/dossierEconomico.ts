@@ -1,3 +1,7 @@
+import { datePagamentiSubappalti } from "./cashFlowQuadro";
+import { allPaymentRows } from "@/hooks/useSupplierPayments";
+import { ripartisciCostiDiretti, type CostoDiretto } from "./costiDirettiFasi";
+import { costiPerDestinazione } from "./quoteCostoCommessa";
 /**
  * Dossier economico della commessa: tutto quello che serve per stamparne
  * l'economia (Economia → «Scarica conto economico» e il Riepilogo commessa),
@@ -16,7 +20,7 @@ import { economiaFasi, type AssegnazioneFase, type EconomiaFase, type RigaContra
 import { contoEconomicoCommessa, type ContoEconomico } from "@/lib/orders/contoEconomicoCommessa";
 import { normalizzaQuadro, totaliQuadro, type QuadroPagamenti, type TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 import { mesiApertura } from "@/lib/controlloGestione/tempoCommessa";
-import { CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
+import { leggiSalIncluso, scartoDiretti, CAMPI_COSTO_DIRETTO, direttiPerVoce, quotaCostoDiretto, type CostoRiga } from "@/hooks/useCostiDirettiPerTipo";
 import { mappaContoVoce, type MappaContoVoce } from "@/lib/orders/vociCantierePerConto";
 import { tabellaMancante } from "@/hooks/useVociCantiereAzienda";
 
@@ -40,6 +44,7 @@ export interface DossierEconomico {
   senzaFase: EconomiaFase;
   quadro: QuadroPagamenti | null;
   totaliQuadro: TotaliQuadro | null;
+  dateSub?: ReturnType<typeof datePagamentiSubappalti>;
   /**
    * Soldi usciti che non hanno una fattura e non stanno nel quadro pagamenti:
    * la manodopera interna e le provvigioni, alla data in cui sono state pagate.
@@ -59,53 +64,67 @@ async function righe<T>(q: PromiseLike<{ data: T[] | null; error: unknown }>): P
   return data ?? [];
 }
 
-export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: { strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
+export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
+  quadroAttuale?: QuadroPagamenti | null;
+  consuntivoAttuale?: ReturnType<typeof canonicalOrderEconomics>;
+  strutturaMensile?: number | null; conUscite?: boolean; mappaVoci?: MappaContoVoce | null } = {}): Promise<DossierEconomico> {
   const conUscite = opzioni.conUscite !== false;
-  const campiCosto = CAMPI_COSTO_DIRETTO;
+  const campiCosto = CAMPI_COSTO_DIRETTO + ", order_work_phase_id";
   const [ordine, marg, persone, ditte, fasi, materiali, voci, acquisti, movimenti, costiDiretti, costiRipartiti, quadroRaw, personePagate, commercialiPagati] = await Promise.all([
     db.from("orders").select("company_id, order_code, description, percentuale_avanzamento, work_start_date, work_end_date").eq("id", orderId).maybeSingle(),
-    db.from("v_ordine_marginalita").select(ORDER_ECONOMICS_COLUMNS).eq("id", orderId).maybeSingle(),
+    opzioni.consuntivoAttuale ? { data: null, error: null } : db.from("v_ordine_marginalita").select(ORDER_ECONOMICS_COLUMNS).eq("id", orderId).maybeSingle(),
     righe<Record<string, unknown>>(db.rpc("commessa_costo_personale_per_fase", {p_order_id: orderId})),
     righe<Record<string, unknown>>(db.from("order_external_teams").select("phase_id, total_cost, cost_preventivo, vat_rate").eq("order_id", orderId)),
     righe<Record<string, unknown>>(db.from("order_work_phases").select("id, name, position, status, percentuale, start_date, end_date, importo_venduto").eq("order_id", orderId).order("position")),
-    righe<Record<string, unknown>>(db.from("order_items").select("id, phase_id, quantity, unit_price, discount_percent, purchase_price, standard_cost").filter("natura_riga", "eq", "materiale").eq("order_id", orderId)),
+    righe<Record<string, unknown>>(db.from("order_items").select("id, phase_id, quantity, unit_price, discount_percent, purchase_price, standard_cost, ddt_riga_origine_id").filter("natura_riga", "eq", "materiale").eq("order_id", orderId)),
     righe<Record<string, unknown>>(db.from("order_work_phase_voci").select("phase_id, quantita, costo_manodopera, costo_materiali").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("purchase_order_items").select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
-      .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes")
-      .eq("order_id", orderId).in("movement_type", ["carico", "scarico"])).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("company_costs").select(campiCosto).eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
-    righe<Record<string, unknown>>(db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }]))).catch((): Record<string, unknown>[] => []),
-    conUscite ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
+    allPaymentRows<Record<string, unknown>>((da, a) => db.from("purchase_order_items").select("order_item_id, quantity, line_total, purchase_orders!inner(status, order_id)")
+      .eq("purchase_orders.order_id", orderId).in("purchase_orders.status", STATI_EMESSI).not("order_item_id", "is", null).order("id").range(da, a)),
+    allPaymentRows<Record<string, unknown>>((da, a) => db.from("warehouse_movements").select("order_item_id, phase_id, movement_type, quantity, unit_cost, rientro_commessa, notes, stock_item_id, lot_number, costo_provvisorio")
+      .eq("order_id", orderId).in("movement_type", ["carico", "scarico"]).order("id").range(da, a)),
+    allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).eq("order_id", orderId).filter("annullato_il","is","null").order("id").range(da,a)),
+    allPaymentRows<CostoRiga & { order_work_phase_id?: string | null }>((da,a) => db.from("company_costs").select(campiCosto).contains("allocations", JSON.stringify([{ order_id: orderId }])).filter("annullato_il","is","null").order("id").range(da,a)),
+    conUscite && !opzioni.quadroAttuale ? db.rpc("commessa_quadro_pagamenti", { p_order_id: orderId }) : Promise.resolve({ data: null, error: null }),
     righe<Record<string, unknown>>(db.from("order_employees").select("total_cost, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
     righe<Record<string, unknown>>(db.from("order_salespeople").select("commission_amount, deduction_amount, is_paid, paid_date").eq("order_id", orderId)).catch((): Record<string, unknown>[] => []),
   ]);
   if (ordine.error) throw ordine.error;
   if (marg.error) throw marg.error;
   const o = (ordine.data ?? {}) as Record<string, unknown>;
-  const actual = canonicalOrderEconomics(marg.data ?? null);
+  const actual = opzioni.consuntivoAttuale ?? canonicalOrderEconomics(marg.data ?? null);
 
   const assegnazioni: AssegnazioneFase[] = [
     ...persone.map((e) => ({ phase_id: (e.phase_id as string) ?? null, source: "employee" as const, cost_preventivo: n(e.cost_preventivo), cost_consuntivo: n(e.total_cost) })),
     ...ditte.map((t) => ({ phase_id: (t.phase_id as string) ?? null, source: "team" as const, cost_preventivo: n(t.cost_preventivo), cost_consuntivo: n(t.total_cost), vat_rate: t.vat_rate == null ? null : n(t.vat_rate) })),
   ];
+  const visti = new Map([...costiDiretti, ...costiRipartiti].map((c) => [c.id as string, c]));
   const economia = economiaFasi({
+    // La quota della fattura già coperta da una squadra o da un ordine vale zero.
+    costiDiretti: ripartisciCostiDiretti({
+      fasi: fasi.map(f => ({ id: String(f.id), name: String(f.name) })),
+      costi: [...visti.values()].map<CostoDiretto>(c => ({
+        id: c.id, phase_id: c.order_work_phase_id ?? null,
+        importo: quotaCostoDiretto(c, orderId), subappaltatore_id: null,
+        tipo_fornitore: c.suppliers?.tipo ?? null,
+      })),
+    }),
     fasi: fasi.map((f) => ({ id: f.id as string, importo_venduto: f.importo_venduto == null ? null : n(f.importo_venduto) })),
     righe: materiali.map((r) => ({
       id: r.id as string, phase_id: (r.phase_id as string) ?? null, quantity: n(r.quantity),
       unit_price: r.unit_price == null ? null : n(r.unit_price), discount_percent: r.discount_percent == null ? null : n(r.discount_percent),
+      ddt_riga_origine_id: (r.ddt_riga_origine_id as string) ?? null,
       purchase_price: r.purchase_price == null ? null : n(r.purchase_price), standard_cost: r.standard_cost == null ? null : n(r.standard_cost),
     })) as RigaContrattoFase[],
     assegnazioni,
     acquisti: acquisti.map((a) => ({ order_item_id: (a.order_item_id as string) ?? null, quantity: n(a.quantity), line_total: a.line_total == null ? null : n(a.line_total) })),
     movimenti: movimenti.map((m) => ({ order_item_id: (m.order_item_id as string) ?? null, phase_id: (m.phase_id as string) ?? null, movement_type: String(m.movement_type), quantity: n(m.quantity),
+      stock_item_id: m.stock_item_id as string | null, lot_number: m.lot_number as string | null, costo_provvisorio: m.costo_provvisorio as boolean | null,
       unit_cost: m.unit_cost == null ? null : n(m.unit_cost), rientro_commessa: (m.rientro_commessa as boolean) ?? null, notes: (m.notes as string) ?? null })),
     vociPreviste: voci.map((v) => ({ phase_id: v.phase_id as string, quantita: n(v.quantita), costo_manodopera: n(v.costo_manodopera), costo_materiali: n(v.costo_materiali) })),
   });
 
   // Costi diretti per tipo di fornitore, con la regola della vista del margine.
   const direttiPerTipo: Record<string, number> = {};
-  const visti = new Map([...costiDiretti, ...costiRipartiti].map((c) => [c.id as string, c]));
   for (const c of visti.values()) {
     const q = quotaCostoDiretto(c as Parameters<typeof quotaCostoDiretto>[0], orderId);
     if (q === 0) continue;
@@ -119,9 +138,10 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
   if (mappaVoci === undefined && o.company_id) {
     const { data: scelte, error } = await Promise.resolve(db.from("conti_costo_voce_cantiere").select("conto, voce").eq("company_id", o.company_id))
       .catch((e: unknown): { data: unknown[] | null; error: unknown } => ({ data: null, error: e }));
-    mappaVoci = error && !tabellaMancante(error) ? null : mappaContoVoce((scelte ?? []) as Array<{ conto: string | null; voce: string | null }>);
+    if (error && !tabellaMancante(error)) throw error;
+    mappaVoci = mappaContoVoce((scelte ?? []) as Array<{ conto: string | null; voce: string | null }>);
   }
-  const perVoce = direttiPerVoce(visti.values() as Iterable<CostoRiga>, orderId, mappaVoci);
+  const perVoce = direttiPerVoce(await costiPerDestinazione(db, [...visti.values()] as unknown as CostoRiga[], orderId), orderId, mappaVoci);
 
   const oggi = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const inizio = (o.work_start_date as string) ?? null;
@@ -135,6 +155,7 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
       acquisti: actual.purchases, magazzino: actual.warehouseMaterials, manodopera: actual.labor,
       persone: persone.reduce((s, e) => s + n(e.total_cost), 0),
       provvigioni: actual.commissions, rimborsi: actual.mileageReimbursements, errori: actual.errors,
+      salIncluso: await leggiSalIncluso(orderId, scartoDiretti(actual.directCosts, perVoce)),
       diretti: actual.directCosts, direttiPerTipo, direttiPerVoce: perVoce,
     },
     previsto: economia.senzaFase.costoIncompleto || [...economia.perFase.values()].some(f => f.costoIncompleto || f.costoPrevisto <= 0)
@@ -151,8 +172,25 @@ export async function caricaDossierEconomico(db: Db, orderId: string, opzioni: {
     },
   });
 
-  const quadro = quadroRaw?.error ? null : normalizzaQuadro(quadroRaw?.data);
+  const quadro = !conUscite ? null : opzioni.quadroAttuale ?? (quadroRaw?.error ? null : normalizzaQuadro(quadroRaw?.data));
+  let dateSub: DossierEconomico["dateSub"];
+  if (quadro && o.company_id && quadro.uscite.some(u => u.origine_tipo === "subappalto" && u.pagato > 0)) {
+    const movimenti = await allPaymentRows<{cost_id:string|null;entry_date:string;amount:number}>((da, a) =>
+      db.from("prima_nota_entries").select("cost_id,entry_date,amount").eq("company_id",o.company_id)
+        .eq("order_id",orderId).eq("direction","uscita").not("cost_id","is",null).order("id").range(da,a))
+      .catch((): never[] => []);
+    const ids = [...new Set(movimenti.flatMap(m => m.cost_id ? [m.cost_id] : []))];
+    const fatture: {company_cost_id:string|null;contratto_subappalto_id:string|null}[] = [];
+    for (let i=0;i<ids.length;i+=50) {
+      const gruppo = await allPaymentRows<(typeof fatture)[number]>((da,a) =>
+        db.from("fatture_ricevute").select("company_cost_id,contratto_subappalto_id").eq("company_id",o.company_id)
+          .in("company_cost_id",ids.slice(i,i+50)).order("id").range(da,a)).catch((): never[] => []);
+      fatture.push(...gruppo);
+    }
+    dateSub = datePagamentiSubappalti(quadro.uscite, fatture, movimenti);
+  }
   return {
+    dateSub,
     ordine: { codice: (o.order_code as string) ?? null, descrizione: (o.description as string) ?? null, avanzamento, inizio, fine },
     conto,
     margineDiretto: { importo: actual.margin, pct: actual.marginPct },

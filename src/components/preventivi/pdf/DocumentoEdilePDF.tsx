@@ -28,7 +28,7 @@ import { percentualeIt } from "@/lib/preventivi/percentuale";
 import { htmlToRichBlocks } from "@/lib/ristrutturazione/richTextPdf";
 import { promoDelPreventivo, rataDelPreventivoPdf } from "@/lib/preventivi/finanziamentoLite";
 import { fraseValiditaChiusura } from "@/lib/preventivi/validitaOfferta";
-import { creaTema, coloriCopertina, copertinaInTinta, type TemaDocumento } from "./temaDocumento";
+import { creaTema, secondarioDelModello, coloriCopertina, copertinaInTinta, type TemaDocumento } from "./temaDocumento";
 import { chiaveLibera, ordineEffettivo } from "./ordineCapitoli";
 import { edileSectionDestination } from "./sectionDestinations";
 import { IconaPdf } from "./IconaPdf";
@@ -349,7 +349,7 @@ function TavolaDiProgetto({ colore, conSegni }: { colore: string; conSegni: bool
 // Il segno di sezione si ripete in testata, senza cambiare colori o logo aziendali.
 function FilettoSettore({ dati, tema }: { dati: DocEdileDati; tema: TemaDocumento }) {
   const v = dati.vistaStudio?.vista;
-  if (!v || v === "classico") return <BarraSegmenti colore={tema.fondo} larghezza={UTILE} />;
+  if (!v || v === "classico") return <BarraSegmenti colore={tema.fondoSecondario} larghezza={UTILE} />;
   const frazioni = {
     tecnico: [1,1,1,1,1,1,1,1], interni: [2,1,1], architettura: [5,1],
     energia: [1,2,3,5], esterni: [1,4,1], prodotto: [1,1,4],
@@ -357,7 +357,7 @@ function FilettoSettore({ dati, tema }: { dati: DocEdileDati; tema: TemaDocument
   }[v];
   return <View style={{flexDirection:"row",height:2.5}}>
     {frazioni.map((peso,i)=><View key={i} style={{flex:peso,marginLeft:i?3:0,
-      height:v==="essenziale"?0.7:2.5,backgroundColor:i%2?tema.tintaForte:tema.fondo}}/>)}
+      height:v==="essenziale"?0.7:2.5,backgroundColor:i%2?tema.tintaSecondariaForte:tema.fondoSecondario}}/>)}
   </View>;
 }
 
@@ -371,7 +371,7 @@ function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati 
       <Image src={azienda.logoUrl} style={{ height: veste.logoAltezza, width: veste.logoLarghezzaMax, objectFit: "contain", objectPositionX: 0 }} />
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", height: 11, marginTop: 3 }}>
         {sobrio ? <View /> : (
-          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.inchiostroMarca, letterSpacing: 1.3 }}>
+          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.inchiostroSecondario, letterSpacing: 1.3 }}>
             {`PIANO DEI LAVORI · ${modulo.etichetta.toUpperCase()}`}
           </Text>
         )}
@@ -397,7 +397,7 @@ function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati 
         )}
         <View style={{ alignItems: "flex-end" }}>
           {sobrio ? null : (
-          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.inchiostroMarca, letterSpacing: 1.3 }}>
+          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 7.5, color: tema.inchiostroSecondario, letterSpacing: 1.3 }}>
             {`PIANO DEI LAVORI · ${modulo.etichetta.toUpperCase()}`}
           </Text>
           )}
@@ -432,7 +432,7 @@ function PieDiPagina({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati }
           ) : null}
         </View>
         <Text
-          style={{ fontFamily: tema.caratteri.forte, fontSize: 8.5, color: tema.inchiostroMarca }}
+          style={{ fontFamily: tema.caratteri.forte, fontSize: 8.5, color: tema.inchiostroSecondario }}
           render={({ pageNumber, totalPages }) => `Pag. ${pageNumber} / ${totalPages}`}
         />
       </View>
@@ -455,10 +455,10 @@ function Capitolo({ tema, numero, occhiello, titolo, sommario, staccoSopra = 0, 
   }
   return (
     <View id={edileSectionDestination(sectionKey)} style={{ flexDirection: "row", marginTop: staccoSopra, marginBottom: 18 }} minPresenceAhead={130} wrap={false}>
-      <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 46, color: tema.inchiostroMarca, width: 64, lineHeight: 1, letterSpacing: -1.5 }}>{dueCifre(numero)}</Text>
+      <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 46, color: tema.inchiostroSecondario, width: 64, lineHeight: 1, letterSpacing: -1.5 }}>{dueCifre(numero)}</Text>
       <View style={{ flex: 1, paddingTop: 3 }}>
-        <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.6, marginBottom: 5 }}>{occhiello.toUpperCase()}</Text>
-        <TitoloAccento tema={tema} testo={titolo} corpo={23} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
+        <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.6, marginBottom: 5 }}>{occhiello.toUpperCase()}</Text>
+        <TitoloAccento tema={tema} testo={titolo} corpo={23} colore={tema.inchiostro} coloreAccento={tema.inchiostroSecondario} />
         {sommario ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.grigio, marginTop: 6, lineHeight: 1.45, maxWidth: 400 }}>{sommario}</Text> : null}
       </View>
     </View>
@@ -480,7 +480,7 @@ function ElencoInOrdine({ tema, voci }: { tema: TemaDocumento; voci: DocEdileVoc
     <View>
       {voci.map((v, i) => (
         <View key={i} wrap={false} style={{ flexDirection: "row", paddingVertical: 7, borderBottomWidth: 0.6, borderBottomColor: tema.filetto }}>
-          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9.5, color: tema.inchiostroMarca, width: 26, paddingTop: 0.5 }}>{dueCifre(i + 1)}</Text>
+          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9.5, color: tema.inchiostroSecondario, width: 26, paddingTop: 0.5 }}>{dueCifre(i + 1)}</Text>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, lineHeight: 1.3 }}>{senzaNumeroDavanti(v.titolo)}</Text>
             {v.descrizione ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9.5, color: tema.grigio, marginTop: 2, lineHeight: 1.45 }}>{v.descrizione}</Text> : null}
@@ -522,7 +522,7 @@ function Passi({
                 width: 80,
                 fontFamily: vista === "interni" || vista === "architettura" ? "Times-Italic" : tema.caratteri.forte,
                 fontSize: 30,
-                color: tema.inchiostroMarca,
+                color: tema.inchiostroSecondario,
               }}
             >
               {dueCifre(i + 1)}
@@ -559,14 +559,14 @@ function Passi({
               <View key={i} style={{ flex: 1, paddingRight: ultimo ? 0 : 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
                   {vista === "cantiere" || vista === "tecnico" ? (
-                    <View style={{ height: 24, flex: 1, justifyContent: "center", backgroundColor: tema.tinta }}>
-                      <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9, color: tema.inchiostroMarca, marginLeft: 7 }}>
+                    <View style={{ height: 24, flex: 1, justifyContent: "center", backgroundColor: tema.tintaSecondaria }}>
+                      <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9, color: tema.inchiostroSecondario, marginLeft: 7 }}>
                         {vista === "cantiere" ? "FASE" : "STEP"} {dueCifre(contatore)}
                       </Text>
-                      <View style={{ position: "absolute", bottom: 0, height: 3, width: "100%", backgroundColor: tema.fondo }} />
+                      <View style={{ position: "absolute", bottom: 0, height: 3, width: "100%", backgroundColor: tema.fondoSecondario }} />
                     </View>
                   ) : vista === "interni" || vista === "architettura" ? (
-                    <Text style={{ height: 24, fontFamily: "Times-Italic", fontSize: 18, color: tema.inchiostroMarca }}>
+                    <Text style={{ height: 24, fontFamily: "Times-Italic", fontSize: 18, color: tema.inchiostroSecondario }}>
                       {dueCifre(contatore)}
                     </Text>
                   ) : (
@@ -575,7 +575,7 @@ function Passi({
                         width: 24,
                         height: 24,
                         borderRadius: 12,
-                        backgroundColor: tema.fondo,
+                        backgroundColor: tema.fondoSecondario,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
@@ -584,7 +584,7 @@ function Passi({
                     </View>
                   )}
                   {!ultimo && vista !== "cantiere" && vista !== "tecnico" ? (
-                    <View style={{ flex: 1, height: 1, backgroundColor: tema.tintaForte, marginLeft: 6 }} />
+                    <View style={{ flex: 1, height: 1, backgroundColor: tema.tintaSecondariaForte, marginLeft: 6 }} />
                   ) : null}
                 </View>
                 <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, lineHeight: 1.25 }}>
@@ -623,8 +623,8 @@ function Schede({ tema, voci, colonne }: { tema: TemaDocumento; voci: DocEdileVo
             {riga.map((v, i) => {
               contatore += 1;
               return (
-                <View key={i} style={{ width: larghezza, marginLeft: i === 0 ? 0 : spazio, backgroundColor: tema.cartaCalda, borderTopWidth: 2, borderTopColor: tema.fondo, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }}>
-                  <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 18, color: tema.inchiostroMarca, marginBottom: 4 }}>{dueCifre(contatore)}</Text>
+                <View key={i} style={{ width: larghezza, marginLeft: i === 0 ? 0 : spazio, backgroundColor: tema.cartaCalda, borderTopWidth: 2, borderTopColor: tema.fondoSecondario, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }}>
+                  <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 18, color: tema.inchiostroSecondario, marginBottom: 4 }}>{dueCifre(contatore)}</Text>
                   <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, lineHeight: 1.3 }}>{senzaNumeroDavanti(v.titolo)}</Text>
                   {v.descrizione ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9.5, color: tema.grigio, marginTop: 3, lineHeight: 1.45 }}>{v.descrizione}</Text> : null}
                 </View>
@@ -686,7 +686,7 @@ function Tempi({ tema, fasi, cantiere }: { cantiere?:boolean; tema: TemaDocument
         const w = Math.max(10, (pesi[i] / totale) * pista);
         return (
           <View key={i} wrap={false} style={{ flexDirection: "row", alignItems: "center", paddingVertical: 8, borderBottomWidth: 0.6, borderBottomColor: tema.filetto }}>
-            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9.5, color: tema.inchiostroMarca, width: 24 }}>{dueCifre(i + 1)}</Text>
+            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 9.5, color: tema.inchiostroSecondario, width: 24 }}>{dueCifre(i + 1)}</Text>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro }}>{senzaNumeroDavanti(f.fase)}</Text>
               {f.descrizione ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9, color: tema.grigio, marginTop: 2, lineHeight: 1.4 }}>{f.descrizione}</Text> : null}
@@ -762,9 +762,9 @@ function TabellaCapitolo({ tema, cap, indice, mostraMargine, mostraPrezzi, mostr
             {mostraSubtotali ? <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8.5, color: tema.inchiostro }}>{formatCurrency(cap.subtotale)}</Text> : null}
           </View>
         ) : (
-        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", paddingBottom: 6, borderBottomWidth: 1.2, borderBottomColor: tema.fondo }}>
+        <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", paddingBottom: 6, borderBottomWidth: 1.2, borderBottomColor: tema.fondoSecondario }}>
           <View style={{ flexDirection: "row", alignItems: "flex-end", flex: 1 }}>
-            <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 17, color: tema.inchiostroMarca, width: 28, lineHeight: 1 }}>{dueCifre(indice)}</Text>
+            <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 17, color: tema.inchiostroSecondario, width: 28, lineHeight: 1 }}>{dueCifre(indice)}</Text>
             <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 11.5, color: tema.inchiostro, flex: 1 }}>{cap.nome}</Text>
           </View>
           {mostraSubtotali ? <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 11, color: tema.inchiostro }}>{formatCurrency(cap.subtotale)}</Text> : null}
@@ -1081,11 +1081,11 @@ function VociBlocco({ tema, voci, variante="classico", attenuate = false, colonn
           {riga.map((x, i) => (
             <View key={i} style={{ width: larghezza, marginLeft: i === 0 ? 0 : spazio, flexDirection: "row" }}>
               {variante==="cantiere"||variante==="architettura"?(
-                <Text style={{ width:30,fontFamily:variante==="architettura"?"Times-Italic":tema.caratteri.forte,fontSize:variante==="architettura"?17:12,color:tema.inchiostroMarca }}>{dueCifre(r*colonne+i+1)}</Text>
+                <Text style={{ width:30,fontFamily:variante==="architettura"?"Times-Italic":tema.caratteri.forte,fontSize:variante==="architettura"?17:12,color:tema.inchiostroSecondario }}>{dueCifre(r*colonne+i+1)}</Text>
               ):variante==="interni"||variante==="esterni"?(
                 <View style={{width:30}}><View style={{width:variante==="interni"?19:4,height:variante==="interni"?3:21,marginTop:5,backgroundColor:tema.fondo}}/></View>
               ):(              <View style={{ width: 22, height: 22, borderRadius: variante==="prodotto"?2:11, backgroundColor: attenuate ? tema.cartaCalda : tema.tinta, alignItems: "center", justifyContent: "center", marginRight: 8 }}>
-                {x.icona ? <IconaPdf nome={x.icona} colore={attenuate ? tema.grigio : tema.inchiostroMarca} lato={11} /> : null}
+                {x.icona ? <IconaPdf nome={x.icona} colore={attenuate ? tema.grigio : tema.inchiostroSecondario} lato={11} /> : null}
               </View>
 )}
               <View style={{ flex: 1, paddingTop: x.testo ? 1 : 5 }}>
@@ -1144,7 +1144,7 @@ function VociColonna({ tema, voci }: { tema: TemaDocumento; voci: DocEdileBlocco
         <View key={i} wrap={false} style={{ marginBottom: 12 }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
             <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: tema.tinta, alignItems: "center", justifyContent: "center", marginRight: 6 }}>
-              {x.icona ? <IconaPdf nome={x.icona} colore={tema.inchiostroMarca} lato={9} /> : null}
+              {x.icona ? <IconaPdf nome={x.icona} colore={tema.inchiostroSecondario} lato={9} /> : null}
             </View>
             <Text style={{ flex: 1, fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, lineHeight: 1.3, paddingTop: 1.5 }}>{x.titolo}</Text>
           </View>
@@ -1295,7 +1295,7 @@ function DettagliSettore({
             }}
           >
             {!sintetico && (
-              <Text style={{ width: 32, fontSize: 9, color: tema.inchiostroMarca, fontFamily: tema.caratteri.forte }}>
+              <Text style={{ width: 32, fontSize: 9, color: tema.inchiostroSecondario, fontFamily: tema.caratteri.forte }}>
                 {dueCifre(i + 1)}
               </Text>
             )}
@@ -1447,7 +1447,8 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
   // così il cliente approva le stesse (31/10/2026). Le condizioni si stampano solo fuori dalla bozza locale.
   segnaClausoleDelDocumento(clausoleStampateEdile(dati));
   const tema = creaTema({
-    primario: modello.colorePrimario, secondario: modello.coloreSecondario, accento: modello.coloreAccento,
+    // Il secondario dei modelli: filetti, numeri, occhielli, totali. I valori di serie mai scelti valgono «vuoto».
+    primario: modello.colorePrimario, secondario: secondarioDelModello(modello.coloreSecondario), accento: modello.coloreAccento,
     tipografia: modello.tipografia,
   });
 
@@ -1600,14 +1601,14 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
   const chiusura = (altezzaFoto: number | null, inCoda = false) => (
     <View wrap={false} style={inCoda ? { marginTop: STACCO } : undefined}>
       <Capitolo sectionKey="chiusura" tema={tema} numero={numeroPassi} occhiello="I prossimi passi" titolo={dati.bozzaLocale ? 'Da *verificare* insieme.' : dati.titoloChiusura || 'Come *procedere*'} sommario={sommarioChiusura} />
-      {!dati.bozzaLocale && dati.firmaOnlineUrl ? <Link src={dati.firmaOnlineUrl} style={{ fontSize: 10, color: tema.inchiostroMarca, marginBottom: 12 }}>Apri la proposta e firma online</Link> : null}
+      {!dati.bozzaLocale && dati.firmaOnlineUrl ? <Link src={dati.firmaOnlineUrl} style={{ fontSize: 10, color: tema.inchiostroSecondario, marginBottom: 12 }}>Apri la proposta e firma online</Link> : null}
       {fotoChiusura && altezzaFoto ? (
         <Image src={fotoChiusura.src} style={{ width: UTILE, height: altezzaFoto, objectFit: "cover", marginBottom: 18 }} />
       ) : null}
       <Passi tema={tema} voci={passiChiusura} />
       <View wrap={false} style={{ flexDirection: "row", width: UTILE, marginTop: 10 }}>
         <View style={{ width: (UTILE - 12) / 2.25, backgroundColor: tema.cartaCalda, padding: 14, marginRight: 12 }}>
-          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.4, marginBottom: 7 }}>I NOSTRI CONTATTI</Text>
+          <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.4, marginBottom: 7 }}>I NOSTRI CONTATTI</Text>
           <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10.5, color: tema.inchiostro, marginBottom: 4 }}>{dati.azienda.nome}</Text>
           {[dati.azienda.telefono, emailACapo(dati.azienda.email), dati.azienda.indirizzo].filter(Boolean).map((r, i) => (
             <Text key={i} style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.grigio, lineHeight: 1.5 }}>{r}</Text>
@@ -1617,7 +1618,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
             Con le condizioni, la firma sta lì e due riquadri sarebbero uno di troppo. */}
         {dati.bozzaLocale ? <View style={{ flex: 1, backgroundColor: tema.cartaCalda, padding: 14 }}><Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro }}>BOZZA LOCALE - NON SOTTOSCRIVIBILE</Text><Text style={{ fontSize: 9, color: tema.grigio, marginTop: 8 }}>Prezzi e dati richiedono verifica. Nessuna accettazione, emissione o trasmissione eseguita.</Text></View> : modello.condizioniLegali.length > 0 ? (
           <View style={{ width: (UTILE - 12) * 1.25 / 2.25, backgroundColor: tema.cartaCalda, padding: 14, justifyContent: "center" }}>
-            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.4, marginBottom: 6 }}>LA FIRMA</Text>
+            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.4, marginBottom: 6 }}>LA FIRMA</Text>
             <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.grigio, lineHeight: 1.5 }}>
               Le condizioni generali e la pagina da firmare sono in fondo a questo documento.
             </Text>
@@ -2014,12 +2015,12 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           ) : (
           <View minPresenceAhead={72}>
             {/* Il colore del blocco collegato (scheda prodotto, sezione), se l'ha scelto. */}
-            <Text id={edileSectionDestination(sezione.id)} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: sezione.colore ?? tema.inchiostroMarca, marginBottom: 8 }}>DETTAGLIO DELLA PROPOSTA</Text>
-            <TitoloAccento tema={tema} testo={sezione.titolo} corpo={23} colore={sezione.colore ?? tema.inchiostro} coloreAccento={sezione.colore ?? tema.inchiostroMarca} />
+            <Text id={edileSectionDestination(sezione.id)} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: sezione.colore ?? tema.inchiostroSecondario, marginBottom: 8 }}>DETTAGLIO DELLA PROPOSTA</Text>
+            <TitoloAccento tema={tema} testo={sezione.titolo} corpo={23} colore={sezione.colore ?? tema.inchiostro} coloreAccento={sezione.colore ?? tema.inchiostroSecondario} />
           </View>
           )}
           {sezione.testo ? <View>{sezione.testo.split(/\n+/).filter(Boolean).map((testo, i) => <Text key={i} style={[corpoTesto, sobrio ? { fontSize: 8.5, marginBottom: 3 } : { marginBottom: 7 }]}>{testo}</Text>)}</View> : null}
-          {sezione.grafico ? <GraficoPreventivo dati={sezione.grafico} colore={tema.inchiostroMarca} larghezza={UTILE} altezza={altezzaGraficoTecnica(sezione)} /> : null}
+          {sezione.grafico ? <GraficoPreventivo dati={sezione.grafico} colore={tema.inchiostroSecondario} larghezza={UTILE} altezza={altezzaGraficoTecnica(sezione)} /> : null}
           {/* La foto sotto il titolo e le righe dopo: se il foglio non basta va avanti il
               testo, non la foto da sola su un foglio altrimenti vuoto. */}
           {sezione.immagine ? sezione.sovrapposizione ? (
@@ -2126,7 +2127,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
       case "piano": return (<>
         <Capitolo sobrio={sobrio} sectionKey={chiave} tema={tema} numero={numero} occhiello={modulo.titoloComputo.replace(/\*/g, "")} titolo="Che cosa *faremo*, voce per voce." sommario="Le lavorazioni previste, raccolte per capitolo." />
         {oc.livello === "corpo" ? (
-          <View wrap={false} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 6, borderBottomWidth: 1.2, borderBottomColor: tema.fondo }}>
+          <View wrap={false} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 6, borderBottomWidth: 1.2, borderBottomColor: tema.fondoSecondario }}>
             <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 11.5, color: tema.inchiostro }}>Lavorazioni a corpo</Text>
             <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 11, color: tema.inchiostro }}>{formatCurrency(importoLordo)}</Text>
           </View>
@@ -2134,7 +2135,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           capitoli.map((cap, i) => (
             <View key={cap.nome} wrap={false} minPresenceAhead={i === capitoli.length - 1 ? 50 : 0} style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", paddingVertical: 9, borderBottomWidth: 0.6, borderBottomColor: tema.filetto }}>
               <View style={{ flexDirection: "row", alignItems: "flex-end", flex: 1 }}>
-                <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 17, color: tema.inchiostroMarca, width: 28, lineHeight: 1 }}>{dueCifre(i + 1)}</Text>
+                <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 17, color: tema.inchiostroSecondario, width: 28, lineHeight: 1 }}>{dueCifre(i + 1)}</Text>
                 <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 11, color: tema.inchiostro, flex: 1 }}>{cap.nome}</Text>
               </View>
               {!prezzoManuale ? <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 11, color: tema.inchiostro }}>{formatCurrency(cap.subtotale)}</Text> : null}
@@ -2175,13 +2176,13 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
             </View>
             {capitoli.map((cap, i) => (
               <View key={cap.nome} wrap={false} style={{ flexDirection: "row", paddingVertical: capitoli.length > 6 ? 5 : 8, paddingHorizontal: 10, backgroundColor: i % 2 === 0 ? tema.tinta : tema.carta }}>
-                <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostroMarca, width: 30 }}>{dueCifre(i + 1)}</Text>
+                <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostroSecondario, width: 30 }}>{dueCifre(i + 1)}</Text>
                 <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.inchiostro, flex: 1 }}>{cap.nome}</Text>
                 {conQuote && <View style={{width:95,flexDirection:"row",alignItems:"center"}}>
                   <View style={{width:48,height:4,backgroundColor:tema.filetto,marginRight:5}}>
-                    <View style={{height:4,width:48*cap.subtotale/baseCapitoli,backgroundColor:tema.fondo}}/>
+                    <View style={{height:4,width:48*cap.subtotale/baseCapitoli,backgroundColor:tema.fondoSecondario}}/>
                   </View>
-                  <Text style={{fontFamily:tema.caratteri.forte,fontSize:8,color:tema.inchiostroMarca}}>{percento(100*cap.subtotale/baseCapitoli)}</Text>
+                  <Text style={{fontFamily:tema.caratteri.forte,fontSize:8,color:tema.inchiostroSecondario}}>{percento(100*cap.subtotale/baseCapitoli)}</Text>
                 </View>}
                 <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro, width:conQuote?83:undefined, textAlign:"right" }}>{formatCurrency(cap.subtotale)}</Text>
               </View>
@@ -2259,7 +2260,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
               </View>
             </View>
           ) : (
-          <View style={{ marginHorizontal: -MARGINE, marginTop: 16, backgroundColor: tema.fondo, paddingHorizontal: MARGINE, paddingVertical: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ marginHorizontal: -MARGINE, marginTop: 16, backgroundColor: tema.fondoSecondario, paddingHorizontal: MARGINE, paddingVertical: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <View>
               <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8.5, color: tema.bianco, letterSpacing: 1.8 }}>{totali.progressivo?.totaleCompleto===false?'SUBTOTALE VALORIZZATO':dati.bozzaLocale ? 'BOZZA - VOCI INCLUSE' : 'IL TUO INVESTIMENTO'}</Text>
               <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.bianco, opacity: 0.82, marginTop: 4 }}>
@@ -2272,21 +2273,21 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
         </View>
 
         {promo && rata > 0 ? (
-          <View wrap={false} style={{ marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: tema.cartaCalda, borderLeftWidth: 2, borderLeftColor: tema.fondo, paddingVertical: 11, paddingHorizontal: 14 }}>
+          <View wrap={false} style={{ marginTop: 14, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: tema.cartaCalda, borderLeftWidth: 2, borderLeftColor: tema.fondoSecondario, paddingVertical: 11, paddingHorizontal: 14 }}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 10, color: tema.inchiostro }}>Possibilità di finanziamento</Text>
               <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9, color: tema.grigio, marginTop: 2, lineHeight: 1.4 }}>
                 {`Simulazione indicativa in ${promo.rate} rate mensili${promo.tan_pct > 0 ? ` (TAN ${percento(promo.tan_pct)})` : " a tasso zero"}, soggetta ad approvazione della finanziaria.`}
               </Text>
             </View>
-            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 15, color: tema.inchiostroMarca }}>{`da ${formatCurrency(rata)}/mese`}</Text>
+            <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 15, color: tema.inchiostroSecondario }}>{`da ${formatCurrency(rata)}/mese`}</Text>
           </View>
         ) : null}
 
         {totali.detrazionePct > 0 ? (
-          <View wrap={false} style={{ marginTop: 14, flexDirection: "row", backgroundColor: tema.cartaCalda, borderLeftWidth: 2, borderLeftColor: tema.fondo, paddingVertical: 11, paddingHorizontal: 14 }}>
+          <View wrap={false} style={{ marginTop: 14, flexDirection: "row", backgroundColor: tema.cartaCalda, borderLeftWidth: 2, borderLeftColor: tema.fondoSecondario, paddingVertical: 11, paddingHorizontal: 14 }}>
             <View style={{ width: 150 }}>
-              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.3 }}>{`DETRAZIONE FISCALE ${percento(totali.detrazionePct)}`}</Text>
+              <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.3 }}>{`DETRAZIONE FISCALE ${percento(totali.detrazionePct)}`}</Text>
               <Text style={{ fontFamily: tema.caratteri.forte, fontSize: 17, color: tema.inchiostro, marginTop: 4 }}>{formatCurrency(totali.detrazioneEur)}</Text>
               <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8.5, color: tema.grigio, marginTop: 1 }}>recuperabili, a norma vigente</Text>
             </View>
@@ -2350,8 +2351,8 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           {sobrio ? (
             <View id={edileSectionDestination("firma")}><TitolinoSezione tema={tema} testo="Accettazione proposta" /></View>
           ) : (<>
-          <Text id={edileSectionDestination("firma")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.6, marginBottom: 6 }}>PER ACCETTAZIONE</Text>
-          <TitoloAccento tema={tema} testo="ACCETTAZIONE PROPOSTA" corpo={21} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
+          <Text id={edileSectionDestination("firma")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.6, marginBottom: 6 }}>PER ACCETTAZIONE</Text>
+          <TitoloAccento tema={tema} testo="ACCETTAZIONE PROPOSTA" corpo={21} colore={tema.inchiostro} coloreAccento={tema.inchiostroSecondario} />
           </>)}
 
           {sobrio ? (
@@ -2445,8 +2446,8 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
       {visibile("apertura") ? (
         <Page size="A4" style={pagina}>
           {cornice}
-        <Text id={edileSectionDestination("apertura")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.6, marginBottom: 8 }}>LA TUA PROPOSTA</Text>
-        <TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*` : "Il tuo *preventivo*"} corpo={34} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
+        <Text id={edileSectionDestination("apertura")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.6, marginBottom: 8 }}>LA TUA PROPOSTA</Text>
+        <TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*` : "Il tuo *preventivo*"} corpo={34} colore={tema.inchiostro} coloreAccento={tema.inchiostroSecondario} />
         <Text style={[corpoTesto, { fontSize: 11, marginTop: 14, maxWidth: 420, color: tema.grigio }]}>
           {dati.settoreIntervento
             ? `La proposta riguarda “${dati.settoreIntervento}”. Controlla le attività incluse e il totale. Se vuoi cambiare qualcosa, indicaci la voce interessata.`
@@ -2475,7 +2476,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
             <View style={{ flexDirection: "row" }}>
               {inNumeri.map((v, i) => (
                 <View key={i} style={{ flex: 1, paddingTop: 4, paddingRight: 12, borderLeftWidth: i === 0 ? 0 : 0.6, borderLeftColor: tema.filetto, paddingLeft: i === 0 ? 0 : 14 }}>
-                  <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 34, color: tema.inchiostroMarca, lineHeight: 1.05, letterSpacing: -0.8 }}>{v.numero}</Text>
+                  <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 34, color: tema.inchiostroSecondario, lineHeight: 1.05, letterSpacing: -0.8 }}>{v.numero}</Text>
                   <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 9.5, color: tema.grigio, marginTop: 3, lineHeight: 1.35 }}>{v.etichetta}</Text>
                 </View>
               ))}
@@ -2491,7 +2492,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
           <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
             {sommario.map((v) => (
               <View key={v.numero} style={{ width: sommario.length > 10 ? "33.33%" : "50%", flexDirection: "row", alignItems: "flex-end", paddingVertical: 5, paddingRight: 12, borderBottomWidth: 0.6, borderBottomColor: tema.filetto }}>
-                <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 12, color: tema.inchiostroMarca, width: 24, lineHeight: 1 }}>{dueCifre(v.numero)}</Text>
+                <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 12, color: tema.inchiostroSecondario, width: 24, lineHeight: 1 }}>{dueCifre(v.numero)}</Text>
                 <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.inchiostro, flex: 1 }}>{v.titolo}</Text>
               </View>
             ))}
@@ -2612,8 +2613,8 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
       {!dati.bozzaLocale && modello.condizioniLegali.length > 0 && modello.conRecesso ? (
         <Page size="A4" style={pagina}>
           {cornice}
-          <Text id={edileSectionDestination("recesso")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroMarca, letterSpacing: 1.6, marginBottom: 6 }}>ALLEGATO</Text>
-          <TitoloAccento tema={tema} testo="Modulo di *recesso*." corpo={21} colore={tema.inchiostro} coloreAccento={tema.inchiostroMarca} />
+          <Text id={edileSectionDestination("recesso")} style={{ fontFamily: tema.caratteri.forte, fontSize: 8, color: tema.inchiostroSecondario, letterSpacing: 1.6, marginBottom: 6 }}>ALLEGATO</Text>
+          <TitoloAccento tema={tema} testo="Modulo di *recesso*." corpo={21} colore={tema.inchiostro} coloreAccento={tema.inchiostroSecondario} />
           <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 10, color: tema.grigio, lineHeight: 1.55, marginTop: 12 }}>
             {MODULO_RECESSO.istruzioni}
           </Text>

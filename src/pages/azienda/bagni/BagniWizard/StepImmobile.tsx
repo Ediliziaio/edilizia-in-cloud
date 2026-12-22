@@ -240,8 +240,8 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
               {riv ? (
                 <p className="text-[11px] text-slate-700">
                   {tr("Pavimento:")} <span className="font-semibold tabular-nums">{riv.pavimento_mq} m²</span> {tr("· Rivestimento pareti:")}{" "}
-                  <span className="font-semibold tabular-nums">≈ {riv.rivestimento_mq} m²</span><span className="max-sm:hidden">{tr(". Usa questi m² nelle voci pavimento/rivestimento del computo.")}</span>
-                  {netto && netto.detrazioniMq > 0 && <><br />{tr("Al netto di porte e finestre della pianta:")} <span className="font-semibold tabular-nums">{num(netto.nettoMq)} m²</span> <span className="text-muted-foreground">(−{num(netto.detrazioniMq)} m²)</span></>}
+                  <span className="font-semibold tabular-nums">≈ {netto ? num(netto.lordoMq) : riv.rivestimento_mq} m²</span>
+                  {netto && netto.nettoMq !== netto.lordoMq && <><br />{tr("Al netto di porte e finestre della pianta:")} <span className="font-semibold tabular-nums">{num(netto.nettoMq)} m²</span> <span className="text-muted-foreground">(−{num(netto.detrazioniMq)} m²)</span></>}
                 </p>
               ) : (
                 <p className="text-[10px] text-muted-foreground max-sm:hidden">

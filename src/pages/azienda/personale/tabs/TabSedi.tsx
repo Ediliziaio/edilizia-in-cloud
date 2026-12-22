@@ -292,7 +292,7 @@ function SediContent() {
             )}
           </div>
           {people.isError && (
-            <p role="alert" className="text-sm text-orange-700">
+            <p role="alert" className="text-sm text-amber-700">
               {t("Persone assegnate non disponibili.")}{" "}
               <button onClick={() => people.refetch()} className="underline">
                 {t("Riprova caricamento persone")}

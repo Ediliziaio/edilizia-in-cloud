@@ -12,6 +12,8 @@ vi.mock("@/lib/operazioni/operazioni", async (originale) => ({
   ...await originale<typeof import("@/lib/operazioni/operazioni")>(),
   operazioniRpc: rpc,
 }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "operatore" }, role: "company_staff", effectiveCompany: {id:"azienda"} }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ solaLettura: false }) }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => async () => true }));
 
 const monta = (elemento: ReactNode) => render(
@@ -28,12 +30,14 @@ describe("Operazioni prima del pagamento", () => {
     rpc.mockResolvedValue([{
       id: "attivita", tipo: "ddt", origine_id: "fattura-1", titolo: "Completa i DDT della fattura 881/A",
       scadenza: "2026-11-26", nome_responsabile: "Operatore acquisti", puo_prendere: false,
-      dati: { ddt: [{ numero: "609/A", candidati: 0 }, { numero: "610/A", candidati: 0 }] },
+      dati: { data: "2026-01-15", ddt: [{ numero: "609/A", candidati: 0 }, { numero: "610/A", candidati: 0 }] },
     }]);
     monta(<EccezioniOperative companyId="azienda" />);
     expect(await screen.findAllByText("Completa i DDT della fattura 881/A")).toHaveLength(1);
     expect(screen.getByText(/DDT 609\/A/)).toBeVisible();
     expect(screen.getByText(/DDT 610\/A/)).toBeVisible();
+    expect(screen.getByText(/2 DDT da reperire/)).toBeVisible();
+    expect(screen.getByText(/Data documento/)).toBeVisible();
     expect(screen.getByText("Operatore acquisti")).toBeVisible();
     expect(screen.getByRole("link", { name: "Apri fattura" })).toHaveAttribute("href", "/azienda/documenti/fatture-ricevute?fattura=fattura-1");
   });
@@ -65,3 +69,23 @@ describe("Operazioni prima del pagamento", () => {
   });
 });
 
+
+it("aggiorna la coda dai residui della fonte simulata, anche dopo riapertura",async()=>{
+  for(const count of [5,3,0,1]){
+    rpc.mockResolvedValue(count ? [{
+      id:"e",tipo:"ddt",origine_id:"f",titolo:"Verifica bolla",
+      responsabile:"operatore",scadenza:"2026-11-26",puo_prendere:false,
+      dati:{ddt:Array.from({length:count},(_,i)=>({numero:"00"+(i+1),candidati:0}))},
+    }]:[]);
+    const view=monta(<EccezioniOperative companyId="azienda"/>);
+    if(count){
+      expect(await screen.findByText(count+" DDT da reperire")).toBeVisible();
+      fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}));
+      expect(screen.queryByText("Verifica bolla")).toBeNull();
+      fireEvent.click(screen.getByRole("button",{name:"In carico a me"}));
+      expect(screen.getByText("Verifica bolla")).toBeVisible();
+    }else expect(await screen.findByText("Nessuna attività aperta.")).toBeVisible();
+    view.unmount();
+  }
+  expect(rpc.mock.calls.every(([name])=>name==="operazioni_eccezioni_elenco")).toBe(true);
+});

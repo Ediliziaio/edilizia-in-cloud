@@ -317,7 +317,7 @@ function getOrderAlerts(
 
 // ── Types ────────────────────────────────────────────────────────
 
-interface OrderDetail extends Pick<Tables<"orders">, "status" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
+interface OrderDetail extends Pick<Tables<"orders">, "status" | "percentuale_avanzamento" | "quote_number" | "customer_id" | "assigned_to" | "company_id"> {
   deleted_at?: string | null;
   id: string;
   order_code: string | null;
@@ -430,6 +430,12 @@ function OrderDetailInner() {
   const t = useT();
   const { user, effectiveCompany, role } = useAuth();
   const permissions = usePermissions();
+  // Solo la selezione della scheda corrente, anche quando il conto viene rimontato
+  // durante la verifica delle fonti. Nessun importo o bozza oltre la vita della pagina.
+  const aperturaConto = useMemo(() => ({
+    chiave: JSON.stringify([effectiveCompany?.id, user?.id, id]),
+    voci: new Set<string>(),
+  }), [effectiveCompany?.id, user?.id, id]);
   const puoScrivereRate = (!!permissions.canEditOrders || !!permissions.canManagePayments) && !permissions.solaLettura;
   // Dalla scheda committente: un preventivo accettato da trasformare in lavoro extra su questa commessa.
   const [parametriUrl, setParametriUrl] = useSearchParams();
@@ -504,7 +510,7 @@ function OrderDetailInner() {
 
   // Fetch order details
   const { data: order, isLoading: orderLoading } = useQuery({
-    queryKey: queryKeys.orders.detail(id),
+    queryKey: [...queryKeys.orders.detail(id), effectiveCompany?.id, user?.id],
     queryFn: async () => {
       if (!effectiveCompany?.id) throw new Error("Azienda non trovata");
       const { data, error } = await supabase
@@ -512,6 +518,7 @@ function OrderDetailInner() {
         .select(`*, customer:profiles!orders_customer_id_fkey(id, first_name, last_name, business_name, email, phone, address)`)
         .eq("id", id!)
         .eq("company_id", effectiveCompany.id)
+        .setHeader("x-azienda-scheda", effectiveCompany.id)
         .single();
       if (error) throw error;
       return data as OrderDetail;
@@ -543,14 +550,15 @@ function OrderDetailInner() {
       const campi = ["importo", "stato", "extra_contratto", "appalto_sal(stato)"];
       if (permissions.canViewCosts) campi.push("costo_interno");
       if (permissions.canViewCosts && permissions.canViewMargins) campi.push("margine");
-      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
+      type RigaConSal = RigaPerTotali & { appalto_sal?: { stato?: string | null } | null };
+      const data = await leggiTutteLeRighe((da, a) => supabase
         .from("appalto_rendiconto_righe")
         .select(campi.join(","), { count: "exact" })
         .eq("order_id", id!).eq("company_id", companyId!)
-        .order("id").range(da, a));
+        .order("id").range(da, a).overrideTypes<RigaConSal[], { merge: false }>());
       /* Lo stato del rendiconto arriva annidato: lo appiattiamo qui, cosi' i
          conti restano una funzione pura che si prova senza PostgREST. */
-      return ((data ?? []) as Array<RigaPerTotali & { appalto_sal?: { stato?: string | null } | null }>)
+      return data
         .map((r) => ({ ...r, costo_interno: r.costo_interno ?? null, margine: r.margine ?? null, sal_stato: r.appalto_sal?.stato ?? null }));
     },
   });
@@ -586,7 +594,7 @@ function OrderDetailInner() {
     enabled: !!order?.appalto_contratto_id,
     staleTime: 10 * 60 * 1000,
     queryFn: async (): Promise<{ nome: string; modo_fatturazione: "per_commessa" | "mensile_cumulativa" } | null> => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("appalto_contratti")
         .select("nome, modo_fatturazione")
         .eq("id", order!.appalto_contratto_id)
@@ -844,8 +852,7 @@ function OrderDetailInner() {
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      // deno-lint-ignore no-explicit-any
-      return (data ?? null) as any;
+      return data ?? null;
     },
   });
 
@@ -1501,8 +1508,8 @@ function OrderDetailInner() {
                 </div>);
 
   const cashTotalGross = Math.max(0,incassi.totaleLordo-nettoUnitaInLordo(incassiUnita.data?.permute??0,order.vat_rate??22));
-  // Avanzamento fisico (media % fasi) per esposizione e proiezione margine.
-  const avanzamentoPct = avanzamentoDellaCommessa(phaseProgress?.avgPct ?? null);
+  // Stessa base della lista. La media locale serve se il dato di commessa manca.
+  const avanzamentoPct = avanzamentoDellaCommessa(order.percentuale_avanzamento ?? phaseProgress?.avgPct ?? null);
 
   const vaiAllaFinanza = (section: OrderDetailSection = "section-pagamenti") => {
     navigateTo({ tab: "finanza", section });
@@ -1624,6 +1631,8 @@ function OrderDetailInner() {
   const puoImportareNellaCommessa = permissions.canEditOrders && permissions.canViewOrderAmounts && !permissions.solaLettura && !operationalIntervention;
   const contestoVarianti = { currentNet: agreedAmount, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
   const contoProps = {
+    aperturaConto,
+    quoteId: order.quote_id,
     salConfermato: salConfermato,
     orderId: id!,
     totalAmount: order.total_amount,
@@ -1666,7 +1675,7 @@ function OrderDetailInner() {
         nomeCliente={
           order.customer
             ? nomeClienteProfilo(order.customer)
-            : order.client_name || t("Cliente non disponibile")
+            : order.client_name?.trim() || (order.customer_id ? t("Cliente non disponibile") : inAppalto ? t("Committente non collegato") : t("Cliente da collegare"))
         }
         referente={order.order_type === "appaltatore_lavoro" && order.customer?.business_name
           ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined}
@@ -1805,14 +1814,14 @@ function OrderDetailInner() {
             {isMobile && <div className="rounded-xl border bg-card px-3 py-2">{statoCommessa}</div>}
             {contractLink.data?.workflow_kind !== "intervento" && <ContractInterventions key={id} orderId={id!} />}
             {orderAlerts.length > 0 && <section aria-labelledby="order-attention-title" className="rounded-xl border border-orange-200 bg-white">
-              <h2 id="order-attention-title" className="border-b border-orange-100 bg-orange-50 px-4 py-3 text-base font-semibold text-orange-950 max-md:px-3.5 max-md:py-2.5 max-md:text-[15px]">{t("Da controllare")}</h2>
+              <h2 id="order-attention-title" className="border-b border-amber-100 bg-amber-50 px-4 py-3 text-base font-semibold text-amber-950 max-md:px-3.5 max-md:py-2.5 max-md:text-[15px]">{t("Da controllare")}</h2>
               <div className="divide-y divide-slate-100">
                 {orderAlerts.map(alert => isMobile ? <button key={alert.title} type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left active:bg-muted"
                   onClick={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{alert.title}</span><span className="mt-0.5 line-clamp-2 block text-xs text-slate-600">{alert.description}</span></span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button> : <div key={alert.title} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-                  <span className={cn("mt-1 hidden sm:block", alert.type === "urgent" ? "text-red-700" : "text-orange-700")}>{alert.icon}</span>
+                  <span className={cn("mt-1 hidden sm:block", alert.type === "urgent" ? "text-red-700" : "text-amber-700")}>{alert.icon}</span>
                   <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{alert.title}</h3><p className="mt-1 text-sm text-slate-600">{alert.description}</p></div>
                   <Button variant="outline" className="min-h-11 shrink-0 border-slate-300 font-semibold text-blue-950" onClick={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}>
                     {alert.section === "section-pagamenti" ? t("Apri pagamenti") : t("Verifica materiali")}<ArrowRight className="ml-2 h-4 w-4" />
@@ -1868,6 +1877,8 @@ function OrderDetailInner() {
               <div className="min-w-0 space-y-3">
               <OrdineCliente
                 customer={order.customer}
+                clienteCollegato={!!order.customer_id}
+                modificaClienteUrl={!inAppalto && !operationalIntervention && permissions.canEditOrders && !permissions.solaLettura ? `/azienda/ordini/${id}/modifica` : undefined}
                 ruolo={inAppalto ? "committente" : "cliente"}
                 snapshot={{ name: order.client_name, email: order.client_email, phone: order.client_phone }}
                 indirizzoLavori={order.indirizzo_lavori || order.work_address}

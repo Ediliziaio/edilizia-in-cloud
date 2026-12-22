@@ -99,7 +99,7 @@ export function QuoteDiscountControl({
   const statusBadge = () => {
     switch (approvalStatus) {
       case "pending":
-        return <Badge variant="outline" className="border-orange-500 text-orange-600"><Clock className="h-3 w-3 mr-1" />{t("In attesa admin")}</Badge>;
+        return <Badge variant="outline" className="border-amber-500 text-amber-600"><Clock className="h-3 w-3 mr-1" />{t("In attesa admin")}</Badge>;
       case "approved":
         return <Badge className="bg-green-600"><Check className="h-3 w-3 mr-1" />{t("Approvato")}</Badge>;
       case "rejected":
@@ -154,7 +154,7 @@ export function QuoteDiscountControl({
 
       {!canApproveDiscounts && needsApproval && approvalStatus !== "pending" && (
         <Alert className="border-orange-500 bg-orange-50 dark:bg-orange-950/30">
-          <AlertTriangle className="h-4 w-4 text-orange-600" />
+          <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertTitle className="text-orange-900 dark:text-orange-200">{t("Sconto oltre il consentito")}</AlertTitle>
           <AlertDescription className="text-sm text-orange-900 dark:text-orange-200">
             {t("Il limite per questo preventivo è {pct}%. Per applicare uno sconto superiore serve l'autorizzazione di un admin.", { pct: maxSconto.toFixed(1) })}

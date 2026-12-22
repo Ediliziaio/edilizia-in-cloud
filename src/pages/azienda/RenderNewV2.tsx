@@ -3193,7 +3193,7 @@ function MiniBadge({
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        intent === "warning" && "bg-orange-100 text-orange-700",
+        intent === "warning" && "bg-amber-100 text-amber-700",
         intent === "info" && "bg-blue-100 text-blue-700",
         intent === "neutral" && "bg-slate-100 text-slate-700",
       )}

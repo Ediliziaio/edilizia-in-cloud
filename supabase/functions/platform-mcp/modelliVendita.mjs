@@ -29319,7 +29319,31 @@ var progressioneVoceSchema = external_exports.object({
   basePrezzo: external_exports.enum(["misura", "corpo"]).default("misura")
 });
 var progressionePubblicaSchema = progressioneVoceSchema.omit({ costo: true });
+function progressionePubblica(value) {
+  if (value == null) return null;
+  const { costo: _private, ...publicData } = progressioneVoceSchema.parse(value);
+  return progressionePubblicaSchema.parse(publicData);
+}
+function numeroProgressivo(value) {
+  if (value == null || typeof value === "string" && !value.trim()) return null;
+  const n = typeof value === "string" ? Number(value.replace(/\s/g, "").replace(",", ".")) : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+var statoConValore = (stato) => !stato || stato.stato === "confermato" || stato.stato === "indicativo";
 var voceProgressivaInclusa = (p) => !p || p.partecipazione === "inclusa" || p.partecipazione === "alternativa" && p.alternativaSelezionata;
+function moltiplicatoreProgressivo(quantita, basePrezzo, detrazione = false) {
+  const q = numeroProgressivo(quantita);
+  if (basePrezzo === "corpo") return detrazione || q !== null && q < 0 ? -1 : 1;
+  return detrazione && q !== null ? -Math.abs(q) : q;
+}
+function importoProgressivo(input2) {
+  const p = input2.progressione;
+  if (p?.trattamento === "omaggio" || p?.trattamento === "compreso") return 0;
+  const prezzo = numeroProgressivo(input2.prezzo), q = moltiplicatoreProgressivo(input2.quantita, p?.basePrezzo, input2.detrazione);
+  if (prezzo === null || q === null || !statoConValore(p?.vendita) || p?.basePrezzo !== "corpo" && !statoConValore(p?.quantita)) return null;
+  const value = q * prezzo * (1 - Math.min(100, Math.max(0, numeroProgressivo(input2.scontoPct) ?? 0)) / 100);
+  return Number.isFinite(value) ? Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100 : null;
+}
 function validaProgressioni(voci) {
   const errors = [], byId = new Map(voci.map((v10) => [v10.id, v10])), groups = /* @__PURE__ */ new Set();
   for (const voce of voci) {
@@ -35228,8 +35252,8 @@ function valutaFormula(expr) {
   const src = expr.replace(/\s+/g, "").replace(/x/gi, "*");
   let i = 0;
   const peek = () => src[i];
-  const numero2 = () => {
-    const m = /^\d+(?:[.,]\d+)?/.exec(src.slice(i));
+  const numero3 = () => {
+    const m = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)/.exec(src.slice(i));
     if (!m) return null;
     i += m[0].length;
     return Number(m[0].replace(",", "."));
@@ -35251,7 +35275,7 @@ function valutaFormula(expr) {
       i++;
       return v10;
     }
-    return numero2();
+    return numero3();
   };
   const prodotto = () => {
     let v10 = fattore();
@@ -35420,6 +35444,8 @@ var voceSchema = external_exports.object({
   numero: external_exports.string().max(20).default(""),
   /** Costo unitario stimato dell'impresa: per i margini del passo Economia, mai nel PDF. */
   costo: external_exports.string().max(40).default(""),
+  /** Aliquota IVA di questa voce, se diversa da quella del preventivo (18/12/2026). */
+  iva: external_exports.string().max(10).optional(),
   /** Voce opzionale: si propone al cliente ma resta fuori dal totale (sezione a parte nel PDF). */
   opzionale: external_exports.boolean().default(false),
   /**
@@ -35575,6 +35601,23 @@ var bozzaComputoSchema = external_exports.object({
     }
   }
 });
+var bozzaVuota = () => bozzaComputoSchema.parse({ versione: 1, titolo: "Nuovo preventivo / computo metrico", committente: "", oggetto: "", mostraMisurePdf: false, mostraCodiciPdf: false, mostraFontiPdf: false, voci: [] });
+var misuraVuota = () => ({ id: crypto.randomUUID(), descrizione: "", parti: "", lunghezza: "", larghezza: "", altezza: "", formula: "" });
+var voceVuota = () => voceSchema.parse({
+  id: crypto.randomUUID(),
+  capitolo: "Opere edili",
+  categoria: "",
+  sottocategoria: "",
+  tariffa: "",
+  descrizione: "",
+  unita: "mq",
+  quantita: "",
+  prezzo: "",
+  sicurezza: false,
+  detrazione: false,
+  corpo: false,
+  misure: []
+});
 function numeroEditor(s) {
   const value = s.trim();
   if (!/^[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(value)) return null;
@@ -35598,6 +35641,52 @@ function quantitaMisura(m) {
   if (numeri.some((n) => n === null)) return null;
   const q = numeri.reduce((a, n) => a * n, 1);
   return Number.isFinite(q) && Math.abs(q) <= 1e12 ? arrotondaDecimale(q) : null;
+}
+var ePercentuale = (unita) => unita.trim() === "%";
+function calcolaVoce(v10, senzaPrezzi = false) {
+  const errori = [];
+  const p = v10.progressione_dati;
+  const dopo = v10.daQuantificare === true || !!p && !statoConValore(p.quantita);
+  const corpoConfermato = p?.basePrezzo === "corpo";
+  if (!v10.descrizione.trim()) errori.push("Inserisci la descrizione.");
+  if (!v10.unita.trim() && !dopo) errori.push("Inserisci l'unit\xE0 di misura.");
+  const misure = v10.misure.map(quantitaMisura);
+  const q = v10.misure.length ? misure.some((n) => n === null) ? null : arrotondaDecimale(misure.reduce((s, n) => s + n, 0)) : numeroEditor(v10.quantita);
+  if (q === null && (!dopo && !corpoConfermato || v10.misure.some((m, i) => m.formula.trim() && misure[i] === null))) errori.push("Completa quantit\xE0 o misure con numeri validi.");
+  if (q !== null && Math.abs(q) > 1e12) errori.push("Quantit\xE0 fuori limite.");
+  const prezzo = numeroEditor(v10.prezzo);
+  if (!senzaPrezzi && !dopo && (!p || statoConValore(p.vendita)) && (prezzo === null || prezzo < 0)) errori.push("Inserisci un prezzo unitario valido, anche zero.");
+  const quantita = q === null ? null : v10.detrazione ? -Math.abs(q) : q;
+  const importo = p ? importoProgressivo({ quantita: ePercentuale(v10.unita) && quantita !== null ? quantita / 100 : quantita, prezzo, scontoPct: 0, progressione: p, detrazione: v10.detrazione }) : dopo || quantita === null || prezzo === null || prezzo < 0 ? null : arrotondaDecimale(quantita * prezzo / (ePercentuale(v10.unita) ? 100 : 1));
+  if (importo !== null && (!Number.isFinite(importo) || Math.abs(importo) > 1e12)) errori.push("Importo fuori limite.");
+  return { quantita, prezzo, importo, errori, misure };
+}
+function rettificaQuantitaMisurata(voce, quantita, motivo) {
+  if (!voce.misure.length) return voce.misure;
+  const prima = calcolaVoce(voce);
+  if (prima.quantita === null || !Number.isFinite(quantita) || Math.abs(quantita) > 1e12 || voce.detrazione && quantita > 0) {
+    throw new Error("Verifica le misure della lavorazione prima di rettificarne la quantit\xE0.");
+  }
+  if (Math.abs(prima.quantita - quantita) < 5e-3) return voce.misure;
+  if (voce.misure.length >= 500) throw new Error("La voce ha gi\xE0 500 misure. Correggi la quantit\xE0 direttamente in una riga di misura.");
+  const somma = arrotondaDecimale(prima.misure.reduce((s, n) => s + n, 0));
+  const nuovaSomma = voce.detrazione && somma > 0 ? Math.abs(quantita) : quantita;
+  const delta = arrotondaDecimale(nuovaSomma - somma);
+  let ordine = voce.misure.length + 1;
+  while (voce.misure.some((m) => m.id === `rettifica-${voce.id}-${ordine}`)) ordine++;
+  return [...voce.misure, {
+    id: `rettifica-${voce.id}-${ordine}`,
+    descrizione: ["Rettifica quantit\xE0 confermata", motivo?.trim()].filter(Boolean).join(" \xB7 ").slice(0, 1e3),
+    parti: "",
+    lunghezza: "",
+    larghezza: "",
+    altezza: "",
+    formula: String(delta).replace(".", ",")
+  }];
+}
+function leggiBozzaComputo(raw) {
+  const bozza = bozzaComputoSchema.parse(JSON.parse(raw));
+  return { ...bozza, voci: bozza.voci.map((voce) => voce.corpo && !voce.detrazione && numeroEditor(voce.quantita) === 1 && !voce.misure.length && /^(?:a\s+)?corpo$/i.test(voce.unita.trim()) && voce.progressione_dati?.basePrezzo === "misura" ? { ...voce, progressione_dati: { ...voce.progressione_dati, basePrezzo: "corpo" } } : voce) };
 }
 
 // src/lib/preventivi/misurePreventivo.ts
@@ -35958,6 +36047,358 @@ function ripristinaModello(nome, dati) {
   return { nome, ...contenutoModello.parse(dati) };
 }
 
+// src/lib/computo/ivaComputo.ts
+var leggiAliquota = (raw) => {
+  const testo4 = (raw ?? "").trim();
+  return /^\d+(?:[.,]\d{1,4})?$/.test(testo4) ? Number(testo4.replace(",", ".")) : NaN;
+};
+var aliquotaVoce = (voce, generale) => numeroEditor(voce.iva ?? "") ?? generale;
+function quoteIvaComputo(bozza) {
+  if (bozza.ivaModalita !== "applicata" || !bozza.voci?.some((v10) => v10.iva?.trim())) return void 0;
+  const generale = leggiAliquota(bozza.ivaAliquota ?? "22");
+  if (!Number.isFinite(generale)) return void 0;
+  const esclusi = new Set(bozza.capitoliEsclusiPdf);
+  const quote = /* @__PURE__ */ new Map();
+  for (const v10 of bozza.voci) {
+    if (v10.opzionale || !voceProgressivaInclusa(v10.progressione_dati) || esclusi.has(v10.capitolo.trim() || "Opere edili")) continue;
+    const importo = calcolaVoce(v10).importo;
+    if (!importo) continue;
+    const aliquota = aliquotaVoce(v10, generale);
+    quote.set(aliquota, (quote.get(aliquota) ?? 0) + importo);
+  }
+  return quote.size ? [...quote].map(([aliquota, imponibile]) => ({ aliquota, imponibile: arrotondaDecimale(imponibile) })).sort((a, b) => a.aliquota - b.aliquota) : void 0;
+}
+function calcolaIvaComputo(imponibile, opzioni) {
+  const base2 = imponibile == null ? null : arrotondaDecimale(imponibile);
+  const modalita = opzioni.ivaModalita ?? "da-definire";
+  const generale = leggiAliquota(opzioni.ivaAliquota ?? "22");
+  const errore = modalita === "applicata" && (!Number.isFinite(generale) || generale < 0 || generale > 100) ? "Inserisci un'aliquota IVA valida tra 0 e 100." : "";
+  const applica = modalita === "applicata" && !errore && base2 != null;
+  const quote = applica ? opzioni.ivaQuote ?? (opzioni.voci ? quoteIvaComputo({ ...opzioni, voci: opzioni.voci }) : void 0) : void 0;
+  const somma = quote?.reduce((s, q) => s + q.imponibile, 0) ?? 0;
+  let resto = base2 ?? 0;
+  const divise = quote?.length && somma ? quote : [{ aliquota: generale, imponibile: 1 }];
+  const totaleQuote = quote?.length && somma ? somma : 1;
+  const righeIva = applica ? divise.map((q, i) => {
+    const parte = i === divise.length - 1 ? arrotondaDecimale(resto) : arrotondaDecimale(base2 * q.imponibile / totaleQuote);
+    resto -= parte;
+    return { aliquota: q.aliquota, imponibile: parte, iva: arrotondaDecimale(parte * q.aliquota / 100) };
+  }) : [];
+  const iva = modalita === "non-applicabile" ? 0 : applica ? arrotondaDecimale(righeIva.reduce((s, r) => s + r.iva, 0)) : null;
+  const aliquota = righeIva.length > 1 ? base2 ? iva / base2 * 100 : generale : righeIva[0]?.aliquota ?? generale;
+  return {
+    imponibile: base2,
+    aliquota: Number.isFinite(aliquota) ? aliquota : null,
+    iva,
+    righeIva,
+    totale: base2 != null && iva != null ? arrotondaDecimale(base2 + iva) : null,
+    errore,
+    modalita
+  };
+}
+
+// src/lib/computo/scontoComputo.ts
+var numero2 = (s) => {
+  const testo4 = s.trim().replace(/\s/g, "");
+  const t = /^\d{1,3}(?:\.\d{3})+,\d+$/.test(testo4) ? testo4.replace(/\./g, "") : testo4;
+  if (!/^\d+(?:[.,]\d+)?$/.test(t)) return null;
+  const n = Number(t.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+function calcolaSconto(totaleLavori, s, sicurezza = 0) {
+  const totale = Math.max(0, arrotondaDecimale(totaleLavori - Math.max(0, sicurezza)));
+  const etichetta = s?.descrizione.trim() || "Sconto";
+  if (!s || s.tipo === "nessuno" || !s.valore.trim()) return { importo: 0, percentuale: null, errore: "", etichetta };
+  const n = numero2(s.valore);
+  if (n == null) return { importo: 0, percentuale: null, errore: "Scrivi lo sconto come numero, per esempio 5 o 1.250,00.", etichetta };
+  if (s.tipo === "percentuale") {
+    if (n > 100) return { importo: 0, percentuale: null, errore: "Lo sconto in percentuale va da 0 a 100.", etichetta };
+    return { importo: totale > 0 ? arrotondaDecimale(totale * n / 100) : 0, percentuale: n, errore: "", etichetta };
+  }
+  if (arrotondaDecimale(n) > totale) return { importo: 0, percentuale: null, errore: "Lo sconto supera il totale dei lavori soggetti a ribasso.", etichetta };
+  return { importo: arrotondaDecimale(n), percentuale: totale > 0 ? arrotondaDecimale(n / totale * 100, 2) : null, errore: "", etichetta };
+}
+
+// src/lib/computo/totaleComputo.ts
+function riepilogoElencoComputo(bozza) {
+  const esclusi = new Set(bozza.capitoliEsclusiPdf);
+  const voci = bozza.voci.filter((voce) => !voce.opzionale && voceProgressivaInclusa(voce.progressione_dati) && !esclusi.has(voce.capitolo.trim() || "Opere edili"));
+  let lavori = 0, sicurezza = 0;
+  for (const voce of voci) {
+    const calcolo = calcolaVoce(voce);
+    if (calcolo.importo === null) return null;
+    const importo = calcolo.importo;
+    lavori += importo;
+    if (voce.sicurezza) sicurezza += importo;
+  }
+  const sconto = calcolaSconto(lavori, bozza.sconto, sicurezza);
+  if (sconto.errore) return null;
+  const netto = lavori - sconto.importo;
+  if (netto < 0 || !voci.length) return null;
+  const fiscale = calcolaIvaComputo(netto, bozza);
+  return {
+    lavori: arrotondaDecimale(lavori),
+    sconto: sconto.importo,
+    imponibile: fiscale.imponibile,
+    iva: fiscale.iva,
+    totale: fiscale.totale ?? arrotondaDecimale(netto)
+  };
+}
+
+// src/lib/computo/bozzaDaAssistente.ts
+function preparaComputoMcp(d, articoli) {
+  const b = bozzaVuota();
+  b.committente = d.cliente_nome.trim();
+  if (!b.committente || !d.voci.length) {
+    throw Error("Intestazione o voci mancanti");
+  }
+  b.clienteAnagraficaId = d.cliente_id ?? "";
+  b.clienteId = d.contatto_id ?? "";
+  b.clienteEmail = d.cliente_email ?? "";
+  b.clienteTelefono = d.cliente_telefono ?? "";
+  b.titolo = d.titolo?.trim() || d.tipo_lavoro?.trim() || "Preventivo";
+  b.oggetto = [...new Set([d.tipo_lavoro, d.descrizione].filter(Boolean))].join(
+    " \u2014 "
+  );
+  b.indirizzo = b.cantiere_indirizzo = d.indirizzo_lavori ?? "";
+  if (d.validita_giorni) {
+    b.condizioni = "Validit\xE0 dell\u2019offerta in giorni " + d.validita_giorni;
+  }
+  b.ivaModalita = "applicata";
+  b.ivaAliquota = String(d.iva_predefinita ?? 22);
+  if (d.sconto_percentuale) {
+    b.sconto = {
+      tipo: "percentuale",
+      valore: String(d.sconto_percentuale),
+      descrizione: ""
+    };
+  }
+  b.voci = d.voci.map((r) => {
+    const a = articoli.find((x) => x.id === r.famiglia_id);
+    const unita = r.unita?.trim() || a?.unit_of_measure || "pz";
+    const corpo = /^(a\s+)?corpo$/i.test(unita);
+    if (!r.nome.trim() || r.quantita <= 0 || r.prezzo_unitario < 0 || corpo && r.quantita !== 1 || r.famiglia_id && !a || r.iva != null && !(r.iva >= 0 && r.iva <= 100)) throw Error("Voce non valida");
+    if (r.misure && (corpo || unita === "%")) {
+      throw Error("Unit\xE0 incompatibile con misure");
+    }
+    const misure = (r.misure ?? []).map((m) => {
+      if ([m.parti, m.lunghezza, m.larghezza, m.altezza].every((x) => x == null)) throw Error("Misura vuota");
+      return {
+        ...misuraVuota(),
+        descrizione: m.descrizione ?? "",
+        parti: String((m.parti ?? 1) * (m.sottrai ? -1 : 1)),
+        lunghezza: String(m.lunghezza ?? ""),
+        larghezza: String(m.larghezza ?? ""),
+        altezza: String(m.altezza ?? "")
+      };
+    });
+    const voce = {
+      ...voceVuota(),
+      misure,
+      sicurezza: !!r.sicurezza,
+      detrazione: !!r.detrazione,
+      capitolo: r.capitolo?.trim() || "Opere edili",
+      categoria: r.tipo ?? "",
+      descrizione: [r.nome.trim(), r.descrizione?.trim()].filter(Boolean).join(
+        " \u2014 "
+      ),
+      quantita: String(r.quantita),
+      prezzo: String(r.prezzo_unitario),
+      unita,
+      corpo,
+      iva: r.iva == null ? void 0 : String(r.iva),
+      ...a ? {
+        provenienza_prezzo: {
+          version: 1,
+          origin: "company",
+          reference: {
+            sourceId: "article_families",
+            sourceName: "Listino aziendale",
+            edition: null,
+            id: a.id,
+            code: a.id,
+            description: a.nome,
+            unit: a.unit_of_measure ?? "",
+            price: a.prezzo_base_vendita
+          },
+          acquiredAt: (/* @__PURE__ */ new Date()).toISOString(),
+          manualOverride: r.prezzo_unitario !== a.prezzo_base_vendita || unita !== a.unit_of_measure,
+          basis: null
+        }
+      } : {}
+    };
+    const calcolo = calcolaVoce(voce);
+    if (calcolo.errori.length || calcolo.quantita !== (r.detrazione ? -r.quantita : r.quantita)) {
+      throw Error("Controlla la quantit\xE0 netta delle misure");
+    }
+    return voce;
+  });
+  b.mostraMisurePdf = b.voci.some((v10) => v10.misure.length > 0);
+  const raw = JSON.stringify(b);
+  if (new TextEncoder().encode(raw).length > 6 * 1024 * 1024) {
+    throw Error("Bozza troppo grande");
+  }
+  const payload = leggiBozzaComputo(raw);
+  const riepilogo = riepilogoElencoComputo(payload);
+  if (riepilogo?.iva == null || !Number.isSafeInteger(Math.round(riepilogo.totale * 100))) throw Error("Totale non valido");
+  return { payload, ...riepilogo };
+}
+
+// src/lib/computo/revisioniComputo.ts
+var MAX_REVISIONI = 20;
+function fotografaRevisione(bozza, nome) {
+  const voci = bozza.voci.map((v10) => {
+    const c = calcolaVoce(v10);
+    return { ...v10.progressione_dati ? { progressione_dati: progressionePubblica(v10.progressione_dati) } : {}, ...v10.provenienza_prezzo ? { provenienza_prezzo: v10.provenienza_prezzo } : {}, id: v10.id, descrizione: v10.descrizione.trim().split("\n")[0].slice(0, 300) || "Lavorazione", unita: v10.unita, quantita: c.quantita, prezzo: c.prezzo, importo: c.importo, opzionale: !!v10.opzionale };
+  });
+  const totale = arrotondaDecimale(voci.reduce((t, v10) => t + (v10.opzionale ? 0 : v10.importo ?? 0), 0));
+  return { id: crypto.randomUUID(), nome: nome.trim().slice(0, 80) || "Revisione", data: (/* @__PURE__ */ new Date()).toISOString(), totale, voci };
+}
+function prossimaRevisione(revisioni) {
+  const n = revisioni.reduce((max, r) => Math.max(max, Number(/rev\.?\s*(\d+)/i.exec(r.nome)?.[1] ?? 0)), 0);
+  return `Rev. ${n + 1}`;
+}
+
+// src/lib/computo/revisioneDaAssistente.ts
+function importiComputo(b) {
+  const totale = riepilogoElencoComputo(b);
+  if (!totale || totale.iva == null || !Number.isSafeInteger(Math.round(totale.totale * 100)) || b.voci.some((v10) => calcolaVoce(v10).errori.length)) throw Error("Computo incompleto");
+  return totale;
+}
+function rigaPubblica(v10) {
+  const { quantita, prezzo, importo } = calcolaVoce(v10);
+  return {
+    voce_id: v10.id,
+    capitolo: v10.capitolo,
+    descrizione: v10.descrizione.slice(0, 500),
+    unita: v10.unita,
+    quantita,
+    prezzo_unitario: prezzo,
+    importo,
+    iva: v10.iva || null,
+    opzionale: v10.opzionale,
+    detrazione: v10.detrazione,
+    misure: v10.misure.length
+  };
+}
+function dettaglioComputoMcp(raw, offset) {
+  const b = leggiBozzaComputo(JSON.stringify(raw));
+  return {
+    titolo: b.titolo,
+    committente: b.committente,
+    numero: b.numero,
+    iva_predefinita: b.ivaAliquota,
+    modalita_iva: b.ivaModalita,
+    importi: riepilogoElencoComputo(b),
+    capitoli_esclusi: b.capitoliEsclusiPdf,
+    storico: b.revisioni.map((r) => ({
+      nome: r.nome,
+      data: r.data,
+      lavori: r.totale
+    })),
+    numero_voci: b.voci.length,
+    voci: b.voci.slice(offset, offset + 25).map(rigaPubblica),
+    prossimo_cursore: offset + 25 < b.voci.length ? offset + 25 : null
+  };
+}
+function revisioneComputoMcp(raw, richiesta) {
+  const b = leggiBozzaComputo(JSON.stringify(raw));
+  const prima = importiComputo(b);
+  if (b.revisioni.length >= MAX_REVISIONI || b.commessaOrigine || b.fontePlanimetria || b.piantaOrigine) {
+    throw Error("Aprire in editor");
+  }
+  const revisione = fotografaRevisione(b, prossimaRevisione(b.revisioni));
+  const viste = /* @__PURE__ */ new Set();
+  const differenze = [];
+  for (const r of richiesta.modifiche ?? []) {
+    const v10 = b.voci.find((x) => x.id === r.voce_id);
+    if (!v10 || viste.has(v10.id) || v10.progressione_dati || v10.daQuantificare || v10.opzionale || v10.chiavePlanimetria || b.capitoliEsclusiPdf.includes(v10.capitolo.trim() || "Opere edili")) throw Error("Voce non modificabile");
+    viste.add(v10.id);
+    const iniziale = rigaPubblica(v10);
+    if (r.descrizione != null) {
+      if (!r.descrizione.trim() || v10.descrizione.length > 500) {
+        throw Error("Descrizione non valida");
+      }
+      v10.descrizione = r.descrizione.trim();
+      delete v10.verifica;
+      v10.fonte = "";
+      if (v10.provenienza_prezzo) v10.provenienza_prezzo.manualOverride = true;
+    }
+    if (r.quantita != null) {
+      if (r.quantita <= 0 || v10.corpo || v10.misure.some((m) => m.dallaPianta)) {
+        throw Error("Quantit\xE0 vincolata");
+      }
+      if (v10.misure.length) {
+        v10.misure = rettificaQuantitaMisurata(
+          v10,
+          v10.detrazione ? -r.quantita : r.quantita
+        );
+      } else v10.quantita = String(r.quantita);
+      if (Math.abs(calcolaVoce(v10).quantita ?? 0) !== r.quantita) {
+        throw Error("Precisione non supportata");
+      }
+    }
+    if (r.prezzo_unitario != null && r.prezzo_unitario !== iniziale.prezzo_unitario) {
+      v10.prezzo = String(r.prezzo_unitario);
+      delete v10.verifica;
+      v10.fonte = "";
+      if (v10.provenienza_prezzo) v10.provenienza_prezzo.manualOverride = true;
+    }
+    if (r.iva != null) {
+      if (b.ivaModalita !== "applicata") throw Error("IVA non applicata");
+      v10.iva = String(r.iva);
+    }
+    const finale = rigaPubblica(v10);
+    if (JSON.stringify(iniziale) === JSON.stringify(finale)) {
+      throw Error("Riga invariata");
+    }
+    differenze.push({ prima: iniziale, dopo: finale });
+  }
+  const aggiunte = [];
+  if (richiesta.aggiungi?.length) {
+    if (b.ivaModalita !== "applicata") throw Error("IVA da verificare");
+    const nuove = preparaComputoMcp({
+      cliente_nome: b.committente,
+      voci: richiesta.aggiungi
+    }, []).payload.voci;
+    for (const voce of nuove) {
+      if (b.capitoliEsclusiPdf.includes(voce.capitolo)) {
+        throw Error("Capitolo escluso");
+      }
+      b.voci.push(voce);
+      const { voce_id: _id, ...pubblica } = rigaPubblica(voce);
+      aggiunte.push(pubblica);
+    }
+  }
+  if (richiesta.sconto_percentuale != null) {
+    b.sconto = richiesta.sconto_percentuale === 0 ? { tipo: "nessuno", valore: "", descrizione: "" } : {
+      tipo: "percentuale",
+      valore: String(richiesta.sconto_percentuale),
+      descrizione: ""
+    };
+  }
+  const dopo = importiComputo(b);
+  if (!aggiunte.length && !differenze.length && prima.sconto === dopo.sconto) {
+    throw Error("Nessuna variazione");
+  }
+  b.revisioni.push(revisione);
+  const payload = leggiBozzaComputo(JSON.stringify(b));
+  return {
+    payload,
+    confronto: {
+      prima,
+      dopo,
+      differenze,
+      aggiunte,
+      delta: arrotondaDecimale(dopo.totale - prima.totale),
+      fotografia: revisione.nome
+    }
+  };
+}
+
+// src/lib/computo/percorsiComputo.ts
+var percorsoComputoNativo = (id) => `/azienda/marketing/preventivi/computo?bozza=${encodeURIComponent(id)}&esistente=1`;
+
 // <stdin>
 var lettori = { bagni: [localBgnTemplateKey, loadLocalBgnTemplate], ristrutturazione: [localRstTemplateKey, loadLocalRstTemplate], tetti: [localTettiTemplateKey, loadLocalTettiTemplate], climatizzazione: [localClmTemplateKey, loadLocalClmTemplate], elettrico: [localEltTemplateKey, loadLocalEltTemplate], termoidraulico: [localIdrTemplateKey, loadLocalIdrTemplate], pavimenti: [localPavTemplateKey, loadLocalPavTemplate], piscine: [localPscTemplateKey, loadLocalPscTemplate], serramenti: [localSerramentiTemplateKey, loadLocalSerramentiTemplate], fotovoltaico: [localFvTemplateKey, loadLocalFvTemplate] };
 function chiaveModello(i, cid) {
@@ -36013,10 +36454,16 @@ function righeComputo(nome, contenuto, misure) {
   });
 }
 export {
+  arrotondaDecimale,
+  calcolaVoce,
   catalogoInterventi,
   chiaveModello,
+  dettaglioComputoMcp,
   modelloSincronizzato,
   nomiComputi,
+  percorsoComputoNativo,
+  preparaComputoMcp,
   preparaIntervento,
+  revisioneComputoMcp,
   righeComputo
 };

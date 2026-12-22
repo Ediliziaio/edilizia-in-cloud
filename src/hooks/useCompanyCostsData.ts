@@ -1,3 +1,4 @@
+import { usePermissions } from "@/hooks/usePermissions";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useMemo } from "react";
 import { leggiCostiAzienda } from "@/lib/finance/leggiCostiAzienda";
@@ -11,6 +12,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { excludeArchivedOrders, loadArchivedOrderIds } from "@/lib/orders/archivedOrderScope";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
 import {
+  stimaPersonale,
   buildOrderItemCosts,
   buildExternalTeamCosts,
   buildEmployeeCosts,
@@ -155,6 +157,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const { data: externalTeamCosts = [], isLoading: isLoadingExternalTeams } = externalTeamsQuery;
 
   // Query all active employees for monthly salary costs
+  const { canViewEmployees } = usePermissions();
   const employeesQuery = useQuery({
     queryKey: queryKeys.costs.employees(companyId),
     queryFn: async () => {
@@ -174,11 +177,13 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
         termination_date: profiloHrPrincipale(e.hr_profili)?.data_cessazione ?? null,
       }));
     },
-    enabled: !!companyId,
+    enabled: !!companyId && canViewEmployees,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
-  const { data: activeEmployees = [], isLoading: isLoadingEmployees } = employeesQuery;
+  const activeEmployees = useMemo(() => canViewEmployees ? employeesQuery.data ?? [] : [], [canViewEmployees, employeesQuery.data]);
+  const isLoadingEmployees = canViewEmployees && employeesQuery.isLoading;
+
 
   // Query commissions from orders
   const commissionsQuery = useQuery({
@@ -428,6 +433,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
         (c.order?.order_code || "").toLowerCase().includes(q)
       );
     }
+    if (statusFilter !== "all") filtered = filtered.filter(c => !stimaPersonale(c));
     if (statusFilter === "paid") filtered = filtered.filter((c) => c.is_paid);
     else if (statusFilter === "unpaid") filtered = filtered.filter((c) => !c.is_paid && (!c.due_date || c.due_date === "9999-12-31" || parseCostDate(c.due_date)! >= todayStart));
     else if (statusFilter === "overdue") filtered = filtered.filter((c) => {
@@ -604,7 +610,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       });
     }
     const byYm = new Map(mesi.map((m) => [m.ym, m]));
-    type RigaCosto = { due_date?: string | null; amount?: number | string | null; cost_type?: string; is_paid?: boolean | null };
+    type RigaCosto = { id?: string; due_date?: string | null; amount?: number | string | null; cost_type?: string; is_paid?: boolean | null };
     const somma = (rows: RigaCosto[]) => {
       rows.forEach((r) => {
         if (!r.due_date) return;
@@ -614,7 +620,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
         if (r.cost_type === "fixed") {
           slot.fixed += importo;
           slot.fixedN += 1;
-          if (r.is_paid) slot.fixedPagato += importo;
+          if (r.is_paid && !stimaPersonale(r)) slot.fixedPagato += importo;
         } else {
           slot.variable += importo;
           slot.variableN += 1;
@@ -639,7 +645,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     const now = new Date();
     const todayStart = startOfDay(now);
     const soonEnd = endOfDay(addDays(now, 7));
-    const all = allCostsSorted.filter(c=>!c.annullato_il);
+    const all = allCostsSorted.filter(c=>!c.annullato_il && !stimaPersonale(c));
 
     const sostenuti = all.filter(c => c.is_paid);
     const previsti = all.filter(c => {
@@ -677,7 +683,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     const now = new Date();
     const todayStart = startOfDay(now);
     const soonEnd = endOfDay(addDays(now, 7));
-    const allFiltered = [...filteredCosts, ...filteredOrderItemCosts].filter(c=>!c.annullato_il);
+    const allFiltered = [...filteredCosts, ...filteredOrderItemCosts].filter(c=>!c.annullato_il && !stimaPersonale(c));
 
     const unpaid = allFiltered.filter((c: any) => !c.is_paid);
     const paid = allFiltered.filter((c: any) => c.is_paid);
@@ -739,8 +745,9 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       return d >= yearStart && d <= yearEnd;
     });
     const total = yearCosts.reduce((s: number, c: any) => s + Number(c.amount), 0);
-    const paidItems = yearCosts.filter((c: any) => c.is_paid);
-    const unpaidItems = yearCosts.filter((c: any) => !c.is_paid);
+    const contabilizzabili = yearCosts.filter(c => !stimaPersonale(c));
+    const paidItems = contabilizzabili.filter((c: any) => c.is_paid);
+    const unpaidItems = contabilizzabili.filter((c: any) => !c.is_paid);
     const overdueItems = unpaidItems.filter((c: any) => {
       const dueDate = parseCostDate(c.due_date);
       return !!dueDate && dueDate < todayStart;
@@ -767,9 +774,10 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
       vatYear += vatAmount;
       if (!c.is_paid) vatYearUnpaid += vatAmount;
     });
-    const pctPaid = total > 0 ? Math.round((totalPaid / total) * 100) : 0;
+    const personaleStimato = yearCosts.filter(stimaPersonale).reduce((sum,c)=>sum+Number(c.amount),0);
+    const pctPaid = totalPaid + totalUnpaid > 0 ? Math.round((totalPaid / (totalPaid + totalUnpaid)) * 100) : 0;
     return {
-      total, totalPaid, totalUnpaid, totalOverdue, pctPaid, count: yearCosts.length,
+      total, totalPaid, totalUnpaid, totalOverdue, pctPaid, personaleStimato, count: yearCosts.length,
       paidCount: paidItems.length,
       totalPrevisti, previstiCount: previstiItems.length,
       overdueCount: overdueItems.length,
@@ -833,7 +841,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     suppliersQuery.error,
     orderItemsQuery.error,
     externalTeamsQuery.error,
-    employeesQuery.error,
+    canViewEmployees && employeesQuery.error,
     commissionsQuery.error,
     ordersQuery.error,
     categoriesQuery.error,
@@ -847,7 +855,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     void suppliersQuery.refetch();
     void orderItemsQuery.refetch();
     void externalTeamsQuery.refetch();
-    void employeesQuery.refetch();
+    if (canViewEmployees) void employeesQuery.refetch();
     void commissionsQuery.refetch();
     void ordersQuery.refetch();
     void categoriesQuery.refetch();
@@ -879,6 +887,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     fixedCostsTrend,
     isLoading: isLoadingCosts || isLoadingSuppliers || isLoadingOrders || isLoadingOrderItems ||
                isLoadingExternalTeams || isLoadingEmployees || isLoadingCommissions,
+    personaleIncluso: canViewEmployees,
     isError: queryErrors.length > 0,
     errorMessage: queryErrors[0] instanceof Error ? queryErrors[0].message : "Impossibile caricare tutti i dati dei costi.",
     refetchAll,

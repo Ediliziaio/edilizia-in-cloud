@@ -259,13 +259,22 @@ export function confrontoVoci(
     return 1 - (rettifiche.prezzoPct ?? 0) / 100;
   };
 
+  const vendite = new Map<string, number>();
+  for (const v of voci) {
+    if (v.tipo === "ricavo" && v.categoria === "vendite" && v.figliaId)
+      vendite.set(v.figliaId, (vendite.get(v.figliaId) ?? 0) + 1);
+  }
   const dalleVoci: RigaConfronto[] = [...voci]
     .sort((a, b) => a.ordine - b.ordine)
     .map((v): RigaConfronto => {
       const sue = perVoce.get(v.id) ?? [];
       const reale = somma(sue.map((r) => r.importo));
       const pagato = somma(sue.map((r) => r.pagato ?? 0));
-      const aFinire = rettifiche.chiusa ? 0 : arrotonda(aFinireVoce(v.importo, reale, v.aFinire) * fattore(v));
+      // Uno sconto definitivo al rogito non è un ricavo ancora da realizzare.
+      const conclusa = v.tipo === "ricavo" && v.categoria === "vendite" && v.figliaId &&
+        vendite.get(v.figliaId) === 1 && rettifiche.unita?.get(v.figliaId)?.statoVendita === "rogitata" &&
+        reale > 0 && v.aFinire == null;
+      const aFinire = rettifiche.chiusa || conclusa ? 0 : arrotonda(aFinireVoce(v.importo, reale, v.aFinire) * fattore(v));
       const stima = arrotonda(reale + aFinire);
       const origine = approvate ? approvatePerId.get(v.origineId ?? "") ?? approvatePerId.get(v.id) ?? null : null;
       return {
@@ -760,7 +769,7 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
   const conPagato = applicaPagamenti(input.righe, input.pagamenti ?? []);
   const righeReali = conPagato.righe;
   // Da chiusa le varianti non entrano più «a finire»: quello che c'era è già nel registrato.
-  const confronto = conVariantiAcquirenti(confrontoVoci(input.voci, righeReali, input.approvate ?? null, { chiusa }, conPagato.anticipi), chiusa ? null : input.varianti);
+  const confronto = conVariantiAcquirenti(confrontoVoci(input.voci, righeReali, input.approvate ?? null, { chiusa, unita: input.unita }, conPagato.anticipi), chiusa ? null : input.varianti);
   const mqTotali = (() => {
     if (!input.unita) return null;
     const valori = input.figlie.map((f) => input.unita!.get(f.id)?.mq ?? null);

@@ -47,6 +47,7 @@ export async function avvisaPropostaInAttesa(admin: any, p: {
     const candidati: string[] = [...new Set<string>((ruoli ?? []).map((r: any) => r.user_id as string))].slice(0, 20);
     const destinatari: string[] = [];
     for (const uid of candidati) {
+      if (uid === p.attoreId) continue;
       const { data: ok } = await admin.rpc("mcp_e_admin_azienda", { p_user: uid, p_company: p.companyId });
       if (ok === true) destinatari.push(uid);
     }

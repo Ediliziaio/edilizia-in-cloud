@@ -191,7 +191,7 @@ function CompanyCard({
       iconBg: "bg-green-100 dark:bg-green-900/30",
     },
     suspended: {
-      icon: <AlertTriangle className="h-4 w-4 text-orange-600" />,
+      icon: <AlertTriangle className="h-4 w-4 text-amber-600" />,
       iconBg: "bg-orange-100 dark:bg-orange-900/30",
     },
     expired: {

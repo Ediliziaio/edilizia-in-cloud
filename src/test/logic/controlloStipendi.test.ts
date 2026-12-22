@@ -137,3 +137,56 @@ it("riscontri su database isolato con accesso aziendale e pagamento parziale", a
     await db.close();
   }
 }, 30000);
+
+it("non propone il mese doppio o il beneficiario in conflitto con la causale", () => {
+  expect(
+    check([{ ...m, description: "Stipendio agosto e settembre 2026" }]),
+  ).toBeNull();
+  expect(
+    check([
+      {
+        ...m,
+        description: "Stipendio settembre 2026 Mario Rossi",
+        creditor_name: "Luigi Verdi",
+      },
+    ]),
+  ).toBeNull();
+});
+it.each([30, 40, 50, 100, 200])(
+  "ripartisce il mese di %i persone fino al centesimo",
+  (n) => {
+    const paghe = Array.from({ length: n }, (_, i) => ({
+      ...paga,
+      id: "c" + i,
+      employee_id: "e" + i,
+      lordo: 2000,
+      contributi_datore: 500.09,
+      ore_lavorate: 160,
+    }));
+    const rapporti = paghe.flatMap((p) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        order_id: "o" + (i % 4),
+        data_lavoro: "2026-09-" + (i + 1),
+        presenze_registrate: [{ employee_id: p.employee_id, ore: 8 }],
+        costo_manodopera: 125,
+      })),
+    );
+    const totale = costiMese(paghe, rapporti);
+    expect(totale.lavori.reduce((sum, [, l]) => sum + l.stimato, 0)).toEqual(
+      n * 250009,
+    );
+    expect(costiMese(paghe, rapporti.slice(20)).scoperti).toEqual([
+      { id: "e0", ore: 160 },
+    ]);
+    const duplicato = costiMese(paghe, [...rapporti, rapporti[0]]);
+    expect(duplicato.ripetute).toBe(1);
+    const isolato = costiMese(paghe, [
+      ...rapporti.slice(0, 20),
+      rapporti[0],
+      { ...rapporti[20], order_id: "altro" },
+    ]);
+    expect(isolato.lavori.find(([id]) => id === "altro")?.[1].anomalia).toBe(
+      false,
+    );
+  },
+);

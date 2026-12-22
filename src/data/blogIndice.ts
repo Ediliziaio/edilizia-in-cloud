@@ -49,6 +49,27 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261220-fatture-rate-xml",
+    "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
+    "publishedAt": "2026-12-20",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/fatture-rate-scadenze-importazione-xml-gestionale-edile.jpg",
+    "title": "Fatture a rate nel gestionale edile: come verificare le scadenze dopo l’importazione XML",
+    "excerpt": "Confronta le rate dell’XML con lo scadenzario, verifica l’incasso parziale e controlla che il residuo appaia nel mese giusto. Con un esempio riproducibile.",
+    "category": "Finanza",
+    "tags": [
+      "guida al gestionale",
+      "importazione fatture XML",
+      "scadenzario",
+      "fatture a rate"
+    ]
+  },
+  {
     "id": "eic-20261220-capacita-commerciale-squadre",
     "slug": "capacita-squadre-nuove-commesse-budget-pubblicita",
     "title": "Quante nuove commesse puoi avviare prima di aumentare la pubblicità?",

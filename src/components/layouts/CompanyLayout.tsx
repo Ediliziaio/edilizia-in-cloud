@@ -1061,6 +1061,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     if (effectiveBrand.isWhiteLabel) {
       applyBrandTheme({
         primaryColor: effectiveBrand.primaryColor,
+        secondaryColor: effectiveBrand.secondaryColor,
         accentColor: effectiveBrand.accentColor,
         textOnPrimary: effectiveBrand.textOnPrimary,
       });

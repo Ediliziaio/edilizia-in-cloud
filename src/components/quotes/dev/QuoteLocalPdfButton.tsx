@@ -33,7 +33,7 @@ export function QuoteLocalPdfButton(props: { document: ChatDocument; draft: Loca
     <button type="button" className="rounded-lg border border-blue-200 px-3 py-2 font-medium text-blue-900 disabled:opacity-50" disabled={busy || !appearanceReady} onClick={() => void create()}>{busy ? t("Preparo il PDF locale…") : t("Genera PDF della bozza locale")}</button>
     <p className="text-xs text-slate-500">{t("Stessa impaginazione condivisa dei preventivatori. Nessun salvataggio remoto, firma o invio; non include costi e margini interni.")}</p>
     {!busy && appearanceReady && file && file.signature === signature && <p className="flex gap-4"><a href={file.url} target="_blank" rel="noreferrer" className="text-blue-700 underline">{t("Apri PDF locale")}</a><a href={file.url} download="Bozza-locale-bagno.pdf" className="text-blue-700 underline">{t("Scarica PDF locale")}</a></p>}
-    {file && file.signature !== signature && <p role="status" className="text-orange-700">{t("La bozza è cambiata: rigenera il PDF. Quello precedente non viene proposto come aggiornato.")}</p>}
-    {error && <p role="alert" className="text-orange-800">{error}</p>}
+    {file && file.signature !== signature && <p role="status" className="text-amber-700">{t("La bozza è cambiata: rigenera il PDF. Quello precedente non viene proposto come aggiornato.")}</p>}
+    {error && <p role="alert" className="text-amber-800">{error}</p>}
   </div>;
 }

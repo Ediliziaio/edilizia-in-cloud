@@ -20,3 +20,6 @@ it("filtra su tutto il team prima di impaginare",()=>{
   expect(page("active",0,"Richiamo 52").ids).toEqual(["52"]);
   expect(page("active",0,"rossi").filtered_total).toBe(52);
 });
+it("le schede rispettano la ricerca prima di applicare lo stato",()=>{
+  expect(page("active",0,"Richiamo 52").stats.active).toBe(1);
+});

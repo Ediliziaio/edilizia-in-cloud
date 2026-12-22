@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { costiDellaVoce, quotaDellaCommessa, type CostoDellaVoce } from "@/components/orders/DettaglioCostiVoceDialog";
-import { filtroDelDettaglio } from "@/components/orders/PrevisioneFineLavori";
+import { contiDelDettaglio, costiDellaVoce, quotaDellaCommessa, type CostoDellaVoce } from "@/lib/orders/filtroDettaglioConto";
+import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
 
 const O = "11111111-1111-4111-8111-111111111111";
 const F = "22222222-2222-4222-8222-222222222222";
@@ -32,10 +32,11 @@ describe("cosa c'è dentro una voce del conto", () => {
     expect(costiDellaVoce(costi, { per: "voce", voce: "struttura" }, O, mappa).map((r) => r.costo.id)).toEqual(["a", "e"]);
   });
 
-  it("tutta la voce Materiali comprende le fatture degli ordini; le ditte mai, e un solo tipo nemmeno gli ordini", () => {
+  it("gli ordini documentano i materiali e le squadre documentano i subappalti solo nel dettaglio generale", () => {
     const costi = [costo({ id: "oda", purchase_order_id: "p", amount: 900 }), costo({ id: "ditta", order_external_team_id: "t" }), costo({ id: "libero" })];
     expect(costiDellaVoce(costi, { per: "voce", voce: "materiali" }, O).map((r) => r.costo.id)).toEqual(["libero", "oda"]);
-    expect(costiDellaVoce(costi, { per: "voce", voce: "subappalti" }, O).map((r) => r.costo.id)).toEqual([]);
+    expect(costiDellaVoce(costi, { per: "voce", voce: "subappalti" }, O).map((r) => r.costo.id)).toEqual(["ditta"]);
+    expect(costiDellaVoce(costi, { per: "conto", voce: "subappalti" }, O)).toEqual([]);
     expect(costiDellaVoce(costi, { per: "tipo", tipo: "materiali" }, O).map((r) => r.costo.id)).toEqual(["libero"]);
     // Le «fatture e costi di materiali» del dettaglio: i soli costi diretti, senza gli ordini.
     expect(costiDellaVoce(costi, { per: "conto", voce: "materiali" }, O).map((r) => r.costo.id)).toEqual(["libero"]);
@@ -56,4 +57,33 @@ describe("cosa c'è dentro una voce del conto", () => {
     expect(filtroDelDettaglio("magazzino")).toBeNull();
     expect(costiDellaVoce([costo({ id: "oda", purchase_order_id: "p" }), costo({ id: "libero" })], { per: "ordini" }, O).map((r) => r.costo.id)).toEqual(["oda"]);
   });
+});
+
+it("fattura mista, tre conti omonimi e un unico fornitore: il dettaglio non ripartisce di nuovo", () => {
+  const parti = [
+    { categoria: "Servizi", codice_conto: "30.01", conto_generale_id: "M", importo: 700 },
+    { categoria: "Servizi", codice_conto: "30.02", conto_generale_id: "N", importo: 200 },
+    { categoria: "Servizi", codice_conto: "30.03", conto_generale_id: "T", importo: 100 },
+  ];
+  const mappa = new Map([["conto:m","materiali"],["conto:n","noleggi"],["conto:t","cantiere"]] as const);
+  for (const segno of [1,-1]) {
+    const c = costo({ amount:1000*segno, ripartizione_categorie:parti });
+    let totale=0;
+    for (const [i,voce] of (["materiali","noleggi","cantiere"] as const).entries()) {
+      const filtro = {per:"voce",voce} as const;
+      const righe = costiDellaVoce([c],filtro,O,mappa);
+      expect(righe).toHaveLength(1);
+      expect(righe[0].quota).toBe(parti[i].importo*segno);
+      expect(contiDelDettaglio(c,filtro,O,mappa)).toEqual([{categoria:parti[i].codice_conto+" · Servizi",importo:righe[0].quota}]);
+      totale+=righe[0].quota;
+    }
+    expect(totale).toBe(c.amount);
+  }
+});
+it("noleggio e trasporto al singolare e riga ignota conservano la propria destinazione", () => {
+  const c=costo({ripartizione_categorie:[{categoria:"Noleggio",importo:200},{categoria:"Trasporto",importo:100},{categoria:"Conto non mappato",importo:700}]});
+  expect(costiDellaVoce([c],{per:"voce",voce:"materiali"},O)).toEqual([]);
+  expect(costiDellaVoce([c],{per:"voce",voce:"da_classificare"},O)[0].quota).toEqual(700);
+  expect(costiDellaVoce([c],{per:"voce",voce:"noleggi"},O)[0].quota).toEqual(200);
+  expect(costiDellaVoce([c],{per:"voce",voce:"cantiere"},O)[0].quota).toEqual(100);
 });

@@ -315,3 +315,30 @@ describe('note di credito TD04 dalla fattura vera (A, B, C; split acceso e spent
   if(sc.ritenuta)expect(t(d,'TipoRitenuta')).toEqual(['RT02']);else expect(xml).not.toContain('DatiRitenuta');
  });
 });
+
+describe("Autofatture collegate a originali esteri",()=>{
+ const tipi=[["integrazione_servizi_estero","TD17"],["integrazione_beni_ue","TD18"],["integrazione_beni_extra_ue","TD19"]];
+ function prepara(tipo:string,company_id:string){
+   m.db.tabelle.fatture_ricevute=[{company_id,id:"passiva",numero_fattura:"EXT123",data_fattura:"2026-11-02"}];
+   m.db.tabelle.documenti_fiscali[0]={...documento({...clienti.azienda,tipo_cliente:"Estero",indirizzo_nazione:"PL",indirizzo_provincia:"",indirizzo_cap:"00000",partita_iva:"1234567890"},tipo),fattura_ricevuta_id:"passiva",scadenze_pagamento:[],totale_da_pagare:0};
+ }
+ it.each(tipi)("trasmette %s con riferimento originale senza rate",async(tipo,td)=>{
+   prepara(tipo,"c1");
+   const r=await invia();
+   expect(r.status,await r.text()).toBe(200);
+   expect(xmlInviato()).toContain("<TipoDocumento>"+td+"</TipoDocumento>");
+   expect(xmlInviato()).toContain("<IdDocumento>EXT123</IdDocumento><Data>2026-11-02</Data>");
+   expect(xmlInviato()).not.toContain("<DatiPagamento>");
+ });
+ it("blocca una seconda rata sulla integrazione senza debito",async()=>{
+   prepara(tipi[0][0],"c1");
+   m.db.tabelle.documenti_fiscali[0].scadenze_pagamento=[{data_scadenza:"2026-12-13",importo:122,metodo_pagamento:"MP05"}];
+   expect((await invia()).status).toBe(422);
+   expect(m.fetch).not.toHaveBeenCalled();
+ });
+ it("blocca il riferimento ad altra azienda prima del provider",async()=>{
+   prepara(tipi[0][0],"c2");
+   expect((await invia()).status).not.toBe(200);
+   expect(m.fetch).not.toHaveBeenCalled();
+ });
+});

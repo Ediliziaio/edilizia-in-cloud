@@ -295,7 +295,7 @@ function OrganigrammaContent() {
             </div>
           </div>
           {sites.isError && (
-            <p role="alert" className="text-sm text-orange-700">
+            <p role="alert" className="text-sm text-amber-700">
               {t("Nomi delle sedi non disponibili.")}{" "}
               <button className="underline" onClick={() => sites.refetch()}>
                 {t("Riprova")}

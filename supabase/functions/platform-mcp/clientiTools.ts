@@ -5,7 +5,7 @@
 // chiedeva in chat «creami una commessa per Rossi» restava a metà. Qui:
 //   - cerca_clienti: l'anagrafica clienti (non i contatti CRM, che sono i lead);
 //   - crea_cliente: anagrafica senza accesso al portale, come «Nuovo cliente» veloce;
-//   - risolviCliente: usato da crea_commessa — trova il cliente, e se non c'è lo crea.
+//   - risolviCliente: usato da crea_commessa — trova il cliente e crea una nuova anagrafica solo su richiesta.
 //
 // Il cliente è una riga di `profiles` col ruolo `customer` (vedi create-customer):
 // senza portale non serve un account di accesso, l'id lo genera il codice.
@@ -187,11 +187,16 @@ export async function risolviCliente(
     const uguali = trovati.filter((t) => normalizza(t.nome) === normalizza(nome));
     if (uguali.length === 1) trovati = uguali;
   }
-  if (trovati.length === 1) return { cliente: trovati[0], creato: false };
+  if (trovati.length === 1) {
+    if (normalizza(trovati[0].nome) !== normalizza(nome)) {
+      throw new ToolError(`Corrispondenza parziale: ${elenco(trovati)}. Chiedi conferma del cliente e ripeti con cliente_id.`);
+    }
+    return { cliente: trovati[0], creato: false };
+  }
   if (trovati.length > 1) {
     throw new ToolError(`Ci sono più clienti che corrispondono a «${nome}»: ${elenco(trovati)}. Chiedi all'utente quale e ripeti con cliente_id; se è un cliente nuovo ripeti con cliente_nuovo=true.`);
   }
-  if (!creaSeManca) throw new ToolError(`Nessun cliente «${nome}» in anagrafica. Crealo con crea_cliente, oppure ripeti senza crea_cliente_se_manca=false.`);
+  if (!creaSeManca) throw new ToolError(`Nessun cliente «${nome}» in anagrafica. Chiedi conferma per creare anche il cliente prima di usare crea_cliente_se_manca=true.`);
   return { cliente: await creaClienteAnagrafica(admin, companyId, { ...d, nome }), creato: true };
 }
 
@@ -283,13 +288,14 @@ export const CLIENTI_TOOLS: ToolDef[] = [
       });
       return {
         azienda: az.name, clienti,
-        ...(clienti.length ? {} : { nota: "Nessun cliente trovato. Puoi crearlo con crea_cliente, oppure passare il nome a crea_commessa: lo crea da sé." }),
+        ...(clienti.length ? {} : { nota: "Nessun cliente trovato. Chiedi conferma prima di usare crea_cliente o crea_commessa con crea_cliente_se_manca=true." }),
       };
     },
   },
   {
     name: "crea_cliente",
-    description: "Crea un cliente nell'anagrafica dell'azienda (persona o azienda), senza accesso al portale. Basta il nome. Prima controlla con cerca_clienti che non esista già: se esiste un cliente con la stessa email, P.IVA o lo stesso nome, restituisce quello invece di crearne un doppione.",
+    conferma: true,
+    description: "Dopo conferma esplicita crea un cliente nell'anagrafica dell'azienda (persona o azienda), senza accesso al portale. Basta il nome. Prima controlla con cerca_clienti che non esista già: se esiste un cliente con la stessa email, P.IVA o lo stesso nome, restituisce quello invece di crearne un doppione.",
     scope: "orders:write",
     inputSchema: {
       type: "object",
@@ -332,12 +338,12 @@ export const CLIENTI_TOOLS: ToolDef[] = [
 
 /** Parametri del cliente dentro crea_commessa (stessi nomi, col prefisso). */
 export const CAMPI_CLIENTE_COMMESSA = {
-  cliente: { type: "string", description: "Nome o ragione sociale del cliente. Se è in anagrafica lo collega; se non c'è lo crea." },
+  cliente: { type: "string", description: "Nome o ragione sociale del cliente. Collega un nome esatto e univoco. Per una nuova anagrafica chiedi conferma." },
   cliente_id: { type: "string", description: "Id del cliente da cerca_clienti (da usare quando i nomi sono ambigui)" },
   cliente_email: CAMPI_CLIENTE.email, cliente_telefono: CAMPI_CLIENTE.telefono,
   cliente_azienda: { type: "boolean", description: "true se il cliente è un'azienda o un ente" },
   cliente_partita_iva: CAMPI_CLIENTE.partita_iva, cliente_codice_fiscale: CAMPI_CLIENTE.codice_fiscale,
   cliente_indirizzo: { type: "string", description: "Indirizzo del cliente (residenza o sede)" },
-  cliente_nuovo: { type: "boolean", description: "true per creare un cliente nuovo anche se esiste un omonimo" },
-  crea_cliente_se_manca: { type: "boolean", description: "Di serie true: se il cliente non esiste lo crea. false per fermarsi." },
+  cliente_nuovo: { type: "boolean", description: "Solo dopo conferma esplicita, true per creare un cliente nuovo anche se esiste un omonimo" },
+  crea_cliente_se_manca: { type: "boolean", description: "Solo dopo conferma esplicita della nuova anagrafica. Di default si ferma se manca." },
 };

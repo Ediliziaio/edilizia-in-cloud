@@ -1,3 +1,6 @@
+import { useBillingMode } from "@/contexts/BillingModeContext";
+import { pilotaEstere } from "@/lib/fatturazione/estere";
+import { EsterePilota } from "@/components/fatturazione/EsterePilota";
 import { corrispondePagamento, filtroPagamento, pagamentiRicevute, type FiltroPagamento } from "@/lib/fatturazione/filtroPagamentoRicevute";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { classificaLotti } from "../../../../shared/finance/classificazioneLotti";
@@ -453,6 +456,14 @@ export default function FattureRicevutePage() {
 
   // Dai Tipi dei fornitori si arriva qui con le fatture di quel fornitore già cercate.
   const [parametri, setParametri] = useSearchParams();
+  const [estere,setEstere] = useState(()=>parametri.get("estere")==="1");
+  const [soloXml,setSoloXml] = useState(false);
+  const billingEstere=useBillingMode({facoltativo:true});
+  const pilota=pilotaEstere(companyId)&&puoClassificare&&billingEstere?.isNative;
+  const chiudiEstere=()=>{
+    setEstere(false);
+    if(parametri.has("estere")){const p=new URLSearchParams(parametri);p.delete("estere");setParametri(p,{replace:true});}
+  };
   const fatturaDaAprire = parametri.get("fattura");
   const analisiDaAprire = parametri.get("analisi");
   // I filtri stanno nell'indirizzo e si ricordano (26/11/2026). Prima vivevano in
@@ -1360,6 +1371,10 @@ export default function FattureRicevutePage() {
     }
   };
 
+  if (pilota && estere && companyId) return <EsterePilota key={companyId} company={companyId} ids={[...selezionate]} chiudi={chiudiEstere}
+        importa={()=>{chiudiEstere();setSoloXml(true);setImportaAperto(true)}}
+        pdf={files=>{chiudiEstere();setPdfInCoda(files)}}/>;
+
   // ─── Render ─────────────────────────────────────────────
 
   return (
@@ -1418,6 +1433,7 @@ export default function FattureRicevutePage() {
                 : tr("Classifica con l'AI ({daClassificare})", { daClassificare: String(kpi.daClassificare ?? "") })}
             </Button>
           )}
+          {pilota && <Button variant="outline" size="sm" onClick={()=>{const params=new URLSearchParams(parametri);params.set("estere","1");setParametri(params,{replace:true});setEstere(true)}}>{selezionate.size?"Prepara integrazioni":"Fatture estere"}</Button>}
           <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setImportaAperto(true)}>
             <Upload />
             {tr("Importa XML o PDF")}
@@ -2432,11 +2448,11 @@ export default function FattureRicevutePage() {
       <IntegrazioneRicevutaDialog fattura={daIntegrare} onClose={() => setDaIntegrare(null)} />
       {pagaCosto && <ExpensePaymentDialog key={pagaCosto.costId} costId={pagaCosto.costId} importoProposto={pagaCosto.importo}
         apriInRegistrazione onClose={() => setPagaCosto(null)} />}
-      <ImportaFattureDialog
+      <ImportaFattureDialog soloXml={soloXml}
         aperto={importaAperto}
         companyId={companyId}
         partitaIvaAzienda={partitaIvaAzienda}
-        onChiudi={() => setImportaAperto(false)}
+        onChiudi={() => {setImportaAperto(false);setSoloXml(false)}}
         onImportate={dopoImportazione}
         onPdfAMano={(f) => setPdfInCoda((coda) => [...coda, f])}
       />

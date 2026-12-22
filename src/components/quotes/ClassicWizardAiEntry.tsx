@@ -52,6 +52,6 @@ function ClassicWizardAiSession(props: Props & { open: boolean; onOpenChange: (o
           totalPending={!totals.prezzo_manuale && !items.some(item => !item.is_optional && !['nota', 'subtotale', 'sconto'].includes(item.item_category))}
           taxPending={commercial.taxPending}
           previewNotice={t("Bozza di lavoro separata. Modello e impostazioni del wizard, nessun salvataggio o invio.")} />;
-      } catch (e) { return <p role="alert" className="rounded-xl border bg-white p-6 text-sm text-orange-800">{(e as Error).message}</p>; }
+      } catch (e) { return <p role="alert" className="rounded-xl border bg-white p-6 text-sm text-amber-800">{(e as Error).message}</p>; }
     }} />;
 }

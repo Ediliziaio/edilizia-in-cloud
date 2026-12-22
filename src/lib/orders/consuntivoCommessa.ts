@@ -7,6 +7,7 @@ const cents = (n: number) => Math.round(n * 100);
 export function ultimoSalConfermato(sal: SalCliente[]) {
   const validi = sal.filter(s => s.stato === "approvato" || s.stato === "firmato");
   if (!validi.length || validi.some(s => s.numero_sal == null || !Number.isInteger(s.numero_sal))) return null;
+  if (new Set(validi.map(s => s.numero_sal)).size !== validi.length) return null;
   const max = Math.max(...validi.map(s => s.numero_sal!));
   const ultimi = validi.filter(s => s.numero_sal === max);
   const totale = ultimi[0]?.importo_totale;

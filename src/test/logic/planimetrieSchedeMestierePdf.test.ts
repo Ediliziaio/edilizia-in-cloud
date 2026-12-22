@@ -119,3 +119,34 @@ describe("fascicolo delle schede per mestiere (PDF vero)", () => {
     expect(esito.tavole).toContain("Zona doccia (parete B) - Idraulico");
   });
 });
+
+it("nel PDF le altezze standard si distinguono da quelle rilevate", async () => {
+  const { locale, stato } = bagnoRettangolare();
+  const lavabo = stato.elementi.find(e => e.id === "lavabo")!;
+  delete lavabo.altezza;
+  const wc = stato.elementi.find(e => e.id === "wc")!;
+  wc.quotaDaPavimento = 10;
+  const pdf = await esportaSchedeMestiere({ locale, stato, cartiglio });
+  const testo = (await leggi(pdf.dati)).map(p => p.testo).join(" ").replace(/\s+/g, " ");
+  expect(testo).toMatch(/filo superiore H ~85/);
+  expect(testo).toMatch(/filo superiore H 42/);
+}, 30000);
+
+it("le note lunghe proseguono in appendice senza perdere l'ultima riga", async () => {
+  const { locale, stato } = bagnoRettangolare();
+  const note = { idraulico: Array.from({ length: 65 }, (_, i) => "Verifica scarico " + (i + 1)).join("\n") };
+  const pdf = await esportaSchedeMestiere({ locale, stato, cartiglio, note, mestieri: ["idraulico"] });
+  const pagine = await leggi(pdf.dati);
+  const appendici = pagine.filter((_, i) => pdf.tavole[i].startsWith("Appendice - Note"));
+  expect(appendici.length).toBeGreaterThan(1);
+  expect(appendici.at(-1)?.testo).toContain("Verifica scarico 65");
+  expect(appendici.map(p => p.testo).join(" ").match(/Verifica scarico/g)).toHaveLength(65);
+}, 30000);
+
+it("prepara anche la combinazione idraulico e muratore con tutte le pareti", async () => {
+  const { locale, stato } = bagnoRettangolare();
+  const pdf = await esportaSchedeMestiere({ locale, stato, cartiglio, accorpa: [["idraulico", "muratore"]], pareti: "tutte" });
+  expect(pdf.tavole.some(t => /Idraulico e Muratore/.test(t))).toBe(true);
+  expect(pdf.tavole.some(t => /Elettricista/.test(t))).toBe(true);
+  expect(pdf.tavole.some(t => /Idraulico e Elettricista/.test(t))).toBe(false);
+}, 30000);

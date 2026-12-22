@@ -1,3 +1,4 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import { CompanyWhatsappContactAction } from "@/components/whatsapp-locale/CompanyWhatsappContactAction";
 import { cn } from "@/lib/utils";
 import { QuoteConversionSummary } from "@/components/marketing/preventivi/QuoteConversionSummary";
@@ -603,6 +604,9 @@ export default function QuoteDetail() {
         }
       />
 
+      {companyId && permessi.canEditPreventivi && !permessi.solaLettura && !quote.signed_at && (!rigaDiModulo || idComputoNativo(quote.source)) && (
+        <FaseCommerciale companyId={companyId} id={idComputoNativo(quote.source) ?? quote.id} computo={rigaDiModulo} status={quote.status} />
+      )}
       <PlanimetrieAssociate companyId={companyId} tipo="preventivo" schedaId={id} nascondiSeVuoto />
       {permessi.canEditPreventivi && !modificaEInvia && idComputoNativo(quote.source) && <Button variant="outline" onClick={() => navigate(percorsoComputoNativo(idComputoNativo(quote.source)!))}><FileText className="mr-2 h-4 w-4" />{t("Apri computo del preventivo")}</Button>}
 

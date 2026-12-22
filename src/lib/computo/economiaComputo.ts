@@ -1,4 +1,4 @@
-import { riepilogoProgressivo, voceProgressivaInclusa } from "@/lib/preventivi/progressioneVoce";
+import { riepilogoProgressivo } from "@/lib/preventivi/progressioneVoce";
 /**
  * L'economia del preventivo con computo (29/10/2026, passo «Economia»): il
  * piano dei pagamenti (acconto, SAL, saldo), i margini sul costo stimato delle
@@ -18,7 +18,6 @@ import { riepilogoProgressivo, voceProgressivaInclusa } from "@/lib/preventivi/p
  */
 import { arrotondaDecimale, calcolaVoce, numeroEditor, type BozzaComputo } from "./editorNativo";
 import { durataTotale, normalizzaFasi } from "./cronoprogramma";
-import { calcolaSconto } from "./scontoComputo";
 import { calcolaIvaComputo } from "./ivaComputo";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { analisiVuota, analizzaPreventivo, centesimiCosto, quoteCostiComuni, ripartisciCosto, soldi, type AnalisiCosti } from "@/lib/preventivi/analisiCosti";
@@ -383,24 +382,4 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
     sommaPercentuali, errorePiano, quotaAMisura, ritenuta, cassa, esposizioneMassima, giornoEsposizione, accontoConsigliato, rischi };
 }
 
-/**
- * Il totale del computo per l'elenco dei preventivi (30/10/2026): imponibile scontato,
- * più l'IVA quando è applicata (come la cifra che va in firma). Nullo senza importi.
- */
-export function totaleElencoComputo(bozza: BozzaComputo): number | null {
-  const esclusi = new Set(bozza.capitoliEsclusiPdf);
-  const voci = bozza.voci.filter(voce => !voce.opzionale && voceProgressivaInclusa(voce.progressione_dati) && !esclusi.has(voce.capitolo.trim() || "Opere edili"));
-  let lavori = 0, sicurezza = 0;
-  for (const voce of voci) {
-    const calcolo=calcolaVoce(voce);
-    if(calcolo.importo===null)return null;
-    const importo = calcolo.importo;
-    lavori += importo;
-    if (voce.sicurezza) sicurezza += importo;
-  }
-  const sconto = calcolaSconto(lavori, bozza.sconto, sicurezza);
-  if (sconto.errore) return null;
-  const netto = lavori - sconto.importo;
-  if (netto < 0 || !voci.length) return null;
-  return calcolaIvaComputo(netto, bozza).totale ?? arrotondaDecimale(netto);
-}
+export { totaleElencoComputo } from "./totaleComputo";

@@ -257,7 +257,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
             const isDueToday = !isPaid && !isCancelled && daysLeft === 0;
             const isDueSoon = !isPaid && !isCancelled && daysLeft > 0 && daysLeft <= 7;
             const tipoInfo = TIPO_LABELS[s.tipo] || { label: s.tipo, color: "bg-muted text-muted-foreground" };
-            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : isDueSoon ? "bg-orange-50/50 dark:bg-orange-950/10" : "";
+            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : isDueSoon ? "bg-amber-50/50 dark:bg-amber-950/10" : "";
             const controparte = controparteScadenza(s);
             const documento = s.invoices?.invoice_number ? `Fatt. ${s.invoices.invoice_number}` : s.company_costs?.name ? "Costo" : null;
             const commesse = commesseScadenza(s);

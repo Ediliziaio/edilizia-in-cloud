@@ -289,7 +289,7 @@ export function SilvioProgrammatePanel({ open, onClose }: { open: boolean; onClo
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={cn(
                 "inline-flex items-center gap-1 text-[11px] font-medium",
-                done ? "text-slate-400" : tone === "overdue" ? "text-rose-600" : tone === "today" ? "text-orange-600" : "text-slate-500",
+                done ? "text-slate-400" : tone === "overdue" ? "text-rose-600" : tone === "today" ? "text-amber-600" : "text-slate-500",
               )}>
                 {tone === "overdue" ? <AlertTriangle className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />}
                 {done

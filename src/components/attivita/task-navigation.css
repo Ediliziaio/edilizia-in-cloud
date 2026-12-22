@@ -1,0 +1,52 @@
+.task-collaboration {
+  container-type: inline-size;
+}
+@container (max-width: 459px) {
+  .task-section-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .task-navigation .task-section {
+    flex-direction: row;
+    min-height: 2.75rem;
+    gap: 0.3rem;
+    border-radius: 0.5rem;
+    border-bottom: 0;
+  }
+  .task-navigation .task-section-count {
+    position: static;
+    flex-shrink: 0;
+  }
+  .task-navigation .task-section > svg {
+    flex-shrink: 0;
+    width: 1rem;
+  }
+  .task-follow-label {
+    display: none;
+  }
+}
+@container (max-width: 369px) {
+  .task-navigation .task-section {
+    flex-direction: column;
+    gap: 0.125rem;
+  }
+  .task-navigation .task-section-count {
+    position: absolute;
+  }
+}
+@container (max-width: 324px) {
+  .task-mark-read span {
+    display: none;
+  }
+}
+
+.task-collaboration textarea.task-message-input {
+  resize: none;
+}
+
+@container (max-width: 369px) {
+  .task-navigation .task-tools > button,
+  .task-navigation .task-mark-read {
+    padding-inline: .25rem;
+    gap: .25rem;
+  }
+}

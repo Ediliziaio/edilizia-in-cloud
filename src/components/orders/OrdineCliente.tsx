@@ -16,6 +16,8 @@ interface Cliente {
 
 interface OrdineClienteProps {
   customer: Cliente | null;
+  clienteCollegato?: boolean;
+  modificaClienteUrl?: string;
   ruolo?: "cliente" | "committente";
   snapshot?: { name?: string | null; email?: string | null; phone?: string | null };
   /** Indirizzo del CANTIERE (orders.indirizzo_lavori): non è quello del
@@ -54,13 +56,16 @@ function BloccoCantiere({ indirizzo }: { indirizzo?: string | null }) {
 const normalizzaIndirizzo = (v?: string | null) => (v ?? "").toLocaleLowerCase("it-IT").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const stessoIndirizzo = (a?: string | null, b?: string | null) => !!normalizzaIndirizzo(a) && normalizzaIndirizzo(a) === normalizzaIndirizzo(b);
 
-export function OrdineCliente({ customer, snapshot, indirizzoLavori, ruolo = "cliente" }: OrdineClienteProps) {
+export function OrdineCliente({ customer, clienteCollegato, modificaClienteUrl, snapshot, indirizzoLavori, ruolo = "cliente" }: OrdineClienteProps) {
   const t = useT();
   if (!customer) {
     return (
       <QuoteCard title={ruolo === "committente" ? t("Committente") : t("Cliente")} icon={<User className="h-4 w-4" />}>
-        <p className="text-sm font-medium text-slate-700">{snapshot?.name || t("Cliente non disponibile")}</p>
-        {snapshot?.name && <p className="mt-1 text-xs text-slate-500">{t("Dati salvati nella commessa · anagrafica non collegata")}</p>}
+        <p className="text-sm font-medium text-slate-700">{snapshot?.name?.trim() || (clienteCollegato === false && ruolo === "cliente" ? t("Cliente da collegare") : t("Cliente non disponibile"))}</p>
+        {clienteCollegato === false && ruolo === "cliente" && <>
+          <p className="mt-1 text-xs text-slate-500">{t("Questa commessa non è collegata a un cliente in anagrafica.")}</p>
+          {modificaClienteUrl && <Link className="mt-2 inline-flex text-sm font-medium text-primary underline" to={modificaClienteUrl}>{t("Collega cliente")}</Link>}
+        </>}
         {emailDaMostrare(snapshot?.email) && <p className="mt-2 break-all text-sm text-slate-500">{emailDaMostrare(snapshot?.email)}</p>}
         {snapshot?.phone && <p className="text-sm text-slate-500">{snapshot.phone}</p>}
         <BloccoCantiere indirizzo={indirizzoLavori} />

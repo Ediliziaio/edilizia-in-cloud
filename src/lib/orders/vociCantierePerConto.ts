@@ -7,7 +7,7 @@
  * Qui la voce la decide il CONTO DI COSTO, parte per parte (`partiPerCategoria`):
  *   1. la scelta dell'azienda (tabella `conti_costo_voce_cantiere`, vedi la bozza in docs/bozze);
  *   2. la mappa di serie, per le categorie di base e i nomi che la piattaforma scrive da sé;
- *   3. il tipo del fornitore, com'era prima;
+ *   3. il tipo del fornitore solo su un costo non diviso;
  *   4. niente di tutto questo: «da classificare», separato dai veri oneri di cantiere.
  *
  * Modulo puro: niente React, niente Supabase. La somma delle parti è sempre l'importo.
@@ -52,15 +52,15 @@ export function chiaveConto(conto: string | null | undefined): string {
  * il primo non dice niente, gli altri due hanno già la loro riga nel conto economico.
  */
 const DI_SERIE: Record<VoceCantiere, string[]> = {
-  materiali: ["materiali", "materiale", "materie prime", "materiali edili", "materiali di consumo", "consumabili", "ferramenta", "fornitori", "acquisti"],
+  materiali: ["materiali", "materiale", "acquisto materiali", "materie prime", "materiali edili", "materiali di consumo", "consumabili", "ferramenta", "fornitori", "acquisti"],
   manodopera: ["personale", "stipendi", "stipendio", "dipendenti", "salari"],
   subappalti: ["subappalti", "subappalto", "squadre esterne", "squadre"],
   professionisti: ["professionisti", "consulenze professionali"],
   noleggi: [
-    "noli attrezzature", "noli servizi", "noli e servizi", "noleggi", "noli", "noleggio attrezzature", "noleggio mezzi attrezzature",
+    "noleggio", "nolo", "noleggio mezzi", "noli attrezzature", "noli servizi", "noli e servizi", "noleggi", "noli", "noleggio attrezzature", "noleggio mezzi attrezzature",
     "noleggio mezzi e attrezzature", "trasporti noleggi", "trasporti e noleggi", "mezzi", "veicoli", "carburanti", "carburante",
   ],
-  cantiere: ["trasporti", "trasporti logistica", "spedizioni", "attrezzature", "servizi generali", "smaltimento rifiuti", "smaltimenti"],
+  cantiere: ["trasporto", "spese di trasporto", "trasporti", "trasporti logistica", "spedizioni", "attrezzature", "servizi generali", "smaltimento rifiuti", "smaltimenti"],
   struttura: [
     "utenze", "assicurazioni", "affitti", "affitto", "immobili", "leasing", "manutenzioni", "tasse imposte", "spese bancarie",
     "generali", "spese generali", "finanza enti", "software", "telefonia", "inps", "inail", "contributi", "f24",
@@ -132,20 +132,17 @@ export function partiPerVoce(
 
   const parti: ParteVoce[] = partiPerCategoria(costo, importo).map((p) => {
     // Il conto del piano del costo vale quando il costo non è diviso: le parti hanno già il loro.
-    const candidati = [!divisa && costo.conto_generale_id ? `conto:${costo.conto_generale_id}` : null, p.categoria];
+    const id = divisa ? p.conto_generale_id : costo.conto_generale_id;
+    const etichetta = p.codice_conto ? [p.codice_conto, p.categoria].filter(Boolean).join(" · ") : p.categoria;
+    const candidati = [id ? `conto:${id}` : null, p.categoria];
     for (const conto of candidati) {
       const trovata = voceDelConto(conto, opzioni.mappa);
-      if (trovata) return { voce: trovata.voce, importo: p.importo, conto: p.categoria, origine: trovata.origine };
+      if (trovata) return { voce: trovata.voce, importo: p.importo, conto: etichetta, origine: trovata.origine };
     }
-    if (tipo) return { voce: voceDaTipoFornitore(tipo) as VoceCantiere, importo: p.importo, conto: p.categoria, origine: "tipo_fornitore" };
-    return { voce: "da_classificare", importo: p.importo, conto: p.categoria, origine: "nessuna" };
+    if (!divisa && tipo) return { voce: voceDaTipoFornitore(tipo) as VoceCantiere, importo: p.importo, conto: etichetta, origine: "tipo_fornitore" };
+    return { voce: "da_classificare", importo: p.importo, conto: etichetta, origine: "nessuna" };
   });
 
-  const differenza = cent(importo - parti.reduce((s, p) => s + p.importo, 0));
-  if (differenza !== 0 && parti.length > 0) {
-    const grande = parti.reduce((a, b) => (Math.abs(b.importo) > Math.abs(a.importo) ? b : a));
-    grande.importo = cent(grande.importo + differenza);
-  }
   return parti;
 }
 

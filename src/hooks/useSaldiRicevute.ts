@@ -36,3 +36,24 @@ export function useSaldiRicevute(companyId: string | null | undefined, anno: str
     },
   });
 }
+
+// Stessa proiezione della fattura. Trasferisce solo i saldi dei documenti visibili nella voce aperta.
+export function useSaldiVoce(companyId: string | undefined, userId: string | undefined, ids: string[]) {
+  const chiavi = [...new Set(ids)].sort();
+  return useQuery({
+    queryKey: ["fatture-ricevute-pagamento", "saldi", companyId, "voce", userId, chiavi],
+    enabled: !!companyId && !!userId && chiavi.length > 0,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const saldi = new Map<string, SaldoRicevuta>();
+      for (let i = 0; i < chiavi.length; i += 100) {
+        const righe = await tutteLePagine<SaldoRicevuta>((from, to) => supabase
+          .rpc("fatture_ricevute_saldi" as never, { p_company_id: companyId!, p_anno: null } as never)
+          .in("id", chiavi.slice(i, i + 100))
+          .order("id").range(from, to).abortSignal(signal) as unknown as PromiseLike<{ data: SaldoRicevuta[] | null; error:unknown }>);
+        for (const r of righe) saldi.set(r.id, r);
+      }
+      return saldi;
+    },
+  });
+}

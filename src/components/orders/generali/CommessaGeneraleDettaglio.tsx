@@ -1,3 +1,9 @@
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
+import { FiltriQuadro } from "./piano/QuadroScenari";
+import { useConIvaRicordato, usePianoInVista } from "@/hooks/useIvaPiano";
+import { EsitoVendite } from "./unita/EsitoVendite";
+import { useAggiornamentiGenerale } from "@/hooks/useAggiornamentiGenerale";
 import { euroPreciso } from "./unita/aspetto";
 import "../commessa-workspace.css";
 // src/components/orders/generali/CommessaGeneraleDettaglio.tsx
@@ -7,6 +13,7 @@ import "../commessa-workspace.css";
 // Da telefono si legge soltanto: creare, collegare e modificare si fa da tablet o computer.
 // I moduli (contratto, piano economico, unità, investitori, documenti) aggiungono le loro
 // schede accanto a «Panoramica», solo quando sono pronti e accesi dal modello (schede.tsx).
+import "./piano/direzione.css";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRightLeft, ArrowUpRight, Banknote, Building2, CalendarRange, ChartNoAxesCombined, ChevronDown, ClipboardList, CircleDollarSign, FileCheck2, FolderOpen, HardHat, Info, Landmark, LayoutDashboard, Link2, ListChecks, MoreHorizontal, Pencil, Plus, Search, TrendingUp, Unlink, Wallet } from "lucide-react";
@@ -65,6 +72,7 @@ const VerificaOperazione = lazy(() => import("./VerificaOperazione"));
 
 export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }) {
   const { data: r, isLoading, isError, refetch } = useRiepilogoGenerale(generaleId);
+  useAggiornamentiGenerale(generaleId, r?.figlie);
   const costiComuni = useQuoteCostiComuni(r);
   const { quote } = costiComuni;
   const permissions = usePermissions();
@@ -406,6 +414,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
           <TabsContent value="panoramica" className="mt-2.5 space-y-3">{panoramica}</TabsContent>
           {schede.map((x) => (
             <TabsContent key={x.id} value={x.id} className="mt-2.5">
+              {x.id === "unita" && <EsitoVendite key={generaleId} r={r} modifica={puoModificare}/>}
               <x.Scheda {...propsScheda} />
             </TabsContent>
           ))}
@@ -434,7 +443,7 @@ function Numero({ etichetta, valore, nota, tono, href, tipo = "valore" }: { etic
   return (
     <div className={cn("generale-kpi", `generale-kpi--${tipo}`, tono === "verde" && "generale-kpi--positive", tono === "rosso" && "generale-kpi--negative")}>
       <p className="generale-kpi-label"><Icona aria-hidden="true" />{etichetta}</p>
-      <p className={cn("generale-kpi-value tabular-nums", tono === "rosso" && "generale-negative", tono === "verde" && "generale-positive")}>{href ? <Link to={href} aria-label={etichetta} className="rounded underline decoration-white/30 underline-offset-4 hover:decoration-white focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}</p>
+      <p className={cn("generale-kpi-value tabular-nums", tono === "rosso" && "generale-negative", tono === "verde" && "generale-positive")}>{href ? <Link to={href} aria-label={etichetta} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}</p>
       {nota && <p className="generale-kpi-note">{nota}</p>}
     </div>
   );
@@ -586,16 +595,51 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const sintesiVuota = quadroCompleto && barraLavori && fabbisognoNelMargine
     && !numeri.some((x) => x.id === "residuo" || x.id === "assegnare");
 
+  const [, , pref] = useConIvaRicordato(r.generale.modello, r.generale.id);
+  const filtri = conPrevReale && inPanoramica && dettagliAperti && r.permessi.margini && r.permessi.costi && r.permessi.importi
+    && n.reale?.permessi.costi !== false && n.reale?.permessi.importi !== false && !n.isError && !n.isLoading && n.piano && pref;
+  const opzioni = filtri ? pref.scelte : null;
+  const iva = usePianoInVista(n.piano, r.generale.id, !!opzioni?.iva);
+  const lordo = iva.conIva && riepilogoIvaVendite(iva.conIva, opzioni?.simulazione);
+  const stimaFinale = opzioni?.vista === "stima";
+  const totali = n.piano?.confronto.totali;
+  const valori = stimaFinale && totali ? numeriOperazione({
+    venditaPrevista: totali.ricavi.stima, costiPrevisti: totali.costi.stima, venduto, speso, superficie,
+  }) : numeriPrevReale;
+  const mostraPicco = opzioni?.picco !== false;
+  const [sintesiId, setSintesiId] = useState<string | null>(null);
+  const puoSintetizzare = confrontoMargine && r.permessi.margini && r.generale.modello === "sviluppo" && dettagliAperti;
+  const sintetica = puoSintetizzare && sintesiId === r.generale.id;
+
   return (
     <section aria-labelledby="generale-numeri-titolo" className="generale-hero">
       <header className="generale-hero-heading">
         <div className="flex-wrap"><span className="generale-hero-icon"><LayoutDashboard aria-hidden="true" /></span><h2 id="generale-numeri-titolo">{tr("La commessa in numeri")}</h2>{budgetInBozza && <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-xs">{tr("Piano in bozza")}</span>}</div>
-        {(mostraDettaglio || compatto) && <button type="button" className="generale-kpi-toggle"
-          aria-label={aperto ? tr("Riduci i numeri") : compatto ? tr("Mostra i numeri") : tr("Dettaglio dei numeri")} aria-expanded={aperto}
-          aria-controls={compatto ? "generale-numeri-sintesi generale-numeri-dettaglio" : "generale-numeri-indicatori generale-numeri-dettaglio"}
-          onClick={alterna}>
-          <span>{aperto ? tr("Riduci") : compatto ? tr("Mostra") : tr("Dettaglio")}<span className="generale-kpi-toggle-suffisso"> {aperto || compatto ? tr("i numeri") : tr("dei numeri")}</span></span><ChevronDown className={cn("size-3.5", aperto && "rotate-180")} aria-hidden="true" />
-        </button>}
+        <div className="ml-auto flex-wrap justify-end">
+          {puoSintetizzare && (
+            <button type="button" className={cn("generale-kpi-toggle min-w-28 justify-center", sintetica && "!bg-white !text-slate-900")}
+              aria-controls="generale-numeri-dettaglio"
+              onClick={() => setSintesiId(sintetica ? null : r.generale.id)}>
+              {sintetica ? tr("Vista completa") : tr("Vista sintetica")}
+            </button>
+          )}
+          {filtri && <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className="generale-kpi-toggle">
+                {tr("Importi")} <ChevronDown className="size-3.5" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="max-h-[min(80vh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-24px)] overflow-y-auto">
+              <FiltriQuadro pref={pref} modello={r.generale.modello} compatto />
+            </PopoverContent>
+          </Popover>}
+          {(mostraDettaglio || compatto) && <button type="button" className="generale-kpi-toggle"
+            aria-label={aperto ? tr("Riduci i numeri") : compatto ? tr("Mostra i numeri") : tr("Dettaglio dei numeri")} aria-expanded={aperto}
+            aria-controls={compatto ? "generale-numeri-sintesi generale-numeri-dettaglio" : "generale-numeri-indicatori generale-numeri-dettaglio"}
+            onClick={alterna}>
+            <span>{aperto ? tr("Riduci") : compatto ? tr("Mostra") : tr("Dettaglio")}<span className="generale-kpi-toggle-suffisso"> {aperto || compatto ? tr("i numeri") : tr("dei numeri")}</span></span><ChevronDown className={cn("size-3.5", aperto && "rotate-180")} aria-hidden="true" />
+          </button>}
+        </div>
       </header>
       <div id="generale-numeri-sintesi" className={cn("generale-kpi-grid", compatto && !aperto && "!hidden", sintesiVuota && "!hidden")}>
         {r.permessi.importi
@@ -606,7 +650,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
           <>
             {r.permessi.costi && mostraSpeso && <Numero tipo="capitale" etichetta={tr("Speso finora")} valore={euro(speso)} href={linkCosti}
               nota={budget !== null && budget > 0 ? `${budgetInBozza ? tr("su {importo} di costi in bozza", { importo: euro(budget) }) : tr("su {importo} di budget", { importo: euro(budget) })}${budgetCompleto ? "" : ` · ${tr("stime da completare")}`}` : undefined} />}
-            {r.permessi.importi && conCapitale && !fabbisognoNelMargine && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={tr("picco di capitale previsto")} />}
+            {r.permessi.importi && conCapitale && mostraPicco && !fabbisognoNelMargine && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={tr("picco di capitale previsto")} />}
           </>
         ) : r.permessi.importi && (
           <>
@@ -628,7 +672,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
                   nota={giorniAllaFine >= 0 ? tr("scadenza contrattuale {data}", { data: String(dataIt(fineContratto!) ?? "") }) : penale ? (penale.alTetto ? tr("penale maturata {importo} (al tetto)", { importo: euro(penale.importo) }) : tr("penale maturata {importo}", { importo: euro(penale.importo) })) : tr("scadenza {data}, penale non indicata", { data: String(dataIt(fineContratto!) ?? "") })}
                 />
               )}
-              {!costruzione && numeri.some((x) => x.id === "capitale") && r.permessi.margini && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={n.piano?.calendarioCompleto === false ? (n.voci.some((v) => v.importo > 0 && !v.mese) ? tr("completa il calendario del piano") : tr("completa le stime del piano")) : tr("picco di capitale previsto")} />}
+              {!costruzione && mostraPicco && numeri.some((x) => x.id === "capitale") && r.permessi.margini && <Numero tipo="capitale" etichetta={tr("Fabbisogno stimato")} valore={euro(di("capitale"))} nota={n.piano?.calendarioCompleto === false ? (n.voci.some((v) => v.importo > 0 && !v.mese) ? tr("completa il calendario del piano") : tr("completa le stime del piano")) : tr("picco di capitale previsto")} />}
               {numeri.some((x) => x.id === "assegnare") && (
                 <Numero
                   etichetta={appalto ? tr("Da assegnare") : tr("Stima meno prezzi unità")}
@@ -690,27 +734,37 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
             const pagatiCosti = n.piano!.pagatoNoto !== false ? tot.costi.pagato : null;
             const ripartizione = n.inVista?.criteri && Object.keys(n.inVista.criteri).length ? "Residui comuni ripartiti per categoria." : n.piano!.costiComuni.ripartizione.motivo;
             return (
-              <Link to={linkPiano!} title={ripartizione} className="block rounded-md border border-current/20 px-3 py-2 text-sm hover:underline">
+              <Link to={linkPiano!} title={ripartizione} className="block rounded-md border border-current/20 px-3 py-2 text-sm hover:bg-white/5 focus-visible:outline focus-visible:outline-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <strong>Margine a fine operazione · {budgetInBozza ? "Bozza" : "Piano"}</strong>
                   <span className="text-xs">Apri il dettaglio del piano →</span>
                 </div>
                 {!budgetCompleto && <p className="mt-1 text-xs font-medium">Stima provvisoria · mancano voci da quantificare. Il margine può cambiare.</p>}
                 {tot.ricavi.stima > 0 && tot.costi.stima > 0 &&
-                  <div className={cn("mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 tabular-nums", fabbisognoNelMargine ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+                  <div className={cn("mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 tabular-nums", fabbisognoNelMargine && mostraPicco ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
                     <div><span className="block text-xs">Margine a budget</span>{euro(tot.margine.previsto)}</div>
                     <div><span className="block text-xs">Stima aggiornata</span><strong>{euro(tot.margine.stima)}</strong></div>
                     <div><span className="block text-xs">Variazione sul budget</span>
                       <span className={cn(scost < 0 && "generale-negative", scost > 0 && "generale-positive")}>{scost > 0 ? "+" : ""}{euro(scost)}</span></div>
-                    {fabbisognoNelMargine && <div><span className="block text-xs">{tr("Fabbisogno stimato")}</span>{euro(di("capitale"))}</div>}
+                    {fabbisognoNelMargine && mostraPicco && <div><span className="block text-xs">{tr("Fabbisogno stimato")}</span>{euro(di("capitale"))}</div>}
                   </div>}
-                <p className="mt-1.5 text-xs tabular-nums">Costi registrati {euro(tot.costi.reale)}{pagatiCosti !== null && <> ({tr("di cui pagati {importo}", { importo: euro(pagatiCosti) })})</>} + a finire {euro(tot.costi.aFinire)} = {euro(tot.costi.stima)}.</p>
+                {!sintetica && <p className="mt-1.5 text-xs tabular-nums">Costi registrati {euro(tot.costi.reale)}{pagatiCosti !== null && <> ({tr("di cui pagati {importo}", { importo: euro(pagatiCosti) })})</>} + a finire {euro(tot.costi.aFinire)} = {euro(tot.costi.stima)}.</p>}
               </Link>
             );
           })()}
           {conPrevReale && (
             <QuadroPrevisionale
-              n={numeriPrevReale}
+              n={valori}
+              sintetica={sintetica}
+              stima={stimaFinale}
+              suiCosti={opzioni?.base === "costi"}
+              ivaVendite={opzioni?.iva && totali ? {
+                netto: totali.ricavi[stimaFinale ? "stima" : "previsto"],
+                lordo: lordo?.totali.ricavi[stimaFinale ? "stima" : "previsto"],
+                simulazione: lordo !== iva.conIva ? opzioni.simulazione : null,
+                errore: iva.errore,
+                parziale: lordo?.ricavi.some(x => x.ivaMancante && x.aliquota == null),
+              } : undefined}
               etichettaVendita={nomeVendite}
               incassato={t.incassato}
               origineVendita={r.generale.valore === null ? tr("dalle commesse") : tr("dalla commessa generale")}
@@ -726,7 +780,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
 
           {/* In costruzione: speso contro lavori fatti, non due barre di cui una sempre al 100%. */}
           {/* La compravendita tiene la sua catena acquisto → lavori → rivendita. */}
-          {conBudget && !catena ? (
+          {sintetica ? null : conBudget && !catena ? (
             <SpesaControLavori speso={speso!} budget={budget!} avanzamento={lavori.percento} fasi={lavori.fasi} avviate={lavori.avviate} budgetParziale={!budgetCompleto} budgetInBozza={budgetInBozza} linkCosti={linkCosti} linkPiano={linkPiano} />
           ) : r.permessi.importi && barre.length > 0 && (
             <div className="generale-hero-progress">

@@ -166,6 +166,7 @@ export function CostsTable({
     dueDate: (c: UnifiedCost) => parseCostDate(c.due_date),
     status: (c: UnifiedCost) => {
       if (costoAnnullato(c as unknown as CostoForseAnnullato)) return "Annullato";
+      if (c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return "Stima";
       if (c.is_paid) return "Pagato";
       const d = parseCostDate(c.due_date);
       if (!d) return "Da pianificare";
@@ -218,6 +219,7 @@ export function CostsTable({
       totalNet += c.amount;
       totalVat += vatAmount;
       totalGross += grossAmount;
+      if (c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return;
       if (c.is_paid) { paidNet += c.amount; paidGross += grossAmount; }
       else { unpaidNet += c.amount; unpaidGross += grossAmount; }
     });
@@ -253,6 +255,7 @@ export function CostsTable({
       return <Badge variant="outline" className="border-slate-400 text-slate-600">{t("Annullato")}</Badge>;
     }
 
+    if (cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return <Badge variant="outline">{t("Stima personale")}</Badge>;
     if (cost.is_paid) {
       const paidLabel = cost.paid_date ? t("Pagato il {data}", { data: format(parseISO(cost.paid_date), "dd/MM/yyyy", { locale: dateFnsCampo() }) }) : t("Pagato");
       return (
@@ -475,7 +478,7 @@ export function CostsTable({
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-[13px] font-semibold leading-tight tabular-nums">{formatCurrency(grossM)}</p>
-                  {cost.is_paid ? (
+                  {cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY) ? <p className="text-xs">{t("Stima")}</p> : cost.is_paid ? (
                     <p className="mt-0.5 text-[11px] leading-tight text-emerald-700">{t("Pagato")}</p>
                   ) : payable ? (
                     <button
@@ -541,7 +544,7 @@ export function CostsTable({
                 const isOverdue = !annullatoRiga && !cost.is_paid && dueDate && dueDate < todayRef;
                 const isExpiring = !annullatoRiga && !cost.is_paid && dueDate && dueDate >= todayRef && dueDate <= soonRef;
                 return (
-                  <TableRow key={cost.id} className={`${isOverdue ? "bg-red-50/60 dark:bg-red-900/10" : isExpiring ? "bg-orange-50/60 dark:bg-orange-900/10" : cost.isFromOrder ? "bg-orange-50/30 dark:bg-orange-900/5" : ""} ${isSelected ? "bg-muted/50" : ""}`}>
+                  <TableRow key={cost.id} className={`${isOverdue ? "bg-red-50/60 dark:bg-red-900/10" : isExpiring ? "bg-amber-50/60 dark:bg-amber-900/10" : cost.isFromOrder ? "bg-amber-50/30 dark:bg-amber-900/5" : ""} ${isSelected ? "bg-muted/50" : ""}`}>
                     <TableCell>
                       {!cost.isFromOrder && !soloLettura ? (
                         <Checkbox checked={isSelected} onCheckedChange={() => onToggleSelect(cost.id)} aria-label={t("Seleziona {name}", { name: String(cost.name ?? "") })} />

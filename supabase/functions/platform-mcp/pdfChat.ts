@@ -242,6 +242,13 @@ export async function generaPdfChat(
       blob: incorpora ? codificaPdf(bytes) : undefined,
     };
   }
+  return {
+    ...await copiaPdfTemporanea(admin, cid, id, bytes, incorpora),
+    modello: i.nome, chiave: i.chiave, progetto_id: id,
+  };
+}
+
+export async function copiaPdfTemporanea(admin: DB, cid: string, id: string, bytes: Uint8Array, incorpora: boolean) {
   const path = cid + "/" + id + "/" + crypto.randomUUID() + ".pdf";
   const bucket = admin.storage.from("mcp-pdf-chat");
   const { error } = await bucket.upload(path, bytes, {
@@ -264,15 +271,7 @@ export async function generaPdfChat(
       console.warn("Pulizia copie PDF da riprovare")
     ),
   );
-  const blob = incorpora ? codificaPdf(bytes) : undefined;
-  return {
-    link_pdf: data.signedUrl,
-    valido_per: "15 minuti",
-    modello: i.nome,
-    chiave: i.chiave,
-    progetto_id: id,
-    blob,
-  };
+  return { link_pdf: data.signedUrl, valido_per: "15 minuti", blob: incorpora ? codificaPdf(bytes) : undefined };
 }
 
 export function rispostaPdf(result: Record<string, unknown>) {

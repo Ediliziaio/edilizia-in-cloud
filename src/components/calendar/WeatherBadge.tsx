@@ -42,7 +42,7 @@ export function WeatherBadge({ weather, size = "sm", showTemp = false }: Weather
           <p className="text-xs">{weather.minTemp}° – {weather.maxTemp}°C</p>
           {weather.precip > 0 && <p className="text-xs text-blue-600">{t("{mm}mm precipitazioni", { mm: weather.precip })}</p>}
           {isHeavyRain && <p className="text-xs text-red-500 font-medium">⚠️ {t("Lavori esterni sconsigliati")}</p>}
-          {isRainy && !isHeavyRain && <p className="text-xs text-orange-500">⚠️ {t("Rischio pioggia")}</p>}
+          {isRainy && !isHeavyRain && <p className="text-xs text-amber-500">⚠️ {t("Rischio pioggia")}</p>}
           {!isRainy && <p className="text-xs text-green-500">✓ {t("Ideale per lavori esterni")}</p>}
         </TooltipContent>
       </Tooltip>
@@ -108,7 +108,7 @@ export function WeatherBadgeMulti({ locations, size = "sm", showTemp = false }: 
             <p className="text-xs">{loc.minTemp}° – {loc.maxTemp}°C</p>
             {loc.precip > 0 && <p className="text-xs text-blue-600">{t("{mm}mm precipitazioni", { mm: loc.precip })}</p>}
             {isHeavyRain && <p className="text-xs text-red-500 font-medium">⚠️ {t("Lavori esterni sconsigliati")}</p>}
-            {isRainy && !isHeavyRain && <p className="text-xs text-orange-500">⚠️ {t("Rischio pioggia")}</p>}
+            {isRainy && !isHeavyRain && <p className="text-xs text-amber-500">⚠️ {t("Rischio pioggia")}</p>}
             {!isRainy && <p className="text-xs text-green-500">✓ {t("Ideale per lavori esterni")}</p>}
           </TooltipContent>
         </Tooltip>

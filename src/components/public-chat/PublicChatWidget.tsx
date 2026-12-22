@@ -10,6 +10,7 @@
  * Per embed esterno (su sito non-React) → usare il loader script
  * `public-chat-loader.ts` che monta dinamicamente questo component.
  */
+import { useFondoChat } from "@/hooks/useAlzaChat";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { MessageCircle, X, Send, Loader2, Minimize2 } from "lucide-react";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
@@ -90,6 +91,7 @@ export function PublicChatWidget({
   defaultOpen = false,
   onQualified,
 }: Props) {
+  const fondoChat = useFondoChat();
   const [open, setOpen] = useState(defaultOpen);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -273,9 +275,7 @@ export function PublicChatWidget({
         className={`fixed ${position === "bottom-right" ? "right-4 sm:right-6" : "left-4 sm:left-6"} z-50 h-14 w-14 rounded-full shadow-lg hover:scale-110 transition-all flex items-center justify-center text-white`}
         style={{
           backgroundColor: primaryColor,
-          // --eic-chat-lift: alzato da StickyBottomBar quando visibile, così
-          // il FAB non copre la barra CTA che occupa la stessa zona.
-          bottom: "calc(1rem + var(--eic-chat-lift, 0px))",
+          bottom: fondoChat,
           transition: "bottom 0.4s ease",
         }}
       >

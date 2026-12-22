@@ -61,6 +61,7 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     ditte: economia.totaleFasi.previsto.ditte + economia.senzaFase.previsto.ditte,
   }), [economia]);
   return {
+    fonti: { phases, materials, allAssignments, vociPreviste: voci.data },
     previsto,
     costo: economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto,
     senzaFaseIncompleto: economia.senzaFase.costoIncompleto,

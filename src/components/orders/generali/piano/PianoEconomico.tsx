@@ -1,3 +1,10 @@
+import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
+import { Rendimenti, Scomposizione } from "./QuadroScenari";
+import { IvaVendite } from "./IvaVendite";
+import { ConsuntivoSviluppo } from "./ConsuntivoSviluppo";
+import { CollegaVendite } from "./CollegaVendite";
+import { scartiVendite } from "@/lib/orders/generali/scartiVendite";
+import { SaldiPiano } from "./SaldiPiano";
 import { AccessoCassa } from "./AccessoCassa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/orders/generali/piano/PianoEconomico.tsx
@@ -106,7 +113,7 @@ import { meseCorrente } from "@/lib/orders/generali/avvio";
 import { avvisoSenzaMese, avvisoStimeMancanti, type RigaReale, type Scenario } from "@/lib/orders/generali/pianoConti";
 import type { VersionePiano } from "@/lib/orders/generali/pianoLettura";
 import { cn } from "@/lib/utils";
-import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { controllaBudget, stimaMancante } from "@/lib/orders/generali/budgetCompletezza";
 import { CompletezzaBudget } from "./CompletezzaBudget";
 import { StoricoBusinessPlan } from "./StoricoBusinessPlan";
@@ -209,6 +216,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     costiPct: 0,
   });
   const [dettaglio, setDettaglio] = useState<DettaglioAperto | null>(null);
+  const [fonteConfronto, setFonteConfronto] = useState("piano");
   const [mostraPicco, setMostraPicco] = useState(false);
   const [incolla, setIncolla] = useState(false);
   const [importaFile, impostaImportaFile] = useState(
@@ -224,14 +232,14 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   };
   const [approva, setApprova] = useState(false);
   const [calendario, setCalendario] = useState(false);
+  const [conIva, setConIva, pref] = useConIvaRicordato(g.modello, g.id);
   const n = useGeneralePianoNumeri(riepilogo, {
     versioneId,
-    preferenza: "bozza",
+    preferenza: pref && pref.scelte.vista !== "classica" ? "approvata" : "bozza",
     scenario,
   });
   // «Senza IVA / Con IVA»: vale per la vista Voci. Cassa, costi di commessa e andamento restano
   // senza IVA, come fotografie, PDF, Excel e investitori.
-  const [conIva, setConIva] = useConIvaRicordato();
   const ivaVista = usePianoInVista(n.piano, g.id, conIva && vista === "voci");
   const nuova = useNuovaVersionePiano(g.id);
   const elimina = useEliminaBozzaPiano(g.id);
@@ -320,10 +328,21 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
   // `pv` è il piano come si guarda nella vista Voci (con l'IVA se l'interruttore è acceso);
   // `piano` resta senza IVA: rendimenti, cassa e capitale si leggono sempre su quello.
   const pv = ivaVista.piano ?? piano;
-  const t = pv.confronto.totali.margine;
-  const tNetto = piano.confronto.totali.margine;
+  const vendita = riepilogoIvaVendite(pv.confronto, ivaVista.conIva ? pref?.scelte.simulazione : null);
+  const t = piano.confronto.totali.margine;
+  const vedeCosti = riepilogo.permessi.costi && n.reale?.permessi.costi !== false;
+  const vedeImporti = riepilogo.permessi.importi && n.reale?.permessi.importi !== false;
+  const completi = vedeCosti && vedeImporti;
   // Con voci ancora da stimare i numeri si mostrano lo stesso, segnati come provvisori.
   const incompleto = piano.budgetCompleto === false;
+  const confrontoVendite = g.modello === "sviluppo" && riepilogo.permessi.importi && n.reale?.permessi.importi !== false
+    ? scartiVendite(riepilogo.figlie, n.voci, g.valore) : null;
+  const fonti = confrontoVendite ? [
+    { id: "piano", nome: tr("Piano"), cent: confrontoVendite.piano },
+    { id: "unita", nome: tr("Unità"), cent: confrontoVendite.totale },
+    { id: "base", nome: tr("Valore di riferimento"), cent: confrontoVendite.base },
+  ] : [];
+  const riferimento = fonti.find(f => f.id === fonteConfronto && f.cent != null) ?? fonti[0];
   const daStimare = n.voci.filter((x) => stimaMancante(x)).length;
   const apriDati = () => {
     const p = new URLSearchParams(parametri);
@@ -357,7 +376,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
     v.stato === "bozza"
       ? n.approvata
         ? tr("Stai rivedendo il piano: la versione {numero} approvata resta il riferimento finché non approvi questa.", { numero: n.approvata.numero })
-        : tr("In bozza puoi modificare le voci con la matita. Fatturato e pagato derivano dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
+        : tr("In bozza puoi modificare le voci con la matita. Registrato e pagato derivano dai movimenti. Dopo l’approvazione puoi aggiornare «A finire» o creare una revisione.")
       : v.stato === "approvata"
         ? tr("Approvata: il previsto è bloccato. Puoi aggiornare l'a finire; per cambiare il previsto apri una nuova revisione.")
         : tr("Versione superata: si guarda soltanto.");
@@ -472,6 +491,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               )}
               {/* Le azioni rare e definitive stanno in un menu, lontane dagli strumenti di tutti i giorni (07/12/2026). */}
               <AltreAzioniPiano
+                riepilogo={riepilogo}
                 generaleId={g.id}
                 chiusa={!!piano.chiusa}
                 buttaVia={v.stato === "bozza" && n.approvata ? {
@@ -516,43 +536,51 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
 
         {/* Riepilogo economico; Cassa e Costi hanno i propri indicatori. */}
         {vista === "voci" && <>
+          {piano.chiusa && <ConsuntivoSviluppo r={riepilogo} />}
+          {ivaVista.conIva && modificabile && !piano.chiusa && vedeImporti &&
+            <IvaVendite key={v.id} versione={v.id} voci={n.voci}/>}
+          <SaldiPiano dati={pv.confronto} noto={piano.pagatoNoto !== false} lordo={!!ivaVista.conIva} attesa={conIva && !ivaVista.conIva}
+            costi={vedeCosti} ricavi={vedeImporti} />
           <section className="generale-indicators" aria-label={tr("Indicatori del piano economico")}>
             <Numero
               etichetta={tr("Costi finali stimati")}
               provvisorio={incompleto}
-              valore={riepilogo.permessi.costi ? euro(pv.confronto.totali.costi.stima) : tr("Riservato")}
-              nota={riepilogo.permessi.costi ? <>
+              valore={vedeCosti ? euro(pv.confronto.totali.costi.stima) : tr("Riservato")}
+              nota={vedeCosti ? <>
+                <span className="block">Costi a oggi {euro(pv.confronto.totali.costi.reale)}</span>
                 {/* Il conto che prima stava in «Dal budget alla stima finale» (07/12/2026). */}
                 {piano.pagatoNoto !== false
-                  ? tr("Fatturati {fatturato} · pagati {pagato}", { fatturato: euro(pv.confronto.totali.costi.reale), pagato: euro(pv.confronto.totali.costi.pagato) })
-                  : tr("Fatturati {importo}", { importo: euro(pv.confronto.totali.costi.reale) })}
-                <span aria-hidden="true"> · </span>{tr("a finire {importo}", { importo: euro(pv.confronto.totali.costi.aFinire) })}
+                  ? tr("Pagati {pagato}", { pagato: euro(pv.confronto.totali.costi.pagato) }) + " · " + tr("Da saldare sui costi a oggi {importo}", { importo: euro(pv.confronto.totali.costi.daPagare) })
+                  : tr("Saldo non disponibile")}
+                <span aria-hidden="true"> · </span>{tr("Costi futuri stimati {importo}", { importo: euro(pv.confronto.totali.costi.aFinire) })}
                 <span aria-hidden="true"> · </span>{tr("budget {importo}", { importo: euro(pv.confronto.totali.costi.previsto) })}
                 {incompleto && <> <span aria-hidden="true">·</span> {tr(daStimare === 1 ? "{n} voce da stimare" : "{n} voci da stimare", { n: daStimare })}</>}
               </> : undefined}
             />
             <Numero
-              etichetta={tr("Ricavi stimati")}
-              valore={riepilogo.permessi.importi ? euro(pv.confronto.totali.ricavi.stima) : tr("Riservato")}
-              nota={riepilogo.permessi.importi ? [
+              etichetta={tr("Ricavi stimati") + (vendita !== pv.confronto ? " · IVA simulata " + pref.scelte.simulazione + "%" : "")}
+              valore={vedeImporti ? euro(vendita.totali.ricavi.stima) : tr("Riservato")}
+              nota={vedeImporti ? <>
+                {ivaVista.conIva && <Scomposizione netto={piano.confronto} lordo={vendita} scenario="stima" />}
+                {[
                 piano.pagatoNoto !== false
-                  ? tr("Fatturati {fatturato} · incassati {pagato}", { fatturato: euro(pv.confronto.totali.ricavi.reale), pagato: euro(pv.confronto.totali.ricavi.pagato) })
-                  : tr("Fatturati {importo}", { importo: euro(pv.confronto.totali.ricavi.reale) }),
-                tr("Previsto {importo}", { importo: euro(pv.confronto.totali.ricavi.previsto) }),
-              ].join(" · ") : undefined}
+                  ? tr("Incassati {pagato}", { pagato: euro(pv.confronto.totali.ricavi.pagato) }) + " · " + tr("Da incassare {importo}", { importo: euro(pv.confronto.totali.ricavi.daPagare) })
+                  : tr("Saldo non disponibile"),
+                tr("Previsto {importo}", { importo: euro(vendita.totali.ricavi.previsto) }),
+              ].join(" · ")}</> : undefined}
             />
             <Numero
-              etichetta={tr("Margine stimato a fine lavori")}
+              etichetta={tr("Margine stimato a fine lavori") + (ivaVista.conIva ? " · " + tr("Senza IVA") : "")}
               provvisorio={incompleto}
-              valore={euro(t.stima)}
+              valore={incompleto ? tr("Da completare") : euro(t.stima)}
               evidenza={incompleto ? undefined : t.stima < 0 ? "rosso" : "verde"}
               nota={incompleto
-                ? tr("{quota} sui ricavi, prima delle voci da stimare", { quota: quotaTesto(t.stima, pv.confronto.totali.ricavi.stima) })
+                ? tr("Completa le stime per calcolare il margine.")
                 : <><span>{tr("Previsto {importo}", { importo: euro(t.previsto) })}</span>{" · "}<span className={tonoScostamento(t.scostamento, "margine")}>{euroSegno(t.scostamento)}</span>
-                  {ivaVista.conIva && <span className="block"><TestoDiCuiIva vendite={ivaVista.conIva.iva.vendite} acquisti={ivaVista.conIva.iva.acquisti} /></span>}</>}
+                  {completi && ivaVista.conIva && <span className="block"><TestoDiCuiIva vendite={vendita.totali.ricavi.stima - piano.confronto.totali.ricavi.stima} acquisti={ivaVista.conIva.iva.acquisti} /></span>}</>}
             />
             <Numero
-              etichetta={tr("Capitale massimo impegnato")}
+              etichetta={tr("Capitale massimo impegnato") + (ivaVista.conIva ? " · " + tr("Senza IVA") : "")}
               provvisorio={incompleto && budget.calendario.length === 0}
               valore={euro(budget.calendario.length > 0 ? null : piano.capitale.massimoStima)}
               nota={budget.calendario.length > 0
@@ -560,13 +588,34 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
                 : piano.capitale.meseMassimoStima ? tr("Picco a {mese}", { mese: nomeMese(piano.capitale.meseMassimoStima) }) : tr("Previsto {importo}", { importo: euro(piano.capitale.massimoPrevisto) })}
             />
           </section>
-          {g.modello !== "appalto" && riepilogo.permessi.importi && riepilogo.permessi.costi && (
+          {modificabile && confrontoVendite && <CollegaVendite key={v.id} generale={g.id} versione={v.id} voci={n.voci} />}
+          {confrontoVendite && <details className="rounded-lg border bg-card p-3 text-sm tabular-nums">
+            <summary className="cursor-pointer font-medium">{tr("Verifica vendite")} · {tr("Piano")} {euro(confrontoVendite.piano/100)}
+              {" · "}{tr("Unità collegate")} {confrontoVendite.totale == null ? "—" : euro(confrontoVendite.totale/100)}
+              {confrontoVendite.base != null && <> · {tr("Valore di riferimento")} {euro(confrontoVendite.base/100)}</>}
+            </summary>
+            <p className="my-2 text-muted-foreground">{tr("Importi senza IVA. Il riepilogo usa il valore di riferimento se presente. Il piano somma le voci di vendita della versione selezionata.")}</p>
+            {riferimento && <fieldset className="mb-3 rounded-md bg-muted/40 p-3">
+              <legend className="font-medium">{tr("Confronta con")} · {tr("Importi senza IVA")}</legend>
+              {fonti.map(f => <label key={f.id} className="flex flex-wrap items-center gap-2 py-1">
+                <input type="radio" name={`confronto-${v.id}`} checked={riferimento.id === f.id}
+                  disabled={f.cent == null} onChange={() => setFonteConfronto(f.id)} />
+                {f.nome}
+                <strong className="ml-auto">{f.cent == null ? "—" : euro(f.cent / 100)}</strong>
+                <span className="min-w-28 text-right">{f.cent == null || riferimento.cent == null || f.id === riferimento.id
+                  ? "—" : <>Δ {f.cent > riferimento.cent ? "+" : ""}{euro((f.cent - riferimento.cent) / 100)}</>}</span>
+              </label>)}
+            </fieldset>}
+            {confrontoVendite.libere > 0 && <p>{tr("Voci di vendita senza collegamento attivo")} · {confrontoVendite.libere}</p>}
+            {confrontoVendite.righe.map(f=><div key={f.id} className="flex flex-wrap justify-between gap-2 border-t py-2">
+              <strong>{f.nome}</strong><span>{tr("Piano")} {f.budget==null ? tr("Non collegata") : euro(f.budget/100)}</span>
+              <span>{tr("Unità")} {f.prezzo==null ? "—" : euro(f.prezzo/100)}</span>
+              {f.budget!=null && f.prezzo!=null && <span>{tr("Piano meno unità")} {euro((f.budget-f.prezzo)/100)}</span>}
+            </div>)}
+          </details>}
+          {g.modello !== "appalto" && completi && (
             <div className="rounded-lg border bg-card px-3 py-2 text-sm tabular-nums">
-              <div className="flex flex-wrap gap-x-6 gap-y-1">
-                <span>Margine sul capitale massimo <strong>{finoAlPicco.length ? quotaTesto(tNetto.stima, piano.capitale.massimoStima) : "—"}</strong></span>
-                <span>{tr("ROI (margine sui costi)")} <strong>{quotaTesto(tNetto.stima, piano.confronto.totali.costi.stima)}</strong></span>
-                <span>Margine sui ricavi <strong>{quotaTesto(tNetto.stima, piano.confronto.totali.ricavi.stima)}</strong></span>
-              </div>
+              {!incompleto && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={!!finoAlPicco.length} />}
               <p className="mt-0.5 text-[11px] text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>
               {picco && finoAlPicco.length > 0 && <details className="mt-1 text-[13px]" onToggle={e => setMostraPicco(e.currentTarget.open)}>
                 <summary className="cursor-pointer font-medium">Come si arriva a {euro(piano.capitale.massimoStima)} a {nomeMese(picco)}?</summary>
@@ -720,8 +769,8 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             conIva={!!ivaVista.conIva}
             dicuiIva={ivaVista.conIva?.iva ?? null}
             categorieFiltrate={categorie}
-            modificabile={modificabile}
-            aFinireModificabile={aFinireModificabile}
+            modificabile={modificabile && (!conIva || !!ivaVista.conIva)}
+            aFinireModificabile={aFinireModificabile && (!conIva || !!ivaVista.conIva)}
             conApprovato={conApprovato}
             figlie={riepilogo.figlie}
             categorieAzienda={n.reale?.categorie ?? []}
@@ -731,7 +780,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
             {ivaVista.conIva
               ? tr("Importi con IVA in questa tabella; margine sul capitale, ROI, cassa, fotografie, PDF ed Excel restano senza IVA.")
               : tr("Importi al netto dell'IVA; l'IVA che non recuperi va nella voce «IVA non detraibile».")}{" "}
-            {tr("Il fatturato viene dalle commesse dentro la generale e dalle spese portate sulla generale: consuntivo, ordini d'acquisto, fatture ricevute, fatture emesse. Caparre e acconti delle unità sono incassi: diventano ricavo con la fattura o con il rogito.")}
+            {tr("Il registrato include ordini e fatture. Caparre e acconti delle unità sono incassi e diventano ricavi con fattura o rogito.")}
           </p>
           <StoricoBusinessPlan generaleId={g.id} versioneId={v.id} />
         </TabsContent>
@@ -831,11 +880,13 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
  * nulla «a finire») e «Butta via la revisione». Da chiusa, «Riapri l'operazione» resta in vista.
  */
 function AltreAzioniPiano({
+  riepilogo,
   generaleId,
   chiusa,
   buttaVia,
 }: {
   generaleId: string;
+  riepilogo: PropsScheda["riepilogo"];
   chiusa: boolean;
   buttaVia?: { onClick: () => void; pending: boolean };
 }) {
@@ -883,6 +934,7 @@ function AltreAzioniPiano({
             {t("Il piano smette di prevedere costi e ricavi «a finire»: la stima finale diventa quello che è registrato, e così il margine nel Dossier e nei rendiconti. Si può riaprire in ogni momento.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {conferma && <ConsuntivoSviluppo r={riepilogo} verifica />}
         <AlertDialogFooter>
           <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
           <AlertDialogAction onClick={() => cambia(true)}>{t("Chiudi l'operazione")}</AlertDialogAction>
@@ -926,12 +978,6 @@ function Numero({
       )}
     </div>
   );
-}
-
-/** «18,2%» del margine sui ricavi; lineetta se i ricavi sono zero. */
-function quotaTesto(parte: number, base: number) {
-  if (Math.abs(base) < 0.005) return "—";
-  return `${((parte / base) * 100).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
 }
 
 function Avviso({ testo }: { testo: string }) {

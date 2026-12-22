@@ -1,3 +1,4 @@
+import { bloccoBozza } from "@/lib/rendiconti/controlliBozza";
 /**
  * La finestra dei rendiconti di periodo (19/12/2026; prima pannello laterale, che a Florin non piaceva): si apre da «Da fatturare» e da «Storico
  * mensili» su un committente, su una sua commessa o su un rendiconto già fatto. Prima tutto questo si
@@ -39,7 +40,9 @@ const giornoIT = (iso: string | null) => {
 export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: BersaglioPannello | null; onClose: () => void }) {
   const tr = useT();
   const qc = useQueryClient();
-  const { canViewOrderAmounts, canEditOrders } = usePermissions();
+  const permessi = usePermissions();
+  const { canViewOrderAmounts, canEditOrders } = permessi;
+  const blocco = bloccoBozza(permessi);
   const [giornateAperte, setGiornateAperte] = useState<boolean | null>(null);
   const [richiesta, setRichiesta] = useState(0);
   const [editor, setEditor] = useState<{ id: string; orderId: string } | null>(null);
@@ -50,7 +53,7 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
   const commesse = new Set(giornate.map((r) => r.order_id)).size;
   const perCommessa = !b?.orderId && commesse > 1;
   // Poche giornate si vedono subito; tante restano chiuse finché non servono.
-  const mostraGiornate = giornateAperte ?? giornate.length <= 8;
+  const mostraGiornate = giornateAperte ?? (senzaPrezzo > 0 || giornate.length <= 8);
   // Dallo storico si guarda un rendiconto già fatto: niente invito a comporne uno nuovo.
   const daComporre = !b?.salId && giornate.length > 0;
 
@@ -61,7 +64,7 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
           <DialogHeader className="shrink-0 border-b bg-white px-4 py-3 text-left">
             <DialogTitle className="pr-8 text-base">{b.committente}</DialogTitle>
             <DialogDescription className="text-xs">
-              {b.salId ? tr("Rendiconto di periodo") : b.orderId ? b.commessa : tr("Rendiconto unico per tutte le commesse")}
+              {b.salId ? tr("Rendiconto di periodo") : b.orderId ? b.commessa : tr("Una bozza per contratto")}
               {b.salId && b.commessa ? ` · ${b.commessa}` : ""}
             </DialogDescription>
           </DialogHeader>
@@ -76,19 +79,19 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
                 <p className="text-lg font-bold tabular-nums text-slate-900">{formatCurrency(totale)}</p>
               </div>
               <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                <div><dt className="inline text-slate-500">{tr("Giornate")} </dt><dd className="inline font-semibold tabular-nums">{giornate.length}</dd></div>
+                <div><dt className="inline text-slate-500">{tr("Giornalieri e gruppi diretti")} </dt><dd className="inline font-semibold tabular-nums">{giornate.length}</dd></div>
                 <div><dt className="inline text-slate-500">{tr("Periodo")} </dt><dd className="inline font-semibold tabular-nums">{giornoIT(giornate[0].data)} – {giornoIT(giornate[giornate.length - 1].data)}</dd></div>
                 {!b.orderId && <div><dt className="inline text-slate-500">{tr("Commesse")} </dt><dd className="inline font-semibold tabular-nums">{commesse}</dd></div>}
               </dl>
-              {canEditOrders && (
+              {!blocco && (
                 <Button className="ml-auto" onClick={() => setRichiesta((n) => n + 1)}>
-                  <FilePlus2 className="mr-1.5 h-4 w-4" /> {tr("Componi il rendiconto")}
+                  <FilePlus2 className="mr-1.5 h-4 w-4" /> {tr("Verifica anteprima")}
                 </Button>
               )}
               {senzaPrezzo > 0 && (
                 <p role="alert" className="flex w-full items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {tr("{n} righe senza prezzo entrerebbero a zero: apri le giornate evidenziate e metti il prezzo prima di comporre.", { n: senzaPrezzo })}
+                  {senzaPrezzo} {tr("senza prezzo")} · {tr("Apri il giornaliero o la commessa e completa i prezzi.")}
                 </p>
               )}
             </section>
@@ -104,7 +107,7 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
               <button type="button" aria-expanded={mostraGiornate} onClick={() => setGiornateAperte(!mostraGiornate)}
                 className="flex w-full items-center gap-2 px-4 py-2 text-left text-xs hover:bg-slate-50">
                 {mostraGiornate ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                <span className="font-semibold text-slate-900">{tr("Giornate che ci finiranno dentro")}</span>
+                <span className="font-semibold text-slate-900">{tr("Giornalieri e gruppi diretti")}</span>
                 <span className="tabular-nums text-slate-500">{giornate.length}</span>
                 {!mostraGiornate && <span className="text-slate-500">{tr("Mostra")}</span>}
               </button>

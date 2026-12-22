@@ -22,6 +22,7 @@ const NON_CONTROLLATO: Record<CodiceControllo, string> = {
 };
 
 interface AffidabilitaContoProps {
+  soloAvvisi?: boolean;
   orderId: string;
   className?: string;
   /** Aperto in partenza (per esempio quando ci si arriva da un avviso). */
@@ -36,9 +37,15 @@ interface AffidabilitaContoProps {
  * con l'importo in gioco e dove andare a sistemare. Autonomo: basta l'id della
  * commessa. Chi non vede i costi non lo vede.
  */
-export function AffidabilitaConto({ orderId, className, apertoAllInizio = false, onApri }: AffidabilitaContoProps) {
+export function AffidabilitaConto({ orderId, ...props }: AffidabilitaContoProps) {
+  const dati = useAffidabilitaConto(orderId);
+  return <EsitoAffidabilita dati={dati} {...props} />;
+}
+
+export function EsitoAffidabilita({ dati, className, soloAvvisi, apertoAllInizio = false, onApri }:
+  Omit<AffidabilitaContoProps, "orderId"> & { dati: ReturnType<typeof useAffidabilitaConto> }) {
   const t = useT();
-  const { esito, parziale, visibile, isLoading, isError } = useAffidabilitaConto(orderId);
+  const { esito, parziale, visibile, isLoading, isError } = dati;
   const [aperto, setAperto] = useState(apertoAllInizio);
 
   if (!visibile) return null;
@@ -57,13 +64,15 @@ export function AffidabilitaConto({ orderId, className, apertoAllInizio = false,
     ? t("Non controllato: {elenco}.", { elenco: [...new Set(saltati)].join(", ") })
     : null;
 
+  if (esito.daSistemare === 0 && esito.completo && soloAvvisi && !parziale) return null;
   if (esito.daSistemare === 0) {
     return (
       <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border px-3 py-2 text-sm", className)} data-testid="affidabilita-conto">
-        {esito.completo
+        {esito.completo && !parziale
           ? <CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" aria-hidden />
           : <CircleHelp className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
-        <span className="font-medium">{esito.completo ? t("Numeri completi") : t("Nessun problema trovato, ma il controllo non è completo")}</span>
+        <span className="font-medium">{esito.completo && !parziale ? t("Numeri completi") : t("Nessun problema trovato, ma il controllo non è completo")}</span>
+        {parziale && <span className="text-muted-foreground">{t("La commessa ha molte righe: l'elenco può non essere completo.")}</span>}
         {notaSaltati && <span className="text-muted-foreground">{notaSaltati}</span>}
       </div>
     );

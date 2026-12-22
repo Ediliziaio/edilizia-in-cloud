@@ -1,3 +1,4 @@
+import { costiPerDestinazione, quotaAllocata } from "@/lib/orders/quoteCostoCommessa";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,6 +12,8 @@ const db = supabase as any;
 
 export interface CostoRiga {
   id: string;
+  order_work_phase_id?: string | null;
+  mese_competenza?: string | null;
   category?: string | null;
   ripartizione_categorie?: unknown;
   conto_generale_id?: string | null;
@@ -32,19 +35,13 @@ export function quotaCostoDiretto(c: Pick<CostoRiga, "order_id" | "amount" | "al
   if (c.purchase_order_id || c.order_external_team_id) return 0;
   const importo = Number(c.amount) || 0;
   if (Array.isArray(c.allocations) && c.allocations.length > 0) {
-    const pct = c.allocations
-      .filter((a) => (a as { order_id?: unknown })?.order_id === orderId)
-      .reduce((s: number, a) => {
-        const raw = String((a as { pct?: unknown })?.pct ?? "");
-        return s + (/^[0-9]+(\.[0-9]+)?$/.test(raw) ? Number(raw) : 0);
-      }, 0);
-    return (importo * pct) / 100;
+    return quotaAllocata(c,orderId);
   }
   return c.order_id === orderId ? importo : 0;
 }
 
 /** Le colonne che servono a dividere i costi diretti, per tipo del fornitore e per voce. */
-export const CAMPI_COSTO_DIRETTO = "id, order_id, amount, allocations, purchase_order_id, order_external_team_id, category, ripartizione_categorie, conto_generale_id, suppliers(tipo)";
+export const CAMPI_COSTO_DIRETTO = "id, order_id, order_work_phase_id, mese_competenza, amount, allocations, purchase_order_id, order_external_team_id, category, ripartizione_categorie, conto_generale_id, suppliers(tipo)";
 
 /** Costi diretti per tipo del fornitore; «nessuno» senza fornitore o senza tipo. */
 export function direttiPerTipo(costi: Iterable<CostoRiga>, orderId: string): Record<string, number> {
@@ -74,8 +71,12 @@ export function partiDirettePerVoce(costi: Iterable<CostoRiga>, orderId: string,
 }
 
 export function direttiPerVoce(costi: Iterable<CostoRiga>, orderId: string, mappa?: MappaContoVoce | null): Partial<Record<VoceParte, number>> {
+  return sommaParti(partiDirettePerVoce(costi, orderId, mappa));
+}
+
+function sommaParti(parti: ParteVoce[]) {
   const per: Partial<Record<VoceParte, number>> = {};
-  for (const p of partiDirettePerVoce(costi, orderId, mappa)) per[p.voce] = (per[p.voce] ?? 0) + p.importo;
+  for (const p of parti) per[p.voce] = (Math.round((per[p.voce] ?? 0) * 100) + Math.round(p.importo * 100)) / 100;
   return per;
 }
 
@@ -89,11 +90,11 @@ function useCostiDirettiCommessa<T>(orderId: string, abilitato: boolean, select:
     queryFn: async (): Promise<CostoRiga[]> => {
       const campi = CAMPI_COSTO_DIRETTO;
       const [diretti, ripartiti] = await Promise.all([
-        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).order("id").range(da, a)),
+        allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi).eq("order_id", orderId).is("annullato_il",null).order("id").range(da, a)),
         allPaymentRows<CostoRiga>((da, a) => db.from("company_costs").select(campi)
-          .contains("allocations", JSON.stringify([{ order_id: orderId }])).order("id").range(da, a)),
+          .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il",null).order("id").range(da, a)),
       ]);
-      return [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()];
+      return costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);
     },
   });
 }
@@ -110,6 +111,30 @@ export function useCostiDirettiPerTipo(orderId: string, abilitato: boolean) {
 export function useCostiDirettiPerVoce(orderId: string, abilitato: boolean) {
   const voci = useVociCantiereAzienda();
   const q = useCostiDirettiCommessa(orderId, abilitato, (costi) => costi);
-  const data = useMemo(() => (q.data ? direttiPerVoce(q.data, orderId, voci.mappa) : undefined), [q.data, orderId, voci.mappa]);
-  return { data, isLoading: q.isLoading || voci.isLoading, isError: q.isError };
+  const lettura = useMemo(() => {
+    if (!q.data) return undefined;
+    const parti = partiDirettePerVoce(q.data, orderId, voci.mappa);
+    const fonti = new Map(q.data.map(c => [c.id, c]));
+    const personale = parti.filter(p => p.voce === "manodopera" && p.importo !== 0).map(p => {
+      const costo = fonti.get(p.costoId);
+      return { id: p.costoId, conto: p.conto, importo: p.importo,
+        fase: costo?.order_work_phase_id ?? null, mese: costo?.mese_competenza?.slice(0,7) ?? null };
+    });
+    return { data: sommaParti(parti), personale };
+  }, [q.data, orderId, voci.mappa]);
+  return { data: lettura?.data, personale: lettura?.personale, isLoading: q.isLoading || voci.isLoading, isError: q.isError || voci.isError };
+}
+
+/** Il maturato non documentato è già compreso nei costi diretti della vista.
+ * Lo riclassifichiamo solo se la differenza è riconciliata esattamente. */
+export function scartoDiretti(totale: number, voci?: Partial<Record<VoceParte, number>>) {
+  if (!voci) return 0;
+  return Math.round((totale - Object.values(voci).reduce<number>((s, v) => s + (v ?? 0), 0)) * 100) / 100;
+}
+
+export async function leggiSalIncluso(orderId: string, scarto: number): Promise<number> {
+  if (scarto <= 0) return 0;
+  const { data, error } = await db.rpc("commessa_sal_sub_incluso", { p_ordine: orderId });
+  if (error) throw error;
+  return Number(data) === scarto ? scarto : 0;
 }

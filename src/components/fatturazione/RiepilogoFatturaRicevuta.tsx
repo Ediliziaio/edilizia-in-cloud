@@ -1,3 +1,4 @@
+import {OriginaleEstero} from "./OriginaleEstero";
 import { verificaPianoRicevuta } from "@/lib/fatturazione/verificaPianoRicevuta";
 import { StatoFatturaChip, type ChipStato } from "./StatoFatturaChip";
 import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
@@ -312,6 +313,7 @@ function ContenutoRiepilogo({
   const { data: d, isLoading, error } = useQuery({
     queryKey: riepilogoQueryKey(fatturaId, companyId),
     enabled: !!fatturaId && !!companyId,
+    refetchInterval: query => query.state.data?.fattura.note_interne?.toString().startsWith("Pilota · SHA256 PDF ") ? 5000 : false,
     queryFn: () => leggiDettaglio(fatturaId!, companyId!),
   });
 
@@ -327,6 +329,16 @@ function ContenutoRiepilogo({
 
   const annoSaldo = String(d?.fattura.data_fattura ?? "").slice(0, 4);
   const saldiFattura = useSaldiRicevute(d ? companyId : undefined, /^\d{4}$/.test(annoSaldo) ? annoSaldo : "all");
+  // Rileggi i saldi annuali solo se il dettaglio pilota cambia.
+  const queryClient = useQueryClient();
+  const firmaSaldo = d?.fattura.note_interne?.toString().startsWith("Pilota · SHA256 PDF ")
+    ? JSON.stringify([fatturaId,d.fattura.pagata_il,d.costo?.id,d.rateRegistrate.map(r=>[r.id,r.updated_at,r.stato])]) : null;
+  const ultimaFirma = useRef<string|null>(null);
+  useEffect(()=>{
+    if(firmaSaldo && ultimaFirma.current && firmaSaldo!==ultimaFirma.current)
+      void queryClient.invalidateQueries({queryKey:["fatture-ricevute-pagamento","saldi",companyId]});
+    ultimaFirma.current=firmaSaldo;
+  },[firmaSaldo,queryClient,companyId]);
   const saldoFattura = fatturaId ? saldiFattura.data?.get(fatturaId) : undefined;
   const permessi = usePermissions();
   // «Collega ricezione senza DDT» sta tra le azioni in alto: il pannello si apre sotto solo quando serve.
@@ -356,7 +368,7 @@ function ContenutoRiepilogo({
   };
   const pagamentoCosto = useExpensePaymentDetail(d?.costo?.id, !!permessi.canViewCosts);
   const statoPagamento = pagamentoCosto.data?.id === d?.costo?.id && Number.isFinite(Number(pagamentoCosto.data?.totale)) ? pagamentoCosto.data : null;
-  const queryClient = useQueryClient();
+
   const aggiorna = () => {
     queryClient.invalidateQueries({ queryKey: ["fatture-ricevute-pagamento"] });
     queryClient.invalidateQueries({ queryKey: ["fattura-ricevuta-riepilogo"] });
@@ -576,6 +588,7 @@ function ContenutoRiepilogo({
             {f ? <>{nomeTipoDocumento(String(f.tipo_documento ?? ""))} n. {String(f.numero_fattura ?? "—")} · {t("emessa il {data}", { data: formatDateShort(String(f.data_fattura ?? "")) })}
               {f.data_ricezione_sdi ? ` · ${t("arrivata dallo SDI il {data}", { data: formatDateShort(String(f.data_ricezione_sdi)) })}` : ""}</> : t("Caricamento del documento")}
           </SheetDescription>
+          {f&&permessi.canViewBilling&&<OriginaleEstero azienda={companyId} ricevuta={fatturaId} scadenza/>}
           <StatoFatturaChip chip={chipStato} etichetta={t("Stato")} />
           {f && (f.ai_riassunto || f.categoria_ai) ? (
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
@@ -815,7 +828,7 @@ function ContenutoRiepilogo({
                 </>}
                 <dt className="text-muted-foreground">{t("Pagamento")}</dt>
                 <dd>
-                  <span>{t(statoPagamentoTesto)}</span>
+                  {!(statoPagamentoTesto === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il)) && <span>{t(statoPagamentoTesto)}</span>}
                   {conflittoSaldo && <span role="alert" className="block text-amber-800">{t("La data di saldo registrata non coincide con le rate o il residuo. Verifica le prove prima di pagare di nuovo.")}</span>}
                   {statoPagamentoTesto === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
                   {puoTogliereSaldo && <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -845,7 +858,7 @@ function ContenutoRiepilogo({
                 ? <ExpensePaymentDialog inline key={pagamenti} costId={pagamenti} onClose={() => { setPagamenti(null); aggiorna(); }} />
                 : siPagaNelPannello && <div className="space-y-1">
                   <Button variant="outline" size="sm" disabled={perPagare.isPending} onClick={pagaFattura}>
-                    {perPagare.isPending ? t("Preparo il pagamento…") : t("Vedi movimenti e registra pagamento")}</Button>
+                    {perPagare.isPending ? t("Preparo il pagamento…") : d.costo ? t("Vedi movimenti e registra pagamento") : t("Contabilizza e apri pagamenti")}</Button>
                   {!d.costo && <p className="text-xs text-muted-foreground">{t("Non ancora contabilizzata: aprendo i pagamenti la fattura viene contabilizzata.")}</p>}
                 </div>}
             {/* Pagamento (01/11/2026): rate, metodo e quello che cambia quanto si paga al fornitore. */}
@@ -1021,7 +1034,7 @@ function ContenutoRiepilogo({
           </Button>}
 
           <Button variant="outline" onClick={chiudiRiepilogo}>{t("Chiudi riepilogo")}</Button>
-          {!isLoading && d && f && (siPagaNelPannello ? <Button disabled={perPagare.isPending} onClick={pagaFattura}>{t("Pagamenti e residuo")}</Button> : <PagamentoRicevutaCella forma="pulsante" id={String(f.id)} numero={String(f.numero_fattura??'')} tipo={String(f.tipo_documento??'')} pagataIl={f.pagata_il?String(f.pagata_il):null} />)}
+          {!isLoading && d && f && (siPagaNelPannello ? <Button disabled={perPagare.isPending} onClick={pagaFattura}>{d.costo ? t("Pagamenti e residuo") : t("Contabilizza e apri il pannello")}</Button> : <PagamentoRicevutaCella forma="pulsante" id={String(f.id)} numero={String(f.numero_fattura??'')} tipo={String(f.tipo_documento??'')} pagataIl={f.pagata_il?String(f.pagata_il):null} />)}
         </DialogFooter>
       </Contenuto>
     </Radice>}

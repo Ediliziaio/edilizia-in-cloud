@@ -8,6 +8,28 @@ export function allocate(weights,target){
  for(const e of [...entries].sort((a,b)=>a.remainder===b.remainder?a.i-b.i:a.remainder>b.remainder?-1:1)){if(!rest)break;e.value++;rest--;}
  return entries.map(e=>e.value);
 }
+// Only the six single-unit lines generated for the synthetic 2025 cohort.
+// Resolve phases by FK, never by position. Abort on edited or ambiguous plans.
+export function phasePlanSql(orderId, items, nextPrices, targetNet) {
+ if (items.length!==6 || nextPrices.length!==6 || new Set(items.map(x=>x.id)).size!==6 ||
+     !Number.isSafeInteger(targetNet) || nextPrices.some(x=>!Number.isSafeInteger(x)||x<0) ||
+     nextPrices.reduce((sum,x)=>sum+x,0)!==targetNet) throw Error('Invalid phase plan');
+ const values=items.map((item,k)=>`(${q(item.id)}::uuid,${cents(item.unit_price)},${nextPrices[k]})`).join(',');
+ return `do $plan$
+ declare updated integer;
+ begin
+   with prices(item_id,old_cent,new_cent) as (values ${values})
+   update order_work_phases p set importo_venduto=prices.new_cent/100.0
+   from prices join order_items i on i.id=prices.item_id
+   where p.id=i.phase_id and p.company_id=${q(C)} and p.order_id=${q(orderId)}
+     and i.order_id=p.order_id and i.quantity=1 and coalesce(i.discount_percent,0)=0
+     and i.unit_price*100=prices.new_cent and p.importo_venduto*100=prices.old_cent;
+   get diagnostics updated = row_count;
+   if updated<>6 or (select sum(importo_venduto)*100 from order_work_phases
+       where company_id=${q(C)} and order_id=${q(orderId)}) is distinct from ${targetNet}
+   then raise exception 'Synthetic phase plan mismatch'; end if;
+ end $plan$;`;
+}
 export function build(s){
  const orders=s.orders.filter(o=>/^DEMO-2025-\d{3}$/.test(o.order_code)).sort((a,b)=>a.order_code.localeCompare(b.order_code));
  const docs=s.documenti_fiscali.filter(d=>/^DEMO55-\d{3}-[123]\/2025$/.test(d.numero));
@@ -66,6 +88,7 @@ export function build(s){
    manifest.documents.push({id,original:old.id,number,order:o.id,net:parts[part]/100,vat:taxes[part]/100,gross:gross[part]/100,paid:paid?gross[part]/100:0,date:old.data_emissione,paymentDate:paid?movements[0].data_movimento:null,scad:sc.id});
   }
   for(const [k,item]of items.entries())statements.push(`update order_items set unit_price=${nextPrices[k]/100} where id=${q(item.id)} and order_id=${q(o.id)} and unit_price=${item.unit_price};`);
+  statements.push(phasePlanSql(o.id,items,nextPrices,targetNet));
   const qp=allocate(quoteItems.map(x=>cents(x.unit_price)),targetNet);
   for(const [k,item]of quoteItems.entries())statements.push(`update quote_items set unit_price=${qp[k]/100} where company_id=${q(C)} and id=${q(item.id)} and quote_id=${q(quote.id)} and unit_price=${item.unit_price};`);
   const phases=quota.map((r,k)=>({label:r.label,amount:gross[k]/100}));

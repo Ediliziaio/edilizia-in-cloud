@@ -27,7 +27,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { type KeyCtx, type ToolDef, ToolError, PLATFORM_COMPANY_ID, resolveCompany, str, intLimit } from "./lib.ts";
 
-const campoAzienda = { type: "string", description: 'Nome o UUID azienda, oppure "piattaforma" per il CRM del superadmin. Usa lista_aziende per scoprirle.' };
+const campoAzienda = { type: "string", description: 'Nome o UUID azienda, oppure "piattaforma" per il CRM del superadmin. Per le aziende disponibili consulta guida_piattaforma.' };
 
 /** Marcatore nel campo notes di tasks che lega l'attività alla conversazione dell'azienda. */
 function marcatoreConversazione(companyId: string): string {

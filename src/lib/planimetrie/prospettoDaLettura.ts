@@ -76,19 +76,27 @@ export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLoc
     const nomeBase = PUNTI_RILIEVO[p.tipo].nome, dove = p.serve ? ` · ${p.serve}` : "";
     const u = uDi(p.da_spigolo, p.distanza_cm, p.x_cm);
     if (u === null) { scartati.push(`${nomeBase}${dove}: manca la distanza dallo spigolo.`); continue; }
-    if (u < -1 || u > parete.lunghezza + 1) { scartati.push(`${nomeBase}${dove}: a ${r1(u)} cm cade fuori dalla parete, lunga ${r1(parete.lunghezza)} cm.`); continue; }
+    if (u < 0 || u > parete.lunghezza) { scartati.push(`${nomeBase}${dove}: a ${r1(u)} cm cade fuori dalla parete, lunga ${r1(parete.lunghezza)} cm.`); continue; }
+    if (p.quota_cm !== null && (p.quota_cm < 0 || p.quota_cm > parete.altezza)) {
+      scartati.push(`${nomeBase}${dove}: H ${p.quota_cm} cm fuori dalla parete alta ${parete.altezza} cm.`);
+      continue;
+    }
     const stimata = p.origine.x === "stimata" || p.origine.quota === "stimata" || p.quota_cm === null;
     const origine: Elemento["origine"] = stimata ? "stimata" : "da_documento";
-    const misure = stimata && p.origine.x === "da_documento" ? { origineMisure: { posizione: "da_documento" as const } } : {};
+    const misure = { origineMisure: { posizione: p.origine.x, altezza: p.origine.quota } };
     const quota = p.quota_cm ?? undefined;
 
     const aggiungi = (tipo: TipoPunto, uu: number, nome: string) => {
-      const el = elementoDaPunto({ parete: parete.indice, tipo, distanzaCm: Math.max(0, Math.min(parete.lunghezza, uu)), quotaCm: quota, origine }, [parete], localeId, id());
+      const el = elementoDaPunto({ parete: parete.indice, tipo, distanzaCm: uu, quotaCm: quota, origine }, [parete], localeId, id());
       if (el) proposte.push({ elemento: { ...el, ...misure }, nome: `${nome}${dove}`, u: r1(uu), z: quota ?? null, stimata, nota: p.nota, giaPresente: false });
     };
 
     if (p.tipo === "punto_acqua") {
       const mezzo = p.interasse_cm && p.interasse_cm > 0 ? p.interasse_cm / 2 : 0;
+      if (u - mezzo < 0 || u + mezzo > parete.lunghezza) {
+        scartati.push(`${nomeBase}${dove}: interasse ${p.interasse_cm} cm fuori dalla parete.`);
+        continue;
+      }
       if (mezzo && CON_MISCELATORE.test(p.serve ?? "")) { aggiungi("acqua_calda", u - mezzo, "Acqua calda"); aggiungi("acqua_fredda", u + mezzo, "Acqua fredda"); }
       else if (mezzo) { aggiungi("acqua", u - mezzo, "Attacco acqua"); aggiungi("acqua", u + mezzo, "Attacco acqua"); }
       else aggiungi(/wc|cassett/i.test(p.serve ?? "") ? "acqua_fredda" : "acqua", u, /wc|cassett/i.test(p.serve ?? "") ? "Acqua fredda" : "Attacco acqua");
@@ -119,12 +127,18 @@ export function proposteDaProspetto(lettura: LetturaProspetto, parete: PareteLoc
     const centro = uDi("sinistra", null, e.x_cm + e.larghezza_cm / 2);
     if (centro === null || centro < 0 || centro > parete.lunghezza) { scartati.push(`${nome}: cade fuori dalla parete.`); continue; }
     const base = e.y_cm ?? 0, alto = e.altezza_cm ?? undefined;
+    if (centro - e.larghezza_cm / 2 < 0 || centro + e.larghezza_cm / 2 > parete.lunghezza || base + (alto ?? 0) > parete.altezza) {
+      scartati.push(`${nome}: ingombro fuori dalla parete.`);
+      continue;
+    }
     const stimata = Object.values(e.origine).some(o => o === "stimata");
     proposte.push({
       elemento: {
         id: id(), tipo: v.tipo, posizione: puntoSullaParete(parete, centro, v.profondita / 2), rotazione: gradi(parete), larghezza: e.larghezza_cm, profondita: v.profondita,
         ...(alto !== undefined ? { altezza: v.cima ? r1(base + alto) : alto } : {}), ...(e.y_cm !== null && base > 0 ? { quotaDaPavimento: base } : {}),
         ...(e.tipo === "mobile_lavabo" ? { etichetta: conProdotto("Mobile lavabo", e.etichetta) } : {}), ...(v.tipo === "lavabo" && base > 0 ? { modello: "sospeso" } : {}),
+        origineMisure: { posizione: e.origine.x, larghezza: e.origine.larghezza, profondita: "stimata",
+          altezza: e.origine.y === "stimata" ? "stimata" : e.origine.altezza },
         localeId, stato: "nuovo", origine: stimata ? "stimata" : "da_documento",
       },
       nome, u: r1(centro), z: e.y_cm, stimata, nota: null, giaPresente: nelLocale.has(v.tipo),

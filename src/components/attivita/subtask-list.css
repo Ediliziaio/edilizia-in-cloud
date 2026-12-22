@@ -1,0 +1,20 @@
+.subtask-row { container-type: inline-size; min-width: 0; }
+.subtask-line { display: grid; align-items: center; gap: .25rem; padding: .5rem 0; }
+.subtask-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; }
+.subtask-fields .subtask-value {
+  display: flex; align-items: center; gap: .35rem; min-width: 0; min-height: 2.5rem;
+  padding-inline: .5rem; border-radius: .5rem; font-size: .75rem; font-weight: 500;
+}
+.subtask-fields svg { flex: none; width: .9rem; height: .9rem; }
+.subtask-fields button { background: hsl(var(--muted) / .55); }
+.subtask-fields button:is(:hover, :focus-visible, [aria-expanded=true]) {
+  background: hsl(var(--primary) / .09); box-shadow: inset 0 0 0 1px hsl(var(--primary) / .25);
+}
+.subtask-fields button:disabled { opacity: .6; cursor: wait; }
+@container (min-width: 490px) {
+  .subtask-fields { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 6.5rem 7.5rem; }
+  .subtask-fields .subtask-value { min-height: 2.125rem; }
+}
+@container (min-width: 800px) {
+  .subtask-line { grid-template-columns: minmax(0, 1fr) minmax(31rem, 61%); gap: .75rem; }
+}

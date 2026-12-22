@@ -1,8 +1,16 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { useState, lazy, Suspense } from "react";
+import { profiloBusta } from "@/lib/paghe/profiloBusta";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { supabase } from "@/integrations/supabase/client";
-import { readAllPages } from "@/lib/personale/readAllPages";
+import { type Doc, useBusteMese } from "@/lib/paghe/useBusteMese";
 import { formatCurrency } from "@/lib/formatters";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { toast } from "sonner";
@@ -11,16 +19,6 @@ const Sheet = lazy(() =>
     default: m.HrProfiloSheet,
   })),
 );
-type Doc = {
-  id: string;
-  nome_letto: string | null;
-  mese: number;
-  anno: number;
-  hr_profilo_id: string | null;
-  employee_id: string | null;
-  cedolino_id: string | null;
-  dati: unknown;
-};
 const eur = (n: number) => formatCurrency(n / 100);
 function netto(d: Doc) {
   const v = (d.dati as { netto?: unknown } | null)?.netto;
@@ -43,27 +41,7 @@ export function ScartoPaghe({
   diagnosi?: { totale: number; mancanti: number };
   pdf?: number;
 }) {
-  const q = useQuery({
-    queryKey: ["paghe-scarto", company, anno, mese],
-    gcTime: 0,
-    queryFn: ({ signal }) =>
-      readAllPages<Doc>((from, to) =>
-        supabase
-          .from("hr_paghe_documenti")
-          .select(
-            "id,nome_letto,mese,anno,hr_profilo_id,employee_id,cedolino_id,dati",
-          )
-          .eq("company_id", company)
-          .eq("anno", anno)
-          .eq("mese", mese)
-          .eq("tipo", "cedolino")
-          .is("sostituito_da", null)
-          .order("id")
-          .range(from, to)
-          .abortSignal(signal)
-          .overrideTypes<Doc[], { merge: false }>(),
-      ),
-  });
+  const q = useBusteMese(company, anno, mese);
   if (q.isError)
     return <p role="alert">Confronto con i documenti non disponibile.</p>;
   if (!q.data) return <p>Verifico i documenti del mese…</p>;
@@ -73,7 +51,7 @@ export function ScartoPaghe({
   const ok = extra.every((d) => netto(d) !== null);
   const diff = pdf === undefined ? undefined : pdf - netti - sum;
   return (
-    <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+    <section className="space-y-1 rounded-lg border bg-white p-3 text-slate-800">
       <strong>
         {q.data.length} buste in archivio · {extra.length} senza cedolino
         collegato
@@ -122,25 +100,29 @@ export function BusteSospese({
   edit: boolean;
 }) {
   return (
-    <section className="space-y-2 border rounded-lg p-3 bg-amber-50 text-amber-950 text-sm">
-      <strong>Buste senza cedolino collegato · {docs.length}</strong>
-      <p>
-        Verifica il PDF prima di associare il profilo. L’associazione resta
-        interna e non pubblica il documento, non registra paghe e non genera
-        scadenze.
-      </p>
+    <section
+      aria-label="Buste senza cedolino collegato"
+      className="rounded-lg border bg-white text-sm divide-y max-h-40 overflow-y-auto"
+    >
       {docs.map((d) => (
         <div
           key={d.id}
-          className="border-t py-2 flex flex-wrap gap-3 items-center"
+          className="flex whitespace-nowrap overflow-x-auto gap-3 items-center py-1.5 px-3 [&>*]:shrink-0"
         >
-          <span>
-            {d.mese}/{d.anno} · {d.nome_letto || "Busta paga"} ·{" "}
-            {netto(d) == null ? "Netto da leggere" : eur(netto(d)!)}
+          <span
+            className="h-2 w-2 rounded-full bg-blue-500"
+            aria-hidden="true"
+          />
+          <span className="font-medium">Busta senza cedolino</span>
+          <span className="text-muted-foreground">
+            {String(d.mese).padStart(2, "0")}/{d.anno} {d.nome_letto}
           </span>
+          <strong className="tabular-nums">
+            {netto(d) == null ? "Netto da leggere" : eur(netto(d)!)}
+          </strong>
           <button
             type="button"
-            className="underline"
+            className="ml-auto font-medium text-primary hover:underline"
             onClick={() =>
               void apriDocumentoPaghe(d.id).catch(() =>
                 toast.error("PDF non disponibile"),
@@ -154,7 +136,9 @@ export function BusteSospese({
           ) : edit ? (
             <Associa company={company} d={d} />
           ) : (
-            "Da associare"
+            <span className="rounded bg-slate-100 px-2 py-1 text-xs">
+              Da associare
+            </span>
           )}
         </div>
       ))}
@@ -162,17 +146,26 @@ export function BusteSospese({
   );
 }
 function Associa({ company, d }: { company: string; d: Doc }) {
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <Scelta company={company} d={d} />
-  ) : (
-    <button
-      type="button"
-      className="text-primary underline"
-      onClick={() => setOpen(true)}
-    >
-      Associa profilo
-    </button>
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button type="button" className="text-primary underline">
+          Associa profilo
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogTitle>
+          Associa profilo · {d.mese}/{d.anno} {d.nome_letto}
+        </DialogTitle>
+        <DialogDescription>
+          Verifica il PDF. L’associazione resta in archivio e non pubblica la
+          busta né crea scritture o scadenze.
+        </DialogDescription>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Scelta company={company} d={d} />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 function Scelta({ company, d }: { company: string; d: Doc }) {
@@ -180,11 +173,35 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
     [busy, B] = useState(false),
     [newP, N] = useState(false);
   const { data: profili = [], refetch, isError } = useAllHrProfili();
+  const codice = useQuery({
+    queryKey: ["paghe-cf", company, d.id],
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase
+        .from("hr_paghe_documenti")
+        .select("codice_fiscale_letto")
+        .eq("company_id", company)
+        .eq("id", d.id)
+        .eq("tipo", "cedolino")
+        .is("sostituito_da", null)
+        .abortSignal(signal)
+        .maybeSingle();
+      if (error) throw error;
+      return data?.codice_fiscale_letto ?? null;
+    },
+  });
+  const proposta = profiloBusta(profili, codice.data, d.nome_letto);
   const scelto = profili.find((p) => p.id === id);
+  const verificato =
+    proposta?.esatto &&
+    proposta.persona.id === id &&
+    !codice.isError &&
+    !isError;
   const client = useQueryClient();
   async function save() {
     if (
       busy ||
+      !verificato ||
       !id ||
       !window.confirm(
         "Associa solo in archivio alla persona selezionata? Controlla prima il codice fiscale sul PDF.",
@@ -214,6 +231,45 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
   }
   return (
     <>
+      {codice.isError ? (
+        <span role="alert">
+          Codice non disponibile.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => void codice.refetch()}
+          >
+            Riprova
+          </button>
+        </span>
+      ) : codice.isPending ? (
+        <span>Verifico il documento…</span>
+      ) : proposta ? (
+        <div className="basis-full">
+          {proposta.esatto
+            ? "Codice fiscale corrispondente"
+            : "Possibile corrispondenza dalle prime sei lettere del codice fiscale. Controlla il PDF"}{" "}
+          ·{" "}
+          <b>
+            {proposta.persona.nome} {proposta.persona.cognome}
+          </b>{" "}
+          {id !== proposta.persona.id && (
+            <button
+              type="button"
+              disabled={busy}
+              className="underline"
+              onClick={() => set(proposta.persona.id)}
+            >
+              Seleziona profilo
+            </button>
+          )}
+        </div>
+      ) : (
+        <span>
+          Nessuna corrispondenza univoca. Controlla il codice completo e gli
+          eventuali duplicati.
+        </span>
+      )}
       <select
         aria-label="Profilo della busta"
         disabled={busy}
@@ -233,12 +289,7 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
       </select>
       <button
         type="button"
-        disabled={
-          busy ||
-          !scelto?.codice_fiscale?.trim() ||
-          !scelto.employee_id ||
-          isError
-        }
+        disabled={busy || !verificato}
         className="text-primary disabled:opacity-50"
         onClick={save}
       >
@@ -246,17 +297,24 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
       </button>
       <button
         type="button"
-        disabled={busy || isError}
+        disabled={busy || isError || (!scelto && !!proposta)}
         className="underline"
         onClick={() => N(true)}
       >
-        {scelto ? "Modifica profilo" : "Nuovo profilo"}
+        {scelto
+          ? scelto.codice_fiscale?.trim()
+            ? "Modifica profilo"
+            : "Completa profilo"
+          : "Nuovo profilo"}
       </button>
       {scelto && !scelto.codice_fiscale?.trim() && (
         <span>
           Codice fiscale assente. Verificalo sul PDF e completa il profilo
           esistente.
         </span>
+      )}
+      {scelto?.codice_fiscale?.trim() && !verificato && (
+        <span>Codice fiscale non verificato per questo profilo.</span>
       )}
       {newP && (
         <Suspense fallback="Caricamento…">

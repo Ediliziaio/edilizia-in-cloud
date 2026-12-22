@@ -23,7 +23,7 @@ import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 // ── Config ──
 const PRIORITY_CONFIG: Record<string, { label: string; dot: string; badge: string; sort: number }> = {
   urgente: { label: "Urgente", dot: "bg-red-500",    badge: "bg-red-100 text-red-700 border-red-200",       sort: 4 },
-  alta:    { label: "Alta",    dot: "bg-orange-500",  badge: "bg-orange-100 text-orange-700 border-orange-200", sort: 3 },
+  alta:    { label: "Alta",    dot: "bg-amber-500",  badge: "bg-amber-100 text-amber-700 border-amber-200", sort: 3 },
   normale: { label: "Normale", dot: "bg-blue-500",    badge: "bg-blue-100 text-blue-700 border-blue-200",     sort: 2 },
   bassa:   { label: "Bassa",   dot: "bg-slate-400",   badge: "bg-muted text-muted-foreground border-border",  sort: 1 },
 };

@@ -329,6 +329,7 @@ export const vocePerDb = (v: VoceNuova, ordine: number, figliaId: string | null 
   tipo: v.tipo,
   categoria: v.categoria,
   descrizione: v.descrizione.slice(0, 300),
+  ...(v.aliquotaIva == null ? {} : { aliquota_iva: v.aliquotaIva }),
   importo: Math.max(0, Math.round(v.importo * 100) / 100),
   mese: dataDaMese(v.mese),
   durata_mesi: Math.min(120, Math.max(1, Math.round(v.durataMesi))),
@@ -628,6 +629,22 @@ export function useFotografaOra(generaleId: string) {
     },
     onSuccess: () => {
       void invalida.fotografie();
+    },
+  });
+}
+
+export function useCollegaVendite(generaleId: string, versioneId: string) {
+  const invalida = useInvalidaPiano(generaleId);
+  return useMutation({
+    retry: false,
+    mutationFn: async (righe: import("@/lib/orders/generali/collegaVendite").LinkVendita[]) => {
+      const { error, data } = await db.rpc("generale_collega_vendite", {
+        p_generale: generaleId, p_versione: versioneId, p_righe: righe,
+      });
+      if (error || data !== righe.length) throw error ?? new Error("Conferma non ricevuta");
+    },
+    onSettled: async () => {
+      await Promise.all([invalida.voci(versioneId), invalida.reale(), invalida.versioni()]);
     },
   });
 }

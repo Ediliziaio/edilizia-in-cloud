@@ -26,7 +26,7 @@ export interface CostBankMatch {
   tx: BankTxLite;
   score: number;                // 0-100
   strength: "forte" | "possibile";
-  amountKind: "lordo" | "netto" | "vicino";
+  amountKind: "lordo" | "netto" | "vicino" | "residuo";
 }
 
 const STRONG_THRESHOLD = 70;
@@ -68,11 +68,16 @@ function amountScore(cost: UnifiedCost, txAbs: number): { pts: number; kind: Cos
   return null;
 }
 
+export function movimentiUnici<T extends {id:string}>(righe:T[]){
+  return Array.from(new Map(righe.map(r=>[r.id,r])).values());
+}
 export function matchCostsToBankTransactions(
   costs: UnifiedCost[],
   transactions: BankTxLite[],
+  // Mappa obbligatoria nel dialogo operativo. Il confronto storico è solo indicativo.
+  residui?: ReadonlyMap<string, number>,
 ): CostBankMatch[] {
-  const debits = transactions.filter((t) => (Number(t.amount) || 0) < 0 && t.booking_date);
+  const debits = movimentiUnici(transactions).filter((t) => (Number(t.amount) || 0) < 0 && t.booking_date);
   const candidates: CostBankMatch[] = [];
 
   for (const cost of costs) {
@@ -87,7 +92,12 @@ export function matchCostsToBankTransactions(
       const dist = differenceInCalendarDays(txDate, due);
       if (dist < -DAYS_BEFORE_DUE || dist > DAYS_AFTER_DUE) continue;
 
-      const amt = amountScore(cost, Math.abs(Number(tx.amount) || 0));
+      const debit = Math.abs(Number(tx.amount));
+      const saldo = residui?.get(cost.id);
+      const amt = residui
+        ? (saldo != null && saldo > 0 && Math.round(debit * 100) === saldo
+          ? { pts: 50, kind: "residuo" as const } : null)
+        : amountScore(cost, debit);
       if (!amt) continue;
 
       // Vicinanza data: 30 punti a distanza 0, decrescono di 1 ogni 4 giorni
@@ -100,12 +110,20 @@ export function matchCostsToBankTransactions(
         cost,
         tx,
         score,
-        strength: score >= STRONG_THRESHOLD ? "forte" : "possibile",
+        strength: score >= STRONG_THRESHOLD && (!residui || supplierPts > 0) ? "forte" : "possibile",
         amountKind: amt.kind,
       });
     }
   }
 
+  if (residui) {
+    const perCosto = new Map<string, number>(), perTx = new Map<string, number>();
+    for (const x of candidates) {
+      perCosto.set(x.cost.id, (perCosto.get(x.cost.id) ?? 0) + 1);
+      perTx.set(x.tx.id, (perTx.get(x.tx.id) ?? 0) + 1);
+    }
+    for (const x of candidates) if (perCosto.get(x.cost.id)! > 1 || perTx.get(x.tx.id)! > 1) x.strength = "possibile";
+  }
   // Greedy: punteggio decrescente, ogni costo e ogni movimento al massimo una volta
   candidates.sort((a, b) => b.score - a.score);
   const usedCosts = new Set<string>();

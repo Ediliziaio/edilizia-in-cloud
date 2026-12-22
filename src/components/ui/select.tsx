@@ -99,10 +99,12 @@ const SelectContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content> & {
     /** Size short menus to their entries instead of stretching to the field. */
     fitContent?: boolean;
+    createAction?: { label: string; onCreate: (query: string) => void };
   }
->(({ className, children, fitContent = false, position = "popper", onKeyDownCapture, onCloseAutoFocus, onEscapeKeyDown, onPointerDownOutside, ...props }, ref) => {
+>(({ className, children, createAction, fitContent = false, position = "popper", onKeyDownCapture, onCloseAutoFocus, onEscapeKeyDown, onPointerDownOutside, ...props }, ref) => {
   const tr = useT();
   const viewportRef = React.useRef<HTMLDivElement | null>(null);
+  const createRef = React.useRef<HTMLButtonElement>(null);
   const cercaRef = React.useRef<HTMLInputElement | null>(null);
   // La lista vera nasce quando la tendina si apre (da chiusa Radix la disegna in un
   // frammento a parte): il conteggio delle voci parte da lì, non dal primo disegno.
@@ -164,7 +166,7 @@ const SelectContent = React.forwardRef<
         onKeyDownCapture={(e) => {
           onKeyDownCapture?.(e);
           // Quali tasti finiscono nel campo «Cerca…»: vedi tastoVaNellaRicerca.
-          if (conRicerca && e.target !== cercaRef.current && tastoVaNellaRicerca(e, ricerca)) {
+          if (conRicerca && e.target !== createRef.current && e.target !== cercaRef.current && tastoVaNellaRicerca(e, ricerca)) {
             e.preventDefault();
             e.stopPropagation();
             setRicerca((r) => r + e.key);
@@ -184,7 +186,7 @@ const SelectContent = React.forwardRef<
                 if (e.key === "ArrowDown") {
                   e.preventDefault();
                   e.stopPropagation();
-                  primaVisibile()?.focus();
+                  (primaVisibile() ?? createRef.current)?.focus();
                   return;
                 }
                 if (e.key === "Enter") {
@@ -192,6 +194,7 @@ const SelectContent = React.forwardRef<
                   e.stopPropagation();
                   // Invio sul campo sceglie il primo risultato, come Invio su una voce.
                   const voce = primaVisibile();
+                  if (!voce) createRef.current?.focus();
                   voce?.focus();
                   voce?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
                   return;
@@ -222,6 +225,17 @@ const SelectContent = React.forwardRef<
         </SelectPrimitive.Viewport>
         {nessuna && <p className="px-3 py-2 text-sm text-muted-foreground">{tr("Nessuna corrispondenza.")}</p>}
         <SelectScrollDownButton />
+        {createAction && (
+          <button ref={createRef} type="button"
+            className="flex w-full shrink-0 items-center gap-2 border-t bg-background px-3 py-2 text-sm font-medium text-primary hover:bg-muted focus:bg-muted"
+            onKeyDown={e => {
+              if (e.key === "ArrowUp") { e.preventDefault(); cercaRef.current?.focus(); }
+              if (["Enter", " ", "ArrowUp"].includes(e.key)) e.stopPropagation();
+            }}
+            onClick={e => { e.stopPropagation(); createAction.onCreate(ricerca.trim()); }}>
+            <span aria-hidden="true">＋</span>{createAction.label}
+          </button>
+        )}
       </SelectPrimitive.Content>
     </CommercialPortalConcealment></SelectPrimitive.Portal>
   );

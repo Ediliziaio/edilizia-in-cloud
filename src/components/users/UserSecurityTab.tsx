@@ -203,7 +203,7 @@ export function UserSecurityTab({ userId, user, isAdmin, isCurrentUser, isTarget
             {/* Password sbagliate */}
             <div className="flex items-center gap-2 p-3 rounded-lg border">
               {failedAttempts > 0 ? (
-                <AlertTriangle className="h-4 w-4 text-orange-600" aria-hidden="true" />
+                <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 text-green-600" aria-hidden="true" />
               )}
