@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { HrQueryError } from "@/components/hr/HrQueryError";
+import { RapportiniPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { useAttesiOggi, useGiornateDiOggi } from "@/hooks/useAttesiOggi";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -19,6 +20,7 @@ import { useHrScadenzeAzienda } from "@/hooks/useHrDocumenti";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePuoApprovareRapportini } from "@/hooks/usePuoApprovareRapportini";
 import { useRapportiniSenzaPresenza } from "@/hooks/useRapportiniSenzaPresenza";
 import { useRegolePersonale } from "@/hooks/useRegolePersonale";
 import { useRichieste } from "@/hooks/useRichieste";
@@ -38,7 +40,7 @@ const PresenzeAutomaticheDialog = lazy(() => import("@/components/personale/Pres
 
 type Vai = (tab: string, parametri?: Record<string, string>) => void;
 type Registro = Pick<Tables<"company_activity_log">, "id" | "created_at" | "event_type" | "action" | "description" | "actor_name" | "target_label">;
-interface Cosa { chiave: string; titolo: string; nomi: string[]; quante: number; icona: LucideIcon; tab: string; parametri?: Record<string, string>; /** Pagina fuori dal personale. */ percorso?: string }
+interface Cosa { chiave: string; titolo: string; nomi: string[]; quante: number; icona: LucideIcon; tab: string; parametri?: Record<string, string>; /** Pagina fuori dal personale. */ percorso?: string; }
 const PREAVVISI = [15, 30, 45, 60, 90, 120];
 const PRESENTE = new Set(["presente", "smart_working", "trasferta", "missione"]);
 const ASSENTE = new Set(["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"]);
@@ -58,6 +60,8 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
   const { richiesti } = useDatiRichiesti(companyId);
   const regola = useRegolePersonale(companyId);
   const [presenzeAperte, setPresenzeAperte] = useState(false);
+  const { canApprove: approva } = usePuoApprovareRapportini();
+  const [rapportiniAperti, setRapportiniAperti] = useState(false);
   const [registroAperto, setRegistroAperto] = useState(false);
 
   const naviga = useNavigate();
@@ -149,7 +153,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
     ]), pieni([
       persone("contrattiSenzaFine", t("Contratti a termine senza la data di fine"), CalendarClock, attivi.filter(contrattoSenzaFine)),
       persone("senzaAssunzione", t("Senza data di assunzione"), ClipboardList, attivi.filter(mancaDataAssunzione)),
-      ...(daOrario ? [persone("senzaOrario", t("Senza orario di lavoro: non risultano presenti"), Clock, attivi.filter(senzaOrario))] : []),
+      persone("senzaOrario", daOrario ? t("Senza orario di lavoro: non risultano presenti") : t("Senza orario di lavoro"), Clock, attivi.filter(senzaOrario)),
       persone("incomplete", t("Schede incomplete"), ClipboardList, attivi.filter((p) => datiMancanti(p, richiesti).length > 0)),
       ...(conSedi ? [persone("senzaSede", t("Senza sede"), Building2, attivi.filter((p) => !p.sede_id))] : []),
       cosa("organigramma", t("Collegamenti dell'organigramma da correggere"), orgLinksToReview(attivi, buildOrgTree(attivi)).map(() => ""), Network, "organigramma"),
@@ -178,7 +182,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />{t("Niente da fare oggi.")}
           </p>
         )}
-        <Elenco titolo={t("Da fare")} cose={daFare} vai={onNavigate} naviga={naviga} />
+        <Elenco titolo={t("Da fare")} cose={daFare} vai={onNavigate} naviga={naviga} popup={approva ? { rapportini: () => setRapportiniAperti(true) } : undefined} />
         <Elenco titolo={t("Dati da completare")} cose={daCompletare} vai={onNavigate} />
       </>}
 
@@ -220,12 +224,13 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
             ))}</ul>}
         </div>
       </details>
+      {rapportiniAperti && <Suspense fallback={null}><RapportiniPerSettimana onClose={() => setRapportiniAperti(false)} /></Suspense>}
       {presenzeAperte && profili && <Suspense fallback={null}><PresenzeAutomaticheDialog regola={regola} profili={profili} onClose={() => setPresenzeAperte(false)} /></Suspense>}
     </div>
   );
 }
 
-function Elenco({ titolo, cose, vai, naviga }: { titolo: string; cose: Cosa[]; vai?: Vai; naviga?: (percorso: string) => void }) {
+function Elenco({ titolo, cose, vai, naviga, popup }: { titolo: string; cose: Cosa[]; vai?: Vai; naviga?: (percorso: string) => void; /** Le righe che aprono un pop-up invece di una pagina. */ popup?: Record<string, () => void> }) {
   const t = useT();
   if (!cose.length) return null;
   return (
@@ -242,7 +247,7 @@ function Elenco({ titolo, cose, vai, naviga }: { titolo: string; cose: Cosa[]; v
                 <p className="text-sm font-medium">{nome}</p>
                 {primi.length > 0 && <p className="truncate text-xs text-muted-foreground">{primi.join(", ")}{altri > 0 ? ` ${t("e altri {n}", { n: altri })}` : ""}</p>}
               </div>
-              <Button variant="outline" size="sm" aria-label={`${t("Apri")}: ${nome}`} onClick={() => percorso ? naviga?.(percorso) : vai?.(tab, parametri)}>{t("Apri")}</Button>
+              <Button variant="outline" size="sm" aria-label={`${t("Apri")}: ${nome}`} onClick={() => popup?.[chiave] ? popup[chiave]() : percorso ? naviga?.(percorso) : vai?.(tab, parametri)}>{t("Apri")}</Button>
             </li>
           );
         })}

@@ -10,6 +10,9 @@ vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: ["1"
 vi.mock("@/hooks/useHrMonthClosure", () => ({ useHrMonthClosure: () => ({ query: { data: m.chiuso ? { stato: "chiuso", revisione: 1 } : null, isPending: false, isError: false }, history: { data: [] as never[], isError: false }, canEdit: true, change: { mutate: m.cambia, isPending: false } }) }));
 vi.mock("@/hooks/useChiusuraMese", () => ({ useChiusuraMese: () => ({ controllo: { data: leggiControlloHrMese(m.dati, "az", "2026-11"), isFetching: false, isError: false, refetch: vi.fn() }, inBlocco: m.inBlocco,
   cantiere: { allowed: true, error: null as string | null, data: { lines: m.linee } }, sistema: { mutate: m.sistema, isPending: false } }) }));
+vi.mock("@/components/hr/DatiConsulente", () => ({ DatiConsulente: () => <button type="button">Compila in fila</button> }));
+vi.mock("@/components/hr/AssegnaOrario", () => ({ AssegnaOrario: () => <button type="button">Assegna un orario</button> }));
+vi.mock("@/components/orders/ApprovaPerSettimana", () => ({ ApprovaPerSettimana: ({ dal }: { dal?: string }) => <button type="button">Approva dal {dal}</button> }));
 const o = (tipo: string, profilo_id: string | null, giorno: number, record_id: string | null = null) => ({ tipo, profilo_id, data: `2026-11-${String(giorno).padStart(2, "0")}`, record_id });
 const dati = (ostacoli: ReturnType<typeof o>[], extra = {}) => ({ ostacoli, totale: ostacoli.length, giornate: 20, mese_concluso: true, pronto: !ostacoli.length, ...extra });
 const mostra = () => render(<MemoryRouter><ChiudiMeseDialog mese="2026-11" onClose={vi.fn()} onScarica={m.scarica} /></MemoryRouter>);
@@ -70,4 +73,15 @@ it("porta nelle presenze solo ore approvate, sommate per giorno", () => {
 
 it("un riepilogo che non torna col totale non si usa", () => {
   expect(leggiControlloHrMese(dati([o("richiesta", "p1", 3)], { riepilogo: [{ tipo: "richiesta", profilo_id: "p1", n: 9, dal: null, al: null }] }), "az", "2026-11").riepilogo).toBeUndefined();
+});
+
+it("dati, orari e rapportini si sistemano da qui, accanto al gruppo giusto", () => {
+  m.dati = dati([o("calendario", "p1", 1), o("rapportino_attesa", "p2", 3, "r1")]);
+  mostra();
+  const persone = within(screen.getByRole("region", { name: "Senza data di assunzione o giorni di lavoro" }));
+  expect(persone.getByRole("button", { name: "Compila in fila" })).toBeTruthy();
+  expect(persone.getByRole("button", { name: "Assegna un orario" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Ore di cantiere/ }));
+  // Si parte dal mese che si sta chiudendo, non dalla settimana più vecchia.
+  expect(within(screen.getByRole("region", { name: "Rapportini da approvare" })).getByRole("button", { name: "Approva dal 2026-11-01" })).toBeTruthy();
 });

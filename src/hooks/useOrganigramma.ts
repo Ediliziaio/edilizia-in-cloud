@@ -1,5 +1,5 @@
 import { aggiornaPresenze } from "@/lib/personale/aggiornaPresenze";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { messaggioErroreProfilo } from "@/lib/hr/erroreProfilo";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -150,6 +150,15 @@ export function useSyncFromEmployees() {
   });
 }
 
+/** Tutto ciò che mostra i dati di una scheda persona: lo rilegge chi salva una scheda, da sola o in fila. */
+export function rileggiProfili(queryClient: QueryClient, companyId: string | null | undefined) {
+  for (const key of ["user-detail","company-users","staff-users","employees","wa-rubrica","wa-personale","telefono-hr-utente","hr-profili-all","hr-organigramma","stati-app-operai","hr-sedi-persone"]) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
+  for (const key of ["qualifiche-addetto","addetti-qualifiche-commessa","pos-riesame-proprio"]) void queryClient.invalidateQueries({ queryKey: [key, companyId] });
+  void aggiornaPresenze(queryClient);
+}
+
 export function useUpdateHrProfilo() {
   const t = useT();
   const companyId = useEffectiveCompanyId();
@@ -193,16 +202,7 @@ export function useUpdateHrProfilo() {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["hr-organigramma"] });
-      for (const key of ["user-detail","company-users","staff-users","employees","wa-rubrica","wa-personale","telefono-hr-utente","hr-profili-all","hr-organigramma"]) {
-        void queryClient.invalidateQueries({queryKey:[key]});
-      }
-      queryClient.invalidateQueries({ queryKey: ["qualifiche-addetto", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["addetti-qualifiche-commessa", companyId] }); queryClient.invalidateQueries({ queryKey: ["pos-riesame-proprio", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["hr-profili-all"] });
-      queryClient.invalidateQueries({ queryKey: ["stati-app-operai"] });
-      queryClient.invalidateQueries({ queryKey: ["hr-sedi-persone"] });
-      void aggiornaPresenze(queryClient);
+      rileggiProfili(queryClient, companyId);
       toast.success("Profilo HR aggiornato");
     },
     onError: (err: any) => {

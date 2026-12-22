@@ -11,13 +11,15 @@ import { easterSunday } from "@/lib/personale/calendarioLavorativo";
 const m = vi.hoisted(() => ({
   profili: [] as Record<string, unknown>[], uscite: [] as unknown[], documenti: [] as unknown[], richieste: [] as unknown[],
   regole: { presenze_da_orario_dal: null as string | null, presenze_esclusi: [] as string[], contratti_giorni_preavviso: 30, presenze_da_rapportini: true },
-  fermi: undefined as unknown,
+  fermi: undefined as unknown, approva: false,
   attesi: [] as unknown[], disponibile: true, salva: vi.fn(), aggiungi: vi.fn(), sola: false,
 }));
 const q = (data: unknown) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-12-22" }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "az" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, canEditPersone: true, solaLettura: m.sola }) }));
+vi.mock("@/hooks/usePuoApprovareRapportini", () => ({ usePuoApprovareRapportini: () => ({ canApprove: m.approva, puoDecidereSu: () => m.approva }) }));
+vi.mock("@/components/orders/RapportiniPerSettimana", () => ({ RapportiniPerSettimana: () => <p>Settimane</p> }));
 vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => q(m.profili) }));
 vi.mock("@/hooks/useRichieste", () => ({ useRichieste: () => q(m.richieste) }));
 vi.mock("@/hooks/useTimbratura", () => ({ useLiveStatus: () => q([]) }));
@@ -39,7 +41,7 @@ const vai = vi.fn();
 const mostra = (el: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{el}</MemoryRouter></QueryClientProvider>);
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(m, { profili: [persona("A")], uscite: [], attesi: [], documenti: [], richieste: [], disponibile: true, sola: false, regole: { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30, presenze_da_rapportini: true }, fermi: undefined });
+  Object.assign(m, { profili: [persona("A")], uscite: [], attesi: [], documenti: [], richieste: [], disponibile: true, sola: false, regole: { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30, presenze_da_rapportini: true }, fermi: undefined, approva: false });
 });
 afterEach(cleanup);
 
@@ -136,4 +138,20 @@ it("mostra i rapportini che tengono ferme le ore, con le persone, e li apre", as
   fireEvent.click(screen.getByRole("button", { name: "Apri: Rapportini senza le ore delle persone" }));
   expect(screen.getByRole("status").textContent).toContain("rap_mese=2026-12&rap_id=vuoto");
   expect(vai).not.toHaveBeenCalled();
+  // Chi può approvare resta qui: la stessa riga apre i rapportini settimana per settimana.
+  cleanup(); m.approva = true; mostra(<><TabRegiaHr onNavigate={vai} /><Dove /></>);
+  fireEvent.click(await screen.findByRole("button", { name: "Apri: Rapportini da approvare: ore non ancora in Presenze" }));
+  expect(await screen.findByText("Settimane")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("/");
+});
+
+it("chi è senza orario si vede sempre, e la riga porta dove si assegna a tutti insieme", async () => {
+  m.profili = [persona("A", { ore_giornaliere: null, giorni_lavorativi: null }), persona("B")];
+  mostra(<TabRegiaHr onNavigate={vai} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Apri: Senza orario di lavoro" }));
+  expect(vai).toHaveBeenLastCalledWith("profili", { filtro: "senzaOrario" });
+  // Se le presenze nascono dall'orario, la stessa riga dice anche che cosa succede.
+  cleanup(); m.regole = { ...m.regole, presenze_da_orario_dal: "2026-12-01" };
+  mostra(<TabRegiaHr onNavigate={vai} />);
+  expect(await screen.findByText("Senza orario di lavoro: non risultano presenti")).toBeTruthy();
 });

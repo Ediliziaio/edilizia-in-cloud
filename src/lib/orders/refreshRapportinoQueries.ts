@@ -33,7 +33,7 @@ export function isRapportinoQueryKey(queryKey: readonly unknown[], orderId: stri
       return !!companyId && queryKey[2] === companyId;
     if (prefix === "campo-mie-ore" || prefix === "campo-presenze-rapportini" ||
         // Il rapportino approvato scrive la presenza (20300103090000).
-        prefix === "hr-giornate" || prefix === "hr-assenza-presenze" || prefix === "regia-rapportini" ||
+        prefix === "hr-giornate" || prefix === "hr-assenza-presenze" || prefix === "regia-rapportini" || prefix === "rapportini-da-approvare" ||
         prefix === "hr-labor-reconciliation" || prefix === "hr-month-closure" || prefix === "daily-hours") {
       if (companyId && queryKey[1] !== companyId) return false;
       return prefix !== "daily-hours" || queryKey[2] == null || queryKey[2] === orderId;

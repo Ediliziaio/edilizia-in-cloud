@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AssegnaOrario } from "@/components/hr/AssegnaOrario";
+import { DatiConsulente } from "@/components/hr/DatiConsulente";
 import { HrQueryError } from "@/components/hr/HrQueryError";
+import { ApprovaPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { HrMonthClosure } from "@/components/personale/HrMonthClosure";
 import { useChiusuraMese, type CorrezioneMese } from "@/hooks/useChiusuraMese";
 import { useHrMonthClosure } from "@/hooks/useHrMonthClosure";
@@ -130,6 +133,8 @@ function Gruppo({ gruppo, mese, nomi, inBlocco, attende, vociCantiere, cantiereI
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <h3 className="text-sm font-medium">{t(TITOLO[tipo])} · {gruppo.totale}</h3>
         {conScelta && ids.length > 1 && <Button size="sm" variant="ghost" onClick={() => setScelti(presi.length === ids.length ? new Set() : new Set(ids))}>{presi.length === ids.length ? t("Togli tutti") : t("Scegli tutti")}</Button>}
+        {tipo === "calendario" && <div className="flex flex-wrap gap-2"><DatiConsulente /><AssegnaOrario /></div>}
+        {tipo === "rapportino_attesa" && <ApprovaPerSettimana dal={`${mese}-01`} size="sm" className="h-8 px-2.5 text-xs" />}
       </div>
       <ul className="divide-y rounded-md border">
         {(tutte ? righe : righe.slice(0, PRIME)).map((r, i) => {

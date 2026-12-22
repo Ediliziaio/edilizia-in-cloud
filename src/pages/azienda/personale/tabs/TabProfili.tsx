@@ -31,6 +31,8 @@ import { accessoPiattaforma, type UtenteDiAzienda } from "@/lib/hr/accessoPiatta
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { ImportaContrattiDialog } from "./ImportaContrattiDialog";
 import { PersoneSenzaCosto } from "@/components/hr/PersoneSenzaCosto";
+import { AssegnaOrario } from "@/components/hr/AssegnaOrario";
+import { DatiConsulente } from "@/components/hr/DatiConsulente";
 
 type ScadCount = { scaduti: number; inScadenza: number };
 const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagraficheControllo").then(module => ({ default: module.HrAnagraficheControllo })));
@@ -262,10 +264,12 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
         </div>
       </div>
 
-      {/* I comandi di contorno stanno su una riga sola, sopra l'elenco. Il costo orario da
-          compilare in fila compare solo a chi sceglie «Senza costo orario». */}
+      {/* I comandi di contorno stanno su una riga sola, sopra l'elenco. Quello che si
+          compila in fila compare solo a chi ha scelto il filtro di chi ce l'ha da compilare. */}
       <div className="flex flex-wrap items-center gap-2">
         {filterStato === "senzaCosto" && <PersoneSenzaCosto />}
+        {(filterStato === "incomplete" || filterStato === "senzaAssunzione") && <DatiConsulente />}
+        {filterStato === "senzaOrario" && <AssegnaOrario />}
         {filterStato === "incomplete" && canEdit && regolaDati.disponibile && (
           <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => setRichiestiOpen(true)}>{t("Scegli i dati richiesti")}</Button>
         )}
