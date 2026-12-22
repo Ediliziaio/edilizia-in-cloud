@@ -8186,22 +8186,22 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   // ═════════════════════════════════════════════════════════════════════════
 
   genera_lipe_trimestrale: {
-    schema: { type: "function", function: { name: "genera_lipe_trimestrale", description: "Genera Liquidazione Periodica IVA trimestrale (LIPE).", parameters: { type: "object", properties: { year: { type: "integer" }, quarter: { type: "integer", minimum: 1, maximum: 4 } }, required: ["year", "quarter"] } } },
+    schema: { type: "function", function: { name: "genera_lipe_trimestrale", description: "Stato della LIPE (liquidazione periodica IVA) di un trimestre: periodi confermati con gli importi, cosa manca, scadenza, protocollo se già inviata. SOLO LETTURA: non genera, non conferma e non invia niente. Riporta user_message; gli importi si confermano dall'app, al link indicato.", parameters: { type: "object", properties: { year: { type: "integer" }, quarter: { type: "integer", minimum: 1, maximum: 4 } }, required: ["year", "quarter"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_genera_lipe_trimestrale", { p_company_id: ctx.companyId, p_year: args?.year, p_quarter: args?.quarter }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "yellow", domain: "fattura",
-    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026): su
-    // WhatsApp un «Sì» al telefono li avrebbe generati senza rileggerli.
+    // Dal 22/12/2026 legge: prima creava una riga vuota e la chiamava «LIPE generata».
+    allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "safe", domain: "fattura",
+    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026).
     allowedChannels: ["internal_chat", "web_persona", "mobile"],
   },
 
   genera_f24_mese: {
-    schema: { type: "function", function: { name: "genera_f24_mese", description: "Genera F24 mensile (ritenute + INPS + IVA).", parameters: { type: "object", properties: { year: { type: "integer" }, month: { type: "integer", minimum: 1, maximum: 12 } }, required: ["year", "month"] } } },
+    schema: { type: "function", function: { name: "genera_f24_mese", description: "F24 a registro per un mese: righe da pagare (arretrate comprese) con scadenza e importo, e quelle pagate nel mese. SOLO LETTURA: non compone e non genera un F24, che lo prepara il consulente. Riporta user_message.", parameters: { type: "object", properties: { year: { type: "integer" }, month: { type: "integer", minimum: 1, maximum: 12 } }, required: ["year", "month"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_genera_f24_mese", { p_company_id: ctx.companyId, p_year: args?.year, p_month: args?.month }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista", "controller", "amministrazione"], riskLevel: "yellow", domain: "fattura",
-    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026): su
-    // WhatsApp un «Sì» al telefono li avrebbe generati senza rileggerli.
+    // Dal 22/12/2026 legge il registro: la composizione automatica era già stata tolta e questo strumento dava solo errore.
+    allowedPersonas: ["silvio", "commercialista", "controller", "amministrazione"], riskLevel: "safe", domain: "fattura",
+    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026).
     allowedChannels: ["internal_chat", "web_persona", "mobile"],
   },
 
@@ -8216,17 +8216,18 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   },
 
   verifica_quadrature_contabili: {
-    schema: { type: "function", function: { name: "verifica_quadrature_contabili", description: "Verifica quadrature contabili per periodo (IVA esigibile/detraibile, ritenute).", parameters: { type: "object", properties: { period_start: { type: "string", format: "date" }, period_end: { type: "string", format: "date" } }, required: ["period_start", "period_end"] } } },
+    schema: { type: "function", function: { name: "verifica_quadrature_contabili", description: "Verifica le scritture contabili di un periodo (fino a un anno): Dare e Avere, scritture che non quadrano, documenti rimasti fuori dal giornale, liquidazioni IVA non registrate, differenza fra banca in contabilità e conti. Riporta user_message e TUTTI i warnings; se ok è false di' il motivo, non che è tutto a posto.", parameters: { type: "object", properties: { period_start: { type: "string", format: "date" }, period_end: { type: "string", format: "date" } }, required: ["period_start", "period_end"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_verifica_quadrature_contabili", { p_company_id: ctx.companyId, p_period_start: args?.period_start, p_period_end: args?.period_end }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
     allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "safe", domain: "fattura",
   },
 
+  // Non ha mai trasmesso niente: scriveva «inviata» sul periodo, che poi non si riapriva più (22/12/2026).
   invia_lipe_ade: {
-    schema: { type: "function", function: { name: "invia_lipe_ade", description: "Invia LIPE all'Agenzia Entrate (action red, richiede HITL).", parameters: { type: "object", properties: { report_id: { type: "string" } }, required: ["report_id"] } } },
+    schema: { type: "function", function: { name: "invia_lipe_ade", description: "NON DISPONIBILE: la piattaforma non trasmette la LIPE all'Agenzia delle Entrate. Non proporre l'invio e non dire mai che è stata inviata: il file XML si scarica dall'app, lo presenta il titolare o il commercialista, poi si registra il protocollo.", parameters: { type: "object", properties: { report_id: { type: "string" } }, required: ["report_id"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_invia_lipe_ade", { p_company_id: ctx.companyId, p_report_id: args?.report_id }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista"], riskLevel: "red", domain: "fattura",
+    allowedPersonas: ["silvio", "commercialista"], riskLevel: "safe", domain: "fattura",
   },
 
   // ═════════════════════════════════════════════════════════════════════════

@@ -76705,5 +76705,13 @@ const dizionario: Dizionario = {
   "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Një dokument për t'u protokolluar, {n2} tashmë të caktuara. Numri i protokollit është i ndryshëm nga numri i faturës.",
   "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Për të parë TVSH-në duhet leja për të parë të gjitha faturat e kompanisë: e jep administratori.",
   "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Mbajtjet bankare i shohin administratori i kompanisë dhe kontabilisti i saj.",
+  "Annulla invio": "Anulo dërgimin",
+  "Invio annullato": "Dërgimi u anulua",
+  "Invio non annullato": "Dërgimi nuk u anulua",
+  "Perché annulli l'invio?": "Pse po e anulon dërgimin?",
+  "Protocollo sbagliato, file scartato, comunicazione da rifare…": "Protokoll i gabuar, skedar i refuzuar, komunikim për t'u ribërë…",
+  "I periodi tornano confermati: registri il protocollo giusto, oppure li riapri e prepari una comunicazione sostitutiva. All'Agenzia non viene ritirato niente.": "Periudhat kthehen të konfirmuara: regjistro protokollin e saktë ose rihapi dhe përgatit një komunikim zëvendësues. Në Agjenci nuk tërhiqet asgjë.",
+  "Invio annullato il {data} · protocollo {protocollo}: {motivo}": "Dërgimi u anulua më {data} · protokolli {protocollo}: {motivo}",
+  "Importi ripresi da prima della riapertura: controllali prima di confermare.": "Shuma të marra nga para rihapjes: kontrolloji para se të konfirmosh.",
 };
 export default dizionario;

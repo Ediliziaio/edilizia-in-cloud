@@ -86,6 +86,9 @@ describe("policy SOLDI — riepilogo e conferma sulle attività economiche", () 
   // Eccezioni motivate, non dimenticanze:
   const SENZA_CONFERMA_OK: Record<string, string> = {
     genera_report_cfo_settimanale: "sola lettura: produce un report, non muove denaro",
+    genera_lipe_trimestrale: "dal 22/12/2026 sola lettura: dice lo stato della LIPE, non la crea",
+    genera_f24_mese: "dal 22/12/2026 sola lettura: legge il registro F24, non lo compone",
+    invia_lipe_ade: "non disponibile: risponde che la LIPE non si trasmette da qui e non scrive niente",
     avanza_fatt_zero_touch:
       "step di stato della pipeline zero-touch invocata da cron: chiedere conferma bloccherebbe l'automazione (ed è già ristretto a super_admin)",
   };

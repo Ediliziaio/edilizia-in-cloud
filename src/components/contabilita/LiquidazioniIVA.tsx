@@ -54,13 +54,17 @@ export interface CalcoloLiquidazioneIVA {
   /** I contatori dei documenti del periodo, quando i righi ci sono. */
   documenti?: DocumentiDelPeriodo;
 }
+/** Un protocollo tolto con «Annulla invio»: resta scritto, con il motivo. */
+export interface InvioAnnullato { protocollo: string | null; annullato_il: string; motivo: string }
+/** Un periodo riaperto: quello che ci era stato scritto a mano prima. */
+export interface LiquidazioneRiaperta { dal: string; al: string; manuali: ManualiLiquidazione; invii_annullati: InvioAnnullato[] }
 export interface LiquidazioneIVAConfermata {
   id: string;
   dal: string;
   al: string;
   stato: "reviewed_commercialista" | "submitted" | "accepted_ade" | "rejected_ade";
   protocollo: string | null;
-  dati: CalcoloLiquidazioneIVA;
+  dati: CalcoloLiquidazioneIVA & { invii_annullati?: InvioAnnullato[] };
 }
 
 const MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
@@ -195,15 +199,15 @@ function SezioniProspetto({ prospetto, editabile, manuali, setManuali, testi, se
   );
 }
 
-function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScrivere, finito, onCambiato, onApriRegistro, onApriF24 }: {
-  company: string; anno: number; periodo: number; mensile: boolean; confermata?: LiquidazioneIVAConfermata; puoScrivere: boolean; finito: boolean;
+function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, riaperta, puoScrivere, finito, onCambiato, onApriRegistro, onApriF24 }: {
+  company: string; anno: number; periodo: number; mensile: boolean; confermata?: LiquidazioneIVAConfermata; riaperta?: LiquidazioneRiaperta; puoScrivere: boolean; finito: boolean;
   onCambiato: () => void; onApriRegistro: () => void; onApriF24?: (mese: number) => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
   // Quello che era stato scritto a mano torna nei campi: così una riapertura si riconferma
   // con gli stessi numeri invece di perderli per strada.
-  const salvati = confermata?.dati.manuali;
+  const salvati = confermata?.dati.manuali ?? riaperta?.manuali;
   const [manuali, setManuali] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(salvati ?? {})) {
@@ -325,6 +329,9 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   return (
     <div className="space-y-3 border-t bg-muted/20 p-3">
       {r && !r.calcolabile && <p role="alert" className="text-sm text-amber-800">{r.motivo}</p>}
+      {!bloccata && Object.keys(riaperta?.manuali ?? {}).length > 0 && (
+        <p className="text-xs text-muted-foreground">{t("Importi ripresi da prima della riapertura: controllali prima di confermare.")}</p>
+      )}
       {/* Il foglio dello studio comincia da qui: i registri, poi i righi VP. */}
       <RiepilogoRegistriIva company={company} anno={anno} periodo={periodo} />
       {!bloccata && !righi && r?.anteprima && !usaRegistro && (
@@ -487,9 +494,10 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
     queryKey: ["liquidazioni-iva", company, anno],
     enabled: !!company && !!impostazioni,
     queryFn: async () => {
-      const { data, error } = await db.rpc("liquidazioni_iva_anno", { p_company: company, p_anno: anno });
-      if (error) throw error;
-      return (data ?? []) as LiquidazioneIVAConfermata[];
+      const p = { p_company: company, p_anno: anno };
+      const [anni, riaperti] = await Promise.all([db.rpc("liquidazioni_iva_anno", p), db.rpc("liquidazioni_iva_riaperte", p)]);
+      if (anni.error ?? riaperti.error) throw anni.error ?? riaperti.error;
+      return { confermate: (anni.data ?? []) as LiquidazioneIVAConfermata[], riaperte: (riaperti.data ?? []) as LiquidazioneRiaperta[] };
     },
   });
   const aggiorna = () => {
@@ -503,7 +511,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
 
   // Il calcolo di ogni periodo non confermato, per vedere i numeri in tabella senza aprire il mese
   // (stessa chiave del dettaglio, quindi una sola chiamata). Senza conferma è una stima: la riga lo dice.
-  const confermatiDal = new Set((lista.data ?? []).map((c) => c.dal));
+  const confermatiDal = new Set((lista.data?.confermate ?? []).map((c) => c.dal));
   const periodiStima = impostazioni && lista.isSuccess
     ? periodiAnno(anno, impostazioni.periodicita === "mensile").filter((p) => !confermatiDal.has(p.dal) && p.dal <= new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }))
     : [];
@@ -549,7 +557,8 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
 
   const mensile = impostazioni.periodicita === "mensile";
   const periodi = periodiAnno(anno, mensile);
-  const confermate = new Map((lista.data ?? []).map((c) => [c.dal, c]));
+  const confermate = new Map((lista.data?.confermate ?? []).map((c) => [c.dal, c]));
+  const riaperte = lista.data?.riaperte ?? [];
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const fineDi = (dal: string) => {
     const [a, m] = dal.split("-").map(Number);
@@ -671,7 +680,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
                 </button>
                 {isAperto && company && (
                   <DettaglioPeriodo key={`${company}:${anno}:${p.periodo}`} company={company} anno={anno} periodo={p.periodo}
-                    mensile={mensile} confermata={c} puoScrivere={puoScrivere} finito={finito(p.dal)} onCambiato={aggiorna}
+                    mensile={mensile} confermata={c} riaperta={riaperte.find((r) => r.dal === p.dal && r.al === fineDi(p.dal))} puoScrivere={puoScrivere} finito={finito(p.dal)} onCambiato={aggiorna}
                     onApriRegistro={onApriRegistro ?? (() => undefined)} onApriF24={onApriF24} />
                 )}
               </div>
@@ -690,7 +699,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
       {company && (
         <ComunicazioniLipe key={`${company}:${anno}`} company={company} anno={anno} oggi={oggi} impostazioni={impostazioni}
           partitaIva={String(intestazione.partita_iva ?? "").replace(/^IT/i, "").replace(/\s/g, "")}
-          confermate={confermate} puoScrivere={puoScrivere} onApriImpostazioni={onApriImpostazioni} onCambiato={aggiorna} />
+          confermate={confermate} riaperte={riaperte} puoScrivere={puoScrivere} onApriImpostazioni={onApriImpostazioni} onCambiato={aggiorna} />
       )}
     </div>
   );

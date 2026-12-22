@@ -76430,5 +76430,13 @@ const dizionario: Dizionario = {
   "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Un document à protocoler, {n2} déjà attribués. Le numéro de protocole est distinct du numéro de la facture.",
   "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Pour voir la TVA, il faut l'autorisation de voir toutes les factures de l'entreprise : c'est l'administrateur qui la donne.",
   "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Les retenues bancaires sont visibles par l'administrateur de l'entreprise et son expert-comptable.",
+  "Annulla invio": "Annuler l'envoi",
+  "Invio annullato": "Envoi annulé",
+  "Invio non annullato": "Envoi non annulé",
+  "Perché annulli l'invio?": "Pourquoi annulez-vous l'envoi ?",
+  "Protocollo sbagliato, file scartato, comunicazione da rifare…": "Protocole erroné, fichier rejeté, déclaration à refaire…",
+  "I periodi tornano confermati: registri il protocollo giusto, oppure li riapri e prepari una comunicazione sostitutiva. All'Agenzia non viene ritirato niente.": "Les périodes redeviennent confirmées : enregistrez le bon protocole, ou rouvrez-les et préparez une déclaration rectificative. Rien n'est retiré auprès de l'Agence.",
+  "Invio annullato il {data} · protocollo {protocollo}: {motivo}": "Envoi annulé le {data} · protocole {protocollo} : {motivo}",
+  "Importi ripresi da prima della riapertura: controllali prima di confermare.": "Montants repris d'avant la réouverture : vérifiez-les avant de confirmer.",
 };
 export default dizionario;

@@ -76725,5 +76725,13 @@ const dizionario: Dizionario = {
   "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "Un document de înregistrat, {n2} deja atribuite. Numărul de înregistrare este diferit de numărul facturii.",
   "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "Pentru a vedea TVA-ul ai nevoie de permisiunea de a vedea toate facturile firmei: o acordă administratorul.",
   "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Reținerile bancare le văd administratorul firmei și contabilul ei.",
+  "Annulla invio": "Anulează trimiterea",
+  "Invio annullato": "Trimitere anulată",
+  "Invio non annullato": "Trimiterea nu a fost anulată",
+  "Perché annulli l'invio?": "De ce anulezi trimiterea?",
+  "Protocollo sbagliato, file scartato, comunicazione da rifare…": "Protocol greșit, fișier respins, comunicare de refăcut…",
+  "I periodi tornano confermati: registri il protocollo giusto, oppure li riapri e prepari una comunicazione sostitutiva. All'Agenzia non viene ritirato niente.": "Perioadele revin la starea confirmat: înregistrezi protocolul corect sau le redeschizi și pregătești o comunicare de înlocuire. La Agenție nu se retrage nimic.",
+  "Invio annullato il {data} · protocollo {protocollo}: {motivo}": "Trimitere anulată la {data} · protocol {protocollo}: {motivo}",
+  "Importi ripresi da prima della riapertura: controllali prima di confermare.": "Sume preluate dinainte de redeschidere: verifică-le înainte de a confirma.",
 };
 export default dizionario;

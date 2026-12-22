@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { controlliLipe, moduloLipeConDati, nomeFileLipe, scadenzaLipe, stessiRighiLipe, xmlLipe, type ComunicazioneLipe, type ModuloLipe } from "@/lib/contabilita/lipeXml";
 import { cn } from "@/lib/utils";
-import type { CalcoloLiquidazioneIVA, LiquidazioneIVAConfermata } from "./LiquidazioniIVA";
+import type { CalcoloLiquidazioneIVA, LiquidazioneIVAConfermata, LiquidazioneRiaperta } from "./LiquidazioniIVA";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -21,12 +21,13 @@ interface Props {
   impostazioni: ImpostazioniIVA;
   partitaIva: string;
   confermate: Map<string, LiquidazioneIVAConfermata>;
+  riaperte: LiquidazioneRiaperta[];
   puoScrivere: boolean;
   onApriImpostazioni: () => void;
   onCambiato: () => void;
 }
 
-function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, partitaIva, puoScrivere, onApriImpostazioni, onCambiato }: Props & { q: number }) {
+function TrimestreLipe({ q, anno, oggi, company, confermate, riaperte, impostazioni, partitaIva, puoScrivere, onApriImpostazioni, onCambiato }: Props & { q: number }) {
   const t = useT();
   const id = useId();
   const [diretta, setDiretta] = useState(false);
@@ -34,6 +35,8 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
   const [dataImpegno, setDataImpegno] = useState("");
   const [segnando, setSegnando] = useState(false);
   const [protocollo, setProtocollo] = useState("");
+  const [annullando, setAnnullando] = useState(false);
+  const [motivo, setMotivo] = useState("");
 
   const mensile = impostazioni.periodicita === "mensile";
   const primoMese = (q - 1) * 3 + 1;
@@ -52,6 +55,8 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
   const inviate = periodi.filter((p) => p.confermata?.stato === "submitted" || p.confermata?.stato === "accepted_ade");
   const protocolli = new Set(inviate.map((p) => p.confermata?.protocollo));
   const inviata = inviate.length === periodi.length && protocolli.size === 1;
+  const annullato = periodi.flatMap((p) => p.confermata?.dati?.invii_annullati ?? riaperte.find((r) => r.dal === p.dal)?.invii_annullati ?? [])
+    .sort((a, b) => b.annullato_il.localeCompare(a.annullato_il))[0];
   const incoerente = periodi.some(({ confermata: c, mese, trimestre, al }) => c && (
     !c.dati?.righi || c.al !== al || (c.dati.mese ?? null) !== mese || (c.dati.trimestre ?? null) !== trimestre
   )) || (inviate.length > 0 && !inviata);
@@ -116,8 +121,18 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
       });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => { toast.success(t("Protocollo registrato")); onCambiato(); },
+    onSuccess: () => { toast.success(t("Protocollo registrato")); setSegnando(false); setProtocollo(""); onCambiato(); },
     onError: (e) => toast.error(t("Protocollo non salvato"), { description: e.message }),
+  });
+  const annulla = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("liquidazione_iva_annulla_invio" as never, {
+        p_company: company, p_dal: dalMese(primoMese), p_al: fineMese(q * 3), p_motivo: motivo.trim(),
+      } as never);
+      if (error) throw new Error((error as { message: string }).message);
+    },
+    onSuccess: () => { toast.success(t("Invio annullato")); setAnnullando(false); setMotivo(""); onCambiato(); },
+    onError: (e) => toast.error(t("Invio non annullato"), { description: e.message }),
   });
 
   return (
@@ -133,6 +148,11 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
             : mancanti.length ? (!mensile ? t("Da confermare")
               : mancanti.length === 1 ? t("Manca 1 mese da confermare") : t("Mancano {n} mesi da confermare", { n: mancanti.length }))
             : pronto && !conDati ? t("Nessun dato da comunicare nel quadro VP.") : null}
+          {!inviata && annullato && (
+            <p>{t("Invio annullato il {data} · protocollo {protocollo}: {motivo}", {
+              data: String(fiscalDate(annullato.annullato_il.slice(0, 10)) ?? ""), protocollo: annullato.protocollo ?? t("da verificare"), motivo: annullato.motivo,
+            })}</p>
+          )}
         </div>
         {pronto && conDati && (
           <Button size="sm" variant={inviata ? "outline" : "default"} disabled={!!errori.length || scarica.isPending} onClick={() => scarica.mutate()}>
@@ -142,6 +162,9 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
         )}
         {pronto && conDati && !inviata && puoScrivere && !segnando && (
           <Button size="sm" variant="ghost" onClick={() => setSegnando(true)}>{t("Registra protocollo")}</Button>
+        )}
+        {inviate.length > 0 && puoScrivere && !annullando && (
+          <Button size="sm" variant="ghost" onClick={() => setAnnullando(true)}>{t("Annulla invio")}</Button>
         )}
       </div>
       {pronto && conDati && impostazioni.cf_intermediario && (
@@ -187,6 +210,22 @@ function TrimestreLipe({ q, anno, oggi, company, confermate, impostazioni, parti
           </div>
           <Button size="sm" disabled={!protocollo.trim() || segna.isPending} onClick={() => segna.mutate()}>{t("Salva")}</Button>
           <Button size="sm" variant="ghost" onClick={() => setSegnando(false)}>{t("Annulla")}</Button>
+        </div>
+      )}
+      {inviate.length > 0 && puoScrivere && annullando && (
+        <div className="space-y-2 rounded-lg border p-3">
+          <p className="text-xs text-muted-foreground">
+            {t("I periodi tornano confermati: registri il protocollo giusto, oppure li riapri e prepari una comunicazione sostitutiva. All'Agenzia non viene ritirato niente.")}
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-60 flex-1 space-y-1">
+              <Label htmlFor={`${id}-motivo`}>{t("Perché annulli l'invio?")}</Label>
+              <Input id={`${id}-motivo`} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)}
+                placeholder={t("Protocollo sbagliato, file scartato, comunicazione da rifare…")} />
+            </div>
+            <Button size="sm" disabled={motivo.trim().length < 5 || annulla.isPending} onClick={() => annulla.mutate()}>{t("Annulla invio")}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setAnnullando(false)}>{t("Lascia così")}</Button>
+          </div>
         </div>
       )}
     </section>

@@ -76430,5 +76430,13 @@ const dizionario: Dizionario = {
   "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "One document to number, {n2} already assigned. The registration number is separate from the invoice number.",
   "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "To see VAT you need permission to view all the company's invoices: the administrator grants it.",
   "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "Bank withholdings are visible to the company's administrator and its accountant.",
+  "Annulla invio": "Undo submission",
+  "Invio annullato": "Submission undone",
+  "Invio non annullato": "Submission not undone",
+  "Perché annulli l'invio?": "Why are you undoing the submission?",
+  "Protocollo sbagliato, file scartato, comunicazione da rifare…": "Wrong protocol, rejected file, return to redo…",
+  "I periodi tornano confermati: registri il protocollo giusto, oppure li riapri e prepari una comunicazione sostitutiva. All'Agenzia non viene ritirato niente.": "The periods go back to confirmed: register the right protocol, or reopen them and prepare a replacement return. Nothing is withdrawn from the Agency.",
+  "Invio annullato il {data} · protocollo {protocollo}: {motivo}": "Submission undone on {data} · protocol {protocollo}: {motivo}",
+  "Importi ripresi da prima della riapertura: controllali prima di confermare.": "Amounts carried over from before the reopening: check them before confirming.",
 };
 export default dizionario;

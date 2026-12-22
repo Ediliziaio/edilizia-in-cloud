@@ -8,6 +8,7 @@ const s = vi.hoisted(() => ({
   imp: null as Record<string, unknown> | null,
   rpc: [] as { fn: string; args: Record<string, unknown> }[],
   anno: [] as unknown[],
+  riaperte: [] as unknown[],
   righi: {} as Record<string, unknown>,
   f24: [] as Record<string, unknown>[],
   admin: true,
@@ -24,7 +25,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (fn: string, args: Record<string, unknown>) => {
       s.rpc.push({ fn, args });
       if (fn === "liquidazioni_iva_anno") return Promise.resolve(s.erroreElenco ? { data: null, error: s.erroreElenco } : { data: s.anno, error: null });
+      if (fn === "liquidazioni_iva_riaperte") return Promise.resolve({ data: s.riaperte, error: null });
       if (fn === "liquidazione_iva_righi") return Promise.resolve({ data: s.righi, error: null });
+      if (fn === "contabilita_puo_scrivere") return Promise.resolve({ data: s.admin, error: null });
       return Promise.resolve({ data: {}, error: null });
     },
   },
@@ -38,7 +41,7 @@ const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryCli
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
-  s.imp = imp; s.rpc = []; s.anno = []; s.f24 = []; s.admin = true; s.erroreElenco = null; s.righi = { calcolabile: true, trimestre: 1, righi }; });
+  s.imp = imp; s.rpc = []; s.anno = []; s.riaperte = []; s.f24 = []; s.admin = true; s.erroreElenco = null; s.righi = { calcolabile: true, trimestre: 1, righi }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("liquidazione IVA", () => {
@@ -234,6 +237,20 @@ describe("dopo la conferma", () => {
     expect(screen.getByText("Importo da versare o a credito").closest("tr")).toHaveTextContent("1.388,90 € a credito");
   });
 
+  // 22/12/2026, dal browser: riaperto marzo, i quattro totali scritti a mano erano spariti e andavano ribattuti.
+  it("riaperto, si riparte dagli importi scritti a mano e si riconfermano quelli", async () => {
+    const manuali = { totali_registro: true, vp2: 10300, vp3: 6740, vp4: 1030, vp5: 1042.8, vp10: 12.5, versamento_banca: "Intesa Sanpaolo" };
+    s.riaperte = [{ dal: "2026-01-01", al: "2026-03-31", manuali, invii_annullati: [] }, { dal: "2026-04-01", al: "2026-04-30", manuali: { vp10: 99 }, invii_annullati: [] }];
+    wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+    expect(await screen.findByText(/Importi ripresi da prima della riapertura/)).toBeInTheDocument();
+    expect(screen.getByLabelText("IVA detratta")).toHaveValue("1042,8");
+    fireEvent.click(await screen.findByRole("button", { name: "Conferma liquidazione" }));
+    await waitFor(() => expect(s.rpc.find((r) => r.fn === "liquidazione_iva_conferma")?.args).toMatchObject({ p_periodo: 1, p_manuali: manuali }));
+    // Un mese salvato quando si liquidava ogni mese non riempie il trimestre.
+    fireEvent.click(screen.getByRole("button", { name: /2° trimestre/ }));
+    expect(await screen.findByLabelText("Versamenti auto F24 elementi identificativi")).toHaveValue("");
+  });
+
   it("prima di scaricare verifica che i righi confermati siano ancora validi", async () => {
     s.anno = [confermata()];
     s.righi = { calcolabile: true, trimestre: 1, righi: { ...righi, vp2: 900 } };
@@ -314,6 +331,55 @@ describe("dopo la conferma", () => {
     render(<QueryClientProvider client={qc}><LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} /></QueryClientProvider>);
     fireEvent.click(await screen.findByRole("button", { name: "Conferma liquidazione" }));
     await waitFor(() => expect(rileggi.mock.calls.map(([x]) => x?.queryKey)).toContainEqual(["contabilita-generale", "c1"]));
+  });
+
+  // 22/12/2026: un protocollo sbagliato bloccava il trimestre per sempre.
+  describe("invio registrato", () => {
+    const inviata = (campi: Record<string, unknown> = {}) => ({ id: "f1", dal: "2026-01-01", al: "2026-03-31", stato: "submitted", protocollo: "SBAGLIATO-1", confermata_il: null as string | null,
+      dati: { calcolabile: true, trimestre: 1, dal: "2026-01-01", al: "2026-03-31", righi }, ...campi });
+
+    it("si annulla solo scrivendo il motivo", async () => {
+      s.anno = [inviata()];
+      wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Annulla invio" }));
+      expect(screen.getByText(/All'Agenzia non viene ritirato niente/)).toBeInTheDocument();
+      const conferma = screen.getByRole("button", { name: "Annulla invio" });
+      expect(conferma).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Perché annulli l'invio?"), { target: { value: "  Protocollo sbagliato " } });
+      fireEvent.click(conferma);
+      await waitFor(() => expect(s.rpc.find((r) => r.fn === "liquidazione_iva_annulla_invio")?.args)
+        .toEqual({ p_company: "c1", p_dal: "2026-01-01", p_al: "2026-03-31", p_motivo: "Protocollo sbagliato" }));
+      await waitFor(() => expect(screen.queryByLabelText("Perché annulli l'invio?")).toBeNull());
+    });
+    it("«Lascia così» non annulla niente", async () => {
+      s.anno = [inviata()];
+      wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Annulla invio" }));
+      fireEvent.click(screen.getByRole("button", { name: "Lascia così" }));
+      expect(screen.queryByLabelText("Perché annulli l'invio?")).toBeNull();
+      expect(s.rpc.some((r) => r.fn === "liquidazione_iva_annulla_invio")).toBe(false);
+    });
+    it("chi può solo leggere vede l'invio, non il pulsante", async () => {
+      s.admin = false; s.anno = [inviata()];
+      wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+      expect((await screen.findAllByText(/SBAGLIATO-1/)).length).toBeGreaterThan(0);
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Annulla invio" })).toBeNull());
+    });
+    it("riaperto un periodo, la traccia dell'invio annullato resta", async () => {
+      s.riaperte = [{ dal: "2026-01-01", al: "2026-03-31", manuali: {}, invii_annullati: [{ protocollo: "PRIMO", annullato_il: "2026-05-02T08:00:00Z", motivo: "File scartato" }] }];
+      wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+      expect(await screen.findByText("Invio annullato il 02/05/2026 · protocollo PRIMO: File scartato")).toBeInTheDocument();
+      expect(screen.queryByText(/Importi ripresi/)).toBeNull(); // niente scritto a mano, niente avviso
+    });
+    it("annullato, resta scritto l'ultimo protocollo tolto col motivo, e si registra quello giusto", async () => {
+      const dati = { ...inviata().dati, invii_annullati: [{ protocollo: "PRIMO", annullato_il: "2026-05-02T08:00:00Z", motivo: "File scartato" }, { protocollo: "SECONDO", annullato_il: "2026-05-09T08:00:00Z", motivo: "Numero scritto male" }] };
+      s.anno = [inviata({ stato: "reviewed_commercialista", protocollo: null, dati })];
+      wrap(<LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} />);
+      expect(await screen.findByText("Invio annullato il 09/05/2026 · protocollo SECONDO: Numero scritto male")).toBeInTheDocument();
+      expect(screen.queryByText(/PRIMO/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Registra protocollo" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Annulla invio" })).toBeNull();
+    });
   });
 
   it("sotto 100 € niente F24, e lo dice", async () => {

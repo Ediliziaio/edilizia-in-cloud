@@ -76430,5 +76430,13 @@ const dizionario: Dizionario = {
   "Un documento da protocollare, {n2} già assegnati. Il numero del protocollo è distinto dal numero della fattura.": "مستند واحد محتاج ترقيم، {n2} اتحددت خلاص. رقم القيد مختلف عن رقم الفاتورة.",
   "Per vedere l'IVA serve il permesso di vedere tutte le fatture dell'azienda: lo dà chi la amministra.": "عشان تشوف الضريبة لازم يكون عندك صلاحية تشوف كل فواتير الشركة: بيديها اللي بيدير الشركة.",
   "Le ritenute bancarie le vede chi amministra l'azienda e il suo commercialista.": "الخصومات البنكية بيشوفها اللي بيدير الشركة والمحاسب بتاعها.",
+  "Annulla invio": "الغي الإرسال",
+  "Invio annullato": "الإرسال اتلغى",
+  "Invio non annullato": "الإرسال ما اتلغاش",
+  "Perché annulli l'invio?": "بتلغي الإرسال ليه؟",
+  "Protocollo sbagliato, file scartato, comunicazione da rifare…": "بروتوكول غلط، ملف مرفوض، إقرار لازم يتعاد…",
+  "I periodi tornano confermati: registri il protocollo giusto, oppure li riapri e prepari una comunicazione sostitutiva. All'Agenzia non viene ritirato niente.": "الفترات بترجع مؤكدة: بتسجل البروتوكول الصحيح، أو بتفتحها تاني وتجهز إقرار بديل. عند الوكالة مفيش حاجة بتتسحب.",
+  "Invio annullato il {data} · protocollo {protocollo}: {motivo}": "الإرسال اتلغى يوم {data} · بروتوكول {protocollo}: {motivo}",
+  "Importi ripresi da prima della riapertura: controllali prima di confermare.": "المبالغ مأخوذة من قبل إعادة الفتح: راجعها قبل ما تأكد.",
 };
 export default dizionario;
