@@ -60,6 +60,8 @@ export function useTabellaAScelta<T>(
 
   return {
     scelta,
+    /** L'ordine scelto col clic sulla testa; null è quello di serie. */
+    ordinamento: valido,
     /** Quante colonne si vedono: per i `colSpan` delle righe di gruppo. */
     quante: visibili.length,
     vede: (chiave: string) => visibili.some((c) => c.chiave === chiave),

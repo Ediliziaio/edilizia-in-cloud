@@ -1,8 +1,9 @@
 /**
  * La quadratura dello scadenzario (30/11/2026).
  *
- * Una riga sola, sopra l'elenco: i numeri che devono stare a zero, e quanti non
- * lo sono. Aperta, mostra ogni distinta Ri.Ba. che la banca ha addebitato
+ * Un bottone solo, «N da sistemare», accanto alle viste (22/12/2026: prima era una
+ * fascia gialla sopra l'elenco). Aperto, un pannello mostra i numeri che devono stare
+ * a zero, gli importi senza data e ogni distinta Ri.Ba. che la banca ha addebitato
  * accanto alle Ri.Ba. che risultano per quella scadenza — la banca è l'unica
  * prova di quello che è uscito davvero.
  *
@@ -10,7 +11,7 @@
  * agosto: la banca aveva ritirato 49.287,74 € e la piattaforma ne contava
  * 24.616. Se n'è accorto il titolare tre mesi dopo, guardando l'estratto conto.
  *
- * Se tutto è a zero il riquadro non c'è: niente rumore per chi ha i conti in
+ * Se tutto è a zero il bottone non c'è: niente rumore per chi ha i conti in
  * ordine. Con una sola eccezione, dal 01/12/2026: i mesi che la banca NON copre
  * si dicono comunque. Da gennaio al 18 agosto su Vulcano il confronto non
  * guardava niente e taceva, e il silenzio sembrava «tutto a posto»: un
@@ -20,6 +21,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, EyeOff, Landmark, UploadCloud } from "lucide-react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,8 +44,20 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-export function QuadraturaScadenzario({ companyId }: { companyId: string | null | undefined }) {
+const RIGA = "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50 max-sm:min-h-11";
+
+interface Props {
+  companyId: string | null | undefined;
+  /** Importi aperti senza data, contati dallo Scadenzario stesso. */
+  senzaData?: number;
+  /** Apre l'elenco dei soli importi senza data. */
+  onSenzaData?: () => void;
+  className?: string;
+}
+
+export function QuadraturaScadenzario({ companyId, senzaData = 0, onSenzaData, className }: Props) {
   const t = useT();
+  const [pannello, setPannello] = useState(false);
   const [aperto, setAperto] = useState(false);
   const [importaAperto, setImportaAperto] = useState(false);
   const { accounts } = useManualTreasury();
@@ -90,60 +104,58 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
     uscite_banca_non_abbinate: t("uscite in banca da abbinare"),
   };
 
-  const voci = vociDaMostrare(quadratura.data);
+  // «Senza data» ha già il suo conteggio nello Scadenzario, quello del filtro che si apre: una voce sola.
+  const voci = vociDaMostrare(quadratura.data).filter((v) => v.chiave !== "rate_senza_data" || senzaData === 0);
   const periodi = periodiScoperti(copertura.data);
   const scoperto = coperturaDaDire(copertura.data);
   const senzaConto = senzaContoCollegato(copertura.data);
   const conto = accounts[0];
   const siPuoCaricare = puoCaricareSubito(copertura.data?.conti_manuali) && !!conto;
 
-  // Il riquadro c'è se c'è qualcosa da dire: un numero fuori posto, oppure un
+  // Quante COSE ci sono da guardare, non la somma delle righe: le stesse distinte stanno in due voci.
+  const quante = voci.length + (senzaData > 0 ? 1 : 0) + (scoperto ? 1 : 0);
+
+  // Il bottone c'è se c'è qualcosa da dire: un numero fuori posto, oppure un
   // periodo che la banca non copre. I mesi scoperti si dicono anche quando i
   // contatori non si leggono: è la stessa lezione, un passo più avanti.
-  if (quadratura.isLoading) return null;
-  if (voci.length === 0 && !scoperto) return null;
+  if (quante === 0) return null;
 
   const gruppi = raggruppaDistinte(distinte.data ?? []);
 
   return (
-    <section aria-label={t("Quadratura dello scadenzario")}
-      className="rounded-xl border border-amber-300 bg-amber-50/60 px-3 py-2 dark:border-amber-500/40 dark:bg-amber-500/10">
-      <div className="flex flex-wrap items-center gap-2">
-        <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
-        <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
-          {voci.length === 0 ? t("Il confronto con la banca non copre tutto l'anno") : t("Lo scadenzario non è completo")}
-        </span>
-        <Button type="button" size="sm" variant="ghost" aria-expanded={aperto}
-          className="ml-auto h-7 gap-1 px-2 text-xs text-amber-900 hover:bg-amber-100 dark:text-amber-200"
-          onClick={() => setAperto((v) => !v)}>
-          {aperto ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}
-          {t("Confronto con la banca")}
-        </Button>
-      </div>
+    <>
+    <Button type="button" size="sm" variant="outline" className={cn("h-8 shrink-0 gap-1.5 px-2.5 text-xs max-lg:h-10", className)} onClick={() => setPannello(true)}>
+      <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />{t("{n} da sistemare", { n: quante })}
+    </Button>
+    <Sheet open={pannello} onOpenChange={setPannello}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">
+      <SheetHeader><SheetTitle>{t("Da sistemare nello scadenzario")}</SheetTitle>
+        <SheetDescription>{t("Finché queste voci restano aperte, i totali possono non essere completi.")}</SheetDescription></SheetHeader>
+    <section aria-label={t("Quadratura dello scadenzario")} className="mt-4 space-y-3">
+      {senzaData > 0 && <button type="button" className={RIGA} onClick={() => { setPannello(false); onSenzaData?.(); }}>
+        <span className="min-w-8 font-bold tabular-nums">{senzaData}</span><span className="min-w-0 flex-1">{t("importi aperti senza data")}</span>
+        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+      </button>}
 
-      {voci.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">
-        {voci.map(({ chiave, voce }) => {
-          const cifra = chiave === "distinte_con_scarto"
-            ? (voce.scarto_massimo ? `${t("fino a")} ${formatCurrency(voce.scarto_massimo)}` : "")
-            : (voce.importo ? formatCurrency(voce.importo) : "");
-          const dove = DOVE_QUADRATURA[chiave];
-          const contenuto = <>
-            <span className="font-semibold tabular-nums">{voce.quante}</span>
-            <span>{ETICHETTE[chiave]}</span>
-            {cifra && <span className="font-medium tabular-nums text-amber-800 dark:text-amber-300">{cifra}</span>}
-          </>;
-          const classi = "inline-flex items-center gap-1 rounded-md border border-amber-300/70 bg-white/70 px-2 py-1 text-[11px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200";
-          return dove
-            ? <Link key={chiave} to={dove} className={cn(classi, "hover:border-amber-400 hover:bg-white dark:hover:bg-amber-950/50")}>{contenuto}</Link>
-            : <span key={chiave} className={classi}>{contenuto}</span>;
-        })}
-      </div>}
+      {voci.map(({ chiave, voce }) => {
+        const cifra = chiave === "distinte_con_scarto"
+          ? (voce.scarto_massimo ? `${t("fino a")} ${formatCurrency(voce.scarto_massimo)}` : "")
+          : (voce.importo ? formatCurrency(voce.importo) : "");
+        const dove = DOVE_QUADRATURA[chiave];
+        const contenuto = <>
+          <span className="min-w-8 font-bold tabular-nums">{voce.quante}</span>
+          <span className="min-w-0 flex-1">{ETICHETTE[chiave]}</span>
+          {cifra && <span className="shrink-0 font-medium tabular-nums">{cifra}</span>}
+          {dove && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        </>;
+        return dove ? <Link key={chiave} to={dove} className={RIGA}>{contenuto}</Link>
+          : <div key={chiave} className={cn(RIGA, "hover:bg-transparent")}>{contenuto}</div>;
+      })}
 
       {/* I mesi che la banca non copre. Non è un numero fuori posto: è il
           confronto che su quel periodo non ha guardato niente, e finché non si
           dice sembra che lì tutto torni. Il pulsante porta all'import
           dell'estratto conto, che esiste già. */}
-      {scoperto && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-amber-300/60 pt-1.5 text-xs text-amber-900 dark:border-amber-500/30 dark:text-amber-200">
+      {scoperto && <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-2 text-sm">
         <EyeOff aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
         <span className="min-w-0 flex-1 basis-[18rem]">
           {senzaConto
@@ -156,7 +168,7 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
         </span>
         {siPuoCaricare
           ? <Button type="button" size="sm" variant="outline"
-              className="ml-auto h-7 shrink-0 gap-1 border-amber-300 bg-white/70 px-2 text-xs text-amber-900 hover:bg-white dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200"
+              className="ml-auto h-8 shrink-0 gap-1 px-2.5 text-xs max-sm:h-10"
               onClick={() => setImportaAperto(true)}>
               <UploadCloud aria-hidden="true" className="h-3.5 w-3.5" />
               {t("Carica l'estratto conto")}
@@ -173,7 +185,10 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
         onImported={() => { void copertura.refetch(); void quadratura.refetch(); void distinte.refetch(); }}
       />}
 
-      {aperto && <div className="mt-2 overflow-x-auto rounded-lg border bg-card">
+      <Button type="button" size="sm" variant="ghost" aria-expanded={aperto} className="h-8 gap-1 px-2 text-xs max-sm:h-10" onClick={() => setAperto((v) => !v)}>
+        {aperto ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}{t("Confronto con la banca")}
+      </Button>
+      {aperto && <div className="overflow-x-auto rounded-lg border bg-card">
         {distinte.isLoading ? <p className="p-3 text-xs">{t("Caricamento…")}</p>
           : distinte.isError ? <p role="alert" className="p-3 text-xs text-destructive">
               {t("Confronto non disponibile.")} <Button variant="link" size="sm" onClick={() => void distinte.refetch()}>{t("Riprova")}</Button>
@@ -229,9 +244,11 @@ export function QuadraturaScadenzario({ companyId }: { companyId: string | null 
               ))}
             </table>}
         <p className="border-t px-2.5 py-1.5 text-[11px] text-muted-foreground">
-          {t("Una distinta Ri.Ba. è il blocco che la banca ritira in un giorno; un RID è un singolo addebito, accoppiato a una rata dello stesso importo entro una settimana dalla scadenza, e solo quando la scelta è unica. «Scadute e mai addebitate» comprende anche il periodo precedente al collegamento della banca, che non si può confrontare.")}
+          {t("Una distinta Ri.Ba. è il blocco che la banca ritira in un giorno. Un RID è un singolo addebito: si accoppia a una rata dello stesso importo entro una settimana dalla scadenza, se la scelta è unica. «Scadute e mai addebitate» comprende anche il periodo prima del collegamento della banca.")}
         </p>
       </div>}
     </section>
+    </SheetContent></Sheet>
+    </>
   );
 }
