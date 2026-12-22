@@ -94,7 +94,7 @@ function aggiunte(e: unknown, testo: string): string {
   const pezzi: string[] = [];
   for (const v of [o.details, o.hint]) {
     const s = stringaUtile(v);
-    if (!s || s.length > 300 || s.includes(")=(") || testo.includes(s) || pezzi.includes(s)) continue;
+    if (!s || s.length > 300 || /^[[{]/.test(s) || s.includes(")=(") || testo.includes(s) || pezzi.includes(s)) continue;
     if (sembraErrorePostgresGrezzo(s) || erroreLeggibile(s, "") !== s) continue;
     pezzi.push(s);
   }

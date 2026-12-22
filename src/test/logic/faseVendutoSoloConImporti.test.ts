@@ -159,10 +159,14 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     const pagina = readFileSync(resolve(process.cwd(), "src/components/orders/OrderWorkPhases.tsx"), "utf8");
     const salvataggi = [...pagina.matchAll(/onSalvaVenduto=\{([^?]+)\?/g)].map((m) => m[1].trim());
     expect(salvataggi).toEqual(["canEditOrders && canViewOrderAmounts", "canEditOrders && canViewOrderAmounts"]);
-    // E ogni scrittura del venduto sta dentro uno di quei salvataggi.
-    const scritture = pagina.match(/importo_venduto: importo\b/g) ?? [];
-    const protette = pagina.match(/onSalvaVenduto=\{canEditOrders && canViewOrderAmounts \? \([^)]*\) => [^}]*importo_venduto: importo\b/g) ?? [];
-    expect(scritture).toHaveLength(2);
-    expect(protette).toHaveLength(scritture.length);
+    // Dal 22/12/2026 si scrive da un punto solo, che oltre contratto chiede conferma e motivo:
+    // ogni salvataggio della pagina passa da lì, e nessuno scrive il venduto per conto suo.
+    expect(pagina.match(/\bscriviVenduto\b/g)).toHaveLength(2); // preso dall'hook, dato alla conferma
+    expect(pagina).toContain("scrivi: scriviVenduto,");
+    expect(pagina).toMatch(/if\(patch\.importo_venduto!==undefined && Object\.keys\(patch\)\.length===2\) return venduto\.salva\(/);
+    expect(pagina).toContain("onSalvaVenduto={canEditOrders && canViewOrderAmounts ? venduto.salva : undefined}");
+    expect(pagina.match(/onSalvaVenduto=\{canEditOrders && canViewOrderAmounts \? \(importo\) => onUpdatePhase\(\{ importo_venduto: importo \}\)/g)).toHaveLength(1);
+    expect(pagina.match(/importo_venduto: importo\b/g)).toHaveLength(1);
+    expect(pagina).not.toMatch(/updatePhase\.mutate(?:Async)?\(\{[^}]*importo_venduto/);
   });
 });

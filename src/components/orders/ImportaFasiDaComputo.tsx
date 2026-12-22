@@ -7,7 +7,6 @@
  * (per il titolare sono la stessa cosa), con la ricerca. Scelto un documento, le sue voci
  * finiscono nella stessa schermata di scelta dei file, voce per voce e per capitolo.
  */
-import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { fasiPerIlDatabase } from "@/lib/orders/fasiDaComputo";
@@ -15,38 +14,47 @@ import type { fasiPerIlDatabase } from "@/lib/orders/fasiDaComputo";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-export interface EsitoImportFasi { aggiunte: number; saltate: number; voci: number; con_importi: boolean }
+type Traduci = (testo: string, valori?: Record<string, string | number>) => string;
 
-/** Scrive le fasi scelte nella commessa (RPC commessa_importa_fasi) e dice com'è andata. */
-export async function importaFasiNelDatabase(orderId: string, fasi: ReturnType<typeof fasiPerIlDatabase>, origine: "computo" | "preventivo", codice: string | null, vendutoEsistente: number | null): Promise<EsitoImportFasi> {
-  if (!fasi.length) throw new Error("Nessuna fase nuova da importare: quelle scelte ci sono già.");
-  // I permessi senza visibilità del venduto importano solo quantità tramite la RPC.
-  const nuovi = fasi.flatMap(f => f.voci).reduce((s, v) => s + Math.max(0, Math.round(v.importo * 100)), 0);
-  if (vendutoEsistente !== null && nuovi > 0) {
-    const verifica = await db.rpc("commessa_iva", { p_order_id: orderId });
-    const valore = verifica.data?.valore_commessa;
-    const contratto = Math.round(Number(valore) * 100);
-    if (verifica.error || valore == null || !Number.isSafeInteger(contratto)) {
-      throw new Error("Impossibile verificare il contratto. Riprova prima di importare gli importi.");
-    }
-    const residuo = contratto - Math.round(vendutoEsistente * 100);
-    if (contratto > 0 && nuovi > residuo) {
-      throw new Error(`Importazione sospesa. Le nuove voci valgono ${formatCurrency(nuovi / 100)}. Restano da ripartire ${formatCurrency(Math.max(0, residuo) / 100)}. Verifica le voci selezionate e le varianti approvate.`);
-    }
-  }
+export interface EsitoImportFasi {
+  aggiunte: number; saltate: number; voci: number; con_importi: boolean;
+  /** Righe dello stesso documento che la commessa aveva già. */
+  righe_presenti?: number;
+  /** Il documento aveva importi, ma chi importa non li può scrivere. */
+  importi_omessi?: boolean;
+}
+
+/**
+ * Scrive le fasi scelte nella commessa (RPC commessa_importa_fasi) e dice com'è andata.
+ * Il limite su contratto e varianti lo controlla il database, dentro la stessa transazione:
+ * oltre, non entra niente e arriva il suo messaggio.
+ */
+export async function importaFasiNelDatabase(orderId: string, fasi: ReturnType<typeof fasiPerIlDatabase>, origine: "computo" | "preventivo", codice: string | null, tr: Traduci): Promise<EsitoImportFasi> {
+  if (!fasi.length) throw new Error(tr("Nessuna voce da importare."));
   const { data, error } = await db.rpc("commessa_importa_fasi", { p_order_id: orderId, p_fasi: fasi, p_origine: origine, p_codice: codice });
   if (error) {
-    if (error.code === "PGRST202" || error.code === "42883") throw new Error("L'import nelle fasi non è ancora attivo: serve un aggiornamento del database.");
+    if (error.code === "PGRST202" || error.code === "42883") throw new Error(tr("L'import nelle fasi non è ancora attivo: serve un aggiornamento del database."));
     throw error;
   }
   return data as EsitoImportFasi;
 }
 
-/** Il messaggio dopo l'import, uguale da ogni fonte. */
-export function avvisaEsitoImport(r: EsitoImportFasi) {
-  const parti = [`${r.aggiunte} ${r.aggiunte === 1 ? "fase aggiunta" : "fasi aggiunte"} con ${r.voci} ${r.voci === 1 ? "riga" : "righe"}`];
-  if (r.saltate) parti.push(`${r.saltate} già presenti, saltate`);
-  toast.success(parti.join(" · "), {
-    description: r.con_importi ? undefined : "Gli importi non sono stati scritti: servono «Venduto e importi». Chiedi al titolare dell'azienda di darti l'accesso.",
-  });
+/** Il messaggio dopo l'import, uguale da ogni fonte: se manca qualcosa è un avviso, non un «fatto». */
+export function avvisaEsitoImport(r: EsitoImportFasi, tr: Traduci) {
+  const presenti = r.righe_presenti ?? 0;
+  if (!r.aggiunte) {
+    toast.info(tr("Niente di nuovo da importare"), { description: tr("Le fasi o le righe scelte ci sono già, anche se con un altro nome.") });
+    return;
+  }
+  const titolo = [
+    tr("Fasi aggiunte: {fasi} · righe: {righe}", { fasi: r.aggiunte, righe: r.voci }),
+    r.saltate ? tr("fasi già presenti: {n}", { n: r.saltate }) : null,
+    presenti ? tr("righe già presenti: {n}", { n: presenti }) : null,
+  ].filter(Boolean).join(" · ");
+  if (r.importi_omessi ?? !r.con_importi) {
+    toast.warning(tr("Importate solo le quantità, senza importi"), {
+      description: `${titolo}. ${tr("Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.")}`,
+      duration: 12000,
+    });
+  } else toast.success(titolo);
 }
