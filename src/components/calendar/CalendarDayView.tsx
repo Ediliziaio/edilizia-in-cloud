@@ -415,7 +415,7 @@ export function CalendarDayView({
                           isHeavyRain
                             ? "text-red-600 font-medium"
                             : isRainy
-                              ? "text-orange-600"
+                              ? "text-allerta-600"
                               : "text-green-600",
                         )}
                       >
@@ -465,7 +465,7 @@ export function CalendarDayView({
                     isHeavyRain
                       ? "text-red-600 font-medium"
                       : isRainy
-                        ? "text-orange-600"
+                        ? "text-allerta-600"
                         : "text-green-600",
                   )}
                 >

@@ -1083,7 +1083,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 {tr("Puoi continuare, conservare la bozza su questo browser o scartarla. I dati già salvati non cambiano.")}
               </AlertDialogDescription>
               {keepFailed && (
-                <p role="alert" className="text-sm text-orange-900">
+                <p role="alert" className="text-sm text-amber-900">
                   {tr("La bozza non può essere conservata completamente. Torna alla scheda: controlla le foto ancora da caricare e gli avvisi sul salvataggio locale.")}
                 </p>
               )}

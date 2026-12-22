@@ -8,7 +8,7 @@
  */
 import { Document, Page, Text, View, pdf } from "@react-pdf/renderer";
 import { RigaEco, RigaEcoTotale, stiliContratto as s } from "@/components/subappaltatori/ContrattoSubappaltoPDF";
-import { Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, margineInferioreDocumento } from "@/components/documenti/stileDocumentoPdf";
+import { Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, evidenzaPdf, margineInferioreDocumento } from "@/components/documenti/stileDocumentoPdf";
 import { elencoPerFase, euroContratto, quantitaContratto, totaleElencoLavori, type RigaElencoLavori } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import type { ArticoloCliente, DatiContrattoCliente } from "@/lib/contratti/contrattoCliente";
 
@@ -76,6 +76,7 @@ function Elenco({ d, accento }: { d: DatiContrattoCliente; accento: string }) {
 export function ContrattoClientePDF({ d }: { d: DatiContrattoCliente }) {
   // Lo stile unico dei documenti (10/11/2026): testata col logo, riquadri tenui, accento dell'azienda.
   const accento = accentoPdf(d.companyId, d.coloreAzienda);
+  const evidenza = evidenzaPdf(d.companyId, { marchio: d.coloreAzienda, secondario: d.coloreSecondario });
   const a = d.impresa;
   const b = d.committente;
   // Il riquadro economico: l'ultima riga forte è quella che conta (il totale o il netto) e va nell'accento.
@@ -85,7 +86,7 @@ export function ContrattoClientePDF({ d }: { d: DatiContrattoCliente }) {
     <Document title={`${d.titolo} ${d.numero ?? ""}`.trim()} author={a.ragioneSociale} producer="Edilizia in Cloud">
       <Page size="A4" style={[s.pagina, { paddingBottom: margineInferioreDocumento(d.companyId, d.societarie.length) }]}>
         <PiedeDocumento righe={d.societarie} companyId={d.companyId} />
-        <TestataDocumento logo={d.logoUrl} ragioneSociale={a.ragioneSociale} companyId={d.companyId} accento={accento}
+        <TestataDocumento logo={d.logoUrl} ragioneSociale={a.ragioneSociale} companyId={d.companyId} accento={evidenza}
           titolo={d.titolo} sotto={[d.sottotitolo]} />
         <View style={s.parti}>
           <View style={s.parte}>
@@ -112,7 +113,7 @@ export function ContrattoClientePDF({ d }: { d: DatiContrattoCliente }) {
         <View style={s.economico} wrap={false}>
           <TitoloSezione accento={accento}>{[d.economico.titolo, d.economico.destra].filter(Boolean).join(" · ")}</TitoloSezione>
           {righeEco.map((r, i) => i === ultimaForte && i === righeEco.length - 1
-            ? <RigaEcoTotale key={r.label} label={r.label} valore={r.valore} accento={accento} />
+            ? <RigaEcoTotale key={r.label} label={r.label} valore={r.valore} accento={evidenza} />
             : <RigaEco key={r.label} label={r.label} valore={r.valore} forte={r.forte} />)}
           {!!d.economico.nota && <Text style={s.ecoNota}>{d.economico.nota}</Text>}
         </View>
@@ -129,7 +130,7 @@ export function ContrattoClientePDF({ d }: { d: DatiContrattoCliente }) {
             <Firme voci={["", d.firme.destra]} />
           </View>
         )}
-        {d.elenco.length > 0 && <Elenco d={d} accento={accento} />}
+        {d.elenco.length > 0 && <Elenco d={d} accento={evidenza} />}
       </Page>
     </Document>
   );
@@ -145,8 +146,8 @@ export async function contrattoClienteBlob(d: DatiContrattoCliente): Promise<Blo
   if (d.companyId && d.logoUrl === undefined) {
     try {
       const { vesteContratto } = await import("@/lib/subappaltatori/vesteContratto");
-      const veste: { logoUrl: string | null; colore: string | null } = await vesteContratto(d.companyId);
-      dati = { ...d, logoUrl: veste.logoUrl, coloreAzienda: d.coloreAzienda ?? veste.colore };
+      const veste: { logoUrl: string | null; colore: string | null; coloreSecondario?: string | null } = await vesteContratto(d.companyId);
+      dati = { ...d, logoUrl: veste.logoUrl, coloreAzienda: d.coloreAzienda ?? veste.colore, coloreSecondario: d.coloreSecondario ?? veste.coloreSecondario ?? null };
     } catch { /* senza logo: la testata col nome */ }
   }
   return pdf(<ContrattoClientePDF d={dati} />).toBlob();

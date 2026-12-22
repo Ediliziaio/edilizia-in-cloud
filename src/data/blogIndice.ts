@@ -51,7 +51,7 @@ export const blogIndice: BlogPostScheda[] = [
   {
     "id": "eic-20261221-scelte-cliente-finiture",
     "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
-    "title": "Scelte del cliente in cantiere: quando confermare le finiture per non fermare la posa",
+    "title": "Scelte del cliente in cantiere: quando confermare le finiture",
     "excerpt": "Calcola a ritroso la data utile per approvare una finitura: dalla posa al controllo della consegna e all’ordine, con un esempio in giorni di lavoro.",
     "category": "Gestione Cantieri",
     "tags": [
@@ -60,7 +60,7 @@ export const blogIndice: BlogPostScheda[] = [
       "finiture cantiere",
       "pianificazione commessa"
     ],
-    "publishedAt": "2026-12-21",
+    "publishedAt": "2026-12-22",
     "readTime": 11,
     "author": {
       "name": "Florin Andriciuc",

@@ -1814,14 +1814,14 @@ function OrderDetailInner() {
             {isMobile && <div className="rounded-xl border bg-card px-3 py-2">{statoCommessa}</div>}
             {contractLink.data?.workflow_kind !== "intervento" && <ContractInterventions key={id} orderId={id!} />}
             {orderAlerts.length > 0 && <section aria-labelledby="order-attention-title" className="rounded-xl border border-orange-200 bg-white">
-              <h2 id="order-attention-title" className="border-b border-orange-100 bg-orange-50 px-4 py-3 text-base font-semibold text-orange-950 max-md:px-3.5 max-md:py-2.5 max-md:text-[15px]">{t("Da controllare")}</h2>
+              <h2 id="order-attention-title" className="border-b border-amber-100 bg-amber-50 px-4 py-3 text-base font-semibold text-amber-950 max-md:px-3.5 max-md:py-2.5 max-md:text-[15px]">{t("Da controllare")}</h2>
               <div className="divide-y divide-slate-100">
                 {orderAlerts.map(alert => isMobile ? <button key={alert.title} type="button" className="flex w-full items-center gap-2 px-3 py-2.5 text-left active:bg-muted"
                   onClick={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{alert.title}</span><span className="mt-0.5 line-clamp-2 block text-xs text-slate-600">{alert.description}</span></span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button> : <div key={alert.title} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-                  <span className={cn("mt-1 hidden sm:block", alert.type === "urgent" ? "text-red-700" : "text-orange-700")}>{alert.icon}</span>
+                  <span className={cn("mt-1 hidden sm:block", alert.type === "urgent" ? "text-red-700" : "text-amber-700")}>{alert.icon}</span>
                   <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{alert.title}</h3><p className="mt-1 text-sm text-slate-600">{alert.description}</p></div>
                   <Button variant="outline" className="min-h-11 shrink-0 border-slate-300 font-semibold text-blue-950" onClick={() => navigateTo({ tab: alert.section === "section-pagamenti" ? "finanza" : "articoli", section: alert.section ?? "section-materiali" })}>
                     {alert.section === "section-pagamenti" ? t("Apri pagamenti") : t("Verifica materiali")}<ArrowRight className="ml-2 h-4 w-4" />

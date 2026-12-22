@@ -251,7 +251,7 @@ export const OrdersPipelineCard = memo(function OrdersPipelineCard({
     </div>
   );
 
-  const aspetto = cn("min-w-0 rounded-xl border border-border/80 bg-card text-card-foreground shadow-sm", ritardo > 0 && "border-l-2 border-l-orange-400");
+  const aspetto = cn("min-w-0 rounded-xl border border-border/80 bg-card text-card-foreground shadow-sm", ritardo > 0 && "border-l-2 border-l-amber-400");
   const anteprimaDrag = (
     <div className={aspetto}>
       {dettagli}

@@ -608,7 +608,7 @@ function ThreadRowItem({
                   : t("Categoria predittiva senza AI ({n}%): {motivi}", { n: Math.round(prediction.confidence * 100), motivi: prediction.reasons.join(", ") || t("pattern contenuto") })}
                 className={cn(
                   "h-5 rounded-full border-blue-100 bg-blue-50 px-2 text-[10px] font-semibold text-blue-700",
-                  highPriority && "border-orange-100 bg-orange-50 text-orange-700",
+                  highPriority && "border-allerta-100 bg-allerta-50 text-allerta-700",
                 )}
               >
                 {thread.ai_category ? t(category) : <><span className="max-sm:hidden">{t("Regole ·")} </span>{t(category)}</>}

@@ -170,7 +170,7 @@ describe("il PDF (generate-quote-pdf) usa le regole nuove", () => {
   });
 
   it("la tabella: testata nel colore dell'azienda, nome che va a capo, colonne larghe quanto i valori", () => {
-    expect(doc).toContain("paddingBottom: 6, borderBottomWidth: 1.2, borderBottomColor: tema.fondo }}>");
+    expect(doc).toContain("paddingBottom: 6, borderBottomWidth: 1.2, borderBottomColor: tema.fondoSecondario }}>");
     // La lavorazione prende lo spazio che resta e va a capo; le colonne dei numeri hanno la loro larghezza.
     expect(doc).toContain("<Text style={[cella, { lineHeight: 1.35 }]}>{v.descrizione}</Text>");
     expect(doc).toContain("{mostraPrezzi ? <Text style={[testa, { width: 66, textAlign: \"right\" }]}>PREZZO</Text> : null}");

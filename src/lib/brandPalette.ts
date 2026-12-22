@@ -129,6 +129,19 @@ export function paletteDaColore(colore: string): PaletteBrand {
  * tutto grigio/bianco/nero.
  */
 export function coloreDominante(rgba: ArrayLike<number>): string | null {
+  return coloriDominanti(rgba).principale;
+}
+
+/** Due settori di tinta sono «abbastanza diversi» se distano almeno 3 su 24 (45°). */
+const DISTANZA_MINIMA_SETTORI = 3;
+/** Il secondo colore conta solo se pesa almeno così tanto rispetto al primo (sotto è un dettaglio). */
+const PESO_MINIMO_SECONDO = 0.12;
+
+/**
+ * I due colori del marchio in un logo: il dominante (principale) e il secondo più presente,
+ * se c'è ed è abbastanza diverso di tinta. `secondario` null = logo di un colore solo.
+ */
+export function coloriDominanti(rgba: ArrayLike<number>): { principale: string | null; secondario: string | null } {
   const SETTORI = 24;
   const peso = new Array<number>(SETTORI).fill(0);
   const somma = Array.from({ length: SETTORI }, () => [0, 0, 0, 0]);
@@ -149,13 +162,28 @@ export function coloreDominante(rgba: ArrayLike<number>): string | null {
   }
   let migliore = -1;
   for (let k = 0; k < SETTORI; k++) if (migliore < 0 || peso[k] > peso[migliore]) migliore = k;
-  if (migliore < 0 || peso[migliore] <= 0) return null;
-  const [r, g, b, w] = somma[migliore];
-  return rgbToHex([r / w, g / w, b / w]);
+  if (migliore < 0 || peso[migliore] <= 0) return { principale: null, secondario: null };
+  const media = (k: number): string => {
+    const [r, g, b, w] = somma[k];
+    return rgbToHex([r / w, g / w, b / w]);
+  };
+  const distanza = (a: number, b: number) => { const d = Math.abs(a - b) % SETTORI; return Math.min(d, SETTORI - d); };
+  let secondo = -1;
+  for (let k = 0; k < SETTORI; k++) {
+    if (distanza(k, migliore) < DISTANZA_MINIMA_SETTORI || peso[k] <= 0) continue;
+    if (secondo < 0 || peso[k] > peso[secondo]) secondo = k;
+  }
+  const secondario = secondo >= 0 && peso[secondo] >= peso[migliore] * PESO_MINIMO_SECONDO ? media(secondo) : null;
+  return { principale: media(migliore), secondario };
 }
 
 /** Legge il logo da un URL e ne ricava il colore del marchio. null se non si riesce. */
 export async function coloreDelLogo(url: string): Promise<string | null> {
+  return (await coloriDelLogo(url))?.principale ?? null;
+}
+
+/** Legge il logo da un URL e ne ricava i due colori (il secondo può mancare). null se non si riesce. */
+export async function coloriDelLogo(url: string): Promise<{ principale: string | null; secondario: string | null } | null> {
   if (typeof document === "undefined") return null;
   try {
     const img = new Image();
@@ -175,7 +203,7 @@ export async function coloreDelLogo(url: string): Promise<string | null> {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, w, h);
-    return coloreDominante(ctx.getImageData(0, 0, w, h).data);
+    return coloriDominanti(ctx.getImageData(0, 0, w, h).data);
   } catch {
     return null;
   }
@@ -240,4 +268,18 @@ export function rampaBrand(base: string): RampaBrand | null {
     navy: profondo(0.24),
     navyDeep: profondo(0.2),
   };
+}
+
+/**
+ * Due colori che a colpo d'occhio si confondono: tinta vicina (entro 30°) e luminosità simile
+ * (contrasto sotto 1,6). Serve solo per un avviso nella pagina Personalizzazione, non blocca niente.
+ */
+export function coloriSiConfondono(a: string, b: string): boolean {
+  if (!hexValido(a) || !hexValido(b)) return false;
+  const [ha, sa] = rgbToHsl(hexToRgb(a));
+  const [hb, sb] = rgbToHsl(hexToRgb(b));
+  const grigi = sa < 0.15 && sb < 0.15;
+  const d = Math.abs(ha - hb) % 360;
+  const tintaVicina = grigi || Math.min(d, 360 - d) <= 30;
+  return tintaVicina && contrasto(a, b) < 1.6;
 }

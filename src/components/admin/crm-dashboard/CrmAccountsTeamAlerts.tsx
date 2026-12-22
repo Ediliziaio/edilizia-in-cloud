@@ -216,7 +216,7 @@ export function CrmTeamCard({ companyId, days }: { companyId: string; days: numb
             <tr key={r.id} className="border-t">
               <td className="py-2 pr-2 font-medium">{r.name}</td>
               <td className="py-2 px-2 text-right">{r.aperte}</td>
-              <td className={"py-2 px-2 text-right" + (r.scadute ? " font-medium text-orange-700 dark:text-orange-400" : "")}>{r.scadute}</td>
+              <td className={"py-2 px-2 text-right" + (r.scadute ? " font-medium text-amber-700 dark:text-amber-400" : "")}>{r.scadute}</td>
               <td className="py-2 px-2 text-right">{r.activities}</td>
               <td className="py-2 px-2 text-right">{r.wonValue > 0 ? `${eur(r.wonValue)} · ${r.won}` : r.won}</td>
               <td className={"py-2 pl-2 text-right font-medium " + (!r.closed ? "text-muted-foreground" : r.winRate >= 25 ? "text-emerald-600" : "text-amber-600")}>

@@ -90,6 +90,7 @@ export function CustomerLayout() {
     if (effectiveBrand.isWhiteLabel) {
       applyBrandTheme({
         primaryColor: effectiveBrand.primaryColor,
+        secondaryColor: effectiveBrand.secondaryColor,
         accentColor: effectiveBrand.accentColor,
         textOnPrimary: effectiveBrand.textOnPrimary,
       });

@@ -167,7 +167,7 @@ export function CassaVerdettoBand({
                 : t("nessuna scadenza fissata")
           }
           icon={CalendarClock}
-          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-orange-300" : "text-blue-100"}
+          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-amber-300" : "text-blue-100"}
           onClick={onVaiPagamenti}
         />
       </div>

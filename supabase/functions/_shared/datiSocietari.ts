@@ -226,11 +226,14 @@ export interface IntestazioneAzienda {
   email: string | null;
   pec: string | null;
   logo: string | null;
+  /** La coppia di «Marchio e colori»: c'è solo se l'azienda ha scelto anche il secondario. */
+  colore?: string | null;
+  coloreSecondario?: string | null;
 }
 
 /** Le colonne di `companies` che servono all'intestazione: solo colonne che esistono. */
 export const COLONNE_INTESTAZIONE_COMPANIES =
-  "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,vat_number,fiscal_code,pec,phone,email,logo_url";
+  "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,vat_number,fiscal_code,pec,phone,email,logo_url,brand_primary_color,brand_secondary_color";
 /** Le colonne di `anagrafica_azienda` che servono all'intestazione. */
 export const COLONNE_INTESTAZIONE_ANAGRAFICA =
   "ragione_sociale,partita_iva,codice_fiscale,indirizzo_via,indirizzo_numero_civico,indirizzo_cap,indirizzo_comune,indirizzo_provincia,pec,telefono,email,logo_url";
@@ -262,6 +265,7 @@ export function intestazioneDa(azienda: Riga, anagrafica: Riga, nomeRiserva?: st
     email: oNull(primo(c.email, a.email)),
     pec: s.pec ?? null,
     logo: oNull(primo(a.logo_url, c.logo_url)),
+    ...(c.brand_secondary_color ? { colore: c.brand_primary_color, coloreSecondario: c.brand_secondary_color } : {}),
   };
 }
 

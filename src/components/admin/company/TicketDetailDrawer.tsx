@@ -28,7 +28,7 @@ const prioritaConfig: Record<
   { label: string; className: string }
 > = {
   urgente: { label: "Urgente", className: "bg-red-100 text-red-700 border-red-200" },
-  alta: { label: "Alta", className: "bg-orange-100 text-orange-700 border-orange-200" },
+  alta: { label: "Alta", className: "bg-amber-100 text-amber-700 border-amber-200" },
   normale: { label: "Normale", className: "bg-gray-100 text-gray-700 border-gray-200" },
   bassa: { label: "Bassa", className: "bg-green-100 text-green-700 border-green-200" },
 };

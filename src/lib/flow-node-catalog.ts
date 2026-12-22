@@ -4,6 +4,7 @@
 // OUTPUT VARIABLES ALIGNED TO REAL DB COLUMN NAMES
 import { OPZIONI_SITUAZIONE } from "../../supabase/functions/_shared/automationSituazioni";
 import { VOCI_ECONOMIA } from "./automations/economiaVociCatalogo";
+import { VOCI_EVENTI_OPERATIVI } from "./automations/vociEventiOperativi";
 import { emailContentEmpty, normalizeAutomationEmailConfig } from "../../supabase/functions/_shared/automationEmail";
 
 // ─── Tipi base ──────────────────────────────────────────────────────────────
@@ -1556,9 +1557,11 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
 
   // ═══ SCHEDULATI / MANUALI ═══
-  // ── Moduli economici (18/12/2026): 27 segnali, costruiti da automations/economiaCatalog.ts. Spenti
-  //    nell'editor finché le bozze del database non sono applicate (vedi economiaVociCatalogo.ts). ──
+  // ── Moduli economici: 27 segnali, costruiti da automations/economiaCatalog.ts. Accesi il 22/12/2026,
+  //    con le migrazioni 20291222104000/105000 applicate (vedi economiaVociCatalogo.ts). ──
   ...VOCI_ECONOMIA,
+  // ── Segnali dal lavoro di ogni giorno (migrazione 20291222110000, 22/12/2026). ──
+  ...VOCI_EVENTI_OPERATIVI,
   {
     id: 'situazione_che_dura',
     label: 'Una situazione che dura da troppo',

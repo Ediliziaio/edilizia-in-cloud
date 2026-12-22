@@ -60,7 +60,7 @@ function DraftFieldInput({ label, value, onCommit, validate, report, type = 'tex
         if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
         if (event.key === 'Escape') { event.preventDefault(); setDraft(value); setError(undefined); report(id, false); }
       }} />
-    {(error || hint) && <span id={`${id}-help`} className={`block text-xs ${error ? 'text-orange-800' : 'text-slate-500'}`} role={error ? 'alert' : undefined}>{error ? t(error) : hint}</span>}
+    {(error || hint) && <span id={`${id}-help`} className={`block text-xs ${error ? 'text-amber-800' : 'text-slate-500'}`} role={error ? 'alert' : undefined}>{error ? t(error) : hint}</span>}
   </div>;
 }
 
@@ -129,7 +129,7 @@ function ScenarioComparison({ value, pending, stale, blocked, disabled }: { valu
   const current = calculated?.snapshot === value && !suspended;
   return <div className="space-y-3">
     <button type="button" className={`${buttonClass} quote-planning-primary`} disabled={suspended || disabled} onClick={() => setCalculated({ snapshot: value, comparison: comparePlanningScenarios(value) })}>{t("Confronta base / +1 / +2")}</button>
-    {current ? <ComparisonResults value={value} comparison={calculated.comparison} /> : <div role="status" className={`rounded-lg border p-3 text-sm ${suspended || calculated ? 'border-orange-200 bg-orange-50 text-orange-950' : 'border-blue-100 bg-white text-blue-950'}`}>
+    {current ? <ComparisonResults value={value} comparison={calculated.comparison} /> : <div role="status" className={`rounded-lg border p-3 text-sm ${suspended || calculated ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-blue-100 bg-white text-blue-950'}`}>
       <strong>{suspended || calculated ? t("Confronto da aggiornare") : t("Prepariamo il tuo scenario")}</strong>
       <p className="mt-1 text-xs">{suspended ? stale ? t("Confronto sospeso: rivedi le ipotesi rispetto al nuovo ambito.") : t("Confronto sospeso: completa o correggi le modifiche.") : calculated ? t("Ipotesi modificate: esegui di nuovo il confronto.") : value.tasks.some(task => task.kind === 'work' ? task.personHours == null : task.calendarDays == null) ? t("Carico incompleto: inserisci ore-persona e durate mancanti, poi confronta.") : t("Confronto non ancora eseguito. I dati restano ipotesi da verificare.")}</p>
     </div>}
@@ -138,7 +138,7 @@ function ScenarioComparison({ value, pending, stale, blocked, disabled }: { valu
 
 function ComparisonResults({ value, comparison }: { value: PlanningScenario; comparison: PlanningComparison }) {
   const t = useT();
-  if (comparison.status !== 'ready') return <div role="status" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950">
+  if (comparison.status !== 'ready') return <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
     <strong>{comparison.status === 'invalid' ? t("Fattibilità non verificabile: dati non validi") : t("Fattibilità non verificabile: dati incompleti")}</strong>
     <ul className="mt-2 list-disc space-y-1 pl-5">{comparison.issues.map((issue, index) => {
       const task = value.tasks.find(row => issue.path.includes(`.${row.id}.`));
@@ -170,7 +170,7 @@ function ComparisonResults({ value, comparison }: { value: PlanningScenario; com
           <th scope="row" className="p-2 align-top font-medium">{row.addedWorkers === 0 ? t("Base") : t(row.addedWorkers === 1 ? "+{n} persona" : "+{n} persone", { n: row.addedWorkers })}<span className="mt-1 block font-normal text-slate-600">{resultStatus(t, row.result)}</span></th>
           <td className="p-2 align-top">{row.result.finishDate ?? t("Non determinata")}{row.result.deadlineSlackCalendarDays != null && <span className="mt-1 block text-slate-500">{t("Margine: {n} giorni di calendario", { n: numberText(t, row.result.deadlineSlackCalendarDays) })}</span>}</td>
           <td className="p-2 align-top">{row.result.activeWorkdays}{!row.result.finishDate && ` ${t("(parziali)")}`}{row.workdaysSaved != null && row.addedWorkers > 0 && <span className="mt-1 block text-slate-500">{t("Risparmiati: {n}", { n: numberText(t, row.workdaysSaved) })}</span>}</td>
-          <td className="p-2 align-top">{row.result.costs?.total != null ? moneyText(t, row.result.costs.total, value.costs.currency) : <><span className="font-medium text-orange-900">{t("Incompleto")}</span><span className="mt-1 block text-slate-600">{t("Costi noti: {importo}", { importo: moneyText(t, row.result.costs?.knownSubtotal, value.costs.currency) })}</span><span className="mt-1 block text-orange-900">{t("Mancano:")} {row.result.costs?.missing.map(m => missingCostText(t, m)).join(', ') || t("componenti da definire")}</span></>}</td>
+          <td className="p-2 align-top">{row.result.costs?.total != null ? moneyText(t, row.result.costs.total, value.costs.currency) : <><span className="font-medium text-amber-900">{t("Incompleto")}</span><span className="mt-1 block text-slate-600">{t("Costi noti: {importo}", { importo: moneyText(t, row.result.costs?.knownSubtotal, value.costs.currency) })}</span><span className="mt-1 block text-amber-900">{t("Mancano:")} {row.result.costs?.missing.map(m => missingCostText(t, m)).join(', ') || t("componenti da definire")}</span></>}</td>
           <td className="p-2 align-top">{row.costDelta == null ? t("Non determinabile") : row.addedWorkers === 0 ? t("Riferimento") : moneyText(t, row.costDelta, value.costs.currency)}</td>
         </tr>)}</tbody>
       </table>
@@ -185,7 +185,7 @@ function ComparisonResults({ value, comparison }: { value: PlanningScenario; com
         <p className="text-xs">{t("Lavoro allocato: {lavoro} h-persona · Viaggio: {viaggio} h-persona · Distanza: {km} km-mezzo.", { lavoro: numberText(t, row.result.totalWorkPersonHours), viaggio: numberText(t, row.result.totalTravelPersonHours), km: numberText(t, row.result.totalVehicleKm) })}</p>
         <p className="text-xs">{t("Durata: {n} giorni di calendario, fino a {fine}.", { n: numberText(t, row.result.elapsedCalendarDays), fine: row.result.finishDate ?? t("orizzonte {data}", { data: row.result.horizonEndDate ?? t("da definire") }) })}</p>
         {row.result.tasks.map(task => <p key={task.id} className="text-xs text-slate-700"><strong>{value.tasks.find(item => item.id === task.id)?.label ?? task.id}</strong>: {task.startDate || '?'} → {task.finishDate || t("fine non determinata")}{task.remainingPersonHours != null && task.remainingPersonHours > 0 && ` · ${t("residue {n} h-persona", { n: numberText(t, task.remainingPersonHours) })}`}{task.blockers.length > 0 && <span className="block text-orange-900">{task.blockers.map(b => blockerText(t, b)).join('; ')}</span>}</p>)}
-        {row.result.supplies.map(supply => <p key={supply.id} className="text-xs text-slate-700"><strong>{value.supplies.find(item => item.id === supply.id)?.label ?? supply.id}</strong>: {t("pronta {data}", { data: supply.readyDate ?? '?' })} ({supply.readiness === 'confirmed' ? t("conferma fornitore dichiarata") : supply.readiness === 'estimated' ? t("stima") : t("dato mancante")}) · {t("primo utilizzo {data}", { data: supply.firstUseDate ?? t("non determinato") })} · {t("ordine entro {data}", { data: supply.orderByDate ?? t("non determinabile") })}{supply.orderBeforeRelease && <span className="block text-orange-900">{t("La data limite precede la prima data disponibile per l’ordine.")}</span>}</p>)}
+        {row.result.supplies.map(supply => <p key={supply.id} className="text-xs text-slate-700"><strong>{value.supplies.find(item => item.id === supply.id)?.label ?? supply.id}</strong>: {t("pronta {data}", { data: supply.readyDate ?? '?' })} ({supply.readiness === 'confirmed' ? t("conferma fornitore dichiarata") : supply.readiness === 'estimated' ? t("stima") : t("dato mancante")}) · {t("primo utilizzo {data}", { data: supply.firstUseDate ?? t("non determinato") })} · {t("ordine entro {data}", { data: supply.orderByDate ?? t("non determinabile") })}{supply.orderBeforeRelease && <span className="block text-amber-900">{t("La data limite precede la prima data disponibile per l’ordine.")}</span>}</p>)}
         {row.result.deadlinePlan && <section aria-label={t("Requisiti a ritroso · {scenario}", { scenario: row.addedWorkers === 0 ? t("Base") : `+${row.addedWorkers}` })} className="space-y-2 rounded border border-orange-200 bg-orange-50 p-2 text-xs">
           <h5 className="font-semibold text-orange-950">{t("Requisiti a ritroso per l’obiettivo {data}", { data: row.result.deadlinePlan.deadlineDate })}</h5>
           <p>{t("Stima condizionale basata sulle durate dello scenario e sulle dipendenze. Queste date esprimono requisiti: non dimostrano la disponibilità delle risorse né la fattibilità degli approvvigionamenti. Non è un piano ottimizzato.")}</p>
@@ -255,10 +255,10 @@ export function QuotePlanningScenarioPanel({ value, onChange, disabled = false, 
       <button type="button" className={buttonClass} onClick={onClose} aria-label={t("Chiudi pianificazione")}>{t("Chiudi")}</button>
     </header>
     <div className="space-y-3 p-3" role="region" aria-label={t("Dettagli e confronto di pianificazione")}>
-      {stale && <div role="status" className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-950">{t("Scenario non aggiornato: l’ambito del preventivo è cambiato. Rivedi le ore e le fasi prima del confronto.")}
+      {stale && <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{t("Scenario non aggiornato: l’ambito del preventivo è cambiato. Rivedi le ore e le fasi prima del confronto.")}
         {onRebase && <button type="button" className={`${buttonClass} ml-2 mt-2`} disabled={disabled || pending || !!commitError} onClick={onRebase}>{t("Ho rivisto le ipotesi")}</button>}</div>}
-      {commitError && <p role="alert" className="text-sm text-orange-900">{commitError}</p>}
-      {pending && <p role="status" className="text-sm text-orange-900">{t("Modifiche da completare: conferma il campo con Invio o uscendo dal campo. Esc ripristina il valore precedente.")}</p>}
+      {commitError && <p role="alert" className="text-sm text-amber-900">{commitError}</p>}
+      {pending && <p role="status" className="text-sm text-amber-900">{t("Modifiche da completare: conferma il campo con Invio o uscendo dal campo. Esc ripristina il valore precedente.")}</p>}
       <ScenarioComparison value={value} pending={pending} stale={stale} blocked={!!commitError} disabled={disabled} />
       <fieldset disabled={disabled} className="min-w-0 space-y-3 border-0 p-0">
         <legend className="sr-only">{t("Ipotesi dello scenario")}</legend>

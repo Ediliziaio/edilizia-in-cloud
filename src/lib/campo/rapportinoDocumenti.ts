@@ -18,7 +18,7 @@ import {
   disegnaPiedeJsPdf, fontPiedeBase64, limiteContenutoJsPdf, personalizzazioneDocumento, puntiInMm as mm,
 } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import {
-  accentoDocumento, colore, pagina, rgb255, riquadro as stileRiquadro, sezione as stileSezione, tabella as stileTabella, testata as stileTestata,
+  accentoDocumento, evidenzaDocumento, colore, pagina, rgb255, riquadro as stileRiquadro, sezione as stileSezione, tabella as stileTabella, testata as stileTestata,
 } from "../../../supabase/functions/_shared/stileDocumenti";
 
 type Rgb = [number, number, number];
@@ -165,6 +165,9 @@ export function pdfInterno(variante: VarianteInterna, q: QuadroDocumento, info: 
   const FONDO = rgb255(modello.coloreRiquadri || colore.fondoTenue), FONDO_INT = rgb255(colore.fondoIntestazione), AVVISO = rgb255(colore.avviso);
   const POSITIVO = rgb255(colore.positivo), NEGATIVO: Rgb = [185, 28, 28];
   const ACCENTO = rgb255(accentoDocumento({ coloreVeste: veste.piedeColore, coloreAzienda: modello.colore || a.brand_primary_color }));
+  const EVIDENZA = rgb255(evidenzaDocumento({
+    coloreVeste: veste.piedeColore, coloreModello: modello.colore, coloreAzienda: a.brand_primary_color, secondarioAzienda: a.brand_secondary_color,
+  }));
   const corpoTesto = modello.dimensioneTesto || pagina.corpo;
   const safe = (v: string) => v.replace(/\u00a0|\u202f/g, " ").replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
   const font = (size: number, bold = false, tinta: Rgb = INCHIOSTRO) => { pdf.setFont(modello.carattere, bold ? "bold" : "normal"); pdf.setFontSize(size); pdf.setTextColor(...tinta); };
@@ -214,7 +217,7 @@ export function pdfInterno(variante: VarianteInterna, q: QuadroDocumento, info: 
     font(stileTestata.sottotitoloCorpo, false, TENUE);
     pdf.text(safe([info.commessa, dataIt(info.data)].filter(Boolean).join(" · ")), xTesto, fondo - 0.8, { align });
     const yF = fondo + mm(stileTestata.filettoDistanza);
-    filetto(ACCENTO, stileTestata.filettoSpessore, left, yF, left + width, yF);
+    filetto(EVIDENZA, stileTestata.filettoSpessore, left, yF, left + width, yF);
     // Sotto il filetto, una fascia: il documento non si manda al cliente.
     pdf.setFillColor(254, 243, 199);
     pdf.rect(left, yF + 2, width, 5.2, "F");
@@ -341,7 +344,7 @@ export function pdfInterno(variante: VarianteInterna, q: QuadroDocumento, info: 
   // Totale (non per un rapportino vuoto: «0,00 €» in verde non vuol dire niente).
   if (righeTabella.length) {
   if (y + hRiga * 1.4 > bottom) { pdf.addPage(); testata(); }
-  filetto(ACCENTO, stileTabella.filettoTotale, left, y + 0.6, left + width, y + 0.6);
+  filetto(EVIDENZA, stileTabella.filettoTotale, left, y + 0.6, left + width, y + 0.6);
   const baseT = y + hRiga * 0.75;
   font(stileTabella.corpo, true);
   pdf.text(tot.completo ? "Totale" : "Totale (costo parziale)", left + 1.5, baseT);

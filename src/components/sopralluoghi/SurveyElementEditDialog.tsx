@@ -110,7 +110,7 @@ export function SurveyElementEditDialog({
               )}
             </AlertDialogDescription>
             {keepFailed && (
-              <p role="alert" className="text-sm text-orange-900">
+              <p role="alert" className="text-sm text-amber-900">
                 {t(
                   "La bozza non può essere conservata completamente. Torna alla scheda: controlla le foto ancora da caricare e gli avvisi sul salvataggio locale.",
                 )}

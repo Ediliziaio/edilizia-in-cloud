@@ -1,14 +1,13 @@
--- BOZZA LOCALE, NON APPLICATA. Automation Coverage 2.0 — collegamenti P1 dei moduli economici.
--- Collaudo solo su PGlite (src/test/logic/automazioniEconomiaP1Sql.test.ts): non certifica lo
--- schema remoto. Prima della promozione rileggere sul database vivo ogni tabella e funzione
--- citata (molte sono corrette da patch testuali) e misurare i giri sulle aziende grandi.
+-- Automation Coverage 2.0 — collegamenti P1 dei moduli economici.
+-- Collaudo: src/test/logic/automazioniEconomiaP1Sql.test.ts e, il 19/12/2026, sul database vero in
+-- transazione annullata.
 --
 -- Cosa fa: SOLO emissione di eventi verso public.automation_trigger_events. Non modifica nessuna
 -- funzione esistente, non registra denaro, non tocca documenti fiscali, non invia nulla.
 -- Riusa i calcoli che ci sono già: il semaforo del margine (ordine_margine_stato, scritto da
 -- ordine_margine_valuta), il conto economico (private.office_order_economics_base), il costo
 -- previsto (private.costo_previsto_commesse_raw), le eccezioni operative
--- (private.operazioni_eccezioni), lo scadenzario (scadenze_saldi_operativi).
+-- (public.operazioni_eccezioni), lo scadenzario (scadenze_saldi_operativi).
 --
 -- Eventi emessi (nome canonico → entità):
 --   order_margin_alert            commessa   il semaforo del margine peggiora
@@ -31,7 +30,6 @@
 --     ultimi p_finestra giorni (predefinito 3), mai per situazioni vecchie;
 --   * niente rumore: si emette solo per le aziende con almeno un flusso pubblicato;
 --   * un errore dell'emissione non blocca mai la scrittura che l'ha provocata.
-begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
@@ -342,7 +340,7 @@ end $$;
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 6. Controllo acquisti: le eccezioni operative diventano eventi
 -- ─────────────────────────────────────────────────────────────────────────────
--- private.operazioni_eccezioni è già il punto unico per: fattura del fornitore che non torna
+-- public.operazioni_eccezioni è già il punto unico per: fattura del fornitore che non torna
 -- con bolla e ordine (tipo 'pagamento'), bolle mancanti (tipo 'ddt'), materiale a rischio per
 -- la data d'uso (tipo 'cantiere'). La tabella viene riscritta dal ricalcolo ogni minuto, ma
 -- operazioni_eccezione_salva aggiorna la riga solo se qualcosa cambia davvero: si emette
@@ -377,18 +375,17 @@ exception when others then
   return new;
 end $$;
 
-drop trigger if exists trg_automazioni_eccezione_evento on private.operazioni_eccezioni;
+drop trigger if exists trg_automazioni_eccezione_evento on public.operazioni_eccezioni;
 create trigger trg_automazioni_eccezione_evento
-  after insert or update on private.operazioni_eccezioni
+  after insert or update on public.operazioni_eccezioni
   for each row execute function private.automazioni_eccezione_evento();
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- 7. Giro unico, a rotazione fra le aziende (solo ruolo di servizio)
 -- ─────────────────────────────────────────────────────────────────────────────
--- Un'azienda che fallisce non ferma le altre. Il cron NON è creato da questa bozza: dopo la
--- misura dei tempi, una volta al giorno fuori dagli orari già affollati, per esempio:
---   select cron.schedule('automazioni-economia-giro', '20 5 * * *',
---          $$ select public.automazioni_economia_giro(50) $$);
+-- Un'azienda che fallisce non ferma le altre. Si chiama SOLO come service_role: lo scadenzario
+-- (private.scadenze_saldi_autorizzati) rifiuta chi non è né un utente con i permessi né il servizio.
+-- Il cron lo crea 20291222112000_automazioni_economia_cron.sql.
 create table if not exists private.automazioni_economia_giri (
   company_id uuid primary key references public.companies(id) on delete cascade,
   ultimo_giro timestamptz not null default now(),
@@ -435,5 +432,3 @@ revoke all on function private.automazioni_costi_non_attribuiti_giro(uuid, date)
 revoke all on function private.automazioni_scaduto_clienti_giro(uuid, date, integer) from public, anon, authenticated;
 revoke all on function public.automazioni_economia_giro(integer) from public, anon, authenticated;
 grant execute on function public.automazioni_economia_giro(integer) to service_role;
-
-commit;

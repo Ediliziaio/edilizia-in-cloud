@@ -117,8 +117,14 @@ export function SalespersonDialog({
 
   const commissionType = form.watch("commission_type");
   const compensationMode = form.watch("compensation_mode");
-  const fixedMonthly = form.watch("fixed_monthly_eur");
-  const commissionValue = form.watch("commission_value");
+  // I campi type="number" restituiscono testo mentre si digita ("2", "", "1,5"):
+  // la simulazione lavora sempre su numeri, altrimenti .toFixed() fa cadere la pagina.
+  const aNumero = (v: unknown) => {
+    const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const fixedMonthly = aNumero(form.watch("fixed_monthly_eur"));
+  const commissionValue = aNumero(form.watch("commission_value"));
 
   const handleSubmit = (data: SalespersonFormData) => {
     onSave({
@@ -298,21 +304,21 @@ export function SalespersonDialog({
               <div className="mt-3 p-3 rounded-md bg-muted/50 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground mb-1">{t("Simulazione su preventivo €10.000")}</p>
                 {compensationMode === "fixed_only" && (
-                  <p>{t("Fisso mensile: €{valore} · nessuna provvigione per preventivo.", { valore: (fixedMonthly ?? 0).toFixed(2) })}</p>
+                  <p>{t("Fisso mensile: €{valore} · nessuna provvigione per preventivo.", { valore: fixedMonthly.toFixed(2) })}</p>
                 )}
                 {compensationMode !== "fixed_only" && commissionType === "fixed" && (
-                  <p>{t("Provvigione per preventivo: €{valore}", { valore: (commissionValue ?? 0).toFixed(2) })}
-                    {compensationMode === "fixed_plus_commission" && ` · ${t("+ fisso €{valore}/mese", { valore: (fixedMonthly ?? 0).toFixed(2) })}`}
+                  <p>{t("Provvigione per preventivo: €{valore}", { valore: commissionValue.toFixed(2) })}
+                    {compensationMode === "fixed_plus_commission" && ` · ${t("+ fisso €{valore}/mese", { valore: fixedMonthly.toFixed(2) })}`}
                   </p>
                 )}
                 {compensationMode !== "fixed_only" && commissionType === "percentage_sold" && (
-                  <p>{t("Provvigione teorica: €{valore} ({percentuale}% di €10.000)", { valore: (10000 * (commissionValue ?? 0) / 100).toFixed(2), percentuale: commissionValue ?? 0 })}
-                    {compensationMode === "fixed_plus_commission" && ` · ${t("+ fisso €{valore}/mese", { valore: (fixedMonthly ?? 0).toFixed(2) })}`}
+                  <p>{t("Provvigione teorica: €{valore} ({percentuale}% di €10.000)", { valore: (10000 * commissionValue / 100).toFixed(2), percentuale: commissionValue })}
+                    {compensationMode === "fixed_plus_commission" && ` · ${t("+ fisso €{valore}/mese", { valore: fixedMonthly.toFixed(2) })}`}
                   </p>
                 )}
                 {compensationMode !== "fixed_only" && commissionType === "percentage_collected" && (
-                  <p>{t("Provvigione: {percentuale}% di quanto il cliente ha pagato davvero (alla firma è 0, cresce man mano che incassi)", { percentuale: commissionValue ?? 0 })}
-                    {compensationMode === "fixed_plus_commission" && ` · ${t("+ fisso €{valore}/mese", { valore: (fixedMonthly ?? 0).toFixed(2) })}`}
+                  <p>{t("Provvigione: {percentuale}% di quanto il cliente ha pagato davvero (alla firma è 0, cresce man mano che incassi)", { percentuale: commissionValue })}
+                    {compensationMode === "fixed_plus_commission" && ` · ${t("+ fisso €{valore}/mese", { valore: fixedMonthly.toFixed(2) })}`}
                   </p>
                 )}
               </div>

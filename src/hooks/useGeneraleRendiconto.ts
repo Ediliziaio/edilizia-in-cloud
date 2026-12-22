@@ -44,7 +44,7 @@ const oggiIso = () => {
  */
 export async function caricaAziendaDocumento(companyId: string, nomeRiserva?: string | null): Promise<AziendaDossier> {
   const i = await caricaIntestazioneAzienda(supabase, companyId, nomeRiserva);
-  return { nome: i.nome, partitaIva: i.partitaIva, indirizzo: i.sede, email: i.email, telefono: i.telefono, logo: i.logo };
+  return { nome: i.nome, partitaIva: i.partitaIva, indirizzo: i.sede, email: i.email, telefono: i.telefono, logo: i.logo, colore: i.colore, coloreSecondario: i.coloreSecondario };
 }
 
 /** I dati dell'azienda per la copertina. */

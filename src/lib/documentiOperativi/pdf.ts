@@ -36,6 +36,7 @@ import {
 import { disegnaPiedeJsPdf, fontPiedeBase64, limiteContenutoJsPdf, personalizzazioneDocumento, puntiInMm } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import {
   accentoDocumento,
+  evidenzaDocumento,
   colore,
   pagina,
   rgb255,
@@ -90,6 +91,13 @@ export function creaPdfOperativo(
     ACCENTO = rgb255(accentoDocumento({
       coloreVeste: veste.piedeColore,
       coloreAzienda: modello.colore || a.brand_primary_color,
+    })),
+    // Filetto della testata e numeri che contano: il secondario dell'azienda, se c'è; altrimenti l'accento.
+    EVIDENZA = rgb255(evidenzaDocumento({
+      coloreVeste: veste.piedeColore,
+      coloreModello: modello.colore,
+      coloreAzienda: a.brand_primary_color,
+      secondarioAzienda: a.brand_secondary_color,
     }));
   const corpo = modello.dimensioneTesto || pagina.corpo;
   const standard = rendiconto
@@ -199,7 +207,7 @@ export function creaPdfOperativo(
     font(stileTestata.sottotitoloCorpo, false, TENUE);
     righeSottotitolo.forEach((r, i) => pdf.text(r, xTesto, fondo - 0.8 - (righeSottotitolo.length - i - 1) * passoSottotitolo, { align }));
     const yFiletto = fondo + mm(stileTestata.filettoDistanza);
-    filetto(ACCENTO, stileTestata.filettoSpessore, left, yFiletto, left + width, yFiletto);
+    filetto(EVIDENZA, stileTestata.filettoSpessore, left, yFiletto, left + width, yFiletto);
     y = yFiletto + mm(stileTestata.spazioDopo);
   };
   const nuovaPagina = () => {
@@ -388,7 +396,7 @@ export function creaPdfOperativo(
       const x = left + i * (w + 3);
       disegnaRiquadro(x, y, w, hStat);
       etichetta(titolo, x + pad, y + pad + mm(stileRiquadro.etichettaCorpo) * 0.75);
-      font(stileRiquadro.numeroCorpo, i === 3, i === 3 ? ACCENTO : INCHIOSTRO);
+      font(stileRiquadro.numeroCorpo, i === 3, i === 3 ? EVIDENZA : INCHIOSTRO);
       const entries = i < 3 ? d.righe.filter((r) => categoria(r) === i) : d.righe;
       const totale = i < 3 ? entries.reduce((sum, r) => sum + importoRiga(r), 0) : totaliDocumento(d).imponibile;
       const valorizzate = entries.filter((r) => r.prezzo != null || r.importo != null);
@@ -777,7 +785,7 @@ export function creaPdfOperativo(
       tx + pad,
       base,
     );
-    font(stileRiquadro.numeroCorpo, true, ACCENTO);
+    font(stileRiquadro.numeroCorpo, true, EVIDENZA);
     pdf.text(haImportiDocumento(d) ? euro(t.totale) : "Da definire", tx + tw - pad, base, { align: "right" });
     fine = Math.max(fine, ty + hTot + 2);
     y = fine;

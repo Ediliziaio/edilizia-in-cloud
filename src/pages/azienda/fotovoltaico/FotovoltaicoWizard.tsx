@@ -1,3 +1,4 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
 import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
@@ -2367,6 +2368,9 @@ function FotovoltaicoWizard() {
           )}
           {step === 8 && (
             <>
+            {effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && !readOnlyMode &&
+              !["firmato", "annullato"].includes(progettoEsistente?.stato ?? "") &&
+              <FaseCommerciale companyId={effectiveCompanyId} id={progettoId} modulo="fv" status="bozza" disabilitato={salvando} />}
             {effectiveCompanyId && progettoId && user && <ControlloFotovoltaico
               companyId={effectiveCompanyId} progettoId={progettoId} utente={user.id}
               abilitato={permessi.canEditPreventivi && !readOnlyMode && !salvando}

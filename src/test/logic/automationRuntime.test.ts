@@ -1,3 +1,4 @@
+import { resolveTriggerEvent } from "../../../supabase/functions/_shared/automationTriggerEvent";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../../../supabase/functions/_shared/operationsApprovals";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../../../supabase/functions/_shared/operationsAutomationPolicy";
 import {createCommercialScopedDatabase,commercialDatabaseMode} from "../../../supabase/functions/_shared/commercialScopedDatabase";
@@ -46,6 +47,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
   if (!fn) throw new Error(`Missing worker function ${name}`);
   const code = ts.transpileModule(fn.getText(ast), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   const loaded = vm.runInNewContext(`${solariaCompat}\n${code}; ${name}`, {
+    resolveTriggerEvent,
     // Authorized legacy fixtures exercise action behavior; SQL integration tests
     // separately execute real resource decisions and revocation without stubs.
     createCommercialScopedDatabase:async(db:any)=>db,
@@ -126,7 +128,7 @@ function loadSchedulerHandler(mock: ReturnType<typeof db>, globals: Record<strin
   const code = ts.transpileModule(`const handler = ${handlerText};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
   return vm.runInNewContext(`${code};handler`, {
     Date, crypto: webcrypto, TextEncoder, console: { error() {}, log() {}, warn() {} }, createClient: () => mock,
-    Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, SCHEDULED_EVENT_MAP: {},
+    Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, resolveTriggerEvent, SCHEDULED_EVENT_MAP: {},
     integerSetting: load("integerSetting", {}, scheduler), scheduledRomeDate: load("scheduledRomeDate", {}, scheduler),
     romaVersoUtc: () => new Date(Date.now() + 30 * 60000), emitEventOnce: async () => true,
     jsonResponse: (body: any) => body, errorResponse: (message: string) => { throw new Error(message); },
@@ -710,7 +712,7 @@ describe("automation audit regressions", () => {
     const code = ts.transpileModule(`const handler = ${handlerText};`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
     let emitted = 0;
     const handler = vm.runInNewContext(`${code};handler`, { Date, console: { error() {} }, createClient: () => mock,
-      Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, SCHEDULED_EVENT_MAP: {},
+      Deno: { env: { get: () => "test" } }, verifyCronOrAuth: async () => {}, resolveTriggerEvent, SCHEDULED_EVENT_MAP: {},
       romaVersoUtc: () => new Date(Date.now() + 30 * 60000), emitEventOnce: async () => { emitted++; return true; },
       jsonResponse: (body: any) => body, errorResponse: (message: string) => { throw new Error(message); },
     });
@@ -1212,6 +1214,7 @@ it('pauses an uncertain email before continue-on-failure and retries without adv
 });
 it('holds an uncertain SMS provider outcome instead of advancing the automation',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?{id,phone:'+393331234567',optout_sms:false}:[],error:null as null}));const result=await load('executeAction',{resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:false,status:409,json:async()=>({commercial_delivery_unknown:true,error:'Delivery unknown'})})})(mock,{action_type:'send_sms',sms_body:'Private SMS'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
 it('holds an uncertain Meta operation receipt instead of advancing or silently retrying',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?(has(q,'in')?[{id:chosen,optout_whatsapp:false}]:{id,phone:'+393331234567'}):[],error:null as null}));const send=load('executeSendWhatsApp',{numeroWhatsApp,resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>({ok:false,status:409,json:async()=>({success:false,code:'operation_unknown'})})});const result=await send(mock,{whatsapp_to:'+393339876543',whatsapp_body:'Private Meta',modello_whatsapp_numero:'number'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
+it('holds a Meta timeout instead of advancing or silently retrying',async()=>{const mock=db(q=>({data:q.table==='marketing_contacts'?(has(q,'in')?[{id:chosen,optout_whatsapp:false}]:{id,phone:'+393331234567'}):[],error:null as null}));const send=load('executeSendWhatsApp',{numeroWhatsApp,resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async()=>{throw new Error("timeout")}});const result=await send(mock,{whatsapp_to:'+393339876543',whatsapp_body:'Private Meta',modello_whatsapp_numero:'number'},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.manualReviewRequired).toBe(true);expect(result.success).toBe(false);});
 it.each(['email','sms'])('does not send an unadapted external staff %s notification in restricted mode',async(tipo)=>{let providerCalls=0;const mock=db(q=>({data:q.table==='marketing_contacts'?{id,first_name:'Private'}:q.table==='profiles'?[{id:chosen,email:'staff@example.invalid',phone:'+393331234567'}]:[],error:null as null}));const result=await load('executeAction',{commercialDatabaseMode:async()=>({restricted:true}),resolveContactText:async(_db:any,text:string)=>text,loadProviderSettings:async()=>{providerCalls++;throw new Error('Must not contact provider');},fetch:async()=>{providerCalls++;throw new Error('Must not contact provider');}})(mock,{action_type:'internal_notification',tipo,messaggio:'Private staff message',destinatari_utenti:[chosen]},id,'company',{id:'queue',context_json:{payload:{}}});expect(result.success).toBe(false);expect(result.error).toContain('canale commerciale compatibile');expect(providerCalls).toBe(0);});
 it('passes the resolved contact for an opportunity-triggered SMS, preserving the actual source queue',async()=>{let request:any;const result=await load('executeAction',{resolveAutomationRecord:async()=>({id:chosen,phone:'+393331234567',optout_sms:false}),resolveContactText:async(_db:any,text:string)=>text,Deno:{env:{get:()=> 'isolated-local'}},fetch:async(_url:string,options:any)=>{request=JSON.parse(options.body);return{ok:true,json:async()=>({success:true,message_id:'provider-receipt'})};}})(db(),{action_type:'send_sms',sms_body:'Private source SMS'},id,'company',{id:'actual-queue',entity_type:'opportunity',context_json:{payload:{}}});expect(result.success).toBe(true);expect(request.commercialQueueId).toBe('actual-queue');expect(request.payload.contact_id).toBe(chosen);expect(request.payload.contact_id).not.toBe(id);});
 describe('standalone and sender-bound Meta wait compatibility',()=>{

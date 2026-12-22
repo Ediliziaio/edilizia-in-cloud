@@ -63,6 +63,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  *  creazione utente: prima qui partiva da tutto spento. */
 const PERMESSI_NUOVO_VENDITORE: StaffPermissions = { ...DEFAULT_PERMISSIONS, ...ROLE_PRESETS.salesperson };
 
+/** Segnale interno: il database non ha toccato nessuna riga (manca il permesso). */
+const SENZA_PERMESSO = "__venditore_senza_permesso__";
+
 const MARKETING_SECTION_KEYS = [
   "can_view_marketing_dashboard", "can_view_callcenter_dashboard", "can_view_marketing_contacts", "can_view_marketing_opportunities",
   "can_view_marketing_activities", "can_view_marketing_appointments", "can_view_marketing_automations",
@@ -116,15 +119,17 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
   const saveMutation = useMutation({
     mutationFn: async (data: Partial<Salesperson> & { id?: string }) => {
       if (data.id) {
-        const { error } = await supabase.from("salespeople").update({
+        const { data: aggiornate, error } = await supabase.from("salespeople").update({
           first_name: data.first_name, last_name: data.last_name, email: data.email,
           phone: data.phone,
           compensation_mode: data.compensation_mode ?? "only_commission",
           fixed_monthly_eur: data.fixed_monthly_eur ?? 0,
           commission_type: data.commission_type,
           commission_value: data.commission_value, is_active: data.is_active,
-        }).eq("id", data.id).eq("company_id", companyId!);
+        }).eq("id", data.id).eq("company_id", companyId!).select("id");
         if (error) throw error;
+        // Zero righe toccate = la regola del database non lo permette: prima diceva «aggiornato».
+        if (!aggiornate?.length) throw new Error(SENZA_PERMESSO);
       } else {
         const { error } = await supabase.from("salespeople").insert({
           company_id: companyId!, first_name: data.first_name!, last_name: data.last_name!,
@@ -142,31 +147,41 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
       toast.success(editingSalesperson ? t("Venditore aggiornato") : t("Venditore creato"));
       setDialogOpen(false); setEditingSalesperson(null);
     },
-    onError: () => {
-      toast.error(t("Non sono riuscito a salvare il venditore. Riprova tra un attimo."));
+    onError: (error: Error) => {
+      toast.error(error.message === SENZA_PERMESSO
+        ? t("Solo il titolare dell'azienda può modificare i venditori.")
+        : t("Non sono riuscito a salvare il venditore. Riprova tra un attimo."));
     },
   });
 
   const toggleActiveMutation = useMutation({
     mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await supabase.from("salespeople").update({ is_active }).eq("id", id).eq("company_id", companyId!);
+      const { data, error } = await supabase.from("salespeople").update({ is_active }).eq("id", id).eq("company_id", companyId!).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error(SENZA_PERMESSO);
     },
     onSuccess: aggiornaVenditori,
-    onError: () => { toast.error(t("Non sono riuscito a cambiare lo stato del venditore. Riprova tra un attimo.")); },
+    onError: (error: Error) => {
+      toast.error(error.message === SENZA_PERMESSO
+        ? t("Solo il titolare dell'azienda può modificare i venditori.")
+        : t("Non sono riuscito a cambiare lo stato del venditore. Riprova tra un attimo."));
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("salespeople").delete().eq("id", id).eq("company_id", companyId!);
+      const { data, error } = await supabase.from("salespeople").delete().eq("id", id).eq("company_id", companyId!).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error(SENZA_PERMESSO);
     },
     onSuccess: () => {
       aggiornaVenditori();
       toast.success(t("Venditore eliminato"));
     },
     onError: (error: Error) => {
-      toast.error(error.message?.includes("order_salespeople")
+      toast.error(error.message === SENZA_PERMESSO
+        ? t("Solo il titolare dell'azienda può modificare i venditori.")
+        : error.message?.includes("order_salespeople")
         ? t("Non si può eliminare: il venditore ha delle commesse collegate. Disattivalo, così non compare più ma le commesse restano.")
         : t("Non sono riuscito a eliminare il venditore. Riprova tra un attimo."));
     },
@@ -265,7 +280,8 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
   };
 
   const formatCommissionValue = (type: string, value: number) => {
-    return type === "fixed" ? formatCurrency(value) : `${value}%`;
+    const n = Number(value) || 0;
+    return type === "fixed" ? formatCurrency(n) : `${n}%`;
   };
 
   // In sola lettura le azioni speciali restano spente (lo impone anche il trigger).
@@ -361,7 +377,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
                   <TableCell>
                     <Badge variant="secondary" className="text-xs">
                       {sp.compensation_mode === "fixed_only" ? t("Solo fisso") :
-                       sp.compensation_mode === "fixed_plus_commission" ? `Fisso+provv ${sp.fixed_monthly_eur ? `(€${sp.fixed_monthly_eur}/mese)` : ""}` :
+                       sp.compensation_mode === "fixed_plus_commission" ? `${t("Fisso + provvigioni")}${Number(sp.fixed_monthly_eur) > 0 ? ` (${formatCurrency(Number(sp.fixed_monthly_eur))}/${t("mese")})` : ""}` :
                        t("Solo provvigioni")}
                     </Badge>
                   </TableCell>

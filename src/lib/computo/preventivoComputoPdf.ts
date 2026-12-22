@@ -41,7 +41,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
   const stato = i.stato ?? "Bozza locale - non inviata";
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const m = 40, right = W - m, width = W - m * 2, bottom = H - 48;
-  const t = creaTema({ primario: i.colore });
+  const t = creaTema({ primario: i.colore, secondario: i.veste?.coloreSecondario || i.coloreSecondario });
   const { nodi, totale } = alberoComputo(voci);
   const fonti = i.mostraFonti === false ? [] : [...new Set(voci.map(v => v.fonte_prezzo?.trim()).filter((s): s is string => !!s))];
   const mostraImporti = !i.senzaPrezzi && i.mostraImporti !== false;
@@ -101,7 +101,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     font(11, true); const lines = wrap(titolo, width - 27);
     const passo = doc.getFontSize() * 1.3;
     ensure(lines.length * passo + (sottotitolo ? 25 : 15));
-    font(12, false, t.inchiostroMarca); doc.text(numero, m, y + 1);
+    font(12, false, t.inchiostroSecondario); doc.text(numero, m, y + 1);
     for (const line of lines) { font(11, true); doc.text(line, m + 27, y); y += passo; }
     if (sottotitolo) paragraph(sottotitolo, 7, t.grigio, false, width - 34, m + 34);
     y += 3; rule();
@@ -137,7 +137,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     segnaCopertinaComputoPdf(doc);
     const cm = m + (stileCopertina === "colonna" ? W * .14 : 0), cw = right - cm;
     const chiara = !["piena", "fotografica"].includes(stileCopertina);
-    const c = chiara ? { fondo: editoriale || stileCopertina === "cornice" ? "#FAF8F4" : "#FFFFFF", testo: t.inchiostro, evidenza: t.inchiostroMarca } : coloriCopertina(t, {});
+    const c = chiara ? { fondo: editoriale || stileCopertina === "cornice" ? "#FAF8F4" : "#FFFFFF", testo: t.inchiostro, evidenza: t.inchiostroSecondario } : coloriCopertina(t, {});
     // Niente trasparenze (jsPDF non le rende ovunque): i toni tenui sono il testo già mescolato col fondo.
     const mescola = (a: string, b: string, k: number) => {
       const n = (h: string, i0: number) => parseInt(h.replace("#", "").slice(i0, i0 + 2), 16);
@@ -284,7 +284,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
   }
   y += 27;
   const sopratitolo = veste?.sopratitolo?.trim().toUpperCase();
-  font(8, true, suColore ? t.bianco : t.inchiostroMarca); doc.text(i.soloRiepilogo ? "PIANO DEI LAVORI / SINTESI PER CAPITOLI" : i.senzaPrezzi ? "COMPUTO METRICO / LAVORAZIONI E QUANTITÀ" : sopratitolo || "PREVENTIVO / COMPUTO METRICO ESTIMATIVO", m, y);
+  font(8, true, suColore ? t.bianco : t.inchiostroSecondario); doc.text(i.soloRiepilogo ? "PIANO DEI LAVORI / SINTESI PER CAPITOLI" : i.senzaPrezzi ? "COMPUTO METRICO / LAVORAZIONI E QUANTITÀ" : sopratitolo || "PREVENTIVO / COMPUTO METRICO ESTIMATIVO", m, y);
   y += 29;
   for (const line of titolo) { ensure(sizeTitolo * 1.2); fontCopertina(sizeTitolo, testoCopertina); doc.text(line, m, y); y += sizeTitolo * 1.2; }
   font(8, false, suColore ? t.bianco : t.grigio);
@@ -321,7 +321,7 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     for (const [index, n] of nodi.entries()) {
       const cap = numeroCapitolo(n.nome, index + 1);
       font(9); const lines = wrap(cap.nome, width - 100); ensure(lines.length * 12 + 10);
-      font(8, true, t.inchiostroMarca); doc.text(cap.numero, m, y);
+      font(8, true, t.inchiostroSecondario); doc.text(cap.numero, m, y);
       lines.forEach((l, k) => { font(9); doc.text(l, m + 28, y + k * 12); });
       capitoliPagina.push({ page: doc.getNumberOfPages(), y, h:lines.length*12+3, nodo: n });
       y += lines.length * 12 + 5;
@@ -531,8 +531,8 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     if (mostraImporti && n.livello === 0) {
       ensure(23);
       doc.setFillColor("#F1F4F7"); doc.rect(m,y,width,23,"F");
-      doc.setFillColor(t.inchiostroMarca); doc.rect(m,y,2,23,"F");
-      y+=15; font(8,true,t.inchiostroMarca); doc.text("SUBTOTALE CAPITOLO",m+7,y);
+      doc.setFillColor(t.inchiostroSecondario); doc.rect(m,y,2,23,"F");
+      y+=15; font(8,true,t.inchiostroSecondario); doc.text("SUBTOTALE CAPITOLO",m+7,y);
       doc.text(money(nodoConImporti(n) ? n.importo : null), right-7, y, { align: "right" }); y += 26;
     }
   };
@@ -551,8 +551,8 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
       font(9, true); doc.text(mostraImporti ? money(nodoConImporti(n) ? n.importo : null) : `${n.numeroVoci} voci`, right, y, { align: "right" });
       y += labels.length * 12 + 4;
       if (mostraImporti && totale > 0 && n.importo >= 0 && !i.parziale) {
-        doc.setFillColor(t.tinta); doc.rect(m, y, width, 3, "F");
-        doc.setFillColor(t.fondo); doc.rect(m, y, Math.min(width, Math.max(0, n.importo / totale * width)), 3, "F"); y += 7;
+        doc.setFillColor(t.tintaSecondaria); doc.rect(m, y, width, 3, "F");
+        doc.setFillColor(t.fondoSecondario); doc.rect(m, y, Math.min(width, Math.max(0, n.importo / totale * width)), 3, "F"); y += 7;
       }
       y += 6;
     }
@@ -603,9 +603,9 @@ export function disegnaPreventivoComputo(doc: jsPDF, voci: VoceComputo[], i: Int
     ensure(170); y += 14; paragraph("Detrazione fiscale", 13, t.inchiostro, true); y += 2; paragraph(d.nome, 8.5, t.grigio); y += 4; rule();
     const righe: [string, string][] = [["Spesa detraibile", money(d.base)], [`Detrazione ${num(d.percentuale)}%`, money(d.detraibile)], [`In ${d.anni} rate annuali da`, money(d.rata)]];
     for (const [k, v] of righe) { font(9); doc.text(k, m, y); doc.text(v, right, y, { align: "right" }); y += 17; }
-    doc.setFillColor(t.tinta); doc.rect(m, y - 4, width, 30, "F");
-    font(9, true, t.inchiostroMarca); doc.text("COSTO EFFETTIVO DOPO LA DETRAZIONE", m + 12, y + 15);
-    font(13, true, t.inchiostroMarca); doc.text(money(d.netto), right - 12, y + 16, { align: "right" }); y += 40;
+    doc.setFillColor(t.tintaSecondaria); doc.rect(m, y - 4, width, 30, "F");
+    font(9, true, t.inchiostroSecondario); doc.text("COSTO EFFETTIVO DOPO LA DETRAZIONE", m + 12, y + 15);
+    font(13, true, t.inchiostroSecondario); doc.text(money(d.netto), right - 12, y + 16, { align: "right" }); y += 40;
     if (d.nota.trim()) paragraph(d.nota.trim(), 8.5, t.grigio);
     paragraph(AVVERTENZA_DETRAZIONE, 7.5, t.grigio); y += 6;
   }

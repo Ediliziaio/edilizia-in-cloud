@@ -34,6 +34,8 @@ export interface DatiContrattoCliente {
   /** Logo (data URL) e colore principale dell'impresa, per la testata dello stile unico (10/11/2026). */
   logoUrl?: string | null;
   coloreAzienda?: string | null;
+  /** Il secondario dell'impresa, se scelto: filetto e totali (22/12/2026). */
+  coloreSecondario?: string | null;
 }
 
 /** «2. OGGETTO DEI LAVORI» → «Oggetto dei lavori»: il numero lo mette il documento. */

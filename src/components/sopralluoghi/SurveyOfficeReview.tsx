@@ -40,7 +40,7 @@ function OfficeReviewForm({ detail }: { detail: SurveyDetail }) {
       <p className="text-sm">
         {t("Controlla dati, foto e PDF prima di approvare. La revisione non è una certificazione automatica di conformità.")}
       </p>
-      <p className="text-sm text-orange-900">{t("Da controllare: {missingFields} campi obbligatori e {missingPhotos} foto richieste mancanti.", { missingFields: report.missingFields, missingPhotos: report.missingPhotos })}</p>
+      <p className="text-sm text-amber-900">{t("Da controllare: {missingFields} campi obbligatori e {missingPhotos} foto richieste mancanti.", { missingFields: report.missingFields, missingPhotos: report.missingPhotos })}</p>
       <label className="block text-sm" htmlFor="survey-review-note">
         {t("Esito della verifica o motivo della restituzione")}
       </label>

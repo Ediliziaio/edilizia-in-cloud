@@ -48,7 +48,7 @@ export function dayBounds(day: string): { start: string; end: string } | null {
 export interface PdfContext {
   report: RecordData;
   company: RecordData;
-  branding: { primaryColor?: string; logoUrl?: string; platformName?: string; hidePoweredBy?: boolean };
+  branding: { primaryColor?: string; secondaryColor?: string | null; logoUrl?: string; platformName?: string; hidePoweredBy?: boolean };
   phases: RecordData[];
   punches: RecordData[];
   warnings: string[];

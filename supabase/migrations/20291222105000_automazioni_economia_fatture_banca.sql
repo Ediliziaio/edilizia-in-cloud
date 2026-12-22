@@ -1,7 +1,7 @@
--- BOZZA LOCALE, NON APPLICATA. Automation Coverage 2.0 — collegamenti P1 economici, seconda parte.
--- Va DOPO automazioni_economia_p1_eventi.sql (usa private.automazioni_evento_emetti e ne
--- sostituisce il giro unico). Collaudo solo su PGlite
--- (src/test/logic/automazioniEconomiaP1bSql.test.ts): non certifica lo schema remoto.
+-- Automation Coverage 2.0 — collegamenti P1 economici, seconda parte.
+-- Va DOPO 20291222104000_automazioni_economia_eventi.sql (usa private.automazioni_evento_emetti e ne
+-- sostituisce il giro unico). Collaudo: src/test/logic/automazioniEconomiaP1bSql.test.ts e, il
+-- 19/12/2026, sul database vero in transazione annullata.
 --
 -- Come la prima parte: SOLO emissione di eventi. Nessun pagamento, nessun bonifico, nessuna
 -- modifica a documenti fiscali, nessun invio. Le tabelle esistenti vengono solo lette; i trigger
@@ -29,7 +29,6 @@
 --
 -- NON costruiti perché il dato non esiste (solo elencati nel catalogo): limite di credito del
 -- cliente, RiBa, SDD, piano di rientro. Non costruiti per scelta: pagamenti e bonifici automatici.
-begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
@@ -415,38 +414,45 @@ begin
 end $$;
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 8. Giro unico: sostituisce quello della prima parte aggiungendo i giri nuovi
+-- 8. Giro unico: sostituisce quello della prima parte aggiungendo i giri nuovi. Ogni fonte è
+--    isolata: se una dà errore (es. uno scadenzario da verificare) le altre proseguono.
 -- ─────────────────────────────────────────────────────────────────────────────
 create or replace function public.automazioni_economia_giro(p_max_aziende integer default 50)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare c record; v_esito jsonb; v_aziende integer := 0; v_eventi integer := 0; v_errori integer := 0; v_chiave text;
+declare
+  c record; f record; v_esito jsonb; v_n integer;
+  v_aziende integer := 0; v_eventi integer := 0; v_errori integer := 0;
 begin
   for c in
-    select f.company_id
+    select a.company_id
       from (select distinct company_id from public.automation_flows
-             where status = 'published' and deleted_at is null) f
-      left join private.automazioni_economia_giri g on g.company_id = f.company_id
+             where status = 'published' and deleted_at is null) a
+      left join private.automazioni_economia_giri g on g.company_id = a.company_id
      order by g.ultimo_giro asc nulls first
      limit greatest(1, least(coalesce(p_max_aziende, 50), 500))
   loop
-    begin
-      v_esito := jsonb_build_object(
-        'budget', private.automazioni_budget_giro(c.company_id),
-        'sal', private.automazioni_sal_non_fatturati_giro(c.company_id),
-        'costi', private.automazioni_costi_non_attribuiti_giro(c.company_id),
-        'scaduto', private.automazioni_scaduto_clienti_giro(c.company_id),
-        'fatture_native', private.automazioni_fatture_native_scadute_giro(c.company_id),
-        'banca', private.automazioni_regole_banca_giro(c.company_id),
-        'solleciti_fermi', private.automazioni_solleciti_fermi_giro(c.company_id),
-        'rate', private.automazioni_rate_non_fatturate_giro(c.company_id),
-        'ordini_fornitore', private.automazioni_ordini_fornitore_giro(c.company_id));
-      for v_chiave in select jsonb_object_keys(v_esito) loop
-        v_eventi := v_eventi + (v_esito->>v_chiave)::integer;
-      end loop;
-    exception when others then
-      v_esito := jsonb_build_object('errore', sqlerrm);
-      v_errori := v_errori + 1;
-    end;
+    v_esito := '{}'::jsonb;
+    for f in
+      select * from (values
+        ('budget', 'automazioni_budget_giro'),
+        ('sal', 'automazioni_sal_non_fatturati_giro'),
+        ('costi', 'automazioni_costi_non_attribuiti_giro'),
+        ('scaduto', 'automazioni_scaduto_clienti_giro'),
+        ('fatture_native', 'automazioni_fatture_native_scadute_giro'),
+        ('banca', 'automazioni_regole_banca_giro'),
+        ('solleciti_fermi', 'automazioni_solleciti_fermi_giro'),
+        ('rate', 'automazioni_rate_non_fatturate_giro'),
+        ('ordini_fornitore', 'automazioni_ordini_fornitore_giro')) x(chiave, funzione)
+    loop
+      begin
+        execute format('select private.%I($1)', f.funzione) into v_n using c.company_id;
+        v_esito := v_esito || jsonb_build_object(f.chiave, v_n);
+        v_eventi := v_eventi + coalesce(v_n, 0);
+      exception when others then
+        v_esito := v_esito || jsonb_build_object(f.chiave, 'errore: ' || sqlerrm);
+        v_errori := v_errori + 1;
+      end;
+    end loop;
     insert into private.automazioni_economia_giri as g (company_id, ultimo_giro, ultimo_esito)
     values (c.company_id, now(), v_esito)
     on conflict (company_id) do update set ultimo_giro = excluded.ultimo_giro, ultimo_esito = excluded.ultimo_esito;
@@ -469,5 +475,3 @@ revoke all on function private.automazioni_tesoreria_evento() from public, anon,
 revoke all on function private.automazioni_ordini_fornitore_giro(uuid, date, integer) from public, anon, authenticated;
 revoke all on function public.automazioni_economia_giro(integer) from public, anon, authenticated;
 grant execute on function public.automazioni_economia_giro(integer) to service_role;
-
-commit;

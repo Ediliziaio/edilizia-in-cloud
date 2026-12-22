@@ -29,6 +29,8 @@ export const campoModelloSchema = z.object({
 export const modelloComputoSchema = z.object({
   /** Vuoto = il colore del marchio dell'azienda. */
   colorePrimario: colore.or(z.literal("")).default(""),
+  /** Filetti, numeri dei capitoli, totali, sopratitolo. Vuoto = il secondo colore dell'azienda (o il principale). */
+  coloreSecondario: colore.or(z.literal("")).default(""),
   copertina: z.enum(STILI_COPERTINA_COMPUTO).default("piena"),
   /** Assente nei vecchi modelli: «fascia» e «sobria» erano soltanto testate. */
   copertinaSeparata: z.boolean().optional(),
@@ -108,7 +110,7 @@ export function leggiModelloComputo(dato: unknown): ModelloComputo {
 }
 
 /** La parte del modello che serve al PDF. */
-export type VesteComputo = Pick<ModelloComputo, "copertina" | "mostraLogo" | "sopratitolo" | "premessa" | "mostraFirma" | "firmatario" | "piePagina"> & Partial<Pick<ModelloComputo, "copertinaSeparata" | "scalaLogo" | "clausoleDaApprovare" | "giorniValidita" | "fontFamiglia" | "fontTitoli" | "titoloX" | "titoloY" | "righeCompatte" | "dimensioneTitolo" | "dimensioneSottotitoli" | "dimensioneTesto" | "fontPersonalizzato" | "immagineCopertina" | "logoPersonalizzato" | "logoLarghezza" | "logoAllineamento" | "logoFondoBianco" | "mostraIntestazione" | "campiPersonalizzati" | "mostraNumeriPagina" | "sezioni">> & {
+export type VesteComputo = Pick<ModelloComputo, "copertina" | "mostraLogo" | "sopratitolo" | "premessa" | "mostraFirma" | "firmatario" | "piePagina"> & Partial<Pick<ModelloComputo, "coloreSecondario" | "copertinaSeparata" | "scalaLogo" | "clausoleDaApprovare" | "giorniValidita" | "fontFamiglia" | "fontTitoli" | "titoloX" | "titoloY" | "righeCompatte" | "dimensioneTitolo" | "dimensioneSottotitoli" | "dimensioneTesto" | "fontPersonalizzato" | "immagineCopertina" | "logoPersonalizzato" | "logoLarghezza" | "logoAllineamento" | "logoFondoBianco" | "mostraIntestazione" | "campiPersonalizzati" | "mostraNumeriPagina" | "sezioni">> & {
   /** Il logo già letto (data URL PNG o JPEG): jsPDF non scarica immagini da solo. */
   logo?: { dati: string; formato: "PNG" | "JPEG"; larghezza: number; altezza: number } | null;
   /** TTF validati e letti prima del rendering, mai salvati nel JSON del modello. */
@@ -116,6 +118,7 @@ export type VesteComputo = Pick<ModelloComputo, "copertina" | "mostraLogo" | "so
   fontSistemaCaricati?: Record<string, { normale: string; grassetto?: string }>;
 };
 export const vesteDalModello = (m: ModelloComputo): VesteComputo => ({
+  coloreSecondario: m.coloreSecondario,
   copertina: m.copertina, copertinaSeparata: m.copertinaSeparata, mostraLogo: m.mostraLogo, scalaLogo: m.scalaLogo, sopratitolo: m.sopratitolo, premessa: m.premessa,
   mostraFirma: m.mostraFirma, firmatario: m.firmatario, piePagina: m.piePagina,
   clausoleDaApprovare: m.clausoleDaApprovare, giorniValidita: m.giorniValidita,

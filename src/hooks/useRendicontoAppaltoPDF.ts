@@ -127,7 +127,7 @@ export function useRendicontoAppaltoPDF() {
           caricaDatiSocietari(supabase, companyId),
           // Il logo in testata (10/11/2026): il rendiconto usciva senza, e senza nome dell'impresa.
           // Col colore principale: l'accento dello stile unico dei documenti (10/11/2026).
-          supabase.from("companies").select("logo_url, brand_primary_color").eq("id", companyId).maybeSingle(),
+          supabase.from("companies").select("logo_url, brand_primary_color, brand_secondary_color").eq("id", companyId).maybeSingle(),
           // Come gli altri documenti (15/11/2026): prima il logo dell'anagrafica, poi quello dell'azienda.
           supabase.from("anagrafica_azienda").select("logo_url").eq("company_id", companyId).maybeSingle(),
         ]);
@@ -166,6 +166,7 @@ export function useRendicontoAppaltoPDF() {
               logo_url: (logoAnagrafica.data as { logo_url?: string | null } | null)?.logo_url
                 || (logoRes.data as { logo_url?: string | null } | null)?.logo_url || null,
               colore: (logoRes.data as { brand_primary_color?: string | null } | null)?.brand_primary_color ?? null,
+              coloreSecondario: (logoRes.data as { brand_secondary_color?: string | null } | null)?.brand_secondary_color ?? null,
             },
             societarie: righeSocietarie(societari),
             companyId: companyId,

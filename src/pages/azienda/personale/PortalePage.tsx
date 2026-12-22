@@ -2586,7 +2586,7 @@ function PortalCommandCenter({
                     {check.done ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                     ) : (
-                      <AlertCircle className="h-4 w-4 text-orange-500" />
+                      <AlertCircle className="h-4 w-4 text-amber-500" />
                     )}
                     <span className={cn(check.done ? "text-slate-700" : "font-medium text-slate-900")}>
                       {t(check.label)}
@@ -3656,7 +3656,7 @@ function KnowledgeMetric({
 function QualityLine({ done, label }: { done: boolean; label: string }) {
   return (
     <div className="flex items-center gap-2 text-sm">
-      {done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-orange-500" />}
+      {done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4 text-amber-500" />}
       <span className={cn(done ? "text-slate-700" : "font-medium text-slate-950")}>{label}</span>
     </div>
   );
@@ -4222,7 +4222,7 @@ function PeopleProgressPanel({
 
         <div className="rounded-2xl border border-orange-200 bg-orange-50 p-5">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 text-orange-600" />
+            <AlertCircle className="h-5 w-5 text-amber-600" />
             <h3 className="font-bold text-orange-950">{t("Automazioni consigliate")}</h3>
           </div>
           <p className="mt-2 text-sm leading-6 text-orange-900">

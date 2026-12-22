@@ -370,7 +370,7 @@ Niente è stato applicato al database, pubblicato o spedito. Prove e limiti: `do
 | Lavorazioni | `site_subphase_overdue` | parte l'avviso di ritardo di una lavorazione, una volta per ritardo |
 | Iscrizioni | tipo `mezzo` ammesso | la regola esistente viene conservata e allargata |
 
-Le voci di catalogo corrispondenti (13) sono pronte in `docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione.ts`: si accendono insieme alla migrazione, non prima, perché il test `automationCatalog` vieta le voci il cui evento non è emesso da nessuno.
+Le voci di catalogo corrispondenti (13) sono accese dal 22/12/2026 in `src/lib/automations/vociEventiOperativi.ts`, insieme alla migrazione `20291222110000_automazioni_eventi_operativi.sql`.
 
 **Ordine per andare online:** 1) provare la bozza sul database vero in transazione annullata; 2) `apply_migration` e riallineo della versione; 3) copiare il file in `supabase/migrations`; 4) copiare voci e mappa nel catalogo e nel motore; 5) push.
 

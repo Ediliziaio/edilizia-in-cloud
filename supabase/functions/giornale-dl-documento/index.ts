@@ -10,7 +10,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { getBrandingForCompany } from "../_shared/getBranding.ts";
 import { leggiAziendaDocumento } from "../_shared/aziendaDocumento.ts";
-import { leggiColoreMarchio } from "../_shared/coloreMarchioAzienda.ts";
+import { leggiColoriMarchio } from "../_shared/coloreMarchioAzienda.ts";
 import { buildGiornaleHtml } from "../_shared/documentoGiornale.ts";
 import { leggiGiornateDocumento } from "../_shared/datiDocumentoGiornale.ts";
 import { improntaTokenDl, tokenDlBenFormato } from "../_shared/linkGiornaleDl.ts";
@@ -38,14 +38,14 @@ Deno.serve(async (req) => {
     const pagina = giornate[0];
     if (!pagina || pagina.stato !== "firmata") return json({ error: "Documento non disponibile" }, 404);
 
-    const [{ data: commessa }, anagrafica, branding, coloreMarchio] = await Promise.all([
+    const [{ data: commessa }, anagrafica, branding, coloriMarchio] = await Promise.all([
       supabase.from("orders").select("description, order_code").eq("id", pagina.order_id).maybeSingle(),
       leggiAziendaDocumento(supabase, invio.company_id),
       getBrandingForCompany(supabase, invio.company_id),
-      leggiColoreMarchio(supabase, invio.company_id),
+      leggiColoriMarchio(supabase, invio.company_id),
     ]);
     if (!anagrafica) return json({ error: "Documento non disponibile" }, 404);
-    const azienda = { ...anagrafica, colore_marchio: coloreMarchio };
+    const azienda = { ...anagrafica, ...coloriMarchio };
 
     const piede = branding.hidePoweredBy ? branding.platformName : `${branding.platformName} — ${branding.siteUrl.replace("https://", "")}`;
     return json({ html: buildGiornaleHtml(giornate, commessa, azienda, piede, invio.company_id), data_lavori: pagina.data_lavori });

@@ -42,7 +42,7 @@ export function WeatherBadge({ weather, size = "sm", showTemp = false }: Weather
           <p className="text-xs">{weather.minTemp}° – {weather.maxTemp}°C</p>
           {weather.precip > 0 && <p className="text-xs text-blue-600">{t("{mm}mm precipitazioni", { mm: weather.precip })}</p>}
           {isHeavyRain && <p className="text-xs text-red-500 font-medium">⚠️ {t("Lavori esterni sconsigliati")}</p>}
-          {isRainy && !isHeavyRain && <p className="text-xs text-orange-500">⚠️ {t("Rischio pioggia")}</p>}
+          {isRainy && !isHeavyRain && <p className="text-xs text-amber-500">⚠️ {t("Rischio pioggia")}</p>}
           {!isRainy && <p className="text-xs text-green-500">✓ {t("Ideale per lavori esterni")}</p>}
         </TooltipContent>
       </Tooltip>
@@ -108,7 +108,7 @@ export function WeatherBadgeMulti({ locations, size = "sm", showTemp = false }: 
             <p className="text-xs">{loc.minTemp}° – {loc.maxTemp}°C</p>
             {loc.precip > 0 && <p className="text-xs text-blue-600">{t("{mm}mm precipitazioni", { mm: loc.precip })}</p>}
             {isHeavyRain && <p className="text-xs text-red-500 font-medium">⚠️ {t("Lavori esterni sconsigliati")}</p>}
-            {isRainy && !isHeavyRain && <p className="text-xs text-orange-500">⚠️ {t("Rischio pioggia")}</p>}
+            {isRainy && !isHeavyRain && <p className="text-xs text-amber-500">⚠️ {t("Rischio pioggia")}</p>}
             {!isRainy && <p className="text-xs text-green-500">✓ {t("Ideale per lavori esterni")}</p>}
           </TooltipContent>
         </Tooltip>
@@ -160,7 +160,7 @@ export function WeatherBadgeMulti({ locations, size = "sm", showTemp = false }: 
                 <div key={i} className={cn(
                   "rounded px-1.5 py-1 border-l-2",
                   isLocHeavy ? "bg-red-50 border-l-red-500 dark:bg-red-900/20" :
-                  isLocRainy ? "bg-orange-50 border-l-orange-400 dark:bg-orange-900/20" :
+                  isLocRainy ? "bg-allerta-50 border-l-allerta-400 dark:bg-allerta-900/20" :
                   "bg-muted/40 border-l-green-400"
                 )}>
                   {/* Riga 1: Ordine + Cliente */}

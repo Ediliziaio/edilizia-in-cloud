@@ -544,7 +544,7 @@ export function CostsTable({
                 const isOverdue = !annullatoRiga && !cost.is_paid && dueDate && dueDate < todayRef;
                 const isExpiring = !annullatoRiga && !cost.is_paid && dueDate && dueDate >= todayRef && dueDate <= soonRef;
                 return (
-                  <TableRow key={cost.id} className={`${isOverdue ? "bg-red-50/60 dark:bg-red-900/10" : isExpiring ? "bg-orange-50/60 dark:bg-orange-900/10" : cost.isFromOrder ? "bg-orange-50/30 dark:bg-orange-900/5" : ""} ${isSelected ? "bg-muted/50" : ""}`}>
+                  <TableRow key={cost.id} className={`${isOverdue ? "bg-red-50/60 dark:bg-red-900/10" : isExpiring ? "bg-amber-50/60 dark:bg-amber-900/10" : cost.isFromOrder ? "bg-amber-50/30 dark:bg-amber-900/5" : ""} ${isSelected ? "bg-muted/50" : ""}`}>
                     <TableCell>
                       {!cost.isFromOrder && !soloLettura ? (
                         <Checkbox checked={isSelected} onCheckedChange={() => onToggleSelect(cost.id)} aria-label={t("Seleziona {name}", { name: String(cost.name ?? "") })} />

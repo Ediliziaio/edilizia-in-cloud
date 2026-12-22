@@ -2,14 +2,14 @@
  * Le voci di catalogo dei segnali economici, costruite dall'elenco vero
  * (`economiaCatalog.ts`): una sola fonte, niente copia a mano che invecchia.
  *
- * Restano SPENTE nell'editor (`inArrivo`) finché le bozze del database che emettono questi
- * eventi non sono applicate: una voce accesa prima farebbe costruire automazioni che non
- * partono mai. Il motore le conosce già (mappa nome → evento in process-automation), così il
- * giorno che si accendono non manca un pezzo. Per accenderle: SEGNALI_ECONOMIA_ACCESI = true.
+ * Accese il 22/12/2026, quando le migrazioni che emettono questi eventi
+ * (20291222104000_automazioni_economia_eventi, 20291222105000_automazioni_economia_fatture_banca)
+ * sono state applicate; il giro giornaliero parte alle 05:20 UTC (20291222112000). Rimettere
+ * SEGNALI_ECONOMIA_ACCESI = false le spegne di nuovo nell'editor (`inArrivo`).
  */
 import { ECONOMIA_TRIGGERS, ECONOMIA_TRIGGERS_B, type EconomiaTrigger } from "./economiaCatalog";
 
-export const SEGNALI_ECONOMIA_ACCESI = false;
+export const SEGNALI_ECONOMIA_ACCESI = true;
 
 /** Stessa forma di TriggerDefinition (flow-node-catalog.ts), senza importarla: lì si importa questo file. */
 export interface VoceEconomia {

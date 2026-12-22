@@ -1,3 +1,4 @@
+import { resolveTriggerEvent } from "../_shared/automationTriggerEvent.ts";
 import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { prepareOperationsApproval, claimOperationsApproval, finishOperationsApproval, assertOperationsApproval } from "../_shared/operationsApprovals.ts";
 import { operationsTriggerDecision, checkOperationsExecution, readOperationsPolicy } from "../_shared/operationsAutomationPolicy.ts";
@@ -433,6 +434,21 @@ async function handleTrigger(supabase: any, body: any) {
     cron_settimanale: "cron_weekly",
     cron_mensile: "cron_monthly",
     manuale: "manual_run",
+    // Segnali dal lavoro di ogni giorno (migrazione 20291222110000; voci in
+    // src/lib/automations/vociEventiOperativi.ts).
+    ferie_decisa: "leave_request_decided",
+    assenza_registrata: "absence_registered",
+    rapportino_inviato: "report_submitted",
+    rapportino_approvato: "report_approved",
+    rapportino_rifiutato: "report_rejected",
+    rapportino_corretto: "report_corrected",
+    variante_stato_cambiato: "variation_status_changed",
+    misure_cambiate_dopo_conferma: "measures_changed_after_confirmation",
+    collaudo_chiuso: "acceptance_report_finalized",
+    collaudo_firmato: "acceptance_report_signed",
+    mezzo_guasto: "vehicle_fault_reported",
+    mezzo_scadenza: "vehicle_deadline_expiring", // emesso da hr-check-scadenze
+    lavorazione_in_ritardo: "site_subphase_overdue",
     // Trigger di PIATTAFORMA (id catalogo italiano → nome canonico PLATFORM_*).
     // Fonte unica: _shared/platformAutomation.ts.
     ...PLATFORM_TRIGGER_EVENT_MAP,
@@ -491,12 +507,7 @@ async function handleTrigger(supabase: any, body: any) {
     const matchingTriggers = nodes.filter((n: AutomationNode) => {
       // Risolve l'evento del nodo da: trigger_event (canonico), oppure item_id
       // (builder), oppure trigger_type (template) — mappati all'evento canonico.
-      const nodeEvent =
-        n.config_json?.trigger_event ??
-        TRIGGER_EVENT_MAP[n.config_json?.item_id as string] ??
-        TRIGGER_EVENT_MAP[n.config_json?.trigger_type as string] ??
-        n.config_json?.item_id ??
-        n.config_json?.trigger_type;
+      const nodeEvent = resolveTriggerEvent(n.config_json, TRIGGER_EVENT_MAP);
       if (!nodeEvent) return false;
       if (nodeEvent === trigger_event || nodeEvent === canonicalEvent) return true;
       return legacyEvents.includes(nodeEvent);
@@ -1286,7 +1297,7 @@ async function processQueue(supabase: any) {
       } else if (!result.success) {
         // Retry logic
         const attempts = item.attempts + 1;
-        if (attempts < item.max_attempts) {
+        if (result.permanentFailure !== true && attempts < item.max_attempts) {
           const retryAt = new Date(Date.now() + attempts * 60000).toISOString();
           await supabase
             .from("automation_queue")
@@ -3138,7 +3149,7 @@ async function executeAction(supabase: any, cfg: Record<string, any>, entityId: 
         // modulo di sera aspetta la fascia del mattino, e a un minuto l'uno i 48
         // rinvii finivano in meno di un'ora chiudendo il flusso in errore.
         if(["queued","paused","processing"].includes(job.status))return {success:false,defer:true,deferMinutes:Number(queueItem.context_json?._defer_count??0)<10?1:30,output,error:"Invio WhatsApp Locale in coda: attendo l’esito prima del passo successivo"};
-        return {success:false,output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
+        return {success:false,manualReviewRequired:job.status==="unknown",output,error:job.status==="unknown"?"Esito WhatsApp Locale incerto: verifica manuale richiesta":"Invio WhatsApp Locale annullato o fallito"};
       } catch(e){return {success:false,error:(e as Error).message||"Accodamento WhatsApp Locale non riuscito"};}
     }
 
@@ -4553,6 +4564,13 @@ function pianoMarketingScaduto(provider: string, stream: string, status: number,
 }
 
 async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityId: string, companyId: string, queueItem?: any, idFlusso: unknown = queueItem?.flow_id) {
+  // A transport failure after provider handoff is not proof of rejection.
+  let providerMayHaveAccepted = false;
+  const uncertain = () => ({
+    success: false, manualReviewRequired: true,
+    output: { action: "send_email", held: true, requires_review: true },
+    error: "Consegna email non confermata: verifica il registro prima di riprovare",
+  });
   try {
     if(!queueItem?.id)throw new Error("Coda automazione richiesta");
     if(!Object.prototype.hasOwnProperty.call(queueItem,"_commercial_render_fence"))queueItem._commercial_render_fence=await commercialRenderFence(supabase,companyId,queueItem.id);
@@ -4864,7 +4882,10 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
       }
     }
 
+    const operationKey = `automation-${companyId}-${queueItem.id}`;
+    providerMayHaveAccepted = true;
     let result = await sendViaProviderWithFailover(stream, settings, messaggio, {
+      idempotencyKey: operationKey,
       domain: providerDomain ?? undefined,
       stream,
       beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
@@ -4883,17 +4904,20 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
       const diRiserva = mittenteDiRiserva(safeFromName || resolvedSender?.fromName, settings.fromDefault);
       console.warn(`[process-automation] mittente ${soloIndirizzo(fromAddress)} rifiutato dal provider (${result.status}): riprovo da ${soloIndirizzo(diRiserva)}`);
       const secondoTentativo = await sendViaProviderWithFailover(stream, settings, { ...messaggio, from: diRiserva }, {
+        idempotencyKey: operationKey + "-sender",
         domain: settings.domain ?? undefined,
         stream,
         beforeAttempt:()=>assertCommercialRenderFence(supabase,companyId,queueItem.id,queueItem._commercial_render_fence),
       disableNativeTracking: stream === "marketing",
       });
-      if (secondoTentativo.ok) {
-        mittenteDiRipiego = diRiserva;
-        result = secondoTentativo;
-      }
+      mittenteDiRipiego = diRiserva;
+      result = secondoTentativo;
     }
 
+    if (!result.ok && (!result.status || result.status >= 500 || result.status === 408 || result.status === 409)) {
+      return uncertain();
+    }
+    providerMayHaveAccepted = result.ok;
     if (!result.ok && deductedEmailCost > 0) {
       await addEmailCredits(companyId, deductedEmailCost, "refund", {
         description: queueItem?.context_json?._commercial_scope ? "Rimborso email del canale riservato" : `Rimborso automazione email fallita: ${subject}`,
@@ -4939,6 +4963,7 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     if (!result.ok && pianoMarketingScaduto(provider, stream, result.status, result.body)) {
       return {
         success: false,
+        permanentFailure: true,
         error: "Piano marketing Elastic Email scaduto (plan_expired_for_campaign)",
         output: { action: "send_email", provider, status: result.status, pianoMarketingScaduto: true },
       };
@@ -4974,9 +4999,11 @@ async function executeSendEmail(supabase: any, cfg: Record<string, any>, entityI
     return {
       success: result.ok,
       output: { action: "send_email", provider: result.providerUsed ?? settings.provider, status: result.status },
+      permanentFailure: !result.ok && [400, 401, 403, 422].includes(result.status),
       error: result.ok ? undefined : `Provider returned ${result.status}`,
     };
   } catch (err: any) {
+    if (providerMayHaveAccepted) return uncertain();
     return { success: false, error: err.message };
   }
 }
@@ -5236,7 +5263,10 @@ async function executeSendWhatsAppLocale(supabase: any, cfg: Record<string, any>
       const minuti = res.motivo === "fuori_orario" && res.riapreTraMinuti ? sparpaglia(res.riapreTraMinuti) : 60;
       return { success: false, defer: true, deferMinutes: minuti, error: res.error };
     }
-    return { success: false, error: res.error ?? "Invio WhatsApp Locale fallito" };
+    if (res.status === 0 || res.status === 408 || (res.status ?? 0) >= 500) {
+      return { success: false, manualReviewRequired: true, error: "Esito WhatsApp Locale incerto: verifica manuale richiesta" };
+    }
+    return { success: false, permanentFailure: res.status === 400, error: res.error ?? "Invio WhatsApp Locale fallito" };
   }
   return { success: true, output: { action: "send_whatsapp_locale", numero_id: res.numberId ?? null } };
 }
@@ -5264,7 +5294,7 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
   }
   const to = numeroWhatsApp(recipient);
   if (!to) {
-    return { success: false, error: "Numero di telefono configurato non valido per WhatsApp" };
+    return { success: false, permanentFailure: true, error: "Numero di telefono configurato non valido per WhatsApp" };
   }
   let recipientContact = contact;
   if (to !== numeroWhatsApp(contact.phone)) {
@@ -5361,11 +5391,14 @@ async function executeSendWhatsApp(supabase: any, cfg: Record<string, any>, enti
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
     body: JSON.stringify(richiesta),
-  });
+  }).catch(() => null);
+  if (!res || res.status === 408 || res.status >= 500) {
+    return { success: false, manualReviewRequired: true, error: "Esito WhatsApp Meta incerto: verifica manuale richiesta" };
+  }
   const esito = await res.json().catch(() => ({})) as { success?: boolean; meta_message_id?: string; error?: string; code?: string; message?: string;commercial_delivery_unknown?:boolean };
   if(queueItem?.id&&(esito.commercial_delivery_unknown===true||['delivery_unknown','operation_unknown','operation_in_progress'].includes(esito.code??'')))return {success:false,manualReviewRequired:true,output:{action:'send_whatsapp',held:true,requires_review:true},error:'Consegna WhatsApp non confermata: verifica il messaggio esistente prima di riprovare'};
   if (!res.ok || !esito.success) {
-    return { success: false, error: erroreInvioWhatsApp(res.status, esito) };
+    return { success: false, permanentFailure: res.status === 403, error: erroreInvioWhatsApp(res.status, esito) };
   }
 
   await supabase.from("marketing_contact_activities").insert({
@@ -5583,9 +5616,14 @@ async function resolveContactText(
   }
   map["system.today"] = new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
   const records = new Map<string, any>();
+  // Le chiavi col punto scritte dal segnale (es. rapportino.stato dei rapportini di cantiere)
+  // vincono sul record omonimo: lo stesso prefisso indica anche i rapportini di intervento, che
+  // cercati con l'id della commessa darebbero un valore vuoto o di un altro documento.
+  const payloadSegnale = options.queueItem?.context_json?.payload ?? {};
   for (const token of tokens) {
     const [prefix, field, extra] = token.split(".");
     const type = EMAIL_PREFIX_TYPES[prefix];
+    if (Object.prototype.hasOwnProperty.call(payloadSegnale, token)) continue;
     if (extra || !type || ["contact", "appointment"].includes(type) || !EMAIL_RECORD_FIELDS[type]?.includes(field)) continue;
     if (!records.has(type)) records.set(type, await resolveAutomationRecord(supabase, type, options.entityId || contactId, companyId, options.queueItem));
     const record = records.get(type);

@@ -996,6 +996,24 @@ export function useBozzaGiornata(giorno: string) {
     await qc.invalidateQueries({ queryKey: chiaveServer(companyId, giorno, ambito) });
   }, [ambito,qc, companyId, giorno, chiave]);
 
+  /** Dopo un conflitto: la giornata a schermo va sopra quella che un altro ha salvato nel frattempo.
+   *  Prima l'unica uscita era «Ricarica la sua versione», che buttava via le proprie modifiche
+   *  (Innovasol, 21/12/2026: due persone sulla stessa giornata, due conflitti in venti minuti). */
+  const tieniLaMia = useCallback(async () => {
+    if (!companyId || !mia) return;
+    const g = mia.g;
+    const chiaveQ = chiaveServer(companyId, giorno, ambito);
+    await qc.refetchQueries({ queryKey: chiaveQ, exact: true });
+    const fresca = qc.getQueryData<GiornataServer | null>(chiaveQ);
+    try {
+      localStorage.setItem(CHIAVE_IN_ATTESA(companyId, giorno), JSON.stringify({ firma: JSON.stringify(g), versione: fresca?.versione ?? 0 }));
+    } catch { /* spazio pieno: vale la versione appena riletta */ }
+    erroriSalvataggio.current.delete(chiave);
+    setErroriVisibili(x => { const out = new Map(x); out.delete(chiave); return out; });
+    daSalvare.current = g;
+    await salvaOra();
+  }, [ambito, qc, companyId, giorno, chiave, mia, salvaOra]);
+
   /** Pubblica: prima salva quello che manca, poi accessi e notifiche. */
   const pubblica = useCallback(async (): Promise<{ accessi: number; avvisati: number; tolti: number; senza_app: number; persone: number } | null> => {
     if (!companyId || !nelDatabase || !giornata) return null;
@@ -1082,7 +1100,7 @@ export function useBozzaGiornata(giorno: string) {
   const puoRifare = (mia?.futuro.length ?? 0) > 0;
   const erroreDelGiorno = erroriVisibili.get(chiave);
   const statoDelGiorno = erroreDelGiorno ? (conflittoDiVersione(erroreDelGiorno) ? "conflitto" : "errore") : recupero && salvataggio !== "in_corso" ? "errore" : salvataggio;
-  return { ...dati, config, propostaAttiva:!mia && (!salvata || !!salvata.parziale) && origine==="automatica", caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
+  return { ...dati, config, propostaAttiva:!mia && (!salvata || !!salvata.parziale) && origine==="automatica", caricamentoConfig:read.isLoading, erroreConfig:read.isError, suggerimenti: proposta?.interventi ?? [], giornata, daBozza, cambia, ricominciaDallaProposta, salvataggio: statoDelGiorno as StatoSalvataggio, pubblica, pubblicando, ricarica, tieniLaMia, leggiGiorno, salvaAltriGiorni, verificaAltriGiorni, annulla, rifai, puoAnnullare, puoRifare };
 }
 
 /**

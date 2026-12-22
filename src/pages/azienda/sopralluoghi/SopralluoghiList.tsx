@@ -116,7 +116,7 @@ const COLORI: Record<
 };
 const TONO = {
   normale: "text-slate-500",
-  oggi: "font-medium text-orange-700",
+  oggi: "font-medium text-amber-700",
   ritardo: "font-medium text-red-600",
   nessuna: "text-slate-500",
 };
