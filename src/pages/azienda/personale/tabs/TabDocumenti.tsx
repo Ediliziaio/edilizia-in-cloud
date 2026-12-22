@@ -30,6 +30,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { HrDocumentiSection } from "@/components/hr/HrDocumentiSection";
+import { RinnovoDocumento } from "@/components/hr/RinnovoDocumento";
 import { PushConsentBanner } from "@/components/hr/PushConsentBanner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HrQueryError } from "@/components/hr/HrQueryError";
@@ -54,7 +55,7 @@ function fmt(d: string | null): string {
   return `${g}/${m}/${y}`;
 }
 
-type Filtro = "da_gestire" | "scaduto" | "in_scadenza" | "senza_data";
+type Filtro = "da_gestire" | "scaduto" | "in_scadenza" | "senza_data" | "sostituito";
 
 export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | null } = {}) {
   const t = useT();
@@ -97,6 +98,7 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
   const daControllare = useMemo(() => documenti.filter((d) => d.senzaData && d.attivo !== false), [documenti]);
   const scaduti = conScadenza.filter((s) => s.stato === "scaduto").length;
   const inScadenza = conScadenza.filter((s) => s.stato === "in_scadenza").length;
+  const sostituiti = conScadenza.filter((s) => s.stato === "sostituito").length;
   const senzaData = filtro === "senza_data";
   const daMostrare = useMemo(
     () => senzaData ? daControllare : conScadenza.filter((s) => filtro === "da_gestire" ? s.stato === "scaduto" || s.stato === "in_scadenza" : s.stato === filtro),
@@ -170,14 +172,20 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
             <p className="text-xs text-muted-foreground">{t("Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.")}</p>
           )}
 
-          {!errorScadenze && !loadingScadenze && (daMostrare.length > 0 || cercaDoc) && (
-            <Input type="search" className="max-w-sm" value={cercaDoc} aria-label={t("Cerca persona o documento")} placeholder={t("Cerca persona o documento")}
-              onChange={(e) => { setCercaDoc(e.target.value); setPage(0); }} />
+          {!errorScadenze && !loadingScadenze && (daMostrare.length > 0 || cercaDoc || sostituiti > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Input type="search" className="max-w-sm" value={cercaDoc} aria-label={t("Cerca persona o documento")} placeholder={t("Cerca persona o documento")}
+                onChange={(e) => { setCercaDoc(e.target.value); setPage(0); }} />
+              {/* Quelli già rinnovati non contano fra gli scaduti, ma si possono sempre rivedere. */}
+              {sostituiti > 0 && <Button type="button" size="sm" variant={filtro === "sostituito" ? "secondary" : "ghost"} className="text-muted-foreground" aria-pressed={filtro === "sostituito"} onClick={() => mostra("sostituito")}>
+                {sostituiti === 1 ? t("1 già rinnovato") : t("{n} già rinnovati", { n: sostituiti })}
+              </Button>}
+            </div>
           )}
 
           {loadingScadenze ? (
             <Skeleton className="h-40 w-full rounded-xl" />
-          ) : errorScadenze ? <HrQueryError label={t("Scadenze non disponibili")} onRetry={retryScadenze} /> : elenco.length === 0 && (cercaDoc.trim() || filtro === "scaduto" || filtro === "in_scadenza") ? (
+          ) : errorScadenze ? <HrQueryError label={t("Scadenze non disponibili")} onRetry={retryScadenze} /> : elenco.length === 0 && (cercaDoc.trim() || filtro === "scaduto" || filtro === "in_scadenza" || filtro === "sostituito") ? (
             <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">{t("Nessun documento trovato.")}</p>
           ) : elenco.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-12 text-center">
@@ -222,6 +230,7 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
                           {s.titolo && (
                             <span className="block text-xs text-muted-foreground">{categoriaLabel(s.categoria)}</span>
                           )}
+                          {s.rinnovo && <RinnovoDocumento rinnovo={s.rinnovo} certo={s.stato === "sostituito"} />}
                         </TableCell>
                         <TableCell className="text-sm">{fmt(s.data_scadenza)}</TableCell>
                         <TableCell>

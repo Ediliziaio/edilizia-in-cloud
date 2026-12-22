@@ -7,7 +7,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrDocumento } from "@/types/hrDocumenti";
-import { calcStato } from "@/types/hrDocumenti";
+import type { HrDocumentoStato } from "@/types/hrDocumenti";
+import { statiDocumenti } from "@/lib/personale/statiDocumenti";
 import { toast } from "sonner";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { preparaFilePersonale } from "@/lib/documenti/filePersonale";
@@ -44,13 +45,14 @@ export function useHrScadenzeCounts() {
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_documenti")
-        .select("id, hr_profilo_id, data_scadenza, alert_giorni_prima")
+        .select("id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima")
         .eq("company_id", companyId!)
         .not("data_scadenza", "is", null).order("id").range(from, to).abortSignal(signal));
       const map = new Map<string, { scaduti: number; inScadenza: number }>();
       const merged=unisciDocumenti((data??[]) as unknown as HrDocumento[],await leggiRegistroDocumentiAzienda(companyId!));
+      const stati = statiDocumenti(merged);
       for (const d of merged) {
-        const stato = calcStato(d.data_scadenza, d.alert_giorni_prima);
+        const stato = stati.get(d.id)!.stato;
         if (stato !== "scaduto" && stato !== "in_scadenza") continue;
         const cur = map.get(d.hr_profilo_id) ?? { scaduti: 0, inScadenza: 0 };
         if (stato === "scaduto") cur.scaduti++; else cur.inScadenza++;
@@ -81,7 +83,9 @@ export interface ScadenzaAzienda {
   /** Nessuna data scritta e nessuno ha detto che non scade: va controllato. */
   senzaData: boolean;
   alert_giorni_prima: number;
-  stato: ReturnType<typeof calcStato>;
+  stato: HrDocumentoStato;
+  /** Il rinnovo: con «sostituito» è certo, con «forse» lo conferma l'ufficio. */
+  rinnovo?: { titolo: string | null; categoria: string; data_scadenza: string | null };
   file_path: string | null;
 }
 
@@ -104,7 +108,10 @@ export function useHrScadenzeAzienda() {
       const registro=await leggiRegistroDocumentiAzienda(companyId!);
       const nomi=new Map(((data??[])as unknown as Row[]).map(d=>[d.hr_profilo_id,d.hr_profili]));
       if(registro.length){const persone=await readAllPages((from,to)=>supabase.from('hr_profili').select('id,nome,cognome,mansione,attivo').eq('company_id',companyId!).order('id').range(from,to).abortSignal(signal));for(const p of persone)nomi.set(p.id,p);}
-      return unisciDocumenti((data??[]) as unknown as HrDocumento[],registro).map((d):ScadenzaAzienda=>({id:d.id,hr_profilo_id:d.hr_profilo_id,persona:[nomi.get(d.hr_profilo_id)?.nome,nomi.get(d.hr_profilo_id)?.cognome].filter(Boolean).join(' ')||'—',mansione:nomi.get(d.hr_profilo_id)?.mansione??null,attivo:nomi.get(d.hr_profilo_id)?.attivo!==false,categoria:d.categoria,titolo:d.titolo,data_scadenza:d.data_scadenza,senzaData:!d.data_scadenza&&d.scadenza_tipo!=="non_prevista",alert_giorni_prima:d.alert_giorni_prima,stato:calcStato(d.data_scadenza,d.alert_giorni_prima),file_path:d.file_path}));
+      const uniti=unisciDocumenti((data??[]) as unknown as HrDocumento[],registro);
+      const stati=statiDocumenti(uniti);
+      const statoDi=(id:string)=>{const s=stati.get(id)!,r=s.sostituitoDa??s.forseDa;return {stato:s.stato,...(r?{rinnovo:{titolo:r.titolo,categoria:r.categoria,data_scadenza:r.data_scadenza}}:{})};};
+      return uniti.map((d):ScadenzaAzienda=>({id:d.id,hr_profilo_id:d.hr_profilo_id,persona:[nomi.get(d.hr_profilo_id)?.nome,nomi.get(d.hr_profilo_id)?.cognome].filter(Boolean).join(' ')||'—',mansione:nomi.get(d.hr_profilo_id)?.mansione??null,attivo:nomi.get(d.hr_profilo_id)?.attivo!==false,categoria:d.categoria,titolo:d.titolo,data_scadenza:d.data_scadenza,senzaData:!d.data_scadenza&&d.scadenza_tipo!=="non_prevista",alert_giorni_prima:d.alert_giorni_prima,...statoDi(d.id),file_path:d.file_path}));
 
     },
     staleTime: 60 * 1000,

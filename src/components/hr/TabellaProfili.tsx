@@ -1,7 +1,9 @@
 /**
  * L'elenco del personale a tabella (18/12/2026, richiesta di Florin: «come le colonne degli
- * ordini di acquisto»): una riga per persona, un dato per colonna, scorrimento a destra e a
- * sinistra col nome sempre fermo, ordinamento dalla testa e colonne a scelta.
+ * ordini di acquisto»): una riga per persona, ordinamento dalla testa e colonne a scelta.
+ * Dal 22/12 di serie ci sono solo le colonne che dicono qualcosa da fare, così sta tutta nello
+ * schermo; la mansione sta sotto il nome. Le altre si accendono da «Colonne», e se non ci
+ * stanno si scorre a destra col nome fermo.
  * Sul telefono resta l'elenco compatto di TabProfili.
  */
 import type { ReactNode } from "react";
@@ -61,19 +63,19 @@ export function useColonneProfili(dati: DatiTabellaProfili, tutti: HrProfilo[]) 
   const siNo = (v: boolean) => (v ? t("Sì") : t("No"));
   const tabella = useTabellaAScelta<HrProfilo>("personale_profili", [
     { chiave: "nome", titolo: t("Persona"), prima: true, valore: (p) => `${p.cognome ?? ""} ${p.nome ?? ""}`, classe: "sticky left-0 z-20 bg-slate-50 shadow-[1px_0_0_#e2e8f0]" },
-    { chiave: "mansione", titolo: t("Mansione"), valore: (p) => p.mansione },
-    { chiave: "reparto", titolo: t("Reparto"), valore: (p) => p.reparto },
-    { chiave: "contratto", titolo: t("Contratto"), valore: (p) => t(CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto) },
+    { chiave: "mansione", titolo: t("Mansione"), spenta: true, valore: (p) => p.mansione },
+    { chiave: "reparto", titolo: t("Reparto"), spenta: true, valore: (p) => p.reparto },
+    { chiave: "contratto", titolo: t("Contratto"), spenta: true, valore: (p) => t(CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto) },
     ...(dati.costi ? [{ chiave: "costo", titolo: t("Costo orario"), destra: true, valore: (p: HrProfilo) => dati.costi?.perPersona?.get(p.id) || null }] : []),
     { chiave: "accesso", titolo: t("Accesso"), valore: accesso },
-    ...(dati.whatsapp ? [{ chiave: "whatsapp", titolo: t("WhatsApp operativo"), valore: (p: HrProfilo) => dati.whatsapp?.perPersona?.get(p.id)?.stato ?? null }] : []),
+    ...(dati.whatsapp ? [{ chiave: "whatsapp", titolo: "WhatsApp", aiuto: t("WhatsApp operativo"), valore: (p: HrProfilo) => dati.whatsapp?.perPersona?.get(p.id)?.stato ?? null }] : []),
     { chiave: "documenti", titolo: t("Documenti"), valore: (p) => { const s = dati.scadenze?.get(p.id); return s ? -(s.scaduti * 1000 + s.inScadenza) : null; } },
     { chiave: "mancano", titolo: t("Dati mancanti"), valore: (p) => -mancano(p).length || null },
     { chiave: "telefono", titolo: t("Telefono"), valore: (p) => p.telefono },
-    { chiave: "email", titolo: t("Email"), valore: (p) => p.email },
-    { chiave: "assunzione", titolo: t("Data Assunzione"), valore: (p) => p.data_assunzione },
-    { chiave: "matricola", titolo: t("Matricola"), valore: (p) => p.matricola },
-    { chiave: "responsabile", titolo: t("Responsabile"), valore: responsabile },
+    { chiave: "email", titolo: t("Email"), spenta: true, valore: (p) => p.email },
+    { chiave: "assunzione", titolo: t("Data Assunzione"), spenta: true, valore: (p) => p.data_assunzione },
+    { chiave: "matricola", titolo: t("Matricola"), spenta: true, valore: (p) => p.matricola },
+    { chiave: "responsabile", titolo: t("Responsabile"), spenta: true, valore: responsabile },
     { chiave: "cantiere", titolo: t("In cantiere"), spenta: true, valore: (p) => siNo(!!p.lavora_in_cantiere) },
     { chiave: "timbra", titolo: t("Timbra dall'app"), spenta: true, valore: (p) => siNo(p.timbra_dall_app !== false) },
     { chiave: "cessazione", titolo: t("Data Cessazione"), spenta: true, valore: (p) => p.data_cessazione },
@@ -145,7 +147,7 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
   };
 
   return (
-    <OperationalTable label={t("Elenco del personale")}>
+    <OperationalTable label={t("Elenco del personale")} className="min-w-0 [&_td]:px-2 [&_th]:px-2">
       <thead><tr>{colonne.teste()}</tr></thead>
       <tbody>
         {righe.map((p) => (
@@ -158,7 +160,10 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
                     aria-label={t("Apri profilo di {nome} {cognome}", { nome: String(p.nome ?? ""), cognome: String(p.cognome ?? "") })}>
                     <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
                       style={{ backgroundColor: p.colore_avatar || "hsl(var(--primary))" }}>{p.nome?.[0]}{p.cognome?.[0]}</span>
-                    <span className="max-w-[200px] truncate" title={nomeDi(p)}>{nomeDi(p)}</span>
+                    <span className="min-w-0 max-w-[200px]">
+                      <span className="block truncate" title={nomeDi(p)}>{nomeDi(p)}</span>
+                      {p.mansione && !colonne.vede("mansione") && <span className="block truncate text-xs font-normal text-muted-foreground" title={p.mansione}>{p.mansione}</span>}
+                    </span>
                     {!p.attivo && <Badge variant="secondary" className="text-[10px]">{t("Cessato")}</Badge>}
                   </button>
                 </td>

@@ -7,12 +7,14 @@ import { QualificheAddetto } from "@/components/sicurezza/QualificheAddetto";
  * data di rilascio/scadenza, file caricato e "avvisa N giorni prima".
  * Le scadenze fanno scattare l'avviso giornaliero all'admin (hr-check-scadenze).
  */
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   useHrDocumenti, useUpsertHrDocumento, useDeleteHrDocumento, uploadHrFile, getHrFileUrl,
 } from "@/hooks/useHrDocumenti";
 import type { HrDocumento } from "@/types/hrDocumenti";
-import { CATEGORIA_DOC, calcStato, STATO_BADGE, categoriaLabel } from "@/types/hrDocumenti";
+import { CATEGORIA_DOC, STATO_BADGE, categoriaLabel } from "@/types/hrDocumenti";
+import { statiDocumenti } from "@/lib/personale/statiDocumenti";
+import { RinnovoDocumento } from "@/components/hr/RinnovoDocumento";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,6 +44,9 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
   const t = useT();
   const [archiviati,setArchiviati]=useState(false);
   const { data: docs = [], isLoading, isError, refetch } = useHrDocumenti(profiloId,archiviati);
+  const stati = useMemo(() => statiDocumenti(docs), [docs]);
+  // Quelli già rinnovati in fondo: in cima resta quello che vale o che c'è da rifare.
+  const inFila = useMemo(() => [...docs].sort((a, b) => Number(stati.get(a.id)?.stato === "sostituito") - Number(stati.get(b.id)?.stato === "sostituito")), [docs, stati]);
   const permissions = usePermissions();
   const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
   const isMobile = useIsMobile();
@@ -125,9 +130,10 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
         // Mobile: righe da ~52px (documento, scadenza, stato a destra); si tocca
         // la riga per modificarlo; il file si apre anche in sola lettura, senza entrare in modifica.
         <div className="space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-border max-sm:overflow-hidden max-sm:rounded-lg max-sm:border">
-          {docs.map((d) => {
-            const stato = calcStato(d.data_scadenza, d.alert_giorni_prima);
-            const sb = statoDocumentoPersonale(d) ?? STATO_BADGE[stato];
+          {inFila.map((d) => {
+            const { stato, sostituitoDa, forseDa } = stati.get(d.id)!;
+            const sb = sostituitoDa ? STATO_BADGE.sostituito : statoDocumentoPersonale(d) ?? STATO_BADGE[stato];
+            const rinnovo = sostituitoDa ?? forseDa;
             return (
               <div
                 key={d.id}
@@ -151,6 +157,7 @@ export function HrDocumentiSection({ profiloId, companyId }: Props) {
                       {d.ente && <> · {d.ente}</>}
                     </span>
                   </div>
+                  {rinnovo && <RinnovoDocumento rinnovo={rinnovo} certo={!!sostituitoDa} />}
                   {!!d.versioni?.length&&d.versioni.length>1&&<details className="mt-2 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}><summary className="cursor-pointer">Versioni precedenti ({d.versioni.length-1})</summary><ul className="mt-1 space-y-1">{d.versioni.slice(0,-1).reverse().map((v,i)=><li key={i}><button type="button" className="text-primary underline" disabled={!v.file_path} onClick={()=>void download({...d,file_path:v.file_path,file_name:v.file_name})}>{v.file_name??'Documento senza allegato'}</button> · {v.updated_at?formatDateShort(v.updated_at):"—"}</li>)}</ul></details>}
                 </div>
                 {/* Stato a parole (solo il colore del testo del badge); «Senza scadenza» lo dice già la riga sotto. */}

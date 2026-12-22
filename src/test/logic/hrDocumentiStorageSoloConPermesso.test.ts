@@ -203,7 +203,11 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
       "src/pages/azienda/personale/tabs/TabCandidati.tsx",
     ]);
     // L'importatore dei contratti si apre solo a chi può modificare le persone, e il database lo chiede comunque.
-    expect(leggi("src/pages/azienda/personale/tabs/TabProfili.tsx")).toMatch(/canEdit && permissions\.isAdmin && companyId/);
+    const profili = leggi("src/pages/azienda/personale/tabs/TabProfili.tsx");
+    expect(profili).toMatch(/const importa = canEdit && permissions\.isAdmin && !!companyId;/);
+    // L'unico comando che lo apre sta dietro quella condizione.
+    expect(profili.match(/setContrattiOpen\(true\)/g)).toHaveLength(1);
+    expect(profili).toMatch(/\{importa && <DropdownMenuItem onSelect=\{\(\) => setContrattiOpen\(true\)\}>/);
     // Le due sezioni vivono dentro la scheda profilo o la scheda Documenti del Personale.
     const montano = (nome: string) =>
       elenca("src")

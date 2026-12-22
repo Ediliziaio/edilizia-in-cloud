@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { campiMancanti, cfDiAltraPersona, datiDaSalvare, erroriBozza, leggiElenco, senzaDatiConsulente } from "@/lib/personale/datiConsulente";
+import { CAMPI_E_CELLULARE, campiMancanti, cellulareDiAltri, cfDiAltraPersona, datiDaSalvare, erroriBozza, leggiElenco, senzaDatiConsulente } from "@/lib/personale/datiConsulente";
 import { calcolaOrario, orarioProposto, personePerOrario } from "@/lib/personale/orarioInsieme";
+import { cellulareValido } from "@/lib/personale/cellulare";
 import type { HrProfilo } from "@/types/hr";
 
 const p = (id: string, cognome: string, nome: string, altro: Partial<HrProfilo> = {}) => ({
@@ -16,6 +17,31 @@ describe("dati per il consulente", () => {
     expect(campiMancanti(p("a", "Colombo", "Giovanni", { attivo: false }))).toEqual([]);
     expect(campiMancanti(p("a", "Colombo", "Giovanni", { tipo_contratto: "partita_iva" }))).toEqual([]);
     expect(senzaDatiConsulente([p("b", "Verdi", "Ugo"), p("a", "Abate", "Zoe")]).map((x) => x.id)).toEqual(["a", "b"]);
+  });
+
+  it("il cellulare si chiede solo dove serve: anche a chi ha partita IVA, non a chi ne ha già uno", () => {
+    const chiede = (altro: Partial<HrProfilo>) => campiMancanti(p("a", "Colombo", "Giovanni", { codice_fiscale: COLOMBO, data_assunzione: "2020-01-01", ...altro }), CAMPI_E_CELLULARE);
+    expect(chiede({})).toEqual(["telefono"]);
+    expect(chiede({ telefono_privato: "333 1112223" })).toEqual([]);
+    expect(chiede({ codice_fiscale: null, tipo_contratto: "partita_iva" })).toEqual(["telefono"]);
+    expect(chiede({ attivo: false })).toEqual([]);
+    for (const n of ["333 1112223", "+39 333 1112223", "393331112223", "0039 3331112223", "3771234567", "+40 721 234 567"]) expect(cellulareValido(n), n).toBe(true);
+    for (const n of ["02 1234567", "+39 02 1234567", "333", "333 11122", "vedi scheda", "3331112223 casa"]) expect(cellulareValido(n), n).toBe(false);
+    const c = p("a", "Colombo", "Giovanni");
+    expect(erroriBozza(c, { telefono: "081 1234567" }, [c], {}, OGGI).telefono).toContain("non torna");
+    expect(datiDaSalvare(c, { telefono: " 333 1112223 " })).toEqual({ telefono: "333 1112223" });
+    expect(cellulareDiAltri("333 1112223", "a", [c, p("b", "X", "Y", { telefono: "+393331112223" })], {})).toBe(true);
+    expect(cellulareDiAltri("333 1112223", "a", [c], { a: { telefono: "333 1112223" } })).toBe(false);
+  });
+
+  it("dall'elenco incollato prende anche il cellulare, senza confonderlo con date e codici", () => {
+    const tutti = [p("a", "Colombo", "Giovanni"), p("b", "Conti", "Andrea")];
+    const testo = `Colombo Giovanni\t${COLOMBO}\t03/02/2020\t333 111 2223\nConti Andrea ${CONTI} +39 340.4445556`;
+    const { bozze } = leggiElenco(testo, tutti, CAMPI_E_CELLULARE);
+    expect(bozze.a).toEqual({ codice_fiscale: COLOMBO, data_assunzione: "2020-02-03", telefono: "333 111 2223" });
+    expect(cellulareValido(bozze.b.telefono!)).toBe(true);
+    // Per il consulente il numero non si chiede: non si legge.
+    expect(leggiElenco(testo, tutti).bozze.a.telefono).toBeUndefined();
   });
 
   it("ferma codici sbagliati, già usati o doppi, e date impossibili", () => {

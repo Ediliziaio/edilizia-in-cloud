@@ -20,7 +20,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FileUp, Plus, Search, Users, UserCheck, UserX, KeyRound, MessageCircle } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DaiAppDialog } from "@/components/manodopera/DaiAppDialog";
+import { nomePersona } from "@/lib/personale/datiConsulente";
+import { FileUp, MoreHorizontal, Plus, Search, Smartphone, Users, UserCheck, UserX, KeyRound, MessageCircle } from "lucide-react";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -67,6 +70,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const [sheetOpen, setSheetOpen] = useState(false);
   const [suCosto, setSuCosto] = useState(false);
   const [controlloOpen, setControlloOpen] = useState(false);
+  const [appOpen, setAppOpen] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const [waProfilo, setWaProfilo] = useState<HrProfilo | null>(null);
 
@@ -130,6 +134,11 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
     return list;
   }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti, richiesti, controlli]);
 
+  const gestisceApp = !!permissions.isAdmin && canEdit;
+  /** Chi lavora in cantiere e l'app non l'ha mai avuta. Senza operaio collegato il link non si può fare. */
+  const daDareApp = useMemo(() => (gestisceApp ? profili.filter((p) => p.attivo && p.employee_id && statiApp?.[p.id]?.stato === "mai_dato") : []), [gestisceApp, profili, statiApp]);
+  const senzaCantiere = useMemo(() => profili.filter((p) => p.attivo && !p.lavora_in_cantiere && accessoPiattaforma(p, utentiAzienda)?.stato === "nessuno").length, [profili, utentiAzienda]);
+
   const kpis = useMemo(() => ({
     totali: profili.length,
     attivi: profili.filter((p) => p.attivo).length,
@@ -162,6 +171,22 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const apriCosto = (p: HrProfilo) => { setSuCosto(true); setSelectedProfilo(p); setSheetOpen(true); };
   const apriWhatsApp = (p: HrProfilo | null) => { setWaProfilo(p); setWaOpen(true); };
 
+  const importa = canEdit && permissions.isAdmin && !!companyId;
+  const controlla = !permissions.isLoading && !!permissions.canViewPersone;
+  // I comandi che si usano ogni tanto, in un menu solo: l'elenco e la ricerca restano su una riga.
+  const altro = (importa || gestisceWa || controlla) && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" className="tap-compact h-9 w-9 shrink-0" aria-label={t("Altre azioni")}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {importa && <DropdownMenuItem onSelect={() => setContrattiOpen(true)}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />{t("Importa contratti")}</DropdownMenuItem>}
+        {gestisceWa && <DropdownMenuItem onSelect={() => apriWhatsApp(null)}><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />{t("WhatsApp operativo")}</DropdownMenuItem>}
+        {controlla && <DropdownMenuItem onSelect={() => setControlloOpen(true)}><Users className="mr-2 h-4 w-4" aria-hidden="true" />{t("Controlla anagrafiche")}</DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <div className="space-y-4 max-sm:space-y-3">
       {errorScadenze && <HrQueryError label={t("Badge scadenze non disponibili")} onRetry={retryScadenze} />}
@@ -190,9 +215,14 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
         <Card>
           <CardContent className="p-2 sm:p-4 flex items-center gap-2 sm:gap-3">
             <div className="p-1.5 sm:p-2 rounded-lg bg-muted shrink-0"><KeyRound className="h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground" /></div>
-            <div>
-              <p className="text-xl sm:text-2xl font-bold">{kpis.entrano ?? "—"}</p>
-              <p className="text-xs text-muted-foreground">{t("Entrano nel gestionale")}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xl sm:text-2xl font-bold">{kpis.entrano ?? "—"}</p>
+                {daDareApp.length > 0 && <Button size="sm" variant="outline" className="h-7 min-w-0 px-2 text-xs" onClick={() => setAppOpen(true)}>
+                  <span className="truncate">{t("Dai l'app ({n})", { n: daDareApp.length })}</span>
+                </Button>}
+              </div>
+              <p className="truncate text-xs text-muted-foreground">{t("Entrano nel gestionale")}</p>
             </div>
           </CardContent>
         </Card>
@@ -208,15 +238,16 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
           filtriAttivi={nFiltriMobile}
           onApriFiltri={() => setFiltriMobileAperti(true)}
         />
+        {altro}
         <Button disabled={!canEdit} size="icon" onClick={handleNew} aria-label={t("Nuovo profilo")} className="tap-compact h-9 w-9 shrink-0">
           <Plus className="h-4 w-4" />
         </Button>
       </div>
 
       {/* Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 max-sm:hidden">
-        <div className="flex gap-2 flex-1">
-          <div className="relative flex-1">
+      <div className="flex items-center gap-2 max-sm:hidden">
+        <div className="flex min-w-0 flex-1 gap-2">
+          <div className="relative min-w-0 flex-1">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input placeholder={t("Cerca nome, email, matricola...")} className="pl-9 h-9 w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
@@ -241,47 +272,37 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
             </SelectContent>
           </Select>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {reparti.length > 0 && (
             <Select value={filterReparto} onValueChange={setFilterReparto}>
-              <SelectTrigger className="flex-1 sm:w-[150px] h-9"><SelectValue placeholder={t("Reparto")} /></SelectTrigger>
+              <SelectTrigger className="h-9 w-[140px]" aria-label={t("Reparto")}><SelectValue placeholder={t("Reparto")} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="tutti">{t("Tutti i reparti")}</SelectItem>
                 {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
               </SelectContent>
             </Select>
           )}
-          {canEdit && permissions.isAdmin && companyId && (
-            <Button size="sm" variant="outline" onClick={() => setContrattiOpen(true)} className="shrink-0">
-              <FileUp className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline ml-1">Importa contratti</span>
-            </Button>
-          )}
-          <Button disabled={!canEdit} size="sm" onClick={handleNew} className="shrink-0">
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline ml-1">{t("Nuovo Profilo")}</span>
+          <SceltaColonne colonne={colonne.scelta} compatto />
+          {altro}
+          <Button disabled={!canEdit} size="sm" onClick={handleNew} className="h-9 shrink-0 gap-1">
+            <Plus className="h-4 w-4" />{t("Nuovo Profilo")}
           </Button>
         </div>
       </div>
 
-      {/* I comandi di contorno stanno su una riga sola, sopra l'elenco. Quello che si
-          compila in fila compare solo a chi ha scelto il filtro di chi ce l'ha da compilare. */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Quello che si compila in fila compare solo a chi ha scelto il filtro di chi ce l'ha da
+          compilare; con gli altri filtri la riga non c'è. */}
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {filterStato === "senzaCosto" && <PersoneSenzaCosto />}
-        {(filterStato === "incomplete" || filterStato === "senzaAssunzione") && <DatiConsulente />}
+        {(filterStato === "incomplete" || filterStato === "senzaAssunzione") && <DatiConsulente conCellulare={filterStato === "incomplete" && richiesti.includes("telefono")} />}
         {filterStato === "senzaOrario" && <AssegnaOrario />}
         {filterStato === "incomplete" && canEdit && regolaDati.disponibile && (
           <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => setRichiestiOpen(true)}>{t("Scegli i dati richiesti")}</Button>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0">
-          {gestisceWa && <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => apriWhatsApp(null)}>
-            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />{t("WhatsApp operativo")}
-          </Button>}
-          {!permissions.isLoading && permissions.canViewPersone && <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => setControlloOpen(true)}>
-            <Users className="h-3.5 w-3.5" aria-hidden="true" />{t("Controlla anagrafiche")}
-          </Button>}
-          <div className="max-sm:hidden"><SceltaColonne colonne={colonne.scelta} /></div>
-        </div>
+        {/* Sul telefono i riquadri in alto non ci sono: «Dai l'app» sta col filtro di chi non entra. */}
+        {filterAccesso === "senza" && daDareApp.length > 0 && <Button size="sm" className="h-8 gap-1.5 px-2.5 text-xs sm:hidden" onClick={() => setAppOpen(true)}>
+          <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />{t("Dai l'app ({n})", { n: daDareApp.length })}
+        </Button>}
       </div>
 
       {/* List */}
@@ -351,6 +372,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
           />
         )}
       </PannelloFiltri>
+      {appOpen && <DaiAppDialog altre={senzaCantiere} onClose={() => setAppOpen(false)}
+        persone={daDareApp.map((p) => ({ id: p.id, employee_id: p.employee_id!, nome: nomePersona(p), mansione: p.mansione, telefono: p.telefono, updated_at: p.updated_at }))} />}
       <DatiRichiestiDialog aperto={richiestiOpen} onAperto={setRichiestiOpen} regola={regolaDati} />
       {controlloOpen && <Suspense fallback={<p role="status">{t("Preparazione controllo anagrafiche…")}</p>}><HrAnagraficheControllo onClose={() => setControlloOpen(false)} /></Suspense>}
     </div>

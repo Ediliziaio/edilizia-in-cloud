@@ -10,6 +10,7 @@ vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: ["1"
 vi.mock("@/hooks/useHrMonthClosure", () => ({ useHrMonthClosure: () => ({ query: { data: m.chiuso ? { stato: "chiuso", revisione: 1 } : null, isPending: false, isError: false }, history: { data: [] as never[], isError: false }, canEdit: true, change: { mutate: m.cambia, isPending: false } }) }));
 vi.mock("@/hooks/useChiusuraMese", () => ({ useChiusuraMese: () => ({ controllo: { data: leggiControlloHrMese(m.dati, "az", "2026-11"), isFetching: false, isError: false, refetch: vi.fn() }, inBlocco: m.inBlocco,
   cantiere: { allowed: true, error: null as string | null, data: { lines: m.linee } }, sistema: { mutate: m.sistema, isPending: false } }) }));
+vi.mock("@/components/personale/OreDiverseMese", () => ({ OreDiverseMese: (): null => null }));
 vi.mock("@/components/hr/DatiConsulente", () => ({ DatiConsulente: () => <button type="button">Compila in fila</button> }));
 vi.mock("@/components/hr/AssegnaOrario", () => ({ AssegnaOrario: () => <button type="button">Assegna un orario</button> }));
 vi.mock("@/components/orders/ApprovaPerSettimana", () => ({ ApprovaPerSettimana: ({ dal }: { dal?: string }) => <button type="button">Approva dal {dal}</button> }));

@@ -10,6 +10,7 @@ import { AssegnaOrario } from "@/components/hr/AssegnaOrario";
 import { DatiConsulente } from "@/components/hr/DatiConsulente";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { ApprovaPerSettimana } from "@/components/orders/ApprovaPerSettimana";
+import { OreDiverseMese } from "@/components/personale/OreDiverseMese";
 import { HrMonthClosure } from "@/components/personale/HrMonthClosure";
 import { useChiusuraMese, type CorrezioneMese } from "@/hooks/useChiusuraMese";
 import { useHrMonthClosure } from "@/hooks/useHrMonthClosure";
@@ -46,6 +47,8 @@ export function ChiudiMeseDialog({ mese, onClose, onScarica }: { mese: string; o
   const profiliQ = useAllHrProfili();
   const { controllo, inBlocco, cantiere, sistema } = useChiusuraMese(mese);
   const [aperto, setAperto] = useState<string | null>(null);
+  const [salvaOre, setSalvaOre] = useState(false);
+  const fermo = sistema.isPending || salvaOre;
   const chiuso = stato.query.data?.stato === "chiuso";
   const dati = controllo.data;
   const esito = useMemo(() => (dati ? passiChiusura(dati) : null), [dati]);
@@ -57,7 +60,7 @@ export function ChiudiMeseDialog({ mese, onClose, onScarica }: { mese: string; o
   const fatti = (esito?.passi.length ?? 0) - daFare.length;
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v && !sistema.isPending) onClose(); }}>
+    <Dialog open onOpenChange={(v) => { if (!v && !fermo) onClose(); }}>
       <DialogContent className="flex max-h-[92dvh] flex-col gap-3 overflow-hidden max-sm:h-[100dvh] max-sm:max-h-none sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Chiudi {mese}", { mese: nomeMese })}</DialogTitle>
@@ -80,12 +83,13 @@ export function ChiudiMeseDialog({ mese, onClose, onScarica }: { mese: string; o
                     onSistema={(c, fatto) => sistema.mutate(c, { onSuccess: fatto })} />)}
                 </Passo>)}
               </ol>
+              <OreDiverseMese mese={mese} onPendingChange={setSalvaOre} />
               {dati.totale === 0 && !dati.giornate && <p className="text-sm text-muted-foreground">{t("In questo mese non c'è nessuna giornata registrata: non c'è niente da chiudere.")}</p>}
             </>}
           <HrMonthClosure month={mese} controller={stato} ready={!!dati?.pronto && !controllo.isFetching && !controllo.isError} motivoProposto={t("Controllo di {mese} completato", { mese: nomeMese })} />
         </div>
         <div className="flex justify-end gap-2 border-t pt-3">
-          <Button variant="ghost" onClick={onClose} disabled={sistema.isPending}>{t("Chiudi finestra")}</Button>
+          <Button variant="ghost" onClick={onClose} disabled={fermo}>{t("Chiudi finestra")}</Button>
           <Button variant={chiuso ? "default" : "outline"} className="gap-2" onClick={onScarica}><Download className="h-4 w-4" aria-hidden="true" />{t("Scarica per il consulente")}</Button>
         </div>
       </DialogContent>

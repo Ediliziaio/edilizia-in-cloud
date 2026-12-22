@@ -57,3 +57,25 @@ export function vociDaCantiere(lines: readonly Pick<DailyHoursLine, "employeeId"
   }
   return [...voci].filter(([k, v]) => !sospesi.has(k) && v.ore > 0 && v.ore <= 24).map(([, v]) => v);
 }
+
+/** Sotto il quarto d'ora sono i minuti della timbratura, non ore sbagliate. */
+export const TOLLERANZA_ORE = 0.25;
+export interface GiornataDiversa<L> { profilo: string; data: string; cantiere: number; presenza: number; linee: L[] }
+/**
+ * Le giornate in cui le ore dei rapportini approvati e quelle della presenza non sono le stesse. Restano fuori quelle che
+ * hanno già il loro passo: rapportini da approvare, presenza che manca, cantiere in un giorno di assenza, doppia scheda.
+ */
+export function giornateDiverse<L extends Pick<DailyHoursLine, "employeeId" | "day" | "hours" | "pending">>(
+  lines: readonly L[], profili: readonly { id: string; employee_id: string | null }[],
+  giornate: readonly { profilo_id: string; data: string; stato: string; ore_lavorate: number | string | null }[],
+): GiornataDiversa<L>[] {
+  const ids = new Set(profili.filter((p) => p.employee_id).map((p) => p.id));
+  const presenze = new Map(giornate.filter((g) => ids.has(g.profilo_id)).map((g) => [`${g.profilo_id}|${g.data}`, g]));
+  const profiloDi = new Map(profili.filter((p) => p.employee_id).map((p) => [p.employee_id!, p.id]));
+  return vociDaCantiere(lines, profili, ids).flatMap((v) => {
+    const g = presenze.get(`${v.profilo}|${v.data}`), presenza = Number(g?.ore_lavorate ?? 0);
+    if (!g || !Number.isFinite(presenza) || (g.stato !== "presente" && presenza === 0)) return [];
+    if (Math.round(Math.abs(v.ore - presenza) * 100) / 100 <= TOLLERANZA_ORE) return [];
+    return [{ profilo: v.profilo, data: v.data, cantiere: v.ore, presenza, linee: lines.filter((l) => l.day === v.data && profiloDi.get(l.employeeId) === v.profilo) }];
+  }).sort((a, b) => a.data.localeCompare(b.data) || a.profilo.localeCompare(b.profilo));
+}

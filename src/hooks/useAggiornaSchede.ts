@@ -32,6 +32,6 @@ export function useAggiornaSchede() {
       for (let i = 0; i < voci.length; i += INSIEME) await Promise.all(voci.slice(i, i + INSIEME).map(salva));
       return { salvate, errori };
     },
-    onSettled: () => rileggiProfili(qc, companyId),
+    onSettled: () => { rileggiProfili(qc, companyId); void qc.invalidateQueries({ queryKey: ["manodopera"] }); },
   });
 }

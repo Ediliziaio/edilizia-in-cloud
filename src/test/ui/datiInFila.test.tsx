@@ -111,3 +111,19 @@ it("un orario impossibile non si salva, e chi guarda soltanto non vede i pulsant
   mostra(<><AssegnaOrario /><DatiConsulente /></>);
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
+
+it("dalle schede incomplete si scrive anche il cellulare; per il consulente non si chiede", async () => {
+  m.profili = [p("c", "Colombo", "Giovanni", { codice_fiscale: COLOMBO, data_assunzione: "2020-02-03" })];
+  mostra(<DatiConsulente />);
+  expect(screen.queryByRole("button", { name: /^Compila in fila/ })).toBeNull();
+  cleanup();
+  mostra(<DatiConsulente conCellulare />);
+  fireEvent.click(screen.getByRole("button", { name: "Compila in fila (1)" }));
+  scrivi("Cellulare — Colombo Giovanni", "081 1234567");
+  expect((screen.getByRole("button", { name: "Salva" }) as HTMLButtonElement).disabled).toBe(true);
+  scrivi("Cellulare — Colombo Giovanni", "333 1112223");
+  fireEvent.click(screen.getByRole("button", { name: "Salva (1)" }));
+  await waitFor(() => expect(m.scritte).toHaveLength(1));
+  expect(m.scritte[0].dati).toMatchObject({ telefono: "333 1112223" });
+  expect(m.scritte[0].dati).not.toHaveProperty("codice_fiscale");
+});
