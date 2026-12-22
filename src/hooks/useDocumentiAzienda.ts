@@ -231,6 +231,13 @@ export async function linkFileDocumento(path: string): Promise<string | null> {
   return data?.signedUrl ?? null;
 }
 
+/** Il contenuto di un file, per metterlo in uno ZIP. */
+export async function scaricaFileDocumento(path: string): Promise<Blob> {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path);
+  if (error || !data) throw error ?? new Error('File non disponibile');
+  return data;
+}
+
 // ── Scritture ────────────────────────────────────────────────────────────────
 
 export function useSalvaDocumentoAzienda() {

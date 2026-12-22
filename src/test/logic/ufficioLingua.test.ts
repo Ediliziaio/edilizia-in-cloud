@@ -2553,6 +2553,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Altro — R6": [
     "src/components/documentiAzienda/ConfermaDateLette.tsx",
+    "src/components/documentiAzienda/CartellaGara.tsx",
     "src/components/documentiAzienda/CompletaCarte.tsx",
     "src/components/documentiAzienda/SceltaFile.tsx",
     "src/components/documentiOperativi/DestinazioneDocumento.tsx",

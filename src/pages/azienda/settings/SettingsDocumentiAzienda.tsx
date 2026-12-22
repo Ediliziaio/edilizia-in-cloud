@@ -12,13 +12,14 @@
  *     vecchia resta nello storico col suo file.
  *   - La prima volta la pagina propone le carte che ha quasi ogni impresa edile: si spunta
  *     quello che si ha, il resto sparisce e non torna più. Nessun obbligo.
- *   - In sola lettura non compare nessun comando.
+ *   - «Cartella per la gara»: le carte scelte in uno ZIP, controllate sul giorno della consegna.
+ *   - In sola lettura non compare nessun comando che cambi le carte.
  */
 
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarX2, CheckCircle2, ChevronDown, ChevronRight, Clock, FileText, FolderUp, ListChecks, Loader2, Lock, Paperclip,
+  AlertTriangle, CalendarX2, CheckCircle2, ChevronDown, ChevronRight, Clock, FileText, FolderDown, FolderUp, ListChecks, Loader2, Lock, Paperclip,
   Pencil, Plus, RotateCw, Search, Trash2, Upload, X,
 } from 'lucide-react';
 
@@ -35,6 +36,7 @@ import {
   useStoricoDocumento, type FileDaCaricare,
 } from '@/hooks/useDocumentiAzienda';
 import { abbinaFile, titoloDaNomeFile } from '@/lib/documentiAzienda/abbinaFile';
+import CartellaGara from '@/components/documentiAzienda/CartellaGara';
 import CompletaCarte from '@/components/documentiAzienda/CompletaCarte';
 import SceltaFile, { fileVaBene } from '@/components/documentiAzienda/SceltaFile';
 import { useFileDaLeggere } from '@/components/documentiAzienda/useFileDaLeggere';
@@ -242,6 +244,7 @@ export default function SettingsDocumentiAzienda() {
   const [nuovo, setNuovo] = useState(false);
   const [daRinnovare, setDaRinnovare] = useState<{ documento: DocumentoAzienda; file?: File } | null>(null);
   const [daEliminare, setDaEliminare] = useState<DocumentoAzienda | null>(null);
+  const [cartella, setCartella] = useState(false);
   const [completa, setCompleta] = useState(false);
   const [daAbbinare, setDaAbbinare] = useState<File[] | null>(null);
   const [sottoIlFile, setSottoIlFile] = useState(false);
@@ -340,6 +343,7 @@ export default function SettingsDocumentiAzienda() {
     );
   }
 
+  const conUnFile = documenti.some((d) => d.file_path);
   const partenza = !isError && mostraPartenza && puoModificare && documenti.length === 0;
 
   return (
@@ -414,7 +418,7 @@ export default function SettingsDocumentiAzienda() {
       {/* In cima alla pagina c'è già la ricerca delle impostazioni: questa, larga uguale e appena
           sotto, sembrava la stessa cosa due volte. Piccola e accanto al comando si capisce che
           filtra l'elenco qui sotto, non la pagina. */}
-      {(puoModificare || documenti.length >= DOCUMENTI_PER_FILTRARE) && (
+      {(puoModificare || conUnFile || documenti.length >= DOCUMENTI_PER_FILTRARE) && (
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
         {documenti.length >= DOCUMENTI_PER_FILTRARE && (
         <div className="relative sm:w-72">
@@ -436,6 +440,13 @@ export default function SettingsDocumentiAzienda() {
             </button>
           )}
         </div>
+        )}
+        {/* Anche per chi consulta soltanto: prepara la cartella, non cambia le carte. */}
+        {conUnFile && (
+          <Button type="button" variant="outline" className="shrink-0" onClick={() => setCartella(true)}>
+            <FolderDown className="mr-2 h-4 w-4" />
+            {t("Cartella per la gara")}
+          </Button>
         )}
         {/* Anche a elenco vuoto: chi ha la cartella dei PDF in mano parte da lì, e ogni file
             diventa una carta nuova col suo nome. */}
@@ -572,6 +583,13 @@ export default function SettingsDocumentiAzienda() {
       )}
       {daRinnovare && (
         <ModuloRinnovo documento={daRinnovare.documento} fileIniziale={daRinnovare.file} onChiudi={() => setDaRinnovare(null)} />
+      )}
+      {cartella && (
+        <CartellaGara
+          documenti={documenti}
+          onCompleta={puoModificare ? () => { setCartella(false); setCompleta(true); } : undefined}
+          onChiudi={() => setCartella(false)}
+        />
       )}
       {completa && <CompletaCarte documenti={documenti} onChiudi={() => setCompleta(false)} />}
       {daAbbinare && (
