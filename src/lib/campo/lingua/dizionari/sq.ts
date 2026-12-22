@@ -77059,5 +77059,9 @@ const dizionario: Dizionario = {
   "Il responsabile, {nome}, non lavora più qui": "Përgjegjësi, {nome}, nuk punon më këtu",
   "Il responsabile non è più fra le persone attive": "Përgjegjësi nuk është më mes personave aktivë",
   "Scegli il responsabile di {nome}": "Zgjidh përgjegjësin e {nome}",
+  "Nuovo responsabile": "Përgjegjësi i ri",
+  "Scegli il nuovo responsabile": "Zgjidh përgjegjësin e ri",
+  "Assegna a tutti e {n}": "Cakto për të {n}",
+  "Responsabile assegnato a {n} persone": "Përgjegjësi u caktua për {n} persona",
 };
 export default dizionario;

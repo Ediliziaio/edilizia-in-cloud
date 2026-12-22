@@ -76782,5 +76782,9 @@ const dizionario: Dizionario = {
   "Il responsabile, {nome}, non lavora più qui": "El responsable, {nome}, ya no trabaja aquí",
   "Il responsabile non è più fra le persone attive": "El responsable ya no está entre las personas activas",
   "Scegli il responsabile di {nome}": "Elegir el responsable de {nome}",
+  "Nuovo responsabile": "Nuevo responsable",
+  "Scegli il nuovo responsabile": "Elige el nuevo responsable",
+  "Assegna a tutti e {n}": "Asignar a los {n}",
+  "Responsabile assegnato a {n} persone": "Responsable asignado a {n} personas",
 };
 export default dizionario;

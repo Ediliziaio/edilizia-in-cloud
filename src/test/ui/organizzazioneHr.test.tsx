@@ -13,6 +13,7 @@ import { buildOrgTree } from "@/lib/personale/organizzazione";
 const state = vi.hoisted(() => ({
   profiles: [] as HrProfilo[],
   gone: [] as HrProfilo[],
+  many: vi.fn(),
   sites: [] as HrSede[],
   profileError: false,
   siteError: false,
@@ -38,6 +39,7 @@ vi.mock("@/hooks/usePermissions", () => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/hooks/useAggiornaSchede", () => ({ useAggiornaSchede: () => ({ mutateAsync: state.many, isPending: false }) }));
 vi.mock("@/hooks/useOrganigramma", () => ({
   useOrganigramma: () => ({
     data: {
@@ -218,14 +220,36 @@ describe("organigramma: flussi e regressioni", () => {
     fireEvent.click(screen.getByRole("button", { name: /Responsabile da rivedere/ }));
     const elenco = screen.getByRole("dialog");
     expect(within(elenco).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
-      "Bruno RossiIl responsabile, Vecchio Rossi, non lavora più qui",
+      "Bruno Rossi",
+      "Fabio Rossi",
       "Carla RossiIl responsabile indicato è la persona stessa",
       "Dino RossiI responsabili si rimandano l'uno all'altro",
-      "Fabio RossiIl responsabile non è più fra le persone attive",
     ]);
+    expect(within(within(elenco).getByRole("region", { name: "Il responsabile, Vecchio Rossi, non lavora più qui" })).getByText("Bruno Rossi")).toBeInTheDocument();
+    expect(within(within(elenco).getByRole("region", { name: "Il responsabile non è più fra le persone attive" })).getByText("Fabio Rossi")).toBeInTheDocument();
     fireEvent.click(within(elenco).getByRole("button", { name: "Scegli il responsabile di Bruno Rossi" }));
     expect(screen.getByLabelText("Profilo HR mock")).toHaveTextContent("Bruno");
     expect(screen.getByLabelText("Profilo HR mock").dataset.responsabile).toBe("true");
+  });
+  it("un responsabile solo per tutto il gruppo; chi sta sotto di loro non si può scegliere", async () => {
+    state.gone = [profile("Vecchio", { attivo: false })];
+    const bruno = profile("Bruno", { responsabile_id: "Vecchio", updated_at: "v1" }), carla = profile("Carla", { responsabile_id: "Vecchio", updated_at: "v2" });
+    state.profiles = [...state.profiles, bruno, carla, profile("Aiuto", { responsabile_id: "Bruno" }), profile("Garzone", { responsabile_id: "Aiuto" })];
+    state.many.mockResolvedValue({ salvate: ["Bruno"], errori: { Carla: "Questa scheda è cambiata nel frattempo: ricontrolla e salva di nuovo." } });
+    mount(<TabOrganigramma rivediResponsabili />);
+    const elenco = screen.getByRole("dialog");
+    const scelta = elenco.querySelector("select")!;
+    expect([...scelta.options].map((o) => o.value)).toEqual(["", "Direttore", "Anna", "Autonomo"]);
+    const premi = within(elenco).getByRole("button", { name: "Assegna a tutti e 2" });
+    expect(premi).toBeDisabled();
+    fireEvent.change(scelta, { target: { value: "Direttore" } });
+    fireEvent.click(premi);
+    expect(state.many).toHaveBeenCalledTimes(1);
+    expect(state.many.mock.calls[0][0]).toEqual([{ profilo: bruno, dati: { responsabile_id: "Direttore" } }, { profilo: carla, dati: { responsabile_id: "Direttore" } }]);
+    // Chi non è passato lo dice accanto al nome, e la scelta resta per riprovare.
+    const errore = await within(elenco).findByRole("alert");
+    expect(errore.closest("li")).toHaveTextContent("Carla");
+    expect(scelta.value).toBe("Direttore");
   });
   it("dalla Regia l'elenco è già aperto; chi può solo guardare non ha niente da premere", () => {
     state.readOnly = true;
@@ -233,7 +257,8 @@ describe("organigramma: flussi e regressioni", () => {
     mount(<TabOrganigramma rivediResponsabili />);
     const elenco = screen.getByRole("dialog");
     expect(within(elenco).getByText("Bruno Rossi")).toBeInTheDocument();
-    expect(within(elenco).queryByRole("button", { name: /^Scegli il responsabile/ })).toBeNull();
+    expect(within(elenco).queryByRole("button", { name: /^(Scegli il responsabile|Assegna)/ })).toBeNull();
+    expect(elenco.querySelector("select")).toBeNull();
   });
   it("collapses and expands branches without remote mutations", () => {
     mount(<TabOrganigramma />);

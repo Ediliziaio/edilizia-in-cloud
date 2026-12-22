@@ -76782,5 +76782,9 @@ const dizionario: Dizionario = {
   "Il responsabile, {nome}, non lavora più qui": "Die vorgesetzte Person, {nome}, arbeitet nicht mehr hier",
   "Il responsabile non è più fra le persone attive": "Die vorgesetzte Person ist nicht mehr unter den aktiven Personen",
   "Scegli il responsabile di {nome}": "Vorgesetzte Person für {nome} auswählen",
+  "Nuovo responsabile": "Neue vorgesetzte Person",
+  "Scegli il nuovo responsabile": "Neue vorgesetzte Person auswählen",
+  "Assegna a tutti e {n}": "Allen {n} zuweisen",
+  "Responsabile assegnato a {n} persone": "Vorgesetzte Person für {n} Personen zugewiesen",
 };
 export default dizionario;

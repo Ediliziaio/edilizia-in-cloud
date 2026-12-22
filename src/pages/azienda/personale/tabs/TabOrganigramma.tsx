@@ -307,11 +307,13 @@ function OrganigrammaContent({ rivediResponsabili }: { rivediResponsabili: boole
                   {t("Azzera filtri")}
                 </Button>
               )}
-              <ResponsabiliDaRivedere
-                aperta={rivediResponsabili}
-                persone={linksToReview}
-                onScegli={canEdit ? (p) => openProfile(p, true) : undefined}
-              />
+              {linksToReview.length > 0 && (
+                <ResponsabiliDaRivedere
+                  aperta={rivediResponsabili}
+                  persone={linksToReview}
+                  onScegli={canEdit ? (p) => openProfile(p, true) : undefined}
+                />
+              )}
             </div>
           </div>
           {filtered.length === 0 ? (

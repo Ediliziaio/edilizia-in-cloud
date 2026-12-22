@@ -69,6 +69,16 @@ export function motivoResponsabile(p: HrProfilo, tutti: HrProfilo[] | undefined)
   return tutti?.find((x) => x.id === p.responsabile_id)?.attivo ? "giro" : "assente";
 }
 
+/** Queste persone e tutti quelli sotto di loro: nessuno di loro può diventarne il responsabile, o si gira in tondo. */
+export function conCollaboratori(ids: readonly string[], profili: readonly HrProfilo[]): Set<string> {
+  const dentro = new Set(ids);
+  for (let prima = -1; prima !== dentro.size; ) {
+    prima = dentro.size;
+    for (const p of profili) if (p.responsabile_id && dentro.has(p.responsabile_id)) dentro.add(p.id);
+  }
+  return dentro;
+}
+
 export const ORG_CARD_WIDTH = 228;
 export const ORG_CARD_HEIGHT = 116;
 const GAP = 28;

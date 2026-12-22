@@ -76782,5 +76782,9 @@ const dizionario: Dizionario = {
   "Il responsabile, {nome}, non lavora più qui": "المسؤول، {nome}، ما بقاش خدام هنا",
   "Il responsabile non è più fra le persone attive": "المسؤول ما بقاش بين الناس الخدامين",
   "Scegli il responsabile di {nome}": "ختار المسؤول ديال {nome}",
+  "Nuovo responsabile": "المسؤول الجديد",
+  "Scegli il nuovo responsabile": "ختار المسؤول الجديد",
+  "Assegna a tutti e {n}": "عيّنو ليهم كاملين ({n})",
+  "Responsabile assegnato a {n} persone": "المسؤول تعيّن ل {n} ديال الناس",
 };
 export default dizionario;

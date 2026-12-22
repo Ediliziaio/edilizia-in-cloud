@@ -76782,5 +76782,9 @@ const dizionario: Dizionario = {
   "Il responsabile, {nome}, non lavora più qui": "The manager, {nome}, no longer works here",
   "Il responsabile non è più fra le persone attive": "The manager is no longer among the active people",
   "Scegli il responsabile di {nome}": "Choose the manager for {nome}",
+  "Nuovo responsabile": "New manager",
+  "Scegli il nuovo responsabile": "Choose the new manager",
+  "Assegna a tutti e {n}": "Assign to all {n}",
+  "Responsabile assegnato a {n} persone": "Manager assigned to {n} people",
 };
 export default dizionario;
