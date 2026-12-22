@@ -57,7 +57,7 @@ import { toast } from "sonner";
 import { percentualeDaQuantita } from "@/lib/orders/sottofasi";
 import { messaggioErrore as messaggioLeggibile } from "@/lib/messaggioErrore";
 import { EccezioneVenduto, useVendutoOltreContratto } from "@/components/orders/VendutoOltreContratto";
-import { oltreContratto, salvaVoceConVenduto, vendutoFaseConVoce, type CambioVenduto } from "@/lib/orders/limiteVenduto";
+import { oltreContratto, salvaVoceConVenduto, VendutoNonConfermato, vendutoFaseConVoce, type CambioVenduto } from "@/lib/orders/limiteVenduto";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -1124,13 +1124,13 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           // La scheda scrive voce e fase insieme: oltre il contratto si chiede la conferma e si riprova.
           const cambio = oltreContratto(e) ? vendutoConVoce(r, (dati.economia as { importo?: number } | undefined)?.importo) : null;
           if (!cambio) throw e;
-          await salvaConVenduto(r.faseId, cambio, e, () => salvaScheda.mutateAsync({ r, dati }));
+          await salvaConVenduto(r.faseId, cambio, new VendutoNonConfermato(), () => salvaScheda.mutateAsync({ r, dati }));
         }
       }}
       onSalvaVoce={!canViewCosts || !vociPreviste ? undefined : async (riga, dati) => {
         const cambio = vendutoConVoce(riga, dati.importo);
         const scriviVoce = () => salvaVoce.mutateAsync({ riga, dati });
-        if (cambio) await salvaConVenduto(riga.faseId, cambio, new Error("venduto non salvato"), scriviVoce);
+        if (cambio) await salvaConVenduto(riga.faseId, cambio, new VendutoNonConfermato(), scriviVoce);
         else await scriviVoce();
         const aggiornamenti: Promise<unknown>[] = [];
         // Solo una misura esplicita e coerente va conservata. Un avanzamento

@@ -16,6 +16,9 @@ export function limiteDaErrore(e: unknown): LimiteVenduto | null {
   }
 }
 
+/** La conferma oltre contratto non è arrivata: non si è scritto niente, e non è un guasto da riprovare. */
+export class VendutoNonConfermato extends Error {}
+
 export interface CambioVenduto { prima: number | null; dopo: number | null }
 
 /** Il venduto della fase quando cambia l'importo di una sua voce. Un importo di fase scritto a mano, diverso dalla somma delle voci, non la segue: `null`. */
