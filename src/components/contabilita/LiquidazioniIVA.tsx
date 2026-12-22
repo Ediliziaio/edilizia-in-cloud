@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -481,11 +481,12 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
   const puoScrivere = useContabilitaPuoScrivere(company) && !solaLettura;
   const { impostazioni, isLoading, isError, refetch } = useImpostazioniIVA(anno);
   const intestazione = useIntestazioneAzienda();
-  // undefined = segue il primo periodo da confermare; null = chiuso a mano.
-  const [aperto, segnaAperto] = useState<number | null | undefined>(undefined);
-  useEffect(() => { if (periodoRichiesto) segnaAperto(periodoRichiesto); }, [periodoRichiesto]);
+  // undefined = segue il primo periodo da confermare; null = chiuso a mano. Il periodo richiesto vince finché non
+  // se ne apre o chiude un altro: allora chi l'ha chiesto lo dimentica.
+  const [scelto, segnaScelto] = useState<number | null | undefined>(undefined);
+  const aperto = periodoRichiesto || scelto;
   const setAperto = (periodo: number | null | undefined) => {
-    segnaAperto(periodo);
+    segnaScelto(periodo);
     if (periodoRichiesto) onPeriodoAperto?.();
   };
   const [stampa, setStampa] = useState<string | null>(null);
