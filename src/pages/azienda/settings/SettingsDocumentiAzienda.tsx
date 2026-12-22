@@ -3,7 +3,8 @@
  *
  * Le carte della ditta: ISO, SOA, DURC, visura, polizze, iscrizioni, contatori,
  * estintori. Quelle che se scadono fermano una gara o un cantiere.
- *   - In cima tre numeri cliccabili: scaduti, in scadenza, a posto. Sono anche i filtri.
+ *   - In cima i filtri, pastiglie su una riga come nelle altre pagine: scaduti, in scadenza, a posto…
+ *     Il colore c'è solo sull'etichetta di una carta scaduta o che sta per scadere.
  *   - L'elenco è raggruppato per categoria; una riga si apre e mostra i dettagli e lo storico.
  *   - Un documento può non avere scadenza (statuto, organigramma): si carica e basta.
  *     Se invece si rinnova e la data manca, è una carta da completare: non è «a posto»,
@@ -19,8 +20,8 @@
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarX2, CheckCircle2, ChevronDown, ChevronRight, Clock, FileText, FolderDown, FolderUp, ListChecks, Loader2, Lock, Paperclip,
-  Pencil, Plus, RotateCw, Search, Trash2, Upload, X,
+  AlertTriangle, ChevronDown, ChevronRight, FileText, FolderDown, FolderUp, ListChecks, Loader2, Lock,
+  Paperclip, Pencil, Plus, RotateCw, Search, Trash2, Upload, X,
 } from 'lucide-react';
 
 import { usePermissions } from '@/hooks/usePermissions';
@@ -43,7 +44,7 @@ import { useFileDaLeggere } from '@/components/documentiAzienda/useFileDaLeggere
 import ConfermaDateLette from '@/components/documentiAzienda/ConfermaDateLette';
 import { daFarLeggere, siPuoLeggere } from '@/lib/documentiAzienda/letturaAI';
 import {
-  daCompletare, dataFinita, dataISO, fileDiSistema, mancaScadenza, MASSIMO_MB, MESI_DURC, motivoRifiuto, salvataggioRifiutato, scadenzaDaRinnovo,
+  dataFinita, dataISO, fileDiSistema, mancaScadenza, MASSIMO_MB, MESI_DURC, motivoRifiuto, salvataggioRifiutato, scadenzaDaRinnovo,
   sembraUnRinnovo, serveScadenza, TIPI_AMMESSI,
 } from '@/lib/documentiAzienda/regole';
 import {
@@ -52,6 +53,7 @@ import {
   type StatoDocumento,
 } from '@/types/documentiAzienda';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -117,20 +119,10 @@ function quantoManca(giorni: number | null, t: (testo: string, valori?: Record<s
   return anni === 1 ? t("scaduto da oltre un anno") : t("scaduto da oltre {n} anni", { n: anni });
 }
 
-/** Il semaforo: rosso scaduto, giallo in scadenza, verde a posto, grigio senza scadenza. */
-const COLORE_PALLINO: Record<StatoDocumento, string> = {
-  scaduto: 'bg-destructive',
-  in_scadenza: 'bg-warning',
-  valido: 'bg-success',
-  senza_scadenza: 'bg-muted-foreground/40',
-};
-
-/** La riga porta lo stesso colore sul bordo sinistro: si legge di sbieco, senza cercare il pallino. */
-const BORDO_RIGA: Record<StatoDocumento, string> = {
-  scaduto: 'border-l-destructive',
-  in_scadenza: 'border-l-warning',
-  valido: 'border-l-success/60',
-  senza_scadenza: 'border-l-transparent',
+/** L'etichetta c'è solo quando c'è da fare qualcosa: stessi colori degli stati delle fatture. */
+const ETICHETTA_STATO: Partial<Record<StatoDocumento, string>> = {
+  scaduto: 'border-destructive/30 bg-destructive/10 text-destructive',
+  in_scadenza: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
 };
 
 function mesiLeggibili(mesi: number | null, t: (testo: string, valori?: Record<string, string | number>) => string = sostituisci): string {
@@ -258,7 +250,6 @@ export default function SettingsDocumentiAzienda() {
     valido: documenti.filter(aPosto).length,
     senzaData: documenti.filter(mancaScadenza).length,
     senzaFile: documenti.filter((d) => !d.file_path).length,
-    daCompletare: documenti.filter(daCompletare).length,
   }), [documenti]);
 
   const visibili = useMemo(() => {
@@ -348,7 +339,7 @@ export default function SettingsDocumentiAzienda() {
 
   return (
     <div
-      className="relative max-w-6xl space-y-6"
+      className="relative max-w-6xl space-y-4"
       onDragEnter={entraTrascinamento}
       onDragLeave={esceTrascinamento}
       onDragOver={sopraTrascinamento}
@@ -385,43 +376,13 @@ export default function SettingsDocumentiAzienda() {
         </Alert>
       )}
 
-      {documenti.length >= DOCUMENTI_PER_FILTRARE && (
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <Contatore
-            etichetta={t("Scaduti")} valore={conti.scaduto} icona={<AlertTriangle className="h-4 w-4" />}
-            tono="text-destructive" rail="bg-destructive" attivo={filtro === 'scaduto'}
-            onClick={() => setFiltro(filtro === 'scaduto' ? 'tutti' : 'scaduto')}
-          />
-          <Contatore
-            etichetta={t("In scadenza")} valore={conti.in_scadenza} icona={<Clock className="h-4 w-4" />}
-            tono="text-warning" rail="bg-warning" attivo={filtro === 'in_scadenza'}
-            onClick={() => setFiltro(filtro === 'in_scadenza' ? 'tutti' : 'in_scadenza')}
-          />
-          <Contatore
-            etichetta={t("A posto")} valore={conti.valido} icona={<CheckCircle2 className="h-4 w-4" />}
-            tono="text-success" rail="bg-success" attivo={filtro === 'valido'}
-            onClick={() => setFiltro(filtro === 'valido' ? 'tutti' : 'valido')}
-          />
-        </div>
-      )}
-      {filtro !== 'tutti' && (
-        <button
-          type="button"
-          onClick={() => setFiltro('tutti')}
-          className="-mt-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <X className="h-3.5 w-3.5" />
-          {t("Mostra tutti i documenti")}
-        </button>
-      )}
-
       {/* In cima alla pagina c'è già la ricerca delle impostazioni: questa, larga uguale e appena
           sotto, sembrava la stessa cosa due volte. Piccola e accanto al comando si capisce che
           filtra l'elenco qui sotto, non la pagina. */}
       {(puoModificare || conUnFile || documenti.length >= DOCUMENTI_PER_FILTRARE) && (
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-end">
         {documenti.length >= DOCUMENTI_PER_FILTRARE && (
-        <div className="relative sm:w-72">
+        <div className="relative col-span-2 sm:mr-auto sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={cerca}
@@ -443,8 +404,8 @@ export default function SettingsDocumentiAzienda() {
         )}
         {/* Anche per chi consulta soltanto: prepara la cartella, non cambia le carte. */}
         {conUnFile && (
-          <Button type="button" variant="outline" className="shrink-0" onClick={() => setCartella(true)}>
-            <FolderDown className="mr-2 h-4 w-4" />
+          <Button type="button" variant="outline" className="shrink-0 px-2 sm:px-4" onClick={() => setCartella(true)}>
+            <FolderDown className="mr-2 hidden h-4 w-4 sm:block" />
             {t("Cartella per la gara")}
           </Button>
         )}
@@ -465,14 +426,14 @@ export default function SettingsDocumentiAzienda() {
                 e.target.value = '';
               }}
             />
-            <Button type="button" variant="outline" className="shrink-0" onClick={() => bulkInputRef.current?.click()}>
-              <FolderUp className="mr-2 h-4 w-4" />
+            <Button type="button" variant="outline" className={`shrink-0 px-2 sm:px-4 ${conUnFile ? '' : 'col-span-2'}`} onClick={() => bulkInputRef.current?.click()}>
+              <FolderUp className="mr-2 hidden h-4 w-4 sm:block" />
               {t("Carica più file")}
             </Button>
           </>
         )}
         {puoModificare && (
-          <Button onClick={() => setNuovo(true)} className="shrink-0">
+          <Button onClick={() => setNuovo(true)} className="col-span-2 shrink-0">
             <Plus className="mr-2 h-4 w-4" />
             {t("Aggiungi documento")}
           </Button>
@@ -480,46 +441,49 @@ export default function SettingsDocumentiAzienda() {
       </div>
       )}
 
-      {/* Prima la data: senza, l'avviso non parte. Poi il file: le carte arrivano da un import o
-          dall'elenco di partenza, e quasi ogni azienda parte con l'elenco pieno e l'archivio vuoto. */}
-      {documenti.length > 0 && (conti.senzaData > 0 || (puoModificare && conti.senzaFile > 0)) && (
-        <div className="divide-y rounded-lg border text-sm">
-          {conti.senzaData > 0 && (
-            <DaCompletare
-              icona={<CalendarX2 className="h-4 w-4 text-amber-700 dark:text-amber-400" />}
-              attivo={filtro === 'senza_data'}
-              onMostra={() => setFiltro(filtro === 'senza_data' ? 'tutti' : 'senza_data')}
+      {(documenti.length >= DOCUMENTI_PER_FILTRARE || filtro !== 'tutti') && (
+        <div role="group" aria-label={t("Filtra i documenti")} className="flex flex-wrap gap-1.5">
+          {([
+            ['tutti', t("Tutti"), documenti.length],
+            ['scaduto', t("Scaduti"), conti.scaduto],
+            ['in_scadenza', t("In scadenza"), conti.in_scadenza],
+            ['valido', t("A posto"), conti.valido],
+            ['senza_data', t("Senza data"), conti.senzaData],
+            ['senza_file', t("Senza file"), conti.senzaFile],
+          ] as [Filtro, string, number][]).filter(([chiave, , n]) => n > 0 || chiave === 'tutti' || chiave === filtro).map(([chiave, nome, n]) => (
+            <button
+              key={chiave}
+              type="button"
+              aria-pressed={filtro === chiave}
+              onClick={() => setFiltro(filtro === chiave ? 'tutti' : chiave)}
+              className={`rounded-full border px-3 py-1 text-xs transition-colors ${filtro === chiave
+                ? 'border-primary bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-muted'}`}
             >
-              <span className="font-medium">
-                {conti.senzaData === 1
-                  ? t("A una carta manca la scadenza.")
-                  : t("A {n} carte manca la scadenza.", { n: conti.senzaData })}
-              </span>
-              {' '}{t("Finché non c’è la data, nessun avviso può partire.")}
-            </DaCompletare>
-          )}
-          {puoModificare && conti.senzaFile > 0 && (
-            <DaCompletare
-              icona={<Paperclip className="h-4 w-4 text-muted-foreground" />}
-              attivo={filtro === 'senza_file'}
-              onMostra={() => setFiltro(filtro === 'senza_file' ? 'tutti' : 'senza_file')}
-            >
-              <span className="font-medium">
-                {conti.senzaFile === 1
-                  ? t("Una carta non ha il file.")
-                  : t("{senzaFile} carte non hanno il file.", { senzaFile: String(conti.senzaFile ?? "") })}
-              </span>
-              {' '}{t("Trascina qui i PDF: guardo il nome e li abbino io.")}
-            </DaCompletare>
-          )}
-          {puoModificare && conti.daCompletare > 0 && (
-            <div className="flex flex-col gap-2 bg-muted/30 px-4 py-2.5 sm:flex-row sm:items-center">
-              <p className="min-w-0 flex-1 text-muted-foreground">{t("Date e file si mettono tutti insieme, da una finestra sola.")}</p>
-              <Button size="sm" className="shrink-0" onClick={() => setCompleta(true)}>
-                <ListChecks className="mr-2 h-4 w-4" />
-                {t("Completa le carte")}
-              </Button>
-            </div>
+              {nome} <span className="tabular-nums">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Una riga sola: cosa manca, perché conta, e il comando per rimediare a tutto insieme. */}
+      {(conti.senzaData > 0 || (puoModificare && conti.senzaFile > 0)) && (
+        <div className="flex flex-col gap-2 rounded-lg border px-4 py-2.5 text-sm sm:flex-row sm:items-center">
+          <p className="min-w-0 flex-1 text-muted-foreground">
+            {conti.senzaData > 0 && (
+              <>
+                {conti.senzaData === 1 ? t("A una carta manca la scadenza.") : t("A {n} carte manca la scadenza.", { n: conti.senzaData })}
+                {' '}{t("Finché non c’è la data, nessun avviso può partire.")}{' '}
+              </>
+            )}
+            {puoModificare && conti.senzaFile > 0 && (
+              conti.senzaFile === 1 ? t("Una carta non ha il file.") : t("{senzaFile} carte non hanno il file.", { senzaFile: String(conti.senzaFile) })
+            )}
+          </p>
+          {puoModificare && (
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setCompleta(true)}>
+              <ListChecks className="mr-2 h-4 w-4" />
+              {t("Completa le carte")}
+            </Button>
           )}
         </div>
       )}
@@ -542,37 +506,29 @@ export default function SettingsDocumentiAzienda() {
           </CardContent>
         </Card>
       )) : (
-        <div className="space-y-6">
-          {[...perCategoria.entries()].map(([categoria, righe]) => (
-            <div key={categoria} className="space-y-2">
-              <div className="flex items-center gap-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t(ETICHETTA_CATEGORIA[categoria])}
+        <Card className="overflow-hidden">
+          <CardContent className="divide-y p-0">
+            {[...perCategoria.entries()].map(([categoria, righe]) => (
+              <section key={categoria} className="divide-y">
+                <h3 className="bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground">
+                  {t(ETICHETTA_CATEGORIA[categoria])} <span className="tabular-nums">({righe.length})</span>
                 </h3>
-                <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
-                  {righe.length}
-                </span>
-                <span className="h-px flex-1 bg-border" aria-hidden />
-              </div>
-              <Card className="overflow-hidden">
-                <CardContent className="divide-y p-0">
-                  {righe.map((d) => (
-                    <Riga
-                      key={d.id}
-                      documento={d}
-                      aperta={aperto === d.id}
-                      onApri={() => setAperto(aperto === d.id ? null : d.id)}
-                      puoModificare={puoModificare}
-                      onModifica={() => setInModifica(d)}
-                      onRinnova={(file) => setDaRinnovare({ documento: d, file })}
-                      onElimina={() => setDaEliminare(d)}
-                    />
-                  ))}
-                </CardContent>
-              </Card>
-            </div>
-          ))}
-        </div>
+                {righe.map((d) => (
+                  <Riga
+                    key={d.id}
+                    documento={d}
+                    aperta={aperto === d.id}
+                    onApri={() => setAperto(aperto === d.id ? null : d.id)}
+                    puoModificare={puoModificare}
+                    onModifica={() => setInModifica(d)}
+                    onRinnova={(file) => setDaRinnovare({ documento: d, file })}
+                    onElimina={() => setDaEliminare(d)}
+                  />
+                ))}
+              </section>
+            ))}
+          </CardContent>
+        </Card>
       )}
 
       {(nuovo || inModifica) && (
@@ -619,49 +575,6 @@ export default function SettingsDocumentiAzienda() {
 
 // ── Pezzi ────────────────────────────────────────────────────────────────────
 
-function Contatore({ etichetta, valore, icona, tono, rail, attivo, onClick }: {
-  etichetta: string; valore: number; icona: React.ReactNode; tono: string; rail: string;
-  attivo: boolean; onClick: () => void;
-}) {
-  const spento = valore === 0;
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={attivo}
-      className={`relative overflow-hidden rounded-lg border px-3 py-3 text-left transition-all sm:px-4
-        ${attivo ? 'border-foreground/20 bg-muted shadow-sm' : 'hover:border-foreground/15 hover:bg-muted/40'}
-        ${spento && !attivo ? 'opacity-60' : ''}`}
-    >
-      <span className={`absolute inset-y-0 left-0 w-1 ${spento ? 'bg-muted-foreground/20' : rail}`} aria-hidden />
-      {/* Sul telefono l'etichetta va a capo invece di tagliarsi: «In scad…» non vuol dire niente. */}
-      <span className={`flex items-start gap-1.5 ${spento ? 'text-muted-foreground' : tono}`}>
-        <span className="mt-px shrink-0">{icona}</span>
-        <span className="min-w-0 text-[11px] font-medium uppercase leading-tight tracking-wide sm:text-sm sm:normal-case sm:tracking-normal">
-          {etichetta}
-        </span>
-      </span>
-      <p className="mt-1 text-3xl font-semibold tabular-nums leading-none">{valore}</p>
-    </button>
-  );
-}
-
-/** Cosa manca alle carte in elenco, in una riga sola, col comando per vederle. */
-function DaCompletare({ icona, attivo, onMostra, children }: {
-  icona: React.ReactNode; attivo: boolean; onMostra: () => void; children: React.ReactNode;
-}) {
-  const t = useT();
-  return (
-    <div className="flex items-start gap-3 px-4 py-2.5 sm:items-center">
-      <span className="mt-0.5 shrink-0 sm:mt-0">{icona}</span>
-      <p className="min-w-0 flex-1 text-muted-foreground [&>span]:text-foreground">{children}</p>
-      <Button variant="ghost" size="sm" className="shrink-0" aria-pressed={attivo} onClick={onMostra}>
-        {attivo ? t("Mostra tutte") : t("Mostrale")}
-      </Button>
-    </div>
-  );
-}
-
 function Riga({ documento, aperta, onApri, puoModificare, onModifica, onRinnova, onElimina }: {
   documento: DocumentoAzienda;
   aperta: boolean;
@@ -681,20 +594,19 @@ function Riga({ documento, aperta, onApri, puoModificare, onModifica, onRinnova,
   const senzaData = mancaScadenza(documento);
 
   return (
-    <div className={`border-l-[3px] transition-colors ${senzaData ? 'border-l-warning/60' : BORDO_RIGA[documento.stato]} ${aperta ? 'bg-muted/20' : ''}`}>
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+    <div>
+      <div className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-3">
         <button
           type="button"
           onClick={onApri}
           className="group flex min-w-0 flex-1 items-start gap-3 text-left"
           aria-expanded={aperta}
         >
-          {aperta ? <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
-                  : <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />}
-          <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${senzaData ? 'border-2 border-warning' : COLORE_PALLINO[documento.stato]}`} />
+          {aperta ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                  : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className="truncate font-medium group-hover:underline group-hover:underline-offset-4">
+              <span className="truncate text-sm font-medium group-hover:underline group-hover:underline-offset-4">
                 {documento.titolo}
               </span>
               {documento.versioni_precedenti > 0 && (
@@ -702,57 +614,44 @@ function Riga({ documento, aperta, onApri, puoModificare, onModifica, onRinnova,
               )}
             </span>
             {dettagli && (
-              <span className="mt-0.5 block truncate text-sm text-muted-foreground">{dettagli}</span>
+              <span className="block truncate text-xs text-muted-foreground">{dettagli}</span>
             )}
           </span>
         </button>
 
-        {/* «Rinnovato» sta a sinistra della data: così date e comandi restano in colonna. */}
-        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-[2.9rem] sm:flex-nowrap sm:pl-0">
+        {/* Etichetta e «Rinnovato» stanno a sinistra della data: così date e comandi restano in colonna.
+            Sul telefono vanno sotto, su una riga loro. */}
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 pl-7 sm:flex-nowrap sm:pl-0">
+          {ETICHETTA_STATO[documento.stato] && (
+            <Badge variant="outline" className={`order-last inline-block whitespace-nowrap sm:order-none font-normal first-letter:uppercase ${ETICHETTA_STATO[documento.stato]}`}>
+              {quantoManca(documento.giorni_mancanti, t)}
+            </Badge>
+          )}
           {puoModificare && daRinnovare && (
-            <Button variant="outline" size="sm" className="order-last sm:order-none" onClick={() => onRinnova()} title={t("Segna il documento come rinnovato")}>
+            <Button variant="outline" size="sm" className="order-last h-8 sm:order-none" onClick={() => onRinnova()} title={t("Segna il documento come rinnovato")}>
               <RotateCw className="h-4 w-4" />
               <span className="ml-1">{t("Rinnovato")}</span>
             </Button>
           )}
-          <div className="flex-1 text-sm sm:min-w-[9rem] sm:flex-none sm:text-right">
-            {documento.data_scadenza ? (
-              <>
-                <p className="font-medium tabular-nums">{dataItaliana(documento.data_scadenza)}</p>
-                <p className={
-                  documento.stato === 'scaduto' ? 'text-destructive'
-                  : documento.stato === 'in_scadenza' ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-muted-foreground'
-                }>
-                  {quantoManca(documento.giorni_mancanti, t)}
-                </p>
-              </>
-            ) : senzaData ? (
-              puoModificare ? (
-                <button
-                  type="button"
-                  onClick={onModifica}
-                  className="font-medium text-amber-700 underline-offset-4 hover:underline dark:text-amber-400"
-                >
-                  {t("Metti la scadenza")}
-                </button>
-              ) : <p className="font-medium text-amber-700 dark:text-amber-400">{t("Manca la scadenza")}</p>
-            ) : (
-              <p className="text-muted-foreground">{t("Senza scadenza")}</p>
-            )}
+          <div className="flex-1 text-sm tabular-nums sm:min-w-[7.5rem] sm:flex-none sm:text-right">
+            {documento.data_scadenza ? dataItaliana(documento.data_scadenza) : !senzaData ? (
+              <span className="text-muted-foreground">{t("Senza scadenza")}</span>
+            ) : puoModificare ? (
+              <Button variant="link" size="sm" className="h-auto p-0" onClick={onModifica}>{t("Metti la scadenza")}</Button>
+            ) : <span className="text-muted-foreground">{t("Manca la scadenza")}</span>}
           </div>
           {/* Il gesto di ogni giorno è mandare il DURC a qualcuno: il file si apre da qui. */}
           {documento.file_path ? (
-            <Button variant="ghost" size="icon" onClick={() => apriFile(documento.file_path, t)} aria-label={t("Apri il file di {titolo}", { titolo: documento.titolo })}>
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => apriFile(documento.file_path, t)} aria-label={t("Apri il file di {titolo}", { titolo: documento.titolo })}>
               <Paperclip className="h-4 w-4" />
             </Button>
-          ) : <span className="hidden w-10 shrink-0 sm:block" aria-hidden />}
+          ) : <span className="hidden w-8 shrink-0 sm:block" aria-hidden />}
           {puoModificare && (
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" onClick={onModifica} aria-label={t("Modifica documento {titolo}", { titolo: String(documento.titolo ?? "") })}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onModifica} aria-label={t("Modifica documento {titolo}", { titolo: String(documento.titolo ?? "") })}>
                 <Pencil className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={onElimina} aria-label={t("Elimina documento {valore}", { valore: String(documento.titolo ?? "") })}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={onElimina} aria-label={t("Elimina documento {valore}", { valore: String(documento.titolo ?? "") })}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>

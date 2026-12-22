@@ -108,9 +108,9 @@ it("una carta che si rinnova ma non ha la data non è «a posto»", () => {
   state.documenti = [...[1, 2, 3].map((n) => senza(n, 36)), ...[4, 5, 6, 7, 8].map((n) => senza(n, null))];
   render(<SettingsDocumentiAzienda />);
   expect(screen.getByRole("button", { name: /A posto/ })).toHaveTextContent("5");
-  expect(screen.getByText("A 3 carte manca la scadenza.")).toBeInTheDocument();
+  expect(screen.getByText(/A 3 carte manca la scadenza\./)).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "Metti la scadenza" })).toHaveLength(3);
-  fireEvent.click(screen.getAllByRole("button", { name: "Mostrale" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Senza data 3" }));
   expect(screen.getByText("Carta 1")).toBeInTheDocument();
   expect(screen.queryByText("Carta 4")).not.toBeInTheDocument();
 });

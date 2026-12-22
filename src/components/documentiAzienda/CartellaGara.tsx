@@ -31,7 +31,7 @@ const COLORE: Record<StatoPerGara, string> = {
   scaduta: 'text-destructive',
   scade_prima: 'text-destructive',
   senza_data: 'text-amber-700 dark:text-amber-400',
-  senza_file: 'text-amber-700 dark:text-amber-400',
+  senza_file: 'text-muted-foreground',
 };
 
 export default function CartellaGara({ documenti, onCompleta, onChiudi }: {
@@ -114,7 +114,7 @@ export default function CartellaGara({ documenti, onCompleta, onChiudi }: {
           </div>
 
           {onCompleta && daCompletare > 0 && (
-            <div className="flex flex-col gap-2 rounded-md bg-muted/40 px-3 py-2 text-sm sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm sm:flex-row sm:items-center">
               <p className="min-w-0 flex-1 text-muted-foreground">
                 {daCompletare === 1 ? t("A una carta manca il file o la scadenza.") : t("A {n} carte manca il file o la scadenza.", { n: daCompletare })}
               </p>

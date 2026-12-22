@@ -76448,5 +76448,6 @@ const dizionario: Dizionario = {
   "Stai mettendo una carta che alla consegna sarà scaduta.": "You’re including a document that will have expired by submission.",
   "Stai mettendo {n} carte che alla consegna saranno scadute.": "You’re including {n} documents that will have expired by submission.",
   "Scarica ({n})": "Download ({n})",
+  "Filtra i documenti": "Filter documents",
 };
 export default dizionario;

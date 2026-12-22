@@ -76448,5 +76448,6 @@ const dizionario: Dizionario = {
   "Stai mettendo una carta che alla consegna sarà scaduta.": "راك كتحط ورقة غادي تكون سالات فوقت التسليم.",
   "Stai mettendo {n} carte che alla consegna saranno scadute.": "راك كتحط {n} ديال الوراق غادي يكونو سالاو فوقت التسليم.",
   "Scarica ({n})": "تيليشارجي ({n})",
+  "Filtra i documenti": "فلتر الوثائق",
 };
 export default dizionario;

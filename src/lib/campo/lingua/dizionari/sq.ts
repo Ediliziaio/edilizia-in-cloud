@@ -76725,5 +76725,6 @@ const dizionario: Dizionario = {
   "Stai mettendo una carta che alla consegna sarà scaduta.": "Po vendos një dokument që në dorëzim do të jetë i skaduar.",
   "Stai mettendo {n} carte che alla consegna saranno scadute.": "Po vendos {n} dokumente që në dorëzim do të jenë të skaduara.",
   "Scarica ({n})": "Shkarko ({n})",
+  "Filtra i documenti": "Filtro dokumentet",
 };
 export default dizionario;

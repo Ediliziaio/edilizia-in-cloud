@@ -129,7 +129,7 @@ export default function CompletaCarte({ documenti, onChiudi }: {
         </DialogHeader>
 
         {righe.length === 0 ? (
-          <p className="flex items-center gap-2 py-6 text-sm"><Check className="h-4 w-4 text-success" /> {t("Non manca più niente.")}</p>
+          <p className="flex items-center gap-2 py-6 text-sm"><Check className="h-4 w-4 text-primary" /> {t("Non manca più niente.")}</p>
         ) : (
           <fieldset disabled={salva.isPending} aria-label={t("Carte da completare")} className="-mx-1 max-h-[56vh] divide-y overflow-y-auto px-1">
             {righe.map((d) => {
@@ -146,13 +146,13 @@ export default function CompletaCarte({ documenti, onChiudi }: {
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-sm font-medium">
                       <span className="truncate">{d.titolo}</span>
-                      {pronta && <Check className="h-4 w-4 shrink-0 text-success" aria-label={t("Pronta da salvare")} />}
+                      {pronta && <Check className="h-4 w-4 shrink-0 text-primary" aria-label={t("Pronta da salvare")} />}
                     </p>
                     {(d.ente || d.sede_nome) && (
                       <p className="truncate text-xs text-muted-foreground">{[d.ente, d.sede_nome].filter(Boolean).join(' · ')}</p>
                     )}
                     {!d.file_path && file[d.id] && sembraUnRinnovo(d) && (
-                      <p className="text-xs text-amber-700 dark:text-amber-400">{t("Se il file è quello rinnovato, la data nuova la confermi dopo.")}</p>
+                      <p className="text-xs text-muted-foreground">{t("Se il file è quello rinnovato, la data nuova la confermi dopo.")}</p>
                     )}
                   </div>
                   {mancaScadenza(d) ? (

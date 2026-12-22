@@ -76745,5 +76745,6 @@ const dizionario: Dizionario = {
   "Stai mettendo una carta che alla consegna sarà scaduta.": "Pui un act care va fi expirat la predare.",
   "Stai mettendo {n} carte che alla consegna saranno scadute.": "Pui {n} acte care vor fi expirate la predare.",
   "Scarica ({n})": "Descarcă ({n})",
+  "Filtra i documenti": "Filtrează documentele",
 };
 export default dizionario;
