@@ -93,6 +93,7 @@ function setup(indirizzo = "/") {
 beforeEach(() => {
   // Ogni prova parte in una nuova scheda, senza i filtri della prova precedente.
   sessionStorage.clear();
+  localStorage.clear();
   state.fail = false; state.summaryFail = false; state.extraRows = false; state.senzaData = false; state.exportCompleto = false;
   state.documento = ""; state.exportCsv.mockClear(); state.writes.mockClear(); state.projectionErrors.mockClear();
 });

@@ -1,3 +1,4 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { readSelection, saveSelection } from "@/hooks/useMarketingSelection";
 import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { STATUS_OPTIONS } from "@/types/opportunities";
@@ -125,9 +126,10 @@ function MarketingOpportunitiesContent() {
   // contatti. Gli amministratori ce l'hanno sempre; il database lo ricontrolla.
   const { data: pipelines = [], isLoading: loadingPipelines, error: pipelinesError, refetch: refetchPipelines } = usePipelines();
 
+  const [preferredView, rememberView] = useViewPreference<"list" | "kanban">("opportunities.view", "kanban", ["list","kanban"]);
   const { params: urlFilters, setParam: setURLParam, setParams: setURLParams } = useURLFilters({
     selectedPipelineId: { key: "pipeline", defaultValue: "" },
-    viewMode: { key: "view", defaultValue: "kanban" },
+    viewMode: { key: "view", defaultValue: preferredView as string },
     searchInput: { key: "q", defaultValue: "" },
     sortField: { key: "ordina", defaultValue: "created_at" },
     sortDir: { key: "dir", defaultValue: "desc" },
@@ -175,7 +177,7 @@ function MarketingOpportunitiesContent() {
   const viewMode = isMobile ? "list" : normalizedUrlState.viewMode;
   // Mobile: pannello dei filtri dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
-  const setViewMode = useCallback((v: "kanban" | "list") => setURLParam("viewMode", v), [setURLParam]);
+  const setViewMode = useCallback((v: "kanban" | "list") => { rememberView(v); setURLParam("viewMode", v); }, [rememberView, setURLParam]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Sprint 2: seed filters from drill-down URL params (status, assigned_to, source)
