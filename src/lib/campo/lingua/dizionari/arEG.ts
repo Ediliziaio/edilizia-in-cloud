@@ -76068,5 +76068,7 @@ const dizionario: Dizionario = {
   "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "مسؤوليات الدور بتظهر لما الوظيفة تكون هي اللي في الكتالوج.",
   "Schede incomplete": "ملفات غير مكتملة",
   "Scegli i dati richiesti": "اختار البيانات المطلوبة",
+  "Modifica giorni all'anno e ROL": "عدّل الأيام في السنة و ROL",
+  "Ferie e permessi scritti qui valgono finché non li conti in ore. I ROL si scrivono sempre qui.": "الإجازات والأذونات المكتوبة هنا سارية لحد ما تحسبها بالساعات. ROL دايماً بتتكتب هنا.",
 };
 export default dizionario;

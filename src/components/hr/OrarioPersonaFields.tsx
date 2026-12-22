@@ -48,6 +48,7 @@ export function OrarioPersonaFields({ register, watch }: {
         {/* Durata e ore si scrivono a mano solo quando gli orari non bastano a calcolarle: altrimenti le dice il riepilogo. */}
         {pausaCalcolata == null && <Campo id="pausa_pranzo_minuti" etichetta={t("Durata pausa (min)")}><Input type="number" min="0" {...register("pausa_pranzo_minuti", { valueAsNumber: true })} /></Campo>}
         {calcolate == null && <Campo id="ore_giornaliere" etichetta={t("Ore giornaliere nette")}><Input type="number" min="0" step="0.25" {...register("ore_giornaliere", { valueAsNumber: true })} /></Campo>}
+        <Campo id="ore_settimanali" etichetta={t("Ore settimanali")}><Input type="number" min="0" step="0.25" {...register("ore_settimanali", { valueAsNumber: true })} /></Campo>
         <Campo id="orario_tipo" etichetta={t("Tipo di orario")}>
           <UniformSelect className="w-full" {...register("orario_tipo")}>
             <option value="">{t("Da definire")}</option>

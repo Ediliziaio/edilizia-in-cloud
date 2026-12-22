@@ -76068,5 +76068,7 @@ const dizionario: Dizionario = {
   "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "Die Aufgaben der Rolle erscheinen, wenn die Tätigkeit mit dem Katalog übereinstimmt.",
   "Schede incomplete": "Unvollständige Profile",
   "Scegli i dati richiesti": "Erforderliche Angaben wählen",
+  "Modifica giorni all'anno e ROL": "Tage pro Jahr und ROL ändern",
+  "Ferie e permessi scritti qui valgono finché non li conti in ore. I ROL si scrivono sempre qui.": "Urlaub und Freistellungen gelten hier, bis du sie in Stunden zählst. ROL werden immer hier eingetragen.",
 };
 export default dizionario;

@@ -76345,5 +76345,7 @@ const dizionario: Dizionario = {
   "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "Përgjegjësitë e rolit shfaqen kur detyra është ajo e katalogut.",
   "Schede incomplete": "Skeda të paplota",
   "Scegli i dati richiesti": "Zgjidh të dhënat e kërkuara",
+  "Modifica giorni all'anno e ROL": "Ndrysho ditët në vit dhe ROL",
+  "Ferie e permessi scritti qui valgono finché non li conti in ore. I ROL si scrivono sempre qui.": "Pushimet dhe lejet e shkruara këtu vlejnë derisa t'i numërosh me orë. ROL shkruhen gjithmonë këtu.",
 };
 export default dizionario;

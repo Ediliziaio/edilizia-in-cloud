@@ -7,7 +7,7 @@ import { PresenzeDaOrario } from "./PresenzeDaOrario";
 import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
 import { SchedaAnagrafica } from "./scheda/SchedaAnagrafica";
 import { SchedaRuolo } from "./scheda/SchedaRuolo";
-import { SaldiPrecedenti, SchedaContratto } from "./scheda/SchedaContratto";
+import { SaldiInGiorni, SchedaContratto } from "./scheda/SchedaContratto";
 import { SchedaAccessi } from "./scheda/SchedaAccessi";
 import { Campo, SezioneScheda } from "./scheda/CampiScheda";
 import { DatiMancanti } from "./scheda/DatiMancanti";
@@ -319,7 +319,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const pannello = (value: string) => ({
     value,
     forceMount: (visitate.includes(value) || undefined) as true | undefined,
-    className: "m-0 min-h-0 flex-1 overflow-y-auto px-6 py-5 data-[state=inactive]:hidden max-sm:px-4 max-sm:py-4",
+    className: "relative m-0 min-h-0 flex-1 overflow-y-auto px-6 py-5 data-[state=inactive]:hidden max-sm:px-4 max-sm:py-4", // relative: gli elementi nascosti dei menu non allungano il riquadro
   });
   const mostraTutti = !tuttiICampi && (
     <Button type="button" variant="outline" className="w-full sm:hidden" onClick={() => setTuttiICampi(true)}>{t("Mostra tutti i campi")}</Button>
@@ -450,9 +450,8 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 </details>
               )}
               {profilo && companyIdAttiva
-                ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id} />
+                ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id} persona={watch()} saldiInGiorni={<SaldiInGiorni form={form} />} />
                 : <p className="text-sm text-muted-foreground">{t("Crea il profilo per configurare il CCNL con decorrenza e i saldi in ore.")}</p>}
-              <SaldiPrecedenti form={form} profilo={profilo} />
               {mostraTutti}
             </div>
           </TabsContent>

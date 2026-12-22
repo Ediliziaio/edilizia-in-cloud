@@ -76068,5 +76068,7 @@ const dizionario: Dizionario = {
   "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "The role's responsibilities appear when the job title matches the catalogue.",
   "Schede incomplete": "Incomplete profiles",
   "Scegli i dati richiesti": "Choose required details",
+  "Modifica giorni all'anno e ROL": "Edit days per year and ROL",
+  "Ferie e permessi scritti qui valgono finché non li conti in ore. I ROL si scrivono sempre qui.": "Holidays and leave entered here apply until you count them in hours. ROL are always entered here.",
 };
 export default dizionario;

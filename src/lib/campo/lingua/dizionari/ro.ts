@@ -76365,5 +76365,7 @@ const dizionario: Dizionario = {
   "Le responsabilità del ruolo compaiono quando la mansione è quella del catalogo.": "Responsabilitățile rolului apar când meseria este cea din catalog.",
   "Schede incomplete": "Fișe incomplete",
   "Scegli i dati richiesti": "Alege datele cerute",
+  "Modifica giorni all'anno e ROL": "Modifică zilele pe an și ROL",
+  "Ferie e permessi scritti qui valgono finché non li conti in ore. I ROL si scrivono sempre qui.": "Concediul și permisele scrise aici sunt valabile până când le numeri în ore. ROL se scriu mereu aici.",
 };
 export default dizionario;

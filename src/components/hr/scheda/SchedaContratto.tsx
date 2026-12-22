@@ -55,20 +55,16 @@ export function SchedaContratto({ form, nuovo, extra }: { form: Modulo; nuovo: b
   );
 }
 
-/** I saldi in giorni di prima del registro in ore: servono solo a chi non ha ancora un saldo iniziale. */
-export function SaldiPrecedenti({ form, profilo }: { form: Modulo; profilo: HrProfilo | null }) {
+/** Giorni di ferie, ore di permesso e ROL della scheda: valgono finché non si passa al conto in ore; i ROL sempre. */
+export function SaldiInGiorni({ form }: { form: Modulo }) {
   const t = useT();
   const { register } = form;
   const numero = { valueAsNumber: true } as const;
   return (
     <details className="rounded-lg border p-3">
-      <summary className="cursor-pointer text-sm font-medium">{t("Vecchi saldi in giorni e ROL")}</summary>
-      <p className="my-2 text-xs text-muted-foreground">{t("Ferie e permessi precedenti servono solo finché non configuri un saldo iniziale nel registro in ore. Il nuovo registro non somma questi valori. I ROL restano separati.")}</p>
-      {profilo && (profilo.ccnl || profilo.livello_ccnl) && (
-        <p className="mb-3 text-xs text-muted-foreground">{t("CCNL scritto in origine: {ccnl} · Livello: {livello}", { ccnl: profilo.ccnl || "—", livello: profilo.livello_ccnl || "—" })}</p>
-      )}
+      <summary className="cursor-pointer text-sm font-medium">{t("Modifica giorni all'anno e ROL")}</summary>
+      <p className="my-2 text-xs text-muted-foreground">{t("Ferie e permessi scritti qui valgono finché non li conti in ore. I ROL si scrivono sempre qui.")}</p>
       <GrigliaCampi>
-        <Campo id="ore_settimanali" etichetta={t("Ore settimanali")}><Input type="number" min="0" step="0.25" {...register("ore_settimanali", numero)} /></Campo>
         <Campo id="hr-ferie-anno" etichetta={t("Ferie Annuali (gg)")}><Input type="number" step="0.5" {...register("ferie_anno_giorni", numero)} /></Campo>
         <Campo id="hr-ferie-residue" etichetta={t("Ferie Residue (gg)")}><Input type="number" step="0.5" {...register("ferie_residue", numero)} /></Campo>
         <Campo id="hr-permessi-anno" etichetta={t("Permessi Annuali (ore)")}><Input type="number" step="0.5" {...register("permessi_anno_ore", numero)} /></Campo>
