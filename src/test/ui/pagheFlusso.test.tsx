@@ -3,12 +3,17 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
+import { readFileSync } from "node:fs";
+import { leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
+import { modelloPrimaNota, type NotaPaghe } from "@/lib/paghe/modelloPrimaNota";
 const chiamate: string[] = [];
 let conBozza = false;
 let solaLettura = true;
 let gruppo = false;
 const creaGruppo = vi.fn();
 const creaConto = vi.fn();
+const prova = vi.fn();
+const anteprima = vi.fn();
 const mastri = [
   {
     id: "c",
@@ -40,7 +45,25 @@ vi.mock("@/integrations/supabase/client", () => ({
         creaConto(args);
         return { data: "conto-test" };
       }
-      if (nome === "paghe_mese" && args.p_azione === "anteprima")
+      if (nome === "paghe_mese" && args.p_azione === "prova") {
+        prova(args);
+        return {
+          data: {
+            ok: true,
+            giaRegistrata: false,
+            documentazioneSimulata: true,
+            righe: [
+              { conto: "30.14", descrizione: "Contributi Cassa Edile", voce: "Salari e stipendi", dare: 60000, avere: 0 },
+              { conto: "13.01", descrizione: "Debiti verso dipendenti", voce: "Debiti verso dipendenti", dare: 0, avere: 60000 },
+            ],
+            storno: null as unknown,
+            saldi: [{ conto: "30.14", descrizione: "Contributi Cassa Edile", prima: 0, dopo: 60000 }],
+            contiSimulati: [{ catalogo: "30.14", conto: "30.14", descrizione: "Contributi Cassa Edile" }],
+          },
+        };
+      }
+      if (nome === "paghe_mese" && args.p_azione === "anteprima") {
+        anteprima(args);
         return {
           data: {
             voci: [
@@ -62,6 +85,7 @@ vi.mock("@/integrations/supabase/client", () => ({
             coerente: true,
           },
         };
+      }
       if (nome === "paghe_mese")
         return {
           data: {
@@ -128,6 +152,11 @@ vi.mock("@/integrations/supabase/client", () => ({
         range: () => q,
         in: () => q,
         abortSignal: () => q,
+        single: () =>
+          Promise.resolve({
+            data: table === "companies" ? { fiscal_code: "00000000000" } : null,
+            error: null,
+          }),
         overrideTypes: () => result,
         then: (resolve: (r: typeof result) => void) => resolve(result),
       };
@@ -143,6 +172,8 @@ afterEach(() => {
   chiamate.length = 0;
   gruppo = false;
   creaGruppo.mockClear();
+  prova.mockClear();
+  anteprima.mockClear();
   conBozza = false;
   solaLettura = true;
 });
@@ -154,6 +185,9 @@ function apri() {
       </QueryClientProvider>
     </MemoryRouter>,
   );
+}
+async function apriPasso(nome: RegExp) {
+  fireEvent.click(await screen.findByRole("button", { name: nome }));
 }
 async function apriFunzione(value: string) {
   fireEvent.change(await screen.findByLabelText("Altre funzioni"), {
@@ -197,7 +231,10 @@ it("guida alle distinte e allo storico senza salvare in assistenza", async () =>
 
 it("il PDF del consulente è raggiungibile senza applicare una fonte o registrare", async () => {
   apri();
-  expect(await screen.findByText("Carica PDF del consulente")).toBeTruthy();
+  expect(
+    await screen.findByText("Carica la prima nota del consulente"),
+  ).toBeTruthy();
+  expect(screen.getByText("Scarica il modello Excel")).toBeTruthy();
   expect(
     screen.queryByRole("navigation", { name: "Dettagli paghe" }),
   ).toBeNull();
@@ -205,7 +242,11 @@ it("il PDF del consulente è raggiungibile senza applicare una fonte o registrar
   expect(chiamate).not.toContain("contabilita_conti");
   await apriFunzione("Scrittura");
   fireEvent.click(await screen.findByText("Torna al PDF"));
-  expect(await screen.findByLabelText("Prima nota PDF (STPRIM)")).toBeTruthy();
+  expect(
+    await screen.findByLabelText(
+      "Prima nota del consulente: PDF STPRIM o modello Excel/CSV",
+    ),
+  ).toBeTruthy();
   expect(screen.getByText(/Assistenza in sola lettura/)).toBeTruthy();
   expect(screen.queryByText("Salva bozza")).toBeNull();
   expect(chiamate).not.toContain("conferma");
@@ -229,6 +270,7 @@ it("consente di preparare i conti anche con fonte cedolini, senza registrare la 
   conBozza = true;
   solaLettura = false;
   apri();
+  await apriPasso(/Associa i conti/);
   fireEvent.click(
     await screen.findByLabelText("Crea conto per Salari e stipendi"),
   );
@@ -265,6 +307,7 @@ it("il gruppo richiede conferma esplicita e non registra il mese", async () => {
   conBozza = true;
   solaLettura = false;
   apri();
+  await apriPasso(/Associa i conti/);
   fireEvent.click(await screen.findByText("Crea conti mancanti (1)"));
   const scelta = await screen.findByRole("checkbox", { name: /30.14/ });
   fireEvent.click(scelta);
@@ -286,27 +329,83 @@ it("in assistenza si possono vedere le proposte ma non creare il gruppo", async 
   gruppo = true;
   conBozza = true;
   apri();
+  await apriPasso(/Associa i conti/);
   fireEvent.click(await screen.findByText("Anteprima conti (1)"));
   expect(await screen.findByText(/Solo anteprima/)).toBeTruthy();
   expect(screen.queryByText(/Crea e assegna/)).toBeNull();
   expect(creaGruppo).not.toHaveBeenCalled();
 });
 
-it("simula il mastrino mancante e la variazione senza salvare né creare conti", async () => {
+it("in assistenza l'anteprima è calcolata nel browser, dichiarata, senza chiamare la prova", async () => {
   gruppo = true;
   conBozza = true;
   apri();
-  await screen.findByText("Anteprima conti (1)");
-  fireEvent.change(screen.getByLabelText("Dettagli della verifica"), {
-    target: { value: "Mastrini" },
-  });
-  const toggle = screen.getByLabelText(/Simula i conti mancanti/);
-  fireEvent.click(toggle);
+  await apriPasso(/Anteprima dei mastrini/);
+  expect(screen.getByText("SIMULAZIONE — nulla è registrato")).toBeTruthy();
+  expect(screen.getByText(/in sola lettura il server non esegue la prova/)).toBeTruthy();
   expect(
-    screen.getAllByText(/30.14 · Contributi Cassa Edile \(simulato\)/),
-  ).toHaveLength(2);
-  fireEvent.click(toggle);
-  expect(screen.queryByText(/\(simulato\)/)).toBeNull();
+    screen.getByText(/30.14 · Contributi Cassa Edile \(simulato\)/),
+  ).toBeTruthy();
+  expect(prova).not.toHaveBeenCalled();
   expect(creaGruppo).not.toHaveBeenCalled();
   expect(chiamate).not.toContain("conferma");
+});
+
+it("per l'amministratore l'anteprima la fa il server, con i conti da creare simulati", async () => {
+  gruppo = true;
+  conBozza = true;
+  solaLettura = false;
+  apri();
+  await apriPasso(/Anteprima dei mastrini/);
+  expect(await screen.findByText("Nuova scrittura · 2 righe")).toBeTruthy();
+  expect(screen.getByText("SIMULAZIONE — nulla è registrato")).toBeTruthy();
+  expect(screen.getByText(/Conti che verrebbero creati: 30.14/)).toBeTruthy();
+  expect(prova).toHaveBeenCalledWith(
+    expect.objectContaining({
+      p_azione: "prova",
+      p_input: expect.objectContaining({
+        mappa: expect.objectContaining({ edile: "simulazione:30.14" }),
+      }),
+    }),
+  );
+  expect(creaGruppo).not.toHaveBeenCalled();
+  expect(chiamate).not.toContain("conferma");
+});
+
+async function caricaModello(modifica?: (n: NotaPaghe) => void) {
+  const pagine = JSON.parse(
+    readFileSync("src/test/fixtures/paghe/stprim-settembre-anonimo.json", "utf8"),
+  ) as string[][];
+  const nota: NotaPaghe = leggiPrimaNota(pagine, "00000000000", 2026, 9);
+  modifica?.(nota);
+  const buffer = (await modelloPrimaNota("00000000000", 2026, 9, nota)) as ArrayBuffer;
+  const file = new File([buffer], "modello.xlsx");
+  fireEvent.change(
+    await screen.findByLabelText(
+      "Prima nota del consulente: PDF STPRIM o modello Excel/CSV",
+    ),
+    { target: { files: [file] } },
+  );
+}
+
+it("con un altro programma paghe la prima nota arriva dal modello Excel", async () => {
+  apri();
+  await caricaModello();
+  expect(await screen.findByText("Dal modello Excel del consulente")).toBeTruthy();
+  const nota = anteprima.mock.calls.at(-1)?.[0].p_input.nota;
+  expect(nota.formato).toBe("modello");
+  expect(nota.attesi.DM10).toBe(437100);
+  expect(screen.queryByText("Mostra il PDF a fianco")).toBeNull();
+  expect(screen.queryByLabelText("Righe del modello da controllare")).toBeNull();
+  expect(chiamate).not.toContain("conferma");
+});
+
+it("un modello che non quadra dice quale riga correggere", async () => {
+  apri();
+  await caricaModello((n) => {
+    n.attesi.DM10 += 100;
+  });
+  const riquadro = await screen.findByLabelText("Righe del modello da controllare");
+  expect(riquadro.textContent).toMatch(/DM10 = contributi azienda/);
+  expect(riquadro.textContent).toMatch(/Dare = Avere/);
 });
