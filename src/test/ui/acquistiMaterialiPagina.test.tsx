@@ -28,9 +28,9 @@ vi.mock("@/hooks/useImpostazioniAcquisti", () => {
     useQuantiValidatori: () => ({ data: 1 }),
     useFattureNelloScadenzario: () => ({ data: false, isLoading: false, isError: false }),
     useSalvaFattureNelloScadenzario: () => m(stato.fatture),
-    useSoglieQuadratura: () => ({ data: { attiva: stato.attiva, scarto_pct: 1, scarto_euro: 500, sua_pct: null, sua_euro: 300 }, isLoading: false, isError: false }),
+    useSoglieQuadratura: () => ({ data: { attiva: stato.attiva, scarto_pct: 1, scarto_euro: 500, sua_pct: null as null, sua_euro: 300 }, isLoading: false, isError: false }),
     useSalvaSoglieQuadratura: () => m(stato.quadratura),
-    useSoglieDiscordanze: () => ({ data: { scarto_pct: 2, scarto_euro: 5, attesa_giorni: 60, sua_pct: null, sua_euro: null, sue_giorni: null }, isLoading: false, isError: false }),
+    useSoglieDiscordanze: () => ({ data: { scarto_pct: 2, scarto_euro: 5, attesa_giorni: 60, sua_pct: null as null, sua_euro: null as null, sue_giorni: null as null }, isLoading: false, isError: false }),
     useSalvaSoglieDiscordanze: () => m(stato.discordanze),
   };
 });

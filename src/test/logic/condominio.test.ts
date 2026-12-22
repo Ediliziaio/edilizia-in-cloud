@@ -8,18 +8,18 @@ const contatore = () => { let n = 0; return () => `id${++n}`; };
 const MILLE_24 = [41.667, 38.2, 55.13, 29.9, 44.44, 47.1, 36.05, 51.3, 39.99, 42.42, 40.4, 45.5, 33.33, 48.8, 37.7, 52.2, 31.1, 43.21, 46.64, 35.35, 49.49, 34.34, 50.05];
 const CON_24 = [...MILLE_24, Math.round((1000 - MILLE_24.reduce((s, x) => s + x, 0)) * 1000) / 1000];
 const grezzo = (extra: Record<string, unknown> = {}) => ({
-  importi_visibili: true, versione: 3, quote_attive: true, amministratore: null,
+  importi_visibili: true, versione: 3, quote_attive: true, amministratore: null as null,
   proprieta: CON_24.map((_, i) => ({ id: `p${i}`, nome: `Proprietario ${i + 1}`, unita: `Int. ${i + 1}` })),
   tabelle: [
     { id: "gen", nome: "Generale", valori: Object.fromEntries(CON_24.map((v, i) => [`p${i}`, v])) },
     { id: "asc", nome: "Ascensore", valori: { p0: 0, p1: 400, p2: 600 } },
   ],
   lavori: [
-    { id: "tetto", cliente: "condo", pattuito: 83333.33, contratto: 83333.33, aliquota: 10, quote_iva: null, tabella: null },
-    { id: "ascensore", cliente: "condo", pattuito: 1000, contratto: 1000, aliquota: 22, quote_iva: null, tabella: "asc" },
-    { id: "bagno", cliente: "rossi", pattuito: 9000, contratto: 9000, aliquota: 10, quote_iva: null, tabella: null },
+    { id: "tetto", cliente: "condo", pattuito: 83333.33, contratto: 83333.33, aliquota: 10, quote_iva: null as null, tabella: null as null },
+    { id: "ascensore", cliente: "condo", pattuito: 1000, contratto: 1000, aliquota: 22, quote_iva: null as null, tabella: "asc" },
+    { id: "bagno", cliente: "rossi", pattuito: 9000, contratto: 9000, aliquota: 10, quote_iva: null as null, tabella: null as null },
   ],
-  versamenti: [{ id: "v1", proprieta: "p0", importo: 1000.5, data: "2026-12-01", nota: null }], ...extra,
+  versamenti: [{ id: "v1", proprieta: "p0", importo: 1000.5, data: "2026-12-01", nota: null as null }], ...extra,
 });
 
 describe("riparto", () => {

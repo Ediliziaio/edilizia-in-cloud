@@ -9,12 +9,12 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("@/integrations/supabase/client", () => {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "not"]) q[m] = () => q;
-  q.in = async () => ({ data: righe.data, error: null });
+  q.in = async () => ({ data: righe.data, error: null as null });
   return { supabase: { from: () => q, rpc } };
 });
 import { giornoDellaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 
-const piano = (altro = {}) => ({ id: "p1", impianto_id: "i1", ultima_esecuzione: null, attivo: true, ...altro });
+const piano = (altro = {}) => ({ id: "p1", impianto_id: "i1", ultima_esecuzione: null as null, attivo: true, ...altro });
 const chiama = () => proponiVisitaFatta({ companyId: "c1", ids: ["t1"], t: (s) => s, queryClient: new QueryClient() });
 
 beforeEach(() => { vi.clearAllMocks(); rpc.mockResolvedValue({ error: null }); });

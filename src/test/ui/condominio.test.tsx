@@ -22,7 +22,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.permessi }));
 vi.mock("@/hooks/useGeneraleRendiconto", () => ({ caricaAziendaDocumento: vi.fn() }));
 vi.mock("@/hooks/useCompanyCustomers", () => ({ useCompanyCustomers: () => ({ data: [
-  { id: "c1", business_name: "Condominio Verdi", first_name: null, last_name: null }, { id: "c2", business_name: "Condominio Blu", first_name: null, last_name: null },
+  { id: "c1", business_name: "Condominio Verdi", first_name: null as null, last_name: null as null }, { id: "c2", business_name: "Condominio Blu", first_name: null as null, last_name: null as null },
   { id: "c3", business_name: null, first_name: "Mario", last_name: "Rossi" },
 ] }) }));
 vi.mock("@/hooks/useCommesseGenerali", async (vero) => ({
@@ -40,11 +40,11 @@ const riepilogo = leggiRiepilogo({
   permessi: { importi: true, costi: false, margini: false },
 })!;
 const PIENO = {
-  importi_visibili: true, versione: 2, quote_attive: false, amministratore: { id: "a", nome: "Studio Neri", telefono: "333 1", email: null },
+  importi_visibili: true, versione: 2, quote_attive: false, amministratore: { id: "a", nome: "Studio Neri", telefono: "333 1", email: null as null },
   proprieta: [{ id: "p1", nome: "Anna Bianchi", unita: "Int. 1" }, { id: "p2", nome: "Verdi srl", unita: null }],
   tabelle: [{ id: "gen", nome: "Generale", valori: { p1: 400, p2: 600 } }],
-  lavori: [{ id: "tetto", cliente: "c1", cliente_nome: "Condominio Verdi", pattuito: 1000, contratto: 1000, aliquota: 10, quote_iva: null, tabella: null },
-    { id: "bagno", cliente: "c3", cliente_nome: "Mario Rossi", pattuito: 500, contratto: 500, aliquota: 10, quote_iva: null, tabella: null }],
+  lavori: [{ id: "tetto", cliente: "c1", cliente_nome: "Condominio Verdi", pattuito: 1000, contratto: 1000, aliquota: 10, quote_iva: null as null, tabella: null as null },
+    { id: "bagno", cliente: "c3", cliente_nome: "Mario Rossi", pattuito: 500, contratto: 500, aliquota: 10, quote_iva: null as null, tabella: null as null }],
   versamenti: [{ id: "v1", proprieta: "p1", importo: 100, data: "2026-12-01", nota: "acconto" }],
 };
 const vedi = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);

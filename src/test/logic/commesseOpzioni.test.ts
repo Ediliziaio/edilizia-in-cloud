@@ -68,7 +68,7 @@ describe("altre imprese", () => {
 
 describe("unità in affitto", () => {
   const u = (id: string, over: Partial<UnitaGenerale> = {}) => ({ orderId: id, sigla: id, nome: id, stato: "libera", listino: 200_000, trattato: null, rogito: null, divisaIl: null, movimenti: [], mq: 80, millesimi: null, ...over }) as unknown as UnitaGenerale;
-  const affitto = { inquilino: "Rossi", canone: 650, dal: null, scadenza: "2027-02-01" } as const;
+  const affitto = { inquilino: "Rossi", canone: 650, dal: null as string | null, scadenza: "2027-02-01" } as const;
   const tutte = [u("A1"), u("A2", { affitto }), u("A3", { affitto, stato: "compromesso", trattato: 190_000 })];
   it("non è fra le libere, il canone si somma e una venduta resta venduta", () => {
     const v = riepilogoVendite({ unita: tutte, permessi: { importi: true, costi: true, margini: true, modifica: true } });

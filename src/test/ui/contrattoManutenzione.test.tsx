@@ -28,8 +28,8 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.permessi }));
-vi.mock("@/components/manutenzione/NuovoImpiantoWizard", () => ({ NuovoImpiantoWizard: () => null }));
-vi.mock("@/components/tickets/CreaFatturaAssistenzaDialog", () => ({ CreaFatturaAssistenzaDialog: (p: Record<string, unknown>) => { m.fattura = p; return null; } }));
+vi.mock("@/components/manutenzione/NuovoImpiantoWizard", () => ({ NuovoImpiantoWizard: (): null => null }));
+vi.mock("@/components/tickets/CreaFatturaAssistenzaDialog", () => ({ CreaFatturaAssistenzaDialog: (p: Record<string, unknown>): null => { m.fattura = p; return null; } }));
 import { MacroManutenzione } from "@/components/orders/generali/MacroManutenzione";
 
 const ORA = "2026-12-22";
