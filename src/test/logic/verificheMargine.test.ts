@@ -43,6 +43,9 @@ describe("Segnali del conto economico", () => {
       dateOrdini: ["2025-12-03", ...Array(5).fill("2026-11-19")] }))
       .toEqual({ eccessoFasi: 9982.18, dopoFine: 5, rischioDaImpegni: 0 });
     expect(verificheMargine({ ...input, fasi: [{ importo_venduto: 15800 }, {}] }).eccessoFasi).toBe(0);
+    // A contratto zero (o negativo) ogni venduto è oltre: prima taceva (A11).
+    expect(verificheMargine({ ...input, contratto: 0, fasi: [{ importo_venduto: 100 }] }).eccessoFasi).toBe(100);
+    expect(verificheMargine({ ...input, contratto: 0, fasi: [{}] }).eccessoFasi).toBe(0);
   });
 });
 

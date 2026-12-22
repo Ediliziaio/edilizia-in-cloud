@@ -12,7 +12,7 @@ import { conAvvisi, type VoceImportata } from "@/lib/computo/importaVoci";
 import { filtraDocumenti, vociDaPreventivo, type DocumentoGestionale, type RigaPreventivo } from "@/lib/orders/fasiDaComputo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-export interface FonteGestionale { nome: string; tipo: "computo" | "preventivo" }
+export interface FonteGestionale { nome: string; tipo: "computo" | "preventivo"; id: string }
 
 const STATI: Record<string, string> = {
   draft: "Bozza", bozza: "Bozza", sent: "Inviato", inviato: "Inviato", viewed: "Visto", accepted: "Accettato",
@@ -93,7 +93,7 @@ export function DocumentiDelGestionale({ companyId, mostraImporti, onScelto, sol
   const scegli = (d: DocumentoGestionale) => scelta.mutate(d, {
     onSuccess: voci => {
       if (!voci.length) { toast.error(tr("Nessuna voce da importare"), { description: tr("«{titolo}» non ha righe con una descrizione.", { titolo: String(d.titolo ?? "") }) }); return; }
-      onScelto(voci, { nome: d.numero ? `Preventivo ${d.numero}` : d.titolo, tipo: d.tipo });
+      onScelto(voci, { nome: d.numero ? `Preventivo ${d.numero}` : d.titolo, tipo: d.tipo, id: d.id });
     },
     onError: e => toast.error(tr("Documento non aperto"), { description: userErrorMessage(e, e instanceof Error ? e.message : "Riprova.") }),
   });

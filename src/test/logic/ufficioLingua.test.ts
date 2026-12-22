@@ -1286,6 +1286,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OrderUsciteCard.tsx",
     "src/components/orders/OrderWarehouseExitsCard.tsx",
     "src/components/orders/OrderWorkPhases.tsx",
+    "src/components/orders/VendutoOltreContratto.tsx",
     "src/components/orders/OrderWorkspaceNav.tsx",
     "src/components/orders/OrdersCollectionProgress.tsx",
     "src/components/orders/OrdersMonthlyChart.tsx",
