@@ -72854,6 +72854,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere la registrazione contabile.": "مقدرتش أقرا القيد المحاسبي.",
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "الدفع لسه مدخلش المحاسبة: بيتسجل لوحده خلال 15 دقيقة.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "القيد رقم {numero}/{esercizio} بتاريخ {data} · {causale}",
+  "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "الأرصدة الافتتاحية لسنة {anno} ناقصة: السنة المحاسبية {prima} لسه ما اتقفلتش، فالميزانية بتعرض حركات {anno} بس. الأرصدة بتترحّل لوحدها لما تقفل {prima}.",
   "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "افتتاح السنة المحاسبية ناقص: مفيش قيود للسنة اللي فاتت، يعني الأرصدة الافتتاحية للبنك والمديونيات مش في الدفاتر. الميزانية بتعرض حركات {anno} بس. سجّل الأرصدة في أول يناير بقيد يدوي.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "البنك: المحاسبة متطابقة مع الكشف، بس فيه حاجات لازم تتصلح",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "البنك: المحاسبة مختلفة عن الكشف بمقدار {differenza}",
