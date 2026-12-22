@@ -1,5 +1,5 @@
 import { readAllPages } from "@/lib/personale/readAllPages";
-import { sceltaCoerente, separaPdfDuplicati } from "@/lib/paghe/identitaDocumento";
+import { nomeEstraneo, sceltaCoerente, separaPdfDuplicati } from "@/lib/paghe/identitaDocumento";
 /**
  * «Carica dal consulente»: il titolare trascina il PDF del mese (o più file, o
  * uno ZIP), il gestionale lo divide per persona e mostra un'anteprima — chi,
@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { abbinaProfilo, NOMI_MESI, periodoPrevalente, TIPI_DOCUMENTO, type ProfiloPerAbbinamento, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { espandiFile, leggiFile, ritagliaPdf, type DocumentoDaFile } from "@/lib/paghe/pdfBustePaga";
-import { chiaveBusta, esitoBusta, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
+import { chiaveBusta, esitoBusta, mensilitaDelMese, nettoDiverso, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
 import { MENSILITA, type MensilitaBusta } from "@/lib/paghe/mensilita";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -34,6 +34,8 @@ interface RigaAnteprima extends DocumentoDaFile {
   profiloId: string | null;
   abbinatoPer: "codice_fiscale" | "scelto" | null;
   alDipendente: boolean;
+  /** Netto diverso dalla busta già caricata: la corregge, oppure quella di prima era un'altra mensilità. */
+  rispetto?: "corregge" | "precedente";
 }
 
 interface Profilo extends ProfiloPerAbbinamento { attivo: boolean | null }
@@ -136,14 +138,31 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
   };
   const chiavi = righe.map(chiaveRiga);
   const doppie = new Set(chiavi.filter((k, i) => k && chiavi.indexOf(k) !== i));
+  const presenteDi = (r: RigaAnteprima) => presentiQuery.data?.get(chiaveRiga(r) ?? "");
+  // Un altro netto per la stessa persona e lo stesso mese: può essere una correzione, o la tredicesima letta come
+  // stipendio (questa, o quella già caricata). Si chiede: sostituirla in silenzio farebbe sparire un pagamento.
+  const diverse = righe.filter((r) => {
+    const p = r.alDipendente && (r.mensilita ?? "ordinaria") === "ordinaria" ? presenteDi(r) : undefined;
+    return p?.netto != null && nettoDiverso(p, r.netto);
+  });
+  const altreMensilita = new Set(diverse.map((r) => mensilitaDelMese(r.mese ?? periodo?.mese)));
+  const altraMensilita: MensilitaBusta = altreMensilita.size === 1 ? [...altreMensilita][0]! : "aggiuntiva";
+  const decidi = (patch: Partial<RigaAnteprima>) => {
+    const quali = new Set(diverse.map((r) => r.chiave));
+    setRighe((tutte) => tutte.map((x) => (quali.has(x.chiave) ? { ...x, rispetto: undefined, ...patch } : x)));
+  };
+  const deciso = (come: RigaAnteprima["rispetto"]) => diverse.every((r) => r.rispetto === come);
   const avvisoRiga = (r: RigaAnteprima) => {
     const k = chiaveRiga(r);
     if (!k) return null;
     if (doppie.has(k)) return tTesto("Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.");
-    const presente = presentiQuery.data?.get(k);
+    const presente = presenteDi(r);
+    if (!r.alDipendente) return presente ? tTesto("Solo in archivio: il cedolino del mese resta quello già caricato.") : tTesto("Solo in archivio: niente cedolino né scadenza di pagamento.");
+    if (presente && r.rispetto === "precedente" && diverse.includes(r)) return tTesto("Quella già caricata, {netto}, diventa: {mensilita}.", { netto: formatCurrency(Number(presente.netto)), mensilita: tTesto(MENSILITA[altraMensilita]) });
     const esito = presente ? esitoBusta(presente, r.netto) : null;
     if (esito === "pagata") return tTesto("Già pagata con un netto di {netto}: questa busta resta in archivio. Per usarla, storna prima il pagamento nello Scadenzario.", { netto: formatCurrency(Number(presente!.netto)) });
     if (esito === "consegnata") return tTesto("Il dipendente ha già la busta di questo mese: la nuova la sostituisce quando la pubblichi.");
+    if (presente?.netto != null && nettoDiverso(presente, r.netto)) return tTesto("Prende il posto della busta già caricata, con un netto di {netto}.", { netto: formatCurrency(Number(presente.netto)) });
     return null;
   };
   const cambia = (chiave: string, patch: Partial<RigaAnteprima>) => setRighe((r) => r.map((x) => (x.chiave === chiave ? { ...x, ...patch } : x)));
@@ -174,7 +193,9 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
 
   const conflitto = righe.some(r => r.profiloId && !SENZA_PERSONA.includes(r.tipo)
     && !sceltaCoerente(r.codiceFiscale, profiliPerId.get(r.profiloId), profili));
-  const sospeso = doppie.size > 0 || !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
+  // Senza sapere cosa c'è già non si salva: una busta potrebbe sostituirne un'altra senza che nessuno lo veda.
+  const presentiIgnoti = anni.length > 0 && !presentiQuery.data;
+  const sospeso = doppie.size > 0 || presentiIgnoti || diverse.some((r) => !r.rispetto) || !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
   const mancaDestinatario = conteggio.senzaPersona > 0 || conteggio.senzaAnagrafica > 0;
   const salva = async (pubblica: boolean) => {
     if (sospeso || (pubblica && mancaDestinatario)) return;
@@ -182,6 +203,13 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
     const caricati: string[] = [];
     let inviato = false;
     try {
+      // La tredicesima era entrata come stipendio: prima le si dà il suo nome, poi arriva la busta del mese.
+      const precedenti = diverse.filter((r) => r.rispetto === "precedente").map((r) => presenteDi(r)?.id).filter(Boolean);
+      if (precedenti.length) {
+        const { error } = await supabase.rpc("paghe_cambia_mensilita" as never, { p_company: companyId, p_cedolini: precedenti, p_mensilita: altraMensilita } as never);
+        if (error) throw new Error(error.code === "P0001" ? error.message : tTesto("Salvataggio non riuscito"));
+        await presentiQuery.refetch();
+      }
       const documenti = [];
       for (const r of righe) {
         const anno = r.anno ?? periodo?.anno ?? null;
@@ -331,6 +359,15 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
               </div>
             )}
 
+            {diverse.length > 0 && (
+              <div role="group" aria-label={tTesto("Buste con un netto diverso")} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="flex gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{tTesto("Netto diverso dalla busta già caricata: {n}. Cosa sono?", { n: diverse.length })}</p>
+                <Button size="sm" className="h-8" variant={deciso("corregge") ? "default" : "outline"} aria-pressed={deciso("corregge")} onClick={() => decidi({ rispetto: "corregge" })}>{tTesto("Correzioni")}</Button>
+                <Button size="sm" className="h-8" variant="outline" onClick={() => decidi({ mensilita: altraMensilita })}>{tTesto(MENSILITA[altraMensilita])}</Button>
+                <Button size="sm" className="h-8" variant={deciso("precedente") ? "default" : "outline"} aria-pressed={deciso("precedente")} onClick={() => decidi({ rispetto: "precedente" })}>{tTesto("Quelle di prima: {mensilita}", { mensilita: tTesto(MENSILITA[altraMensilita]) })}</Button>
+              </div>
+            )}
+
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
@@ -375,7 +412,8 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                               </SelectContent>
                             </Select>
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
-                              {r.abbinatoPer === "codice_fiscale" ? <span className="text-green-700">{tTesto("Riconosciuto dal codice fiscale")}</span>
+                              {r.profiloId && nomeEstraneo(r.nome, profiliPerId.get(r.profiloId)) ? <span className="font-medium text-amber-700">{tTesto("Sulla busta c'è scritto {nome}: controlla la persona", { nome: String(r.nome ?? "") })}</span>
+                                : r.abbinatoPer === "codice_fiscale" ? <span className="text-green-700">{tTesto("Riconosciuto dal codice fiscale")}</span>
                                 : r.abbinatoPer === "scelto" ? tTesto("Scelto a mano")
                                 : r.nome ? tTesto("Sulla busta: {nome}", { nome: String(r.nome ?? "") }) : tTesto("Nome non trovato sulla pagina")}
                             </p>
@@ -413,6 +451,12 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         )}
 
         {conflitto && <p role="alert" className="text-destructive">{tTesto("Controlla il codice fiscale e la persona selezionata.")}</p>}
+        {presentiIgnoti && presentiQuery.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {tTesto("Non riesco a leggere le buste già caricate, e senza non posso dirti cosa cambia.")}{" "}
+            <button type="button" className="underline" onClick={() => void presentiQuery.refetch()}>{tTesto("Riprova")}</button>
+          </p>
+        )}
         <DialogFooter className="gap-2 sm:justify-between">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             {righe.length > 0 && <><CheckCircle2 className="h-3.5 w-3.5 text-green-600" />{tTesto("{n} documenti arriveranno ai dipendenti, con un avviso", { n: conteggio.alDipendente })}</>}

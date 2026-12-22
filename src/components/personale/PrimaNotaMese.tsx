@@ -1,4 +1,5 @@
-import { usePagheAltrove } from "@/hooks/usePagheScoperte";
+import { useDoveCosto, usePagheAltrove, type DoveCosto } from "@/hooks/usePagheScoperte";
+import { CostoAltrove } from "./CostoAltrove";
 import {
   contoInsolito,
   contoPaghe,
@@ -76,7 +77,7 @@ type Stato = {
   f24: { id: string; saldo: number; ok: boolean }[];
   // Mesi con cedolini e senza prima nota paghe: bloccano la chiusura dell'esercizio.
   scoperti?: { anno: number; mese: number; cedolini: number; netti: number }[];
-  altrove?: { motivo: string; data: string } | null;
+  altrove?: { motivo: string; data: string; dove: DoveCosto } | null;
 };
 const euro = (v: number) => formatCurrency(v / 100);
 const field = "rounded-md border bg-background p-2 text-sm";
@@ -112,8 +113,9 @@ export function PrimaNotaMese({
   const [ok, O] = useState(false);
   const [replace, X] = useState(false);
   const [revision, U] = useState(0);
-  const [motivoAltrove, setMotivoAltrove] = useState<string>();
+  const [segnaAltrove, setSegnaAltrove] = useState(false);
   const altrove = usePagheAltrove(company, anno);
+  const doveCosto = useDoveCosto();
   async function rpc<T>(action: string, input: object = {}): Promise<T> {
     const { data, error } = await supabase.rpc(
       "paghe_mese" as never,
@@ -604,45 +606,34 @@ export function PrimaNotaMese({
           </span>
           {s.scoperti.some((m) => m.anno === anno && m.mese === mese) &&
             !s.solaLettura &&
-            (motivoAltrove == null ? (
+            (segnaAltrove ? (
+              <CostoAltrove
+                bottone={t("Salva")}
+                disabled={busy}
+                onSalva={(scelta) =>
+                  void run(async () => {
+                    await altrove.mutateAsync({ mesi: [mese], ...scelta });
+                    setSegnaAltrove(false);
+                    M("Mese segnato come registrato altrove");
+                    U((n) => n + 1);
+                  })
+                }
+              />
+            ) : (
               <button
                 type="button"
                 className="ml-auto text-primary"
-                onClick={() => setMotivoAltrove("")}
+                onClick={() => setSegnaAltrove(true)}
               >
                 Il costo di questo mese è registrato altrove
               </button>
-            ) : (
-              <span className="ml-auto flex items-center gap-2">
-                <input
-                  aria-label="Dove è registrato il costo del personale"
-                  className={field + " w-72"}
-                  placeholder="Es. registrato dal commercialista"
-                  value={motivoAltrove}
-                  onChange={(e) => setMotivoAltrove(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className={primary}
-                  disabled={motivoAltrove.trim().length < 5}
-                  onClick={() =>
-                    void run(async () => {
-                      await altrove.mutateAsync({ mesi: [mese], motivo: motivoAltrove.trim() });
-                      setMotivoAltrove(undefined);
-                      M("Mese segnato come registrato altrove");
-                      U((n) => n + 1);
-                    })
-                  }
-                >
-                  Salva
-                </button>
-              </span>
             ))}
         </section>
       )}
       {s.altrove && (
         <p className="rounded-md bg-slate-50 px-3 py-2 text-muted-foreground">
-          Costo del personale registrato altrove: {s.altrove.motivo}
+          Costo del personale registrato altrove: {s.altrove.motivo} ·{" "}
+          {doveCosto(s.altrove.dove)}
           {!s.solaLettura && (
             <button
               type="button"

@@ -353,18 +353,52 @@ function trovaPeriodo(righe: string[]): RegExpMatchArray | null {
   return righe.join("\n").match(RE_MESE_ANNO);
 }
 
+/** Il «mese anno» scritto accanto a «PERIODO», senza cercarlo nel resto della pagina. */
+function periodoIntestazione(righe: string[]): RegExpMatchArray | null {
+  const i = righe.findIndex((r) => /PERIODO/.test(compatta(r)));
+  for (const r of i >= 0 ? righe.slice(i, i + 4) : []) {
+    const m = r.match(RE_MESE_ANNO);
+    if (m) return m;
+  }
+  return null;
+}
+
+// Come la scrivono i programmi paghe: «Tredicesima», «13.ma mensilità», «13^ mens.», «XIII mensilità», «Gratifica natalizia».
+const ORDINALE = "[.°º]?(?:MA|ESIMA|A|[\\^ª°º])\\.?";
+const RE_TREDICESIMA = new RegExp(`TREDICESIMA|(?:13${ORDINALE}|XIII(?:${ORDINALE})?)MENS|GRATIFICAS?(?:NATALIZIA|DIS?NATALE)`);
+const RE_QUATTORDICESIMA = new RegExp(`QUATTORDICESIMA|(?:14${ORDINALE}|XIV(?:${ORDINALE})?)MENS`);
+// Senza «mensilità» accanto, o senza l'ordinale, può essere un numero qualsiasi («13 mensilità» del contratto): vale solo nel mese giusto.
+const RE_TREDICESIMA_BREVE = /13(?:\.?MA|[\^ª])\.?$|13MENS/;
+const RE_QUATTORDICESIMA_BREVE = /14(?:\.?MA|[\^ª])\.?$|14MENS/;
+const RE_AGGIUNTIVA = /MENS(?:ILIT(?:A|À|A'))?\.?AGG/;
+// Ratei, conguagli e accantonamenti citano la tredicesima in ogni busta ordinaria. Nell'edilizia la gratifica natalizia matura
+// in Cassa Edile insieme alle ferie, e il prospetto la nomina tutto l'anno.
+const RE_NON_E_LA_MENSILITA = /RATE[OI]|MATURAT|ACCANT|ACCUMUL|CONGUAGL|FERIE|CASSA\s*EDILE/i;
+const MESI_DELLA_MENSILITA: Partial<Record<MensilitaBusta, number[]>> = { tredicesima: [12, 1], quattordicesima: [6, 7, 8] };
+const DATA_COMPATTA = `(?:${MESI.join("|").toUpperCase()})?/?(?:20\\d{2})?`;
+const TITOLO_COMPATTO = "(?:BUSTAS?PAGA|FOGLIOS?PAGA|CEDOLINO(?:S?PAGA)?|PROSPETTOS?(?:DIS?)?PAGA|LIBROS?UNICO(?:S?DELS?LAVORO)?|RETRIBUZIONE|COMPETENZE|MENSILIT(?:A|À)'?|MESE)";
+// Una riga fatta della sola dicitura, con davanti il titolo del foglio e accanto la data.
+const RE_SOLA_DICITURA = new RegExp(`^(${TITOLO_COMPATTO}?)[-–:.]*(?:DI|DELLA|DEL|PER)?(${DATA_COMPATTA})[-–:.]*((?:13|14|XIII|XIV|TREDICESIMA|QUATTORDICESIMA|GRATIFICA)[A-ZÀ'’\\^ª°º.]*?)[-–:.]*(?:DI|DEL|ANNO)?(${DATA_COMPATTA})$`);
+
 /**
  * La mensilità dell'intestazione («Periodo di retribuzione · Tredicesima 2026», «Dicembre 2026 Mens. agg.»).
  * Si guarda solo la riga del periodo e quelle subito sotto, o una riga fatta della sola dicitura: fra le voci
  * di una busta ordinaria «tredicesima» compare sempre (ratei, conguagli).
+ *
+ * `mese` è il mese della busta, se si legge: una dicitura isolata vale solo dove quella mensilità si paga
+ * davvero. Se è scritta accanto al mese vale sempre.
  */
-export function mensilitaBusta(righe: string[]): MensilitaBusta | null {
+export function mensilitaBusta(righe: string[], mese: number | null = null): MensilitaBusta | null {
+  const nelMese = (m: MensilitaBusta) => mese == null || (MESI_DELLA_MENSILITA[m]?.includes(mese) ?? true);
   const leggi = (r: string): MensilitaBusta | null => {
-    if (RE_IMPORTO_UNO.test(r) || /RATE[OI]|MATURAT/i.test(r)) return null;
+    if (RE_IMPORTO_UNO.test(r) || RE_NON_E_LA_MENSILITA.test(r)) return null;
     const c = compatta(r);
-    if (/TREDICESIMA|13(MA|A|\^|ª|°)?\.?MENS/.test(c)) return "tredicesima";
-    if (/QUATTORDICESIMA|14(MA|A|\^|ª|°)?\.?MENS/.test(c)) return "quattordicesima";
-    if (/MENS(ILIT(A|À|A'))?\.?AGG/.test(c)) return "aggiuntiva";
+    const accantoAlMese = RE_MESE_ANNO.test(r);
+    if (RE_TREDICESIMA.test(c)) return accantoAlMese || nelMese("tredicesima") ? "tredicesima" : null;
+    if (RE_QUATTORDICESIMA.test(c)) return accantoAlMese || nelMese("quattordicesima") ? "quattordicesima" : null;
+    if (RE_AGGIUNTIVA.test(c)) return "aggiuntiva";
+    if (mese === 12 && RE_TREDICESIMA_BREVE.test(c)) return "tredicesima";
+    if ((mese === 6 || mese === 7) && RE_QUATTORDICESIMA_BREVE.test(c)) return "quattordicesima";
     return null;
   };
   const i = righe.findIndex((r) => /PERIODO/.test(compatta(r)));
@@ -372,9 +406,24 @@ export function mensilitaBusta(righe: string[]): MensilitaBusta | null {
     const m = leggi(r);
     if (m) return m;
   }
+  const primoImporto = righe.findIndex((r) => RE_IMPORTO_UNO.test(r));
+  for (const [k, r] of righe.entries()) {
+    const m = compatta(r).match(RE_SOLA_DICITURA);
+    if (!m) continue;
+    // La parola da sola è un titolo in testa al foglio; dopo il primo importo è un'etichetta dei ratei o degli accantonamenti.
+    const nuda = !m[1] && !m[2] && !m[4] && !m[3]!.includes("MENS");
+    if (nuda && primoImporto >= 0 && k > primoImporto) continue;
+    const letta = leggi(r);
+    if (letta) return letta;
+  }
+  return null;
+}
+
+/** «Tredicesima 2026» senza il mese: è dicembre di quell'anno. */
+function periodoTredicesima(righe: string[]): { mese: number; anno: number } | null {
   for (const r of righe) {
-    if (!/^(BUSTAPAGA|CEDOLINO|PROSPETTOPAGA)?(DI)?(TREDICESIMA|QUATTORDICESIMA)(MENSILIT(A|À|A'))?((DICEMBRE|GIUGNO|LUGLIO)?20\d{2})?$/.test(compatta(r))) continue;
-    return leggi(r);
+    const m = compatta(r).match(/(?:TREDICESIMA|GRATIFICAS?NATALIZIA|13[.°º]?(?:MA|A|[\^ª°º])\.?MENS)(?:MENSILIT(?:A|À)'?|ILIT(?:A|À)'?)?[-–:.]*(?:DEL|ANNO)?(20\d{2})(?!\d)/);
+    if (m && !RE_IMPORTO_UNO.test(r)) return { mese: 12, anno: Number(m[1]) };
   }
   return null;
 }
@@ -489,9 +538,10 @@ export function leggiPagina(righe: string[], indice: number): PaginaLetta {
   const tipo = classifica(testo);
   const intestatario = tipo === "riepilogo" ? null : codiceFiscaleIntestatario(righe);
   const cf = intestatario?.cf ?? null;
-  const periodo = trovaPeriodo(righe);
-  const aParole = periodo ? { mese: MESI.indexOf(periodo[1].toLowerCase()) + 1, anno: Number(periodo[2]) } : null;
-  const mensilita = tipo === "cedolino" ? mensilitaBusta(righe) : null;
+  const inParole = (m: RegExpMatchArray | null) => (m ? { mese: MESI.indexOf(m[1].toLowerCase()) + 1, anno: Number(m[2]) } : null);
+  const vicino = inParole(periodoIntestazione(righe));
+  const mensilita = tipo === "cedolino" ? mensilitaBusta(righe, vicino?.mese ?? null) : null;
+  const aParole = vicino ?? (mensilita === "tredicesima" ? periodoTredicesima(righe) : null) ?? inParole(trovaPeriodo(righe));
   const quando = aParole ?? (tipo === "f24" ? periodoF24(righe) : null);
   return {
     indice,
