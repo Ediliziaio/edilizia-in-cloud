@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 const Panel = lazy(() => import("./TaskDetailPanel").then(m => ({ default: m.TaskDetailPanel })));
 
 // Una riga di registro non autorizza la lettura della scheda. Rileggerla sempre con la sessione corrente.
-export function TaskById({ id, company, close }: { id: string; company: string; close: () => void }) {
+export function TaskById({ id, company, close, onSaved }: { onSaved?: () => void; id: string; company: string; close: () => void }) {
   const { user, role, effectiveCompany } = useAuth();
   const access = usePermissions();
   const t = useT();
@@ -33,5 +33,5 @@ export function TaskById({ id, company, close }: { id: string; company: string; 
   const loading = <Button type="button" variant="outline" onClick={close}>{t("Caricamento…")} · {t("Annulla")}</Button>;
   if (detail.isError) return <Button type="button" variant="outline" onClick={close}>{t("Attività non disponibile · Chiudi")}</Button>;
   if (detail.isPending || !detail.isFetchedAfterMount) return loading;
-  return <Suspense fallback={loading}><Panel task={detail.data} onClose={close}/></Suspense>;
+  return <Suspense fallback={loading}><Panel task={detail.data} onClose={close} onSaved={onSaved}/></Suspense>;
 }

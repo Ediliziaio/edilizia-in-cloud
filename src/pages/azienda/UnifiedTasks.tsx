@@ -1215,7 +1215,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
         </AlertDialogContent>
       </AlertDialog>
 
-      <TaskDialog
+      <TaskDialog workspace
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         task={editingTask}

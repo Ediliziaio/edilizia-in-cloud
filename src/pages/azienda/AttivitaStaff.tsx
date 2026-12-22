@@ -109,6 +109,7 @@ const TaskInbox=lazy(()=>import("@/components/attivita/TaskInbox"));
 const TaskChangeLog = lazy(() => import("@/components/attivita/TaskMore").then(m=>({default:m.TaskChangeLog})));
 const TaskMore = lazy(() => import("@/components/attivita/TaskMore"));
 const TaskDiscussion=lazy(()=>import("@/components/attivita/TaskDiscussion"));
+const TaskLinks=lazy(()=>import("@/components/attivita/TaskLinks").then(m=>({default:m.TaskLinks})));
 const TaskContext=lazy(()=>import("@/components/attivita/TaskDocuments").then(m=>({default:m.TaskContext})));
 const ProjectPicker=lazy(()=>import("@/components/attivita/ProgettiInterni").then(m=>({default:m.ProjectPicker})));
 const caricaViste = () => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro}));
@@ -380,12 +381,12 @@ type EditorOptions = {
   taskStatuses: ReturnType<typeof useTaskStatuses>["statuses"];
   ricorda?: (id: string) => void;
   busy?: boolean;
-  external?: { task: any; onClose: () => void };
+  external?: { onSaved?: () => void; task: any; onClose: () => void };
 };
 
-export function ExistingTaskEditor({ task, onClose }: NonNullable<EditorOptions["external"]>) {
+export function ExistingTaskEditor({ task, onClose, onSaved }: NonNullable<EditorOptions["external"]>) {
   const { statuses } = useTaskStatuses(task.company_id, [task.status]);
-  const { dialog } = useTaskEditor({filteredTasks: [], taskStatuses: statuses, external: {task, onClose}});
+  const { dialog } = useTaskEditor({filteredTasks: [], taskStatuses: statuses, external: {task, onClose, onSaved}});
   return dialog;
 }
 
@@ -504,7 +505,45 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
   });
 
-  const mutationBusy = !!busy || createTask.isPending || updateTask.isPending;
+  const removeTask = useMutation({
+    mutationFn: async () => {
+      checkWrite();
+      if (!editingTask?.updated_at || !isAdmin) throw new Error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare."));
+      const {error} = await supabase.from("tasks").delete().eq("company_id",companyId!)
+        .eq("id",editingTask.id).eq("updated_at",editingTask.updated_at).select("id").single();
+      if (error) throw error;
+      await logTaskActivity({companyId:companyId!,userId:user!.id,taskId:editingTask.id,
+        taskTitle:editingTask.title,eventType:"task_deleted",description:"ha eliminato l'attività",
+        beforeSnapshot:editingTask,importance:"high"});
+    },
+    onSuccess: async () => {
+      await invalidate();
+      external?.onSaved?.();
+      setDialogOpen(false);
+    },
+    onError: () => toast.error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare.")),
+    onSettled: () => { taskSaveRef.current=false; },
+  });
+  const [moveTo,setMoveTo]=useState("");
+  const moveTask=useMutation({
+    mutationFn:async () => {
+      checkWrite();
+      if(!isAdmin || !editingTask?.order_id || !moveTo || !editingTask.updated_at) throw new Error();
+      const {data,error}=await supabase.rpc("attivita_sposta",{
+        p_company:companyId,p_task:editingTask.id,p_from:editingTask.order_id,p_to:moveTo,p_version:editingTask.updated_at,
+      });
+      if(error || data!==editingTask.id) throw error ?? new Error();
+    },
+    onSuccess:async()=>{
+      await invalidate();
+      external?.onSaved?.();
+      setDialogOpen(false);
+      toast.success(tr("Attività aggiornata"));
+    },
+    onError:()=>toast.error(tr("Non puoi collegare attività a questa commessa.")),
+    onSettled:()=>{taskSaveRef.current=false;},
+  });
+  const mutationBusy = moveTask.isPending || removeTask.isPending || !!busy || createTask.isPending || updateTask.isPending;
   const readOnlyDialog = loadingAccess || solaLettura || !!(editingTask && !isAdmin && (editingTask.assigned_to !== user?.id || editingTask.ufficio_id && editingTask.created_by !== user?.id));
 
   const defaultAssignee = user?.id;
@@ -519,7 +558,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     setFormAssignedTo(defaultAssignee ?? "");
     setFormCollegamento(null);
     setFormOffice("");
-    setRelated({}); setExtra({});setInternal(undefined); setFormOrder("");
+    setMoveTo(""); setRelated({}); setExtra({});setInternal(undefined); setFormOrder("");
     setCollaboration(false); setExpanded(false);
     setDialogOpen(true);
   }, [solaLettura, defaultAssignee, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
@@ -532,7 +571,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     setFormStatus(t.status ?? "da_fare");
     setFormAssignedTo(t.assigned_to ?? "");
     setFormOffice(t.ufficio_id ?? "");
-    setRelated({}); setExtra({});setInternal(undefined); setFormOrder(t.order_id ?? "");
+    setMoveTo(""); setRelated({}); setExtra({});setInternal(undefined); setFormOrder(t.order_id ?? "");
     setFormCollegamento(collegamentoDelTask(t));
     setCollaboration(false); setExpanded(false);
     setDialogOpen(true);
@@ -554,10 +593,10 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     if (editingTask) {
       const updates: any = { ...extra,...related,id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
       if (isAdmin && (internal!==undefined || formOrder)) updates.internal_project_id=formOrder?null:internal||null;
-      if (canLinkOrder) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
+      if (canLinkOrder && formOrder !== (editingTask.order_id ?? "")) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
       if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
       if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
-      updateTask.mutate(updates, { onSuccess: () => setDialogOpen(false) });
+      updateTask.mutate(updates, { onSuccess: () => { external?.onSaved?.(); setDialogOpen(false); } });
     } else {
       createTask.mutate({ extra:{...extra,...related},internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
     }
@@ -574,16 +613,16 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
       toast.error(tr("Impossibile copiare il link"));
     }
   }
-  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
-  function stepTask(step:number){
-    const target=filteredTasks[position+step];
-    if(!target||!editingTask||mutationBusy)return;
-    const dirty=formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
+  const dirty=!!editingTask && (formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
       formPriority!==(editingTask.priority??"normale") || formStatus!==editingTask.status ||
       formDueDate!==(editingTask.due_date?.slice(0,10)??"") || formOrder!==(editingTask.order_id??"") ||
       formOffice!==(editingTask.ufficio_id??"") || formAssignedTo!==(editingTask.assigned_to??"") ||
       formCategory!==(editingTask.category??"altro") || Object.keys(related).length>0 || Object.keys(extra).length>0 || internal!==undefined ||
-      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask));
+      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask)));
+  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
+  function stepTask(step:number){
+    const target=filteredTasks[position+step];
+    if(!target||!editingTask||mutationBusy)return;
     if((dirty || !!document.querySelector(".task-workspace-body > section textarea:not(:placeholder-shown)")) &&
       !window.confirm("Lasciare la scheda e scartare le modifiche non salvate?")) return;
     openEdit(target);
@@ -702,10 +741,24 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
             <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
             <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
             <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
+              {companyId && dialogOpen && <Suspense fallback={null}><TaskLinks key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra}/></Suspense>}
               {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
               {canViewOrders && <div className="sm:col-span-2">
                 <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
                   disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
+                {isAdmin && editingTask?.order_id && editingTask.activity_scope==="ufficio" && !readOnlyDialog &&
+                  <details key={editingTask.id} className="mt-2 text-xs">
+                    <summary className="cursor-pointer text-primary">Sposta in un’altra commessa</summary>
+                    <p className="my-2 text-muted-foreground">Solo per attività autonome senza dipendenze o documenti. Salva prima eventuali modifiche.</p>
+                    <TaskOrderLink companyId={companyId} value={moveTo} disabled={dirty} onChange={setMoveTo}/>
+                    <Button type="button" className="mt-2" size="sm" variant="outline" disabled={dirty||!moveTo||moveTo===editingTask.order_id}
+                      onClick={()=>{
+                        if(!taskSaveRef.current && window.confirm("Spostare subito l’attività nella commessa selezionata?")){
+                          taskSaveRef.current=true;
+                          moveTask.mutate();
+                        }
+                      }}>Conferma spostamento</Button>
+                  </details>}
               </div>}
             {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
                 nella scheda del cliente né in quella dell'opportunità. */}
@@ -750,6 +803,14 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
             summary={{target:summaryTarget, base:taskBase, reveal:()=>setCollaboration(true)}} completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskDoneStatus(editingTask.status,taskStatuses)||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog} commentsReadOnly={external ? !!solaLettura : readOnlyDialog}/></Suspense>}
           </div>
           <DialogFooter className="gap-2">
+            {editingTask?.updated_at && isAdmin && !readOnlyDialog &&
+              <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" disabled={mutationBusy}
+                onClick={() => {
+                  if (!taskSaveRef.current && window.confirm(tr("Eliminare l’attività?")+" "+editingTask.title)) {
+                    taskSaveRef.current=true;
+                    removeTask.mutate();
+                  }
+                }}>{tr("Elimina")}</Button>}
             <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
             {editingTask && ricorda && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs max-sm:hidden"><Link to={`${regia}&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => { ricorda(editingTask.id); setDialogOpen(false); }}><ExternalLink className="h-3 w-3" />{tr("Apri {nome}", { nome: tr("Attività del team") })}</Link></Button>}
             {!readOnlyDialog && <Button type="submit" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Invio" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>

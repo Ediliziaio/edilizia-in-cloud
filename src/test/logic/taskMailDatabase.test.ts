@@ -20,7 +20,7 @@ create table task_checklist_items(task_id uuid,is_completed boolean);
 create table task_comments(id uuid,task_id uuid,user_id uuid,created_at timestamptz,mention_user_id uuid,notify_ids uuid[]);
 create table task_office_mentions(comment_id uuid,user_id uuid);
 `);
-    await db.exec(readFileSync("supabase/migrations/20291226130000_attivita_posta.sql", "utf8"));
+    await db.exec(readFileSync("supabase/migrations/20291229185500_attivita_posta.sql", "utf8"));
     await db.exec(`
 insert into tasks select gen_random_uuid(),i::text,'da_fare',null,null,auth.uid(),null,null,auth.uid() from generate_series(1,55)i;
 insert into notifications select company_id,assigned_to,'task',id,'task_assigned',false,false,now() from tasks;
@@ -43,7 +43,7 @@ update tasks set assigned_to=gen_random_uuid();
 assert jsonb_array_length(attivita_posta(auth.uid(),'unread'))=1;
 end $$;
 `);
-    await db.exec(readFileSync("supabase/rollback/20291226130000_attivita_posta.sql", "utf8"));
+    await db.exec(readFileSync("supabase/rollback/20291229185500_attivita_posta.sql", "utf8"));
     const result = await db.query("select attivita_posta(auth.uid(),'unread') as posta");
     expect(result.rows).toEqual([{ posta: [] }]);
   } finally {

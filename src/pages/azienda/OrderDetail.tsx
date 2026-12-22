@@ -2486,7 +2486,7 @@ function OrderDetailInner() {
 
       {/* Crea/assegna task dalle azioni rapide → task reale: l'attività
           compare nella lista del responsabile. Riusa il dialog standard. */}
-      <TaskDialog
+      <TaskDialog workspace
         open={taskDialogOpen}
         onOpenChange={setTaskDialogOpen}
         task={
