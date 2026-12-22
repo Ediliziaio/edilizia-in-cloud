@@ -124,7 +124,8 @@ export function useSecondaryTasks(company:string,path:string,params:URLSearchPar
     enabled:valid,retry:false,gcTime:0,
     queryFn:async()=>{
       const {data,error}=await supabase.from("tasks").select("id,title,status").eq("company_id",company)
-        .contains("linked_documents",[{kind,id}]).order("updated_at",{ascending:false}).limit(50);
+        // Come testo JSON: un elenco di oggetti il client lo scrive «[object Object]» e la ricerca fallisce.
+        .contains("linked_documents",JSON.stringify([{kind,id}])).order("updated_at",{ascending:false}).limit(50);
       if(error) throw error;
       return data;
     }
