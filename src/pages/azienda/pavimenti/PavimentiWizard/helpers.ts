@@ -6,6 +6,7 @@
  * completato vs incompleto). I calcoli economici stanno in
  * `@/lib/pavimenti/calcoli`.
  */
+import { passoDatiCompleto } from "@/lib/moduli/passoDati";
 import type { PavProgetto, PavComputoVoce, PavStato } from "@/types/pavimenti";
 
 export type PavWizardStepKey =
@@ -62,10 +63,8 @@ export function stepCompletion(
   const righe = computo ?? [];
   return {
     cliente: Boolean(p.cliente_id || p.cliente_nome || p.cliente_cognome),
-    immobile: Boolean(
-      // L'indirizzo dei lavori sta nel passo Cliente: qui restano il tipo di intervento e i dati dell'immobile.
-      p.immobile_tipo || p.tipo_intervento,
-    ),
+    // I dati che servono a quel lavoro (m², vani, unità…), non il solo tipo di immobile: le regole sono in passoDati.ts.
+    immobile: passoDatiCompleto("pavimenti", p),
     computo: righe.length > 0,
     media: false, // i media sono opzionali: completezza gestita nello StepMedia
     economia: Boolean(

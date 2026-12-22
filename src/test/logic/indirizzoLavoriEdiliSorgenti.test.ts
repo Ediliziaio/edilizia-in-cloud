@@ -51,13 +51,14 @@ describe.each(MODULI)("$slug: indirizzo dei lavori nel passo Cliente", ({ slug, 
     expect(pdf).not.toMatch(/etichetta: "indirizzo del cantiere"/);
   });
 
-  it("il passo Immobile è completo con il tipo o i dati dell'immobile, non con l'indirizzo", async () => {
+  it("il passo Immobile è completo con le misure che servono al lavoro, non con l'indirizzo né col solo tipo", async () => {
     const { stepCompletion } = await helpers();
     const completezza = (progetto: Record<string, unknown>) =>
       (stepCompletion as (p: Record<string, unknown>, c: unknown[]) => Record<string, boolean>)(progetto, []);
     expect(completezza({ cantiere_indirizzo: "Via Roma 4", cantiere_citta: "Torino" }).immobile).toBe(false);
-    expect(completezza({ immobile_tipo: "appartamento" }).immobile).toBe(true);
-    expect(completezza({ tipo_intervento: "rifacimento_completo" }).immobile).toBe(true);
+    expect(completezza({ immobile_tipo: "appartamento" }).immobile).toBe(false);
+    expect(completezza({ tipo_intervento: "rifacimento_completo" }).immobile).toBe(false);
+    expect(completezza({ tipo_intervento: "rifacimento_completo", immobile_superficie_mq: 40 }).immobile).toBe(true);
   });
 });
 
