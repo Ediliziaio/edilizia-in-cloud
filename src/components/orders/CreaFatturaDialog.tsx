@@ -1,3 +1,5 @@
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
+import { nomeDelSegnaposto, segnapostiRimasti } from "@/lib/condizioni/campi";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { ripartisciLordoIva, type QuoteIvaMista } from "@/lib/orders/ivaMista";
 import "./crea-fattura-dialog.css";
@@ -1106,6 +1108,12 @@ export function CreaFatturaDialog({
       return;
     }
 
+    const campiVuoti = segnapostiRimasti(causaleArr.join("\n"));
+    if (campiVuoti.length) {
+      toast.error(tr("Nelle clausole mancano: {campi}.", { campi: campiVuoti.map((c) => tr(nomeDelSegnaposto(c))).join(", ") }));
+      return;
+    }
+
     if (vatSplit && previewRighe.some(r => !r.natura_iva && ![10,22].includes(Number(r.aliquota_iva)))) {
       toast.error(tr("Verifica la ripartizione IVA"), {description:tr("Questo contratto ha IVA mista: indica il 10% o il 22% su ciascuna riga, oppure scegli esplicitamente il regime fiscale applicabile.")});
       return;
@@ -1878,9 +1886,13 @@ export function CreaFatturaDialog({
                     <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                       {tr("dalle tue condizioni")}
                     </span>
-                    <span className="block text-[11px] text-muted-foreground leading-snug line-clamp-2">{c.testo}</span>
+                    <span className="block text-[11px] text-muted-foreground leading-snug line-clamp-2">{testoClausola(c.id)}</span>
                   </label>
                 </div>
+                {!aziendaTolte.includes(c.id) && (
+                  <CompilaCampiNelTesto className="ml-6" testo={testoClausola(c.id)} onTesto={(v) => setTestiClausole((prev) => ({ ...prev, [c.id]: v }))}
+                    dati={{ quote: { client_name: customerName, total: totali.totale_documento } }} />
+                )}
               </div>
             ))}
             {clausoleMie.map((c) => rigaClausola(c.id, tr("Clausola aggiunta da te"), undefined, true))}

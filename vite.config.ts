@@ -449,6 +449,9 @@ export default defineConfig(({ command, mode }) => {
       "@radix-ui/react-dismissable-layer", "@radix-ui/react-focus-scope",
       "@radix-ui/react-portal", "@radix-ui/react-popper",
       "@radix-ui/react-collection", "react-remove-scroll",
+      // Due copie di prosemirror-model (22/12/2026): nell'editor Invio e «incolla» fallivano con
+      // «Can not convert <> to a Fragment».
+      "prosemirror-model",
     ],
   },
   // ────────────────────────────────────────────────────────────────────────

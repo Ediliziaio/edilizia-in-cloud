@@ -27,6 +27,7 @@ import { renderSrPdfHtml, countSrPdfPages, type SrPdfData } from "../_shared/srH
 import { coloreDelDocumento } from "../_shared/temaColori.ts";
 import { condizioniStandard } from "../_shared/condizioniStandard.ts";
 import { condizioniDelPreventivoDalServer } from "../_shared/condizioniArchivio.ts";
+import { valoriPerIlDocumento } from "../_shared/campiContratto.ts";
 import { buildMergeContext, substituteMergeTags } from "../_shared/quoteTemplateComposer.ts";
 import { CAMPI_IMMAGINE_SERRAMENTI, firmaImmaginiModello, firmatarioStorage } from "../_shared/immaginiModelloPdf.ts";
 
@@ -578,6 +579,7 @@ Deno.serve(async (req: Request) => {
               client_phone: prog.cliente_telefono ?? "",
               client_address: prog.cliente_indirizzo ?? "",
               created_at: prog.created_at,
+              custom_field_values: { _template_values: valoriPerIlDocumento(testo, prog.contratto_valori) },
               // Le tappe del pagamento del preventivo (solo percentuali: qui il totale col suo IVA non c'è):
               // l'Art. 4 le dice, invece di «come da condizioni di pagamento concordate».
               payment_phases: (Array.isArray(prog.pagamento_milestones) ? prog.pagamento_milestones : [])

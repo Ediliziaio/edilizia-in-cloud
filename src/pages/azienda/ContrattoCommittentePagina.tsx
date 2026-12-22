@@ -14,6 +14,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, Loader2, Plus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
+import { nomeDelSegnaposto, segnapostiRimasti } from "@/lib/condizioni/campi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCondizioniArchivio } from "@/hooks/useCondizioniArchivio";
 import { useToast } from "@/hooks/use-toast";
@@ -217,7 +219,9 @@ export default function ContrattoCommittentePagina() {
       societari, companyId, committente: committente.data ?? {},
       accordo: { ...b, giorni_pagamento: num(b?.giorni_pagamento ?? "0"), ritenuta_pct: num(b?.ritenuta_pct ?? "0"), maggiorazione_straordinario_pct: num(b?.maggiorazione_straordinario_pct ?? "0"), maggiorazione_festivo_pct: num(b?.maggiorazione_festivo_pct ?? "0") },
       tariffe: visibili.filter((r) => r.descrizione.trim()).map((r) => ({ tipo: r.tipo, descrizione: r.descrizione, unita_misura: r.unita_misura, prezzo_unitario: parseDecimalIT(r.prezzo), attivo: true })),
-      vessatorie: (modello?.clausole ?? []).filter((c) => c.vessatoria).map((c) => c.titolo.trim()),
+      // Un accordo già scritto porta le clausole del SUO modello, che può non essere più il predefinito: si
+      // guardano tutti, e contano solo i titoli che il testo contiene ancora.
+      vessatorie: (nuovo || modelloId ? [modello] : modelli).flatMap((m) => m?.clausole ?? []).filter((c) => c.vessatoria).map((c) => c.titolo.trim()),
     });
   }, [b, visibili, modello, committente.data, companyId]);
   const anteprima = useCallback(async () => {
@@ -225,7 +229,9 @@ export default function ContrattoCommittentePagina() {
     return createPdfPreviewUrl(await contrattoClienteBlob(await datiPdf()));
   }, [datiPdf]);
 
-  const mancante = !b?.nome.trim() ? tr("Scrivi il nome del contratto.") : campiLavori && !b.oggetto_lavori.trim() ? tr("Scrivi l'oggetto dei lavori.") : "";
+  const rimasti = segnapostiRimasti(b?.condizioni);
+  const mancante = !b?.nome.trim() ? tr("Scrivi il nome del contratto.") : campiLavori && !b.oggetto_lavori.trim() ? tr("Scrivi l'oggetto dei lavori.")
+    : rimasti.length ? tr("Nel contratto mancano: {campi}.", { campi: rimasti.map((c) => tr(nomeDelSegnaposto(c))).join(", ") }) : "";
   const salva = useMutation({
     mutationFn: async () => {
       if (!b) return;
@@ -470,6 +476,11 @@ export default function ContrattoCommittentePagina() {
               </div>
               <div className="space-y-1"><Label htmlFor="condizioni">{tr("Per questo committente")}</Label>
                 <Textarea id="condizioni" rows={14} value={b.condizioni} disabled={!puoModificare || !puoRiscrivere} onChange={(e) => cambia({ condizioni: e.target.value })} />
+                <CompilaCampiNelTesto testo={b.condizioni} onTesto={(condizioni) => cambia({ condizioni })} disabled={!puoModificare}
+                  dati={{
+                    company: { name: effectiveCompany?.business_name || effectiveCompany?.name || "", vat_number: effectiveCompany?.vat_number ?? "", address: effectiveCompany?.legal_address ?? "" },
+                    quote: { client_name: nomeDi(committente.data), created_at: b.valido_dal }, cantiere: { indirizzo: b.luogo_lavori },
+                  }} />
                 <p className="text-xs text-muted-foreground">{puoRiscrivere ? tr("Se cambi qualcosa qui, il modello resta com'è.") : tr("Per cambiarle serve il permesso «Riscrivere le condizioni su un documento».")}</p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">

@@ -142,7 +142,11 @@ export function InviaFirmaCard(props: PropsInvio) {
     setWorking(true);
     try {
       // Le clausole da approvare a parte si leggono dal PDF stesso: il cliente approva quelle del suo contratto.
-      const { risultato: pdfBlob, clausole } = await conClausoleDelDocumento(() => props.generaPdfBlob("firma"));
+      const { risultato: pdfBlob, clausole, campiMancanti } = await conClausoleDelDocumento(() => props.generaPdfBlob("firma"));
+      // Un contratto con le righe vuote non si manda a firmare.
+      if (campiMancanti.length > 0) {
+        throw new Error(t("Nel contratto mancano: {campi}. Compilali in «Dati del contratto».", { campi: campiMancanti.join(", ") }));
+      }
       const row = await (props.preparaPreventivo ?? upsertModuleQuote)({
         companyId: props.companyId,
         userId: user.id,

@@ -11,6 +11,7 @@
 import { dimenticaArchivioLetto } from "@/lib/condizioni/archivioNelModello";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { leggiCondizioniPreventivo } from "@/lib/condizioni/letturaPreventivo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import type { AmbitoCondizioni, Clausola, ModelloCondizioni } from "@/lib/condizioni/archivio";
@@ -30,6 +31,10 @@ export interface ClausolaArchivio {
   ordine: number;
 }
 
+/** Le tabelle non ci sono ancora: è diverso da «non riesco a leggerle adesso». */
+const tabellaMancante = (e: { code?: string } | null): boolean => !!e && ["42P01", "PGRST205"].includes(String(e.code));
+const funzioneMancante = (e: { code?: string } | null): boolean => !!e && ["PGRST202", "42883"].includes(String(e.code));
+
 const CHIAVE_CLAUSOLE = (azienda: string | undefined) => ["condizioni-clausole", azienda] as const;
 const CHIAVE_MODELLI = (azienda: string | undefined) => ["condizioni-modelli", azienda] as const;
 
@@ -40,6 +45,10 @@ export function useCondizioniArchivio() {
   const aggiorna = (): void => {
     void qc.invalidateQueries({ queryKey: CHIAVE_CLAUSOLE(azienda) });
     void qc.invalidateQueries({ queryKey: CHIAVE_MODELLI(azienda) });
+    void qc.invalidateQueries({ queryKey: ["condizioni-documento", azienda] });
+    void qc.invalidateQueries({ queryKey: ["condizioni-versioni"] });
+    void qc.invalidateQueries({ queryKey: ["condizioni-usi", azienda] });
+    void qc.invalidateQueries({ queryKey: ["contratto-sub-archivio", azienda] });
     // Il PDF dei preventivi aperti rilegge l'archivio al prossimo giro, senza aspettare il minuto.
     dimenticaArchivioLetto();
   };
@@ -54,7 +63,8 @@ export function useCondizioniArchivio() {
       const { data, error } = await db.from("condizioni_clausole")
         .select("id, company_id, categoria, titolo, testo, vessatoria, attiva, ordine")
         .eq("company_id", azienda).order("ordine").order("titolo").limit(1000);
-      if (error) return { disponibile: false, righe: [] };
+      if (tabellaMancante(error)) return { disponibile: false, righe: [] };
+      if (error) throw new Error(error.message);
       return { disponibile: true, righe: (data ?? []) as ClausolaArchivio[] };
     },
   });
@@ -68,8 +78,12 @@ export function useCondizioniArchivio() {
       const { data, error } = await db.from("condizioni_modelli")
         .select("id, nome, ambito, predefinito, attivo, versione, clausole, note")
         .eq("company_id", azienda).order("ambito").order("nome").limit(500);
-      if (error) return { disponibile: false, righe: [] };
-      return { disponibile: true, righe: (data ?? []) as ModelloCondizioni[] };
+      if (tabellaMancante(error)) return { disponibile: false, righe: [] };
+      if (error) throw new Error(error.message);
+      if (data?.length) return { disponibile: true, righe: data as ModelloCondizioni[] };
+      // Zero righe può voler dire «non hai il permesso sull'archivio»: chi fa preventivi legge almeno i suoi.
+      const perPreventivi = await leggiCondizioniPreventivo(azienda!).catch((): null => null);
+      return { disponibile: true, righe: perPreventivi?.modelli ?? [] };
     },
   });
 
@@ -109,23 +123,21 @@ export function useCondizioniArchivio() {
   });
 
   const salvaModello = useMutation({
-    mutationFn: async (m: { id?: string; nome: string; ambito: AmbitoCondizioni; clausole: Clausola[]; predefinito?: boolean; attivo?: boolean; note?: string | null }) => {
-      const riga = { company_id: azienda, nome: m.nome.trim(), ambito: m.ambito, clausole: m.clausole,
-        predefinito: !!m.predefinito, attivo: m.attivo ?? true, note: m.note ?? null };
-      // Un solo predefinito per ambito: lo impone un indice unico, qui si libera il posto prima.
-      if (riga.predefinito) {
-        await db.from("condizioni_modelli").update({ predefinito: false })
-          .eq("company_id", azienda).eq("ambito", m.ambito).neq("id", m.id ?? "00000000-0000-0000-0000-000000000000");
-      }
+    mutationFn: async (m: { id?: string; nome: string; ambito: AmbitoCondizioni; clausole: Clausola[]; predefinito?: boolean; note?: string | null; versioneAttesa?: number | null }) => {
+      // Una transazione sola nel database: prima erano due scritture, e se la seconda falliva l'azienda restava
+      // senza predefinito.
+      const { data, error } = await db.rpc("condizioni_salva_modello", {
+        p_company: azienda, p_id: m.id ?? null, p_nome: m.nome.trim(), p_ambito: m.ambito, p_clausole: m.clausole,
+        p_predefinito: !!m.predefinito, p_note: m.note ?? null, p_versione_attesa: m.versioneAttesa ?? null,
+      });
+      if (funzioneMancante(error)) throw new Error("Il salvataggio si sta aggiornando: riprova tra qualche minuto.");
+      if (error) throw Object.assign(new Error(error.message), { code: error.code });
       // Restituisce il modello salvato: chi lo crea da un preventivatore lo associa subito.
-      const { data, error } = m.id
-        ? await db.from("condizioni_modelli").update(riga).eq("id", m.id).select("id,nome,versione").single()
-        : await db.from("condizioni_modelli").insert(riga).select("id,nome,versione").single();
-      if (error) throw new Error(error.message);
       return data as { id: string; nome: string; versione: number };
     },
     onSuccess: () => { toast.success("Modello salvato"); aggiorna(); },
-    onError: errore,
+    // Il conflitto con un collega lo racconta l'editor, che sa cosa proporre.
+    onError: (e: unknown) => { if ((e as { code?: string }).code === "EC409") aggiorna(); else errore(e); },
   });
 
   const eliminaModello = useMutation({
@@ -138,7 +150,19 @@ export function useCondizioniArchivio() {
     onError: errore,
   });
 
+  const riattivaModello = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await db.from("condizioni_modelli").update({ attivo: true }).eq("id", id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => { toast.success("Modello ripristinato"); aggiorna(); },
+    onError: errore,
+  });
+
   return {
+    /** La lettura è fallita (rete, permessi): non vuol dire che l'archivio sia vuoto. */
+    errore: clausole.isError || modelli.isError,
+    riattivaModello,
     disponibile: clausole.data?.disponibile !== false && modelli.data?.disponibile !== false,
     inCaricamento: clausole.isLoading || modelli.isLoading,
     clausole: clausole.data?.righe ?? [],

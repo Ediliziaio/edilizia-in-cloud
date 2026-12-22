@@ -25,7 +25,7 @@ const ImportaVociPreventivo = lazy(() => import("@/components/computo/ImportaVoc
 import type { QuoteWizardProjectContext } from '@/components/quotes/dev/QuoteWizardProjectPanel';
 const QuoteWizardProjectPanel = lazy(() => import('@/components/quotes/dev/QuoteWizardProjectPanel'));
 import { descrizioneCommerciale, prezziVenditaCompleti } from "@/lib/preventivi/configurazioneSemplice";
-import { campiContratto, erroriCampiContratto, leggiValoriContratto, formattaValoriContratto } from '../../../../supabase/functions/_shared/campiContratto';
+import { campiContratto, erroriCampiContratto, leggiValoriContratto, formattaValoriContratto, RIGA_DA_COMPILARE } from '../../../../supabase/functions/_shared/campiContratto';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -575,7 +575,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
   const contractFields = pdfCondizioni ? campiContratto(condizioniEffettive, legaliEffettivi) : [];
   const contractErrors = erroriCampiContratto(contractFields, templateValues);
   const formattedContractValues = formattaValoriContratto(templateValues);
-  const contractPreviewValues = Object.fromEntries(contractFields.map(f => [f.nome, formattedContractValues[f.nome] || '[Da compilare]']));
+  const contractPreviewValues = Object.fromEntries(contractFields.map(f => [f.nome, formattedContractValues[f.nome] || RIGA_DA_COMPILARE]));
 
   // P03: load impostazioni, tariffe, articoli, categorie
   const {
@@ -3897,7 +3897,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                 {/* Il PDF con o senza la parte contrattuale, e le condizioni riscritte per questo cliente: la
                     stessa scheda dei preventivatori edili. In firma le condizioni ci sono sempre, le rimette
                     generate-quote-pdf. */}
-                <CondizioniDelPreventivoCard
+                <CondizioniDelPreventivoCard campiAltrove
                   progetto={{ condizioni_nel_pdf: pdfCondizioni ? null : false, condizioni_testo: condizioniTesto }}
                   onChange={(patch) => {
                     if ("condizioni_nel_pdf" in patch) setPdfCondizioni(patch.condizioni_nel_pdf !== false);

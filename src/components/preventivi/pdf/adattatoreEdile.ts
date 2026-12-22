@@ -13,7 +13,7 @@ import { SALES_AREAS } from "@/lib/moduli-vendita/areas";
  */
 import { intestatoAdEnte, rigaDatiFiscali, tipoCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { calcRigaImporto } from "@/lib/preventivi/calcoliComputo";
-import { applicaMergeTagModulo } from "@/lib/mergeTagsModuli";
+import { applicaMergeTagModulo, scadenzaDaGiorni } from "@/lib/mergeTagsModuli";
 import { leggiTestoRiccoContratto, separaFirmeContratto } from '../../../../supabase/functions/_shared/testoRiccoContratto';
 import { renderTemplateText, buildStandardReplacements } from "@/lib/pdf/renderTemplateText";
 import { COLORE_DI_FABBRICA_MARCHIO, coloreDelDocumento as coloreDocumento, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
@@ -125,6 +125,8 @@ export interface ProgettoComune {
   condizioni_nel_pdf?: boolean | null;
   /** Le condizioni riscritte per questo preventivo. Vuoto = quelle del modello. */
   condizioni_testo?: string | null;
+  /** I valori dei campi {{contratto.…}} di questo preventivo. */
+  contratto_valori?: unknown;
   /** Le fasi del cantiere scritte su questo preventivo. */
   cronoprogramma?: unknown;
   /** La finanziaria scelta: la tabella, il suo TAN, la rata e l'importo su cui è calcolata. */
@@ -221,6 +223,9 @@ export function leggiModello(
     settore?: SettoreCondizioni;
     /** Il totale del preventivo, per {{preventivo.totale}} dentro le condizioni. */
     totale?: number | null;
+    /** Imponibile e IVA in euro, e il piano di pagamento stampato: gli stessi del documento. */
+    imponibile?: number | null;
+    iva?: number | null;
   },
 ): DocEdileModello {
   const { progetto: p, azienda } = contesto;
@@ -271,6 +276,12 @@ export function leggiModello(
         // Senza questi, {{preventivo.totale}} e {{azienda.email}} uscivano vuoti
         // proprio dentro le condizioni, dove contano.
         totale: contesto.totale ?? null,
+        imponibile: contesto.imponibile ?? null,
+        iva: contesto.iva ?? null,
+        scadenza: scadenzaDaGiorni(p.created_at, numero(t.default_validita_giorni)),
+        pagamentoFasi: pianoDelDocumento(p.piano_pagamento, Number(contesto.totale) || 0)?.righe
+          .map((r) => ({ label: r.nome, percent: r.percent, amount: r.importo })) ?? null,
+        contrattoValori: p.contratto_valori,
         companyEmail: stringa(t.email) || azienda?.email || null,
         companyPhone: stringa(t.telefono) || azienda?.telefono || null,
         companyAddress: stringa(t.indirizzo_completo) || azienda?.indirizzo || null,
@@ -478,6 +489,7 @@ export function costruisciDatiEdile(input: {
       ...input.sostituzioniExtra,
     },
     settore: modulo.chiave as SettoreCondizioni, totale: input.totali?.totale ?? null,
+    imponibile: input.totali?.imponibile ?? null, iva: input.totali?.iva ?? null,
   });
 
   const nomeAzienda = stringa(t.ragione_sociale) || azienda?.ragione_sociale || azienda?.name || "La tua azienda";

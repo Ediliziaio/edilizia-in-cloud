@@ -13,13 +13,14 @@
  * Cambiare un modello non tocca un documento già mandato: ogni salvataggio alza la versione e ne
  * conserva la fotografia (lo fa il database).
  */
-import { Suspense, lazy, useCallback, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { PAGINA_CONDIZIONI, paginaDelModello } from "@/lib/condizioni/indirizzi";
 import {
-  Plus, Trash2, Archive, Star, Pencil, Search, Sparkles, Download
+  Plus, Trash2, Archive, Star, Pencil, Search, Sparkles, Download, Copy, FileText, Hammer, Handshake, HardHat, MoreHorizontal, Receipt,
+  ShoppingCart, Users, Wrench, type LucideIcon,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { caricaDatiSocietari, eSocieta, eSocietaDiCapitali } from "../../../../supabase/functions/_shared/datiSocietari";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -39,7 +40,15 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { RichTextEditor } from "@/components/ui/rich-text-editor";
+import { RichTextEditor, type RichTextEditorHandle } from "@/components/ui/rich-text-editor";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { InserisciCampo, PuntiDaCompilare } from "@/components/condizioni/CampiNelModello";
+import { useUsiModelli, type UsoModello } from "@/hooks/useCondizioniStoria";
+import { campiContratto, nomeDelSegnaposto } from "@/lib/condizioni/campi";
 import { htmlPerEditorContratto } from "@/lib/preventivi/contrattoEditor";
 import DOMPurify from "dompurify";
 import { cn } from "@/lib/utils";
@@ -79,6 +88,7 @@ export default function SettingsCondizioni() {
   const archivio = useCondizioniArchivio();
   const { effectiveCompany } = useAuth();
   const navigate = useNavigate();
+  const clienteQuery = useQueryClient();
   // La scheda sta nell'indirizzo: i vecchi link alle pagine separate arrivano dritti al punto giusto.
   const [parametri, setParametri] = useSearchParams();
   const chiesta = parametri.get("scheda") as SchedaCondizioni | null;
@@ -115,6 +125,12 @@ export default function SettingsCondizioni() {
     modelliNellArchivio: attivi,
   });
   const quante = importa.trovate.modelli.length + importa.trovate.clausole.length;
+  const [esclusi, setEsclusi] = useState<ReadonlySet<string>>(new Set());
+  const daPortare = {
+    modelli: importa.trovate.modelli.filter((m) => !esclusi.has(`m:${m.nome}`)),
+    clausole: importa.trovate.clausole.filter((c) => !esclusi.has(`c:${c.titolo}`)),
+  };
+  const includi = (chiave: string, si: boolean): void => setEsclusi((e) => { const n = new Set(e); if (si) n.delete(chiave); else n.add(chiave); return n; });
 
   // Il modello mostrato a destra: quello scelto, altrimenti il primo predefinito, altrimenti il primo.
   const [scelto, setScelto] = useState<string | null>(null);
@@ -125,6 +141,39 @@ export default function SettingsCondizioni() {
   const nuovo = (ambito: AmbitoCondizioni): void => { void navigate(`${PAGINA_CONDIZIONI}/modello/nuovo?ambito=${ambito}`); };
   const apriModello = (m: ModelloCondizioni): void => { void navigate(paginaDelModello(m.id)); };
 
+  const { data: usi = [] } = useUsiModelli(puoGestire && archivio.disponibile && attivi.length > 0);
+  const [cercaModello, setCercaModello] = useState("");
+  const [daArchiviare, setDaArchiviare] = useState<ModelloCondizioni | null>(null);
+  const [daEliminare, setDaEliminare] = useState<ClausolaArchivio | null>(null);
+  const archiviati = useMemo(() => archivio.modelli.filter((m) => !m.attivo), [archivio.modelli]);
+  const filtro = cercaModello.trim().toLowerCase();
+  const trovato = (m: ModelloCondizioni): boolean =>
+    !filtro || `${m.nome} ${m.clausole.map((c) => `${c.titolo} ${testoLeggibile(c.testo)}`).join(" ")}`.toLowerCase().includes(filtro);
+  const riquadroPdf = useRef<HTMLElement>(null);
+  const scegli = (m: ModelloCondizioni): void => {
+    setScelto(m.id);
+    // Sul telefono il PDF sta sotto l'elenco: senza portarcelo sembra che il tocco non faccia niente.
+    if (window.matchMedia?.("(max-width: 1023px)").matches) requestAnimationFrame(() => riquadroPdf.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const duplica = (m: ModelloCondizioni): void => archivio.salvaModello.mutate(
+    { nome: t("{nome} (copia)", { nome: m.nome }), ambito: m.ambito, clausole: m.clausole, predefinito: false, note: m.note ?? null },
+    { onSuccess: (nuovoModello) => { if (nuovoModello?.id) void navigate(paginaDelModello(nuovoModello.id)); } },
+  );
+  const azioni = (m: ModelloCondizioni) => ({
+    m, puoGestire, scelto: m.id === mostrato?.id, usi: usi.filter((u) => u.modello_id === m.id),
+    onScegli: () => scegli(m), onApri: () => apriModello(m), onDuplica: () => duplica(m), onArchivia: () => setDaArchiviare(m),
+  });
+
+  if (archivio.errore) {
+    return (
+      <div className="p-4">
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <span className="min-w-0 flex-1">{t("Non riesco a leggere i tuoi modelli. I testi sono al sicuro: riprova tra poco.")}</span>
+          <Button size="sm" variant="outline" onClick={() => void clienteQuery.invalidateQueries({ queryKey: ["condizioni-modelli"] }).then(() => clienteQuery.invalidateQueries({ queryKey: ["condizioni-clausole"] }))}>{t("Riprova")}</Button>
+        </div>
+      </div>
+    );
+  }
   if (!archivio.disponibile) {
     return (
       <div className="p-4">
@@ -152,6 +201,12 @@ export default function SettingsCondizioni() {
             </button>
           ))}
         </div>
+        {scheda === "modelli" && attivi.length > 1 && (
+          <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input className="h-9 pl-8" placeholder={t("Cerca nei modelli…")} aria-label={t("Cerca nei modelli")} value={cercaModello} onChange={(e) => setCercaModello(e.target.value)} />
+          </div>
+        )}
         {scheda === "clausole" && puoGestire && (
           <Button size="sm" variant="outline" onClick={() => setClausola({ titolo: "", testo: "", vessatoria: false, attiva: true })}>
             <Plus className="mr-1.5 h-4 w-4" />{t("Nuova clausola")}
@@ -168,23 +223,27 @@ export default function SettingsCondizioni() {
               clausole: importa.trovate.clausole.length === 1 ? t("1 clausola") : t("{n} clausole", { n: importa.trovate.clausole.length }),
             })}
           </p>
-          <ul className="mt-2 space-y-1">
-            {importa.trovate.modelli.slice(0, 6).map((m) => (
-              <li key={m.nome} className="truncate text-xs text-sky-900">
-                <span className="font-medium">{m.nome}</span>
-                <span className="text-sky-700">{" "}{t("— {fonte}, {n} caratteri", { fonte: String(m.fonte ?? ""), n: testoLeggibile(m.clausole[0]?.testo).length.toLocaleString(intlCampo()) })}</span>
+          <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto">
+            {importa.trovate.modelli.map((m) => (
+              <li key={`m:${m.nome}`}>
+                <label className="flex items-center gap-2 text-xs text-sky-900">
+                  <Checkbox checked={!esclusi.has(`m:${m.nome}`)} onCheckedChange={(v) => includi(`m:${m.nome}`, v === true)} />
+                  <span className="min-w-0 truncate"><span className="font-medium">{m.nome}</span>
+                    <span className="text-sky-700">{" "}{t("— {fonte}, {n} caratteri", { fonte: String(m.fonte ?? ""), n: testoLeggibile(m.clausole[0]?.testo).length.toLocaleString(intlCampo()) })}</span></span>
+                </label>
               </li>
             ))}
-            {importa.trovate.clausole.length > 0 && (
-              <li className="truncate text-xs text-sky-900">
-                <span className="font-medium">{t("{n} clausole", { n: importa.trovate.clausole.length })}</span>
-                <span className="text-sky-700"> — {importa.trovate.clausole.slice(0, 4).map((c) => c.titolo).join(", ")}{importa.trovate.clausole.length > 4 ? "…" : ""}</span>
+            {importa.trovate.clausole.map((c) => (
+              <li key={`c:${c.titolo}`}>
+                <label className="flex items-center gap-2 text-xs text-sky-900">
+                  <Checkbox checked={!esclusi.has(`c:${c.titolo}`)} onCheckedChange={(v) => includi(`c:${c.titolo}`, v === true)} />
+                  <span className="min-w-0 truncate"><span className="font-medium">{c.titolo}</span><span className="text-sky-700"> — {t("clausola")}</span></span>
+                </label>
               </li>
-            )}
-            {importa.trovate.modelli.length > 6 && <li className="text-xs text-sky-700">{t("e altri {n}…", { n: importa.trovate.modelli.length - 6 })}</li>}
+            ))}
           </ul>
-          <Button size="sm" className="mt-2" disabled={importa.importa.isPending}
-            onClick={() => importa.importa.mutate(importa.trovate)}>
+          <Button size="sm" className="mt-2" disabled={importa.importa.isPending || daPortare.modelli.length + daPortare.clausole.length === 0}
+            onClick={() => importa.importa.mutate(daPortare)}>
             <Download className="mr-1.5 h-4 w-4" />{importa.importa.isPending ? t("Importo…") : t("Portali nell'archivio")}
           </Button>
         </section>
@@ -202,51 +261,74 @@ export default function SettingsCondizioni() {
               </p>
             )}
 
-            {gruppi.map((g) => (
-              <section key={g.chi} className="space-y-1.5">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(g.nome)}</h2>
-                <div className="divide-y rounded-lg border">
-                  {g.ambiti.map(({ ambito, predefinito, altri }) => (
-                    <article key={ambito} className="space-y-1.5 px-3 py-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="min-w-0 truncate text-sm font-semibold" title={t(DOVE_SI_USA[ambito])}>{t(NOMI_AMBITI[ambito])}</h3>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <StatoTipo ambito={ambito} haModello={!!predefinito} />
-                          {puoGestire && (
-                            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => nuovo(ambito)}>
-                              <Plus className="mr-1 h-3.5 w-3.5" />{t("Modello")}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                      {predefinito && (
-                        <RigaModello m={predefinito} puoGestire={puoGestire} predefinito scelto={predefinito.id === mostrato?.id}
-                          onScegli={() => setScelto(predefinito.id)} onApri={() => apriModello(predefinito)}
-                          onArchivia={() => archivio.eliminaModello.mutate(predefinito.id)} />
-                      )}
-                      {altri.length > 0 && (
-                        <details className="group">
-                          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-                            {altri.length === 1 ? t("1 altro modello") : t("{n} altri modelli", { n: altri.length })}
-                          </summary>
-                          <div className="mt-1 space-y-1.5">
-                            {altri.map((m) => (
-                              <RigaModello key={m.id} m={m} puoGestire={puoGestire} scelto={m.id === mostrato?.id}
-                                onScegli={() => setScelto(m.id)} onApri={() => apriModello(m)}
-                                onArchivia={() => archivio.eliminaModello.mutate(m.id)}
-                                onUsa={() => archivio.salvaModello.mutate({ id: m.id, nome: m.nome, ambito: m.ambito, clausole: m.clausole, predefinito: true })} />
-                            ))}
+            {filtro && !attivi.some(trovato) && <p role="status" className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{t("Nessun modello con «{cerca}».", { cerca: cercaModello.trim() })}</p>}
+            {gruppi.map((g) => {
+              const ambiti = g.ambiti.filter((a) => !filtro || [a.predefinito, ...a.altri].some((m) => m && trovato(m)));
+              if (ambiti.length === 0) return null;
+              return (
+                <section key={g.chi} className="space-y-2">
+                  <h2 className="text-sm font-semibold">{t(g.nome)}</h2>
+                  <div className="divide-y overflow-hidden rounded-xl border bg-card">
+                    {ambiti.map(({ ambito, predefinito, altri }) => {
+                      const Icona = ICONE[ambito];
+                      const visti = altri.filter(trovato);
+                      return (
+                        <article key={ambito} className="flex gap-3 px-3 py-3 sm:px-4">
+                          <Icona aria-hidden="true" className={cn("mt-0.5 h-5 w-5 shrink-0", predefinito ? "text-primary" : "text-muted-foreground/60")} />
+                          <div className="min-w-0 flex-1 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h3 className="text-sm font-medium" title={t(DOVE_SI_USA[ambito])}>{t(NOMI_AMBITI[ambito])}</h3>
+                                <p className="text-xs text-muted-foreground max-sm:hidden">{t(DOVE_SI_USA[ambito])}</p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                <StatoTipo ambito={ambito} haModello={!!predefinito} />
+                                {puoGestire && (
+                                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs max-md:h-9" aria-label={t("Nuovo modello: {nome}", { nome: t(NOMI_AMBITI[ambito]) })} onClick={() => nuovo(ambito)}>
+                                    <Plus className="mr-1 h-3.5 w-3.5" />{t("Modello")}
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                            {predefinito && trovato(predefinito) && <RigaModello {...azioni(predefinito)} predefinito />}
+                            {visti.length > 0 && (
+                              <details className="group" open={!!filtro || !predefinito || undefined}>
+                                <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+                                  {visti.length === 1 ? t("1 altro modello") : t("{n} altri modelli", { n: visti.length })}
+                                </summary>
+                                <div className="mt-1.5 space-y-1.5">
+                                  {visti.map((m) => (
+                                    <RigaModello key={m.id} {...azioni(m)}
+                                      onUsa={() => archivio.salvaModello.mutate({ id: m.id, nome: m.nome, ambito: m.ambito, clausole: m.clausole, predefinito: true, note: m.note ?? null, versioneAttesa: m.versione })} />
+                                  ))}
+                                </div>
+                              </details>
+                            )}
                           </div>
-                        </details>
-                      )}
-                    </article>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+            {puoGestire && archiviati.length > 0 && (
+              <details className="rounded-xl border px-3 py-2.5 sm:px-4">
+                <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">{t("Archiviati ({n})", { n: archiviati.length })}</summary>
+                <ul className="mt-2 divide-y">
+                  {archiviati.map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-2 py-1.5">
+                      <span className="min-w-0 truncate text-sm">{m.nome} <span className="text-xs text-muted-foreground">· {t(NOMI_AMBITI[m.ambito])}</span></span>
+                      <Button size="sm" variant="outline" className="h-7 text-xs max-md:h-9" disabled={archivio.riattivaModello?.isPending}
+                        onClick={() => archivio.riattivaModello.mutate(m.id)}>{t("Ripristina")}</Button>
+                    </li>
                   ))}
-                </div>
-              </section>
-            ))}
+                </ul>
+              </details>
+            )}
           </div>
 
-          <aside aria-label={t("Anteprima del modello scelto")} className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+          <aside ref={riquadroPdf} aria-label={t("Anteprima del modello scelto")} className="min-w-0 scroll-mt-4 lg:sticky lg:top-4 lg:self-start">
             {mostrato ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -273,7 +355,7 @@ export default function SettingsCondizioni() {
       ) : scheda === "clausole" ? (
         <Libreria clausole={archivio.clausole} modelli={attivi} puoGestire={puoGestire}
           onApri={(c) => setClausola(c)}
-          onElimina={(id) => archivio.eliminaClausola.mutate(id)}
+          onElimina={setDaEliminare}
           onPartenza={() => archivio.clausoleDiPartenza.mutate(CLAUSOLE_DI_PARTENZA)} />
       ) : (
         <Suspense fallback={<p className="p-3 text-sm text-muted-foreground" role="status">{t("Carico…")}</p>}>
@@ -281,8 +363,18 @@ export default function SettingsCondizioni() {
         </Suspense>
       )}
 
+      <Conferma aperta={!!daArchiviare} titolo={t("Archiviare «{nome}»?", { nome: daArchiviare?.nome ?? "" })} azione={t("Archivia")}
+        testo={[
+          daArchiviare?.predefinito ? t("È il modello predefinito: i nuovi documenti di questo tipo usciranno senza le tue condizioni finché non ne scegli un altro.") : "",
+          t("I documenti già partiti non cambiano, e puoi ripristinarlo quando vuoi."),
+        ].filter(Boolean).join(" ")}
+        onChiudi={() => setDaArchiviare(null)} onConferma={() => archivio.eliminaModello.mutate(daArchiviare!.id)} />
+      <Conferma aperta={!!daEliminare} titolo={t("Eliminare «{nome}»?", { nome: daEliminare?.titolo ?? "" })} azione={t("Elimina")}
+        testo={t("Sparisce dalla libreria e non si recupera. I modelli che la contengono tengono il loro testo.")}
+        onChiudi={() => setDaEliminare(null)} onConferma={() => archivio.eliminaClausola.mutate(daEliminare!.id)} />
+
       <DialogClausola clausola={clausola} onChiudi={() => setClausola(null)}
-        onSalva={(c) => archivio.salvaClausola.mutate(c, { onSuccess: () => setClausola(null) })} />
+        onSalva={(c, riuscito) => archivio.salvaClausola.mutate(c, { onSuccess: () => { riuscito(); setClausola(null); } })} />
     </div>
   );
 }
@@ -297,34 +389,81 @@ function StatoTipo({ ambito, haModello }: { ambito: AmbitoCondizioni; haModello:
   return <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", classe)}>{t(testo)}</span>;
 }
 
-function RigaModello({ m, puoGestire, predefinito, scelto, onScegli, onApri, onArchivia, onUsa }: {
-  m: ModelloCondizioni; puoGestire: boolean; predefinito?: boolean; scelto?: boolean;
-  onScegli: () => void; onApri: () => void; onArchivia: () => void;
+const ICONE: Record<AmbitoCondizioni, LucideIcon> = {
+  preventivo: FileText, appalto: Handshake, commessa: Hammer, fattura: Receipt, manutenzione: Wrench,
+  acquisto: ShoppingCart, subappalto: HardHat, lavoro: Users,
+};
+
+/** I nomi con cui il database chiama i preventivatori e i documenti, detti come nel menu. */
+const NOMI_USI: Record<string, string> = {
+  sr: "Serramenti", fv: "Fotovoltaico", rst: "Ristrutturazione", bgn: "Bagni", tet: "Tetti", clm: "Climatizzazione", ele: "Elettrico",
+  idr: "Termoidraulico", pav: "Pavimenti", pis: "Piscine", quotes: "Preventivi e computi", contratti: "Contratti",
+};
+
+function Conferma({ aperta, titolo, testo, azione, onConferma, onChiudi }: {
+  aperta: boolean; titolo: string; testo: string; azione: string; onConferma: () => void; onChiudi: () => void;
+}) {
+  const t = useT();
+  return (
+    <AlertDialog open={aperta} onOpenChange={(o) => { if (!o) onChiudi(); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader><AlertDialogTitle>{titolo}</AlertDialogTitle><AlertDialogDescription>{testo}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>{t("Annulla")}</AlertDialogCancel><AlertDialogAction onClick={onConferma}>{azione}</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function RigaModello({ m, puoGestire, predefinito, scelto, usi, onScegli, onApri, onArchivia, onDuplica, onUsa }: {
+  m: ModelloCondizioni; puoGestire: boolean; predefinito?: boolean; scelto?: boolean; usi: UsoModello[];
+  onScegli: () => void; onApri: () => void; onArchivia: () => void; onDuplica: () => void;
   /** Lo fa diventare il modello in uso per questo tipo di documento. */
   onUsa?: () => void;
 }) {
   const t = useT();
   const vessatorie = m.clausole.filter((c) => c.vessatoria).length;
+  const campi = campiContratto(...m.clausole.map((c) => c.testo)).length;
+  const associato = usi.filter((u) => u.documenti == null).map((u) => t(NOMI_USI[u.dove] ?? u.dove));
+  const documenti = usi.reduce((n, u) => n + (u.documenti ?? 0), 0);
   return (
-    <div className={cn("flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 transition-colors",
-      scelto ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "bg-muted/30 hover:bg-muted/60")}>
+    <div className={cn("flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors",
+      scelto ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "bg-background hover:bg-muted/50")}>
       {/* Un clic mostra il PDF a destra; doppio clic, o la matita, lo apre. */}
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onScegli} onDoubleClick={onApri}
         aria-pressed={scelto} aria-label={t("Mostra l'anteprima di {nome}", { nome: String(m.nome ?? "") })}>
-        <span className="flex items-center gap-1.5 truncate text-sm font-medium">
+        <span className="flex items-center gap-1.5 text-sm font-medium">
           {predefinito && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label={t("Predefinito")} />}
-          {m.nome}
+          <span className="truncate">{m.nome}</span>
         </span>
         <span className="block text-[11px] text-muted-foreground">
           {predefinito ? `${t("Predefinito ·")} ` : ""}{m.clausole.length === 1 ? t("1 clausola") : t("{n} clausole", { n: m.clausole.length })}
           {vessatorie > 0 && t(" · {vessatorie} da approvare a parte", { vessatorie: String(vessatorie ?? "") })}
           {" · "}{t("versione {n}", { n: m.versione })}
         </span>
+        {(campi > 0 || associato.length > 0 || documenti > 0) && (
+          <span className="block text-[11px] text-muted-foreground">
+            {[
+              campi === 1 ? t("1 campo da compilare") : campi > 1 ? t("{n} campi da compilare", { n: campi }) : "",
+              associato.length ? t("scelto in {dove}", { dove: associato.join(", ") }) : "",
+              documenti === 1 ? t("1 documento partito") : documenti > 1 ? t("{n} documenti partiti", { n: documenti }) : "",
+            ].filter(Boolean).join(" · ")}
+          </span>
+        )}
       </button>
       <div className="flex shrink-0 items-center gap-0.5">
-        {puoGestire && onUsa && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label={t("Usa {nome}", { nome: String(m.nome ?? "") })} onClick={onUsa}>{t("Usa")}</Button>}
-        <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={puoGestire ? t("Modifica {nome}", { nome: m.nome }) : t("Apri {nome}", { nome: m.nome })} onClick={onApri}><Pencil className="h-3.5 w-3.5" /></Button>
-        {puoGestire && <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Archivia {nome}", { nome: String(m.nome ?? "") })} onClick={onArchivia}><Archive className="h-3.5 w-3.5" /></Button>}
+        {puoGestire && onUsa && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs max-md:h-9" aria-label={t("Usa {nome}", { nome: String(m.nome ?? "") })} onClick={onUsa}>{t("Usa")}</Button>}
+        <Button variant="ghost" size="sm" className="h-7 px-2 max-md:h-9" aria-label={puoGestire ? t("Modifica {nome}", { nome: m.nome }) : t("Apri {nome}", { nome: m.nome })} onClick={onApri}><Pencil className="h-3.5 w-3.5" /></Button>
+        {puoGestire && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-7 px-1.5 text-muted-foreground max-md:h-9" aria-label={t("Altre azioni per {nome}", { nome: m.nome })}><MoreHorizontal className="h-4 w-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onDuplica}><Copy className="mr-2 h-4 w-4" />{t("Duplica")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onArchivia}><Archive className="mr-2 h-4 w-4" />{t("Archivia")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </div>
   );
@@ -332,7 +471,7 @@ function RigaModello({ m, puoGestire, predefinito, scelto, onScegli, onApri, onA
 
 function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza }: {
   clausole: ClausolaArchivio[]; modelli: ModelloCondizioni[]; puoGestire: boolean;
-  onApri: (c: ClausolaArchivio) => void; onElimina: (id: string) => void; onPartenza: () => void;
+  onApri: (c: ClausolaArchivio) => void; onElimina: (c: ClausolaArchivio) => void; onPartenza: () => void;
 }) {
   const t = useT();
   const [cerca, setCerca] = useState("");
@@ -390,7 +529,7 @@ function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza
                 {puoGestire && (
                   <div className="flex shrink-0 gap-0.5">
                     <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={t("Modifica {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onApri(c)}><Pencil className="h-3.5 w-3.5" /></Button>
-                    <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Elimina {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onElimina(c.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground" aria-label={t("Elimina {titolo}", { titolo: String(c.titolo ?? "") })} onClick={() => onElimina(c)}><Trash2 className="h-3.5 w-3.5" /></Button>
                   </div>
                 )}
               </div>
@@ -405,16 +544,20 @@ function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza
 function DialogClausola({ clausola, onChiudi, onSalva }: {
   clausola: Partial<ClausolaArchivio> | null;
   onChiudi: () => void;
-  onSalva: (c: Partial<ClausolaArchivio> & { titolo: string; testo: string }) => void;
+  onSalva: (c: Partial<ClausolaArchivio> & { titolo: string; testo: string }, riuscito: () => void) => void;
 }) {
   const t = useT();
   const [bozza, setBozza] = useState<Partial<ClausolaArchivio>>({});
+  const editor = useRef<RichTextEditorHandle>(null);
   const attiva = clausola ? { ...clausola, ...bozza } : null;
   const valida = !!attiva?.titolo?.trim() && !!attiva?.testo?.trim();
-  const chiudi = (): void => { setBozza({}); onChiudi(); };
+  const chiudi = (): void => {
+    if (Object.keys(bozza).length > 0 && !window.confirm(t("Ci sono modifiche non salvate. Uscire lo stesso?"))) return;
+    setBozza({}); onChiudi();
+  };
   return (
     <Dialog open={!!clausola} onOpenChange={(o) => { if (!o) chiudi(); }}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{clausola?.id ? t("Modifica la clausola") : t("Nuova clausola")}</DialogTitle>
           <DialogDescription>{t("Un pezzo di contratto che riusi in più modelli.")}</DialogDescription>
@@ -432,9 +575,11 @@ function DialogClausola({ clausola, onChiudi, onSalva }: {
               {/* L'editor vero (07/11/2026): grassetto, corsivo, dimensione e carattere, elenchi. */}
               {/* Finché non si scrive, si mostra il testo di prima convertito; poi vale quello dell'editor,
                   identico a quello che l'editor ha appena emesso (altrimenti il cursore salterebbe). */}
-              <RichTextEditor value={bozza.testo ?? perVedere(clausola?.testo)} minHeight={200}
+              <InserisciCampo esistenti={campiContratto(attiva.testo)} onInserisci={(campo) => editor.current?.insertContent(campo)} />
+              <RichTextEditor ref={editor} campi={(tag) => t(nomeDelSegnaposto(tag))} value={bozza.testo ?? perVedere(clausola?.testo)} minHeight={200}
                 placeholder={t("Scrivi qui la clausola, come la vuoi sul documento.")}
                 onChange={(html) => setBozza({ ...bozza, testo: html })} />
+              <PuntiDaCompilare testo={attiva.testo ?? ""} onTesto={(testo) => setBozza({ ...bozza, testo })} />
             </div>
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={!!attiva.vessatoria} onCheckedChange={(v) => setBozza({ ...bozza, vessatoria: v })} />
@@ -444,7 +589,7 @@ function DialogClausola({ clausola, onChiudi, onSalva }: {
         )}
         <DialogFooter>
           <Button variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
-          <Button disabled={!valida} onClick={() => { if (attiva?.titolo && attiva.testo) { onSalva({ ...attiva, titolo: attiva.titolo, testo: attiva.testo }); setBozza({}); } }}>{t("Salva")}</Button>
+          <Button disabled={!valida} onClick={() => { if (attiva?.titolo && attiva.testo) { onSalva({ ...attiva, titolo: attiva.titolo, testo: attiva.testo }, () => setBozza({})); } }}>{t("Salva")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

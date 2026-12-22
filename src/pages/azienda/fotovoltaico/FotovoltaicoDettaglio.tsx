@@ -1,6 +1,7 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {estrattoFotovoltaico,type FormatoFv} from "@/lib/preventivi/estrattiSettore";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
+import { contrattoConCampi } from "@/lib/condizioni/letturaPreventivo";
 import { useAuth } from "@/contexts/AuthContext";
 import { SimulaFirmaFv } from "@/components/fotovoltaico/ControlloFotovoltaico";
 import { FvIntestazioneProgetto } from "@/components/fotovoltaico/FvIntestazioneProgetto";
@@ -117,7 +118,10 @@ export default function FotovoltaicoDettaglio() {
     // In firma le condizioni contrattuali ci sono sempre: il preventivo firmato è il contratto. Il fotovoltaico
     // congela la pagina già emessa, quindi se quella è la versione «senza» si rigenera adesso con le condizioni
     // dentro — ed è questa che il cliente legge e firma.
-    if ((progetto as { pdf_vendita_con_condizioni?: boolean | null }).pdf_vendita_con_condizioni === false) {
+    // Lo stesso se il contratto ha campi da compilare: la pagina già emessa può averli vuoti o coi valori di prima.
+    // È il server a dire cosa manca, con la stessa regola del PDF.
+    if ((progetto as { pdf_vendita_con_condizioni?: boolean | null }).pdf_vendita_con_condizioni === false
+      || await contrattoConCampi(progetto as unknown as Parameters<typeof contrattoConCampi>[0])) {
       // Il disegno dei pannelli sul tetto, l'orientamento e l'inclinazione arrivano dalla chiamata, non dal
       // progetto: senza, il documento rigenerato perderebbe la vista dall'alto che il cliente ha già visto.
       const tetto = progetto as {
@@ -134,6 +138,9 @@ export default function FotovoltaicoDettaglio() {
         },
       });
       if (error) {
+        // La funzione dice cosa manca nel contratto: è quello che serve a chi sta mandando in firma.
+        const corpo = await (error as { context?: Response }).context?.clone?.().json().catch((): null => null) as { error?: string } | null | undefined;
+        if (corpo?.error?.startsWith("Nel contratto mancano")) throw new Error(corpo.error);
         throw new Error("Il preventivo da firmare va rigenerato con le condizioni contrattuali, e la generazione non è riuscita. Riprova.");
       }
       await queryClient.invalidateQueries({ queryKey: ["fv", "progetto"] });

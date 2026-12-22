@@ -25,6 +25,7 @@ import { eUnaFoto, fotoInPdfBase64, nomePdfDellaFoto } from "@/lib/orders/fotoFi
 import { emptyVariationDraft, prepareVariation, variationImpact, type VariationDraft } from "@/lib/orders/variationDraft";
 import { variationDocumentContext } from "@/lib/orders/variationDocumentContext";
 import { formatCurrency } from "@/lib/formatters";
+import { nomeDelSegnaposto, segnapostiRimasti } from "@/lib/condizioni/campi";
 import { VariationEditor, type VariationContext } from "./VariationEditor";
 import { VariationTemplatePicker } from "./VariationTemplatePicker";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
@@ -81,6 +82,11 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   // si può correggere qui, e cambiare il modello domani non tocca le varianti già fatte.
   const condizioniAzienda = useCondizioniDocumento("commessa");
   const condizioniCopiate = useRef(false);
+  // Troppo lunghe per il campo della variante: non si tagliano di nascosto, lo si dice.
+  const condizioniTroppoLunghe = !existing && condizioniAzienda.disponibile && condizioniAzienda.testo.length > 10_000;
+  useEffect(() => {
+    if (condizioniTroppoLunghe) toast.warning(tr("Le tue condizioni per i lavori extra superano i 10.000 caratteri e qui non entrano: accorciale in Contratti e condizioni."), { id: "condizioni-troppo-lunghe" });
+  }, [condizioniTroppoLunghe, tr]);
   useEffect(() => {
     if (existing || condizioniCopiate.current || !condizioniAzienda.disponibile || condizioniAzienda.testo.length > 10_000) return;
     condizioniCopiate.current = true;
@@ -233,6 +239,8 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
 
   /** Dal passo «Cosa fai» a «Rivedi»: salva e prepara il PDF da solo. */
   const vaiARivedi = (): void => void run("Preparo il PDF…", async () => {
+    const vuoti = segnapostiRimasti(form.additionalTerms);
+    if (vuoti.length) throw new Error(tr("In «Condizioni contrattuali» mancano: {campi}.", { campi: vuoti.map((c) => tr(nomeDelSegnaposto(c))).join(", ") }));
     prepareVariation(form); // fermo qui se manca qualcosa: il messaggio è già in italiano
     const data = dirty || !receipt ? await save() : receipt;
     const revisione = data.workspace?.revision;

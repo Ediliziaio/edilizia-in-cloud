@@ -71,6 +71,7 @@ export interface ModelloCondizioni {
   attivo: boolean;
   versione: number;
   clausole: Clausola[];
+  note?: string | null;
 }
 
 /** Da dove vengono le condizioni di un documento: si scrive sul documento, non sul modello. */
