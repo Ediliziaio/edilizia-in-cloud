@@ -204,30 +204,32 @@ export function CondizioniContratto({
 }
 
 /** La finestra con il PDF vero delle condizioni: la usano il modulo e il singolo preventivo. */
-export function AnteprimaCondizioniDialog({ open, onOpenChange, modello, titolo }: {
+export function AnteprimaCondizioniDialog({ open, onOpenChange, modello, titolo, valori }: {
   open: boolean; onOpenChange: (v: boolean) => void; modello: ModelloArchivio; titolo?: string;
+  /** I campi del contratto già compilati su questo preventivo. */
+  valori?: unknown;
 }) {
   const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[90dvh] max-w-3xl flex-col gap-2 p-4">
         <DialogHeader><DialogTitle className="text-base">{titolo ?? t("Le condizioni come escono nel PDF · «{nome}»", { nome: modello.nome })}</DialogTitle></DialogHeader>
-        {open && <PdfDelleCondizioni modello={modello} />}
+        {open && <PdfDelleCondizioni modello={modello} valori={valori} />}
       </DialogContent>
     </Dialog>
   );
 }
 
 /** Il PDF vero, montato solo a finestra aperta: azienda e motore del PDF si caricano solo allora. */
-function PdfDelleCondizioni({ modello }: { modello: ModelloArchivio }) {
+function PdfDelleCondizioni({ modello, valori }: { modello: ModelloArchivio; valori?: unknown }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const disegna = useCallback(async () => {
     const { anteprimaCondizioniUrl, aziendaPerAnteprima } = await import("@/lib/condizioni/anteprimaPdf");
-    return anteprimaCondizioniUrl(modello, aziendaPerAnteprima(effectiveCompany));
-  }, [modello, effectiveCompany]);
+    return anteprimaCondizioniUrl(modello, aziendaPerAnteprima(effectiveCompany), valori);
+  }, [modello, effectiveCompany, valori]);
   // La chiave segue il testo: un testo riscritto a mano ridisegna l'anteprima.
-  const chiave = `${modello.id}:${modello.versione}:${(modello.clausole ?? []).map((c) => String(c.testo ?? "").length).join(",")}`;
+  const chiave = `${modello.id}:${modello.versione}:${(modello.clausole ?? []).map((c) => String(c.testo ?? "").length).join(",")}:${JSON.stringify(valori ?? null)}`;
   return (
     <div className="min-h-0 flex-1">
       <PdfBlobLivePreviewPanel renderBlobUrl={disegna} depsKey={chiave}

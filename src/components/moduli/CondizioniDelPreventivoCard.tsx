@@ -216,7 +216,7 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
           )}
         </div>
       )}
-      <AnteprimaCondizioniDialog open={anteprima} onOpenChange={setAnteprima} modello={daMostrare}
+      <AnteprimaCondizioniDialog open={anteprima} onOpenChange={setAnteprima} modello={daMostrare} valori={progetto?.contratto_valori}
         titolo={riscritte ? t("Le condizioni di questo preventivo, come escono nel PDF") : undefined} />
     </div>
   );
