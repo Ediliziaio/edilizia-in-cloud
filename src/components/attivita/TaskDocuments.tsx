@@ -270,9 +270,11 @@ export function RegistryDocument({
 export function RelatedTasks({
   company,
   path,
+  search = "",
 }: {
   company: string;
   path: string;
+  search?: string;
 }) {
   const { user } = useAuth();
   const route = useRoutes().find(
@@ -280,17 +282,24 @@ export function RelatedTasks({
       path.startsWith("/azienda/" + r[2] + "/") ||
       (r[0] === "invoices" && path.startsWith("/azienda/documenti/importata/")),
   );
-  const id = path.split("/").filter(Boolean).pop();
-  const kind = route?.[0];
+  const access = usePermissions();
+  const params = new URLSearchParams(search);
+  const direct = path === "/azienda/costi" && (access.isAdmin || access.canViewCosts) ? "cost_id"
+    : path === "/azienda/magazzino" && (access.isAdmin || access.canViewWarehouse) ? "stock_item_id" : null;
+  const id = direct ? params.get(direct === "cost_id" ? "costo" : "articolo") : path.split("/").filter(Boolean).pop();
+  const kind = direct ?? route?.[0];
   const { data } = useQuery({
     queryKey: ["tasks", "related", company, user?.id, kind, id],
-    enabled: !!kind && z.string().uuid().safeParse(id).success,
+    enabled: !access.isLoading && !!kind && z.string().uuid().safeParse(id).success,
     queryFn: async () => {
       let q = supabase
         .from("tasks")
         .select("id,title,status")
         .eq("company_id", company);
-      if (kind === "campo_rapportini") {
+      if (direct) q = q.eq(direct, id!);
+      else if (kind === "tickets") {
+        q = q.or("ticket_id.eq." + id + ",and(source_kind.eq.tickets,source_id.eq." + id + ")");
+      } else if (kind === "campo_rapportini") {
         const parents = await supabase
           .from("campo_rapportini")
           .select("id")
@@ -328,7 +337,7 @@ export function RelatedTasks({
           <Link
             className="block rounded p-2 hover:bg-muted"
             key={t.id}
-            to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?vista=progetti&commenti=" + t.id}
+            to={(company === PLATFORM_ADMIN_COMPANY_ID ? "/admin/attivita" : "/azienda/attivita") + "?tab=posta&scheda=" + encodeURIComponent(t.id)}
           >
             {t.title} · {t.status.replaceAll("_", " ")}
           </Link>

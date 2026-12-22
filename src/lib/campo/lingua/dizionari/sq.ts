@@ -6652,6 +6652,7 @@ const dizionario: Dizionario = {
   "Meteo cantieri ({n} luoghi)": "Moti në kantiere ({n} vende)",
   "Tutte le fonti": "Të gjitha burimet",
   "Lista": "Lista",
+  "Ricerca e ordine nella pagina corrente": "Kërkim dhe renditje në faqen aktuale",
   "Bacheca": "Tabela",
   "Kanban": "Kanban",
   "Agenda": "Axhenda",

@@ -6652,6 +6652,7 @@ const dizionario: Dizionario = {
   "Meteo cantieri ({n} luoghi)": "Vremea pe șantiere ({n} locuri)",
   "Tutte le fonti": "Toate sursele",
   "Lista": "Listă",
+  "Ricerca e ordine nella pagina corrente": "Căutare și sortare în pagina curentă",
   "Bacheca": "Panou",
   "Kanban": "Kanban",
   "Agenda": "Agendă",

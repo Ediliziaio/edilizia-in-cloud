@@ -18105,6 +18105,7 @@ const dizionario: Dizionario = {
   "Riapri attività": "Reabrir actividad",
   "Segna come fatta": "Marcar como hecha",
   "Lista": "Lista",
+  "Ricerca e ordine nella pagina corrente": "La búsqueda y el orden se aplican a esta página",
   "Bacheca": "Tablero",
   "Kanban": "Kanban",
   "Agenda": "Agenda",

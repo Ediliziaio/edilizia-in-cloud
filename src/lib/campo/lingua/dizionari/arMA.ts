@@ -18105,6 +18105,7 @@ const dizionario: Dizionario = {
   "Riapri attività": "عاود حل المهمة",
   "Segna come fatta": "علّم بلي تدارت",
   "Lista": "اللائحة",
+  "Ricerca e ordine nella pagina corrente": "البحث والترتيب في الصفحة الحالية",
   "Bacheca": "لوحة",
   "Kanban": "Kanban",
   "Agenda": "الأجندة",
