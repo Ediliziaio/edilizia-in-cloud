@@ -13,12 +13,8 @@ import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import TaskDiscussion from "./TaskDiscussion";
 import {usePermissions} from "@/hooks/usePermissions";
 import {isTaskBlockedStatus} from "@/lib/taskStatuses";
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+import { DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { TaskWorkspaceDialog,TaskWindowTools } from "./TaskWorkspaceDialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -402,6 +398,9 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
   const { effectiveCompany, user } = useAuth();
   const access=usePermissions();
   const [conversation,setConversation]=useState(false);
+  const [expanded,setExpanded]=useState(false);
+  const [target,setTarget]=useState<HTMLDivElement|null>(null);
+  const base=effectiveCompany?.id===PLATFORM_ADMIN_COMPANY_ID?"/admin/attivita":"/azienda/attivita";
   const companyId = effectiveCompany?.id ?? "";
   const { statuses: statusOptions } = useTaskStatuses(
     companyId,
@@ -617,7 +616,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
 
   if (!task || access.isLoading || !user || !companyId || task.company_id!==companyId) return null;
   const readonly=!!access.solaLettura||(!access.isAdmin&&(task.assigned_to!==user.id||!!task.ufficio_id&&task.created_by!==user.id));
-  const workspace=<TaskDiscussion key={task.id} completed={isTaskDoneStatus(task.status,statusOptions)} id={task.id} company={companyId} title={task.title} orderId={task.order_id} assignee={task.assigned_to}
+  const workspace=<TaskDiscussion summary={{target,base,reveal:()=>setConversation(true)}} key={task.id} completed={isTaskDoneStatus(task.status,statusOptions)} id={task.id} company={companyId} title={task.title} orderId={task.order_id} assignee={task.assigned_to}
      name={opzioniAssegnatario.find(p=>p.id===task.assigned_to)?.nome??tr("Utente")} estimate={task.estimated_hours}
      readOnly={readonly} commentsReadOnly={!!access.solaLettura} disabled={isTaskDoneStatus(task.status,statusOptions)||isTaskBlockedStatus(task.status,statusOptions)} />;
 
@@ -627,24 +626,33 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
   );
 
   return (
-    <Sheet open={!!task} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="right"
-        className="w-full sm:max-w-xl md:max-w-[min(1280px,96vw)] p-0 flex flex-col gap-0"
-      >
-        <SheetTitle className="sr-only">{task.title}</SheetTitle>
-        <SheetDescription className="sr-only">
-          {tr("Dettagli, checklist, documenti e storico dell’attività collegata.")}
-        </SheetDescription>
-        {isMobile&&<div className="flex gap-2 border-b p-2 pr-12">
-         {["Dettagli","Collaborazione"].map((item,i)=><button type="button" className="min-h-11 rounded-lg px-3 text-sm aria-pressed:bg-muted aria-pressed:font-semibold" aria-pressed={conversation===!!i} key={item} onClick={()=>setConversation(!!i)}>{tr(item==="Collaborazione"?"Collaborazione ·":item).replace(/ ·$/, "")}</button>)}
-        </div>}
-        <div className="grid min-h-0 flex-1 md:grid-cols-[1.15fr_1fr]">
-        <div className={isMobile&&conversation?"hidden":"flex min-h-0 min-w-0 flex-col overflow-y-auto"}>
-        {readonly?<div className="space-y-4 p-6"><h2 className="pr-8 text-xl font-semibold">{task.title}</h2><p>{task.status.replaceAll("_"," ")} · {task.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</p><p className="whitespace-pre-wrap break-words">{task.notes}</p><TaskContext company={companyId} taskId={task.id}/></div>:<>
-        {/* Header: striscia nei colori del brand, poi titolo e stato */}
-        <div className="h-1 w-full shrink-0 bg-gradient-to-r from-eic-navy via-eic-navy to-orange-500" />
-        <div className="border-b bg-card p-4 space-y-3">
+    <TaskWorkspaceDialog open expanded={expanded} chat={conversation} onOpenChange={open=>{if(!open)onClose()}}>
+      <DialogTitle className="sr-only">{task.title}</DialogTitle>
+      <DialogDescription className="sr-only">
+        {tr("Dettagli, checklist, documenti e storico dell’attività collegata.")}
+      </DialogDescription>
+      <div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
+        <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
+          {tr("Attività")}
+          {!readonly && <span className="ms-2" role="status">{updateMutation.isPending ? tr("Salvataggio…") : updateMutation.isError ? tr("Modifica non salvata") : updateMutation.isSuccess ? tr("Salvato automaticamente") : null}</span>}
+          {task.order?.order_code && <span className="ms-2 text-primary">/ {task.order.order_code}</span>}
+          {conversation && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{task.title}</strong>}
+        </div>
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs">{getTaskStatusDefinition(task.status, statusOptions)?.label ?? task.status.replaceAll("_"," ")}</span>
+        <span className="text-xs">{task.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</span>
+        <TaskWindowTools dialogExpanded={expanded} setExpanded={setExpanded} collaboration={conversation} setCollaboration={setConversation}
+          onCopy={async()=>{
+            const url=new URL(base,window.location.origin);
+            url.searchParams.set("tab","posta");
+            url.searchParams.set("scheda",task.id);
+            try{await navigator.clipboard.writeText(url.href);toast.success(tr("Link copiato"))}
+            catch{toast.error(tr("Impossibile copiare il link"))}
+          }}/>
+      </div>
+      <div className={"task-workspace-body task-direct-edit "+(conversation?"show-collaboration":"")}>
+        <div className="min-w-0 space-y-3">
+        {readonly?<div className="space-y-4 p-6"><h2 className="pr-8 text-xl font-semibold">{task.title}</h2><p>{getTaskStatusDefinition(task.status, statusOptions)?.label ?? task.status.replaceAll("_"," ")} · {task.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}</p><p className="whitespace-pre-wrap break-words">{task.notes}</p><TaskContext company={companyId} taskId={task.id}/></div>:<>
+        <div className="space-y-3 border-b pb-4">
           {/* Title */}
           <div className="pr-8">
             {editingTitle ? (
@@ -663,16 +671,16 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
                 autoFocus
               />
             ) : (
-              <h2
+              <h2><button type="button"
                 dir="auto"
-                className="text-lg font-semibold text-eic-navy dark:text-slate-100 cursor-pointer hover:text-orange-600 transition-colors"
+                className="max-w-full cursor-pointer break-words text-start text-2xl font-semibold tracking-tight hover:text-primary"
                 onClick={() => {
                   setTitle(task.title);
                   setEditingTitle(true);
                 }}
               >
                 {task.title}
-              </h2>
+              </button></h2>
             )}
           </div>
 
@@ -773,8 +781,7 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
           </div>
         </div>
 
-        {/* Body: fondo grigio chiaro, sezioni a card con barra brand alternata */}
-        <div className="flex-1 overflow-y-auto bg-slate-50 p-3 space-y-3 dark:bg-slate-950/40">
+        <div className="divide-y">
           {/* Dettagli */}
           <SezioneCard titolo={tr("Dettagli")} icon={FileText} tono="blu">
             <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-6 sm:gap-y-4">
@@ -1001,10 +1008,10 @@ function TaskDetailContent({ task, onClose }: TaskDetailPanelProps) {
           </div>
         </div>
         </>}
+        <div ref={setTarget}/>
         </div>
-        <div className={isMobile&&!conversation?"hidden":"min-h-0 min-w-0 overflow-y-auto border-l p-3 lg:pt-12"}>{workspace}</div>
-        </div>
-      </SheetContent>
-    </Sheet>
+        {workspace}
+      </div>
+    </TaskWorkspaceDialog>
   );
 }

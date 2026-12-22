@@ -31,8 +31,10 @@ export function useFasiCommerciali(companyId?: string | null, id?: string) {
   });
 }
 
-export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato }: {
+export function FaseCommerciale({ companyId, id, computo = false, modulo, status, disabilitato, compatto = false }: {
   companyId: string; id: string; computo?: boolean; modulo?: ModuloCommessa; status: string; disabilitato?: boolean;
+  /** Dentro un riquadro che ha già bordo e titolo (il popup dell'elenco). */
+  compatto?: boolean;
 }) {
   const t = useT();
   const client = useQueryClient();
@@ -54,18 +56,22 @@ export function FaseCommerciale({ companyId, id, computo = false, modulo, status
   });
   const automatico = situazioneCommerciale(status);
   if (!["bozza","in_corso"].includes(automatico.stato_unif)) return null;
-  return <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
-    <div><h3 className="text-sm font-semibold">{t("Stato commerciale")}</h3>
-      <p className="text-xs text-muted-foreground">{t("Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.")}</p>
-    </div>
-    {query.isError ? <button type="button" className="text-sm underline" onClick={() => void query.refetch()}>{t("Stato non disponibile. Riprova")}</button> :
-      <select aria-label={t("Stato commerciale")} className="min-h-11 max-w-full rounded-md border bg-background px-3 text-sm"
+  const scelta = query.isError ? <button type="button" className="text-sm underline" onClick={() => void query.refetch()}>{t("Stato non disponibile. Riprova")}</button> :
+      <select aria-label={t("Stato commerciale")} title={compatto ? t("Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.") : undefined}
+        className={compatto ? "h-9 max-w-full rounded-md border bg-background px-2 text-sm" : "min-h-11 max-w-full rounded-md border bg-background px-3 text-sm"}
         disabled={!query.data || salva.isPending || disabilitato}
         value={(corrente === "pronto" || corrente === "inviato") && automatico.fase ? "automatico" : corrente ?? "automatico"}
         onChange={e => salva.mutate(e.target.value as Fase)}>
         <option value="automatico">{t(automatico.fase ? "Inviato al cliente (automatico)" : "Bozza (automatico)")}</option>
         {Object.entries(fasi).map(([k,label]) => automatico.fase && (k==="pronto" || k==="inviato") ? null :
           <option key={k} value={k}>{t(label)}</option>)}
-      </select>}
+      </select>;
+  // Nel popup dell'elenco: una riga sola, la spiegazione sta nel suggerimento del menu.
+  if (compatto) return <label className="flex min-w-0 items-center gap-2 text-sm"><span className="shrink-0 text-muted-foreground">{t("Fase commerciale")}</span>{scelta}</label>;
+  return <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+    <div><h3 className="text-sm font-semibold">{t("Stato commerciale")}</h3>
+      <p className="text-xs text-muted-foreground">{t("Registra anche le consegne a mano o via WhatsApp. Il cambio di stato non invia nulla al cliente.")}</p>
+    </div>
+    {scelta}
   </section>;
 }

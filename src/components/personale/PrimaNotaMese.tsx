@@ -1,62 +1,44 @@
 import {
-  modelloPaghe,
+  contoInsolito,
   contoPaghe,
   propostePaghe,
 } from "@/lib/contabilita/standardPaghe";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { StoricoPaghe } from "./StoricoPaghe";
-import { modelloConti, leggiConti } from "@/lib/paghe/modelloConti";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { FileUp, ListChecks } from "lucide-react";
 import { useBusteMese } from "@/lib/paghe/useBusteMese";
 import { ScartoPaghe } from "./BusteSospese";
 import { ControlloStipendi } from "./ControlloStipendi";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { formatCurrency } from "@/lib/formatters";
 import { leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
+import {
+  leggiModelloPrimaNota,
+  modelloPrimaNota,
+  quadratureModello,
+  tipoOriginale,
+} from "@/lib/paghe/modelloPrimaNota";
 import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
-const Nuovo = lazy(() =>
-  import("@/components/contabilita/NuovoContoVeloce").then((m) => ({
-    default: m.NuovoContoVeloce,
-  })),
-);
-type Nota = ReturnType<typeof leggiPrimaNota>;
-type Doc = { nota: Nota; hash: string; pdf?: string };
-type Riga = {
-  nome: string;
-  key: string;
-  cent: number;
-  codice: string | null;
-  natura: string;
-};
-type Importi = Record<string, number>;
-const verifiche = {
-  compenso: "Qualifica del collaboratore o amministratore e conto di costo",
-  tfr: "TFR e ratei, periodo di rilevazione e fondo",
-  inail: "INAIL e quota collaboratori",
-  cassa: "Cassa Edile, anticipi e PREVEDI senza duplicazioni",
-  pagamenti: "Scadenze, movimenti bancari e compensazioni F24",
-  commesse: "Costi di commessa distinti dalle registrazioni generali",
-};
-type Preview = {
-  blocchi: string[];
-  creditiErario: number;
-  residuoCxx: number;
-  scarto: number;
-  pagamento: null | { stato: string; pagato: number; collegato: boolean };
-  voci: Riga[];
-  coerente: boolean;
-  tributi: Importi | null;
-  attesi: Importi;
-};
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import type { PassoPrimaNota } from "@/lib/paghe/spiegaBlocchi";
+import {
+  controlliConferma,
+  controlliPerServer,
+} from "@/lib/paghe/controlliConferma";
+import { PassiPrimaNota } from "./primaNota/PassiPrimaNota";
+import { PassoVoci } from "./primaNota/PassoVoci";
+import { PassoConti } from "./primaNota/PassoConti";
+import { PassoAnteprima } from "./primaNota/PassoAnteprima";
+import { PassoConferma } from "./primaNota/PassoConferma";
+import { MessaggioServer } from "./primaNota/MessaggioServer";
+import type {
+  Doc,
+  EsitoConferma,
+  Preview,
+} from "./primaNota/tipi";
 type Stato = {
   solaLettura?: boolean;
   diagnosi: {
@@ -91,6 +73,9 @@ type Stato = {
   mappa: Record<string, string>;
   bozza: null | (Doc & { motivo: string; f24: string });
   f24: { id: string; saldo: number; ok: boolean }[];
+  // Mesi con cedolini e senza prima nota paghe: bloccano la chiusura dell'esercizio.
+  scoperti?: { anno: number; mese: number; cedolini: number; netti: number }[];
+  altrove?: { motivo: string; data: string } | null;
 };
 const euro = (v: number) => formatCurrency(v / 100);
 const field = "rounded-md border bg-background p-2 text-sm";
@@ -106,29 +91,27 @@ export function PrimaNotaMese({
   mese: number;
 }) {
   const client = useQueryClient();
+  const t = useT();
   const [vista, V] = useState("Confronto PDF");
 
-  const [simulaConti, setSimulaConti] = useState(false);
-  const [panel, showPanel] = useState("Conti");
+  const [panel, showPanel] = useState<PassoPrimaNota>("Voci");
   const [filename, setFilename] = useState("");
-  const [soloMancanti, filtra] = useState(false);
   const [fonte, F] = useState("");
   const [msg, M] = useState("");
+  const [errore, E] = useState("");
   const [busy, B] = useState(false);
   const [doc, D] = useState<Doc | null>();
   const [f24, A] = useState<string>();
-  const [noteExcel, setNoteExcel] = useState<Record<string, string>>({});
   const periodoExcel = [company, anno, mese].join("/");
   const [map, S] = useState<Record<string, string>>({});
   const [motivo, R] = useState<string>();
   const [decisioni, decidi] = useState<Record<string, string>>({});
-  const [controlli, setControlli] = useState<Record<string, boolean>>({});
+  const [manuali, setManuali] = useState<Record<string, boolean>>({});
   const [riferimento, setRif] = useState("");
   const [ok, O] = useState(false);
   const [replace, X] = useState(false);
-  const [batch, setBatch] = useState<string[]>();
-  const [newRow, N] = useState<Riga & { ricerca?: string }>();
   const [revision, U] = useState(0);
+  const [motivoAltrove, setMotivoAltrove] = useState<string>();
   async function rpc<T>(action: string, input: object = {}): Promise<T> {
     const { data, error } = await supabase.rpc(
       "paghe_mese" as never,
@@ -203,6 +186,7 @@ export function PrimaNotaMese({
     O(false);
     X(false);
     M("");
+    E("");
   }
   async function run(fn: () => Promise<void>) {
     B(true);
@@ -210,21 +194,68 @@ export function PrimaNotaMese({
     try {
       await fn();
     } catch (e) {
-      M(e instanceof Error ? e.message : "Operazione non riuscita");
+      E(e instanceof Error ? e.message : t("Operazione non riuscita"));
     } finally {
       B(false);
     }
   }
-  async function read(pdf: File) {
-    if (pdf.size > 10485760) throw new Error("Seleziona un PDF entro 10 MB");
+  async function codiceFiscale() {
     const { data } = await supabase
       .from("companies")
       .select("fiscal_code")
       .eq("id", company)
       .single();
     if (!data?.fiscal_code)
-      throw new Error("Controlla il codice fiscale aziendale");
+      throw new Error(t("Controlla il codice fiscale aziendale"));
+    return data.fiscal_code as string;
+  }
+  /** Il modello Excel del mese: precompilato con la prima nota già letta, se c'è. */
+  async function scaricaModello() {
+    const buffer = await modelloPrimaNota(
+      await codiceFiscale(),
+      anno,
+      mese,
+      file?.nota,
+    );
+    const url = URL.createObjectURL(
+      new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download =
+      "prima-nota-paghe-" + anno + "-" + String(mese).padStart(2, "0") + ".xlsx";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  /** Il PDF STPRIM, oppure il modello Excel/CSV compilato dal consulente. */
+  async function leggiProspetto(bytes: Uint8Array, nome: string, cf: string) {
+    const pdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44;
+    if (!pdf)
+      return leggiModelloPrimaNota(bytes.slice().buffer, nome, cf, anno, mese);
     const { righePerPagina } = await import("@/lib/paghe/pdfBustePaga");
+    const pagine = await righePerPagina(bytes);
+    try {
+      return leggiPrimaNota(pagine, cf, anno, mese);
+    } catch (e) {
+      // Un prospetto che non è lo STPRIM: lo si dice, e si offre il modello invece dell'errore tecnico.
+      if (pagine.some((p) => p.includes("PRIMANOTA"))) throw e;
+      const { riconosciProgramma } = await import("@/lib/paghe/lettoreBustePaga");
+      const programma = riconosciProgramma(pagine.flat().join("\n"));
+      throw new Error(
+        (programma
+          ? t("Questo PDF è di {programma}: la lettura automatica conosce solo lo STPRIM.", { programma })
+          : t("Formato del PDF non riconosciuto: la lettura automatica conosce solo lo STPRIM.")) +
+          " " +
+          t("Scarica il modello Excel, copia gli importi dal prospetto e caricalo qui."),
+        { cause: e },
+      );
+    }
+  }
+  async function read(pdf: File) {
+    if (pdf.size > 10485760) throw new Error(t("Seleziona un file entro 10 MB"));
+    const cf = await codiceFiscale();
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     const hash = Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
@@ -233,25 +264,19 @@ export function PrimaNotaMese({
     const pdf64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result).split(",")[1]);
-      reader.onerror = () => reject(new Error("PDF non leggibile"));
+      reader.onerror = () => reject(new Error(t("File non leggibile")));
       reader.readAsDataURL(pdf);
     });
     decidi({});
-    setControlli({});
+    setManuali({});
     setRif("");
     D({
       pdf: pdf64,
       hash,
-      nota: leggiPrimaNota(
-        await righePerPagina(bytes),
-        data.fiscal_code,
-        anno,
-        mese,
-      ),
+      nota: await leggiProspetto(bytes, pdf.name, cf),
     });
     R("");
     S({});
-    setNoteExcel({});
   }
   if (!mese) return <p>Seleziona un mese.</p>;
   if (!s)
@@ -263,54 +288,46 @@ export function PrimaNotaMese({
   const p = pre.data;
   const rows = p?.voci ?? [];
   const accounts = conti.data ?? [];
-  const eligible = (r: Riga) =>
-    accounts.filter(
-      (c) => c.attivo && c.movimentabile && c.natura === r.natura,
-    );
   const mappa = Object.fromEntries(
     rows.map((r) => {
       return [r.key, contoPaghe(r, accounts, map[r.key] ?? s.mappa[r.key])];
     }),
   );
   const proposte = propostePaghe(rows, accounts, mappa);
-  // Le destinazioni virtuali restano fuori dalla mappa usata per salvare e registrare.
-  const virtuali =
-    simulaConti && panel === "Mastrini" && mostraConto
-      ? proposte.map(({ modello, chiavi }) => ({
-          id: "simulazione:" + modello.codice,
-          codice: modello.codice,
-          descrizione: modello.nome + " (simulato)",
-          chiavi,
-        }))
-      : [];
-  const contoSimulato = (key: string) =>
-    mappa[key] || virtuali.find((v) => v.chiavi.includes(key))?.id || "";
-  const contiSimulati = [...accounts, ...virtuali];
-  const selezionate = proposte.filter((g) => batch?.includes(g.modello.codice));
-  function creaGruppo() {
+  // I conti da creare entrano nella prova del server come «simulazione:<codice>»: il server li crea
+  // dentro la prova annullata. Fuori dalla mappa usata per salvare e registrare.
+  const virtuale = (key: string) =>
+    proposte.find((g) => g.chiavi.includes(key))?.modello;
+  const mappaProva = Object.fromEntries(
+    rows.map((r) => {
+      const m = virtuale(r.key);
+      return [r.key, mappa[r.key] || (m ? "simulazione:" + m.codice : "")];
+    }),
+  );
+  async function creaGruppo(codici: string[]): Promise<boolean> {
+    const scelte = proposte.filter((g) => codici.includes(g.modello.codice));
     if (
-      !batch ||
-      !batch.length ||
+      !codici.length ||
       !mostraConto ||
       s?.solaLettura ||
       busy ||
-      selezionate.length !== batch.length
+      scelte.length !== codici.length
     )
-      return;
-    void run(async () => {
+      return false;
+    let fatto = false;
+    await run(async () => {
       const { data, error } = await supabase.rpc(
         "paghe_crea_conti_standard" as never,
-        { p_company: company, p_codici: batch } as never,
+        { p_company: company, p_codici: codici } as never,
       );
       if (error) throw new Error(error.message);
       const ids = data as unknown as Record<string, string>;
       const nuovi: Record<string, string> = {};
-      for (const { modello, chiavi } of selezionate) {
+      for (const { modello, chiavi } of scelte) {
         if (!ids?.[modello.codice])
-          throw new Error("Aggiorna il piano e controlla i conti creati.");
+          throw new Error(t("Aggiorna il piano e controlla i conti creati."));
         for (const k of chiavi) nuovi[k] = ids[modello.codice];
       }
-      setBatch(undefined);
       S((prev) => ({ ...prev, ...nuovi }));
       const [aggiornati] = await Promise.all([
         conti.refetch(),
@@ -319,11 +336,13 @@ export function PrimaNotaMese({
         }),
       ]);
       if (aggiornati.isError)
-        throw new Error("Conti creati. Aggiorna il piano prima di proseguire.");
+        throw new Error(t("Conti creati. Aggiorna il piano prima di proseguire."));
+      fatto = true;
       M(
-        "Conti assegnati. Verifica i mastrini e salva la bozza per ricordare le associazioni. Nessuna scrittura registrata.",
+        t("Conti assegnati. Verifica i mastrini e salva la bozza per ricordare le associazioni. Nessuna scrittura registrata."),
       );
     });
+    return fatto;
   }
   const reason = motivo ?? s.bozza?.motivo ?? "";
   const dare = rows.reduce((v, r) => v + Math.max(0, r.cent), 0);
@@ -333,12 +352,12 @@ export function PrimaNotaMese({
   const diagnosi = s.diagnosi;
   const nuoveScadenze = s.scadenzeAutomatiche ?? s.fonte === "cedolini";
   const origineScrittura = s.registrata
-    ? "PDF del consulente"
+    ? "Prima nota del consulente"
     : "Scrittura precedente";
   const apriProspetto = () => {
     F("");
     V("Confronto PDF");
-    showPanel("Conti");
+    showPanel("Voci");
   };
   const squilibrio = (s.invertite ?? []).reduce(
     (n, r) => n + Math.round(r.dare * 100) - Math.round(r.avere * 100),
@@ -405,10 +424,6 @@ export function PrimaNotaMese({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   }
-  const saldo = rows.reduce(
-    (n, r) => n + (["costo", "ricavo"].includes(r.natura) ? r.cent : 0),
-    0,
-  );
   function exportRows() {
     const data = [
       ["Voce", "Conto", "Dare", "Avere"],
@@ -443,40 +458,70 @@ export function PrimaNotaMese({
       "verifica-" + anno + "-" + mese + ".csv",
     );
   }
+  const compensoB7 =
+    accounts
+      .find((c) => c.id === mappa.compensi)
+      ?.voce_cee?.replaceAll(".", "")
+      .toUpperCase() === "B7";
+  const controlli = controlliConferma({
+    decisioni,
+    compensoB7,
+    f24Coerente: !!p?.coerente,
+    manuali,
+  });
+  // Cosa ferma la conferma prima ancora di compilarla, e dove si risolve.
+  const pronto: { ok: boolean; motivo?: string; passo?: PassoPrimaNota } = !p
+    ? { ok: false }
+    : missing
+      ? { ok: false, motivo: "Alcune voci non hanno ancora un conto.", passo: "Conti" }
+      : p.blocchi?.length
+        ? { ok: false, motivo: "Ci sono blocchi da risolvere nelle voci.", passo: "Voci" }
+        : !dare || dare !== avere
+          ? { ok: false, motivo: "Il prospetto non quadra: Dare e Avere sono diversi.", passo: "Voci" }
+          : { ok: true };
+  const datiConferma = {
+    ...input,
+    mappa,
+    motivo: reason,
+    fonte,
+    verificato: ok,
+    controlli: controlliPerServer(controlli),
+    decisioni,
+    riferimento,
+    sostituisci: replace ? s.versione.id : null,
+  };
   function save(action: string) {
     void run(async () => {
-      await rpc(action, {
-        ...input,
+      const esito = await rpc<EsitoConferma | null>(action, {
+        ...datiConferma,
         pdf: action === "fonte" ? undefined : doc?.pdf,
-        mappa,
-        motivo: reason,
-        fonte,
-        verificato: ok,
-        controlli,
-        decisioni,
-        riferimento,
-        sostituisci: replace ? s?.versione.id : null,
       });
       M(
         action === "fonte"
-          ? "Fonte aggiornata"
+          ? t("Fonte aggiornata")
           : action === "bozza"
-            ? "Bozza salvata"
-            : "Prima nota registrata",
+            ? t("Bozza salvata")
+            : esito?.giaRegistrata
+              ? t("Già registrata (n. {n})", { n: String(esito.numero ?? "") })
+              : t("Prima nota registrata (n. {n})", {
+                  n: String(esito?.numero ?? ""),
+                }),
       );
-      showPanel("Conti");
-      filtra(false);
+      showPanel("Voci");
       O(false);
       X(false);
       decidi({});
-      setControlli({});
+      setManuali({});
       setRif("");
       F("");
       D(undefined);
       S({});
-      setNoteExcel({});
       R(undefined);
       A(undefined);
+      // La scrittura ha cambiato la versione del mese: lettura e anteprima in cache sono superate.
+      // Il rinfresco finanziario le rileggerebbe con la versione vecchia, e il server risponde
+      // «Il mese è cambiato» con l'avviso rosso anche se la registrazione è riuscita.
+      client.removeQueries({ queryKey: key });
       U((n) => n + 1);
       void refreshFinancialQueries(client);
     });
@@ -529,10 +574,78 @@ export function PrimaNotaMese({
         </div>
       </header>
       <div role="status" className="font-medium empty:hidden">
-        {busy
-          ? "Operazione in corso…"
-          : msg || pre.error?.message || conti.error?.message}
+        {busy ? t("Operazione in corso…") : msg || conti.error?.message}
       </div>
+      {!busy && (
+        <MessaggioServer
+          testo={errore || pre.error?.message}
+          onPasso={(passo) => {
+            V("Confronto PDF");
+            showPanel(passo);
+          }}
+        />
+      )}
+      {!busy && file?.nota.formato === "modello" && (
+        <Quadrature nota={file.nota} />
+      )}
+      {!!s.scoperti?.length && (
+        <section
+          aria-label="Mesi senza prima nota paghe"
+          className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-amber-900"
+        >
+          <span>
+            Cedolini senza prima nota paghe:{" "}
+            {s.scoperti
+              .map((m) => String(m.mese).padStart(2, "0") + "/" + m.anno)
+              .join(", ")}
+            . L’esercizio non si chiude finché mancano.
+          </span>
+          {s.scoperti.some((m) => m.anno === anno && m.mese === mese) &&
+            !s.solaLettura &&
+            (motivoAltrove == null ? (
+              <button
+                type="button"
+                className="ml-auto text-primary"
+                onClick={() => setMotivoAltrove("")}
+              >
+                Il costo di questo mese è registrato altrove
+              </button>
+            ) : (
+              <span className="ml-auto flex items-center gap-2">
+                <input
+                  aria-label="Dove è registrato il costo del personale"
+                  className={field + " w-72"}
+                  placeholder="Es. registrato dal commercialista"
+                  value={motivoAltrove}
+                  onChange={(e) => setMotivoAltrove(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className={primary}
+                  disabled={motivoAltrove.trim().length < 5}
+                  onClick={() =>
+                    void run(async () => {
+                      await rpc("altrove", {
+                        versione: s.versione,
+                        motivo: motivoAltrove,
+                      });
+                      setMotivoAltrove(undefined);
+                      M("Mese segnato come registrato altrove");
+                      U((n) => n + 1);
+                    })
+                  }
+                >
+                  Salva
+                </button>
+              </span>
+            ))}
+        </section>
+      )}
+      {s.altrove && (
+        <p className="rounded-md bg-slate-50 px-3 py-2 text-muted-foreground">
+          Costo del personale registrato altrove: {s.altrove.motivo}
+        </p>
+      )}
       {vista === "Storico" && (
         <StoricoPaghe company={company} anno={anno} mese={mese} />
       )}
@@ -593,7 +706,7 @@ export function PrimaNotaMese({
                 F(e.target.value);
               }}
             >
-              <option value="consulente">PDF del consulente</option>
+              <option value="consulente">Prima nota del consulente</option>
               <option value="cedolini">Genera dai cedolini</option>
               <option value="archivio">Solo archivio</option>
             </UniformSelect>
@@ -616,11 +729,11 @@ export function PrimaNotaMese({
             {(changed ? fonte === "cedolini" : nuoveScadenze)
               ? "I cedolini emessi generano le scadenze degli stipendi."
               : "Non verranno generate nuove scadenze dai cedolini."}{" "}
-            Il PDF genera la scrittura solo dopo la conferma.
+            Il file genera la scrittura solo dopo la conferma.
           </p>
           {!!s.storico?.length && (
             <details>
-              <summary>Versioni e originali PDF</summary>
+              <summary>Versioni e file originali</summary>
               {s.storico.map((v, i) => (
                 <div className="p-2" key={i}>
                   {new Date(v.data).toLocaleString("it-IT")} ·{" "}
@@ -634,17 +747,16 @@ export function PrimaNotaMese({
                           hash: v.hash,
                         });
                         if (!b) throw new Error("Originale non disponibile");
+                        const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+                        const { tipo, estensione } = tipoOriginale(bytes);
                         download(
-                          new Blob(
-                            [Uint8Array.from(atob(b), (c) => c.charCodeAt(0))],
-                            { type: "application/pdf" },
-                          ),
-                          "paghe-" + v.hash.slice(0, 10) + ".pdf",
+                          new Blob([bytes], { type: tipo }),
+                          "paghe-" + v.hash.slice(0, 10) + estensione,
                         );
                       })
                     }
                   >
-                    Scarica PDF
+                    Scarica originale
                   </button>
                 </div>
               ))}
@@ -790,33 +902,43 @@ export function PrimaNotaMese({
                   Solo la conferma registra la prima nota.
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  PDF STPRIM generale del mese · fino a 10 MB
+                  {t("PDF STPRIM generale del mese · fino a 10 MB. Con un altro programma paghe: modello Excel o CSV.")}
                 </p>
               </div>
             )}
             <label className="inline-flex cursor-pointer items-center rounded-md bg-blue-600 px-4 h-10 text-white gap-2 focus-within:ring-2 focus-within:ring-offset-2 hover:bg-blue-700">
               <FileUp size={16} />
-              {file ? "Cambia PDF" : "Carica PDF del consulente"}
+              {file ? t("Cambia file") : t("Carica la prima nota del consulente")}
               <input
                 type="file"
                 className="sr-only"
-                aria-label="Prima nota PDF (STPRIM)"
-                accept=".pdf"
+                aria-label={t("Prima nota del consulente: PDF STPRIM o modello Excel/CSV")}
+                accept=".pdf,.xlsx,.csv"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
                   if (f) {
                     setFilename(f.name);
-                    showPanel("Conti");
-                    filtra(false);
+                    showPanel("Voci");
                     D(null);
                     S({});
-                    setNoteExcel({});
                     void run(() => read(f));
                   }
                 }}
               />
             </label>
+            <button
+              type="button"
+              className={
+                file
+                  ? "text-sm text-muted-foreground hover:text-foreground"
+                  : "h-10 rounded-md border px-3 text-sm hover:bg-muted"
+              }
+              disabled={busy}
+              onClick={() => void run(scaricaModello)}
+            >
+              {file ? t("Scarica il modello compilato") : t("Scarica il modello Excel")}
+            </button>
 
             {file && (
               <>
@@ -834,7 +956,6 @@ export function PrimaNotaMese({
                     value={id}
                     onChange={(e) => {
                       reset();
-                      showPanel("Conti");
                       A(e.target.value);
                     }}
                   >
@@ -852,904 +973,248 @@ export function PrimaNotaMese({
               </>
             )}
           </div>
-          {s.versione.id && (
-            <div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
-              <button
-                type="button"
-                className="font-medium text-primary"
-                onClick={() => V("Scrittura")}
-              >
-                {origineScrittura} · n. {s.numero} · {s.invertite?.length ?? 0}{" "}
-                righe
-              </button>
-              <span className="text-muted-foreground">
-                {file
-                  ? "Per sostituirla devi confermare lo storno."
-                  : "Resta attiva anche se carichi un altro PDF."}
-              </span>
-            </div>
-          )}
-          {!attivo && (
-            <p className="text-sm text-muted-foreground">
-              {s.solaLettura ? (
-                "Assistenza in sola lettura. Puoi simulare il confronto."
-              ) : (
-                <>
-                  Per registrare il PDF seleziona la fonte del consulente in{" "}
-                  <button
-                    type="button"
-                    className="text-primary underline"
-                    onClick={() => V("Impostazioni")}
-                  >
-                    Impostazioni
-                  </button>
-                  .
-                </>
-              )}
-            </p>
-          )}
           {pre.isFetching && <p>Controllo del prospetto…</p>}
           {file && p && (
+            <PassiPrimaNota
+              passo={panel}
+              onPasso={showPanel}
+              conConferma={attivo}
+              stati={{
+                PDF: p.scarto ? "da_fare" : "fatto",
+                Voci:
+                  p.blocchi?.length || !p.coerente || dare !== avere
+                    ? "da_fare"
+                    : "fatto",
+                Conti: missing ? "da_fare" : "fatto",
+              }}
+            />
+          )}
+          {(!file || !p || panel === "PDF") && (
             <>
-              <div className="grid grid-cols-3 divide-x rounded-lg border bg-slate-50 text-slate-900">
-                {[
-                  ["Netto del PDF", file.nota.netto],
-                  ["Netto dei cedolini", s.netti],
-                  ["Differenza da verificare", p.scarto],
-                ].map(([label, val]) => (
-                  <div
-                    key={label}
-                    className={
-                      "px-2 py-2 sm:px-4 " +
-                      (label === "Differenza da verificare" && p.scarto
-                        ? "text-red-700"
-                        : "")
-                    }
-                  >
-                    <div className="text-xs">{label}</div>
-                    <b className="tabular-nums text-xs sm:text-lg">
-                      {euro(Number(val))}
-                    </b>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                {panel !== "Conti" && (
+              {s.versione.id && (
+                <div className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm">
                   <button
                     type="button"
                     className="font-medium text-primary"
-                    onClick={() => showPanel("Conti")}
+                    onClick={() => V("Scrittura")}
                   >
-                    Torna alle voci
+                    {origineScrittura} · n. {s.numero} ·{" "}
+                    {s.invertite?.length ?? 0} righe
                   </button>
-                )}
-                <select
-                  aria-label="Dettagli della verifica"
-                  className="rounded-md border px-2 py-1.5 bg-white"
-                  value={["Conti", "Conferma"].includes(panel) ? "" : panel}
-                  onChange={(e) => {
-                    setSimulaConti(false);
-                    showPanel(e.target.value || "Conti");
-                  }}
-                >
-                  <option value="">Dettagli</option>
-                  <option value="Esito">Controlli e differenze</option>
-                  <option>Mastrini</option>
-                  <option>F24</option>
-                </select>
-                {!!p.blocchi?.length && panel !== "Esito" && (
-                  <button
-                    type="button"
-                    className="text-red-700 underline"
-                    onClick={() => showPanel("Esito")}
-                  >
-                    Verifiche richieste ({p.blocchi.length})
-                  </button>
-                )}
-                {attivo && panel !== "Conferma" && (
-                  <button
-                    type="button"
-                    className={primary + " ml-auto"}
-                    onClick={() => showPanel("Conferma")}
-                  >
-                    Vai alla conferma
-                  </button>
-                )}
-              </div>
-              {panel === "Esito" && (
-                <>
-                  <ScartoPaghe
-                    company={company}
-                    anno={anno}
-                    mese={mese}
-                    netti={s.netti}
-                    diagnosi={s.diagnosi}
-                    pdf={file?.nota.netto}
-                  />
-
-                  <div className="grid gap-3 lg:grid-cols-[3fr_2fr]">
-                    <div className="space-y-2 rounded-lg border p-3">
-                      <strong>
-                        {p.blocchi?.length
-                          ? "Verifiche necessarie prima di registrare il PDF"
-                          : "Controlli del mese"}
-                      </strong>
-                      {p.blocchi?.map((b) => (
-                        <p
-                          key={b}
-                          className="border-l-2 border-orange-400 pl-3 text-orange-900"
-                        >
-                          {b}
-                        </p>
-                      ))}
-
-                      {missing > 0 && (
-                        <button
-                          type="button"
-                          className="font-medium text-primary"
-                          onClick={() => {
-                            filtra(true);
-                            showPanel("Conti");
-                          }}
-                        >
-                          Assegna i conti mancanti ({missing})
-                        </button>
-                      )}
-                    </div>
-                    <div className="space-y-2 rounded-lg border p-3">
-                      <strong>Effetti della conferma</strong>
-                      <p>
-                        {s.versione.id
-                          ? "Storno della scrittura n. " +
-                            s.numero +
-                            " e sostituzione con il prospetto."
-                          : "Nuova scrittura del mese."}
-                      </p>
-                      <p>Scadenze e pagamenti invariati.</p>
+                  <span className="text-muted-foreground">
+                    {file
+                      ? "Per sostituirla devi confermare lo storno."
+                      : "Resta attiva anche se carichi un altro PDF."}
+                  </span>
+                </div>
+              )}
+              {!attivo && (
+                <p className="text-sm text-muted-foreground">
+                  {s.solaLettura ? (
+                    "Assistenza in sola lettura. Puoi simulare il confronto."
+                  ) : (
+                    <>
+                      Per registrare il PDF seleziona la fonte del consulente
+                      in{" "}
                       <button
                         type="button"
                         className="text-primary underline"
-                        onClick={() => V("Scadenze e banca")}
+                        onClick={() => V("Impostazioni")}
                       >
-                        Controlla scadenze e pagamenti
+                        Impostazioni
                       </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap justify-between gap-2 text-xs">
-                    <button
-                      className="text-primary"
-                      type="button"
-                      onClick={() => showPanel("F24")}
+                      .
+                    </>
+                  )}
+                </p>
+              )}
+              {file && p && (
+                <div className="grid grid-cols-3 divide-x rounded-lg border bg-slate-50 text-slate-900">
+                  {[
+                    ["Netto del PDF", file.nota.netto],
+                    ["Netto dei cedolini", s.netti],
+                    ["Differenza da verificare", p.scarto],
+                  ].map(([label, val]) => (
+                    <div
+                      key={label}
+                      className={
+                        "px-2 py-2 sm:px-4 " +
+                        (label === "Differenza da verificare" && p.scarto
+                          ? "text-red-700"
+                          : "")
+                      }
                     >
-                      {p.coerente
-                        ? "F24 · importi coerenti"
-                        : "F24 da verificare"}
-                    </button>
-                    <p>
-                      {p.pagamento
-                        ? "F24 · " +
-                          p.pagamento.stato +
-                          " · " +
-                          formatCurrency(p.pagamento.pagato ?? 0) +
-                          (p.pagamento.collegato
-                            ? " · prima nota collegata"
-                            : " · collegamento da verificare")
-                        : "Scadenza F24 non collegata"}
-                    </p>
-                  </div>
-                </>
-              )}
-              {panel === "Mastrini" && (
-                <section>
-                  <p className="my-2 text-xs text-muted-foreground">
-                    Solo la scrittura paghe del mese. Importi positivi in Dare,
-                    negativi in Avere. I pagamenti e gli altri movimenti restano
-                    esclusi.
-                  </p>
-                  {mostraConto && proposte.length > 0 && (
-                    <label className="my-2 flex items-center gap-2 rounded-md bg-muted p-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={simulaConti}
-                        onChange={(e) => setSimulaConti(e.target.checked)}
-                      />
-                      Simula i conti mancanti ({proposte.length}) senza crearli
-                    </label>
-                  )}
-                  {virtuali.some((v) => v.codice === "30.15") && (
-                    <p className="mb-2 text-sm">
-                      Il conto 30.15 presuppone che il compenso sia
-                      dell’amministratore.
-                    </p>
-                  )}
-                  {rows.some((r) => !contoSimulato(r.key)) && (
-                    <p className="mb-2 text-orange-800">
-                      Simulazione parziale. Assegna i conti nella proposta per
-                      completare il confronto.
-                    </p>
-                  )}
-                  <h4 className="font-semibold">
-                    Movimenti proposti · {rows.length} voci
-                  </h4>
-                  <div className="max-h-[36vh] overflow-auto rounded-lg border">
-                    <table className="w-full text-right tabular-nums [&_td]:p-2 [&_th]:p-2">
-                      <thead className="sticky top-0 bg-muted">
-                        <tr>
-                          <th className="text-left">Mastrino</th>
-                          <th className="text-left">Riga di prima nota</th>
-                          <th>Dare</th>
-                          <th>Avere</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows
-                          .map((r, i) => ({
-                            r,
-                            i,
-                            c: contiSimulati.find(
-                              (a) => a.id === contoSimulato(r.key),
-                            ),
-                          }))
-                          .sort((a, b) =>
-                            (a.c?.codice ?? "").localeCompare(
-                              b.c?.codice ?? "",
-                            ),
-                          )
-                          .map(({ r, i, c }) => (
-                            <tr key={r.key} className="border-t">
-                              <td className="text-left">
-                                {c ? (
-                                  c.codice + " · " + c.descrizione
-                                ) : (
-                                  <span className="text-orange-800">
-                                    Da assegnare
-                                  </span>
-                                )}
-                              </td>
-                              <td className="text-left">
-                                {i + 1} · {r.nome}
-                              </td>
-                              <td>{r.cent > 0 ? euro(r.cent) : "—"}</td>
-                              <td>{r.cent < 0 ? euro(-r.cent) : "—"}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                      <tfoot className="sticky bottom-0 bg-muted">
-                        <tr>
-                          <th colSpan={2}>Totale proposta</th>
-                          <th>{euro(dare)}</th>
-                          <th>{euro(avere)}</th>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                  <h4 className="mt-4 font-semibold">
-                    Variazione netta per conto
-                  </h4>
-                  {s.versione.id && !s.invertite?.length ? (
-                    <p>Scrittura di partenza non disponibile.</p>
-                  ) : (
-                    <div className="max-h-[42vh] overflow-auto">
-                      <table className="w-full text-right tabular-nums [&_td]:p-2 [&_th]:p-2">
-                        <thead className="bg-muted">
-                          <tr>
-                            <th className="text-left">Conto</th>
-                            <th>Attuale</th>
-                            <th>Proposta</th>
-                            <th>Variazione</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {Array.from(
-                            new Set([
-                              ...(s.invertite ?? []).map((v) => v.conto_id),
-                              ...rows
-                                .map((r) => contoSimulato(r.key))
-                                .filter(Boolean),
-                            ]),
-                          ).map((cid) => {
-                            const c = contiSimulati.find((a) => a.id === cid);
-                            const prima = (s.invertite ?? [])
-                              .filter((v) => v.conto_id === cid)
-                              .reduce(
-                                (a, v) =>
-                                  a +
-                                  Math.round(v.avere * 100) -
-                                  Math.round(v.dare * 100),
-                                0,
-                              );
-                            const dopo = rows
-                              .filter((r) => contoSimulato(r.key) === cid)
-                              .reduce((a, r) => a + r.cent, 0);
-                            return (
-                              <tr key={cid} className="border-t">
-                                <td className="text-left">
-                                  {!cid
-                                    ? "Da assegnare"
-                                    : c
-                                      ? c.codice + " · " + c.descrizione
-                                      : "Conto non disponibile"}
-                                </td>
-                                <td>{euro(prima)}</td>
-                                <td>{euro(dopo)}</td>
-                                <td>{cid ? euro(dopo - prima) : "—"}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
+                      <div className="text-xs">{label}</div>
+                      <b className="tabular-nums text-xs sm:text-lg">
+                        {euro(Number(val))}
+                      </b>
                     </div>
-                  )}
-                </section>
-              )}
-              {panel === "F24" && (
-                <section className="space-y-2">
-                  <p>
-                    {p.coerente
-                      ? "Importi F24 coerenti per codice"
-                      : "F24 mancante o diverso"}
-                  </p>
-                  <dl className="divide-y tabular-nums">
-                    <div className="flex justify-between py-2">
-                      <dt>Crediti F24 già in Avere sul conto 13.12</dt>
-                      <dd>{euro(p.creditiErario)}</dd>
-                    </div>
-                    <div className="flex justify-between py-2">
-                      <dt>Scarto contributi collaboratori / CXX</dt>
-                      <dd>{euro(p.residuoCxx)}</dd>
-                    </div>
-                  </dl>{" "}
-                  <p>
-                    {p.pagamento
-                      ? "F24 · " +
-                        p.pagamento.stato +
-                        " · " +
-                        formatCurrency(p.pagamento.pagato ?? 0) +
-                        (p.pagamento.collegato
-                          ? " · prima nota collegata"
-                          : " · collegamento da verificare")
-                      : "Scadenza F24 non collegata"}
-                  </p>
-                  <div className="max-h-[42vh] overflow-auto rounded-lg border">
-                    <table className="w-full text-right tabular-nums [&_td]:p-2">
-                      <thead className="sticky top-0 z-10 bg-muted text-xs [&_th]:p-2">
-                        <tr>
-                          <th className="text-left">Codice</th>
-                          <th>Prospetto</th>
-                          <th>F24</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Array.from(
-                          new Set([
-                            ...Object.keys(p.attesi),
-                            ...Object.keys(p.tributi ?? {}),
-                          ]),
-                        ).map((k) => (
-                          <tr className="border-t" key={k}>
-                            <td className="text-left">{k}</td>
-                            <td>{euro(p.attesi[k] ?? 0)}</td>
-                            <td>
-                              {p.tributi?.[k] == null
-                                ? "—"
-                                : euro(p.tributi[k])}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>{" "}
-                  <div className="text-xs text-muted-foreground">
-                    Verifica separatamente ratei ({euro(file.nota.ratei)}) e
-                    INAIL ({euro(file.nota.inail)}), esclusi come voci autonome.
-                    Il debito collaboratori include{" "}
-                    {euro(file.nota.contabilita.quotaInail)} di INAIL.
-                    Arrotondamento CXX{" "}
-                    {euro(
-                      (p.attesi.CXX ?? 0) -
-                        file.nota.dettaglio.cxx -
-                        file.nota.contabilita.quotaCxx,
-                    )}
-                    .
-                  </div>
-                </section>
-              )}
-              {panel === "Conti" && (
-                <>
-                  <details>
-                    <summary className="cursor-pointer text-primary text-xs">
-                      Conti da Excel
-                    </summary>
-                    <div className="mt-2 flex flex-wrap gap-3 items-center">
-                      <button
-                        type="button"
-                        className="text-primary"
-                        disabled={busy || !conti.isSuccess}
-                        onClick={() =>
-                          void run(async () => {
-                            const codici = Object.fromEntries(
-                              rows.map((r) => [
-                                r.key,
-                                accounts.find((c) => c.id === mappa[r.key])
-                                  ?.codice ?? "",
-                              ]),
-                            );
-                            download(
-                              new Blob([
-                                await modelloConti(periodoExcel, rows, codici),
-                              ]),
-                              "paghe-" + anno + "-" + mese + ".xlsx",
-                            );
-                          })
-                        }
-                      >
-                        Scarica modello Excel
-                      </button>
-                      <label className="cursor-pointer rounded border px-3 py-1 focus-within:ring-2">
-                        Importa conti da Excel
-                        <input
-                          className="sr-only"
-                          type="file"
-                          accept=".xlsx"
-                          disabled={busy || !conti.isSuccess}
-                          onChange={(e) => {
-                            const x = e.target.files?.[0];
-                            e.target.value = "";
-                            if (x)
-                              void run(async () => {
-                                if (x.size > 1048576)
-                                  throw new Error(
-                                    "Modello Excel troppo grande (massimo 1 MB)",
-                                  );
-                                const risultato = await leggiConti(
-                                  await x.arrayBuffer(),
-                                  periodoExcel,
-                                  rows,
-                                  accounts,
-                                );
-                                S(risultato.mappa);
-                                setNoteExcel(risultato.note);
-                                filtra(false);
-                                M(
-                                  "Conti importati in simulazione. Verifica le assegnazioni prima di salvare.",
-                                );
-                              });
-                          }}
-                        />
-                      </label>
-                      <p className="text-xs text-muted-foreground">
-                        Usa il modello di questo mese. Compila Codice conto e
-                        Note. Scrivi “DA CREARE” per lasciare la voce da
-                        assegnare. Le note restano in anteprima. Il salvataggio
-                        della bozza memorizza i conti.
-                      </p>
-                    </div>
-                  </details>
-                  <div className="flex items-center justify-between gap-2">
-                    <strong>Voci del PDF · {rows.length} voci</strong>
-                    {mostraConto && proposte.length > 0 && (
-                      <button
-                        className="text-sm font-medium text-primary"
-                        type="button"
-                        disabled={busy || conti.isFetching || conti.isError}
-                        onClick={() =>
-                          setBatch(proposte.map((g) => g.modello.codice))
-                        }
-                      >
-                        {s.solaLettura
-                          ? "Anteprima conti"
-                          : "Crea conti mancanti"}{" "}
-                        ({proposte.length})
-                      </button>
-                    )}
-                    {batch && mostraConto && (
-                      <Dialog
-                        open
-                        onOpenChange={(open) => {
-                          if (!open && !busy) setBatch(undefined);
-                        }}
-                      >
-                        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-                          <DialogTitle>Conti proposti per il mese</DialogTitle>
-                          <DialogDescription>
-                            {s.solaLettura
-                              ? "Solo anteprima. Nessuna modifica consentita."
-                              : "Verifica i conti e le voci CEE con il consulente. La conferma aggiunge i conti selezionati al piano aziendale. Non registra paghe o scadenze."}
-                          </DialogDescription>
-                          {proposte.map(({ modello: m, chiavi }) => (
-                            <label
-                              key={m.codice}
-                              className="flex items-center gap-2 text-sm"
-                            >
-                              <input
-                                type="checkbox"
-                                disabled={busy || s.solaLettura}
-                                checked={batch.includes(m.codice)}
-                                onChange={(e) =>
-                                  setBatch(
-                                    e.target.checked
-                                      ? [...batch, m.codice]
-                                      : batch.filter((x) => x !== m.codice),
-                                  )
-                                }
-                              />
-                              <span>
-                                <strong>
-                                  {m.codice} · {m.nome}
-                                </strong>
-                                <span className="block text-xs text-muted-foreground">
-                                  {m.natura} · {m.voce} ·{" "}
-                                  {rows
-                                    .filter((r) => chiavi.includes(r.key))
-                                    .map((r) => r.nome)
-                                    .join(", ")}
-                                </span>
-                              </span>
-                            </label>
-                          ))}
-                          {batch.includes("30.15") && (
-                            <p className="text-xs">
-                              Seleziona 30.15 solo se il compenso è
-                              dell’amministratore.
-                            </p>
-                          )}
-                          {msg && <p role="status">{msg}</p>}
-                          {!s.solaLettura && (
-                            <button
-                              type="button"
-                              className={primary}
-                              disabled={
-                                busy ||
-                                !batch.length ||
-                                selezionate.length !== batch.length ||
-                                conti.isFetching ||
-                                conti.isError
-                              }
-                              onClick={creaGruppo}
-                            >
-                              Crea e assegna ({selezionate.length})
-                            </button>
-                          )}
-                        </DialogContent>
-                      </Dialog>
-                    )}
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={soloMancanti}
-                        onChange={(e) => filtra(e.target.checked)}
-                      />
-                      Solo da assegnare ({missing})
-                    </label>
-                  </div>
-                  <div className="overflow-auto max-h-[45vh] rounded-lg border">
-                    <table className="w-full whitespace-nowrap text-left tabular-nums [&_td]:px-2 [&_td]:py-2 [&_th]:py-2 [&_tr>*:nth-last-child(-n+2)]:text-right">
-                      <thead className="sticky top-0 z-10 bg-muted text-xs [&_th]:p-2">
-                        <tr>
-                          <th>Voce</th>
-                          <th>Conto aziendale · {missing} da scegliere</th>
-                          <th>Dare</th>
-                          <th>Avere</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {soloMancanti && !missing && (
-                          <tr>
-                            <td colSpan={4}>Tutti i conti sono assegnati.</td>
-                          </tr>
-                        )}
-                        {rows
-                          .filter((r) => !soloMancanti || !mappa[r.key])
-                          .map((r) => (
-                            <tr className="border-t" key={r.key}>
-                              <td>
-                                {r.nome}
-                                {noteExcel[r.key] && (
-                                  <small className="block max-w-xs whitespace-normal break-words text-muted-foreground">
-                                    {noteExcel[r.key]}
-                                  </small>
-                                )}
-                              </td>
-                              <td>
-                                <UniformSelect
-                                  className={
-                                    "h-8 w-56 text-xs " +
-                                    (!mappa[r.key]
-                                      ? "border-blue-300 text-blue-900"
-                                      : "")
-                                  }
-                                  disabled={busy}
-                                  createAction={
-                                    mostraConto &&
-                                    !busy &&
-                                    !conti.isFetching &&
-                                    !conti.isError
-                                      ? {
-                                          label: s.solaLettura
-                                            ? "Anteprima nuovo conto"
-                                            : "Crea conto",
-                                          onCreate: (ricerca) => {
-                                            reset();
-                                            N({ ...r, ricerca });
-                                          },
-                                        }
-                                      : undefined
-                                  }
-                                  aria-label={r.nome}
-                                  value={mappa[r.key]}
-                                  onChange={(e) => {
-                                    reset();
-                                    S({ ...map, [r.key]: e.target.value });
-                                  }}
-                                >
-                                  <option value="">
-                                    Scegli conto · {r.natura}
-                                  </option>
-                                  {eligible(r).map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                      {c.codice} · {c.descrizione}
-                                    </option>
-                                  ))}
-                                </UniformSelect>
-                                {mostraConto && (
-                                  <button
-                                    type="button"
-                                    className="p-2 text-primary"
-                                    disabled={
-                                      busy || conti.isFetching || conti.isError
-                                    }
-                                    aria-label={
-                                      (s.solaLettura
-                                        ? "Anteprima conto per "
-                                        : "Crea conto per ") + r.nome
-                                    }
-                                    onClick={() => {
-                                      reset();
-                                      N(r);
-                                    }}
-                                  >
-                                    {mappa[r.key]
-                                      ? "＋"
-                                      : s.solaLettura
-                                        ? "+ Anteprima"
-                                        : "+ Crea conto"}
-                                  </button>
-                                )}{" "}
-                              </td>
-                              <td>{r.cent > 0 && euro(r.cent)}</td>
-                              <td>{r.cent < 0 && euro(-r.cent)}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                      <tfoot className="sticky bottom-0 bg-background">
-                        <tr className="border-t font-semibold">
-                          <td colSpan={2}>Totale di tutte le voci</td>
-                          <td>{euro(dare)}</td>
-                          <td>{euro(avere)}</td>
-                        </tr>
-                      </tfoot>
-                    </table>
-                  </div>
-                  {newRow && mostraConto && (
-                    <Dialog
-                      open
-                      onOpenChange={(open) => {
-                        if (!open) N(undefined);
-                      }}
-                    >
-                      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-                        <DialogTitle>
-                          {newRow.nome} · {newRow.natura}
-                        </DialogTitle>
-                        <DialogDescription>
-                          {s.solaLettura
-                            ? "Solo anteprima. La creazione è riservata agli amministratori dell’azienda."
-                            : "“Crea e usa” aggiunge il conto al piano aziendale e lo seleziona per questa voce. La prima nota resta in simulazione."}
-                          {newRow.key === "compensi" &&
-                            " Per il compenso amministratore verifica che la voce CEE sia B.7."}
-                        </DialogDescription>
-                        <Suspense fallback="Caricamento…">
-                          <Nuovo
-                            companyId={company}
-                            tutti={accounts}
-                            naturaPaghe={newRow.natura}
-                            solaLettura={s.solaLettura}
-                            modello={modelloPaghe(newRow.key, newRow.natura)}
-                            nome={
-                              newRow.ricerca ||
-                              (newRow.key === "compensi"
-                                ? newRow.nome
-                                : (modelloPaghe(newRow.key, newRow.natura)
-                                    ?.nome ?? newRow.nome))
-                            }
-                            onAnnulla={() => N(undefined)}
-                            onCreato={(cid) => {
-                              S((previous) => ({
-                                ...previous,
-                                [newRow.key]: cid,
-                              }));
-                              N(undefined);
-                              void conti.refetch();
-                            }}
-                          />
-                        </Suspense>
-                      </DialogContent>
-                    </Dialog>
-                  )}
-                </>
-              )}
-              {(panel === "Conti" || panel === "Esito") && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <p>
-                    Saldo economico {euro(saldo)} · Differenza Dare / Avere{" "}
-                    {euro(dare - avere)} · Il confronto F24 non certifica il
-                    pagamento.
-                  </p>
-                  <button type="button" className={field} onClick={exportRows}>
-                    Esporta per verifica (CSV)
-                  </button>
+                  ))}
                 </div>
               )}
-              {attivo && panel === "Conferma" && (
-                <>
-                  <strong>Verifiche prima della registrazione</strong>
-                  {(!!missing || !!p.blocchi?.length) && (
-                    <p role="alert">
-                      Controlla l’esito e completa le assegnazioni prima di
-                      registrare.
-                    </p>
-                  )}
-                  <div className="grid gap-3 md:grid-cols-3 my-3">
-                    {["tfr", "inail", "compenso"].map((k) => (
-                      <label key={k}>
-                        {k === "compenso"
-                          ? "Qualifica del compenso"
-                          : k.toUpperCase() + " · rilevazione separata"}
-                        <UniformSelect
-                          value={decisioni[k] ?? ""}
-                          className={field + " w-full"}
-                          onChange={(e) => {
-                            reset();
-                            setControlli({});
-                            decidi({ ...decisioni, [k]: e.target.value });
-                          }}
-                        >
-                          <option value="">Da verificare</option>
-                          {k === "compenso" ? (
-                            <>
-                              <option value="amministratore">
-                                Amministratore · B7
-                              </option>
-                              <option value="collaboratore">
-                                Collaboratore
-                              </option>
-                              <option value="altro">Altro documentato</option>
-                            </>
-                          ) : (
-                            <>
-                              <option value="periodica">Periodica</option>
-                              <option value="chiusura">In chiusura</option>
-                            </>
-                          )}
-                          <option
-                            disabled={
-                              Number(
-                                k === "compenso"
-                                  ? file.nota.contabilita.compensi
-                                  : k === "tfr"
-                                    ? file.nota.ratei
-                                    : file.nota.inail,
-                              ) > 0
-                            }
-                            value="assente"
-                          >
-                            Voce assente
-                          </option>
-                        </UniformSelect>
-                      </label>
-                    ))}
-                  </div>
-                  <p>
-                    Queste scelte documentano la verifica. Le rilevazioni
-                    separate restano a carico dell’amministrazione.
-                  </p>
-                  {Object.entries(verifiche).map(([k, label]) => (
-                    <label key={k} className="block my-2">
-                      <input
-                        type="checkbox"
-                        checked={!!controlli[k]}
-                        onChange={(e) => {
-                          reset();
-                          setControlli({
-                            ...controlli,
-                            [k]: e.target.checked,
-                          });
-                        }}
-                      />{" "}
-                      {label}
-                    </label>
-                  ))}
-                  <input
-                    className={field + " w-full"}
-                    placeholder="Data e riferimento della verifica del consulente"
-                    value={riferimento}
-                    onChange={(e) => {
-                      reset();
-                      setRif(e.target.value);
-                    }}
-                  />
-                  <textarea
-                    className={field + " w-full"}
-                    placeholder="Documenta le differenze e le verifiche concordate con il consulente"
-                    value={reason}
-                    onChange={(e) => {
-                      reset();
-                      R(e.target.value);
-                    }}
-                  />
-                  <label className="block">
-                    <input
-                      type="checkbox"
-                      checked={ok}
-                      onChange={(e) => O(e.target.checked)}
-                    />{" "}
-                    Ho verificato conti, scostamenti, ratei e contributi con il
-                    consulente
-                  </label>
-                  {s.versione.id && (
-                    <label className="block">
-                      <input
-                        type="checkbox"
-                        checked={replace}
-                        onChange={(e) => X(e.target.checked)}
-                      />{" "}
-                      Autorizzo lo storno della scrittura n. {s.numero} e la
-                      sostituzione con questa prima nota
-                    </label>
-                  )}
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      className={field}
-                      onClick={() => save("bozza")}
-                    >
-                      Salva bozza
-                    </button>
-                    <button
-                      type="button"
-                      className={primary}
-                      disabled={
-                        !ok ||
-                        !decisioni.tfr ||
-                        !decisioni.inail ||
-                        !decisioni.compenso ||
-                        (decisioni.compenso === "amministratore" &&
-                          accounts
-                            .find((c) => c.id === mappa.compensi)
-                            ?.voce_cee?.replaceAll(".", "")
-                            .toUpperCase() !== "B7") ||
-                        !p.blocchi ||
-                        !!p.blocchi.length ||
-                        riferimento.trim().length < 5 ||
-                        Object.keys(verifiche).some((k) => !controlli[k]) ||
-                        !!missing ||
-                        !p.coerente ||
-                        !dare ||
-                        dare !== avere ||
-                        reason.trim().length < 5 ||
-                        (!!s.versione.id && !replace)
-                      }
-                      onClick={() => save("conferma")}
-                    >
-                      Registra prima nota
-                    </button>
-                  </div>
-                </>
-              )}
             </>
+          )}
+          {file && p && panel === "Voci" && (
+            <PassoVoci
+              company={company}
+              anno={anno}
+              mese={mese}
+              file={file}
+              p={p}
+              rows={rows}
+              netti={s.netti}
+              diagnosi={s.diagnosi}
+              f24={id}
+              mancanti={missing}
+              onPasso={showPanel}
+              onRettificaFatta={() => {
+                client.removeQueries({ queryKey: key });
+                U((n) => n + 1);
+              }}
+              onEsporta={exportRows}
+              caricaPdf={async () =>
+                doc?.pdf ??
+                (s.solaLettura || !file.hash
+                  ? null
+                  : await rpc<string | null>("originale", { hash: file.hash }))
+              }
+            />
+          )}
+          {file && p && panel === "Conti" && (
+            <PassoConti
+              company={company}
+              periodoExcel={periodoExcel}
+              nomeFile={"paghe-" + anno + "-" + mese + ".xlsx"}
+              rows={rows}
+              accounts={accounts}
+              mappa={mappa}
+              mancanti={missing}
+              proposte={proposte}
+              solaLettura={!!s.solaLettura}
+              creabili={mostraConto}
+              busy={busy}
+              contiPronti={!conti.isFetching && !conti.isError && conti.isSuccess}
+              messaggio={msg}
+              onConto={(k, c) => {
+                reset();
+                S({ ...map, [k]: c });
+              }}
+              onMappa={(m) => S(m)}
+              onCreaGruppo={creaGruppo}
+              onContoCreato={(k, c) => {
+                S((prev) => ({ ...prev, [k]: c }));
+                void conti.refetch();
+              }}
+              run={(fn) => void run(fn)}
+              scarica={download}
+              avvisa={M}
+            />
+          )}
+          {file && p && panel === "Mastrini" && (
+            <PassoAnteprima
+              company={company}
+              anno={anno}
+              mese={mese}
+              dalServer={!s.solaLettura}
+              numeroRegistrato={s.numero}
+              onPasso={showPanel}
+              input={{
+                ...input,
+                mappa: mappaProva,
+                codiciScelti: {},
+                decisioni,
+                riferimento,
+                motivo: reason,
+              }}
+              locale={{
+                parziale: rows.some((r) => !mappaProva[r.key]),
+                righe: rows.map((r) => {
+                  const c = accounts.find((a) => a.id === mappa[r.key]);
+                  const m = virtuale(r.key);
+                  return {
+                    conto: c
+                      ? c.codice + " · " + c.descrizione
+                      : m
+                        ? m.codice + " · " + m.nome + " " + t("(simulato)")
+                        : t("Da assegnare"),
+                    voce: r.nome,
+                    dare: Math.max(0, r.cent) / 100,
+                    avere: Math.max(0, -r.cent) / 100,
+                  };
+                }),
+              }}
+            />
+          )}
+          {file && p && attivo && panel === "Conferma" && (
+            <PassoConferma
+              file={file}
+              decisioni={decisioni}
+              onDecisione={(k, v) => {
+                reset();
+                decidi({ ...decisioni, [k]: v });
+              }}
+              controlli={controlli}
+              onManuale={(k, v) => {
+                reset();
+                setManuali({ ...manuali, [k]: v });
+              }}
+              riferimento={riferimento}
+              onRiferimento={(v) => {
+                reset();
+                setRif(v);
+              }}
+              motivo={reason}
+              onMotivo={(v) => {
+                reset();
+                R(v);
+              }}
+              verificato={ok}
+              onVerificato={O}
+              numeroPrecedente={s.versione.id ? s.numero : null}
+              insoliti={rows.flatMap((r) => {
+                const conto = accounts.find((c) => c.id === mappa[r.key]);
+                const atteso = contoInsolito(r, conto, accounts);
+                return atteso && conto
+                  ? [{ voce: r.nome, conto: conto.codice + " · " + conto.descrizione, atteso }]
+                  : [];
+              })}
+              sostituisci={replace}
+              onSostituisci={X}
+              pronto={pronto}
+              onPasso={showPanel}
+              onBozza={() => save("bozza")}
+              onRegistra={() => save("conferma")}
+            />
           )}
         </>
       )}
     </fieldset>
+  );
+}
+
+/** Il modello compilato a mano: quali uguaglianze del server non tornano, prima ancora di chiederlo. */
+function Quadrature({ nota }: { nota: Doc["nota"] }) {
+  const t = useT();
+  const ko = quadratureModello(nota).filter((q) => !q.ok);
+  if (!ko.length) return null;
+  return (
+    <section
+      aria-label={t("Righe del modello da controllare")}
+      className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+    >
+      <p className="font-medium">
+        {t("Il modello non quadra: correggi queste righe e caricalo di nuovo.")}
+      </p>
+      <ul className="mt-1 list-disc pl-5">
+        {ko.map((q) => (
+          <li key={q.nome}>
+            {t(q.nome)}: {t("atteso {a}, risulta {b}", {
+              a: formatCurrency(q.atteso / 100),
+              b: formatCurrency(q.trovato / 100),
+            })}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

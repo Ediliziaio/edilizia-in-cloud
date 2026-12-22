@@ -8,15 +8,19 @@ const m = vi.hoisted(() => ({
   cancellati: [] as string[],
   mancanti: [] as string[],
   daAggiornare: false,
+  zeroRighe: false,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => {
     const q: Record<string, unknown> = {};
     let id = "";
+    let cancella = false;
     for (const k of ["select", "order", "delete", "insert"]) q[k] = () => q;
+    q.delete = () => { cancella = true; return q; };
     q.eq = (col: string, v: string) => { if (col === "id") id = v; return q; };
     q.then = (r: (x: unknown) => unknown) => {
+      if (cancella && m.zeroRighe) return Promise.resolve({ data: [], error: null }).then(r);
       if (id) m.cancellati.push(id);
       return Promise.resolve({ data: [{ id: "c-ass", codice: "5530000160", descrizione: "ASSICURAZIONI", natura: "costo" }], error: null }).then(r);
     };
@@ -32,6 +36,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   },
 } }));
 
+import { toast } from "sonner";
 import { RateiRiscontiFineAnno, leggiEsitoRateiRisconti } from "@/components/contabilita/RateiRiscontiFineAnno";
 
 const disegna = (chiuso = false) => render(
@@ -39,7 +44,7 @@ const disegna = (chiuso = false) => render(
     <RateiRiscontiFineAnno companyId="az" anno={2026} chiuso={chiuso} />
   </QueryClientProvider>,
 );
-beforeEach(() => { m.rpc = []; m.cancellati = []; m.mancanti = []; m.daAggiornare = false; });
+beforeEach(() => { m.rpc = []; m.cancellati = []; m.mancanti = []; m.daAggiornare = false; m.zeroRighe = false; vi.clearAllMocks(); });
 afterEach(cleanup);
 
 it("mostra la voce con la quota calcolata e registra al 31/12", async () => {
@@ -55,6 +60,14 @@ it("toglie una voce dell'azienda", async () => {
   disegna();
   fireEvent.click(await screen.findByRole("button", { name: "Togli Assicurazione furgone" }));
   await waitFor(() => expect(m.cancellati).toEqual(["v1"]));
+});
+
+it("se il database non toglie niente lo dice, invece di far finta di sì", async () => {
+  m.zeroRighe = true;
+  disegna();
+  fireEvent.click(await screen.findByRole("button", { name: "Togli Assicurazione furgone" }));
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Voce non tolta",
+    { description: "Salvataggio non riuscito: controlla i permessi o riprova." }));
 });
 
 it("senza il conto dei risconti attivi chiede quale usare e non registra", async () => {

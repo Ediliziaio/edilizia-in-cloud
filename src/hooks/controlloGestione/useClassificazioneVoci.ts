@@ -5,6 +5,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { queryKeys } from "@/lib/queryKeys";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
@@ -103,11 +104,13 @@ export function useUpdateClassificazione() {
   const { effectiveCompany } = useAuth();
   return useMutation({
     mutationFn: async (input: { id: string; patch: Partial<Pick<ClassificazioneVoce, "voce_descrizione" | "macro_voce" | "tipo" | "is_active" | "ordering">> }) => {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("cg_classificazione_voci")
         .update(input.patch)
-        .eq("id", input.id);
+        .eq("id", input.id)
+        .select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.controlloGestione.classificazione(effectiveCompany?.id) });

@@ -128,6 +128,10 @@ export interface UnifiedRow {
   fase?: keyof typeof fasi;
   stato_unif: UnifiedStato;
   stato_raw: string;
+  /** Vinto senza la firma del cliente nel sistema (accordo a voce, contratto fuori dall'app). */
+  senzaFirma?: boolean;
+  /** Lo stato prima che una fase commerciale scelta a mano lo spostasse «In corso» (per il popup). */
+  statoBase?: UnifiedStato;
   /** «Perso» perché è passata la validità: si legge «Scaduto», come nella pagina del preventivo. */
   scaduto?: boolean;
   totale: number | null;
@@ -136,7 +140,7 @@ export interface UnifiedRow {
 }
 
 const SCADUTO = { label: "Scaduto", className: "bg-amber-100 text-amber-800 border-amber-200" };
-const targaStato = (r: UnifiedRow) => r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
+const targaStato = (r: UnifiedRow) => r.senzaFirma && r.stato_unif === "vinto" ? { ...STATO_UNIF_LABEL.vinto, label: "Vinto senza firma" } : r.fase ? { ...STATO_UNIF_LABEL.in_corso, label: fasi[r.fase] } : (r.scaduto && r.stato_unif === "perso" ? SCADUTO : STATO_UNIF_LABEL[r.stato_unif]);
 
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
 function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: { status: string; sent_at: string | null }) {
@@ -386,7 +390,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       const convertiti = preventiviConvertitiInModulo(companyId!);
       const data = await leggiPagine((from,to)=>supabase
         .from("quotes")
-        .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, status, total, salesperson_id, created_at, updated_at, revision_number, source")
+        .select("id, quote_number, title, description, client_name, client_company, client_email, client_phone, client_tipo, client_fiscal_code, client_vat_number, expires_at, viewed_at, signed_at, status, total, salesperson_id, created_at, updated_at, revision_number, source")
         .eq("company_id", companyId!)
         .is("deleted_at", null)
         .order("updated_at", { ascending: false, nullsFirst: false })
@@ -396,7 +400,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       // modulo, che l'elenco mostra già dalla sua tabella: contarle qui lo
       // faceva comparire due volte, una come «Classico» vuoto.
       return (data as Array<{
-        id: string; quote_number: string; title?: string | null; description?: string | null; client_name: string | null; client_company?: string | null; client_email?: string | null; client_phone?: string | null; client_tipo?: string | null; client_fiscal_code?: string | null; client_vat_number?: string | null; expires_at?: string | null; viewed_at?: string | null;
+        id: string; quote_number: string; title?: string | null; description?: string | null; client_name: string | null; client_company?: string | null; client_email?: string | null; client_phone?: string | null; client_tipo?: string | null; client_fiscal_code?: string | null; client_vat_number?: string | null; expires_at?: string | null; viewed_at?: string | null; signed_at?: string | null;
         status: string; total: number | null; salesperson_id: string | null;
         created_at: string; updated_at: string | null;
         revision_number: number | null; source: string | null;
@@ -739,6 +743,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         email: q.client_email, telefono: q.client_phone,
         referente: q.client_tipo !== "privato" && q.client_company?.trim() ? q.client_name : null,
         scadenza: q.expires_at ?? null, apertoIl: q.viewed_at ?? null,
+        senzaFirma: mapClassicoStato(q.status) === "vinto" && !q.signed_at,
         ...(() => {
           // Un preventivo di prima senza tipo è un'azienda se ha ragione sociale o partita IVA, come nel preventivo.
           const t = q.client_tipo ? tipoCliente(q.client_tipo) : q.client_company?.trim() || q.client_vat_number?.trim() ? "azienda" : "privato";
@@ -931,12 +936,25 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
       if (r.tipo === "classico" || r.tipo === "computo" || !["bozza","in_corso"].includes(r.stato_unif)) continue;
       const fase = fasiSalvate?.get(r.id);
       if (fase && fase !== "automatico") {
+        r.statoBase = r.stato_unif;
         r.fase = fase;
         r.stato_unif = "in_corso";
       }
     }
     return rows;
   }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
+  /** Stessa mossa della pipeline: usata dalla pipeline e dal popup del preventivo. */
+  const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato) => {
+    if (!companyId || !canEditPreventivi) throw new Error(tr("Spostamento non disponibile"));
+    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione); }
+    catch (error) {
+      toast.error(tr("Spostamento non riuscito"), { description: error instanceof Error ? tr(error.message) : tr("Lo stato è cambiato o non hai i permessi. Aggiorna l’elenco.") });
+      void queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
+      throw error;
+    }
+    await queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
+    toast.success(tr("Preventivo spostato in {fase}", { fase: tr(STATO_UNIF_LABEL[destinazione].label) }));
+  };
   const perNominativo = useMemo(() => {
     const gruppi = new Map<string, UnifiedRow[]>();
     for (const r of allRows) {
@@ -1440,17 +1458,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
               {visualizzazione === "pipeline" ? (
                 <PreventiviPipeline righe={filtered} selezionata={sel.isSelected} alterna={sel.toggle} correlati={setClienteCorrelato}
                   puoModificare={canEditPreventivi} puoEliminare={puoEliminare} puoDuplicare={sapDuplicare} inDuplicazione={inDuplicazione}
-                  duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={async (riga, destinazione) => {
-                    if (!companyId || !canEditPreventivi) throw new Error(tr("Spostamento non disponibile"));
-                    try { await salvaSpostamentoPreventivo(companyId, riga, destinazione); }
-                    catch (error) {
-                      toast.error(tr("Spostamento non riuscito"), { description: error instanceof Error ? tr(error.message) : tr("Lo stato è cambiato o non hai i permessi. Aggiorna l’elenco.") });
-                      void queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
-                      throw error;
-                    }
-                    await queryClient.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith("unified-prev") });
-                    toast.success(tr("Preventivo spostato in {fase}", { fase: tr(STATO_UNIF_LABEL[destinazione].label) }));
-                  }} />
+                  duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={spostaPreventivo} />
               ) : (
               <div className="hidden lg:block">
                 <BarraScorrimentoOrizzontale contenitore={scrollTabella} className="mx-3 my-2" />
@@ -1621,7 +1629,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
           navigate(`/azienda/ristrutturazione/${id}/modifica`);
         }} />
 
-      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} company={companyId} chiudi={()=>mostra(null)} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
+      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaStato(preview)} chiudi={()=>mostra(null)} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
       {/* ─── Sheet filtri laterale ─── */}
       <UnifiedFiltersSheet
         open={filtersOpen}

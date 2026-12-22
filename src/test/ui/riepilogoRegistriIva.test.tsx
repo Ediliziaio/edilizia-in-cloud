@@ -143,4 +143,13 @@ describe("RiepilogoRegistriIva", () => {
     await waitFor(() => expect(container.textContent).not.toContain("Riepilogo per registri…"));
     expect(container.textContent).toBe("");
   });
+
+  it("se la lettura fallisce lo dice e si può riprovare", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "timeout" } });
+    monta();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dati fiscali non disponibili");
+    rpc.mockResolvedValue({ data: dati, error: null });
+    fireEvent.click(screen.getByRole("button", { name: "Riprova caricamento" }));
+    expect(await screen.findByText("Riepilogo per registri IVA")).toBeInTheDocument();
+  });
 });

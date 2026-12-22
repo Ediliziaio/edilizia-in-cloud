@@ -2,15 +2,19 @@
 import { bilancioCee } from "@/lib/contabilita/bilancioCee";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   contoPaghe,
   propostePaghe,
   modelloPaghe,
   standardPaghe,
   codiceDisponibile,
+  contoInsolito,
 } from "@/lib/contabilita/standardPaghe";
 import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
+
+// Ogni prova avvia un Postgres in memoria: su una macchina carica 5 secondi non bastano.
+vi.setConfig({ testTimeout: 30_000 });
 
 it("distingue il verso degli arrotondamenti e non riusa codici già assegnati", () => {
   for (const key of ["arrInps", "arrNetto"]) {
@@ -184,3 +188,33 @@ it("catalogo di 101 costi, integrazione atomica e piani aziendali isolati", asyn
     await db.close();
   }
 }, 30000);
+
+describe("conto insolito per una voce delle paghe", () => {
+  const conto = (id: string, codice: string, descrizione: string, codice_standard: string | null = null) =>
+    ({ id, codice, descrizione, codice_standard, natura: "costo", attivo: true, movimentabile: true }) as ContoContabile;
+  const piano = [
+    conto("s", "30.10", "Salari e stipendi"),
+    conto("m", "30.08", "Materiali di consumo"),
+    conto("x", "61.01", "Salari e stipendi"),
+    conto("y", "61.02", "Retribuzioni operai", "30.10"),
+    conto("c", "30.22", "Compensi collaboratori"),
+  ];
+  const salari = { key: "salari", natura: "costo", codice: "30.10" };
+  it("salari su materiali di consumo: insolito, di solito 30.10", () => {
+    expect(contoInsolito(salari, piano[1], piano)).toBe("30.10");
+  });
+  it("il conto previsto, un conto collegato al previsto o con lo stesso nome: niente avviso", () => {
+    expect(contoInsolito(salari, piano[0], piano)).toBeNull();
+    expect(contoInsolito(salari, piano[2], piano)).toBeNull();
+    expect(contoInsolito(salari, piano[3], piano)).toBeNull();
+    expect(contoInsolito(salari, conto("z", "30.10.01", "Salari operai"), piano)).toBeNull();
+  });
+  it("compenso su un conto di compensi collaboratori: niente avviso", () => {
+    expect(contoInsolito({ key: "compensi", natura: "costo" }, piano[4], piano)).toBeNull();
+    expect(contoInsolito({ key: "compensi", natura: "costo" }, piano[1], piano)).toBe("30.15");
+  });
+  it("voce senza conto previsto o senza scelta: niente avviso", () => {
+    expect(contoInsolito({ key: "altreTrattenute", natura: "passivo" }, piano[1], piano)).toBeNull();
+    expect(contoInsolito(salari, undefined, piano)).toBeNull();
+  });
+});
