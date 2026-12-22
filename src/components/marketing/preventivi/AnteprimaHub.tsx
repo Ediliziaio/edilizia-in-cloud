@@ -227,8 +227,8 @@ function SegnaVinto({
                   </span>
                 )}
                 {modulo && (
-                  <span className="mt-1 block text-xs text-amber-700">
-                    {t("Per creare la commessa da questo preventivo servirà comunque il contratto firmato, anche su carta.")}
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {t("Si può creare subito la commessa. Il contratto firmato si può caricare dopo, se c'è: non è obbligatorio.")}
                   </span>
                 )}
               </span>
@@ -331,7 +331,9 @@ export function AnteprimaHub({
       ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? null))
       : (p?.marginePct ?? null);
   const caricaCosti = caricaQuote || progetto.isLoading;
-  const giorniAllaScadenza = r.scadenza ? Math.ceil((new Date(r.scadenza).getTime() - Date.now()) / 86_400_000) : null;
+  // L'ora di apertura del popup, letta una volta: il calcolo dei giorni resta stabile fra un disegno e l'altro.
+  const [aperturaMs] = useState(() => Date.now());
+  const giorniAllaScadenza = r.scadenza ? Math.ceil((new Date(r.scadenza).getTime() - aperturaMs) / 86_400_000) : null;
   const notaScadenza =
     giorniAllaScadenza == null || ["vinto", "perso"].includes(r.stato_unif)
       ? undefined

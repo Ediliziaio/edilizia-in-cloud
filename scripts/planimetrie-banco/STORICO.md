@@ -13,3 +13,5 @@ Una riga per giro: prompt, modello, punteggio, spesa. I dettagli stanno in `risu
 | 2026-11-06 04-54 | p4 | oracolo | 16 | 16 | 13/13 | 0.1% | 0.000 | p4: revisione separata aperture sul documento, solo segmenti confermati; oracolo verifica geometria, nessuna misura di accuratezza visiva |
 | 2026-11-06 06-06 | p5 | oracolo | 16 | 16 | 13/13 | 0.1% | 0.000 | p5: lettura aperture indipendente con riscontro posizione; oracolo senza AI, non misura accuratezza visiva |
 | 2026-12-18 12-24 | p16 | oracolo | 21 | 21 | 18/18 | 0.1% | 0.000 | p16: bagni b01-b05 e punteggio del bagno (davanzale, rivestimento, impianti, sanitari) |
+| 2026-12-22 06-54 | p17 | oracolo | 21 | 21 | 18/18 | 0.1% | 0.000 | p17: misure scritte non mediate, «LVC» dubbio, catene opposte confrontate; oracolo, non misura la lettura delle foto |
+| 2026-12-22 07-48 | p17 | oracolo | 21 | 21 | 18/18 | 0.1% | 0.000 |  |

@@ -135,7 +135,7 @@ export function VistiSalvate({ companyId, userId, filtriCorrenti, onApplica }: P
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className="h-9 gap-2" aria-label={t("Viste salvate")}>
             <Bookmark className="h-4 w-4" />
-            {viste.length > 0 ? t("Viste ({n})", { n: viste.length }) : t("Viste")}
+            {t("Viste salvate")}{viste.length > 0 && ` (${viste.length})`}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">

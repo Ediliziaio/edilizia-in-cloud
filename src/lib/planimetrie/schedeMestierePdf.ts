@@ -125,7 +125,9 @@ function colonna(ctx: Ctx, p: PDFPage, gruppi: Array<{ titolo: string; colore: s
   let y = H - MARGINE - TESTATA - 5, tagliate = 0;
   p.drawLine({ start: { x: (x - 3) * PT, y: (H - MARGINE - TESTATA) * PT }, end: { x: (x - 3) * PT, y: fondo * PT }, thickness: 0.4, color: col(STILE_TAVOLE.filetto) });
   // Le note hanno il posto garantito in fondo: almeno 24 mm per mestiere, anche vuote (si scrive a penna).
-  const altezzaNote = note.map(n => Math.max(24, 7 + righeTestoPdf(n.testo, font, 7.5, larg - 6).length * 3.4));
+  // Gli «a capo» scritti nella nota restano: un elenco non diventa una frase sola.
+  const righeNota = (testo: string) => testo.split(/\r?\n/).flatMap(r => righeTestoPdf(r, font, 7.5, larg - 6));
+  const altezzaNote = note.map(n => Math.max(24, 7 + righeNota(n.testo).length * 3.4));
   const limite = fondo + altezzaNote.reduce((a, b) => a + b + 2, 0) + legenda.length * 3.2 + 2;
   // Il corpo più grande che fa stare tutto l'elenco: in cantiere si legge da lontano.
   const pieni = gruppi.filter(g => g.righe.length);
@@ -152,7 +154,7 @@ function colonna(ctx: Ctx, p: PDFPage, gruppi: Array<{ titolo: string; colore: s
     p.drawRectangle({ x: x * PT, y: yn * PT, width: larg, height: h * PT, borderColor: col(n.colore), borderWidth: 0.6 });
     p.drawText(pulisciTestoPdf(n.titolo).toUpperCase(), { x: (x + 2) * PT, y: (yn + h - 4) * PT, size: 6.8, font: forte, color: col(n.colore) });
     let yt = yn + h - 8;
-    for (const t of righeTestoPdf(n.testo, font, 7.5, larg - 6)) { p.drawText(t, { x: (x + 2) * PT, y: yt * PT, size: 7.5, font, color: col(STILE_TAVOLE.testo) }); yt -= 3.4; }
+    for (const t of righeNota(n.testo)) { p.drawText(t, { x: (x + 2) * PT, y: yt * PT, size: 7.5, font, color: col(STILE_TAVOLE.testo) }); yt -= 3.4; }
     yn += h + 2;
   }
   return tagliate;
@@ -281,7 +283,7 @@ export async function esportaSchedeMestiere(d: DatiSchedeMestiere): Promise<Esit
     colonna(ctx, p, [
       { titolo: "Elementi", colore: STILE_TAVOLE.navy, righe: s.voci.filter(v => v.mestiere === "montatori" && v.parete === pr.parete.lettera).map(v => ({ testo: v.testo })) },
       { titolo: "Aperture", colore: STILE_TAVOLE.navy, righe: pr.aperture.map(a => ({ testo: `${a.tipo[0].toUpperCase()}${a.tipo.slice(1)} ${cm(a.u2 - a.u1)}x${cm(a.z2 - a.z1)}${a.z1 > 0 ? `, davanzale H ${cm(a.z1)}` : ""}${a.luceNettaCm ? `, luce netta ${cm(a.luceNettaCm)}` : ""}` })) },
-      { titolo: "Punti impianto", colore: STILE_TAVOLE.navy, righe: pr.punti.length ? [{ testo: `${pr.punti.length} punti: dettaglio nelle tavole di idraulico ed elettricista` }] : [] },
+      { titolo: "Punti impianto", colore: STILE_TAVOLE.navy, righe: pr.punti.length ? [{ testo: `${pr.punti.length} ${pr.punti.length === 1 ? "punto" : "punti"}: dettaglio nelle tavole di idraulico ed elettricista` }] : [] },
     ], [], [`Scala 1:${scala}`, ...legendaSigle(pr.punti.map(x => x.tipo)), stimate]);
     foglio(p, doc.getPageCount()); tavole.push(nome);
   }

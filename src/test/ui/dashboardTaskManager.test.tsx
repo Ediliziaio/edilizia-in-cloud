@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Routes, Route, useNavigate } from "react-router-dom";
-import AttivitaStaff, { MieAttivita, TeamTaskPulse } from "@/pages/azienda/AttivitaStaff";
+import AttivitaStaff, { MieAttivita, TeamTaskPulse, TabAttivita } from "@/pages/azienda/AttivitaStaff";
 import { DEFAULT_TASK_STATUS_DEFINITIONS } from "@/lib/taskStatuses";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
 
 setupRadixMenus();
 const state = vi.hoisted(() => ({
-  tasks: [] as import("@/lib/attivita/dashboardTasks").DashboardTask[], role: "company_admin", readonly: false, teamPermission: true, permissionsLoading: false,
+  tasks: [] as import("@/lib/attivita/dashboardTasks").DashboardTask[], role: "company_admin", readonly: false, teamPermission: true, mailCount: 0, reportPermission: false, permissionsLoading: false,
   fail: false, calls: [] as { method: string; args: unknown[] }[],
   success: vi.fn(), error: vi.fn(), extraStatuses: [] as import("@/lib/taskStatuses").TaskStatusDefinition[],
 }));
@@ -25,7 +25,7 @@ vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: 
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({ OrderSelectCombobox: ({ value, onChange, disabled, id }: { id?: string; value?: string; disabled?: boolean; onChange: (id: string) => void }) => <button type="button" id={id} role="combobox" aria-label="Commessa" disabled={disabled} onClick={() => onChange("order-demo")}>{value || "Scegli commessa"}</button> }));
 vi.mock("@/components/tasks/CollegaAttivitaPicker", () => ({ CollegaAttivitaPicker: () => <div>Collegamento attività</div>, etichettaCollegamento: () => null as null }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "attivita_posta" || args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "registro_accesso" ? state.reportPermission : args[0] === "attivita_posta" && state.mailCount ? [{total:state.mailCount}] : args[0] === "attivita_posta" || args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
   const builder: Record<string, unknown> = {};
   for (const method of ["insert", "update", "delete", "eq", "in", "select"]) builder[method] = (...args: unknown[]) => { state.calls.push({ method, args }); return builder; };
   const reply = () => state.fail ? { data: null as null, error: { message: "Salvataggio rifiutato" } } : { data: { id: "task" }, error: null as null };
@@ -49,7 +49,7 @@ function page(props = {}) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 9, 14, 12));
   state.tasks = [task("today"), task("old", { due_date: "2026-10-13" }), task("other", { assigned_to: "other" })];
-  state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
+  state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.mailCount = 0; state.reportPermission = false; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -57,6 +57,8 @@ describe("Task manager della Dashboard", () => {
   it("apre le eccezioni operative dell’azienda dalla pagina Attività", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<MemoryRouter initialEntries={["/azienda/attivita?tab=eccezioni"]}><QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider></MemoryRouter>);
+    expect(screen.getByRole("tab", { name: "Report" })).toBeVisible();
+    expect(screen.queryByRole("tab", { name: "Regia" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Eccezioni" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("Nessuna attività aperta.")).toBeVisible();
     expect(state.calls).toContainEqual({ method: "rpc", args: ["operazioni_eccezioni_elenco", {
@@ -71,7 +73,7 @@ describe("Task manager della Dashboard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Successive" }));
     rerender(view("oggi"));
     expect(screen.getByRole("button", { name: /^Oggi/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("1–1 di 1 attività")).toBeTruthy();
+    expect(screen.queryByText("1–1 di 1 attività")).toBeNull();
     expect(screen.queryByRole("button", { name: "Attività old-0" })).toBeNull();
     rerender(view("scadute"));
     expect(screen.getByText("1–20 di 25 attività")).toBeTruthy();
@@ -121,7 +123,7 @@ describe("Task manager della Dashboard", () => {
     expect(screen.getByRole("link", { name: /ORD-1/ }).getAttribute("href")).toBe("/azienda/ordini/order");
     fireEvent.click(screen.getByRole("button", { name: "Attività linked" }));
     expect((within(screen.getByRole("dialog")).getByLabelText("Titolo *") as HTMLInputElement).value).toBe("Attività linked");
-    expect(screen.getByRole("link", { name: "Gestione completa" }).getAttribute("href")).toBe("/azienda/attivita?tab=regia&attivita=linked");
+    expect(screen.getByRole("link", { name: "Apri Attività del team" }).getAttribute("href")).toBe("/azienda/attivita?tab=regia&attivita=linked");
   });
   it("un evento dell'agenda apre la stessa attività nel modulo", async () => {
     page({ request: { id: "today", requestId: 1 } });
@@ -198,13 +200,13 @@ describe("Priorità team e visibilità", () => {
   it("il permesso calendario team non concede le priorità del team", () => {
     state.role = "company_staff"; state.teamPermission = false;
     render(<MemoryRouter><TeamTaskPulse compact /></MemoryRouter>);
-    expect(screen.queryByRole("link", { name: "Apri regia" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Apri Attività del team" })).toBeNull();
   });
   it("lo staff col permesso dedicato vede il riepilogo team separato", () => {
     state.role = "company_staff"; state.teamPermission = true;
     render(<MemoryRouter><TeamTaskPulse compact /></MemoryRouter>);
     expect(screen.getByRole("region", { name: "Priorità del team" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Apri regia" }).getAttribute("href")).toBe("/azienda/attivita?tab=regia");
+    expect(screen.getByRole("link", { name: "Apri Attività del team" }).getAttribute("href")).toBe("/azienda/attivita?tab=regia");
     expect(screen.queryByRole("button", { name: /Passa a/ })).toBeNull();
   });
 });
@@ -406,4 +408,147 @@ it("naviga dalla prima attività alla successiva e protegge le modifiche locali"
  fireEvent.click(screen.getByRole("button",{name:"Attività precedente"}));
  expect(confirm).toHaveBeenCalled();expect(field.value).toBe("Bozza locale");
  }finally{confirm.mockRestore()}
+});
+
+vi.mock("@/hooks/useWeatherForecast",()=>({useWeatherForecast:()=>({data:new Map()})}));
+vi.mock("@/components/attivita/DashboardAgenda",()=>({DashboardAgenda:()=> <div data-testid="agenda-panel"/>}));
+vi.mock("@/components/campo/DaApprovareCantieri",()=>({DaApprovareChip:(): null => null,DaApprovareCantieri:(): null => null}));
+vi.mock("@/components/campo/CantieriTecniciLink",()=>({CantieriTecniciLink:(): null => null}));
+vi.mock("@/components/email-ai/DocumentiDaConfermareBox",()=>({DocumentiDaConfermareBox:(): null => null}));
+vi.mock("@/components/documentiAzienda/ScadenzeDittaBox",()=>({ScadenzeDittaBox:(): null => null}));
+it.each(["","?vista=elenco","?vista=agenda"])("mostra l'agenda personale al primo posto con %s",query=>{
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter initialEntries={["/azienda/attivita"+query]}><QueryClientProvider client={client}><TabAttivita/></QueryClientProvider></MemoryRouter>);
+  const nav=within(screen.getByRole("navigation",{name:"Attività"}));
+  expect(nav.getAllByRole("button")[0]).toHaveTextContent("Agenda personale");
+  expect(nav.getAllByRole("button")[0]).toHaveAttribute("aria-pressed","true");
+  expect(nav.queryByText("Elenco")).toBeNull();
+  expect(nav.queryByText("Squadra")).toBeNull();
+  expect(screen.getByTestId("agenda-panel")).toBeVisible();
+  expect(screen.getByRole("button",{name:"Attività today"})).toBeVisible();
+});
+
+it("apre una sola scheda centrale ed espande senza duplicare la finestra", () => {
+  page();
+  fireEvent.click(screen.getByRole("button", { name: "Attività today" }));
+  expect(screen.getByRole("dialog")).toHaveClass("task-workspace-dialog");
+  fireEvent.click(screen.getByRole("button", { name: "Espandi" }));
+  expect(screen.getByRole("dialog")).toHaveClass("task-expanded");
+  fireEvent.click(screen.getByRole("button", { name: "Riduci" }));
+  expect(screen.getByRole("dialog")).not.toHaveClass("task-expanded");
+});
+
+it.each([false,true])("mostra l'ambito team solo con il permesso dedicato (%s)", async team => {
+  state.role = "company_staff";
+  state.teamPermission = team;
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter initialEntries={[team ? "/azienda/attivita" : "/azienda/attivita?tab=regia&vista=squadra"]}>
+    <QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider>
+  </MemoryRouter>);
+  expect(screen.getByRole("tab",{name:"Attività"})).toHaveAttribute("aria-selected","true");
+  expect(screen.queryByRole("tab",{name:"Gestione Team"})).toBeNull();
+  expect(screen.queryByRole("combobox",{name:"Ambito"})).toBeNull();
+  const nav = within(screen.getByRole("navigation",{name:"Attività"}));
+  const teamButton = nav.queryByRole("button",{name:"Attività del team"});
+  if (team) {
+    expect(nav.getAllByRole("button")[2]).toBe(teamButton);
+    expect(teamButton).toHaveAttribute("aria-pressed","false");
+  } else expect(teamButton).toBeNull();
+  expect(nav.queryByRole("button",{name:"Bacheca"})).toBeNull();
+  const calendar = nav.getByRole("button",{name:"Calendario"});
+  fireEvent.click(calendar);
+  expect(calendar).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(nav.getByRole("button",{name:"Progetti"}));
+  const projectViews = within(screen.getByRole("group",{name:"Vista"}));
+  expect(!!projectViews.queryByRole("button",{name:"Cronoprogramma"})).toBe(team);
+  expect(!!projectViews.queryByRole("button",{name:"Team"})).toBe(team);
+  fireEvent.click(projectViews.getByRole("button",{name:"Bacheca"}));
+  expect(nav.getByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
+  await waitFor(()=>expect(state.calls.some(c=>c.args[0]==="registro_accesso")).toBe(true));
+  expect(screen.queryByRole("tab",{name:"Report"})).toBeNull();
+  expect(screen.queryByText("Attività other")).toBeNull();
+});
+
+it("tiene separati i progetti personali e di area da quelli di altri colleghi", async () => {
+  const { VisteLavoro } = await import("@/components/attivita/VisteLavoro");
+  state.tasks = [task("mia"), task("area", {assigned_to:"other",area_mia:true}), task("privata", {assigned_to:"other"})];
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <VisteLavoro mode="progetti" companyId="company" userId="me" admin team={false} readOnly={false}
+      busy={false} canOpenOffice={false} canLink open={vi.fn()} create={vi.fn()} move={vi.fn()} />
+  </QueryClientProvider></MemoryRouter>);
+  expect(screen.getByText("Attività mia")).toBeVisible();
+  expect(screen.getByText("Attività area")).toBeVisible();
+  expect(screen.queryByText("Attività privata")).toBeNull();
+});
+
+it("la delega al report non abilita la gestione delle attività altrui", async () => {
+  state.role = "company_staff";
+  state.reportPermission = true;
+  state.teamPermission = false;
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter><QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByRole("tab",{name:"Report"})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Attività del team"})).toBeNull();
+  expect(screen.queryByRole("combobox",{name:"Ambito"})).toBeNull();
+  expect(screen.queryByText("Attività other")).toBeNull();
+});
+
+it("la scheda aperta dai progetti mantiene la vista dopo la chiusura", async () => {
+  state.tasks = [task("posa")];
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter initialEntries={["/azienda/attivita?vista=progetti"]}>
+    <QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider>
+  </MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Attività posa"},{timeout:8000}));
+  expect(await screen.findByRole("dialog")).toHaveClass("task-workspace-dialog");
+  expect(screen.getByDisplayValue("Attività posa")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
+  expect(await screen.findByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("button",{name:"Attività posa"})).toBeVisible();
+});
+
+it("mostra il totale Posta anche fuori dalla scheda e rimuove il badge dopo la lettura",async()=>{
+  state.mailCount = 81;
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter><QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByRole("tab",{name:/Posta.*81.*da leggere/})).toBeVisible();
+  state.mailCount = 0;
+  await client.invalidateQueries({queryKey:["task-mail"]});
+  expect(await screen.findByRole("tab",{name:"Posta"})).toBeVisible();
+});
+
+it("Team e Posta usano lo stesso modulo dell'agenda e non inviano modifiche prima del salvataggio", async () => {
+  const {TaskDetailPanel} = await import("@/components/attivita/TaskDetailPanel");
+  const close=vi.fn();
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const row = {...task("linked"),company_id:"company",updated_at:"2026-10-10T10:00:00Z"};
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <TaskDetailPanel task={row} onClose={close}/>
+  </QueryClientProvider></MemoryRouter>);
+  const dialog=await screen.findByRole("dialog",{}, {timeout:8000});
+  expect(dialog).toHaveClass("task-workspace-dialog");
+  expect(within(dialog).getByText("Pianificazione")).toBeVisible();
+  expect(within(dialog).getByText("Collegamenti e organizzazione")).toBeVisible();
+  fireEvent.change(within(dialog).getByLabelText("Titolo *"),{target:{value:"Rilievo aggiornato"}});
+  expect(state.calls.filter(c=>c.method==="update")).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole("button",{name:"Salva modifiche"}));
+  await waitFor(()=>expect(close).toHaveBeenCalledTimes(1));
+  expect(state.calls.find(c=>c.method==="update")?.args[0]).toMatchObject({title:"Rilievo aggiornato"});
+  expect(state.calls).toContainEqual({method:"eq",args:["updated_at",row.updated_at]});
+});
+
+it("il modulo condiviso protegge attività di altre aziende e la sola lettura",async()=>{
+  const {TaskDetailPanel} = await import("@/components/attivita/TaskDetailPanel");
+  state.readonly=true;
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const view=(company_id:string)=><MemoryRouter><QueryClientProvider client={client}>
+    <TaskDetailPanel task={{...task("readonly"),company_id}} onClose={vi.fn()}/>
+  </QueryClientProvider></MemoryRouter>;
+  const {rerender}=render(view("other"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  rerender(view("company"));
+  const dialog=await screen.findByRole("dialog");
+  expect(within(dialog).getByLabelText("Titolo *")).toBeDisabled();
+  expect(within(dialog).queryByRole("button",{name:"Salva modifiche"})).toBeNull();
 });

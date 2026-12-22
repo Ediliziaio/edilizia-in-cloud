@@ -28,6 +28,8 @@ export type ModuloCommessa = "fv" | "sr" | "rst" | "bagni" | "tetti" | "clm" | "
 /** Il contratto dietro al preventivo: firmato o no, come, e la commessa (sua o di un'altra copia). */
 export interface ContrattoModulo {
   firmato: boolean;
+  /** Segnato vinto anche senza firma (accordo a voce, contratto fuori dall'app): basta per la commessa. Mai per il fotovoltaico. */
+  vinto?: boolean;
   modo: string | null;
   quote_id: string | null;
   quote_status: string | null;
@@ -54,13 +56,14 @@ export interface EsitoConversione {
 export const chiaveContrattoModulo = (modulo: ModuloCommessa, progettoId: string) => ["modulo-contratto", modulo, progettoId] as const;
 
 /** Perché non si può ancora creare la commessa, dal contratto; null se si può. */
-export function bloccoDelContratto(contratto: Pick<ContrattoModulo, "firmato" | "famiglia"> | undefined): string | null {
+export function bloccoDelContratto(contratto: Pick<ContrattoModulo, "firmato" | "famiglia" | "vinto"> | undefined): string | null {
   if (!contratto) return null;
   if (contratto.famiglia) {
     return `Il preventivo ${contratto.famiglia.preventivo ?? ""} è già la commessa ${contratto.famiglia.order_code ?? ""}: le modifiche di questo vanno registrate come variante di quella commessa.`.replace(/\s+/g, " ");
   }
-  if (!contratto.firmato) {
-    return "Serve il preventivo firmato: è il contratto da cui nasce la commessa. Mandalo in firma o, se il cliente l'ha firmato su carta, registra la scansione.";
+  // Il contratto caricato non è obbligatorio: basta che il preventivo sia vinto, firmato o no.
+  if (!contratto.firmato && !contratto.vinto) {
+    return "Il preventivo non è ancora vinto: segnalo come vinto (anche senza firma, dall'elenco dei preventivi) oppure mandalo in firma.";
   }
   return null;
 }

@@ -62,6 +62,7 @@ export default function TaskDiscussion({
   disabled,
   completed = false,
   summary,
+  changeLog,
 }: {
   id: string;
   orderId?: string | null;
@@ -74,6 +75,7 @@ export default function TaskDiscussion({
   estimate?: number | null;
   disabled?: boolean;
   completed?: boolean;
+  changeLog?: React.ReactNode;
   summary?: { target: HTMLElement | null; base: string; reveal: () => void };
 }) {
   const tr = useTaskLanguage();
@@ -810,6 +812,7 @@ export default function TaskDiscussion({
                 query.isSuccess && !rows.some((a) => a.kind !== "read")
               }
             />
+            {changeLog}
           </>
         )}
         {active === "site" && (

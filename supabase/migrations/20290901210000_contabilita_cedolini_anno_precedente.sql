@@ -4,12 +4,13 @@
 -- Ora conta anche l'anno precedente. Si cambia solo la riga di v_cedolini, nelle due copie della funzione.
 DO $mig$
 DECLARE
+  -- I nomi delle due copie dipendono dall'OID locale della funzione pubblica.
+  v_oid constant text := 'public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure::oid::text;
   v_def text; v_firma text;
   v_vecchio constant text := 'v_cedolini := EXISTS (SELECT 1 FROM public.hr_cedolini h WHERE h.company_id = p_company AND h.anno = p_anno AND h.stato IN (''emesso'', ''pagato''))';
   v_nuovo constant text := 'v_cedolini := EXISTS (SELECT 1 FROM public.hr_cedolini h WHERE h.company_id = p_company AND h.anno BETWEEN p_anno - 1 AND p_anno AND h.stato IN (''emesso'', ''pagato''))';
 BEGIN
-  FOREACH v_firma IN ARRAY ARRAY['private.commercial_rls_rpc_1159044(uuid,integer,uuid)', 'private.commercial_raw_rpc_1159044(uuid,integer,uuid)'] LOOP
-    -- Le copie raw/rls nascono nel database di produzione, non dalle migrazioni: su un database nuovo non ci sono.
+  FOREACH v_firma IN ARRAY ARRAY['private.commercial_rls_rpc_' || v_oid || '(uuid,integer,uuid)', 'private.commercial_raw_rpc_' || v_oid || '(uuid,integer,uuid)'] LOOP
     IF to_regprocedure(v_firma) IS NULL THEN RAISE NOTICE '% non esiste: niente da correggere', v_firma; CONTINUE; END IF;
     SELECT pg_get_functiondef(v_firma::regprocedure) INTO v_def;
     IF position(v_nuovo in v_def) > 0 THEN

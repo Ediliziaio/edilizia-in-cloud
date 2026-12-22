@@ -1,218 +1,106 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { Link } from "react-router-dom";
+import { ExternalLink, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Link2, Briefcase, Users, TrendingUp, Package, DollarSign, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useDebounce } from "@/hooks/useDebounce";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { supabase } from "@/integrations/supabase/client";
+import { OFFICE_STAGES, officeStage } from "@/lib/orders/officeWorkspace";
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
 
-type EntityType = "ordine" | "contatto" | "opportunita" | "magazzino" | "costo";
+const sources = [
+  ["stock_item_id","warehouse_stock","Magazzino","canViewWarehouse","/azienda/magazzino?articolo="],
+  ["cost_id","company_costs","Costo","canViewCosts","/azienda/costi?costo="],
+  ["ticket_id","tickets","Ticket","canViewTickets","/azienda/assistenza/"],
+] as const;
+type Source = typeof sources[number];
+export type RelatedPatch = Partial<Record<Source[0] | "office_stage", string | null>>;
 
-const ENTITY_CONFIG: Record<EntityType, {
-  label: string;
-  icon: React.ElementType;
-  fkField: string;
-  table: string;
-  labelFn: (item: any) => string;
-  subFn?: (item: any) => string;
-}> = {
-  ordine: {
-    label: "Ordine",
-    icon: Briefcase,
-    fkField: "order_id",
-    table: "orders",
-    labelFn: (i) => i.order_code || i.description?.slice(0, 40) || "—",
-    subFn: (i) => i.description?.slice(0, 50) || "",
-  },
-  contatto: {
-    label: "Contatto",
-    icon: Users,
-    fkField: "contact_id",
-    table: "marketing_contacts",
-    labelFn: (i) => `${i.first_name} ${i.last_name}`,
-    subFn: (i) => i.email || "",
-  },
-  opportunita: {
-    label: "Opportunità",
-    icon: TrendingUp,
-    fkField: "opportunity_id",
-    table: "marketing_opportunities",
-    labelFn: (i) => i.name,
-    subFn: (i) => i.value != null ? `€ ${Number(i.value).toLocaleString(intlCampo())}` : "",
-  },
-  magazzino: {
-    label: "Magazzino",
-    icon: Package,
-    fkField: "stock_item_id",
-    table: "warehouse_stock",
-    labelFn: (i) => i.name,
-    subFn: (i) => i.description?.slice(0, 40) || "",
-  },
-  costo: {
-    label: "Costo",
-    icon: DollarSign,
-    fkField: "cost_id",
-    table: "company_costs",
-    labelFn: (i) => i.name,
-    subFn: (i) => i.amount != null ? `€ ${Number(i.amount).toLocaleString(intlCampo())}` : "",
-  },
-};
-
-interface TaskCorrelationPickerProps {
-  task: any;
-  onUpdate: (updates: Record<string, unknown>) => void;
+interface Props {
+  company: string;
+  taskId?: string;
+  patch: RelatedPatch;
+  onChange: (value: RelatedPatch) => void;
+  disabled: boolean;
 }
 
-export function TaskCorrelationPicker({ task, onUpdate }: TaskCorrelationPickerProps) {
+export function TaskCorrelationPicker(props: Props) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
-  const companyId = effectiveCompany?.id;
-  const [open, setOpen] = useState(false);
-  const [activeType, setActiveType] = useState<EntityType>("ordine");
-  const [search, setSearch] = useState("");
-
-  const cfg = ENTITY_CONFIG[activeType];
-
-  // Build select string per table
-  const selectMap: Record<string, string> = {
-    orders: "id, description, order_code",
-    marketing_contacts: "id, first_name, last_name, email",
-    marketing_opportunities: "id, name, value",
-    warehouse_stock: "id, name, description",
-    company_costs: "id, name, amount",
-  };
-
-  const { data: items = [], isLoading } = useQuery({
-    queryKey: ["task-correlation-picker", cfg.table, companyId],
+  const access = usePermissions();
+  const {user, role} = useAuth();
+  const {company, taskId, patch, onChange, disabled} = props;
+  const allowed = sources.filter(s => access.isAdmin || access[s[3]]);
+  const current = useQuery({
+    queryKey: ["tasks","related",company,user?.id,role,taskId],
+    enabled: !!taskId && !access.isLoading,
+    gcTime: 0, retry: false,
     queryFn: async () => {
-      if (!companyId) return [];
-      const { data, error } = await supabase
-        .from(cfg.table as any)
-        .select(selectMap[cfg.table])
-        .eq("company_id", companyId)
-        .order(cfg.table === "marketing_contacts" ? "first_name" : "created_at", {
-          ascending: cfg.table === "marketing_contacts",
-        })
-        .limit(200);
-      if (error) { toast.error(t("Errore caricamento")); return []; }
-      return data || [];
+      const {data,error} = await supabase.from("tasks")
+        .select("stock_item_id,cost_id,ticket_id,office_stage,activity_scope")
+        .eq("company_id",company).eq("id",taskId!).single();
+      if(error) throw error;
+      return data;
     },
-    enabled: open && !!companyId,
   });
+  if (access.isLoading || (taskId && current.isPending)) return null;
+  if (current.isError) return <button type="button" onClick={()=>void current.refetch()}>{t("Errore caricamento")} · {t("Riprova")}</button>;
+  const values = {...current.data,...patch};
+  return <>
+    {values.activity_scope==="ufficio" && (access.isAdmin || access.canViewOrders) &&
+      <label className="space-y-1 text-sm">{t("Fase dell’ufficio")}
+        <OfficeSelect label={t("Fase dell’ufficio")} disabled={disabled}
+          value={officeStage(values.office_stage)}
+          onValueChange={office_stage=>onChange({...patch,office_stage})}
+          options={OFFICE_STAGES.map(([value,label])=>({value,label:t(label)}))}/>
+      </label>}
+    {allowed.map(source=><RelatedField key={source[0]} source={source} id={values[source[0]]}
+      company={company} disabled={disabled} change={id=>onChange({...patch,[source[0]]:id})}/>)}
+  </>;
+}
 
-  const filtered = items.filter((item: any) => {
-    const label = cfg.labelFn(item).toLowerCase();
-    const sub = cfg.subFn?.(item)?.toLowerCase() ?? "";
-    return label.includes(search.toLowerCase()) || sub.includes(search.toLowerCase());
+function RelatedField({source,id,company,disabled,change}: {
+  source:Source; id?:string|null; company:string; disabled:boolean; change:(value:string|null)=>void;
+}) {
+  const t=useT();
+  const {user,role}=useAuth();
+  const [,table,label,,path]=source;
+  const [text,setText]=useState("");
+  const term=useDebounce(text.trim(),300);
+  const items=useQuery({
+    queryKey:["task-correlation-picker",company,user?.id,role,table,id,term],
+    enabled:!!id || (!disabled && term.length>=2),
+    retry:false, gcTime:0,
+    queryFn:async()=>{
+      const column=table==="tickets"?"subject":"name";
+      const query=supabase.from(table).select("id,label:"+column).eq("company_id",company);
+      const {data,error}=await (id ? query.eq("id",id) :
+        query.ilike(column,"%"+term.replace(/[\\%_]/g,"\\$&")+"%").order(column).limit(12));
+      if(error) throw error;
+      return data as unknown as {id:string;label:string}[];
+    }
   });
-
-  const currentFk = task[cfg.fkField];
-
-  function handleSelect(item: any) {
-    onUpdate({ [cfg.fkField]: item.id });
-    setOpen(false);
-    setSearch("");
-  }
-
-  return (
-    <Popover open={open} onOpenChange={(v) => { setOpen(v); if (v) setSearch(""); }}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-foreground">
-          <Link2 className="h-3.5 w-3.5 mr-1" />
-          {t("Collega a...")}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="start">
-        {/* Type tabs */}
-        <div className="flex border-b overflow-x-auto scrollbar-none">
-          {(Object.keys(ENTITY_CONFIG) as EntityType[]).map((type) => {
-            const c = ENTITY_CONFIG[type];
-            const Icon = c.icon;
-            const hasLink = !!task[c.fkField];
-            return (
-              <button
-                key={type}
-                className={cn(
-                  "flex items-center gap-1 px-2.5 py-2 text-xs shrink-0 border-b-2 transition-colors",
-                  activeType === type
-                    ? "border-primary text-primary font-medium"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => { setActiveType(type); setSearch(""); }}
-              >
-                <Icon className="h-3 w-3" />
-                {t(c.label)}
-                {hasLink && <span className="w-1.5 h-1.5 rounded-full bg-primary ml-0.5" />}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Search */}
-        <div className="p-2 border-b">
-          <div className="relative">
-            <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder={t("Cerca {cosa}...", { cosa: t(cfg.label).toLowerCase() })}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-7 text-sm pl-7"
-              autoFocus
-            />
-          </div>
-        </div>
-
-        {/* List */}
-        <div className="max-h-56 overflow-y-auto">
-          {isLoading ? (
-            <p className="text-xs text-muted-foreground text-center py-4">{t("Caricamento...")}</p>
-          ) : filtered.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-4">{t("Nessun risultato")}</p>
-          ) : (
-            filtered.map((item: any) => {
-              const label = cfg.labelFn(item);
-              const sub = cfg.subFn?.(item);
-              const isLinked = currentFk === item.id;
-              return (
-                <button
-                  key={item.id}
-                  className={cn(
-                    "w-full text-left px-3 py-2 hover:bg-muted transition-colors",
-                    isLinked && "bg-primary/5",
-                  )}
-                  onClick={() => handleSelect(item)}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">{label}</p>
-                      {sub && <p className="text-[10px] text-muted-foreground truncate">{sub}</p>}
-                    </div>
-                    {isLinked && (
-                      <span className="text-[10px] text-primary shrink-0">{t("Collegato")}</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        {/* Unlink current */}
-        {currentFk && (
-          <div className="border-t p-2">
-            <button
-              className="w-full text-xs text-muted-foreground hover:text-destructive transition-colors py-1 text-center"
-              onClick={() => { onUpdate({ [cfg.fkField]: null }); setOpen(false); }}
-            >
-              {t("Rimuovi collegamento {cosa}", { cosa: t(cfg.label).toLowerCase() })}
-            </button>
-          </div>
-        )}
-      </PopoverContent>
-    </Popover>
-  );
+  const selected=items.data?.[0];
+  return <div className="min-w-0 space-y-1 text-sm">
+    <span className="font-medium">{t(label)}</span>
+    {id ? <div className="flex items-center gap-2 rounded-md border bg-background px-2">
+      {selected ? <Link className="flex min-h-9 min-w-0 flex-1 items-center gap-1 text-primary"
+        to={path+encodeURIComponent(id)} target="_blank" rel="noopener noreferrer">
+        <span className="truncate">{selected.label}</span><ExternalLink className="size-3 shrink-0"/>
+      </Link> : <span className="flex-1">{items.isFetching?t("Caricamento…"):t("Nome non disponibile")}</span>}
+      {!disabled && <button type="button" aria-label={t("Rimuovi correlazione")+" · "+t(label)}
+        onClick={()=>change(null)} className="p-2"><X className="size-4"/></button>}
+    </div> : disabled ? <p>—</p> : <>
+      <input type="search" aria-label={t(label)} className="h-9 w-full rounded-md border bg-background px-2"
+        placeholder={t("Cerca…")} value={text} onChange={event=>setText(event.target.value)}
+        onKeyDown={event=>{if(event.key==="Enter")event.preventDefault();}}/>
+      {term===text.trim() && term.length>=2 && <div className="max-h-40 overflow-auto">
+        {items.isFetching ? t("Caricamento…") : items.isError ? t("Errore caricamento") :
+          items.data?.length ? items.data.map(item=><button type="button" key={item.id}
+            className="block w-full truncate rounded p-2 text-start hover:bg-muted"
+            onClick={()=>{change(item.id);setText("");}}>{item.label}</button>) : t("Nessun risultato")}
+      </div>}
+    </>}
+  </div>;
 }

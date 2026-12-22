@@ -32,22 +32,28 @@ export function CollegaAttivitaPicker({
   valore,
   onChange,
   disabled,
+  allowContacts = true,
+  allowOpportunities = true,
   id,
 }: {
   companyId?: string | null;
   valore: CollegamentoAttivita | null;
   onChange: (v: CollegamentoAttivita | null) => void;
+  allowContacts?: boolean;
+  allowOpportunities?: boolean;
   disabled?: boolean;
   id?: string;
 }) {
   const t = useT();
+  const locked = disabled || (!allowContacts && !allowOpportunities) ||
+    (valore?.tipo==="opportunita" && !allowOpportunities) || (valore?.tipo==="contatto" && !allowContacts);
   const [aperto, setAperto] = useState(false);
   const [ricerca, setRicerca] = useState("");
   // Una ricerca ogni 300 ms di pausa, non a ogni lettera.
   const ricercaRitardata = useDebounce(ricerca.trim(), 300);
 
   const { data, isFetching, isError, refetch } = useQuery({
-    queryKey: ["collegamento-attivita", companyId, ricercaRitardata],
+    queryKey: ["collegamento-attivita", companyId, allowContacts, allowOpportunities, ricercaRitardata],
     enabled: aperto && !!companyId,
     staleTime: 30_000,
     queryFn: async (): Promise<CollegamentoAttivita[]> => {
@@ -64,7 +70,7 @@ export function CollegaAttivitaPicker({
 
       // I contatti si cercano solo scrivendo: sono migliaia, un elenco a caso
       // non aiuta nessuno.
-      let contatti = q
+      let contatti = allowContacts && q
         ? supabase
             .from("marketing_contacts")
             .select("id, first_name, last_name, email")
@@ -74,10 +80,10 @@ export function CollegaAttivitaPicker({
         : null;
       if (contatti) for (const filtro of filtriRicercaContatti(q)) contatti = contatti.or(filtro);
 
-      const [risOpp, risCont] = await Promise.all([opp, contatti]);
-      if (risOpp.error) throw risOpp.error;
+      const [risOpp, risCont] = await Promise.all([allowOpportunities ? opp : null, contatti]);
+      if (risOpp?.error) throw risOpp.error;
       if (risCont?.error) throw risCont.error;
-      const opportunita: CollegamentoAttivita[] = (risOpp.data ?? []).map((o) => ({
+      const opportunita: CollegamentoAttivita[] = (risOpp?.data ?? []).map((o) => ({
         tipo: "opportunita",
         id: o.id as string,
         etichetta: (o.name as string) || t("Opportunità senza nome"),
@@ -106,7 +112,7 @@ export function CollegaAttivitaPicker({
             role="combobox"
             id={id}
             aria-expanded={aperto}
-            disabled={disabled}
+            disabled={locked}
             className="h-9 w-full justify-between gap-2 px-3 font-normal"
           >
             <span dir="auto" className={cn("truncate", !valore && "text-muted-foreground")}>
@@ -169,7 +175,7 @@ export function CollegaAttivitaPicker({
           </Command>
         </PopoverContent>
       </Popover>
-      {valore && !disabled && (
+      {valore && !locked && (
         <Button
           type="button"
           variant="ghost"

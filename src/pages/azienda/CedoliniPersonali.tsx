@@ -17,6 +17,7 @@ import { useMyHrProfilo } from "@/hooks/useTimbratura";
 import { useMieiDocumentiPaghe, useMyCedolini, type Cedolino } from "@/hooks/useMyCedolini";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { useAuth } from "@/contexts/AuthContext";
+import { etichettaMensilita } from "@/lib/paghe/mensilita";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -180,7 +181,7 @@ export default function CedoliniPersonali() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-medium text-sm">
-                              {t(MESI[c.mese])} {c.anno}
+                              {t(MESI[c.mese])} {c.anno}{etichettaMensilita(c.mensilita) && ` · ${t(etichettaMensilita(c.mensilita)!)}`}
                             </span>
                             <Badge variant="outline" className={cn("text-xs", cfg.className)}>
                               {t(cfg.label)}
