@@ -1,3 +1,4 @@
+import { parseImportoIt } from "@/lib/controlloGestione/indiciBanca";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
@@ -143,7 +144,7 @@ it("la rinomina di un conto invia soltanto il nome cambiato", async () => {
   const modifica = esegui(codice + "\nsubmitEdit", {
     editing: { id: "conto-a", display_name: "Prima", iban: null, opening_balance: 100 },
     form: { name: "Dopo", iban: "", opening: "100" },
-    canViewBankBalances: true, solaLettura: false, updateAccount: { mutateAsync },
+    canViewBankBalances: true, solaLettura: false, updateAccount: { mutateAsync }, parseImportoIt,
     setEditing: vi.fn(), resetForm: vi.fn(),
   });
   await modifica();

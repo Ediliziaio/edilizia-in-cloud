@@ -31,7 +31,7 @@ const ASSISTENTI: Record<AssistenteAi, { nome: string; sito: string; aggiungi: s
   gemini: { nome: "Gemini", sito: "https://gemini.google.com/", aggiungi: "https://gemini.google.com/" },
 };
 
-function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
+export function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }) {
   const t = useT();
   const [fatto, setFatto] = useState(false);
   const copia = async () => {

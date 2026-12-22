@@ -24,8 +24,8 @@ const fatture = vi.hoisted(() => [
 const accesso = vi.hoisted(() => ({ isAdmin: true, canViewBilling: true, isLoading: false, mobile: false, scopri: false }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => accesso }));
 
-vi.mock("@/hooks/useBilling", () => ({
-  abbonamentoDaAttivare: () => false,
+vi.mock("@/hooks/useBilling", async (vero) => ({
+  ...(await vero<typeof import("@/hooks/useBilling")>()),
   useBillingInfo: () => ({
     isLoading: false,
     data: {
@@ -35,7 +35,7 @@ vi.mock("@/hooks/useBilling", () => ({
     },
   }),
   useInvoices: () => ({ data: fatture, isLoading: false }),
-  useTopPlanPrice: () => ({ data: 0 }),
+  useSelectablePlans: () => ({ data: [] as unknown[] }),
   useStripePaymentMethod: () => ({ data: { hasMethod: true, brand: "visa", last4: "4242", expMonth: 12, expYear: 2030 }, isLoading: false }),
   useOpenBillingPortal: () => ({ mutate: () => {}, isPending: false }),
   useStartCardSetup: () => ({ mutate: () => {}, isPending: false }),

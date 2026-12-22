@@ -2,44 +2,14 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Webhook, WebhookDelivery } from "@/types/webhooks";
 import { WEBHOOK_EVENTS } from "@/types/webhooks";
+import { controllaIndirizzoWebhook } from "@/lib/webhookIndirizzo";
 
 const VALID_WEBHOOK_EVENTS = new Set(Object.values(WEBHOOK_EVENTS).flat() as string[]);
-const PRIVATE_HOST_PATTERNS = [
-  /^10\./,
-  /^127\./,
-  /^169\.254\./,
-  /^172\.(1[6-9]|2\d|3[0-1])\./,
-  /^192\.168\./,
-  /^0\./,
-];
 
 function validateWebhookEndpoint(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) throw new Error("URL endpoint obbligatorio.");
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new Error("URL webhook non valido.");
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
-  const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1";
-  if (parsed.username || parsed.password) {
-    throw new Error("L'URL webhook non può contenere credenziali.");
-  }
-  if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && isLocalhost)) {
-    throw new Error("I webhook devono usare HTTPS, salvo localhost per test locale.");
-  }
-  if (!isLocalhost && PRIVATE_HOST_PATTERNS.some((pattern) => pattern.test(hostname))) {
-    throw new Error("Endpoint webhook su reti private/locali non consentiti.");
-  }
-  if (hostname.endsWith(".local") || hostname === "metadata.google.internal") {
-    throw new Error("Endpoint webhook locali o metadata non consentiti.");
-  }
-
-  return parsed.toString();
+  const esito = controllaIndirizzoWebhook(rawUrl);
+  if (esito.ok === false) throw new Error(esito.message);
+  return esito.url;
 }
 
 function normalizeWebhookPayload<T extends Partial<Pick<Webhook, "name" | "url" | "secret" | "events" | "timeout_seconds" | "allowed_ips">>>(input: T): T {
@@ -181,6 +151,27 @@ export function useRetryDelivery(webhookId: string | null) {
       if (data?.status !== "queued") {
         throw new Error(data?.http_status ? `Endpoint non raggiunto correttamente (HTTP ${data.http_status})` : "Invio non riuscito: verifica l'endpoint e riprova");
       }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["webhook-deliveries", webhookId] }),
+  });
+}
+
+/** Rimette in coda gli invii falliti uno alla volta: il server controlla permesso e stato di ciascuno. */
+export function useRetryFailedDeliveries(webhookId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (deliveryIds: string[]) => {
+      if (!webhookId) throw new Error("Webhook richiesto");
+      let inCoda = 0;
+      for (const deliveryId of deliveryIds) {
+        const { data, error } = await supabase.functions.invoke("send-webhook", {
+          body: { webhook_id: webhookId, delivery_id: deliveryId },
+        });
+        if (!error && data?.status === "queued") inCoda++;
+        // Se il primo è rifiutato (permesso, webhook fermo) lo sarebbero anche gli altri.
+        else if (inCoda === 0) break;
+      }
+      return { inCoda, totale: deliveryIds.length };
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["webhook-deliveries", webhookId] }),
   });
