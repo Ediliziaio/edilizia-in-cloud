@@ -59,7 +59,7 @@ export function perScadenza<R extends RigaExport>(righe: readonly R[]): Array<{ 
 }
 
 /** Il residuo si aggiunge solo se una rata è già pagata in parte: se no sono due colonne uguali. */
-export const colonneRiba = (righe: readonly RigaExport[]): ChiaveExport[] => [
-  "data", "controparte", "numero", "cantiere", "lavorazione", "importo",
+export const colonneRiba = (righe: readonly RigaExport[], conModalita = false): ChiaveExport[] => [
+  "data", "controparte", "numero", "cantiere", "lavorazione", ...(conModalita ? ["modalita" as const] : []), "importo",
   ...(righe.some(r => r.residuo !== r.importo) ? ["residuo" as const] : []), "stato",
 ];

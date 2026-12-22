@@ -27,7 +27,7 @@ import { NavigatoreMese, leggiMese, presetMese } from "@/components/scadenzario/
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { RiepilogoPeriodo, type RiquadroPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
-import { RibaDaPagare } from "@/components/scadenzario/RibaDaPagare";
+import { DaPagare } from "@/components/scadenzario/DaPagare";
 import { QuadraturaScadenzario } from "@/components/scadenzario/QuadraturaScadenzario";
 import { giornoPrima, useRiepilogoPeriodo } from "@/lib/finance/riepilogoPeriodoScadenzario";
 import { useSettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
@@ -63,7 +63,7 @@ import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { formatCurrency } from "@/lib/formatters";
-import { CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
+import { CampiAltriFiltriScadenzario, DateDelPeriodo, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
 import { SceltaEntitaInline, type OpzioneEntita } from "@/components/scadenzario/SceltaEntitaScadenzario";
 import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumento";
 import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
@@ -586,14 +586,18 @@ function ScadenzarioContenuto() {
           <h1 className="text-xl font-bold max-sm:text-lg">{tr("Scadenzario")}</h1>
         </div>
         {/* Il navigatore del mese sta sempre qui, da telefono su una riga sua. */}
-        <div className="flex min-w-0 items-center gap-2 max-lg:order-last max-lg:w-full">
+        <div className="flex min-w-0 items-center gap-2 max-lg:order-last max-lg:w-full max-lg:flex-wrap">
           <NavigatoreMese className="max-lg:flex-1" etichettaFissa={inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined} preset={datePreset} anno={yearFilter}
             onMese={(a, m) => cambiaPeriodo(presetMese(a, m), String(a))}
             onAnno={(a) => cambiaPeriodo("", a)}
             onProssimi30={() => cambiaPeriodo("30gg")}
             onPersonalizzato={() => { cambiaPeriodo("custom"); }} />
-          {companyId && <RibaDaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
-            carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)} />}
+          {/* Le date del periodo si vedono e si cambiano qui: prima stavano sotto il nome del mese, e poi nella riga dei filtri. */}
+          {!inArretrato && tab !== "senza_data" && <DateDelPeriodo dal={valoriFiltri.dal} al={valoriFiltri.al} className={datePreset === "custom" ? undefined : "max-lg:hidden"}
+            cambia={(dal, al) => cambiaFiltri({ periodo: "custom", dal, al })} />}
+          {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
+            carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
+            puoPagare={!permessi.solaLettura && permessi.canViewCosts} vedeBanca={permessi.canViewTesoreria || permessi.canManagePayments || permessi.isAdmin} />}
           {inArretrato && ritornoPeriodo && (
             <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs max-lg:h-10" onClick={tornaAlMese}>
               <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
@@ -725,7 +729,7 @@ function ScadenzarioContenuto() {
               onChange={e => { setSearch(e.target.value); setPage(1); }} className="h-8 pl-8 text-xs" />
           </div>
           {vistaElenco && <>
-            {companyId && <FiltriScadenzario valore={valoriFiltri} anno={yearFilter} companyId={companyId} periodi={periodiRapidi} senzaPeriodo senzaDate={inArretrato}
+            {companyId && <FiltriScadenzario valore={valoriFiltri} anno={yearFilter} companyId={companyId} periodi={periodiRapidi} senzaPeriodo senzaDate
               cambia={cambiaFiltri} azzera={clearFilters} />}
             {/* Solo da computer: sotto i 1024px lo scadenzario è una riga per scadenza, senza colonne. */}
             <span className="hidden lg:inline-flex"><SceltaColonne colonne={colonneScadenze} /></span>
