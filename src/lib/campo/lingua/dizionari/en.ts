@@ -18105,6 +18105,7 @@ const dizionario: Dizionario = {
   "Riapri attività": "Reopen task",
   "Segna come fatta": "Mark as done",
   "Lista": "List",
+  "Bacheca": "Board",
   "Kanban": "Kanban",
   "Agenda": "Agenda",
   "Statistiche": "Statistics",

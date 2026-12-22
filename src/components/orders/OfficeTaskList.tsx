@@ -1,3 +1,4 @@
+import { taskViewButton } from "@/components/attivita/taskViewStyles";
 import { CircleCheck, Play, RotateCcw } from "lucide-react";
 import { useState, useRef } from "react";
 import { ChevronRight, LockKeyhole, List, Columns3 } from "lucide-react";
@@ -41,8 +42,7 @@ type Props = {
 };
 const ctl =
   "min-h-9 min-w-0 max-w-full truncate rounded-md border border-transparent bg-transparent px-1.5 text-xs hover:border-border hover:bg-background focus-visible:border-primary";
-const segment =
-  "inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm";
+
 export function OfficeTaskList({
   company,
   user,
@@ -130,29 +130,29 @@ export function OfficeTaskList({
         <div
           role="group"
           aria-label="Organizza attività"
-          className="flex flex-wrap rounded-lg bg-muted p-1"
+          className="flex flex-wrap gap-1"
         >
           <button
-            className={segment}
+            className={taskViewButton}
             aria-pressed={mode === "phase"}
             onClick={() => setMode("phase")}
           >
-            <List size={14} />
+            <List size={16} />
             Fase
           </button>
           <button
-            className={segment}
+            className={taskViewButton}
             aria-pressed={mode === "person"}
             onClick={() => setMode("person")}
           >
             Responsabile
           </button>
           <button
-            className={segment}
+            className={taskViewButton}
             aria-pressed={board}
             onClick={() => setMode("board")}
           >
-            <Columns3 size={14} />
+            <Columns3 size={16} />
             Bacheca
           </button>
         </div>
