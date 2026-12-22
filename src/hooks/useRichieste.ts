@@ -45,7 +45,7 @@ function isMissingRpcError(error: RpcError | null) {
     || message.includes("function public.hr_update_richiesta_stato");
 }
 
-async function updateRichiestaStatoRpc({
+export async function updateRichiestaStatoRpc({
   id,
   stato,
   noteRisposta,

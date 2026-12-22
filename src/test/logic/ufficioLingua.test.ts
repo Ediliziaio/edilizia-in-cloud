@@ -2295,6 +2295,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/personale/festivita/ChiusuraDialog.tsx",
     "src/components/personale/festivita/FestaDialog.tsx",
     "src/components/personale/festivita/PiedeFesta.tsx",
+    "src/components/personale/festivita/ScalaFerie.tsx",
+    "src/components/personale/festivita/ChiusuraFerieDialog.tsx",
     "src/pages/azienda/personale/tabs/TabGpsPercorsi.tsx",
     "src/pages/azienda/personale/tabs/TabOrganigramma.tsx",
     "src/components/personale/ResponsabiliDaRivedere.tsx",

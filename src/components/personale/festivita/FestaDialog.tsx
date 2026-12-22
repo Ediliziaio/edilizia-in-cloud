@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useSalvaFesta } from "@/hooks/useHrFestivita";
+import { useSalvaFesta, useTogliFeste } from "@/hooks/useHrFestivita";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { VoceCalendario } from "@/lib/personale/calendarioAziendale";
 import { PiedeFesta } from "./PiedeFesta";
@@ -15,11 +15,11 @@ export function FestaDialog({ voce, nuova, voci, onClose }: { voce?: VoceCalenda
   const t = useT();
   const id = useId();
   const salva = useSalvaFesta();
+  const togli = useTogliFeste();
   const prima = { data: voce?.dal ?? nuova?.data ?? "", descrizione: voce?.descrizione ?? nuova?.descrizione ?? "", ricorrente: voce ? !!voce.righe[0].ricorrente : !!nuova?.patrono };
   const [data, setData] = useState(prima.data);
   const [descrizione, setDescrizione] = useState(prima.descrizione);
   const [ricorrente, setRicorrente] = useState(prima.ricorrente);
-  const righe = voce?.righe.map((r) => r.id) ?? [];
   const nazionale = voce?.tipo === "nazionale";
   const nome = descrizione.trim();
   const cambiata = !voce || data !== prima.data || nome !== prima.descrizione || ricorrente !== prima.ricorrente;
@@ -51,7 +51,8 @@ export function FestaDialog({ voce, nuova, voci, onClose }: { voce?: VoceCalenda
             <Switch id={`${id}-ogni`} checked={ricorrente} onCheckedChange={setRicorrente} />
           </div>}
         </>}
-        <PiedeFesta righe={righe} ogniAnno={!!voce?.righe[0].ricorrente} onClose={onClose} salva={nazionale ? undefined : { pronto: !!data && !!nome && cambiata, inCorso: salva.isPending }} />
+        <PiedeFesta togli={voce && { domanda: voce.righe[0].ricorrente ? t("La togli per tutti gli anni?") : t("La togli dal calendario?"), inCorso: togli.isPending, onTogli: () => togli.mutate(voce.righe.map((r) => r.id), { onSuccess: onClose }) }}
+          onClose={onClose} salva={nazionale ? undefined : { pronto: !!data && !!nome && cambiata, inCorso: salva.isPending }} />
       </form>
     </DialogContent>
   </Dialog>;

@@ -3,26 +3,31 @@ import { format, parseISO } from "date-fns";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { ChiusuraDialog } from "@/components/personale/festivita/ChiusuraDialog";
+import { ChiusuraFerieDialog } from "@/components/personale/festivita/ChiusuraFerieDialog";
 import { FestaDialog, type FestaDaAggiungere } from "@/components/personale/festivita/FestaDialog";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { useAuthCompany } from "@/contexts/AuthContext";
 import { useHrFestivita, useImportHrFestivita } from "@/hooks/useHrFestivita";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRichieste } from "@/hooks/useRichieste";
 import { useRegolePersonale } from "@/hooks/useRegolePersonale";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { calendarioAnno, giorniFra, haPatrono, type VoceCalendario } from "@/lib/personale/calendarioAziendale";
+import { vociFerie, type VoceFerie } from "@/lib/personale/chiusuraFerie";
 import { missingItalianHolidays } from "@/lib/personale/calendarioLavorativo";
 import { patronoDi } from "@/lib/personale/santiPatroni";
 import { cn } from "@/lib/utils";
 
-type Finestra = { tipo: "voce"; voce: VoceCalendario } | { tipo: "nuova"; festa: FestaDaAggiungere } | { tipo: "chiusura" };
+type Voce = VoceCalendario | VoceFerie;
+type Finestra = { tipo: "voce"; voce: Voce } | { tipo: "nuova"; festa: FestaDaAggiungere } | { tipo: "chiusura" };
 
 export function TabFestivita() {
   const t = useT();
   const { data, isLoading, isError, refetch } = useHrFestivita();
   const { effectiveCompany } = useAuthCompany();
   const { disponibile: automatiche, isLoading: leggeRegole } = useRegolePersonale(effectiveCompany?.id);
+  const richieste = useRichieste();
   const importa = useImportHrFestivita();
   const permessi = usePermissions();
   const puoModificare = !permessi.isLoading && !permessi.solaLettura && (permessi.isAdmin || permessi.canEditPersone) && !isLoading && !isError;
@@ -31,7 +36,7 @@ export function TabFestivita() {
 
   const festivita = useMemo(() => data ?? [], [data]);
   const anno = mese.getFullYear(), oggi = format(new Date(), "yyyy-MM-dd"), annoOggi = Number(oggi.slice(0, 4));
-  const voci = useMemo(() => calendarioAnno(festivita, anno), [festivita, anno]);
+  const voci = useMemo<Voce[]>(() => [...calendarioAnno(festivita, anno), ...vociFerie(richieste.data ?? [], anno)].sort((a, b) => a.dal.localeCompare(b.dal) || b.al.localeCompare(a.al)), [festivita, richieste.data, anno]);
   const giorni = useMemo(() => voci.flatMap((v) => giorniFra(v.dal, v.al)).map((g) => parseISO(g)), [voci]);
   // Quando le regole del personale sono nel database le feste nazionali arrivano da sole: chi ne ha tolta una non deve vedersela riproporre.
   const mancano = automatiche || leggeRegole || anno < annoOggi || anno > annoOggi + 1 ? 0 : missingItalianHolidays(festivita, anno).length;
@@ -40,7 +45,7 @@ export function TabFestivita() {
   const nuovoPatrono = (): FestaDaAggiungere => ({
     data: patrono ? `${anno}-${patrono.giorno}` : "", descrizione: patrono ? `Santo patrono · ${patrono.nome}` : "Santo patrono", patrono: { citta: patrono && citta },
   });
-  const quando = (v: VoceCalendario) => {
+  const quando = (v: Voce) => {
     const giorno = (d: string) => format(parseISO(d), d.startsWith(String(anno)) ? "EEE d MMM" : "EEE d MMM yyyy", { locale: dateFnsCampo() });
     return v.dal === v.al ? giorno(v.dal) : `${giorno(v.dal)} – ${giorno(v.al)}`;
   };
@@ -76,6 +81,7 @@ export function TabFestivita() {
               <span className="w-28 shrink-0 text-sm tabular-nums text-muted-foreground sm:w-56">{quando(v)}</span>
               <span className="min-w-0 flex-1 text-sm font-medium">{v.descrizione}</span>
               {v.tipo === "chiusura" ? <span className="shrink-0 text-xs text-muted-foreground">{t("{n} giorni", { n: v.righe.length })}</span>
+                : "richieste" in v ? <span className="shrink-0 text-xs text-muted-foreground">{v.richieste.length === 1 ? t("ferie scalate a 1 persona") : t("ferie scalate a {n} persone", { n: v.richieste.length })}</span>
                 : v.tipo === "una_volta" && <span className="shrink-0 text-xs text-muted-foreground">{t("solo nel {anno}", { anno })}</span>}
             </>, stile = cn("flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left", v.al < oggi && "opacity-60");
             return <li key={v.chiave}>{puoModificare
@@ -87,8 +93,8 @@ export function TabFestivita() {
 
     {finestra?.tipo === "chiusura" && <ChiusuraDialog tutte={festivita} onClose={chiudi} />}
     {finestra?.tipo === "nuova" && <FestaDialog nuova={finestra.festa} voci={voci} onClose={chiudi} />}
-    {finestra?.tipo === "voce" && (finestra.voce.tipo === "chiusura"
-      ? <ChiusuraDialog voce={finestra.voce} tutte={festivita} onClose={chiudi} />
+    {finestra?.tipo === "voce" && ("richieste" in finestra.voce ? <ChiusuraFerieDialog voce={finestra.voce} quando={quando(finestra.voce)} onClose={chiudi} />
+      : finestra.voce.tipo === "chiusura" ? <ChiusuraDialog voce={finestra.voce} tutte={festivita} onClose={chiudi} />
       : <FestaDialog voce={finestra.voce} voci={voci} onClose={chiudi} />)}
   </div>;
 }

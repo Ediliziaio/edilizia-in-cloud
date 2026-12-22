@@ -4,7 +4,7 @@ import { isoDay, italianHolidays, projectHoliday } from "./calendarioLavorativo"
 
 export interface VoceCalendario {
   chiave: string; dal: string; al: string; descrizione: string;
-  tipo: "nazionale" | "ogni_anno" | "una_volta" | "chiusura";
+  tipo: "nazionale" | "ogni_anno" | "una_volta" | "chiusura" | /** Chiusura che ha scalato le ferie: vedi chiusuraFerie.ts. */ "ferie";
   righe: HrFestivita[];
 }
 
