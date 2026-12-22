@@ -1,4 +1,4 @@
--- SOLA LETTURA. Da lanciare PRIMA di applicare 20291231110400_ce_resi_prezzo_certo.sql.
+-- SOLA LETTURA. Da lanciare PRIMA di applicare 20291231150400_ce_resi_prezzo_certo.sql.
 -- Elenca le commesse il cui costo cambia con la regola nuova dei resi (prima e dopo) e
 -- quelle con un reso «da verificare», che dopo avranno il margine segnalato come parziale.
 -- L'arrotondamento ai centesimi (meno di un centesimo per voce) non viene elencato.

@@ -1,6 +1,6 @@
 -- Il contratto non scende sotto il venduto delle fasi senza un motivo (22/12/2026, N03).
 --
--- 20291231110200 ferma le fasi che superano il contratto, ma non il contrario: un contratto da
+-- 20291231150200 ferma le fasi che superano il contratto, ma non il contrario: un contratto da
 -- 85.000 € portato a 1.000 € con le fasi già vendute a 85.000 € passava in silenzio.
 --
 -- * Si controlla alla FINE della transazione, sul risultato: chi abbassa contratto e fasi insieme passa.

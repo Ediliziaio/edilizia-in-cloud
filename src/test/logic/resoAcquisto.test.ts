@@ -8,7 +8,7 @@ import { valorizzaRighe, type MovimentoMagazzino } from "@/lib/orders/economiaFa
  * Gli stessi movimenti passano dalla regola a schermo e dal blocco SQL della migrazione, preso dal
  * file: se una delle due cambia da sola, qui si vede.
  */
-const migrazione = readFileSync("supabase/migrations/20291231110400_ce_resi_prezzo_certo.sql", "utf8");
+const migrazione = readFileSync("supabase/migrations/20291231150400_ce_resi_prezzo_certo.sql", "utf8");
 const blocco = migrazione.split("$resi$")[1];
 
 const X = "00000000-0000-4000-a000-000000000001";

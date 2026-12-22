@@ -62,7 +62,7 @@ beforeAll(async () => {
   `);
   // Due volte: devono essere idempotenti.
   for (let i = 0; i < 2; i++) {
-    for (const f of ["20291231110200_limite_venduto_fasi", "20291231110300_importa_fasi_origine_e_detrazioni"]) await pg.exec(`begin;\n${migrazione(f)}\ncommit;`);
+    for (const f of ["20291231150200_limite_venduto_fasi", "20291231150300_importa_fasi_origine_e_detrazioni"]) await pg.exec(`begin;\n${migrazione(f)}\ncommit;`);
   }
   await pg.exec(`insert into companies values ('${AZIENDA}'); insert into profiles values ('${UTENTE}', 'Anna', 'Prova')`);
 }, 60_000);
@@ -192,12 +192,12 @@ describe("Chi le può chiamare", () => {
   });
 });
 
-describe("Il contratto sotto il venduto delle fasi (20291231110800)", () => {
+describe("Il contratto sotto il venduto delle fasi (20291231150800)", () => {
   beforeAll(async () => {
     await pg.exec(`create table public.unita_immobiliari(order_id uuid); create table public.generale_computo(figlia_id uuid);
       create function public.commessa_salva(p_commessa uuid, p_campi jsonb, p_rate jsonb, p_bonus jsonb, p_voci jsonb, p_venditore jsonb, p_versione integer) returns jsonb language sql as
         $f$ update public.orders set total_amount = (p_campi->>'total_amount')::numeric where id = p_commessa; select '{"ok":true}'::jsonb $f$;`);
-    for (let i = 0; i < 2; i++) await pg.exec(`begin;\n${migrazione("20291231110800_contratto_sotto_venduto_fasi")}\ncommit;`);
+    for (let i = 0; i < 2; i++) await pg.exec(`begin;\n${migrazione("20291231150800_contratto_sotto_venduto_fasi")}\ncommit;`);
   });
   beforeEach(() => pg.exec("truncate unita_immobiliari, generale_computo"));
   const contrattoOra = async () => Number((await pg.query<{ t: string }>("select total_amount t from orders")).rows[0].t);

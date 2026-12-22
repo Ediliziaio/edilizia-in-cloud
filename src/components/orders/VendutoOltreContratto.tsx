@@ -1,7 +1,7 @@
 /**
  * Il venduto di una fase oltre contratto e varianti approvate (22/12/2026).
  *
- * Il limite lo decide il database (errore EC001, migrazione 20291231110200). Qui: la finestra che
+ * Il limite lo decide il database (errore EC001, migrazione 20291231150200). Qui: la finestra che
  * chiede conferma e motivo quando l'importo è scritto a mano, e la riga che ricorda l'ultima
  * eccezione registrata (chi, quando, di quanto e perché).
  */

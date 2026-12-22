@@ -1,4 +1,4 @@
-/** L'errore del database quando il venduto delle fasi supera contratto e varianti (20291231110200). */
+/** L'errore del database quando il venduto delle fasi supera contratto e varianti (20291231150200). */
 export interface LimiteVenduto { venduto: number; limite: number; eccedenza: number }
 
 export const oltreContratto = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === "EC001";

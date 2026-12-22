@@ -43,7 +43,7 @@ Servono un Postgres locale con lo schema del progetto e i dati fittizi del labor
 | File in `scripts/ce-subappalti/` | Cosa fa |
 |---|---|
 | `fattura-due-strade.sql` | TD08 come TD04, stessa fattura contata una volta, `anon` senza privilegi. Annulla tutto alla fine |
-| `ritorno-20291231110700.sql` | Rimette le definizioni e i permessi di prima della migrazione |
+| `ritorno-20291231150700.sql` | Rimette le definizioni e i permessi di prima della migrazione |
 
 Le stesse regole girano nella CI, su PGlite, con `src/test/logic/fatturaDueStradeSql.test.ts`.
 
