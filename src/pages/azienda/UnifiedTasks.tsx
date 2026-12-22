@@ -398,7 +398,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "stato", etichetta: tr("Stato") },
   ]);
-  useTaskRefresh(companyId,user?.id);
+  useTaskRefresh(embedded ? undefined : companyId,user?.id);
   const layout=useTableLayout(companyId+"-"+user?.id);
   const pendingDelete=usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
   const chiaviAttivita = colonneAttivita.colonne.map((c) => c.chiave);
@@ -1079,7 +1079,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                         da 800px scorreva di lato dentro una pagina di 736 e lo Stato
                         restava fuori. */}
                     <div className="overflow-x-auto">
-                      <Table wrapperClassName={layout.pinned?"task-grid-pinned max-h-[68vh]":"max-h-[68vh]"} className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
+                      <Table wrapperClassName={layout.pinned?"task-grid-pinned max-h-[68vh]":"max-h-[68vh]"} className={crmIndex ? "min-w-[800px] text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:h-9" : "min-w-[680px] xl:min-w-[860px] [&_td]:py-1 [&_th]:h-10 [&_td]:px-2 [&_th]:px-2 xl:[&_td]:px-4 xl:[&_th]:px-4"}>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="hidden w-6 px-1 xl:table-cell" />
@@ -1215,7 +1215,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
         </AlertDialogContent>
       </AlertDialog>
 
-      <TaskDialog
+      <TaskDialog workspace
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         task={editingTask}

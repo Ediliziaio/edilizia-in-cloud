@@ -155,15 +155,20 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       return rifiuto("accesso", "Non hai accesso a questa azienda.", 403, cors);
     }
 
-    if (ASSISTENZE.includes(assistenza)) {
-      try { await verificaPermessoAzienda(supabase,userId,companyId,["can_view_render_ai"],"l’assistenza alla planimetria"); }
-      catch { return rifiuto("accesso","Non hai accesso all’assistenza alla planimetria.",403,cors); }
+    // Chi non può scrivere non deve nemmeno poter spendere i crediti dell'azienda.
+    const inSolaLettura = async (): Promise<boolean> => {
       const chiamante = createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!,{
         global:{headers:{Authorization:req.headers.get("Authorization")!}},
         auth:{persistSession:false,autoRefreshToken:false},
       });
       const lettura = await chiamante.rpc("utente_sola_lettura",{p_company_id:companyId});
-      if (lettura.error || lettura.data) return rifiuto("accesso","L’accesso in sola lettura non può avviare l’AI.",403,cors);
+      return !!(lettura.error || lettura.data);
+    };
+
+    if (ASSISTENZE.includes(assistenza)) {
+      try { await verificaPermessoAzienda(supabase,userId,companyId,["can_view_render_ai"],"l’assistenza alla planimetria"); }
+      catch { return rifiuto("accesso","Non hai accesso all’assistenza alla planimetria.",403,cors); }
+      if (await inSolaLettura()) return rifiuto("accesso","L’accesso in sola lettura non può avviare l’AI.",403,cors);
 
       const richiesta = typeof body.richiesta === "string" ? body.richiesta.trim() : "";
       // L'interprete della chat del disegno: riscrive una frase libera nei comandi che la chat
@@ -238,6 +243,10 @@ serveConMetricheRapida(NOME, async (req: Request) => {
       return jsonResponse({success:true,suggerimenti,requisiti},200,cors);
     }
 
+    // La pianta nasce dalla pagina Planimetrie (render) o dal sopralluogo: basta uno dei due permessi.
+    try { await verificaPermessoAzienda(supabase, userId, companyId, ["can_view_render_ai", "can_view_sopralluoghi"], "le planimetrie"); }
+    catch { return rifiuto("accesso", "Non hai il permesso di creare planimetrie.", 403, cors); }
+
     // ── Senza AI ──────────────────────────────────────────────────────────
     if (ingresso === "sopralluogo") {
       const surveyId = String(body.survey_id ?? "");
@@ -266,6 +275,7 @@ serveConMetricheRapida(NOME, async (req: Request) => {
 
     // ── Con AI ────────────────────────────────────────────────────────────
     creditoGenerazione = "non_addebitato";
+    if (await inSolaLettura()) return rifiuto("accesso", "L'accesso in sola lettura non può avviare l'AI.", 403, cors);
     const rifiutoGenerazione = (codice: string, messaggio: string, status: number) =>
       jsonResponse({ success: false, codice, messaggio, stato_credito: creditoGenerazione }, status, cors);
     const richiesta: RichiestaGenerazione = {

@@ -89,3 +89,17 @@ it("aggiorna la coda dai residui della fonte simulata, anche dopo riapertura",as
   }
   expect(rpc.mock.calls.every(([name])=>name==="operazioni_eccezioni_elenco")).toBe(true);
 });
+
+it("cerca anche per fornitore e azzera insieme ricerca e filtro", async () => {
+  rpc.mockResolvedValue(["Rossi","Bianchi"].map((fornitore,i)=>({
+    id:String(i),tipo:"ddt",origine_id:"f",titolo:"Verifica "+i,
+    responsabile:i ? null : "operatore",scadenza:"2026-11-26",dati:{fornitore,ddt:[] as never[]},
+  })));
+  monta(<EccezioniOperative companyId="azienda"/>);
+  fireEvent.change(await screen.findByRole("searchbox"),{target:{value:"rossi"}});
+  expect(screen.queryByText("Verifica 1")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}));
+  expect(screen.queryByText("Verifica 0")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Azzera filtri"}));
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+});

@@ -35,7 +35,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
  }
 } }));
 vi.mock("@/components/attivita/SortableTaskRow", () => ({ SortableTaskRow: ({ task, onSelect, onToggleSelect, isSelected, dragDisabled, azioni }: any) => <tr><td>{task.id==="task-0" && azioni?.onAssign && <button onClick={()=>azioni.onAssign("user-b")}>Riassegna</button>}<button onClick={onSelect}>{task.title}</button><input aria-label={`Seleziona ${task.title}`} type="checkbox" checked={isSelected} onChange={onToggleSelect} /><span data-testid="drag-state">{dragDisabled ? "disabled" : "enabled"}</span></td></tr> }));
-vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task }: any) => task ? <div data-testid="task-detail">{task.title}</div> : null }));
+vi.mock("@/components/attivita/TaskDetailPanel", () => ({ TaskDetailPanel: ({ task, onClose }: any) => task ? <div data-testid="task-detail">{task.title}<button onClick={onClose}>Chiudi scheda</button></div> : null }));
 vi.mock("@/components/attivita/MyDayView", () => ({ MyDayView: () => <div>Giornata personale</div> }));
 vi.mock("@/components/attivita/TaskQuickAdd", () => ({ TaskQuickAdd: (): null => null }));
 vi.mock("@/components/attivita/VistiSalvate", () => ({ VistiSalvate: (): null => null }));
@@ -209,4 +209,15 @@ it("il team passa dalla bacheca al calendario e alla lista per data", async()=>{
    fireEvent.click(button);
    expect(button).toHaveAttribute("aria-pressed","true");
  }
+});
+
+it("apre dalla riga del team, chiude e apre una seconda attività senza perdere la vista", async () => {
+  mount("all", "/azienda/attivita?tab=regia", true);
+  for (const title of ["Lavoro 1", "Lavoro 3"]) {
+    fireEvent.click(await screen.findByRole("button", {name: title}));
+    expect(await screen.findByTestId("task-detail")).toHaveTextContent(title);
+    fireEvent.click(screen.getByRole("button", {name:"Chiudi scheda"}));
+    expect(screen.queryByTestId("task-detail")).toBeNull();
+    expect(screen.getByRole("button", {name:"Elenco"})).toHaveAttribute("aria-pressed","true");
+  }
 });

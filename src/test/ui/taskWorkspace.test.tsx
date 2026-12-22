@@ -772,3 +772,39 @@ it("esclude il primo approvatore dal secondo livello",async()=>{
  expect(screen.getByText("Conferma")).toBeDisabled();
  expect(state.action).not.toHaveBeenCalled();
 });
+
+it("Posta cerca e ordina senza segnare le attività come lette e mantiene le viste secondarie", async () => {
+  state.mail.mockResolvedValue([
+    {id:"a",title:"Posa infissi",status:"da_fare",total:2,unread:2,due_date:"2026-10-19"},
+    {id:"b",title:"Rilievo misure",status:"da_fare",total:2,unread:1,due_date:"2026-10-12"},
+  ]);
+  mount(true);
+  await screen.findByText("Posa infissi");
+  fireEvent.change(screen.getByLabelText("Ordina per"),{target:{value:"date"}});
+  expect(screen.getAllByRole("button",{name:/Posa infissi|Rilievo misure/})[0]).toHaveTextContent("Rilievo misure");
+  fireEvent.change(screen.getByLabelText("Cerca attività"),{target:{value:"INFISSI"}});
+  expect(screen.queryByText("Rilievo misure")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Altre viste"}));
+  fireEvent.click(screen.getByRole("button",{name:"Scadute"}));
+  await waitFor(()=>expect(state.mail).toHaveBeenCalledWith("A","late",0));
+  expect(screen.getByLabelText("Cerca attività")).toHaveValue("");
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("Posta in sola lettura non offre la conferma di lettura",async()=>{
+  state.readonly=true;
+  state.mail.mockResolvedValue([{id:"a",title:"Cantiere",status:"da_fare",total:1,unread:3}]);
+  mount(true);
+  await screen.findByText("Cantiere");
+  expect(screen.queryByRole("button",{name:/Segna come letto/})).toBeNull();
+  expect(screen.queryByText("Successiva")).toBeNull();
+});
+
+it("Posta permette di leggere una nuova assegnazione anche senza commenti", async () => {
+  state.mail.mockResolvedValue([{id:"a",title:"Posa",total:1,unread:0,new_assignment:true,status:"da_fare"}]);
+  state.action.mockImplementation(async () => { state.mail.mockResolvedValue([]); });
+  mount(true);
+  expect(await screen.findByText("Nuova assegnazione")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Segna come letto · Posa"}));
+  await waitFor(()=>expect(screen.queryByText("Posa")).toBeNull());
+  expect(state.action).toHaveBeenCalledTimes(1);
+});

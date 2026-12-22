@@ -286,7 +286,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
   const eBagno = detail.template.category === "bagno" || /bagn|wc/i.test(area?.name ?? "") || /bagn|wc/i.test(misure?.nome ?? "");
   // L'altezza del rivestimento scritta sulla pianta, se c'è; altrimenti quella di serie.
   const hRivestimento = misure ? Math.min(misure.rivestimentoAltezzaCm ? misure.rivestimentoAltezzaCm / 100 : ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : 0;
-  const rivestimento = misure ? mqRivestimento(misure.perimetroMl, hRivestimento, misure.aperture) : null;
+  const rivestimento = misure ? mqRivestimento(misure.perimetroMl, hRivestimento, misure.aperture, misure.zoneRivestimento) : null;
   const torna = `/azienda/sopralluoghi/${survey.id}`;
   const valoreCampo = (v: unknown) => (typeof v === "number" ? numero(v) : v === true ? t("Sì") : String(v ?? ""));
 

@@ -40,6 +40,8 @@ export interface InfoGenerazione {
   avvisi: string[];
   /** Aperture leggibili ma fuori dai muri o sovrapposte: da correggere in una seconda lettura. */
   aperture_da_rivedere?: number;
+  /** Catene di quote del foglio che non fanno la larghezza o la profondità disegnata. */
+  catene_da_rivedere?: string[];
   /** Segmenti sul documento originale, prima di scala e aggancio ai muri. Solo per il controllo visivo. */
   aperture_sorgente?: Array<{ id: string; tipo: string; da: [number, number]; a: [number, number]; sistema: "immagine" | "metri"; larghezzaScrittaCm?: number }>;
   verifica_aperture?: { controllate: boolean; confermate: number; escluse: number; dubbie: number };
