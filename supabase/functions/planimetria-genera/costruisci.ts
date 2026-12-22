@@ -562,6 +562,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   // Aperture: segmento del vano → muro più vicino e parallelo
   interface ApInt { muro: number; tipo: Apertura["tipo"]; inizio: number; larghezza: number; sorgente: typeof r.aperture[number] }
   const vani: ApInt[] = [];
+  const capiPrima = muriBuoni.map((w) => ({ p1: { ...w.p1 }, p2: { ...w.p2 }, spessore: w.spessore }));
   let scartate = 0;
   let daRivedere = 0;
   for (const ap of r.aperture) {
@@ -592,8 +593,24 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       continue;
     }
     const { muro, t } = migliore as { muro: number; t: number };
-    const lw = distanza(muriBuoni[muro].p1, muriBuoni[muro].p2);
-    const inizioLetto = t * lw - larghezza / 2;
+    let lw = distanza(muriBuoni[muro].p1, muriBuoni[muro].p2);
+    let inizioLetto = t * lw - larghezza / 2;
+    // A uno spigolo sporgente la faccia della parete comincia prima dell'asse, di mezzo spessore del muro
+    // che gira: una spalletta di 5 cm è una misura buona, è lo spessore a essere stimato. Il muro si allunga
+    // fin lì, invece di perdere la porta (e di contarne i m² come piastrelle).
+    if (misurato) for (const capo of ["p1", "p2"] as const) {
+      const w = muriBuoni[muro], manca = capo === "p1" ? -inizioLetto : inizioLetto + larghezza - lw;
+      if (manca <= 0) continue;
+      const u = { x: (w.p2.x - w.p1.x) / lw, y: (w.p2.y - w.p1.y) / lw }, fine = w[capo], spigolo = capiPrima[muro][capo];
+      // Lo spigolo è quello di prima: un vano dall'altra parte può aver già allungato il muro accanto.
+      const gira = capiPrima.filter((o, i) => i !== muro && Math.min(distanza(o.p1, spigolo), distanza(o.p2, spigolo)) < 1
+        && Math.abs((o.p2.x - o.p1.x) * u.x + (o.p2.y - o.p1.y) * u.y) < 0.1 * distanza(o.p1, o.p2));
+      if (!gira.some((o) => distanza(fine, spigolo) + manca <= o.spessore / 2 + 0.1)) continue;
+      const verso = capo === "p1" ? -manca : manca;
+      w[capo] = { x: fine.x + u.x * verso, y: fine.y + u.y * verso };
+      lw += manca;
+      if (capo === "p1") { inizioLetto += manca; for (const v of vani) if (v.muro === muro) v.inizio = arr(v.inizio + manca); }
+    }
     // Non accorciare un vano né trascinarlo dentro la parete per farlo entrare.
     // Due centimetri coprono solo l'arrotondamento e l'allineamento delle facce.
     if ((ap.quotaScritta && larghezza > lw) || inizioLetto < -2 || inizioLetto + larghezza > lw + 2 || larghezza > lw + 2) {
