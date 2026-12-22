@@ -122,6 +122,8 @@ export interface CartaDaLeggere {
     fileAttuale: string | null;
     /** `updated_at` della carta quando si è scelto il file. */
     vistaIl: string;
+    /** Il numero della versione di adesso: se sul file nuovo non si legge, si parte da questo. */
+    numeroAttuale: string | null;
     /** Falso per una carta che non è mai scaduta: si rinnova anche senza data. */
     serveScadenza: boolean;
   };

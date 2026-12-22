@@ -53,6 +53,16 @@ export function mancaScadenza(d: Pick<DocumentoAzienda, 'data_scadenza' | 'rinno
   return !d.data_scadenza && !!d.rinnovo_mesi;
 }
 
+/** Le manca la data, o il file: finché è così l'avviso non parte, o in gara non c'è niente da dare. */
+export function daCompletare(d: Pick<DocumentoAzienda, 'data_scadenza' | 'rinnovo_mesi' | 'file_path'>): boolean {
+  return mancaScadenza(d) || !d.file_path;
+}
+
+/** Una data finita di scrivere: mentre si batte l'anno il campo passa da 0002, 0020, 0202. */
+export function dataFinita(iso: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && Number(iso.slice(0, 4)) >= 1900;
+}
+
 /** Rinnovandola serve una data nuova? No per una carta che non è mai scaduta (visura, organigramma). */
 export function serveScadenza(d: Pick<DocumentoAzienda, 'data_scadenza' | 'rinnovo_mesi'>): boolean {
   return !!d.data_scadenza || !!d.rinnovo_mesi;

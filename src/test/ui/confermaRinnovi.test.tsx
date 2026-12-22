@@ -12,18 +12,18 @@ vi.mock("@/hooks/useDocumentiAzienda", () => ({
 }));
 vi.mock("@/lib/documentiAzienda/letturaAI", async (vero) => ({ ...(await vero<object>()), leggiCartaConAI: s.leggi }));
 import ConfermaDateLette from "@/components/documentiAzienda/ConfermaDateLette";
-import { LETTURA_VUOTA } from "@/lib/documentiAzienda/letturaAI";
+import { LETTURA_VUOTA, type LetturaCarta } from "@/lib/documentiAzienda/letturaAI";
 
 const carta: CartaDaLeggere = {
   documentoId: "d1", nomeFile: "durc.pdf", path: "az/nuovo.pdf", mime: "application/pdf", titolo: "DURC", ente: "INPS",
   numero: null, data_documento: null, categoria: "appalti_pubblici", titoloDalNome: false,
-  rinnovo: { scadenzaAttuale: "2026-12-12", fileAttuale: "az/vecchio.pdf", vistaIl: "t1", serveScadenza: true },
+  rinnovo: { scadenzaAttuale: "2026-12-12", fileAttuale: "az/vecchio.pdf", vistaIl: "t1", numeroAttuale: "V-1", serveScadenza: true },
 };
 const chiudi = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); s.togli.mockResolvedValue(undefined); });
 afterEach(cleanup);
-const apri = (data_scadenza: string | null) => {
-  s.leggi.mockResolvedValue({ ...LETTURA_VUOTA, data_scadenza });
+const apri = (data_scadenza: string | null, altro: Partial<LetturaCarta> = {}) => {
+  s.leggi.mockResolvedValue({ ...LETTURA_VUOTA, data_scadenza, ...altro });
   render(<ConfermaDateLette carte={[carta]} onChiudi={chiudi} />);
   return screen.findByLabelText("Scadenza di DURC");
 };
@@ -60,4 +60,24 @@ it("lasciando stare, il file nuovo esce dall’archivio e lo si dice", async () 
   expect(s.togli).toHaveBeenCalledWith("az/nuovo.pdf");
   expect(s.avviso).toHaveBeenCalledWith("Un rinnovo non è registrato: la carta è rimasta com’era.");
   expect(s.applica).not.toHaveBeenCalled();
+});
+
+it("numero e data letti si vedono, e vale quello che si corregge", async () => {
+  await apri("2027-04-09", { numero: "N-2", data_documento: "2026-12-10" });
+  await waitFor(() => expect(screen.getByLabelText("Numero di DURC")).toHaveValue("N-2"));
+  expect(screen.getByLabelText("Data di emissione di DURC")).toHaveValue("2026-12-10");
+  expect(screen.queryByText(/ho messo oggi/)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Numero di DURC"), { target: { value: "N-3" } });
+  fireEvent.click(screen.getByRole("button", { name: "Conferma (1)" }));
+  expect(s.applica.mock.calls[0][0][0].dati).toEqual({ data_scadenza: "2027-04-09", data_documento: "2026-12-10", numero: "N-3" });
+});
+
+it("numero e data non letti partono da quelli di prima e lo dicono; il numero si può cancellare", async () => {
+  await apri("2027-04-09");
+  expect(screen.getByText("Non letta: ho messo oggi.")).toBeInTheDocument();
+  expect(screen.getByText("Non letto: è quello di prima.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Numero di DURC")).toHaveValue("V-1");
+  fireEvent.change(screen.getByLabelText("Numero di DURC"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Conferma (1)" }));
+  expect(s.applica.mock.calls[0][0][0].dati.numero).toBe("");
 });

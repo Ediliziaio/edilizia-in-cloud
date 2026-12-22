@@ -121,3 +121,29 @@ it("rinnovo rifiutato: si dice, e il file nuovo non resta orfano", async () => {
   await act(async () => { expect(await result.current.mutateAsync([confermato])).toEqual({ messe: 0, rinnovate: 0, errori: 1 }); });
   expect(s.tolti).toEqual(["az/nuovo.pdf"]);
 });
+
+it("«Completa le carte»: la data da sola si scrive, e con il file va insieme in un colpo", async () => {
+  const senza = { ...scaduta, data_scadenza: null, file_path: null, stato: "senza_scadenza" } as DocumentoAzienda;
+  s.risposte = [{ data: { id: "d1" }, error: null }, { data: { id: "d2" }, error: null }];
+  const { result } = renderHook(() => useAllegaFileInBlocco(), { wrapper });
+  let esito: Awaited<ReturnType<typeof result.current.mutateAsync>>;
+  await act(async () => {
+    esito = await result.current.mutateAsync({ righe: [
+      { documento: senza, scadenza: "2027-05-01" },
+      { documento: { ...senza, id: "d2" }, scadenza: "2027-06-01", file: new File(["x"], "b.pdf") },
+    ] });
+  });
+  expect(esito!).toMatchObject({ date: 2, caricati: 1, daLeggere: [], errori: [] });
+  const scritte = s.filtri.filter(([k]) => k === "update").map(([, v]) => v);
+  expect(scritte[0]).toEqual({ data_scadenza: "2027-05-01" });
+  expect(scritte[1]).toMatchObject({ data_scadenza: "2027-06-01", file_name: "b.pdf" });
+});
+
+it("«Completa le carte»: la carta cambiata nel frattempo è un errore con il suo nome", async () => {
+  s.risposte = [{ data: null, error: null }];
+  const { result } = renderHook(() => useAllegaFileInBlocco(), { wrapper });
+  let esito: Awaited<ReturnType<typeof result.current.mutateAsync>>;
+  await act(async () => { esito = await result.current.mutateAsync({ righe: [{ documento: scaduta, scadenza: "2027-05-01" }] }); });
+  expect(esito!.date).toBe(0);
+  expect(esito!.errori).toEqual([expect.objectContaining({ nome: "DURC", documentoId: "d1" })]);
+});

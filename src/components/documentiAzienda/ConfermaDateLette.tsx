@@ -18,7 +18,7 @@
  * I rinnovi si registrano qui, non prima: finché la data non è confermata la carta resta com'era,
  * col suo file. Quelli lasciati senza data non si registrano, e lo si dice.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { toast } from 'sonner';
 import { CalendarCheck, Loader2, RotateCw, Sparkles } from 'lucide-react';
 import {
@@ -35,7 +35,7 @@ import {
   campiDaScrivere, leggiCartaConAI, qualcosaDaProporre, siPuoLeggere,
   LETTURA_VUOTA, type LetturaCarta,
 } from '@/lib/documentiAzienda/letturaAI';
-import { esitoRinnovo } from '@/lib/documentiAzienda/regole';
+import { dataISO, esitoRinnovo } from '@/lib/documentiAzienda/regole';
 import { ETICHETTA_CATEGORIA, type CartaDaLeggere, type DatiDocumento } from '@/types/documentiAzienda';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -65,6 +65,17 @@ function leggibile(carta: CartaDaLeggere): boolean {
   return siPuoLeggere(carta.nomeFile) || siPuoLeggere(carta.mime ?? '');
 }
 
+/** Un campo piccolo, con l'etichetta sopra e, se serve, da dove viene il valore. */
+function Campo({ etichetta, nota, children }: { etichetta: string; nota?: string | null; children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground" aria-hidden>{etichetta}</p>
+      {children}
+      {nota && <p className="text-xs text-amber-700 dark:text-amber-400">{nota}</p>}
+    </div>
+  );
+}
+
 const inItaliano = (iso: string) => iso.split('-').reverse().join('/');
 
 export default function ConfermaDateLette({ carte, onChiudi }: {
@@ -79,6 +90,11 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
     carte.map((c) => (leggibile(c) ? { stato: 'attesa' } : { stato: 'nonLeggibile' })),
   );
   const [scadenze, setScadenze] = useState<string[]>(() => carte.map(() => ''));
+  // Data di emissione e numero si vedono e si correggono. In un rinnovo non letto partono da oggi
+  // e dal numero di prima, e lo si dice sotto: prima finivano sulla carta senza che nessuno li vedesse.
+  const [OGGI] = useState(() => dataISO(new Date()));
+  const [emissioni, setEmissioni] = useState<string[]>(() => carte.map((c) => (c.rinnovo ? OGGI : '')));
+  const [numeri, setNumeri] = useState<string[]>(() => carte.map((c) => c.rinnovo?.numeroAttuale ?? ''));
   const [scelti, setScelti] = useState<boolean[]>(() => carte.map(() => false));
 
   useEffect(() => {
@@ -109,6 +125,9 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
           if (lettura.data_scadenza) {
             setScadenze((prima) => prima.map((s, k) => (k === i ? lettura.data_scadenza! : s)));
           }
+          const { data_documento: emissione, numero } = lettura;
+          if (emissione) setEmissioni((prima) => prima.map((s, k) => (k === i ? emissione : s)));
+          if (numero) setNumeri((prima) => prima.map((s, k) => (k === i ? numero : s)));
           const rinnovo = carte[i].rinnovo;
           const pronta = rinnovo
             ? ['rinnova', 'allega'].includes(esitoRinnovo(rinnovo, lettura.data_scadenza ?? ''))
@@ -134,22 +153,32 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
 
   const daScrivere: LetturaConfermata[] = carte.flatMap((carta, i) => {
     const e = esiti[i];
-    if (!scelti[i]) return [];
+    if (!scelti[i] || e.stato === 'attesa' || e.stato === 'leggo') return [];
+    // Vale quello che si vede nei campi, non quello che ha letto il modello.
+    const dati = campiDaScrivere(carta, {
+      ...(e.stato === 'letto' ? e.lettura : LETTURA_VUOTA),
+      data_documento: emissioni[i] || null, numero: numeri[i].trim() || null,
+    }, scadenze[i]);
     if (carta.rinnovo) {
       const modo = esitoRinnovo(carta.rinnovo, scadenze[i]);
       if (modo !== 'rinnova' && modo !== 'allega') return [];
       return [{
         documentoId: carta.documentoId,
-        dati: campiDaScrivere(carta, e.stato === 'letto' ? e.lettura : LETTURA_VUOTA, scadenze[i]),
+        // Numero cancellato apposta → vuoto: assente vorrebbe dire «tieni quello di prima».
+        dati: carta.rinnovo.numeroAttuale ? { ...dati, numero: dati.numero ?? '' } : dati,
         file: { modo, path: carta.path, name: carta.nomeFile, fileAttuale: carta.rinnovo.fileAttuale, vistaIl: carta.rinnovo.vistaIl },
       }];
     }
-    if (e.stato !== 'letto') return [];
-    const dati = campiDaScrivere(carta, e.lettura, scadenze[i]);
     return Object.keys(dati).length > 0 ? [{ documentoId: carta.documentoId, dati }] : [];
   });
 
   const rinnovi = carte.filter((c) => c.rinnovo).length;
+
+  /** Scrivere in un campo è già dire di sì; togliere la scadenza a un rinnovo è dire di no. */
+  const cambia = (scrivi: Dispatch<SetStateAction<string[]>>, i: number, valore: string, decide = false) => {
+    scrivi((prima) => prima.map((s, k) => (k === i ? valore : s)));
+    if (valore || decide) setScelti((prima) => prima.map((s, k) => (k === i ? !!valore : s)));
+  };
 
   /** Chiude, e i file dei rinnovi non confermati escono dall'archivio: non sono di nessuna carta. */
   const chiudi = (registrati: LetturaConfermata[]) => {
@@ -196,11 +225,13 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
               const e = esiti[i];
               const dati = e.stato === 'letto' ? campiDaScrivere(carta, e.lettura, scadenze[i]) : {};
               const proponibile = e.stato === 'letto' && qualcosaDaProporre(carta, e.lettura);
-              const altro = descrivi({ ...dati, data_scadenza: undefined }, t);
+              const altro = descrivi({ ...dati, data_scadenza: undefined, data_documento: undefined, numero: undefined }, t);
               const finita = e.stato !== 'attesa' && e.stato !== 'leggo';
+              const letta = e.stato === 'letto' ? e.lettura : null;
               const modo = carta.rinnovo ? esitoRinnovo(carta.rinnovo, scadenze[i]) : null;
               return (
-                <div key={carta.documentoId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start">
+                <div key={carta.documentoId} className="space-y-2 py-3">
+                  <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
                       {dati.titolo || carta.titolo}
@@ -247,28 +278,46 @@ export default function ConfermaDateLette({ carte, onChiudi }: {
                     {finita && modo === 'allega' && (
                       <p className="mt-1 text-xs text-muted-foreground">{t("È la carta di adesso, non il rinnovo: le attacco il file e basta.")}</p>
                     )}
+                    {finita && emissioni[i] && scadenze[i] && scadenze[i] < emissioni[i] && (
+                      <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("Scade prima della data del documento: controlla.")}</p>
+                    )}
+                  </div>
+                  {finita && (
+                    <Checkbox
+                      checked={scelti[i]}
+                      className="mt-0.5"
+                      aria-label={t("Metti quello che ho letto su {titolo}", { titolo: String(carta.titolo ?? "") })}
+                      onCheckedChange={(v) =>
+                        setScelti((prima) => prima.map((s, k) => (k === i ? v === true : s)))
+                      }
+                    />
+                  )}
                   </div>
 
-                  {(carta.rinnovo ? finita : proponibile) && (
-                    <div className="flex items-center gap-2 sm:w-64">
-                      <Checkbox
-                        checked={scelti[i]}
-                        aria-label={t("Metti quello che ho letto su {titolo}", { titolo: String(carta.titolo ?? "") })}
-                        onCheckedChange={(v) =>
-                          setScelti((prima) => prima.map((s, k) => (k === i ? v === true : s)))
-                        }
-                      />
-                      <Input
-                        type="date"
-                        value={scadenze[i]}
-                        aria-label={t("Scadenza di {titolo}", { titolo: carta.titolo })}
-                        disabled={!scelti[i] && !carta.rinnovo}
-                        onChange={(ev) => {
-                          setScadenze((prima) => prima.map((s, k) => (k === i ? ev.target.value : s)));
-                          // In un rinnovo scrivere la data è già dire di sì.
-                          if (carta.rinnovo) setScelti((prima) => prima.map((s, k) => (k === i ? !!ev.target.value : s)));
-                        }}
-                      />
+                  {finita && (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <Campo etichetta={t("Scade il")}>
+                        <Input
+                          type="date" value={scadenze[i]} aria-label={t("Scadenza di {titolo}", { titolo: carta.titolo })}
+                          onChange={(ev) => cambia(setScadenze, i, ev.target.value, !!carta.rinnovo)}
+                        />
+                      </Campo>
+                      {(carta.rinnovo ? modo === 'rinnova' || modo === 'manca_data' : !carta.data_documento) && (
+                        <Campo etichetta={t("Emesso il")} nota={carta.rinnovo && !letta?.data_documento && emissioni[i] === OGGI ? t("Non letta: ho messo oggi.") : null}>
+                          <Input
+                            type="date" value={emissioni[i]} aria-label={t("Data di emissione di {titolo}", { titolo: carta.titolo })}
+                            onChange={(ev) => cambia(setEmissioni, i, ev.target.value)}
+                          />
+                        </Campo>
+                      )}
+                      {(carta.rinnovo ? modo === 'rinnova' || modo === 'manca_data' : !carta.numero) && (
+                        <Campo etichetta={t("Numero")} nota={carta.rinnovo?.numeroAttuale && !letta?.numero && numeri[i] === carta.rinnovo.numeroAttuale ? t("Non letto: è quello di prima.") : null}>
+                          <Input
+                            value={numeri[i]} maxLength={60} aria-label={t("Numero di {titolo}", { titolo: carta.titolo })}
+                            onChange={(ev) => cambia(setNumeri, i, ev.target.value)}
+                          />
+                        </Campo>
+                      )}
                     </div>
                   )}
                 </div>

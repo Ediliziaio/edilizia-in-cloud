@@ -18,7 +18,7 @@
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarX2, CheckCircle2, ChevronDown, ChevronRight, Clock, FileText, FolderUp, Lock, Paperclip,
+  AlertTriangle, CalendarX2, CheckCircle2, ChevronDown, ChevronRight, Clock, FileText, FolderUp, ListChecks, Loader2, Lock, Paperclip,
   Pencil, Plus, RotateCw, Search, Trash2, Upload, X,
 } from 'lucide-react';
 
@@ -35,10 +35,13 @@ import {
   useStoricoDocumento, type FileDaCaricare,
 } from '@/hooks/useDocumentiAzienda';
 import { abbinaFile, titoloDaNomeFile } from '@/lib/documentiAzienda/abbinaFile';
+import CompletaCarte from '@/components/documentiAzienda/CompletaCarte';
+import SceltaFile, { fileVaBene } from '@/components/documentiAzienda/SceltaFile';
+import { useFileDaLeggere } from '@/components/documentiAzienda/useFileDaLeggere';
 import ConfermaDateLette from '@/components/documentiAzienda/ConfermaDateLette';
 import { daFarLeggere, siPuoLeggere } from '@/lib/documentiAzienda/letturaAI';
 import {
-  dataISO, fileDiSistema, mancaScadenza, MASSIMO_MB, MESI_DURC, motivoRifiuto, salvataggioRifiutato, scadenzaDaRinnovo,
+  daCompletare, dataFinita, dataISO, fileDiSistema, mancaScadenza, MASSIMO_MB, MESI_DURC, motivoRifiuto, salvataggioRifiutato, scadenzaDaRinnovo,
   sembraUnRinnovo, serveScadenza, TIPI_AMMESSI,
 } from '@/lib/documentiAzienda/regole';
 import {
@@ -239,6 +242,7 @@ export default function SettingsDocumentiAzienda() {
   const [nuovo, setNuovo] = useState(false);
   const [daRinnovare, setDaRinnovare] = useState<{ documento: DocumentoAzienda; file?: File } | null>(null);
   const [daEliminare, setDaEliminare] = useState<DocumentoAzienda | null>(null);
+  const [completa, setCompleta] = useState(false);
   const [daAbbinare, setDaAbbinare] = useState<File[] | null>(null);
   const [sottoIlFile, setSottoIlFile] = useState(false);
   // dragenter e dragleave scattano anche passando da un figlio all'altro: senza contarli
@@ -251,6 +255,7 @@ export default function SettingsDocumentiAzienda() {
     valido: documenti.filter(aPosto).length,
     senzaData: documenti.filter(mancaScadenza).length,
     senzaFile: documenti.filter((d) => !d.file_path).length,
+    daCompletare: documenti.filter(daCompletare).length,
   }), [documenti]);
 
   const visibili = useMemo(() => {
@@ -496,6 +501,15 @@ export default function SettingsDocumentiAzienda() {
               {' '}{t("Trascina qui i PDF: guardo il nome e li abbino io.")}
             </DaCompletare>
           )}
+          {puoModificare && conti.daCompletare > 0 && (
+            <div className="flex flex-col gap-2 bg-muted/30 px-4 py-2.5 sm:flex-row sm:items-center">
+              <p className="min-w-0 flex-1 text-muted-foreground">{t("Date e file si mettono tutti insieme, da una finestra sola.")}</p>
+              <Button size="sm" className="shrink-0" onClick={() => setCompleta(true)}>
+                <ListChecks className="mr-2 h-4 w-4" />
+                {t("Completa le carte")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -559,6 +573,7 @@ export default function SettingsDocumentiAzienda() {
       {daRinnovare && (
         <ModuloRinnovo documento={daRinnovare.documento} fileIniziale={daRinnovare.file} onChiudi={() => setDaRinnovare(null)} />
       )}
+      {completa && <CompletaCarte documenti={documenti} onChiudi={() => setCompleta(false)} />}
       {daAbbinare && (
         <CaricaInBlocco
           file={daAbbinare}
@@ -892,16 +907,6 @@ function CaricaQui({ documento, ha, onRinnova }: {
   );
 }
 
-/** Il file si può caricare? Se no lo dice subito, prima che la barra parta. */
-function fileVaBene(file: File, t: (testo: string, valori?: Record<string, string | number>) => string): boolean {
-  const motivo = motivoRifiuto(file);
-  if (motivo === 'tipo') toast.error(t("Questo file non si può caricare: servono PDF, foto o Word."));
-  if (motivo === 'peso') {
-    toast.error(t("«{name}» pesa troppo", { name: file.name }) + t(": oltre {mb} MB non si carica. Riscansionali più leggeri.", { mb: MASSIMO_MB }));
-  }
-  return motivo === null;
-}
-
 const NUOVO = '__nuovo__';
 const SALTA = '__salta__';
 
@@ -1131,62 +1136,6 @@ function CaricaInBlocco({ file, documenti, onChiudi }: {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/**
- * Il campo «scegli un file».
- *
- * Il controllo del browser («Scegli file — Nessun file selezionato») è grigio, piccolo e parla
- * la lingua del sistema operativo, non la nostra. Qui resta nascosto: si vede un bottone e il
- * nome del file, con la crocetta per toglierlo.
- */
-function SceltaFile({ id, file, nomeAttuale, onFile }: {
-  id: string;
-  file: File | null;
-  nomeAttuale?: string | null;
-  onFile: (f: File | null) => void;
-}) {
-  const t = useT();
-  const campo = useRef<HTMLInputElement>(null);
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <input
-        ref={campo}
-        id={id}
-        type="file"
-        className="hidden"
-        accept={TIPI_AMMESSI}
-        onChange={(e) => {
-          const scelto = e.target.files?.[0];
-          e.target.value = '';
-          if (scelto && fileVaBene(scelto, t)) onFile(scelto);
-        }}
-      />
-      <Button type="button" variant="outline" size="sm" onClick={() => campo.current?.click()}>
-        <Upload className="mr-2 h-4 w-4" />
-        {file ?? nomeAttuale ? t("Cambia il file") : t("Scegli il file")}
-      </Button>
-      {file ? (
-        <span className="flex min-w-0 items-center gap-1 text-sm">
-          <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span className="truncate">{file.name}</span>
-          <button
-            type="button"
-            aria-label={t("Togli il file")}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={() => onFile(null)}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </span>
-      ) : nomeAttuale ? (
-        <span className="min-w-0 truncate text-sm text-muted-foreground">{t("Ora c’è {nomeAttuale}", { nomeAttuale: String(nomeAttuale ?? "") })}</span>
-      ) : (
-        <span className="text-sm text-muted-foreground">{t("PDF o foto")}</span>
-      )}
-    </div>
   );
 }
 
@@ -1594,6 +1543,29 @@ function ModuloDocumento({ documento, onChiudi }: {
 
 // ── Rinnovo ──────────────────────────────────────────────────────────────────
 
+/** Sotto il file del rinnovo: a che punto è la lettura, e cosa ne è venuto fuori. */
+function EsitoLettura({ stato, lettura }: Pick<ReturnType<typeof useFileDaLeggere>, 'stato' | 'lettura'>) {
+  const t = useT();
+  const grigio = 'text-xs text-muted-foreground';
+  if (stato === 'niente') return <p className={grigio}>{t("Scegli il file: leggo io data, scadenza e numero.")}</p>;
+  if (stato === 'leggo') {
+    return (
+      <p className={`flex items-center gap-1.5 ${grigio}`} role="status">
+        <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> {t("Leggo il documento… Se hai fretta, scrivi tu la scadenza.")}
+      </p>
+    );
+  }
+  if (stato === 'nonLeggibile') return <p className={grigio}>{t("Questo non so leggerlo: la data va messa a mano.")}</p>;
+  if (stato === 'errore') return <p className={grigio}>{t("Non sono riuscito a leggerlo: controlla tu le date.")}</p>;
+  return (
+    <p className={lettura?.data_scadenza ? grigio : 'text-xs text-amber-700 dark:text-amber-400'} role="status">
+      {lettura?.data_scadenza
+        ? t("Scadenza letta dal file: controllala prima di registrare.")
+        : t("Sul documento non ho trovato una scadenza.")}
+    </p>
+  );
+}
+
 function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
   documento: DocumentoAzienda; fileIniziale?: File; onChiudi: () => void;
 }) {
@@ -1606,8 +1578,30 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
     documento.rinnovo_mesi ? scadenzaDaRinnovo(OGGI(), documento.rinnovo_mesi) : '',
   );
   const [numero, setNumero] = useState(documento.numero ?? '');
-  const [file, setFile] = useState<File | null>(fileIniziale ?? null);
-  const [scadenzaAMano, setScadenzaAMano] = useState(false);
+  // Da dove viene la scadenza: quella scritta a mano non la tocca più nessuno, quella letta sul
+  // file non la ricalcola il rinnovo.
+  const [origine, setOrigine] = useState<'calcolo' | 'file' | 'mano'>('calcolo');
+  // Data e numero partono già pieni (oggi, il numero di prima): il file li corregge finché non li tocca chi scrive.
+  const [toccati, setToccati] = useState({ data: false, numero: false });
+  const scelta = useFileDaLeggere(companyId, fileIniziale);
+  const { file, lettura } = scelta;
+  const [applicata, setApplicata] = useState<typeof lettura>(null);
+  // La lettura appena arrivata riempie i campi una volta sola, durante il render: niente lampo coi valori vecchi.
+  if (lettura !== applicata) {
+    setApplicata(lettura);
+    const emesso = !toccati.data && lettura?.data_documento;
+    if (emesso) setDataDocumento(emesso);
+    if (!toccati.numero && lettura?.numero) setNumero(lettura.numero);
+    if (origine !== 'mano' && lettura?.data_scadenza) {
+      setDataScadenza(lettura.data_scadenza);
+      setOrigine('file');
+    } else if (origine === 'calcolo' && emesso) {
+      setDataScadenza(scadenzaDaRinnovo(emesso, documento.rinnovo_mesi));
+    }
+  }
+  // Finché legge si aspetta: registrare adesso salverebbe la data calcolata, non quella del file.
+  // Chi ha fretta scrive la data e va avanti.
+  const aspetta = scelta.stato === 'leggo' && origine !== 'mano';
   // Una carta che non è mai scaduta (la visura, un organigramma) si aggiorna senza inventare una data.
   const obbligatoria = serveScadenza(documento);
   const [inCorso, setInCorso] = useState(false);
@@ -1625,10 +1619,12 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
     }
     richiestaInCorso.current = true;
     setInCorso(true);
-    let caricato: { path: string; name: string } | null = null;
     try {
-      if (file) caricato = await caricaODillo(companyId, file, t);
-      if (file && !caricato) return;
+      const caricato = file ? await scelta.caricato() : null;
+      if (file && !caricato) {
+        toast.error(t("Il file non si è caricato, e non ho salvato niente. Controlla la rete e riprova."));
+        return;
+      }
       await rinnova.mutateAsync({
         documentoId: documento.id,
         dataDocumento,
@@ -1638,9 +1634,12 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
         // Cancellato apposta → stringa vuota: con null il database rimette quello di prima.
         numero: numero.trim() || (documento.numero ? '' : null),
       });
+      scelta.tieni();
       onChiudi();
     } catch (e) {
-      if (caricato && salvataggioRifiutato(e)) await rimuoviFileDocumento(caricato.path);
+      // Con la risposta persa il rinnovo può essere riuscito: il file resta anche se si annulla.
+      // Se il no è certo resta pronto per un altro tentativo, e se ne va chiudendo.
+      if (!salvataggioRifiutato(e)) scelta.tieni();
     } finally {
       richiestaInCorso.current = false;
       setInCorso(false);
@@ -1665,37 +1664,50 @@ function ModuloRinnovo({ documento, fileIniziale, onChiudi }: {
                 id="rin-data" type="date" value={dataDocumento}
                 onChange={(e) => {
                   setDataDocumento(e.target.value);
+                  setToccati((prima) => ({ ...prima, data: true }));
                   const nuova = scadenzaDaRinnovo(e.target.value, documento.rinnovo_mesi);
-                  if (nuova && !scadenzaAMano) setDataScadenza(nuova);
+                  if (nuova && origine === 'calcolo') setDataScadenza(nuova);
                 }}
               />
+              {lettura && !lettura.data_documento && !toccati.data && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">{t("Non letta: ho messo oggi.")}</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="rin-scad">{obbligatoria ? t("Nuova scadenza") : t("Nuova scadenza (se ce l’ha)")}</Label>
               <Input
                 id="rin-scad" type="date" value={dataScadenza}
-                onChange={(e) => { setDataScadenza(e.target.value); setScadenzaAMano(!!e.target.value); }}
+                onChange={(e) => { setDataScadenza(e.target.value); setOrigine(e.target.value ? 'mano' : 'calcolo'); }}
               />
             </div>
           </div>
           {dataScadenza && dataDocumento && dataScadenza < dataDocumento ? (
             <p className="text-xs text-amber-700 dark:text-amber-400">{t("Scade prima della data del documento: controlla.")}</p>
-          ) : !!documento.rinnovo_mesi && !scadenzaAMano && (
+          ) : dataFinita(dataScadenza) && documento.data_scadenza && dataScadenza <= documento.data_scadenza ? (
+            <p className="text-xs text-amber-700 dark:text-amber-400">{t("Non va oltre la scadenza di adesso: non sembra il rinnovo. Correggi la data o lascia tutto com’è.")}</p>
+          ) : !!documento.rinnovo_mesi && origine === 'calcolo' && (
             <p className="text-xs text-muted-foreground">{t("Calcolata da sola: {valore}. Puoi cambiarla.", { valore: mesiLeggibili(documento.rinnovo_mesi, t).toLowerCase() })}</p>
           )}
           <div className="space-y-2">
             <Label htmlFor="rin-numero">{t("Numero nuovo")}</Label>
-            <Input id="rin-numero" value={numero} onChange={(e) => setNumero(e.target.value)} />
+            <Input
+              id="rin-numero" value={numero}
+              onChange={(e) => { setNumero(e.target.value); setToccati((prima) => ({ ...prima, numero: true })); }}
+            />
+            {lettura && !lettura.numero && !toccati.numero && numero && (
+              <p className="text-xs text-amber-700 dark:text-amber-400">{t("Non letto: è quello di prima.")}</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="rin-file">{t("Il file nuovo")}</Label>
-            <SceltaFile id="rin-file" file={file} onFile={setFile} />
+            <SceltaFile id="rin-file" file={file} onFile={scelta.scegli} />
+            <EsitoLettura stato={scelta.stato} lettura={lettura} />
           </div>
         </fieldset>
 
         <DialogFooter>
           <Button variant="outline" onClick={onChiudi} disabled={inCorso}>{t("Annulla")}</Button>
-          <Button onClick={conferma} disabled={inCorso || !dataDocumento || (obbligatoria && !dataScadenza)}>
+          <Button onClick={conferma} disabled={inCorso || aspetta || !dataDocumento || (obbligatoria && !dataScadenza)}>
             <Upload className="mr-2 h-4 w-4" />
             {inCorso ? t("Salvo…") : t("Registra il rinnovo")}
           </Button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esitoRinnovo, fileDiSistema, mancaScadenza, motivoRifiuto, scadenzaDaRinnovo, sembraUnRinnovo } from "@/lib/documentiAzienda/regole";
+import { daCompletare, dataFinita, esitoRinnovo, fileDiSistema, mancaScadenza, motivoRifiuto, scadenzaDaRinnovo, sembraUnRinnovo } from "@/lib/documentiAzienda/regole";
 
 describe("scadenza calcolata dal rinnovo", () => {
   it("il DURC vale 120 giorni, non quattro mesi", () => {
@@ -31,7 +31,7 @@ it("i file trascinati passano lo stesso esame di quelli scelti", () => {
 });
 
 describe("un file caricato come rinnovo", () => {
-  const base = { scadenzaAttuale: "2026-12-12", fileAttuale: "az/a.pdf", vistaIl: "t1", serveScadenza: true };
+  const base = { scadenzaAttuale: "2026-12-12", fileAttuale: "az/a.pdf", vistaIl: "t1", numeroAttuale: null as string | null, serveScadenza: true };
   it("si propone solo per le carte scadute o in scadenza", () => {
     expect((["scaduto", "in_scadenza", "valido", "senza_scadenza"] as const).map((stato) => sembraUnRinnovo({ stato })))
       .toEqual([true, true, false, false]);
@@ -47,4 +47,11 @@ describe("un file caricato come rinnovo", () => {
     expect(esitoRinnovo(base, "2026-12-12")).toBe("stessa_data");
     expect(esitoRinnovo({ ...base, fileAttuale: null }, "2026-12-12")).toBe("allega");
   });
+});
+
+it("da completare: manca la data di una carta che si rinnova, o manca il file", () => {
+  expect(daCompletare({ data_scadenza: null, rinnovo_mesi: 12, file_path: "a" })).toBe(true);
+  expect(daCompletare({ data_scadenza: "2027-01-01", rinnovo_mesi: 12, file_path: null })).toBe(true);
+  expect(daCompletare({ data_scadenza: null, rinnovo_mesi: null, file_path: "a" })).toBe(false);
+  expect(["2027-05-01", "0202-05-01", ""].map(dataFinita)).toEqual([true, false, false]);
 });
