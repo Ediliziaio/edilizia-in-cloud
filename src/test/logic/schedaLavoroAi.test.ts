@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { schedaLavoroAi } from "@/lib/preventivi/schedaLavoroAi";
+import { luogoENoteAi, schedaLavoroAi } from "@/lib/preventivi/schedaLavoroAi";
 
 describe("scheda del lavoro per Silvio", () => {
   it("manda solo i campi pieni, in parole", () => {
@@ -30,11 +30,27 @@ describe("scheda del lavoro per Silvio", () => {
     expect(testo).toContain("Unità interne: 3");
     expect(testo).toContain("Terminali (radiatori o fan coil): 8");
   });
-  it("niente dati del cliente e niente note; vuota se non c'è nulla", () => {
-    const testo = schedaLavoroAi("bagni", { accessibile: false, immobile_superficie_mq: 6, note: "SEGRETO", cliente_nome: "Mario", cantiere_indirizzo: "Via Roma" });
+  it("indirizzo dei lavori e note arrivano; nome e contatti del cliente no", () => {
+    const testo = schedaLavoroAi("bagni", {
+      accessibile: false, immobile_superficie_mq: 6, note: "Terzo piano senza ascensore.\n\nChiavi dal portiere",
+      cliente_nome: "Mario", cliente_telefono: "3331234567", cliente_email: "mario@example.it",
+      cantiere_indirizzo: "Via Roma 1", cantiere_cap: "20100", cantiere_citta: "Milano", cantiere_provincia: "MI",
+    });
     expect(testo).toContain("Superficie del bagno: 6 m²");
-    expect(testo).not.toMatch(/SEGRETO|Mario|Via Roma|accessibile/);
-    expect(schedaLavoroAi("bagni", { accessibile: false, note: "x" })).toBe("");
+    expect(testo).toContain("Indirizzo dei lavori: Via Roma 1, 20100 Milano (MI).");
+    expect(testo).toContain("«Terzo piano senza ascensore. Chiavi dal portiere»");
+    expect(testo).not.toMatch(/Mario|333|example|accessibile/);
+  });
+  it("vuota se non c'è nulla; con le sole note arrivano le note", () => {
+    expect(schedaLavoroAi("bagni", { accessibile: false, note: "  ", cantiere_citta: null })).toBe("");
+    expect(schedaLavoroAi("bagni", { note: "Solo di mattina" })).toContain("«Solo di mattina»");
+    expect(luogoENoteAi({})).toBe("");
+    expect(luogoENoteAi({ citta: "Torino" })).toContain("Indirizzo dei lavori: Torino.");
+  });
+  it("una nota lunghissima si taglia e lo dice", () => {
+    const testo = luogoENoteAi({ note: "a".repeat(9000) });
+    expect(testo.length).toBeLessThan(2000);
+    expect(testo).toContain("(nota tagliata)");
   });
   it("non cambia il progetto", () => {
     const progetto = Object.freeze({ numero_vani: 4, altezza_media_m: 2.7, note: "resta così" });

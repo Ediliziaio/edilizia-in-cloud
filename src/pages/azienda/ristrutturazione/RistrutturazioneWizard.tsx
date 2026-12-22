@@ -74,7 +74,7 @@ import StepEconomia from "./RistrutturazioneWizard/StepEconomia";
 import StepPdf from "./RistrutturazioneWizard/StepPdf";
 import { EsigenzeCliente } from "@/components/preventivatore/EsigenzeCliente";
 import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esigenze";
-import { ESIGENZE_DI_SERIE } from "@/lib/preventivatore/esigenzeDiSerie";
+import { esigenzeRistrutturazione } from "@/lib/preventivatore/esigenzeDiSerie";
 import { misurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -365,6 +365,7 @@ export default function RistrutturazioneWizard() {
   const completion = stepCompletion(model ? { ...form, tipo_intervento: null } : form, vociAnteprima);
 
   const { data: templatePdf } = useRstTemplatePdf();
+  const esigenzeEdili = esigenzeRistrutturazione(model?.id, leggiEsigenze(templatePdf?.esigenze));
   // «Come mostrare il computo nel PDF»: le usano il passo PDF e il PDF vero a destra, quindi stanno qui.
   const [opzioniPdf, setOpzioniPdf] = useState<OpzioniPdfComputo>(OPZIONI_PDF_DI_SERIE);
   const titoloModello = model?.title ?? null;
@@ -606,13 +607,13 @@ export default function RistrutturazioneWizard() {
             <EsigenzeCliente
               valore={esigenzeDelPreventivo(form)}
               onChange={(v) => onChange("esigenze", v)}
-              libreria={leggiEsigenze(spec || isSport(model?.id) ? (savedModel.snapshot?.template as { esigenze?: unknown } | undefined)?.esigenze : templatePdf?.esigenze)}
+              libreria={spec || isSport(model?.id) ? leggiEsigenze((savedModel.snapshot?.template as { esigenze?: unknown } | undefined)?.esigenze) : esigenzeEdili.libreria}
               dellaCasa={spec ? [{titolo:spec.focus},{titolo:spec.area.start},{titolo:spec.area.end}] : isSport(model?.id) ? [
                 { titolo: "Ridurre i giorni di chiusura", descrizione: "Coordinare i lavori con il calendario di gare e allenamenti." },
                 { titolo: "Mantenere gli accessi aperti", descrizione: "Separare i percorsi degli atleti dalle aree di lavoro." },
                 { titolo: "Semplificare la manutenzione", descrizione: "Definire le attività di cura e la loro frequenza." },
                 { titolo: "Programmare la riapertura", descrizione: "Concordare i controlli da completare prima di riprendere le attività." },
-              ] : ESIGENZE_DI_SERIE.ristrutturazione}
+              ] : esigenzeEdili.dellaCasa}
             />
             <StepImmobile form={form} onChange={onChange} model={model} rilievo={rilievo.data} />
           </>
