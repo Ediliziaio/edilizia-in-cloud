@@ -76092,5 +76092,9 @@ const dizionario: Dizionario = {
   "Documenti in tutto": "Documents in total",
   "Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.": "No reminders are sent for these documents. Open the person: enter the date or mark that no expiry applies.",
   "Ogni documento ha la sua data o è segnato come senza scadenza.": "Every document has its date or is marked as having no expiry.",
+  "Data già passata": "Date already passed",
+  "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "This request isn't linked to a staff profile. Choose whose it is, then you can approve or reject it.",
+  "Nessun documento trovato.": "No documents found.",
+  "{n} senza dato": "{n} with no data",
 };
 export default dizionario;

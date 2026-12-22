@@ -1,11 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-vi.mock("@/hooks/useRichieste", () => ({ useRichieste: () => ({ data: [] as unknown[] }), useCreateRichiesta: () => ({}), useUpdateRichiestaStato: () => ({}) }));
+const collega = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/useRichieste", () => ({ useCollegaRichiesta: () => ({ mutate: collega, isPending: false }), useRichieste: () => ({ data: [] as unknown[] }), useCreateRichiesta: () => ({}), useUpdateRichiestaStato: () => ({}) }));
 vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 
-import { RichiestaRow } from "@/pages/azienda/personale/tabs/TabRichieste";
+import { ordinaRichieste } from "@/lib/personale/richieste";
+import { CollegaPersona, RichiestaRow } from "@/pages/azienda/personale/tabs/TabRichieste";
 
 const base = {
   id: "r1", tipo: "ferie", stato: "in_attesa", data_inizio: "2026-10-05", data_fine: "2026-10-07",
@@ -30,8 +32,33 @@ describe("riga di una richiesta", () => {
     expect(screen.getByText("Dipendente non collegato")).toBeTruthy();
     expect((screen.getByRole("button", { name: /Approva/ }) as HTMLButtonElement).disabled).toBe(true);
   });
+  it("in attesa con la data passata lo dice", () => {
+    render(<RichiestaRow richiesta={{ ...(base as object), data_inizio: "2020-01-02", data_fine: "2020-01-02" } as never} onClick={() => {}} />);
+    expect(screen.getByText(/Data già passata/)).toBeTruthy();
+  });
   it("una richiesta già approvata non ha i pulsanti", () => {
     render(<RichiestaRow richiesta={{ ...(base as object), stato: "approvata" } as never} onClick={() => {}} onApprova={() => {}} onRifiuta={() => {}} />);
     expect(screen.queryByRole("button", { name: /Approva/ })).toBeNull();
   });
+});
+
+describe("richiesta senza scheda del personale", () => {
+  beforeEach(() => collega.mockReset());
+  const orfana = { ...(base as object), profilo_id: null } as never;
+  it("propone la persona che l'ha mandata e la collega", () => {
+    render(<CollegaPersona richiesta={orfana} profili={[{ id: "p1", nome: "Anna", cognome: "Verdi", attivo: true }] as never} abilitato />);
+    fireEvent.click(screen.getByRole("button", { name: "Collega" }));
+    expect(collega).toHaveBeenCalledWith({ richiesta: orfana, profiloId: "p1" });
+  });
+  it("senza una persona scelta non si collega, e chi non approva non vede il comando", () => {
+    const { rerender } = render(<CollegaPersona richiesta={{ ...(base as object), profilo_id: null, profilo: undefined } as never} profili={[]} abilitato />);
+    expect((screen.getByRole("button", { name: "Collega" }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<CollegaPersona richiesta={orfana} profili={[]} abilitato={false} />);
+    expect(screen.queryByRole("button", { name: "Collega" })).toBeNull();
+  });
+});
+
+it("le richieste da decidere stanno in cima, dalla più vicina", () => {
+  const r = (id: string, stato: string, data_inizio: string) => ({ id, stato, data_inizio, data_fine: data_inizio });
+  expect(ordinaRichieste([r("a", "approvata", "2026-12-20"), r("b", "in_attesa", "2026-12-30"), r("c", "rifiutata", "2026-12-01"), r("d", "in_attesa", "2026-12-07")]).map((x) => x.id)).toEqual(["d", "b", "a", "c"]);
 });

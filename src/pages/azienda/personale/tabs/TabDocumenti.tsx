@@ -60,7 +60,8 @@ export function TabDocumenti() {
   const [selectedProfilo, setSelectedProfilo] = useState<string>("");
   const [view, setView] = useState("scadenze");
   const [page, setPage] = useState(0);
-  const [senzaData, setSenzaData] = useState(false);
+  const [filtro, setFiltro] = useState<"da_gestire" | "scaduto" | "in_scadenza" | "senza_data">("da_gestire");
+  const [cercaDoc, setCercaDoc] = useState("");
   const [cerca, setCerca] = useState("");
   const [paginaPersone, setPaginaPersone] = useState(0);
   const [pushBannerDismissed, setPushBannerDismissed] = useState(false);
@@ -94,12 +95,18 @@ export function TabDocumenti() {
   const daControllare = useMemo(() => documenti.filter((d) => d.senzaData), [documenti]);
   const scaduti = conScadenza.filter((s) => s.stato === "scaduto").length;
   const inScadenza = conScadenza.filter((s) => s.stato === "in_scadenza").length;
-  const elenco = useMemo(
-    () => senzaData ? daControllare : conScadenza.filter((s) => s.stato === "scaduto" || s.stato === "in_scadenza"),
-    [senzaData, daControllare, conScadenza],
+  const senzaData = filtro === "senza_data";
+  const daMostrare = useMemo(
+    () => senzaData ? daControllare : conScadenza.filter((s) => filtro === "da_gestire" ? s.stato === "scaduto" || s.stato === "in_scadenza" : s.stato === filtro),
+    [filtro, senzaData, daControllare, conScadenza],
   );
+  const elenco = useMemo(() => {
+    const testo = cercaDoc.trim().toLocaleLowerCase("it-IT");
+    return testo ? daMostrare.filter((d) => `${d.persona} ${d.mansione ?? ""} ${d.titolo ?? ""} ${categoriaLabel(d.categoria)}`.toLocaleLowerCase("it-IT").includes(testo)) : daMostrare;
+  }, [daMostrare, cercaDoc]);
   const corrente = Math.min(page, Math.max(0, Math.ceil(elenco.length / PER_PAGINA) - 1));
-  const mostra = (v: boolean) => { setSenzaData(v); setPage(0); };
+  // Un secondo tocco sullo stesso riquadro torna a scaduti e in scadenza insieme.
+  const mostra = (v: typeof filtro) => { setFiltro((f) => f === v ? "da_gestire" : v); setPage(0); };
   const apriPersona = (id: string) => { setSelectedProfilo(id); setView("per-persona"); };
 
   // Una riga per persona con i suoi documenti: prima chi ha qualcosa da sistemare.
@@ -141,12 +148,12 @@ export function TabDocumenti() {
           {!errorScadenze && !loadingScadenze && (
             <div role="group" aria-label={t("Documenti da mostrare")} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {([
-                [t("Scaduti"), scaduti, false, "text-red-600"],
-                [t("In scadenza"), inScadenza, false, "text-amber-600"],
-                [t("Senza data di scadenza"), daControllare.length, true, "text-slate-700"],
-              ] as const).map(([nome, n, senza, colore]) => (
-                <button key={nome} type="button" aria-pressed={senzaData === senza} onClick={() => mostra(senza)}
-                  className={cn("rounded-xl border bg-card p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", senzaData === senza && "border-primary/50")}>
+                [t("Scaduti"), scaduti, "scaduto", "text-red-600"],
+                [t("In scadenza"), inScadenza, "in_scadenza", "text-amber-600"],
+                [t("Senza data di scadenza"), daControllare.length, "senza_data", "text-slate-700"],
+              ] as const).map(([nome, n, quale, colore]) => (
+                <button key={nome} type="button" aria-pressed={filtro === quale} onClick={() => mostra(quale)}
+                  className={cn("rounded-xl border bg-card p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", filtro === quale && "border-primary/50 ring-1 ring-primary/50")}>
                   <span className={cn("block text-2xl font-semibold", colore)}>{n}</span>
                   <span className="text-xs text-muted-foreground">{nome}</span>
                 </button>
@@ -161,9 +168,16 @@ export function TabDocumenti() {
             <p className="text-xs text-muted-foreground">{t("Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.")}</p>
           )}
 
+          {!errorScadenze && !loadingScadenze && (daMostrare.length > 0 || cercaDoc) && (
+            <Input type="search" className="max-w-sm" value={cercaDoc} aria-label={t("Cerca persona o documento")} placeholder={t("Cerca persona o documento")}
+              onChange={(e) => { setCercaDoc(e.target.value); setPage(0); }} />
+          )}
+
           {loadingScadenze ? (
             <Skeleton className="h-40 w-full rounded-xl" />
-          ) : errorScadenze ? <HrQueryError label={t("Scadenze non disponibili")} onRetry={retryScadenze} /> : elenco.length === 0 ? (
+          ) : errorScadenze ? <HrQueryError label={t("Scadenze non disponibili")} onRetry={retryScadenze} /> : elenco.length === 0 && (cercaDoc.trim() || filtro === "scaduto" || filtro === "in_scadenza") ? (
+            <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">{t("Nessun documento trovato.")}</p>
+          ) : elenco.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed p-12 text-center">
               <CheckCircle2 className="mb-3 h-10 w-10 text-emerald-500/60" />
               <p className="text-sm font-medium">{t("Nessuna scadenza da gestire")}</p>

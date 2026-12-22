@@ -76389,5 +76389,9 @@ const dizionario: Dizionario = {
   "Documenti in tutto": "Documente în total",
   "Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.": "Pentru aceste documente nu vine niciun aviz. Deschide persoana: scrie data sau indică faptul că nu expiră.",
   "Ogni documento ha la sua data o è segnato come senza scadenza.": "Fiecare document are data lui sau este marcat fără expirare.",
+  "Data già passata": "Data a trecut deja",
+  "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "Această cerere nu este legată de o fișă de personal. Alege a cui este, apoi o poți aproba sau respinge.",
+  "Nessun documento trovato.": "Niciun document găsit.",
+  "{n} senza dato": "{n} fără date",
 };
 export default dizionario;

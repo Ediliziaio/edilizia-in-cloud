@@ -150,7 +150,7 @@ export async function assertNoOverlappingRequest({
 
   const overlap = ((data ?? []) as OverlapRow[]).find((row) => BLOCKING_ABSENCE_TYPES.has(row.tipo));
   if (overlap) {
-    throw new Error("Esiste gia una richiesta assenza sovrapposta per questo dipendente");
+    throw new Error("In quei giorni c’è già una richiesta per questa persona");
   }
 }
 
@@ -289,6 +289,31 @@ export function useCreateRichiesta() {
       toast.success("Richiesta creata con successo");
     },
     onError: (error: unknown) => toast.error(messaggioErrore(error, "Creazione non riuscita. Riprova.")),
+  });
+}
+
+/** Collega a una scheda del personale una richiesta arrivata solo con l'utente: senza, non si può decidere. */
+export function useCollegaRichiesta() {
+  const companyId = useEffectiveCompanyId();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ richiesta: r, profiloId }: { richiesta: HrRichiesta; profiloId: string }) => {
+      if (!companyId) throw new Error("Azienda non disponibile");
+      await assertNoOverlappingRequest({
+        companyId, profiloId, tipo: r.tipo, dataInizio: r.data_inizio, dataFine: r.data_fine,
+        stati: ["in_attesa", "approvata"], excludeId: r.id,
+      });
+      const { data, error } = await supabase.from("hr_richieste").update({ profilo_id: profiloId })
+        .eq("id", r.id).eq("company_id", companyId).eq("stato", "in_attesa").is("profilo_id", null).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("La richiesta è cambiata nel frattempo. Riaprila e riprova.");
+    },
+    onSuccess: () => {
+      void aggiornaPresenze(qc);
+      toast.success("Richiesta collegata alla persona");
+      return qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+    },
+    onError: (error: unknown) => toast.error(messaggioErrore(error, "Collegamento non riuscito. Riprova.")),
   });
 }
 

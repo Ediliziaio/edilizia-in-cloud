@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { FermiCantiereUfficio } from "@/components/personale/FermiCantiereUfficio";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { toast } from "sonner";
-import { useRichieste, useCreateRichiesta, useUpdateRichiestaStato, type RichiestaWithProfilo } from "@/hooks/useRichieste";
+import { useRichieste, useCreateRichiesta, useUpdateRichiestaStato, useCollegaRichiesta, type RichiestaWithProfilo } from "@/hooks/useRichieste";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { format, differenceInCalendarDays } from "date-fns";
 import type { HrProfilo, RichiestaTipo, RichiestaStato } from "@/types/hr";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
-import { colleghiGiaAssenti, inizialiRichiedente, nomeRichiedente } from "@/lib/personale/richieste";
+import { colleghiGiaAssenti, inizialiRichiedente, nomeRichiedente, ordinaRichieste } from "@/lib/personale/richieste";
 import { useHrFestivita } from "@/hooks/useHrFestivita";
 import { workingDates } from "@/lib/personale/calendarioLavorativo";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -28,6 +28,7 @@ import { SaldoRichiestaBox } from "@/components/personale/SaldoRichiestaBox";
 import { conSaldo } from "@/lib/personale/saldoRichiesta";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { cn } from "@/lib/utils";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -88,7 +89,8 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
   // selezionato un filtro (prima erano calcolate sulla lista già filtrata dal
   // server → contatori sbagliati).
   const { data: richieste = [], isLoading, isError, error, refetch, isFetching } = useRichieste();
-  const richiestaAperta = detailReq ?? richieste.find(r => r.id === richiestaIniziale);
+  // Dall'elenco aggiornato: dopo «Collega» il dettaglio mostra subito i pulsanti.
+  const richiestaAperta = richieste.find(r => r.id === (detailReq?.id ?? richiestaIniziale)) ?? detailReq;
   const { data: profili = [] } = useAllHrProfili();
   const aggiorna = useUpdateRichiestaStato();
   const loadingTimedOut = useLoadingTimeout(isLoading);
@@ -109,7 +111,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
         return nome.includes(s) || TIPO_LABELS[r.tipo]?.toLowerCase().includes(s);
       });
     }
-    return list;
+    return ordinaRichieste(list);
   }, [richieste, searchText, statoFilter]);
 
   // KPIs — sempre sull'intero set (non filtrato) per contatori corretti
@@ -130,10 +132,10 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
       {canApprove && <FermiCantiereUfficio />}
       {/* KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:hidden">
-        <KpiCard title={t("Totali")} value={kpis.totali} icon={Calendar} />
-        <KpiCard title={t("In attesa")} value={kpis.in_attesa} icon={Clock} className="border-amber-200" />
-        <KpiCard title={t("Approvate")} value={kpis.approvate} icon={CheckCircle2} className="border-emerald-200" />
-        <KpiCard title={t("Rifiutate")} value={kpis.rifiutate} icon={XCircle} className="border-red-200" />
+        <KpiCard title={t("Totali")} value={kpis.totali} icon={Calendar} attivo={statoFilter === "tutte"} onClick={() => setStatoFilter("tutte")} />
+        <KpiCard title={t("In attesa")} value={kpis.in_attesa} icon={Clock} className="border-amber-200" attivo={statoFilter === "in_attesa"} onClick={() => setStatoFilter("in_attesa")} />
+        <KpiCard title={t("Approvate")} value={kpis.approvate} icon={CheckCircle2} className="border-emerald-200" attivo={statoFilter === "approvata"} onClick={() => setStatoFilter("approvata")} />
+        <KpiCard title={t("Rifiutate")} value={kpis.rifiutate} icon={XCircle} className="border-red-200" attivo={statoFilter === "rifiutata"} onClick={() => setStatoFilter("rifiutata")} />
       </div>
 
       {/* Toolbar */}
@@ -246,7 +248,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
       {richiestaAperta && (
         <DettaglioRichiestaDialog
           richiesta={richiestaAperta}
-          persona={profili.find((p) => p.id === richiestaAperta.profilo_id)}
+          profili={profili}
           open
           onClose={() => { setDetailReq(null); rimuoviRichiestaIniziale?.(); }}
         />
@@ -269,6 +271,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
             { value: "approvata", label: "Approvate", n: kpis.approvate },
             { value: "rifiutata", label: "Rifiutate", n: kpis.rifiutate },
             { value: "annullata", label: "Annullate" },
+            { value: "revocata", label: "Revocate" },
           ]}
         />
       </PannelloFiltri>
@@ -276,19 +279,18 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
   );
 }
 
-function KpiCard({ title, value, icon: Icon, className }: { title: string; value: number; icon: LucideIcon; className?: string }) {
+function KpiCard({ title, value, icon: Icon, className, attivo, onClick }: { title: string; value: number; icon: LucideIcon; className?: string; attivo: boolean; onClick: () => void }) {
   return (
-    <Card className={className}>
-      <CardContent className="p-4 flex items-center gap-3">
-        <div className="p-2 rounded-lg bg-muted">
-          <Icon className="h-5 w-5 text-muted-foreground" />
-        </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-xs text-muted-foreground">{title}</p>
-        </div>
-      </CardContent>
-    </Card>
+    <button type="button" aria-pressed={attivo} onClick={onClick}
+      className={cn("flex items-center gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", className, attivo && "ring-1 ring-primary/50")}>
+      <span className="rounded-lg bg-muted p-2">
+        <Icon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+      </span>
+      <span>
+        <span className="block text-2xl font-bold">{value}</span>
+        <span className="block text-xs text-muted-foreground">{title}</span>
+      </span>
+    </button>
   );
 }
 
@@ -333,6 +335,7 @@ export function RichiestaRow({
             {format(new Date(r.data_inizio), "dd MMM", { locale: dateFnsCampo() })} → {format(new Date(r.data_fine), "dd MMM yyyy", { locale: dateFnsCampo() })}
             {" · "}{days === 1 ? t("1 giorno") : t("{n} giorni", { n: days })}
             {r.ore_richieste ? ` · ${r.ore_richieste}h` : ""}
+            {r.stato === "in_attesa" && r.data_fine < format(new Date(), "yyyy-MM-dd") && <span className="font-medium text-amber-700"> · {t("Data già passata")}</span>}
           </p>
           {/* Chi approva vede subito se gli stessi giorni sono già coperti da altri. */}
           {r.stato === "in_attesa" && giaAssenti.length > 0 && (
@@ -492,13 +495,39 @@ function toastMissing(t: ReturnType<typeof useT>) {
   toast.error(t("Compila tutti i campi obbligatori"));
 }
 
+/** Richiesta arrivata senza scheda del personale: chi approva sceglie di chi è, poi può decidere. */
+export function CollegaPersona({ richiesta: r, profili, abilitato }: { richiesta: RichiestaWithProfilo; profili: HrProfilo[]; abilitato: boolean }) {
+  const t = useT();
+  const collega = useCollegaRichiesta();
+  // Se chi l'ha mandata ha già una scheda, è proposta lei.
+  const [scelta, setScelta] = useState(r.profilo?.id || "");
+  return (
+    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+      <p className="text-sm">{t("Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.")}</p>
+      {abilitato && (
+        <div className="flex gap-2">
+          <Select value={scelta} onValueChange={setScelta}>
+            <SelectTrigger className="min-w-0 flex-1 bg-white" aria-label={t("Persona")}><SelectValue placeholder={t("Seleziona persona…")} /></SelectTrigger>
+            <SelectContent>
+              {profili.filter((p) => p.attivo || p.id === scelta).map((p) => <SelectItem key={p.id} value={p.id}>{p.cognome} {p.nome}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button disabled={!scelta || collega.isPending} onClick={() => collega.mutate({ richiesta: r, profiloId: scelta })}>{t("Collega")}</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Detail / approval dialog ── */
-function DettaglioRichiestaDialog({ richiesta: r, persona, open, onClose }: { richiesta: RichiestaWithProfilo; persona?: HrProfilo; open: boolean; onClose: () => void }) {
+function DettaglioRichiestaDialog({ richiesta: r, profili, open, onClose }: { richiesta: RichiestaWithProfilo; profili: HrProfilo[]; open: boolean; onClose: () => void }) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const permissions=usePermissions();
-  const canApprove=!permissions.isLoading && !permissions.solaLettura && permissions.isAdmin && !!r.profilo_id;
+  const puoDecidere=!permissions.isLoading && !permissions.solaLettura && permissions.isAdmin;
+  const canApprove=puoDecidere && !!r.profilo_id;
   const isMobile = useIsMobile();
+  const persona = profili.find((p) => p.id === r.profilo_id);
   const update = useUpdateRichiestaStato();
   const [noteRisposta, setNoteRisposta] = useState(r.note_risposta || "");
   const st = STATO_STYLE[r.stato] || STATO_STYLE.in_attesa;
@@ -550,7 +579,7 @@ function DettaglioRichiestaDialog({ richiesta: r, persona, open, onClose }: { ri
             <span>{format(new Date(r.created_at), "dd/MM/yyyy HH:mm")}</span>
           </div>
 
-          {!r.profilo_id && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("Richiesta senza profilo HR collegato: verifica l’anagrafica prima di decidere l’esito. Nessun saldo viene modificato.")}</p>}
+          {!r.profilo_id && <CollegaPersona richiesta={r} profili={profili} abilitato={puoDecidere && r.stato === "in_attesa"} />}
           {r.stato === "approvata" && canApprove && (
             <AlertDialog>
               <AlertDialogTrigger asChild>

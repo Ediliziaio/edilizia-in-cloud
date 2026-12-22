@@ -76092,5 +76092,9 @@ const dizionario: Dizionario = {
   "Documenti in tutto": "الوثائق كاملين",
   "Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.": "هاد الوثائق ما كيجي عليهم حتى تنبيه. حل الشخص: كتب التاريخ ولا بيّن أنه ما كاينش انتهاء.",
   "Ogni documento ha la sua data o è segnato come senza scadenza.": "كل وثيقة عندها التاريخ ديالها ولا معلمة بلا انتهاء.",
+  "Data già passata": "التاريخ فات",
+  "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "هاد الطلب ما مربوطش ببطاقة ديال شي مستخدم. ختار ديال من هو، ومن بعد تقدر تقبلو ولا ترفضو.",
+  "Nessun documento trovato.": "ما تلقات حتى وثيقة.",
+  "{n} senza dato": "{n} بلا معلومة",
 };
 export default dizionario;

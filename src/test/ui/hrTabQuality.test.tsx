@@ -26,6 +26,18 @@ describe("qualità schede HR",()=>{
     await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy());
     expect(screen.getByRole("tab",{name:"Per persona"}).getAttribute("aria-selected")).toBe("true");
   });
+  it("isola gli scaduti, li cerca e torna a tutti quelli da gestire",()=>{
+    mount(<TabDocumenti/>);
+    fireEvent.click(screen.getByRole("button",{name:/In scadenza/}));
+    expect(screen.queryByText("Documento prova")).toBeNull();
+    expect(screen.getByText("Nessun documento trovato.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:/In scadenza/}));
+    expect(screen.getByText("Documento prova")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"inesistente"}});
+    expect(screen.queryByText("Documento prova")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"storica"}});
+    expect(screen.getByText("Documento prova")).toBeTruthy();
+  });
   it("mostra i documenti senza data e quanti ne ha ciascuno",async()=>{
     state.persone=[{id:"past",nome:"Persona",cognome:"Storica",mansione:null,reparto:null,attivo:true}];
     mount(<TabDocumenti/>);

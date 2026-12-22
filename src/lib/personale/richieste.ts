@@ -21,6 +21,12 @@ export function inizialiRichiedente(r: Pick<RichiestaPerElenco, "profilo">): str
   return i || "?";
 }
 
+/** Prima quelle ancora da decidere (la più vicina o già passata in cima), poi le altre dalla più recente. */
+export function ordinaRichieste<T extends RichiestaPerElenco>(richieste: T[]): T[] {
+  const attesa = richieste.filter((r) => r.stato === "in_attesa").sort((a, b) => a.data_inizio.localeCompare(b.data_inizio));
+  return [...attesa, ...richieste.filter((r) => r.stato !== "in_attesa")];
+}
+
 /**
  * Chi altro è già assente (richiesta approvata) nei giorni di questa richiesta: serve a chi
  * approva per non lasciare l'azienda senza gente. Esclude chi ha fatto la richiesta.

@@ -76092,5 +76092,9 @@ const dizionario: Dizionario = {
   "Documenti in tutto": "Dokumente insgesamt",
   "Per questi documenti non arriva nessun avviso. Apri la persona: scrivi la data oppure indica che la scadenza non è prevista.": "Für diese Dokumente kommt keine Erinnerung. Öffne die Person: Datum eintragen oder angeben, dass kein Ablauf vorgesehen ist.",
   "Ogni documento ha la sua data o è segnato come senza scadenza.": "Jedes Dokument hat ein Datum oder ist als ohne Ablauf markiert.",
+  "Data già passata": "Datum bereits vorbei",
+  "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "Dieser Antrag ist mit keiner Personalakte verknüpft. Wähle die Person aus, dann kannst du ihn genehmigen oder ablehnen.",
+  "Nessun documento trovato.": "Kein Dokument gefunden.",
+  "{n} senza dato": "{n} ohne Angabe",
 };
 export default dizionario;

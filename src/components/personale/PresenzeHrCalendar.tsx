@@ -100,6 +100,14 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
   const hasFilters = Boolean(ricerca.trim() || reparto || stato || giorno || anomalie);
   const campiAttivi = [reparto, stato, giorno, anomalie].filter(Boolean).length;
 
+  // Un solo giorno senza dato non deve nascondere il totale: si dice quanti ne mancano.
+  function totaleNoto(valori: (number | null | undefined)[]) {
+    const noti = valori.filter((v): v is number => v != null);
+    if (!noti.length) return "—";
+    const somma = orePresenze(noti.reduce((sum, v) => sum + v, 0));
+    return noti.length === valori.length ? somma : `${somma} (${t("{n} senza dato", { n: valori.length - noti.length })})`;
+  }
+
   function cambiaFiltro(update: (value: string) => void, value: string) {
     update(value);
     setPagina(0);
@@ -188,8 +196,8 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
               [t("Ore HR"), filtered.some(g => g.consolidata && g.ore_lavorate != null) ? orePresenze(summary.ore) : "—"],
               [t("Ore di cantiere approvate"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiere, 0)) : "—"],
               [t("Ore di cantiere in attesa"), dati.cantiere.allowed ? orePresenze(filtered.reduce((sum, g) => sum + g.oreCantiereAttesa, 0)) : "—"],
-              [t("Ore di assenza"), filtered.some(g => g.ore_assenza == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (g.ore_assenza??0),0))],
-              [t("Da coprire"), filtered.some(g => mancanti(g) == null) ? "—" : orePresenze(filtered.reduce((sum,g) => sum + (mancanti(g)??0),0))],
+              [t("Ore di assenza"), totaleNoto(filtered.map(g => g.ore_assenza))],
+              [t("Da coprire"), totaleNoto(filtered.map(mancanti))],
               [t("Da verificare"), summary.anomalie],
             ] as const).map(([label, value]) => (
               <div key={label} className="flex items-baseline gap-1.5">
