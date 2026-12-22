@@ -140,5 +140,5 @@ Usa lo stesso client del calendario. Prima di accenderlo, nel progetto Google:
 2. aggiungere il permesso `https://www.googleapis.com/auth/drive.file` (solo i file creati da noi: non è fra quelli con restrizioni);
 3. aggiungere fra gli indirizzi di ritorno `<google_oauth_callback_base>/google-drive?action=callback`.
 
-Poi, in quest'ordine: migrazioni 20291231160000 e 20291231170000, pubblicazione delle funzioni, migrazione 20291231180000
+Poi, in quest'ordine: migrazioni 20291231165000 e 20291231170000, pubblicazione delle funzioni, migrazione 20291231180000
 (i giri automatici), e per ultimo `google_drive_attivo` = `true` nelle impostazioni di piattaforma.

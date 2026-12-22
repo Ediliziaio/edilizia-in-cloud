@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 const id = (n: number) => `10000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const [az, altra, capo, soloMezzi, estraneo, oa, ob, oAltra, f1, f2, mario, fAltra, lotto] = Array.from({ length: 13 }, (_, i) => id(i + 1));
-const nomeFile = "20291231160000_mezzi_pedaggi_carburante_gps.sql";
+const nomeFile = "20291231165000_mezzi_pedaggi_carburante_gps.sql";
 const percorso = [`supabase/migrations/${nomeFile}`, `supabase/migrations-pending/${nomeFile}`].find(existsSync)!;
 
 it("carica una volta sola, trova furgone e cantiere, e rispetta azienda e permessi", async () => {
