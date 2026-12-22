@@ -27,6 +27,22 @@ export interface RigaRegistroF24 {
 const MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
   "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
 
+/** Il mese a cui si riferisce un codice IVA (lo stesso di private.f24_mese_del_tributo); null se vale per qualunque mese. */
+export function meseDelTributo(codice: string): number | null {
+  const n = Number(codice);
+  if (n >= 6001 && n <= 6012) return n - 6000;
+  if (n >= 6031 && n <= 6034) return (n - 6030) * 3;
+  return n === 6013 || n === 6035 ? 12 : null;
+}
+
+/** L'F24 nato da una liquidazione IVA porta nella nota il codice della liquidazione: serve al programma, non a chi legge. */
+const LIQUIDAZIONE = /\s*\[LIQ:[0-9a-f-]{36}\]/i;
+export const daLiquidazioneIva = (f: { note?: string | null }): boolean => LIQUIDAZIONE.test(f.note ?? "");
+export const notaF24 = (note: string | null | undefined): string => (note ?? "").replace(LIQUIDAZIONE, "").trim();
+/** Pagato registrando il movimento in Prima nota o dalla banca: si corregge da lì (vedi private.f24_segue_prima_nota). */
+export const pagatoInPrimaNota = (f: Pick<RigaRegistroF24, "stato" | "note">): boolean =>
+  f.stato === "pagato" && /Pagato in Prima nota il [0-9/]{10}$/.test(f.note ?? "");
+
 const euro = (n: number): string =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
 const cent = (n: number | null | undefined) => Math.round((Number(n) || 0) * 100);
@@ -89,7 +105,7 @@ export function htmlRegistroF24(d: {
       { intestazione: "Importo", valore: (r) => importoF24(r.importo), allinea: "destra", compatta: true, larghezza: "12%" },
       { intestazione: "Stato", valore: (r) => statoF24(r.stato), larghezza: "14%" },
       { intestazione: "Pagato il", valore: (r) => dataIt(r.data_pagamento), compatta: true, larghezza: "10%" },
-      { intestazione: "Riferimento", valore: (r) => String(r.note ?? ""), larghezza: "17%" },
+      { intestazione: "Riferimento", valore: (r) => notaF24(r.note), larghezza: "17%" },
     ],
     righe: d.righe,
     totali: [
@@ -111,7 +127,7 @@ export function csvRegistroF24(righe: readonly RigaRegistroF24[]): string {
   return [
     ["Codice tributo", "Tributo", "Mese", "Scadenza", "Importo", "Stato", "Pagato il", "Riferimento"].join(";"),
     ...righe.map((r) => [r.tributo_code, r.tributo_descrizione ?? "", meseF24(r.mese), dataIt(r.data_scadenza),
-      Number.isFinite(Number(r.importo)) ? Number(r.importo) : "", statoF24(r.stato), dataIt(r.data_pagamento), r.note ?? ""]
+      Number.isFinite(Number(r.importo)) ? Number(r.importo) : "", statoF24(r.stato), dataIt(r.data_pagamento), notaF24(r.note)]
       .map(cella).join(";")),
   ].join("\r\n");
 }
@@ -126,7 +142,7 @@ export function righeExcelRegistroF24(righe: readonly RigaRegistroF24[]) {
     importo: Number.isFinite(Number(r.importo)) ? Number(r.importo) : null,
     stato: statoF24(r.stato),
     pagato: dataIt(r.data_pagamento),
-    riferimento: r.note ?? "",
+    riferimento: notaF24(r.note),
   }));
 }
 

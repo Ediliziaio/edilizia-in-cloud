@@ -45,7 +45,9 @@ export const TRIBUTI_PREDEFINITI: Array<{
   })),
   // Dal 01/11/2026 anche questi (stesso elenco di f24_codice_ammesso nel database).
   ...[1, 2, 3, 4].map((t) => ({ code: String(6030 + t), descrizione: `IVA trimestrale — ${t}° trimestre`, categoria: "ERARIO" })),
-  { code: "6035", descrizione: "IVA — acconto di dicembre", categoria: "ERARIO" },
+  // L'acconto di dicembre ha due codici: sbagliarlo vuol dire versarlo al periodo di un altro regime.
+  { code: "6013", descrizione: "IVA — acconto di dicembre, per chi liquida ogni mese", categoria: "ERARIO" },
+  { code: "6035", descrizione: "IVA — acconto di dicembre, per chi liquida ogni trimestre", categoria: "ERARIO" },
   { code: "6099", descrizione: "IVA — saldo annuale", categoria: "ERARIO" },
   { code: "1012", descrizione: "Ritenute su indennità di fine rapporto (TFR)", categoria: "ERARIO" },
   { code: "1712", descrizione: "Imposta sostitutiva sulla rivalutazione del TFR — acconto", categoria: "ERARIO" },
@@ -159,7 +161,46 @@ export function useF24(anno?: number) {
       });
       toast.success("Registrazione F24 salvata. Nessun pagamento eseguito.");
     },
-    onError: () => toast.error("Errore salvataggio F24"),
+    onError: (e) => toast.error("F24 non salvato", { description: messaggioErrore(e) }),
+  });
+
+  /** Cambia una registrazione che non è già cambiata altrove: `da` è lo stato in cui la si sta guardando. */
+  const cambia = async (id: string, da: F24Entry["stato"], campi: Partial<F24Entry>) => {
+    if (!companyId || !canEdit) throw Error("Modifica non autorizzata");
+    const { data, error } = await supabase
+      .from("f24_entries")
+      .update(campi)
+      .eq("id", id)
+      .eq("company_id", companyId)
+      .eq("stato", da)
+      .select("id");
+    if (error) throw error;
+    if (!data?.length) throw Error("L’F24 è cambiato nel frattempo: aggiorna la pagina");
+  };
+  const conMotivo = (nota: string | null, motivo: string) => {
+    if (motivo.trim().length < 5) throw Error("Scrivi il motivo");
+    return [nota?.trim(), motivo.trim()].filter(Boolean).join(" · ");
+  };
+  // Una registrazione sbagliata si corregge (finché è da pagare), si annulla o, se segnata pagata per errore,
+  // torna da pagare: ogni passaggio col suo motivo, e lo storico lo tiene il database.
+  const correggiMutation = useMutation({
+    mutationFn: async (input: { f24: F24Entry; azione: "correggi" | "annulla" | "riporta"; motivo: string; importo?: number; data_scadenza?: string | null }) => {
+      const { f24, azione, motivo } = input;
+      if (azione === "correggi") {
+        if (!input.importo || !Number.isFinite(input.importo) || input.importo <= 0) throw Error("Scrivi un importo maggiore di zero");
+        await cambia(f24.id, "da_pagare", { importo: input.importo, data_scadenza: input.data_scadenza || null, note: conMotivo(f24.note, motivo) });
+      } else if (azione === "annulla") {
+        await cambia(f24.id, "da_pagare", { stato: "annullato", note: conMotivo(f24.note, motivo) });
+      } else {
+        await cambia(f24.id, "pagato", { stato: "da_pagare", data_pagamento: null, note: conMotivo(f24.note, motivo) });
+      }
+    },
+    onSuccess: (_, { azione }) => {
+      qc.invalidateQueries({ queryKey: ["f24", "list", companyId, annoCorrente] });
+      qc.invalidateQueries({ queryKey: ["cashflow"] });
+      toast.success(azione === "correggi" ? "F24 corretto" : azione === "annulla" ? "F24 annullato" : "F24 di nuovo da pagare");
+    },
+    onError: (e) => toast.error("F24 non modificato", { description: messaggioErrore(e) }),
   });
 
   // Segnare pagato (01/11/2026): con la data e il riferimento della quietanza (protocollo, CRO o
@@ -223,6 +264,7 @@ export function useF24(anno?: number) {
     isSalvando: salvaMutation.isPending,
     segnaPagato: pagatoMutation.mutateAsync,
     isSegnandoPagato: pagatoMutation.isPending,
+    correggi: correggiMutation.mutateAsync,
     scadentiProssimi30gg,
     totaleAPagare: entries
       .filter((e) => e.stato === "da_pagare")

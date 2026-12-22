@@ -202,6 +202,7 @@ function Content({
                 onSalva={(data, versione) => f.salva({ ...data, versione })}
                 onAnteprima={f.anteprima}
                 onSegnaPagato={f.segnaPagato}
+                onCorreggi={f.correggi}
                 isSalvando={f.isSalvando}
                 totaleAPagare={fiscalAmountTotal(
                   periodEntries
