@@ -167,7 +167,7 @@ describe("Interfaccia sopralluogo energia", () => {
         <MemoryRouter
           initialEntries={[`/?rilievo=simulation-energy-${scenario}`]}
         >
-          <Step progettoId="project" initialComputo={[]} misure={{}} />
+          <Step progettoId="project" initialComputo={[]} misure={{ modulo: scenario === "clima" ? "climatizzazione" : "termoidraulico", valori: {}, avvisi: [] }} />
         </MemoryRouter>,
       );
       fireEvent.click(screen.getAllByRole("checkbox")[0]);
