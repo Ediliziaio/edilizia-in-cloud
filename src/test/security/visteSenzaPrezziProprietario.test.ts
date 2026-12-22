@@ -71,34 +71,30 @@ describe("Viste senza prezzi: righe e colonne", () => {
     expect(colpevoli).toEqual([]);
   });
 
-  it("ogni colonna chiesta dall'app c'è anche nella vista", () => {
+  // Si confronta la tabella intera, non le letture: l'elenco dei Materiali tiene le colonne in una
+  // costante, e un censimento dei `select` scritti sul posto non lo vedeva.
+  it("ogni colonna della tabella c'è anche nella vista", () => {
     const tipi = readFileSync(join(__dirname, "../../..", "src/integrations/supabase/types.ts"), "utf8");
     const colonne = (nome: string) => {
       const da = tipi.indexOf(`\n      ${nome}: {\n        Row: {`);
       expect(da, nome).toBeGreaterThan(0);
-      return new Set([...tipi.slice(da, tipi.indexOf("\n        }", da)).matchAll(/^ {10}(\w+):/gm)].map((m) => m[1]));
+      return [...tipi.slice(da, tipi.indexOf("\n        }", da)).matchAll(/^ {10}(\w+):/gm)].map((m) => m[1]);
     };
-    const viste = new Map(VISTE.map((v) => [v.replace("_senza_prezzi", ""), colonne(v)]));
-    const radice = join(__dirname, "../..");
-    const mancanti: string[] = [];
-    let lette = 0;
-    for (const f of readdirSync(radice, { recursive: true, encoding: "utf8" })) {
-      if (!/\.tsx?$/.test(f) || f.startsWith("test/") || f.endsWith("types.ts")) continue;
-      const testo = readFileSync(join(radice, f), "utf8");
-      if (!testo.includes(".from(")) continue;
-      for (const m of testo.matchAll(/\.from\(["'](\w+)["'](?: as \w+)?\)\s*\.select\(\s*(["'`])([\s\S]*?)\2/g)) {
-        const vista = viste.get(m[1]);
-        if (!vista) continue;
-        lette++;
-        // Fuori dagli embed e dalle parti calcolate restano solo le colonne della tabella.
-        let campi = m[3].replace(/\$\{[^}]*\}/g, "");
-        for (let prima = ""; prima !== campi; ) { prima = campi; campi = campi.replace(/[\w:!]*\([^()]*\)/g, ""); }
-        for (const c of campi.split(",").map((x) => x.trim().split("::")[0].split(":").pop()!)) {
-          if (/^\w+$/.test(c) && !vista.has(c)) mancanti.push(`${f}: ${m[1]}.${c}`);
-        }
-      }
-    }
-    expect(lette).toBeGreaterThan(20);
+    const mancanti = VISTE.flatMap((v) => {
+      const nellaVista = new Set(colonne(v));
+      const tabella = v.replace("_senza_prezzi", "");
+      return colonne(tabella).filter((c) => !nellaVista.has(c)).map((c) => `${tabella}.${c}`);
+    });
     expect(mancanti).toEqual([]);
+  });
+
+  it("una colonna aggiunta dopo entra anche nella vista", () => {
+    const tabelle = VISTE.map((v) => v.replace("_senza_prezzi", ""));
+    const colpevoli = files.slice(files.indexOf(RIPARAZIONE) + 1).flatMap((f) => {
+      const testo = senzaCommenti(f);
+      return tabelle.filter((t) => new RegExp(`alter\\s+table\\s+(if\\s+exists\\s+)?(only\\s+)?(public\\.)?${t}\\s[^;]*add\\s+column`, "i").test(testo)
+        && !testo.includes(`${t}_senza_prezzi`)).map((t) => `${f}: ${t}`);
+    });
+    expect(colpevoli).toEqual([]);
   });
 });

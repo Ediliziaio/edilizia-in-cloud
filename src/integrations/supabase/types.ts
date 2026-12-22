@@ -150962,6 +150962,7 @@ export type Database = {
         Row: {
           ce_contratto_id: string | null
           cost_preventivo: number | null
+          cost_preventivo_manuale: number | null
           costo_origine: string | null
           costo_unitario: number | null
           created_at: string | null
@@ -150981,6 +150982,7 @@ export type Database = {
         Insert: {
           ce_contratto_id?: string | null
           cost_preventivo?: never
+          cost_preventivo_manuale?: number | null
           costo_origine?: string | null
           costo_unitario?: never
           created_at?: string | null
@@ -151000,6 +151002,7 @@ export type Database = {
         Update: {
           ce_contratto_id?: string | null
           cost_preventivo?: never
+          cost_preventivo_manuale?: number | null
           costo_origine?: string | null
           costo_unitario?: never
           created_at?: string | null
@@ -151344,7 +151347,9 @@ export type Database = {
           planimetria_documento_id: string | null
           position: number | null
           posizioni: Json | null
+          preparazione_prezzo: Json | null
           prezzo_aggiornato_il: string | null
+          prezzo_da_definire: boolean | null
           prezzo_fonte: string | null
           prezzo_prima_ordine: Json | null
           product_code: string | null
@@ -151430,7 +151435,9 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
+          prezzo_da_definire?: boolean | null
           prezzo_fonte?: string | null
           prezzo_prima_ordine?: never
           product_code?: string | null
@@ -151516,7 +151523,9 @@ export type Database = {
           planimetria_documento_id?: string | null
           position?: number | null
           posizioni?: Json | null
+          preparazione_prezzo?: Json | null
           prezzo_aggiornato_il?: string | null
+          prezzo_da_definire?: boolean | null
           prezzo_fonte?: string | null
           prezzo_prima_ordine?: never
           product_code?: string | null
