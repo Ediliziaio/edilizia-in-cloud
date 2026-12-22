@@ -76136,5 +76136,14 @@ const dizionario: Dizionario = {
   "Cassa Edile = azienda + dipendenti + accantonamento": "Cassa Edile = Unternehmen + Arbeitnehmer + Rückstellung",
   "Altre trattenute non inferiori all’accantonamento di oltre 5 €": "Sonstige Abzüge nicht um mehr als 5 € unter der Rückstellung",
   "Dare = Avere": "Soll = Haben",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "Die Schaltflächenfarbe ist zu hell für weißen Text: Damit sie lesbar bleibt, wird ein dunklerer Ton derselben Farbe verwendet ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "Gilt überall: Plattform, E-Mails, PDFs und Kundenportal. Änderbar hier oder in",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "Zwei Farben für Plattform und Dokumente: Die Töne passen sich von selbst an.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "Seitenleiste und Kopfbereiche; in PDFs Deckblatt und Titel.",
+  "Vuoto: si usa il colore del marchio.": "Leer: Es gilt die Markenfarbe.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "Bilder werden beim Hochladen gespeichert, der Rest mit „Marke speichern“.",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Setzt Farben, Name und „Powered by“ auf das Original zurück. Logo, Symbol und Adressen bleiben.",
+  "Si aggiorna mentre scegli.": "Aktualisiert sich bei der Auswahl.",
+  "Colori dell’azienda": "Unternehmensfarben",
 };
 export default dizionario;

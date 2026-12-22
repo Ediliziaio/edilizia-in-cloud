@@ -639,7 +639,7 @@ export function OfficeWorkspace({ orderId }: { orderId: string }) {
                 className={cn(
                   "mt-0.5 block text-xl font-semibold tabular-nums",
                   key === "scadute" && count > 0
-                    ? "text-orange-600"
+                    ? "text-allerta-600"
                     : "text-foreground",
                 )}
               >

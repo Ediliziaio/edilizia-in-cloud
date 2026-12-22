@@ -10,6 +10,19 @@ import {
 
 /** Map trigger catalog IDs → Lucide icons */
 const TRIGGER_ICON_MAP: Record<string, LucideIcon> = {
+  ferie_decisa: CalendarCheck,
+  assenza_registrata: Calendar,
+  rapportino_inviato: ClipboardCheck,
+  rapportino_approvato: ClipboardCheck,
+  rapportino_rifiutato: ClipboardCheck,
+  rapportino_corretto: Edit,
+  variante_stato_cambiato: FileText,
+  misure_cambiate_dopo_conferma: AlertTriangle,
+  collaudo_chiuso: ClipboardCheck,
+  collaudo_firmato: ClipboardCheck,
+  mezzo_guasto: Truck,
+  mezzo_scadenza: Truck,
+  lavorazione_in_ritardo: AlertTriangle,
   contatto_creato: UserPlus,
   contatto_aggiornato: Edit,
   contatto_assegnato: Handshake,

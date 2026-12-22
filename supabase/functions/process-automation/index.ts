@@ -434,6 +434,21 @@ async function handleTrigger(supabase: any, body: any) {
     cron_settimanale: "cron_weekly",
     cron_mensile: "cron_monthly",
     manuale: "manual_run",
+    // Segnali dal lavoro di ogni giorno (migrazione 20291222110000; voci in
+    // src/lib/automations/vociEventiOperativi.ts).
+    ferie_decisa: "leave_request_decided",
+    assenza_registrata: "absence_registered",
+    rapportino_inviato: "report_submitted",
+    rapportino_approvato: "report_approved",
+    rapportino_rifiutato: "report_rejected",
+    rapportino_corretto: "report_corrected",
+    variante_stato_cambiato: "variation_status_changed",
+    misure_cambiate_dopo_conferma: "measures_changed_after_confirmation",
+    collaudo_chiuso: "acceptance_report_finalized",
+    collaudo_firmato: "acceptance_report_signed",
+    mezzo_guasto: "vehicle_fault_reported",
+    mezzo_scadenza: "vehicle_deadline_expiring", // emesso da hr-check-scadenze
+    lavorazione_in_ritardo: "site_subphase_overdue",
     // Trigger di PIATTAFORMA (id catalogo italiano → nome canonico PLATFORM_*).
     // Fonte unica: _shared/platformAutomation.ts.
     ...PLATFORM_TRIGGER_EVENT_MAP,
@@ -5601,9 +5616,14 @@ async function resolveContactText(
   }
   map["system.today"] = new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
   const records = new Map<string, any>();
+  // Le chiavi col punto scritte dal segnale (es. rapportino.stato dei rapportini di cantiere)
+  // vincono sul record omonimo: lo stesso prefisso indica anche i rapportini di intervento, che
+  // cercati con l'id della commessa darebbero un valore vuoto o di un altro documento.
+  const payloadSegnale = options.queueItem?.context_json?.payload ?? {};
   for (const token of tokens) {
     const [prefix, field, extra] = token.split(".");
     const type = EMAIL_PREFIX_TYPES[prefix];
+    if (Object.prototype.hasOwnProperty.call(payloadSegnale, token)) continue;
     if (extra || !type || ["contact", "appointment"].includes(type) || !EMAIL_RECORD_FIELDS[type]?.includes(field)) continue;
     if (!records.has(type)) records.set(type, await resolveAutomationRecord(supabase, type, options.entityId || contactId, companyId, options.queueItem));
     const record = records.get(type);

@@ -753,9 +753,9 @@ const CONTROL_STATE = {
   },
   missing: {
     label: "Da sistemare",
-    card: "border-orange-200 bg-orange-50/50 dark:border-orange-900/60 dark:bg-orange-950/20",
-    icon: "text-orange-500",
-    text: "text-orange-700 dark:text-orange-300",
+    card: "border-allerta-200 bg-allerta-50/50 dark:border-allerta-900/60 dark:bg-allerta-950/20",
+    icon: "text-allerta-500",
+    text: "text-allerta-700 dark:text-allerta-300",
   },
 } as const;
 

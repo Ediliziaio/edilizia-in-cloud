@@ -1,3 +1,5 @@
+import { COLORE_FATTURA_DI_SERIE, marchioScelto, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
+import { temaFattura } from "../../../../supabase/functions/_shared/documentoFiscaleVista";
 import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
 import { isNativeFree } from "../../../../shared/freemium";
 import { ComuneAutocomplete } from "@/components/shared/ComuneAutocomplete";
@@ -60,6 +62,7 @@ const sezioneValida = (s: string | null): string => (s && SEZIONI.includes(s) ? 
 
 /** Il logo delle fatture pesa al massimo questo. */
 const LOGO_MAX_BYTE = 2 * 1024 * 1024;
+
 const COLORI_PDF = [
   ["#0ea5e9", "Azzurro"], ["#10b981", "Verde"], ["#8b5cf6", "Viola"], ["#ef4444", "Corallo"],
   ["#f59e0b", "Ambra"], ["#64748b", "Grigio"], ["#0f172a", "Antracite"], ["#dc2626", "Rosso"],
@@ -185,6 +188,12 @@ export default function ImpostazioniFatturazione() {
   const profilo = (effectiveCompany ?? null) as ProfiloAzienda | null;
   const provvisori = campiProvvisori(azienda as unknown as Record<string, unknown> | null | undefined);
   const current: Record<string, any> = { ...(azienda?.id ? schedaDaMostrare(azienda as unknown as Record<string, unknown>) : schedaDalProfilo(profilo)), ...form };
+  // I colori della fattura: un colore scelto qui, oppure quelli di «Marchio e colori» (temaFattura decide).
+  const marchioAzienda = normalizzaHex(effectiveCompany?.brand_secondary_color)
+    ? normalizzaHex(effectiveCompany?.brand_primary_color)
+    : marchioScelto(effectiveCompany?.brand_primary_color);
+  const temaCorrente = temaFattura(current.colore_primario, effectiveCompany);
+  const seguiAzienda = !!marchioAzienda && temaCorrente.accento === marchioAzienda;
   const logoFattura = logoDiRiserva(current.logo_url, effectiveCompany?.logo_url);
   const updateField = (key: string, value: any) => setForm((p) => ({ ...p, [key]: value }));
   // Gli altri conti dell'azienda: si scrivono qui, si scelgono in fattura.
@@ -652,10 +661,19 @@ export default function ImpostazioniFatturazione() {
                   <div className="space-y-2">
                     <Label htmlFor="colore-fattura">{t("Colore di titoli e righe")}</Label>
                     <div className="flex flex-wrap items-center gap-3">
-                      <input id="colore-fattura" type="color" value={current.colore_primario ?? "#0ea5e9"} onChange={(e) => updateField("colore_primario", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
+                      <input id="colore-fattura" type="color" value={temaCorrente.accento.toLowerCase()} onChange={(e) => updateField("colore_primario", e.target.value)} className="h-10 w-10 rounded border cursor-pointer" />
                       <div className="flex flex-wrap gap-2">
-                        {COLORI_PDF.map(([c, nome]) => {
-                          const selezionato = (current.colore_primario ?? "#0ea5e9").toLowerCase() === c;
+                        {marchioAzienda && (
+                          <button type="button" aria-pressed={seguiAzienda} onClick={() => updateField("colore_primario", marchioAzienda.toLowerCase())}
+                            className={`flex h-9 items-center gap-2 rounded-full border-2 pl-1 pr-3 text-xs font-medium transition-colors ${seguiAzienda ? "ring-2 ring-ring ring-offset-2" : "hover:border-foreground/30"}`}>
+                            <span aria-hidden className="h-6 w-6 rounded-full border"
+                              style={{ background: `linear-gradient(135deg, ${marchioAzienda} 50%, ${normalizzaHex(effectiveCompany?.brand_secondary_color) ?? marchioAzienda} 50%)` }} />
+                            {t("Colori dell’azienda")}
+                          </button>
+                        )}
+                        {/* Con due colori aziendali l'azzurro di serie vuol dire «segui l'azienda»: non è un'altra scelta. */}
+                        {COLORI_PDF.filter(([c]) => !(c === "#0ea5e9" && temaFattura(c, effectiveCompany).accento !== COLORE_FATTURA_DI_SERIE)).map(([c, nome]) => {
+                          const selezionato = !seguiAzienda && temaCorrente.accento.toLowerCase() === c;
                           return <button key={c} type="button" title={t(nome)} aria-label={t(nome)} aria-pressed={selezionato} className={`h-9 w-9 rounded-full border-2 transition-colors ${selezionato ? "ring-2 ring-ring ring-offset-2" : "border-transparent hover:border-foreground/30"}`}
                             style={{ backgroundColor: c }}
                             onClick={() => updateField("colore_primario", c)} />;
@@ -691,7 +709,7 @@ export default function ImpostazioniFatturazione() {
                 </div>
               </CardHeader>
               <FatturaTemplatePreview tipo={tipoAnteprima} azienda={current as AnagraficaAzienda}
-                logoAziendale={effectiveCompany?.logo_url} numero={numeriAnteprima[tipoAnteprima]} />
+                logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} numero={numeriAnteprima[tipoAnteprima]} />
             </Card>}
           />
         </TabsContent>

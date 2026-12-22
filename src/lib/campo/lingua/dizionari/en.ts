@@ -76136,5 +76136,14 @@ const dizionario: Dizionario = {
   "Cassa Edile = azienda + dipendenti + accantonamento": "Cassa Edile = company + employees + provision",
   "Altre trattenute non inferiori all’accantonamento di oltre 5 €": "Other deductions not lower than the provision by more than €5",
   "Dare = Avere": "Debit = Credit",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "The button colour is too light for white text: to keep it readable, a darker shade of the same colour is used ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "Used everywhere: platform, emails, PDFs and client portal. Change it here or in",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "Two colours, for the platform and the documents: the shades adapt on their own.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "Sidebar and headers; in PDFs, cover and titles.",
+  "Vuoto: si usa il colore del marchio.": "Empty: the brand colour is used.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "Images are saved as soon as you upload them, the rest with “Save branding”.",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Restores the original colours, name and “Powered by”. Logo, icon and addresses stay.",
+  "Si aggiorna mentre scegli.": "Updates as you choose.",
+  "Colori dell’azienda": "Company colours",
 };
 export default dizionario;

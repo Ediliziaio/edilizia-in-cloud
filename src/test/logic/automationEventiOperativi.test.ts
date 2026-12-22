@@ -4,14 +4,15 @@
  * Due cose diverse, tenute separate di proposito:
  *  - ciò che è GIÀ nel codice (scadenze di azienda e sicurezza, filtro ferie senza
  *    malattia, filtro «prima era» sui ticket);
- *  - ciò che aspetta la migrazione in bozza: le voci stanno in
- *    docs/automazioni/bozze-database e qui si controlla che bozza SQL, mappa e
- *    voci di catalogo si incastrino, così il giorno che si accendono non manca un pezzo.
+ *  - i segnali dal lavoro di ogni giorno, accesi il 22/12/2026: qui si controlla che
+ *    migrazione, mappa del motore e voci di catalogo (src/lib/automations/vociEventiOperativi.ts)
+ *    si incastrino.
  */
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TRIGGER_CATALOG } from "@/lib/flow-node-catalog";
+import { MAPPA_EVENTI_OPERATIVI, VOCI_EVENTI_OPERATIVI } from "@/lib/automations/vociEventiOperativi";
 import { matchesAutomationTriggerConfig } from "../../../supabase/functions/_shared/automationFilters";
 import { AUTOMATION_NATIVE_FIELDS, automationNativeField } from "../../../supabase/functions/_shared/automationFieldContract";
 import {
@@ -112,29 +113,25 @@ describe("ticket e opportunità (correzioni del 18/12)", () => {
   });
 });
 
-const PACCO = "docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione.ts";
-const BOZZA = "docs/automazioni/bozze-database/20291219100000_automazioni_eventi_operativi.sql";
+const MIGRAZIONE = "supabase/migrations/20291222110000_automazioni_eventi_operativi.sql";
 
-describe.skipIf(!existsSync(join(ROOT, PACCO)))("voci in attesa della migrazione", async () => {
-  const { VOCI_DOPO_MIGRAZIONE, MAPPA_DOPO_MIGRAZIONE } = existsSync(join(ROOT, PACCO))
-    ? await import("../../../docs/automazioni/bozze-database/voci-catalogo-dopo-migrazione")
-    : { VOCI_DOPO_MIGRAZIONE: [], MAPPA_DOPO_MIGRAZIONE: {} as Record<string, string> };
-  const sql = existsSync(join(ROOT, BOZZA)) ? leggi(BOZZA) : "";
+describe("segnali dal lavoro di ogni giorno", () => {
+  const sql = leggi(MIGRAZIONE);
   const edge = leggi("supabase/functions/hr-check-scadenze/index.ts");
 
   it("ogni voce ha il suo evento e ogni evento la sua voce", () => {
-    expect(VOCI_DOPO_MIGRAZIONE.map((v) => v.id).sort()).toEqual(Object.keys(MAPPA_DOPO_MIGRAZIONE).sort());
+    expect(VOCI_EVENTI_OPERATIVI.map((v) => v.id).sort()).toEqual(Object.keys(MAPPA_EVENTI_OPERATIVI).sort());
   });
 
-  it("ogni evento è emesso dalla bozza SQL o dal controllo scadenze", () => {
-    const orfani = Object.values(MAPPA_DOPO_MIGRAZIONE).filter((ev) => !sql.includes(`'${ev}'`) && !edge.includes(`"${ev}"`));
+  it("ogni evento è emesso dalla migrazione o dal controllo scadenze", () => {
+    const orfani = Object.values(MAPPA_EVENTI_OPERATIVI).filter((ev) => !sql.includes(`'${ev}'`) && !edge.includes(`"${ev}"`));
     expect(orfani).toEqual([]);
   });
 
-  it("ogni variabile promessa è una chiave che la bozza scrive nel dato dell'evento", () => {
+  it("ogni variabile promessa è una chiave che la migrazione scrive nel dato dell'evento", () => {
     const sorgenti = sql + leggi("supabase/functions/hr-check-scadenze/eventiScadenze.ts");
     const mancanti: string[] = [];
-    for (const v of VOCI_DOPO_MIGRAZIONE) for (const out of v.outputVariables) {
+    for (const v of VOCI_EVENTI_OPERATIVI) for (const out of v.outputVariables) {
       // cantiere.id è il record stesso del flusso (la commessa), non una chiave del dato
       if (out.id === "cantiere.id") continue;
       if (!sorgenti.includes(`'${out.id}'`) && !sorgenti.includes(`"${out.id}"`)) mancanti.push(`${v.id} → ${out.id}`);
@@ -142,22 +139,30 @@ describe.skipIf(!existsSync(join(ROOT, PACCO)))("voci in attesa della migrazione
     expect(mancanti).toEqual([]);
   });
 
-  it("le voci NON sono ancora nel catalogo vero né nel motore (si accendono con la migrazione)", () => {
+  it("le voci sono nel catalogo, nel motore e hanno un'icona, e ripartono a ogni evento", () => {
     const motore = leggi("supabase/functions/process-automation/index.ts");
-    const giaAccese = VOCI_DOPO_MIGRAZIONE.map((v) => v.id).filter((id) => voce(id) || motore.includes(`    ${id}: "`));
-    expect(giaAccese, "voci accese: cancellare il file delle bozze").toEqual([]);
-  });
-
-  it("la bozza resta fuori da supabase/migrations finché non è applicata", () => {
-    expect(existsSync(join(ROOT, "supabase/migrations/20291219100000_automazioni_eventi_operativi.sql"))).toBe(false);
+    const icone = leggi("src/components/flow-builder/nodes/nodeIcons.ts");
+    for (const [id, evento] of Object.entries(MAPPA_EVENTI_OPERATIVI)) {
+      expect(voce(id), id).toBeTruthy();
+      expect(voce(id)!.perEvento, id).toBe(true);
+      expect(motore, id).toContain(`    ${id}: "${evento}",`);
+      expect(icone, id).toMatch(new RegExp(`\\n\\s*${id}:`));
+    }
   });
 
   it("i filtri delle voci usano chiavi che il motore sa leggere", () => {
     const lette = leggi("supabase/functions/_shared/automationFilters.ts");
-    for (const v of VOCI_DOPO_MIGRAZIONE) for (const f of v.configSchema) expect(lette, `${v.id}.${f.id}`).toContain(`tcfg.${f.id}`);
+    for (const v of VOCI_EVENTI_OPERATIVI) for (const f of v.configSchema) expect(lette, `${v.id}.${f.id}`).toContain(`tcfg.${f.id}`);
     expect(matchesAutomationTriggerConfig({ stato_a: "approvato" }, { status: "approvato", old_status: "in_attesa" })).toBe(true);
     expect(matchesAutomationTriggerConfig({ stato_a: "approvato" }, { status: "rifiutato", old_status: "in_attesa" })).toBe(false);
     expect(matchesAutomationTriggerConfig({ stato_a: "rifiutata" }, { status: "rifiutata", stato: "rifiutata" })).toBe(true);
     expect(matchesAutomationTriggerConfig({ categoria_documento: "bollo" }, { categoria: "bollo" })).toBe(true);
+  });
+});
+
+describe("variabili del segnale che condividono il prefisso di un record", () => {
+  it("il motore usa il dato del segnale prima di cercare il record omonimo", () => {
+    const motore = leggi("supabase/functions/process-automation/index.ts");
+    expect(motore).toContain("if (Object.prototype.hasOwnProperty.call(payloadSegnale, token)) continue;");
   });
 });

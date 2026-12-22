@@ -1,6 +1,6 @@
 import {nettoSal} from "../_shared/salNetto.ts";
 import { dicituraAllaData } from "../../../shared/fiscale/riferimentiNormativiIva.ts";
-import { accentoHtml, piedeSocietarioCss, vesteHtml } from "../_shared/vesteHtml.ts";
+import { coloriHtml, piedeSocietarioCss, vesteHtml } from "../_shared/vesteHtml.ts";
 import { cssDocumento, pagina, testata } from "../_shared/stileDocumenti.ts";
 function escHtml(s: string | null | undefined): string {
   if (!s) return "";
@@ -71,6 +71,8 @@ interface Azienda {
   colore_primario: string | null;
   /** Il colore del marchio scelto in «Brand & Azienda» (coloreMarchioAzienda), se l'anagrafica non ne ha uno. */
   colore_marchio?: string | null;
+  /** Il secondario, per numero del SAL, avanzamento, totali e barre. */
+  colore_secondario?: string | null;
   logo_url: string | null;
   indirizzo?: string | null;
   citta?: string | null;
@@ -307,7 +309,7 @@ function tabellaDelPeriodo(voci: SalVoce[], previous: number, quota: number, ext
 
 export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azienda, signatureUrl?: string | null, brandFooter?: string, previous=0, contratto: ContrattoSal | null = null, extra: SalExtra = {}): string {
   // L'accento dello stile unico (10/11/2026): il colore della veste, poi quello dell'azienda, poi il predefinito.
-  const colore = accentoHtml(sal.company_id, azienda.colore_primario, azienda.colore_marchio);
+  const { accento: colore, evidenza } = coloriHtml(sal.company_id, azienda);
   const voci: SalVoce[] = sal.sal_voci || [];
   if(!voci.length || voci.some(v=>!v.descrizione?.trim() || !Number.isFinite(Number(v.importo_sal)) || Number(v.importo_sal)<0 || !Number.isFinite(Number(v.importo_contrattuale)) || Number(v.importo_contrattuale)<0 || !Number.isFinite(Number(v.percentuale_avanzamento)) || Number(v.percentuale_avanzamento)<0 || Number(v.percentuale_avanzamento)>100 || Math.floor((Math.round(Number(v.importo_contrattuale)*100)*Math.round(Number(v.percentuale_avanzamento)*100)+5_000)/10_000)!==Math.round(Number(v.importo_sal)*100)))throw new Error("Voci SAL incomplete o non valide");
   if(!["bozza","emesso","approvato","firmato"].includes(sal.stato)||!Number.isInteger(sal.numero_sal)||sal.numero_sal<1)throw new Error("Stato o numerazione SAL non validi");
@@ -396,7 +398,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
         <div style="display:flex;align-items:center;gap:4px;justify-content:flex-end;">
           <div style="position:relative;width:${perVoceAffidabile ? 26 : 36}px;height:5px;background:var(--line);border-radius:3px;overflow:hidden;">
             ${perVoceAffidabile ? `<div style="position:absolute;left:0;top:0;bottom:0;width:${r.pPct}%;background:var(--muted);"></div>` : ""}
-            <div style="position:absolute;left:${perVoceAffidabile ? r.pPct : 0}%;top:0;bottom:0;width:${Number(r.v.percentuale_avanzamento) - (perVoceAffidabile ? r.pPct : 0)}%;background:var(--accent);"></div>
+            <div style="position:absolute;left:${perVoceAffidabile ? r.pPct : 0}%;top:0;bottom:0;width:${Number(r.v.percentuale_avanzamento) - (perVoceAffidabile ? r.pPct : 0)}%;background:var(--evidenza);"></div>
           </div>
           <span style="min-width:30px;text-align:right;">${pct(Number(r.v.percentuale_avanzamento))}</span>
         </div>
@@ -458,7 +460,7 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
     table.doc-tabella tr.forte td { font-weight: 700; }
     table.doc-tabella td.num { font-variant-numeric: tabular-nums; }
     .riferimenti { margin-top: 24pt; font-size: 6.5pt; color: var(--muted); }
-    ${cssDocumento(colore)}
+    ${cssDocumento(colore, evidenza)}
     .sal-lavorazioni {
       --sal-tinta: #e8eef7;
       --sal-tinta: color-mix(in srgb, var(--accent) 17%, white);
@@ -496,23 +498,23 @@ export function buildSalHtml(sal: SalRecord, order: Order | null, azienda: Azien
       font-variant-numeric: tabular-nums;
     }
     table.sal-lavorazioni tr.riga-sottofase.muove td.quota { font-weight: 700; color: var(--sal-accento-scuro); }
-    table.sal-lavorazioni tfoot tr.totale td { background: transparent; color: var(--ink); border-top: 1.5pt solid var(--accent); border-bottom: 0; font-size: ${pagina.corpo + 1}pt; padding-top: 7pt; }
+    table.sal-lavorazioni tfoot tr.totale td { background: transparent; color: var(--ink); border-top: 1.5pt solid var(--evidenza); border-bottom: 0; font-size: ${pagina.corpo + 1}pt; padding-top: 7pt; }
     .page { --sal-tinta: #e8eef7; --sal-tinta: color-mix(in srgb, var(--accent) 12%, white); --sal-accento-scuro: #243c63; --sal-accento-scuro: color-mix(in srgb, var(--accent) 38%, var(--ink)); }
-    .sal-testa { display:flex; justify-content:space-between; align-items:flex-start; gap:16pt; padding-bottom:11pt; margin-bottom:12pt; border-bottom:2.25pt solid var(--accent); }
+    .sal-testa { display:flex; justify-content:space-between; align-items:flex-start; gap:16pt; padding-bottom:11pt; margin-bottom:12pt; border-bottom:2.25pt solid var(--evidenza); }
     .sal-testa .logo img { display:block; object-fit:contain; object-position:left center; }
     .sal-testa .ragione { font-size:15pt; font-weight:700; letter-spacing:-.2pt; color:var(--ink); }
     .sal-testa-dx { text-align:right; }
     .sal-kicker { font-size:7.2pt; text-transform:uppercase; letter-spacing:1.3pt; color:var(--muted); font-weight:700; }
-    .sal-numero { font-size:27pt; font-weight:700; line-height:1.05; color:var(--accent); margin-top:2pt; letter-spacing:-.6pt; }
+    .sal-numero { font-size:27pt; font-weight:700; line-height:1.05; color:var(--evidenza); margin-top:2pt; letter-spacing:-.6pt; }
     .sal-data { font-size:8.5pt; color:var(--muted); margin:3pt 0 5pt; }
     .sal-parti { display:grid; grid-template-columns:1fr 1fr; column-gap:26pt; margin-bottom:10pt; }
     .sal-parti .campo { padding:6pt 0 5pt; border-bottom:.5pt solid var(--line); break-inside:avoid; }
     .sal-parti .etichetta { font-size:6.6pt; text-transform:uppercase; letter-spacing:1pt; color:var(--muted); font-weight:700; }
     .sal-parti .valore { font-size:9.5pt; margin-top:2pt; color:var(--ink); }
-    .sal-riepilogo table.doc-tabella tr.totale td { background:var(--sal-tinta); color:var(--sal-accento-scuro); border-top:1.5pt solid var(--accent); font-size:10.5pt; padding:7pt 8pt; }
+    .sal-riepilogo table.doc-tabella tr.totale td { background:var(--sal-tinta); color:var(--sal-accento-scuro); border-top:1.5pt solid var(--evidenza); font-size:10.5pt; padding:7pt 8pt; }
     .sal-avanz { flex:1; border:.75pt solid var(--line); border-radius:4pt; padding:10pt 12pt; }
     .sal-avanz .t { font-size:6.6pt; text-transform:uppercase; letter-spacing:1pt; color:var(--muted); font-weight:700; }
-    .sal-avanz .p { font-size:22pt; font-weight:700; color:var(--accent); line-height:1.1; margin-top:3pt; }
+    .sal-avanz .p { font-size:22pt; font-weight:700; color:var(--evidenza); line-height:1.1; margin-top:3pt; }
     .sal-avanz .p small { font-size:8pt; font-weight:400; color:var(--muted); margin-left:3pt; }
     .sal-barra { display:flex; height:7pt; border-radius:4pt; overflow:hidden; background:var(--line); margin:8pt 0 7pt; }
     .sal-legenda { font-size:7.5pt; color:var(--muted); line-height:1.7; }
@@ -592,10 +594,10 @@ ${veste.apri}<div class="page${extra.formato === "sintetico" ? " sal-sintetico" 
       return `<div class="sal-avanz">
       <div class="t">Avanzamento del contratto</div>
       <div class="p">${pct(quota(economic.totale))}<small>eseguito a tutto il presente SAL</small></div>
-      <div class="sal-barra"><span style="width:${pPrec}%;background:var(--muted);"></span><span style="width:${pNuova}%;background:var(--accent);"></span></div>
+      <div class="sal-barra"><span style="width:${pPrec}%;background:var(--muted);"></span><span style="width:${pNuova}%;background:var(--evidenza);"></span></div>
       <div class="sal-legenda">
         <div><i style="background:var(--muted);"></i>SAL precedenti <b>${fmtEur(economic.precedente)}</b> · ${pct(pPrec)}</div>
-        <div><i style="background:var(--accent);"></i>Questo SAL <b>${fmtEur(economic.daFatturare)}</b> · ${pct(quota(economic.daFatturare))}</div>
+        <div><i style="background:var(--evidenza);"></i>Questo SAL <b>${fmtEur(economic.daFatturare)}</b> · ${pct(quota(economic.daFatturare))}</div>
         <div><i style="background:var(--line);"></i>Resta da eseguire <b>${fmtEur(restaDaEseguire)}</b></div>
       </div>
       <div class="nota" style="margin-top:4pt;">${valoreContratto !== null ? `su ${fmtEur(valoreContratto)} di valore aggiornato del contratto` : `su ${fmtEur(totaleContrattuale)} di voci del contratto`}</div>

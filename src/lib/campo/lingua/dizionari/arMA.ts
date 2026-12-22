@@ -76136,5 +76136,14 @@ const dizionario: Dizionario = {
   "Cassa Edile = azienda + dipendenti + accantonamento": "Cassa Edile = الشركة + الخدامة + المخصص",
   "Altre trattenute non inferiori all’accantonamento di oltre 5 €": "اقتطاعات أخرى ماشي قل من المخصص بكثر من 5 €",
   "Dare = Avere": "المدين = الدائن",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "اللون ديال البوطونات فاتح بزاف على الكتابة البيضة: باش يبقى مقروء كيتخدم لون أغمق من نفس الدرجة ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "كيتستعمل فكل بلاصة: المنصة والإيميلات وPDF وبوابة الكليان. بدلو هنا ولا في",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "جوج ألوان، للمنصة وللوثائق: الدرجات كتقاد بوحدها.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "الشريط الجانبي والرؤوس؛ وفـPDF الغلاف والعناوين.",
+  "Vuoto: si usa il colore del marchio.": "خاوي: كيتستعمل لون العلامة.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "التصاور كيتسجلو ملي كتحطهم، والباقي بـ«حفظ الماركة».",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "كيرجع الألوان والسمية و«Powered by» للأصل. اللوغو والأيقونة والعناوين كيبقاو.",
+  "Si aggiorna mentre scegli.": "كتبدل وانت كتختار.",
+  "Colori dell’azienda": "ألوان الشركة",
 };
 export default dizionario;

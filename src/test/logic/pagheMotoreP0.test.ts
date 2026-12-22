@@ -3,10 +3,13 @@
 // La fixture è il testo di una prima nota STPRIM reale (settembre 2026), anonimizzato: ditta, CF,
 // indirizzo e utente sostituiti, importi intatti. Le 17 voci attese sono quelle del prospetto della
 // consulente, controllate a mano riga per riga.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { leggiPrimaNota } from "@/lib/paghe/primaNotaConsulente";
+
+// Ogni prova avvia un Postgres in memoria: su una macchina carica 5 secondi non bastano.
+vi.setConfig({ testTimeout: 30_000 });
 
 const MIGRAZIONE = "supabase/migrations/20291227100000_paghe_p0_motore.sql";
 const sql = readFileSync(MIGRAZIONE, "utf8");

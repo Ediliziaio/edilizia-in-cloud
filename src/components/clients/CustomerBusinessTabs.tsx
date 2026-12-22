@@ -818,7 +818,7 @@ function EmailConversationsTab({
                     </Badge>
                   )}
                   {highPriority && (
-                    <Badge variant="outline" className="h-5 border-orange-200 bg-orange-50 px-1.5 text-[10px] text-orange-700">
+                    <Badge variant="outline" className="h-5 border-allerta-200 bg-allerta-50 px-1.5 text-[10px] text-allerta-700">
                       {t("Priorità")}
                     </Badge>
                   )}

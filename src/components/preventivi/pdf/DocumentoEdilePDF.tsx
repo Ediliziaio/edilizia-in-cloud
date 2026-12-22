@@ -28,7 +28,7 @@ import { percentualeIt } from "@/lib/preventivi/percentuale";
 import { htmlToRichBlocks } from "@/lib/ristrutturazione/richTextPdf";
 import { promoDelPreventivo, rataDelPreventivoPdf } from "@/lib/preventivi/finanziamentoLite";
 import { fraseValiditaChiusura } from "@/lib/preventivi/validitaOfferta";
-import { creaTema, secondarioDelModello, coloriCopertina, copertinaInTinta, type TemaDocumento } from "./temaDocumento";
+import { creaTema, coloriCopertina, copertinaInTinta, type TemaDocumento } from "./temaDocumento";
 import { chiaveLibera, ordineEffettivo } from "./ordineCapitoli";
 import { edileSectionDestination } from "./sectionDestinations";
 import { IconaPdf } from "./IconaPdf";
@@ -1447,8 +1447,8 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
   // così il cliente approva le stesse (31/10/2026). Le condizioni si stampano solo fuori dalla bozza locale.
   segnaClausoleDelDocumento(clausoleStampateEdile(dati));
   const tema = creaTema({
-    // Il secondario dei modelli: filetti, numeri, occhielli, totali. I valori di serie mai scelti valgono «vuoto».
-    primario: modello.colorePrimario, secondario: secondarioDelModello(modello.coloreSecondario), accento: modello.coloreAccento,
+    // Il secondario fa filetti, numeri, occhielli e totali; quale vale lo decide `secondarioDelDocumento`.
+    primario: modello.colorePrimario, secondario: modello.coloreSecondario, accento: modello.coloreAccento,
     tipografia: modello.tipografia,
   });
 

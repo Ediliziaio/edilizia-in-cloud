@@ -33,6 +33,8 @@ import {
 } from "@/hooks/useBrandingByDomain";
 import { isValidHexColor, coloriApplicati, usesPlatformColors, SECONDARIO_DI_SERIE_STORICO } from "@/lib/brandTheme";
 import { coloriDelLogo, coloriSiConfondono, paletteDaColore, rampaBrand, hexValido } from "@/lib/brandPalette";
+import { accentoDocumento, evidenzaDocumento } from "../../../../supabase/functions/_shared/stileDocumenti";
+import { marchioScelto } from "../../../../supabase/functions/_shared/temaColori";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useQueryClient } from "@tanstack/react-query";
@@ -52,8 +54,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Loader2, Upload, Palette, Lock, HeadphonesIcon, Globe, Copy,
-  CheckCircle2, RefreshCw, Image as ImageIcon, Wand2, Monitor, LogIn, Save,
+  Loader2, Upload, Lock, HeadphonesIcon, Globe, Copy,
+  CheckCircle2, RefreshCw, FileText, Image as ImageIcon, Wand2, Monitor, LogIn, Save,
 } from "lucide-react";
 import { LogoUploader } from "@/components/settings/LogoUploader";
 import { UnlockFeatureDialog } from "@/components/feature-preview/UnlockFeatureDialog";
@@ -175,6 +177,27 @@ function HexColorInput({
   );
 }
 
+/** Un colore o una coppia da provare con un clic: il cerchio è diviso a metà quando i colori sono due. */
+function PallinoColore({ nome, titolo, colori, scelto, disabled, onClick }: {
+  nome: string; titolo: string; colori: string[]; scelto: boolean; disabled: boolean; onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={nome}
+      aria-pressed={scelto}
+      title={titolo}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "h-7 w-7 rounded-full ring-offset-2 ring-offset-background transition-shadow hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        scelto && "ring-2 ring-foreground hover:ring-foreground",
+      )}
+      style={{ background: colori.length > 1 ? `linear-gradient(90deg, ${colori[0]} 50%, ${colori[1]} 50%)` : colori[0] }}
+    />
+  );
+}
+
 /** Colori proposti: un clic e la palette si ricava da sola. */
 const COLORI_SUGGERITI = ["#1E40AF", "#0F766E", "#15803D", "#B45309", "#B91C1C", "#7E22CE", "#BE185D", "#334155"];
 
@@ -201,7 +224,7 @@ function AnteprimaPiattaforma({
   logoUrl?: string | null; nome: string; sfondoLogin?: string | null;
 }) {
   const tr = useT();
-  const [vista, setVista] = useState<"piattaforma" | "accesso">("piattaforma");
+  const [vista, setVista] = useState<"piattaforma" | "documento" | "accesso">("piattaforma");
   const colori = { primaryColor: primary, secondaryColor: secondary, accentColor: accent, textOnPrimary };
   const c = coloriApplicati(colori);
   // Colori di serie: marchio e barra restano quelli del tema; un secondario scelto cambia solo i bottoni.
@@ -221,10 +244,13 @@ function AnteprimaPiattaforma({
     <span className="truncate text-xs font-semibold" style={{ color: marchio }}>{nome || tr("La tua azienda")}</span>
   );
   const voci = ["Commesse", "Clienti", "Calendario"];
+  // Come nei PDF: titoli nel marchio, evidenze nel secondario scurito quanto serve per leggersi (evidenzaDocumento).
+  const titoliPdf = accentoDocumento({ coloreAzienda: marchioScelto(primary) ?? (conSecondario ? primary : null) });
+  const evidenzaPdf = evidenzaDocumento({ coloreAzienda: marchioScelto(primary) ?? (conSecondario ? primary : null), secondarioAzienda: conSecondario ? secondary : null });
   return (
     <div className="space-y-3">
       <div className="inline-flex rounded-md border p-0.5 text-xs" role="tablist" aria-label={tr("Vista anteprima")}>
-        {([["piattaforma", "Piattaforma", Monitor], ["accesso", "Accesso", LogIn]] as const).map(([k, t, Icona]) => (
+        {([["piattaforma", "Piattaforma", Monitor], ["documento", "Documento", FileText], ["accesso", "Accesso", LogIn]] as const).map(([k, t, Icona]) => (
           <button
             key={k}
             type="button"
@@ -273,6 +299,26 @@ function AnteprimaPiattaforma({
             </div>
           </div>
         </div>
+      ) : vista === "documento" ? (
+        <div className="flex justify-center rounded-lg border bg-slate-100 p-3">
+          <div className="w-52 space-y-2.5 bg-white p-3 text-[8px] text-slate-600 shadow-md">
+            <div className="flex items-end justify-between gap-2 border-b-2 pb-1.5" style={{ borderColor: evidenzaPdf }}>
+              <div className="flex h-6 min-w-0 max-w-[60%] items-center">{logo}</div>
+              <span className="text-[9px] font-semibold text-slate-800">{tr("Preventivo")}</span>
+            </div>
+            <p className="font-bold uppercase tracking-wide" style={{ color: titoliPdf }}>{tr("Lavorazioni")}</p>
+            {["w-4/5", "w-3/5", "w-2/3"].map((larghezza) => (
+              <div key={larghezza} className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                <span className={cn("h-1 rounded bg-slate-200", larghezza)} />
+                <span className="h-1 w-6 rounded bg-slate-200" />
+              </div>
+            ))}
+            <div className="flex items-baseline justify-between rounded bg-slate-50 px-2 py-1.5">
+              <span className="font-semibold text-slate-800">{tr("Totale")}</span>
+              <span className="text-xs font-bold" style={{ color: evidenzaPdf }}>€ 48.250</span>
+            </div>
+          </div>
+        </div>
       ) : (
         <div
           className="flex h-44 items-center justify-center overflow-hidden rounded-lg border bg-slate-100"
@@ -293,7 +339,9 @@ function AnteprimaPiattaforma({
       )}
 
       {scurito && (
-        <p className="text-[11px] text-muted-foreground">{tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
+        <p className="text-[11px] text-muted-foreground">{conSecondario
+          ? tr("Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })
+          : tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
       )}
       {conSecondario && isValidHexColor(primary) && coloriSiConfondono(primary, secondary) && (
         <p role="status" className="text-[11px] text-amber-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>
@@ -828,7 +876,7 @@ export default function SettingsBranding() {
             <ImageIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {t("Logo aziendale")}
           </TitoloRiquadro>
           <CardDescription>
-            {t("È lo stesso logo della barra laterale, delle email, dei preventivi in PDF, del portale clienti e della pagina di accesso: dove ne imposti uno diverso (un modello PDF, le preferenze email) vale quello. Lo cambi qui o in")}{" "}
+            {t("Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in")}{" "}
             <Link to="/azienda/impostazioni/profilo#logo" className="underline">{t("Profilo aziendale")}</Link>.
           </CardDescription>
         </CardHeader>
@@ -892,39 +940,38 @@ export default function SettingsBranding() {
       {/* Full branding config — only if white-label enabled */}
       {isWhiteLabel && (
         <>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <Palette className="h-5 w-5" aria-hidden="true" /> {t("Marchio personalizzato")}
-            </h2>
-            <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-200">{wlGate.isIncludedInPlan ? t("Incluso nel piano") : t("Attivo")}</Badge>
-          </div>
-
-          <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-6">
+          <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-4">
             {imageSyncPatch && <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">
               <span>{t("Immagini salvate nell'azienda. La pagina di accesso deve ancora essere aggiornata.")}</span>
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={retryImageSync}>{t("Riprova sincronizzazione immagini")}</Button>
             </AlertDescription></Alert>}
-            <TabsList>
-              <TabsTrigger value="aspetto">{t("Aspetto")}</TabsTrigger>
-              <TabsTrigger value="indirizzo">{t("Indirizzo web")}</TabsTrigger>
-            </TabsList>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <div className="mr-auto flex items-center gap-2">
+                <h2 className="text-lg font-semibold">{t("Marchio personalizzato")}</h2>
+                <Badge variant="outline" className="font-normal text-muted-foreground">{wlGate.isIncludedInPlan ? t("Incluso nel piano") : t("Attivo")}</Badge>
+              </div>
+              <TabsList>
+                <TabsTrigger value="aspetto">{t("Aspetto")}</TabsTrigger>
+                <TabsTrigger value="indirizzo">{t("Indirizzo web")}</TabsTrigger>
+              </TabsList>
+            </div>
 
             <TabsContent value="aspetto" className="mt-0 space-y-4">
               {/* «Salva marchio» resta in vista mentre si scorre (prima era in fondo alla pagina, anche sotto «Indirizzo web»
                   dove non serve). In alto e non in basso: da telefono la barra di navigazione galleggia sul fondo. */}
               <div
                 className={cn(
-                  "settings-save-bar sticky top-2 z-20 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur",
-                  !barraInUso && "max-sm:hidden",
+                  "flex flex-wrap items-center justify-end gap-3 px-4 py-3",
+                  barraInUso ? "settings-save-bar" : "border border-transparent max-sm:hidden",
                 )}
               >
-                <p role="status" className="mr-auto min-w-0 text-xs">
+                <p role="status" className="mr-auto min-w-0 text-xs max-sm:basis-full">
                   {isDirty ? (
                     <span className="text-amber-700">{t("Modifiche non salvate")}</span>
                   ) : syncNeeded ? (
                     <span className="text-amber-700">{t("Marchio salvato. La pagina di accesso non è ancora aggiornata: riprova.")}</span>
                   ) : (
-                    <span className="text-muted-foreground">{t("Colori, nome e «Powered by» si salvano qui; le immagini, appena le carichi.")}</span>
+                    <span className="text-muted-foreground">{t("Nessuna modifica da salvare")}</span>
                   )}
                 </p>
                 <Button size="sm" variant="outline" onClick={resetForm} disabled={!canEdit || !isDirty || saving}>
@@ -940,36 +987,32 @@ export default function SettingsBranding() {
               <div className="space-y-6">
                 {/* 1 · COLORI — si sceglie UN colore (o si prende dal logo) e il resto si ricava da solo. */}
                 <Card>
-                  <CardHeader>
-                    <TitoloRiquadro className="text-base flex items-center gap-2">
-                      <Palette className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {t("Colori")}
-                    </TitoloRiquadro>
-                    <CardDescription>
-                      {t("I colori standard restano invariati finché non scegli e salvi quelli della tua azienda. Scegli i due colori del tuo marchio: le tinte si adattano da sole e restano sempre leggibili.")}
-                    </CardDescription>
-                    {!canChangeColors && (
-                      <CardDescription className="text-amber-600">{t("Il tuo piano ({name}) non include i colori personalizzati.", { name: String(wlGate.name ?? "") })}</CardDescription>
-                    )}
-                  </CardHeader>
-                  <CardContent className="space-y-5">
+                  <CardHeader className="gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-1.5">
+                      <TitoloRiquadro className="text-base">{t("Colori")}</TitoloRiquadro>
+                      <CardDescription>{t("Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.")}</CardDescription>
+                      {!canChangeColors && !wlGate.isLoading && (
+                        <CardDescription className="text-amber-600">{t("Il tuo piano ({name}) non include i colori personalizzati.", { name: String(wlGate.name ?? "") })}</CardDescription>
+                      )}
+                    </div>
                     <RadioGroup
                       aria-label={t("Modalità colori")}
                       value={standardColors ? "standard" : "personalizzati"}
                       disabled={!canEdit || !canChangeColors}
                       onValueChange={changeColorMode}
-                      className="grid gap-3 sm:grid-cols-2"
+                      className="grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-muted p-1"
                     >
-                      <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3" htmlFor="bnd-colori-standard">
-                        <RadioGroupItem id="bnd-colori-standard" value="standard" />
-                        <span><span className="block font-medium text-sm">{t("Colori standard")}</span><span className="text-xs text-muted-foreground">{t("Aspetto originale di EdiliziaInCloud")}</span></span>
-                      </label>
-                      <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3" htmlFor="bnd-colori-personalizzati">
-                        <RadioGroupItem id="bnd-colori-personalizzati" value="personalizzati" />
-                        <span><span className="block font-medium text-sm">{t("Colori personalizzati")}</span><span className="text-xs text-muted-foreground">{t("Scegli i colori della tua azienda")}</span></span>
-                      </label>
+                      {([["standard", "Colori standard"], ["personalizzati", "Colori personalizzati"]] as const).map(([valore, nome]) => (
+                        <label key={valore} htmlFor={`bnd-colori-${valore}`}
+                          className="relative flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-center text-xs font-medium text-muted-foreground transition-colors focus-within:ring-2 focus-within:ring-ring has-[[data-state=checked]]:bg-background has-[[data-state=checked]]:text-foreground has-[[data-state=checked]]:shadow-sm has-[:disabled]:cursor-not-allowed">
+                          <RadioGroupItem id={`bnd-colori-${valore}`} value={valore} className="absolute inset-0 h-full w-full cursor-[inherit] opacity-0 disabled:opacity-0" />
+                          {t(nome)}
+                        </label>
+                      ))}
                     </RadioGroup>
-                    {standardColors && <p className="text-sm text-muted-foreground">{t("Sono selezionati i colori standard. Scegli «Colori personalizzati» per modificarli, poi salva il marchio.")}</p>}
-                    <fieldset disabled={standardColors || !canEdit || !canChangeColors} className="space-y-5 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
+                  </CardHeader>
+                  <CardContent>
+                    <fieldset disabled={standardColors || !canEdit || !canChangeColors} className="space-y-6 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <HexColorInput
                         id="bnd-colore-marchio"
@@ -981,7 +1024,7 @@ export default function SettingsBranding() {
                             : { ...f, brand_primary_color: v }
                         ))}
                         disabled={!canEdit || !canChangeColors}
-                        hint={t("Intestazioni, blocchi scuri e barra laterale; nei PDF copertina e fasce.")}
+                        hint={t("Barra laterale e intestazioni; nei PDF copertina e titoli.")}
                       />
                       <div className="space-y-1">
                         <HexColorInput
@@ -993,7 +1036,7 @@ export default function SettingsBranding() {
                           vuoto={{ colore: form.brand_primary_color, testo: t("Come il marchio") }}
                           hint={form.brand_secondary_color
                             ? t("Bottoni, link ed evidenze; nei PDF filetti, numeri e totali.")
-                            : t("Vuoto: si usa il colore del marchio, come finora.")}
+                            : t("Vuoto: si usa il colore del marchio.")}
                         />
                         {form.brand_secondary_color && (
                           <Button
@@ -1008,83 +1051,49 @@ export default function SettingsBranding() {
                         )}
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-end gap-4">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!canEdit || !canChangeColors || !effectiveCompany?.logo_url || leggendoLogo}
-                        onClick={usaColoriDelLogo}
-                      >
-                        {leggendoLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Wand2 className="h-4 w-4 mr-2" aria-hidden="true" />}
-                        {t("Usa i colori del logo")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={!canEdit || !canChangeColors}
-                        onClick={() => setForm((f) => ({ ...f, ...STANDARD_COLORS }))}
-                      >
-                        {t("Colori di EdiliziaInCloud")}
-                      </Button>
-                    </div>
-
-                    <div role="group" aria-labelledby="bnd-coppie-pronte" className="space-y-1.5">
-                      <p id="bnd-coppie-pronte" className="text-xs font-medium leading-none">{t("Coppie pronte")}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {COPPIE_SUGGERITE.map((c) => {
-                          const scelta = !standardColors
-                            && form.brand_primary_color.toUpperCase() === c.marchio
-                            && form.brand_secondary_color.toUpperCase() === c.bottoni;
-                          return (
-                            <button
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium leading-none">{t("Suggeriti")}</p>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!canEdit || !canChangeColors || !effectiveCompany?.logo_url || leggendoLogo}
+                          onClick={usaColoriDelLogo}
+                        >
+                          {leggendoLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Wand2 className="h-4 w-4 mr-2" aria-hidden="true" />}
+                          {t("Usa i colori del logo")}
+                        </Button>
+                        <div role="group" aria-label={t("Coppie pronte")} className="flex flex-wrap gap-2">
+                          {COPPIE_SUGGERITE.map((c) => (
+                            <PallinoColore
                               key={c.nome}
-                              type="button"
-                              aria-label={t("Usa la coppia {nome}", { nome: t(c.nome) })}
-                              aria-pressed={scelta}
-                              title={t(c.nome)}
+                              nome={t("Usa la coppia {nome}", { nome: t(c.nome) })}
+                              titolo={t(c.nome)}
+                              colori={[c.marchio, c.bottoni]}
+                              scelto={!standardColors && form.brand_primary_color.toUpperCase() === c.marchio && form.brand_secondary_color.toUpperCase() === c.bottoni}
                               disabled={!canEdit || !canChangeColors}
                               onClick={() => setForm((f) => ({ ...f, ...coloriDaPalette(paletteDaColore(c.marchio)), brand_secondary_color: c.bottoni }))}
-                              className={`inline-flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-xs transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 ${
-                                scelta ? "border-foreground ring-2 ring-offset-1 ring-offset-background" : ""
-                              }`}
-                            >
-                              <span className="flex h-5 w-5 overflow-hidden rounded-full border border-white shadow" aria-hidden="true">
-                                <span className="h-full w-1/2" style={{ backgroundColor: c.marchio }} />
-                                <span className="h-full w-1/2" style={{ backgroundColor: c.bottoni }} />
-                              </span>
-                              {t(c.nome)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div role="group" aria-labelledby="bnd-colori-pronti" className="space-y-1.5">
-                      <p id="bnd-colori-pronti" className="text-xs font-medium leading-none">{t("Oppure scegli solo il colore del marchio")}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {COLORI_SUGGERITI.map((hex) => {
-                          const scelto = !standardColors && form.brand_primary_color.toUpperCase() === hex;
-                          return (
-                            <button
+                            />
+                          ))}
+                        </div>
+                        <div role="group" aria-label={t("Oppure scegli solo il colore del marchio")} className="flex flex-wrap gap-2 sm:border-l sm:pl-4">
+                          {COLORI_SUGGERITI.map((hex) => (
+                            <PallinoColore
                               key={hex}
-                              type="button"
-                              aria-label={t("Usa il colore {hex}", { hex: String(hex ?? "") })}
-                              aria-pressed={scelto}
-                              title={hex}
+                              nome={t("Usa il colore {hex}", { hex })}
+                              titolo={hex}
+                              colori={[hex]}
+                              scelto={!standardColors && form.brand_primary_color.toUpperCase() === hex}
                               disabled={!canEdit || !canChangeColors}
                               onClick={() => setForm((f) => ({ ...f, ...coloriDaPalette(paletteDaColore(hex)) }))}
-                              className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50 ${
-                                scelto ? "border-foreground ring-2 ring-offset-2 ring-offset-background" : "border-white shadow"
-                              }`}
-                              style={{ backgroundColor: hex }}
                             />
-                          );
-                        })}
+                          ))}
+                        </div>
                       </div>
                     </div>
 
-                    <details className="rounded-lg border px-4 py-3 text-sm">
-                      <summary className="cursor-pointer select-none font-medium">{t("Regola i dettagli")}</summary>
+                    <details className="border-t pt-4 text-sm">
+                      <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">{t("Regola i dettagli")}</summary>
                       <div className="mt-4 grid gap-4 sm:grid-cols-2">
                         <HexColorInput
                           id="bnd-sfondo-voci"
@@ -1113,7 +1122,7 @@ export default function SettingsBranding() {
                   <CardHeader>
                     <TitoloRiquadro className="text-base">{t("Nome e immagini")}</TitoloRiquadro>
                     <CardDescription>
-                      {t("Come si presenta la piattaforma ai tuoi utenti e ai tuoi clienti. Le immagini si salvano appena le carichi; il nome e «Powered by» con «Salva marchio».")}
+                      {t("Le immagini si salvano appena le carichi, il resto con «Salva marchio».")}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
@@ -1193,7 +1202,7 @@ export default function SettingsBranding() {
                           disabled={!canEdit || !canLoginPage}
                         />
                         {brand.brand_login_bg_url && <Button variant="ghost" size="sm" disabled={!canEdit || !canLoginPage} onClick={() => handleRemoveImage("brand_login_bg_url")} aria-label={t("Rimuovi lo sfondo della pagina di accesso")}>{t("Rimuovi")}</Button>}
-                        {!canLoginPage && <p className="text-[10px] text-amber-600">{t("Non incluso nel tuo piano")}</p>}
+                        {!canLoginPage && !wlGate.isLoading && <p className="text-[10px] text-amber-600">{t("Non incluso nel tuo piano")}</p>}
                       </div>
                     </div>
 
@@ -1201,7 +1210,7 @@ export default function SettingsBranding() {
                       <div className="min-w-0">
                         <Label htmlFor="bnd-hide-pby">{t("Nascondi «Powered by EdiliziaInCloud»")}</Label>
                         <p className="text-xs text-muted-foreground">{t("Toglie la scritta «Powered by EdiliziaInCloud» dalla piattaforma e dalle email.")}</p>
-                        {!canHidePoweredBy && <p className="text-[10px] text-amber-600 mt-1">{t("Non incluso nel tuo piano")}</p>}
+                        {!canHidePoweredBy && !wlGate.isLoading && <p className="text-[10px] text-amber-600 mt-1">{t("Non incluso nel tuo piano")}</p>}
                       </div>
                       <Switch
                         id="bnd-hide-pby"
@@ -1214,12 +1223,12 @@ export default function SettingsBranding() {
                 </Card>
 
                 {/* Ripristino */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-1">
                   <p className="text-sm text-muted-foreground">
-                    {t("Vuoi tornare all'aspetto originale? Cambiano colori, nome e «Powered by»; logo, icona e indirizzi restano.")}
+                    {t("Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.")}
                   </p>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
                     disabled={!canEdit || resetting || saving}
                     onClick={() => setConfirmResetSystem(true)}
@@ -1235,7 +1244,7 @@ export default function SettingsBranding() {
                 <Card>
                   <CardHeader className="pb-3">
                     <TitoloRiquadro className="text-base">{t("Anteprima")}</TitoloRiquadro>
-                    <CardDescription>{t("Si aggiorna mentre scegli. Dopo «Salva marchio» la vedono tutti gli utenti.")}</CardDescription>
+                    <CardDescription>{t("Si aggiorna mentre scegli.")}</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <AnteprimaPiattaforma

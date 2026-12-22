@@ -2,7 +2,7 @@
 import { bilancioCee } from "@/lib/contabilita/bilancioCee";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   contoPaghe,
   propostePaghe,
@@ -12,6 +12,9 @@ import {
   contoInsolito,
 } from "@/lib/contabilita/standardPaghe";
 import type { ContoContabile } from "@/lib/contabilita/libroGiornale";
+
+// Ogni prova avvia un Postgres in memoria: su una macchina carica 5 secondi non bastano.
+vi.setConfig({ testTimeout: 30_000 });
 
 it("distingue il verso degli arrotondamenti e non riusa codici già assegnati", () => {
   for (const key of ["arrInps", "arrNetto"]) {

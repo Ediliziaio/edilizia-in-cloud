@@ -160,7 +160,7 @@ export function WeatherBadgeMulti({ locations, size = "sm", showTemp = false }: 
                 <div key={i} className={cn(
                   "rounded px-1.5 py-1 border-l-2",
                   isLocHeavy ? "bg-red-50 border-l-red-500 dark:bg-red-900/20" :
-                  isLocRainy ? "bg-orange-50 border-l-orange-400 dark:bg-orange-900/20" :
+                  isLocRainy ? "bg-allerta-50 border-l-allerta-400 dark:bg-allerta-900/20" :
                   "bg-muted/40 border-l-green-400"
                 )}>
                   {/* Riga 1: Ordine + Cliente */}

@@ -104,6 +104,9 @@ export function rgbElenco(hex: string): string {
  */
 export const COLORE_DI_FABBRICA_MARCHIO = "#1E40AF";
 
+/** Il colore con cui nasce `anagrafica_azienda.colore_primario`, quello delle fatture: neanche questo è una scelta. */
+export const COLORE_FATTURA_DI_SERIE = "#0EA5E9";
+
 /** Il colore del marchio, solo se l'azienda l'ha scelto davvero. */
 export function marchioScelto(delMarchio: unknown): string | null {
   const marchio = normalizzaHex(delMarchio);

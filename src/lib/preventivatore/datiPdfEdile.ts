@@ -44,6 +44,7 @@ export interface AziendaDelPdf {
   website?: string | null;
   logo_url?: string | null;
   colore_marca?: string | null;
+  colore_secondario?: string | null;
   logo_chiaro_url?: string | null;
 }
 
@@ -52,7 +53,7 @@ export const chiaveAziendaDelPdf = (companyId: string | null | undefined) => ["p
 export async function leggiAziendaDelPdf(companyId: string): Promise<AziendaDelPdf | null> {
   const { data, error } = await supabase
     .from("companies")
-    .select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, website, logo_url, brand_primary_color, brand_logo_dark_url")
+    .select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, website, logo_url, brand_primary_color, brand_secondary_color, brand_logo_dark_url")
     .eq("id", companyId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -75,6 +76,7 @@ export async function leggiAziendaDelPdf(companyId: string): Promise<AziendaDelP
     // Il kit del marchio: il colore vale quando il modello è rimasto a quello di fabbrica, il logo chiaro va
     // sulla copertina scura (dal 22/09/2026).
     colore_marca: data.brand_primary_color ?? null,
+    colore_secondario: data.brand_secondary_color ?? null,
     logo_chiaro_url: data.brand_logo_dark_url ?? null,
   };
 }

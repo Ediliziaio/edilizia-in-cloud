@@ -14,10 +14,10 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { descrizioneRiga, gruppiF24, type RigaF24 } from "@/lib/paghe/riepilogoF24";
-import { PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, colore, margineInferioreDocumento, pagina, st, tabella } from "@/components/documenti/stileDocumentoPdf";
+import { PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, evidenzaPdf, colore, margineInferioreDocumento, pagina, st, tabella } from "@/components/documenti/stileDocumentoPdf";
 
 export interface RiepilogoF24Props {
-  azienda: { name: string; logo_url?: string | null; colore?: string | null };
+  azienda: { name: string; logo_url?: string | null; colore?: string | null; coloreSecondario?: string | null };
   societarie?: string[];
   companyId?: string | null;
   titoloMese: string; // «settembre 2026»
@@ -80,6 +80,7 @@ function Controllo({ ok, testo }: { ok: boolean; testo: string }) {
 
 export function RiepilogoF24PDF(p: RiepilogoF24Props) {
   const accento = accentoPdf(p.companyId, p.azienda.colore);
+  const evidenza = evidenzaPdf(p.companyId, { marchio: p.azienda.colore, secondario: p.azienda.coloreSecondario });
   const righePiede = p.societarie?.length ? p.societarie : [p.azienda.name];
   const margineBasso = margineInferioreDocumento(p.companyId, righePiede.length);
   const gruppi = gruppiF24(p.righe);
@@ -89,13 +90,13 @@ export function RiepilogoF24PDF(p: RiepilogoF24Props) {
       <Page size="A4" style={[styles.page, { paddingBottom: margineBasso }]} wrap>
         <PiedeDocumento righe={righePiede} companyId={p.companyId} />
 
-        <TestataDocumento logo={p.azienda.logo_url} ragioneSociale={p.azienda.name} companyId={p.companyId} accento={accento}
+        <TestataDocumento logo={p.azienda.logo_url} ragioneSociale={p.azienda.name} companyId={p.companyId} accento={evidenza}
           titolo="Riepilogo F24" sotto={[`Competenza ${p.titoloMese}`, `Versamento del ${giorno(p.dataVersamento)}`]} stato={p.statoPagamento} />
 
         <View style={styles.numeri}>
           <Numero etichetta="Debiti" valore={soldi(p.totaleDebiti)} />
           <Numero etichetta="Crediti compensati" valore={soldi(p.totaleCrediti)} />
-          <Numero etichetta="Saldo da versare" valore={soldi(p.saldo)} accento={accento} />
+          <Numero etichetta="Saldo da versare" valore={soldi(p.saldo)} accento={evidenza} />
         </View>
 
         <TitoloSezione accento={accento} primo>Controlli</TitoloSezione>
