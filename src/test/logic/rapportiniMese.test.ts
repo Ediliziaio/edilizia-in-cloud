@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  andamentoMese, feriali, filtraRapportini, giorniDelMese, intensita, mappaMese, meseValido, nomeCantiere, oreDi,
+  andamentoMese, cantiereSuDueRighe, codiceAccanto, codiceParlante, feriali, filtraRapportini, giorniDelMese, intensita, mappaMese, meseValido, nomeCantiere, oreDi,
   perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, totaliRapportini, type RapportinoRiga,
 } from "@/lib/orders/rapportiniMese";
 
@@ -164,4 +164,27 @@ it("conserva il quarto d'ora fra riga, aggregazioni, mappa e CSV", () => {
   expect(perPersona(righe)[0].ore).toBe(7.25);
   expect(mappaMese(righe).righe[0].celle["2026-09-02"].ore).toBe(7.25);
   expect(righeCsv(righe, false)[0].ore).toBe("7,25");
+});
+
+describe("il nome del cantiere scritto nel codice commessa", () => {
+  const hotel = { order_code: "HOTEL CENTRALE - TAORMINA", description: "Realizzazione impianti tecnologici", client_name: null };
+
+  it("distingue un nome da un numero di commessa", () => {
+    for (const c of ["HOTEL CENTRALE - TAORMINA", "DI ROSSI MARIO", "UNIVERSITA' CENTRALE", "12-Rossi-Milano", "MAGAZZINO"]) expect(codiceParlante(c), c).toBe(true);
+    for (const c of ["O-12", "ORD-2026-001", "COMMESSA-26-3", "COMM26-4", "2026/14", "AP-1-2", "", null]) expect(codiceParlante(c), String(c)).toBe(false);
+  });
+
+  it("senza cliente vince il codice a parole, non la descrizione dei lavori, e non si ripete", () => {
+    expect(nomeCantiere({ order: hotel })).toBe("HOTEL CENTRALE - TAORMINA");
+    expect(codiceAccanto(hotel)).toBe("");
+    expect(nomeCantiere({ order: { ...hotel, order_code: "O-12" } })).toBe("Realizzazione impianti tecnologici");
+    expect(nomeCantiere({ order: { ...hotel, client_name: "Rossi" } })).toBe("Rossi");
+  });
+
+  it("su due righe il codice si vede sempre", () => {
+    expect(cantiereSuDueRighe(hotel)).toEqual({ titolo: "HOTEL CENTRALE - TAORMINA", dettaglio: "Realizzazione impianti tecnologici" });
+    expect(cantiereSuDueRighe({ order_code: "O-12", client_name: "Rossi", description: "Tetto" })).toEqual({ titolo: "Rossi", dettaglio: "O-12 · Tetto" });
+    expect(cantiereSuDueRighe({ order_code: "O-12", description: "Tetto" })).toEqual({ titolo: "O-12", dettaglio: "Tetto" });
+    expect(cantiereSuDueRighe(null)).toEqual({ titolo: "Commessa non disponibile", dettaglio: "" });
+  });
 });

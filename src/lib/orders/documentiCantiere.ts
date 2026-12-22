@@ -1,5 +1,6 @@
 import {
   nomeCantiere,
+  nomeCommessa,
   oreDi,
   personeDi,
   statoDi,
@@ -90,10 +91,7 @@ export function linkGiornale(r: Pick<GiornaleRiga, "id" | "order_id">) {
 }
 
 export const nomeCantiereGiornale = (r: GiornaleRiga) =>
-  r.order?.client_name?.trim() ||
-  r.order?.description?.trim() ||
-  r.order?.order_code ||
-  "Cantiere";
+  nomeCommessa(r.order) || "Cantiere";
 
 export const COLONNE_DOCUMENTI_CANTIERE = [
   { key: "data", label: "Data" },
