@@ -72,6 +72,7 @@ import StepPdf from "./RistrutturazioneWizard/StepPdf";
 import { EsigenzeCliente } from "@/components/preventivatore/EsigenzeCliente";
 import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esigenze";
 import { ESIGENZE_DI_SERIE } from "@/lib/preventivatore/esigenzeDiSerie";
+import { misurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { IVA_PREDEFINITA_PCT } from "@/lib/preventivi/ivaPredefinita";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -342,6 +343,8 @@ export default function RistrutturazioneWizard() {
       titolo: titoloModello,
       ivaDefault: IVA_PREDEFINITA_PCT,
     });
+  // Le misure del passo 2, come sono a video adesso: il computo le propone alle voci.
+  const misure = useMemo(() => misurePasso2("ristrutturazione", form), [form]);
   const statoSalvataggio: StatoSalvataggio = isNew
     ? "nuovo"
     : (upsertMut.isPending || statoComputo === "salvando") ? "salvando"
@@ -596,6 +599,7 @@ export default function RistrutturazioneWizard() {
             aiContext={{ module: "ristrutturazione", title: model?.title ?? "Ristrutturazione", project: { ...detail.progetto, ...form }, template: templatePdf, media: detail.media }}
             model={model}
             media={detail.media}
+            misure={misure}
           />
         )}
         {currentStep === "media" && id && detail && (

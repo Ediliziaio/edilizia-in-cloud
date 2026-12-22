@@ -30,6 +30,8 @@ import { insiemeVoci, prezzoInCampo, rigaVoceLibera, totaleScelte, UNITA_A_MANO,
 import { fraseDiMisura } from "../../../supabase/functions/_shared/prezzarioUnita";
 import { leggiVociRecenti, registraVociRecenti, type VoceRecente } from "@/lib/moduli/vociRecenti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useMisurePasso2, useNomeGrandezza } from "@/components/preventivatore/MisurePasso2";
+import { misuraDellaVoce, type PropostaMisura } from "@/lib/preventivatore/misurePasso2";
 
 export type { VoceScelta } from "@/lib/moduli/scegliVoci";
 
@@ -101,11 +103,12 @@ function useVociAzienda(attivo: boolean) {
 }
 
 function Voce({ riga, scelta, presente, conFocus, mostraCampi, onFocusPreso, onCambia, onQuantita, onPrezzo, onUnita, onConferma }: {
-  riga: RigaScelta; scelta?: { quantita: string; prezzo: string; unita?: string }; presente: boolean; conFocus: boolean; onFocusPreso: () => void;
+  riga: RigaScelta; scelta?: { quantita: string; prezzo: string; unita?: string; dalPasso2?: PropostaMisura }; presente: boolean; conFocus: boolean; onFocusPreso: () => void;
   mostraCampi: boolean;
   onCambia: () => void; onQuantita: (q: string) => void; onPrezzo: (p: string) => void; onUnita: (u: string) => void; onConferma: () => void;
 }) {
   const tr = useT();
+  const nomeGrandezza = useNomeGrandezza();
   const [aperta, setAperta] = useState(false);
   // Telefono: il prezzo si tocca solo se serve.
   const [conPrezzo, setConPrezzo] = useState(false);
@@ -122,6 +125,9 @@ function Voce({ riga, scelta, presente, conFocus, mostraCampi, onFocusPreso, onC
             {riga.meta && <span className="truncate">{riga.meta}</span>}
             {riga.blocco && <span className="text-amber-700">{riga.blocco}</span>}
             {presente && <span className="inline-flex items-center gap-0.5 font-medium text-emerald-700"><Check className="h-3 w-3" />{tr("Già nel computo")}</span>}
+            {scelta?.dalPasso2 && scelta.quantita === prezzoInCampo(scelta.dalPasso2.valore) && (
+              <span className="font-medium text-emerald-700">{tr("quantità dal passo 2: {misura}", { misura: nomeGrandezza(scelta.dalPasso2.grandezza) })}{scelta.dalPasso2.stima ? ` · ${tr("stima")}` : ""}</span>
+            )}
           </span>
         </span>
       </button>
@@ -221,7 +227,8 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
   const [termine, setTermine] = useState("");
   const [fonte, setFonte] = useState<"listino" | "prezzario">("listino");
   const [scheda, setScheda] = useState<Scheda>({ tipo: "tutto" });
-  const [scelte, setScelte] = useState<Map<string, { riga: RigaScelta; quantita: string; prezzo: string; unita?: string }>>(new Map());
+  const [scelte, setScelte] = useState<Map<string, { riga: RigaScelta; quantita: string; prezzo: string; unita?: string; dalPasso2?: PropostaMisura }>>(new Map());
+  const passo2 = useMisurePasso2();
   const [capitoloScelto, setCapitoloScelto] = useState("");
   const companyId = useEffectiveCompanyId();
   const [recenti, setRecenti] = useState<VoceRecente[]>([]);
@@ -351,7 +358,11 @@ export function ScegliVociListino({ open, onOpenChange, onPick, targetCapitolo, 
     setScelte((prima) => {
       if (unitaPrezzo) return prima.has(r.chiave) ? new Map() : new Map([[r.chiave, { riga: r, quantita: "1", prezzo: prezzoInCampo(r.prezzo) }]]);
       const dopo = new Map(prima);
-      if (dopo.has(r.chiave)) dopo.delete(r.chiave); else dopo.set(r.chiave, { riga: r, quantita: r.chiedeQuantita ? "" : "1", prezzo: prezzoInCampo(r.prezzo) });
+      if (dopo.has(r.chiave)) { dopo.delete(r.chiave); return dopo; }
+      // Dal passo 2 solo quando la voce dice con certezza cosa misura (e nessun'altra la misura già): resta modificabile.
+      const dalPasso2 = passo2 && !r.unitaDaScegliere
+        ? misuraDellaVoce({ ...r.voce, descrizione: r.descrizione }, passo2.misure, [...passo2.voci, ...[...prima.values()].map((s) => s.riga.voce)]) ?? undefined : undefined;
+      dopo.set(r.chiave, { riga: r, quantita: dalPasso2 ? prezzoInCampo(dalPasso2.valore) : r.chiedeQuantita ? "" : "1", prezzo: prezzoInCampo(r.prezzo), dalPasso2 });
       return dopo;
     });
   };

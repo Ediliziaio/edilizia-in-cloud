@@ -1687,6 +1687,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/preventivatore/EsigenzeCliente.tsx",
     "src/components/preventivatore/GuscioEdile.tsx",
     "src/components/preventivatore/IndirizzoDeiLavori.tsx",
+    "src/components/preventivatore/MisurePasso2.tsx",
     "src/components/preventivatore/ModelloDelPreventivo.tsx",
     "src/components/preventivatore/PannelloAnteprima.tsx",
     "src/components/preventivatore/PdfDatiSalvatiGuard.tsx",
