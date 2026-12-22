@@ -1,7 +1,7 @@
 -- Commesse che oggi hanno il venduto delle fasi oltre contratto e varianti approvate, per azienda.
 -- SOLA LETTURA. Non eseguita in produzione da chi l'ha scritta (22/12/2026, conto economico A01).
 --
--- Stessa regola di 20291230090200: somma venduto fasi > contratto + varianti approvate + 1 centesimo.
+-- Stessa regola di 20291231110200: somma venduto fasi > contratto + varianti approvate + 1 centesimo.
 -- Queste commesse, dopo la migrazione, restano modificabili: rinomina, ribasso, chiusura e
 -- spostamento fra le fasi passano; solo un nuovo aumento chiede la conferma col motivo.
 -- «senza_contratto»: contratto zero o vuoto e fasi con un venduto. Sono le più probabili da sistemare

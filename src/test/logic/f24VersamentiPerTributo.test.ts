@@ -5,8 +5,10 @@ const sql = readFileSync("supabase/migrations/20290901190000_contabilita_f24_ver
 
 describe("F24 caricato dal PDF: la scrittura di pagamento è per codice tributo", () => {
   it("aggiorna entrambe le copie della funzione di generazione", () => {
-    expect(sql).toContain("private.commercial_rls_rpc_1159044(uuid,integer,uuid)");
-    expect(sql).toContain("private.commercial_raw_rpc_1159044(uuid,integer,uuid)");
+    expect(sql).toContain("'public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure::oid::text");
+    expect(sql).not.toContain("1159044");
+    expect(sql).toContain("private.commercial_rls_rpc_' || v_oid || '(uuid,integer,uuid)");
+    expect(sql).toContain("private.commercial_raw_rpc_' || v_oid || '(uuid,integer,uuid)");
   });
   it("legge le righe dell'F24 collegate alla scadenza, solo se il saldo coincide con il movimento", () => {
     expect(sql).toContain("v.scadenza_id = r.scadenza_id");

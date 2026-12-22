@@ -5,7 +5,7 @@ const company = "10000000-0000-4000-8000-000000000001",
   employee = "10000000-0000-4000-8000-000000000002";
 async function setup() {
   const db = new PGlite();
-  await db.exec(`create role anon;create role authenticated;create schema auth;
+  await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;
  create function cedolino_visibile_a_chi_chiede(uuid) returns boolean language sql stable as $$select coalesce(current_setting('test.allowed',true),'yes')='yes'$$;
  create table employees(id uuid primary key,company_id uuid,first_name text,last_name text,gross_salary numeric,monthly_hours numeric,is_active boolean);
  insert into employees values('${employee}','${company}','Persona','Test',4000,160,true);

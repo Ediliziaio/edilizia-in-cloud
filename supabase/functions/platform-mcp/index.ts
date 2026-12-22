@@ -3,6 +3,7 @@ import { fatturatoPeriodo, normalizzaRegistroVendite } from "./registroVendite.m
 import { moduloAttivo } from "../_shared/moduloAttivo.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
+// 22/12/2026: ripubblicata per planimetria-genera/costruisci (porte vicine a uno spigolo sporgente).
 // ═══════════════════════════════════════════════════════════════════════════
 // platform-mcp — Server MCP nativo di Edilizia in Cloud
 //

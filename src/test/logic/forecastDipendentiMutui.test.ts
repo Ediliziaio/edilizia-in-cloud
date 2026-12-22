@@ -89,3 +89,26 @@ describe("previsionale: lo stipendio con la sua scadenza non si conta due volte 
     expect(ids(s).find((x) => x.id === "cedolino:c1")).toBeDefined();
   });
 });
+
+describe("previsionale: F24 letto dal PDF del consulente (22/12/2026)", () => {
+  const f24 = (righe: { codice: string | null; causale: string | null; debito: number; anno: number; mese: number }[]) =>
+    [{ id: "v1", anno: 2026, mese: 10, righe }];
+  it("toglie le stime dei cedolini di quel mese: la sua scadenza c'è già", () => {
+    const s = emptyForecastSources();
+    s.payroll = [cedolino()];
+    s.f24Consulente = f24([
+      { codice: "1001", causale: null, debito: 300, anno: 2026, mese: 10 },
+      { codice: null, causale: "DM10", debito: 600, anno: 2026, mese: 10 },
+    ]);
+    expect(ids(s).filter((x) => x.id.startsWith("f24-"))).toEqual([]);
+  });
+  it("senza contributi nel PDF, la stima INPS resta; e resta quella dei cedolini di un altro mese", () => {
+    const s = emptyForecastSources();
+    s.payroll = [cedolino(), cedolino({ id: "c2", mese: 11, data_pagamento: "2026-12-10" })];
+    s.f24Consulente = f24([{ codice: "1001", causale: null, debito: 300, anno: 2026, mese: 10 }]);
+    const m = ids(s);
+    expect(m.find((x) => x.id === "f24-1001:2026-11")).toBeUndefined();
+    expect(m.find((x) => x.id === "f24-inps:2026-10")).toBeDefined();
+    expect(m.find((x) => x.id === "f24-1001:2026-12")).toBeDefined();
+  });
+});

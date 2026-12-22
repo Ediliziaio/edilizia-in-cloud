@@ -1,3 +1,17 @@
+-- Una fattura ricevuta che entra da un XML diventa un costo da sola (22/12/2026).
+--
+-- Prima l'importazione salvava la riga e si fermava: finché qualcuno non premeva «Contabilizza»,
+-- la fattura non era un costo, e segnarla pagata non bastava (il saldo conta i pagamenti del
+-- costo). 872 fatture di un'impresa risultavano «Da pagare» dopo essere state segnate pagate.
+--
+-- 1. contabilizza_fattura_ricevuta: due fatture dello stesso fornitore con lo stesso numero in anni
+--    diversi, senza scadenza nell'XML, davano lo stesso nome allo stesso costo e la seconda falliva
+--    (company_costs_unique_name_date). Se il nome è già preso, ci va anche la data.
+-- 2. fattura_xml_diventa_costo(fattura): la chiama l'importazione. Non crea doppioni: se per quel
+--    fornitore c'è già un costo senza fattura che può essere lo stesso, si ferma e lo dice.
+--
+-- Vale per le fatture che entrano da adesso: quelle già in archivio non si toccano.
+
 do $nome$
 declare
   v_f     regprocedure;
@@ -19,6 +33,12 @@ begin
   end loop;
 end $nome$;
 
+-- La copia privata usa l'OID locale della funzione pubblica.
+do $install$
+declare
+  v_oid constant text := 'public.contabilizza_fattura_ricevuta(uuid)'::regprocedure::oid::text;
+begin
+  execute replace($ddl$
 create or replace function public.fattura_xml_diventa_costo(p_fattura uuid)
 returns jsonb
 language plpgsql
@@ -79,7 +99,7 @@ begin
 
   -- La copia interna: l'involucro pubblico rifiuta chi non è una persona nelle aziende con regole
   -- commerciali proprie, e qui chiama il servizio.
-  v_esito := private.commercial_raw_rpc_578032(f.id);
+  v_esito := private.commercial_raw_rpc_LOCALOID(f.id);
   v_costo := (v_esito ->> 'company_cost_id')::uuid;
   if v_costo is null then return jsonb_build_object('esito', 'saltata', 'motivo', 'nessun costo restituito'); end if;
 
@@ -99,6 +119,29 @@ begin
 
   return jsonb_build_object('esito', 'registrata', 'company_cost_id', v_costo, 'contabilizza', v_esito ->> 'esito');
 end $function$;
+$ddl$, 'LOCALOID', v_oid);
+end $install$;
+
+-- Il numero nel nome della copia interna è l'OID di questa installazione: in un database ricostruito
+-- da zero è un altro. La si ritrova dal corpo, come sopra per il nome del costo.
+do $interna$
+declare
+  v_interne regprocedure[];
+  v_corpo   text := pg_get_functiondef('public.fattura_xml_diventa_costo(uuid)'::regprocedure);
+begin
+  select array_agg(p.oid::regprocedure) into v_interne
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname in ('public', 'private')
+     and p.prosecdef -- la copia commercial_rls_rpc ha lo stesso corpo ma gira coi diritti dell'utente
+     and pg_get_function_identity_arguments(p.oid) ~ '^(\w+ )?uuid$'
+     and position('Generato contabilizzando la fattura ricevuta' in p.prosrc) > 0;
+  if cardinality(v_interne) is distinct from 1 then
+    raise exception 'Attesa una sola registrazione interna della fattura ricevuta, trovate: %', v_interne;
+  end if;
+  execute replace(v_corpo, 'private.commercial_raw_rpc_578032(',
+    (select format('%I.%I(', n.nspname, p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.oid = v_interne[1]));
+end $interna$;
 
 revoke all on function public.fattura_xml_diventa_costo(uuid) from public, anon, authenticated;
 grant execute on function public.fattura_xml_diventa_costo(uuid) to service_role;

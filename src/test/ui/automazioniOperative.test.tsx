@@ -103,3 +103,29 @@ it("cerca anche per fornitore e azzera insieme ricerca e filtro", async () => {
   fireEvent.click(screen.getByRole("button",{name:"Azzera filtri"}));
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
 });
+
+it("incrocia tipo e ricerca per DDT o materiale e ripristina i filtri passando alle chiuse", async () => {
+  const rows = [
+    { id: "1", titolo: "Controlla consegna", tipo: "cantiere", commessa_id: "c1", scadenza: "2026-03-15",
+      dati: { materiale: "Laterizi", mancante: 4, serve: "2026-03-16", ordini: [{ ordine_id: "o", numero: "ODA-42", residuo: 4 }] } },
+    { id: "2", titolo: "Verifica documento", tipo: "ddt", origine_id: "f", scadenza: "2026-02-01",
+      dati: { ddt: [{ numero: "B-18", candidati: 0 }] } },
+  ];
+  rpc.mockResolvedValue(rows.map(row => ({ ...row, puo_prendere: true })));
+  monta(<EccezioniOperative companyId="azienda" />);
+  const search = await screen.findByRole("searchbox");
+  expect(screen.getAllByRole("link").map(l => l.textContent).indexOf("Apri fattura")).toBe(0);
+  fireEvent.change(search, { target: { value: "b-18" } });
+  expect(screen.queryByText("Controlla consegna")).toBeNull();
+  expect(screen.getByText("Verifica documento")).toBeVisible();
+  fireEvent.change(search, { target: { value: "ODA-42" } });
+  expect(screen.getByRole("link", { name: "Apri commessa" })).toHaveAttribute("href", "/azienda/ordini/c1");
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "ddt" } });
+  expect(screen.getByText("Nessuna corrispondenza in questa pagina")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Chiuse" }));
+  expect(await screen.findByRole("searchbox")).toHaveValue("");
+  expect(screen.getByRole("combobox")).toHaveValue("all");
+  expect(screen.getAllByText("Chiusa")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "Prendi in carico" })).toBeNull();
+  expect(rpc).toHaveBeenLastCalledWith("operazioni_eccezioni_elenco", expect.objectContaining({ p_chiuse: true, p_offset: 0 }));
+});

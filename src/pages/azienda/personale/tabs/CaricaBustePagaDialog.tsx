@@ -23,6 +23,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { abbinaProfilo, NOMI_MESI, periodoPrevalente, TIPI_DOCUMENTO, type ProfiloPerAbbinamento, type TipoDocumentoPaghe } from "@/lib/paghe/lettoreBustePaga";
 import { espandiFile, leggiFile, ritagliaPdf, type DocumentoDaFile } from "@/lib/paghe/pdfBustePaga";
+import { chiaveBusta, esitoBusta, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
+import { MENSILITA, type MensilitaBusta } from "@/lib/paghe/mensilita";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { apriDocumentoDaRichiesta } from "@/lib/campo/apriDocumento";
@@ -115,6 +117,35 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
 
   const periodo = useMemo(() => periodoPrevalente(righe), [righe]);
   const profiliPerId = useMemo(() => new Map(profili.map((p) => [p.id, p])), [profili]);
+  // I cedolini già presenti nei mesi del caricamento: dicono prima cosa succede a ogni busta.
+  const anni = useMemo(() => [...new Set(righe.filter((r) => r.tipo === "cedolino").map((r) => r.anno ?? periodo?.anno).filter((a): a is number => !!a))].sort(), [righe, periodo]);
+  const presentiQuery = useQuery({
+    queryKey: ["cedolini", companyId, "presenti", anni.join(",")],
+    enabled: open && anni.length > 0,
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const cedolini = await readAllPages((from, to) => supabase.from("hr_cedolini")
+        .select("id, employee_id, anno, mese, mensilita, netto, stato, scadenza:scadenze(status, paid_amount), documento:hr_paghe_documenti!hr_cedolini_documento_id_fkey(pubblicato_at)" as "id")
+        .eq("company_id", companyId).in("anno", anni).order("id").range(from, to).abortSignal(signal));
+      return new Map((cedolini as unknown as CedolinoPresente[]).map((c) => [chiaveBusta(c.employee_id, c.anno, c.mese, c.mensilita), c]));
+    },
+  });
+  const chiaveRiga = (r: RigaAnteprima) => {
+    const persona = r.tipo === "cedolino" && r.profiloId ? profiliPerId.get(r.profiloId)?.employee_id : null;
+    return persona ? chiaveBusta(persona, r.anno ?? periodo?.anno ?? null, r.mese ?? periodo?.mese ?? null, r.mensilita) : null;
+  };
+  const chiavi = righe.map(chiaveRiga);
+  const doppie = new Set(chiavi.filter((k, i) => k && chiavi.indexOf(k) !== i));
+  const avvisoRiga = (r: RigaAnteprima) => {
+    const k = chiaveRiga(r);
+    if (!k) return null;
+    if (doppie.has(k)) return tTesto("Due buste della stessa persona nello stesso mese: indica quale è la tredicesima o la mensilità aggiuntiva.");
+    const presente = presentiQuery.data?.get(k);
+    const esito = presente ? esitoBusta(presente, r.netto) : null;
+    if (esito === "pagata") return tTesto("Già pagata con un netto di {netto}: questa busta resta in archivio. Per usarla, storna prima il pagamento nello Scadenzario.", { netto: formatCurrency(Number(presente!.netto)) });
+    if (esito === "consegnata") return tTesto("Il dipendente ha già la busta di questo mese: la nuova la sostituisce quando la pubblichi.");
+    return null;
+  };
   const cambia = (chiave: string, patch: Partial<RigaAnteprima>) => setRighe((r) => r.map((x) => (x.chiave === chiave ? { ...x, ...patch } : x)));
 
   const conteggio = useMemo(() => {
@@ -143,7 +174,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
 
   const conflitto = righe.some(r => r.profiloId && !SENZA_PERSONA.includes(r.tipo)
     && !sceltaCoerente(r.codiceFiscale, profiliPerId.get(r.profiloId), profili));
-  const sospeso = !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
+  const sospeso = doppie.size > 0 || !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
   const mancaDestinatario = conteggio.senzaPersona > 0 || conteggio.senzaAnagrafica > 0;
   const salva = async (pubblica: boolean) => {
     if (sospeso || (pubblica && mancaDestinatario)) return;
@@ -167,7 +198,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           per_dipendente: !r.collettiva && r.alDipendente,
           hr_profilo_id: persona?.id ?? null,
           anno, mese,
-          titolo: [TIPI_DOCUMENTO[r.tipo].label, periodoTesto(anno, mese), chi].filter((x) => x && x !== "—").join(" · "),
+          titolo: [r.tipo === "cedolino" && r.mensilita && r.mensilita !== "ordinaria" ? `${TIPI_DOCUMENTO[r.tipo].label} ${MENSILITA[r.mensilita].toLowerCase()}` : TIPI_DOCUMENTO[r.tipo].label, periodoTesto(anno, mese), chi].filter((x) => x && x !== "—").join(" · "),
           file_path: percorso,
           pagine: r.pagine.length,
           nome_letto: r.nome,
@@ -176,7 +207,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
           cassaEdile: r.tipo === "cedolino" ? r.cassaEdile ?? null : null,
           accantonamenti: r.tipo === "cedolino" ? r.accantonamenti ?? null : null,
           cedolino: r.tipo === "cedolino"
-            ? { lordo: r.lordo, netto: r.netto, contributi_dipendente: r.contributi_dipendente, ritenute_irpef: r.ritenute_irpef, cassaEdile: r.cassaEdile ?? null }
+            ? { lordo: r.lordo, netto: r.netto, contributi_dipendente: r.contributi_dipendente, ritenute_irpef: r.ritenute_irpef, cassaEdile: r.cassaEdile ?? null, mensilita: r.mensilita ?? "ordinaria" }
             : null,
         });
       }
@@ -190,7 +221,15 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         // I messaggi P0001 sono frasi scritte per l'utente; il resto no.
         throw new Error(error.code === "P0001" ? error.message : "Salvataggio non riuscito. Riprova tra poco: niente è stato pubblicato.");
       }
-      const esito = data as unknown as { cedolini: number; documenti_azienda: number; codici_fiscali_imparati: number; senza_anagrafica: string[] };
+      const esito = data as unknown as { caricamento_id?: string; cedolini: number; documenti_azienda: number; codici_fiscali_imparati: number; senza_anagrafica: string[] };
+      // Quante buste sono diventate davvero il cedolino del mese: le altre restano in archivio, e si dice di chi sono.
+      const { data: salvate, error: erroreSalvate } = esito.caricamento_id
+        ? await supabase.from("hr_paghe_documenti").select("titolo, cedolino_id, employee_id").eq("company_id", companyId)
+          .eq("caricamento_id", esito.caricamento_id).eq("tipo", "cedolino").eq("per_dipendente", true)
+        : { data: null, error: null };
+      if (erroreSalvate) logger.warn("[buste-paga] esito delle buste non letto", erroreSalvate);
+      const inArchivio = (salvate ?? []).filter((d) => d.employee_id && !d.cedolino_id);
+      const entrate = esito.cedolini - inArchivio.length;
       // Gli F24 letti diventano versamento + scadenza fiscale (Scadenzario, abbinamento in banca).
       // Il PDF è già salvato: se questo passo fallisce l'F24 resta archiviato e si riprova dalla scheda.
       const f24Registrati: { saldo: number; duplicato: boolean; quadra: boolean }[] = [];
@@ -209,7 +248,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         const r = ris as unknown as { saldo?: number; duplicato: boolean; quadra_letto?: boolean };
         f24Registrati.push({ saldo: r.saldo ?? 0, duplicato: r.duplicato, quadra: r.quadra_letto ?? false });
       }
-      toast.success(pubblica ? tTesto("Pubblicate {cedolini} buste paga", { cedolini: String(esito.cedolini ?? "") }) : tTesto("Salvate {cedolini} buste paga, non ancora pubblicate", { cedolini: String(esito.cedolini ?? "") }), {
+      toast.success(pubblica ? tTesto("Pubblicate {cedolini} buste paga", { cedolini: String(entrate) }) : tTesto("Salvate {cedolini} buste paga, non ancora pubblicate", { cedolini: String(entrate) }), {
         description: [
           esito.documenti_azienda ? `${esito.documenti_azienda} documenti restano all'azienda.` : "",
           esito.codici_fiscali_imparati ? `Codice fiscale aggiunto a ${esito.codici_fiscali_imparati} profili: dal prossimo mese l'aggancio è automatico.` : "",
@@ -218,6 +257,11 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
             : `F24 registrato: ${formatCurrency(f.saldo)} nello Scadenzario${f.quadra ? "" : " (le righe lette non quadrano coi totali del modello: controllale)"}.`),
           f24Falliti ? `${f24Falliti} F24 archiviati ma non registrati nello Scadenzario: riprova dalla scheda.` : "",
         ].filter(Boolean).join(" "),
+      });
+      if (inArchivio.length) toast.warning(tTesto("{n} buste restano in archivio e non cambiano il cedolino", { n: inArchivio.length }), {
+        description: [...inArchivio.map((d) => d.titolo.split(" · ").slice(1).join(" · ")),
+          pubblica ? tTesto("Il netto è diverso da quello già pagato: storna prima il pagamento nello Scadenzario.") : tTesto("Entrano quando le pubblichi, o quando storni il pagamento già fatto.")].join(" — "),
+        duration: 15000,
       });
       for (const k of ["cedolini", "f24-versamenti", "paghe-documenti", "my-cedolini", "my-documenti-paghe", "paghe-profili"]) queryClient.invalidateQueries({ queryKey: [k] });
       queryClient.invalidateQueries({ queryKey: ["cassa-edile-versamenti"] });
@@ -343,9 +387,18 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                         {periodo && r.mese && r.anno && (r.mese !== periodo.mese || r.anno !== periodo.anno) && (
                           <p className="text-[11px] text-amber-700">{tTesto("Mese diverso dagli altri: controlla")}</p>
                         )}
+                        {r.tipo === "cedolino" && (
+                          <Select value={r.mensilita ?? "ordinaria"} onValueChange={(v) => cambia(r.chiave, { mensilita: v as MensilitaBusta })}>
+                            <SelectTrigger aria-label={tTesto("Mensilità")} className="mt-0.5 h-7 w-44 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {(Object.keys(MENSILITA) as MensilitaBusta[]).map((m) => <SelectItem key={m} value={m}>{tTesto(MENSILITA[m])}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{r.tipo === "cedolino" && r.netto != null ? formatCurrency(r.netto) : ""}</td>
                       <td className="px-3 py-2">
+                        {avvisoRiga(r) && <p className="mb-1 max-w-56 text-[11px] text-amber-700">{avvisoRiga(r)}</p>}
                         <Switch checked={r.alDipendente} onCheckedChange={(v) => cambia(r.chiave, { alDipendente: v })} aria-label={tTesto("Al dipendente")} disabled={!!r.collettiva || !PUO_ANDARE_AL_DIPENDENTE.includes(r.tipo)} />
                       </td>
                       <td className="px-3 py-2 text-right">

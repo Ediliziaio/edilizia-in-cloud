@@ -291,7 +291,7 @@ begin
     end if;
     -- L'aumento si annulla nel conto della transazione solo se è entrato davvero.
     v_nuova := replace(v_def, v_da,
-      '-- Aumento coperto dalla variante stessa: non conta per il limite (20291230090200).' || chr(10) ||
+      '-- Aumento coperto dalla variante stessa: non conta per il limite (20291231110200).' || chr(10) ||
       '  perform private.venduto_fasi_movimento(v.order_id, -greatest(v.impatto_economico, 0))' || chr(10) ||
       '     from public.order_work_phases f where f.id = v_fase and f.importo_venduto is not null;' || chr(10) || chr(10) ||
       '  ' || v_da);

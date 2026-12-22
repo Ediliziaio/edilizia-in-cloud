@@ -81,10 +81,43 @@ export async function leggiFile(file: FilePaghe): Promise<{ documenti: Documento
   };
 }
 
+/**
+ * Un PDF protetto dalle modifiche si apre e si legge, ma le pagine copiate in un altro file escono bianche
+ * (il contenuto resta cifrato). Si ridisegnano: una pagina-immagine nitida al posto di una busta vuota.
+ */
+async function ridisegnaPagine(file: FilePaghe, pagine: number[]): Promise<Uint8Array> {
+  const [lib, { PDFDocument }] = await Promise.all([pdfjs(), import("pdf-lib")]);
+  const caricamento = lib.getDocument({ data: file.byte.slice() });
+  const doc = await caricamento.promise;
+  const nuovo = await PDFDocument.create();
+  try {
+    if (pagine.length === doc.numPages) return file.byte;
+    for (const indice of pagine) {
+      const pagina = await doc.getPage(indice + 1);
+      const misura = pagina.getViewport({ scale: 1 });
+      const viewport = pagina.getViewport({ scale: 2.5 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const canvasContext = canvas.getContext("2d");
+      if (!canvasContext) throw new Error("Pagina non disegnabile");
+      await pagina.render({ canvasContext, viewport, canvas }).promise;
+      const jpg = await nuovo.embedJpg(canvas.toDataURL("image/jpeg", 0.9));
+      nuovo.addPage([misura.width, misura.height]).drawImage(jpg, { x: 0, y: 0, width: misura.width, height: misura.height });
+      canvas.width = canvas.height = 0;
+    }
+  } finally {
+    await caricamento.destroy();
+  }
+  return nuovo.save();
+}
+
 /** Il PDF di un solo documento, ritagliato dalle sue pagine. */
 export async function ritagliaPdf(file: FilePaghe, pagine: number[]): Promise<Uint8Array> {
   const { PDFDocument } = await import("pdf-lib");
   const sorgente = await PDFDocument.load(file.byte, { ignoreEncryption: true });
+  // Prima di contare le pagine: in un file protetto anche l'indice può essere cifrato, e contarle dà errore.
+  if (sorgente.isEncrypted) return ridisegnaPagine(file, pagine);
   if (pagine.length === sorgente.getPageCount()) return file.byte;
   const nuovo = await PDFDocument.create();
   for (const pagina of await nuovo.copyPages(sorgente, pagine)) nuovo.addPage(pagina);

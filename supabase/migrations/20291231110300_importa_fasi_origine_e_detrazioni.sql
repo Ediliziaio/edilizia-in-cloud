@@ -6,7 +6,7 @@
 -- * Ogni riga ricorda documento e riga di origine: lo stesso computo importato con le fasi
 --   rinominate non aggiunge niente. Per le righe importate prima di oggi, e per chi non manda la
 --   chiave, si confronta il contenuto (origine, codice, descrizione, unità, quantità).
--- * Oltre contratto e varianti: rifiuto (la regola è in 20291230090200), qui già dentro la
+-- * Oltre contratto e varianti: rifiuto (la regola è in 20291231110200), qui già dentro la
 --   funzione invece che alla chiusura della transazione.
 -- * Chi non vede gli importi importa le quantità e lo viene a sapere: «importi_omessi».
 --
