@@ -57,6 +57,7 @@ import { toast } from "sonner";
 import { percentualeDaQuantita } from "@/lib/orders/sottofasi";
 import { messaggioErrore as messaggioLeggibile } from "@/lib/messaggioErrore";
 import { EccezioneVenduto, useVendutoOltreContratto } from "@/components/orders/VendutoOltreContratto";
+import { oltreContratto, salvaVoceConVenduto, vendutoFaseConVoce, type CambioVenduto } from "@/lib/orders/limiteVenduto";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -473,6 +474,14 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     scrivi: scriviVenduto,
     nomeFase: (id) => phases.find((p) => p.id === id)?.name ?? "",
   });
+  /** Il venduto della fase quando cambia l'importo di una voce. Un importo di fase personalizzato non segue la somma: `null`. */
+  function vendutoConVoce(riga: { faseId: string; venduto: number | null }, importo: number | null | undefined) {
+    if (importo === undefined || !canEditOrders || !canViewOrderAmounts) return null;
+    const fase = phases.find((p) => p.id === riga.faseId);
+    return fase ? vendutoFaseConVoce(fase.importo_venduto, (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId).map((v) => v.importo), riga.venduto, importo) : null;
+  }
+  const salvaConVenduto = (faseId: string, cambio: CambioVenduto, rifiuto: unknown, salvaRiga: () => Promise<unknown>) =>
+    salvaVoceConVenduto({ cambio, rifiuto, salvaFase: (v) => venduto.salva(faseId, v), ripristinaFase: (v) => scriviVenduto(faseId, v), salvaVoce: salvaRiga });
   function modificaFase(patch:Parameters<typeof updatePhase.mutate>[0]): void | Promise<boolean> {
     if(patch.importo_venduto!==undefined && Object.keys(patch).length===2) return venduto.salva(patch.id,patch.importo_venduto);
     if(!("start_date" in patch)&&!("end_date" in patch)) return updatePhase.mutate(patch);
@@ -1108,9 +1117,21 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       onAggiungi={(phaseId, nome) => aggiungiSottofase.mutate({ phaseId, nome })}
       onAggiungiTante={(phaseId, nomi) => aggiungiSottofasi.mutate({ phaseId, nomi })}
       onAvanzaTante={(passi) => avanzaSottofasi.mutate(passi)}
-      onScheda={(r,dati)=>salvaScheda.mutateAsync({r,dati})}
+      onScheda={async (r, dati) => {
+        try {
+          await salvaScheda.mutateAsync({ r, dati });
+        } catch (e) {
+          // La scheda scrive voce e fase insieme: oltre il contratto si chiede la conferma e si riprova.
+          const cambio = oltreContratto(e) ? vendutoConVoce(r, (dati.economia as { importo?: number } | undefined)?.importo) : null;
+          if (!cambio) throw e;
+          await salvaConVenduto(r.faseId, cambio, e, () => salvaScheda.mutateAsync({ r, dati }));
+        }
+      }}
       onSalvaVoce={!canViewCosts || !vociPreviste ? undefined : async (riga, dati) => {
-        await salvaVoce.mutateAsync({ riga, dati });
+        const cambio = vendutoConVoce(riga, dati.importo);
+        const scriviVoce = () => salvaVoce.mutateAsync({ riga, dati });
+        if (cambio) await salvaConVenduto(riga.faseId, cambio, new Error("venduto non salvato"), scriviVoce);
+        else await scriviVoce();
         const aggiornamenti: Promise<unknown>[] = [];
         // Solo una misura esplicita e coerente va conservata. Un avanzamento
         // dichiarato in percentuale continua a seguire la quantità prevista.
@@ -1119,18 +1140,6 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           const percentuale = percentualeDaQuantita(riga.quantitaFatta, dati.quantita);
           if (percentuale != null && percentuale !== riga.percentuale) {
             aggiornamenti.push(avanzaSottofase.mutateAsync({ id: riga.sottofaseId, percentuale, quantita_fatta: riga.quantitaFatta }));
-          }
-        }
-        // Un importo di fase personalizzato non deve essere sostituito dalla somma.
-        if (dati.importo !== undefined && canEditOrders && canViewOrderAmounts) {
-          const delleVoci = (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId);
-          const prima = delleVoci.reduce((t, v) => t + (Number(v.importo) || 0), 0);
-          const dopo = prima - (Number(riga.venduto) || 0) + (Number(dati.importo) || 0);
-          const fase = phases.find((p) => p.id === riga.faseId);
-          const scritto = fase?.importo_venduto == null ? null : Number(fase.importo_venduto);
-          if (fase && (scritto === null || Math.abs(scritto - prima) < 0.01)) {
-            aggiornamenti.push(venduto.salva(riga.faseId, dopo > 0 ? Math.round(dopo * 100) / 100 : null)
-              .then((salvato) => { if (!salvato) throw new Error("venduto non salvato"); }));
           }
         }
         const esiti = await Promise.allSettled(aggiornamenti);

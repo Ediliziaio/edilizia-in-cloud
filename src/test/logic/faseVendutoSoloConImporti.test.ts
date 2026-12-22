@@ -162,7 +162,12 @@ describe("l'app scrive il venduto solo con gli stessi due permessi", () => {
     expect(salvataggi).toEqual(["canEditOrders && canViewOrderAmounts", "canEditOrders && canViewOrderAmounts"]);
     // Dal 22/12/2026 si scrive da un punto solo, che oltre contratto chiede conferma e motivo:
     // ogni salvataggio della pagina passa da lì, e nessuno scrive il venduto per conto suo.
-    expect(pagina.match(/\bscriviVenduto\b/g)).toHaveLength(2); // preso dall'hook, dato alla conferma
+    // Tre volte: preso dall'hook, dato alla conferma, e per rimettere l'importo di prima se la voce non si salva.
+    // Quest'ultima si raggiunge solo da `vendutoConVoce`, che chiede gli stessi due permessi.
+    expect(pagina.match(/\bscriviVenduto\b/g)).toHaveLength(3);
+    expect(pagina).toContain("ripristinaFase: (v) => scriviVenduto(faseId, v)");
+    expect(pagina).toMatch(/function vendutoConVoce\([^)]*\) \{\s+if \(importo === undefined \|\| !canEditOrders \|\| !canViewOrderAmounts\) return null;/);
+    expect(pagina.match(/salvaConVenduto\(/g)).toHaveLength(2);
     expect(pagina).toContain("scrivi: scriviVenduto,");
     expect(pagina).toMatch(/if\(patch\.importo_venduto!==undefined && Object\.keys\(patch\)\.length===2\) return venduto\.salva\(/);
     expect(pagina).toContain("onSalvaVenduto={canEditOrders && canViewOrderAmounts ? venduto.salva : undefined}");

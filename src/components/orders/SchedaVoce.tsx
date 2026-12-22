@@ -4,6 +4,7 @@ import { CostoDaListino } from "./CostoDaListino";
 // Tutto di una voce in una finestra grande: si apre dalla riga e si scorre alla voce dopo senza chiuderla.
 import { numeroEditor, arrotondaDecimale } from "@/lib/computo/editorNativo";
 import { fineDaDurata, durataDaDate } from "@/lib/orders/durataGantt";
+import { oltreContratto } from "@/lib/orders/limiteVenduto";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { useState, useRef, useImperativeHandle, type Ref, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -393,7 +394,7 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
     if(!Object.keys(dati).length){setAvviso(t("Nessuna modifica da salvare."));return;}
     setBusy(true);setAvviso("");
     try{await onScheda(r,dati);setModo(null);setAvviso(t("Modifiche salvate."));}
-    catch(err){setAvviso((err as {code?:string})?.code==="PT409"?t("Un altro operatore ha modificato la scheda. Riaprila prima di riprovare."):userErrorMessage(err));}
+    catch(err){setAvviso((err as {code?:string})?.code==="PT409"?t("Un altro operatore ha modificato la scheda. Riaprila prima di riprovare."):oltreContratto(err)?(err as Error).message:userErrorMessage(err));}
     finally{setBusy(false);}
   }
   const ritardo = !r.fatta && !!r.fine && !!oggi && r.fine < oggi;
