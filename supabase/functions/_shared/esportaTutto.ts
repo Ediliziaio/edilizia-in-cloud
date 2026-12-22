@@ -34,8 +34,8 @@ const INSIEME = 6;
 interface Punto { tabella: number; dopo: string | null; pezzo: number; righe: number; dopoFile: string | null }
 /** Lo zip che sta crescendo. La coda e l'indice stanno in `stato`, un file accanto agli zip. */
 interface Aperto { tipo: "dati" | "file"; percorso: string; carico: string; spediti: number; byte: number; quanti: number; stato: string; inizio: Punto }
-export interface Lavoro { fase: "dati" | "file" | "fine"; tabella: number; dopo: string | null; pezzo: number; dopoFile: string | null; zipDati: number; zipFile: number; giri: number; aperto: Aperto | null }
-export const LAVORO_INIZIALE: Lavoro = { fase: "dati", tabella: 0, dopo: null, pezzo: 1, dopoFile: null, zipDati: 0, zipFile: 0, giri: 0, aperto: null };
+export interface Lavoro { fase: "dati" | "file" | "fine"; tabella: number; dopo: string | null; pezzo: number; dopoFile: string | null; zipDati: number; zipFile: number; fileFatti: number; giri: number; aperto: Aperto | null }
+export const LAVORO_INIZIALE: Lavoro = { fase: "dati", tabella: 0, dopo: null, pezzo: 1, dopoFile: null, zipDati: 0, zipFile: 0, fileFatti: 0, giri: 0, aperto: null };
 
 export interface EsitoElenco { attese: number; righe: number; errore?: string }
 export interface Preso {
@@ -156,7 +156,7 @@ async function spedisci(b: Banco, l: Lavoro, tipo: "dati" | "file", inizio: Punt
     spediti += pezzo.length;
   }
   if (chiudi) {
-    if (tipo === "dati") l.zipDati = n; else l.zipFile = n;
+    if (tipo === "dati") l.zipDati = n; else { l.zipFile = n; l.fileFatti += b.quanti; }
     l.aperto = null;
     return { nome: `${tipo === "dati" ? "Dati" : "File"} ${n}.zip`, percorso, byte: b.zip.byte, tipo, quanti: b.quanti };
   }
@@ -250,15 +250,15 @@ async function raccogliFile(p: Preso, l: Lavoro, b: Banco, rete: Rete, inizio: n
 }
 
 /** Il foglio che chiude l'archivio: cosa c'era, cosa è uscito, cosa manca e cosa non esce mai. */
-export function testiFinali(p: Preso, fileAttesi: number): { leggimi: string; riepilogo: string; incompleti: number } {
+export function testiFinali(p: Preso, fileAttesi: number, fileFatti: number): { leggimi: string; riepilogo: string; incompleti: number } {
   const righe = Object.entries(p.esiti).filter(([, e]) => e.attese > 0 || e.errore).sort(([a], [b]) => a.localeCompare(b));
   const incompleti = righe.filter(([, e]) => e.errore || e.righe < e.attese);
   const leggimi = [
     `Archivio completo — ${p.azienda ?? "azienda"}`,
     `Preparato il ${new Date(p.creata_il).toLocaleString("it-IT", { timeZone: "Europe/Rome" })}`, "",
     `Elenchi con dati: ${righe.length}. Righe: ${righe.reduce((s, [, e]) => s + e.righe, 0)}.`,
-    `File: ${fileAttesi - p.mancanti} su ${fileAttesi}.`,
-    p.mancanti > 0 ? "Alcuni file non si sono potuti leggere: l'elenco è nella pagina Esporta i dati." : "",
+    `File: ${fileFatti} su ${fileAttesi}.`,
+    fileFatti < fileAttesi ? "Alcuni file non si sono potuti leggere: l'elenco è nella pagina Esporta i dati." : "",
     incompleti.length > 0
       ? `Elenchi incompleti:\r\n${incompleti.map(([t, e]) => `- ${nomeElenco(t)}: ${e.righe} righe su ${e.attese}`).join("\r\n")}`
       : "Ogni elenco è uscito intero.", "",
@@ -281,13 +281,18 @@ export async function faiUnPasso(p: Preso, id: string, rete: Rete): Promise<"con
   const l: Lavoro = { ...LAVORO_INIZIALE, ...p.lavoro };
   l.giri++;
   if (l.fase === "fine") {
-    const testi = testiFinali(p, p.file_attesi ?? 0);
+    // Si contano i file davvero negli zip, non quelli attesi meno gli errori: il primo giro vero ne
+    // aveva saltati 27 e il LEGGIMI li dava per usciti tutti.
+    const attesi = p.file_attesi ?? 0;
+    const spariti = attesi - l.fileFatti - p.mancanti;
+    const testi = testiFinali(p, attesi, l.fileFatti);
     const zip = new ZipSemplice(new Date(p.creata_il));
     zip.aggiungi("LEGGIMI.txt", byteDi("\uFEFF" + testi.leggimi));
     zip.aggiungi("Riepilogo elenchi.csv", byteDi(testi.riepilogo));
     const percorso = `${p.company_id}/${id}/indice.zip`;
     await rete.scriviStato(percorso, unisci(zip.chiudi()));
-    return await rete.salva(l, { nome: "Leggimi.zip", percorso, byte: zip.byte, tipo: "indice", quanti: 2 }, {}, [], true) ? "finito" : "fermo";
+    return await rete.salva(l, { nome: "Leggimi.zip", percorso, byte: zip.byte, tipo: "indice", quanti: 2 }, {},
+      spariti > 0 ? [{ file: `${spariti} file`, motivo: "contati all'inizio e non più trovati" }] : [], true) ? "finito" : "fermo";
   }
 
   const b = await riapri(p, l, rete);

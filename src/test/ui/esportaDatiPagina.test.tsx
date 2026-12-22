@@ -63,7 +63,7 @@ vi.mock("@/lib/export/excelEsportazione", async () => {
   const vero = await vi.importActual<typeof import("@/lib/export/excelEsportazione")>("@/lib/export/excelEsportazione");
   return {
     ...vero,
-    risolviNomi: async () => [],
+    risolviNomi: async (): Promise<string[]> => [],
     creaExcel: async (leggimi: string, fogli: Array<{ nome: string }>) => {
       stato.leggimiExcel = leggimi;
       stato.fogliExcel = fogli.map((f) => f.nome);

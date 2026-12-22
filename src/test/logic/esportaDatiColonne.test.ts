@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       b.eq = (_c: string, v: string) => { azienda = v; return b; };
       b.in = async (_c: string, ids: string[]) => {
         stato.chieste.push({ tabella, ids: ids.length, azienda });
-        if (tabella === stato.rotta) return { data: null, error: { message: "no" } };
+        if (tabella === stato.rotta) return { data: null as unknown, error: { message: "no" } };
         return { data: ids.filter((i) => i !== "sparito").map((id) => ({ id, name: `Nome ${id}`, order_code: `C-${id}` })), error: null };
       };
       return b;
@@ -104,7 +104,7 @@ describe("dati riservati", () => {
 
 describe("Excel leggibile", () => {
   it("nomi al posto dei codici, numeri e date veri, colonne vuote via", async () => {
-    const righe = [
+    const righe: Record<string, unknown>[] = [
       { id: "1", name: "Affitto", cost_type: "fixed", amount: "1200.5", due_date: "2026-03-01", is_paid: false, order_id: "o1", supplier_id: "sparito" },
       { id: "2", name: "=1+1", cost_type: "variable", amount: -3, due_date: null, is_paid: true, order_id: null, supplier_id: null },
     ];

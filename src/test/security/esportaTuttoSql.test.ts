@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-const FILE = ["20291229200000_esporta_tutto", "20291229200100_esporta_tutto_passi"].map((f) => `supabase/migrations/${f}.sql`);
+const FILE = ["20291229200000_esporta_tutto", "20291229200100_esporta_tutto_passi", "20291229200300_esporta_tutto_ordine_file"].map((f) => `supabase/migrations/${f}.sql`);
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "bbbbbbbb-0000-4000-8000-000000000001";
 const u = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const [CAPO, IMPIEGATO, CAPO_B, BLOCCATO, SOCIO, SUPER] = [1, 2, 3, 4, 5, 6].map(u);
@@ -129,6 +129,15 @@ describe("il lavoro", () => {
     const tutti = [...primi, ...altri];
     expect(tutti.map((f) => f.nome).sort()).toEqual([`${A}/a.pdf`, `${COMMESSA}/${A}/d.pdf`, `${IMPIEGATO}/e.jpg`, `orders/${COMMESSA}/c.pdf`].sort());
     expect(tutti.filter((f) => f.commessa === "COM-1 - Rossi")).toHaveLength(2);
+  });
+
+  it("l'elenco dei file è nello stesso ordine con cui si riprende", () => {
+    // PGlite ordina già a byte: la differenza si vede solo in produzione, quindi si guarda il testo.
+    const sql = FILE.map((f) => readFileSync(f, "utf8")).join("\n");
+    const ultima = sql.slice(sql.lastIndexOf("function public.esporta_tutto_file("));
+    const corpo = ultima.slice(0, ultima.indexOf("$f$;"));
+    expect(corpo).toContain('x.chiave > p_dopo collate "C" order by x.chiave collate "C"');
+    expect(corpo).toContain('order by f.chiave collate "C"');
   });
 
   it("due giri non lavorano insieme; chi ha perso la presa non salva", async () => {

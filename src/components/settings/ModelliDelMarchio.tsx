@@ -67,7 +67,7 @@ export function ModelliDelMarchio({ azienda, primario, secondario, salvati, puoM
     setDaConfermare(null);
     const fatti = await scrivi(scelti, (m) => coloriPerSeguire(m.famiglia));
     const azione = fatti.length > 0
-      ? { action: { label: t("Annulla"), onClick: () => void annulla(fatti) }, duration: 10_000 } : undefined;
+      ? { action: { label: t("Annulla"), onClick: (): void => { void annulla(fatti); } }, duration: 10_000 } : undefined;
     if (fatti.length === scelti.length) {
       toast.success(fatti.length === 1
         ? t("«{nome}» ora usa i colori del marchio", { nome: nomeDi(fatti[0]) })

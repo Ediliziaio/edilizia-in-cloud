@@ -134,6 +134,14 @@ describe("il giro completo", () => {
     expect(g.s.parti.map((p) => p.nome)).toEqual(["Dati 1.zip", "File 1.zip", "Leggimi.zip"]);
   });
 
+  it("un file contato e mai arrivato non sparisce in silenzio", async () => {
+    const g = server({ costi: ["x"] }, [voce("a.pdf", b("A")), voce("c.pdf", b("C"))]);
+    g.s.attesi = 29;
+    await g.fino();
+    expect(t(g.tutti()["LEGGIMI.txt"])).toContain("File: 2 su 29.");
+    expect(g.s.mancanti).toEqual([{ file: "27 file", motivo: "contati all'inizio e non più trovati" }]);
+  });
+
   it("quando il tempo finisce si riparte dal punto giusto, senza righe doppie", async () => {
     const righe = Array.from({ length: 20_000 }, (_, i) => `r${i}`);
     const g = server({ costi: righe }, []);
