@@ -255,7 +255,9 @@ describe("Scheda utente — il cambio lo fa il database", () => {
     // Nessuna scrittura diretta: né sui ruoli né sul registro (lo scrive la funzione).
     expect(registro.filter((r) => !r.startsWith("SELECT"))).toEqual([]);
     expect(lettureCommerciali).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER });
-    expect(await screen.findByText("Nessun SMS da verificare")).toBeInTheDocument();
+    // Letti senza errori e senza niente da verificare: il riquadro degli SMS non c'è.
+    await waitFor(() => expect(lettureCommerciali).toHaveBeenCalledWith("commercial_sms_uncertain", expect.objectContaining({ p_company_id: ENER })));
+    expect(screen.queryByText("SMS con consegna da verificare")).not.toBeInTheDocument();
   }, 60_000);
 
   it("il diniego delle letture commerciali resta visibile senza impedire il cambio ruolo", async () => {
@@ -267,7 +269,6 @@ describe("Scheda utente — il cambio lo fa il database", () => {
     await waitFor(() => expect(toasts.some(t => t.title === "Ruolo aggiornato")).toBe(true));
     expect(rpc).toHaveBeenCalledWith("cambia_ruolo_utente", expect.objectContaining({ p_user_id: ELENA, p_company_id: ENER }));
     expect(rpc.mock.calls.some(([name]) => name.startsWith("commercial_reconcile_"))).toBe(false);
-    expect(screen.queryByText("Nessun SMS da verificare")).not.toBeInTheDocument();
   }, 60_000);
 
   it("se il database rifiuta, si legge il suo motivo, non un generico «Non hai i permessi»", async () => {

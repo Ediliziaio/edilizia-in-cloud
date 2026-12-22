@@ -217,7 +217,7 @@ begin
   end if;
   -- Due clic, o due persone insieme: il secondo non deve aggiungere un altro anno.
   if c.data_scadenza is null or c.data_scadenza is distinct from p_scadenza_attuale then
-    raise exception 'Il contratto è già stato cambiato: riapri la pagina e controlla la scadenza.' using errcode = '40001';
+    raise exception 'Il contratto è già stato cambiato: riapri la pagina e controlla la scadenza.' using errcode = 'PT409';
   end if;
   if p_scadenza is null or p_scadenza <= c.data_scadenza then
     raise exception 'La nuova scadenza deve venire dopo quella di adesso.' using errcode = '22023';

@@ -10,7 +10,7 @@ returns trigger language plpgsql set search_path = '' as $$
 begin
   if (new.dati is distinct from old.dati or new.versione is distinct from old.versione)
     and new.versione <> old.versione + 1 then
-    raise exception 'Analisi costi cambiata nel frattempo' using errcode = '40001';
+    raise exception 'Analisi costi cambiata nel frattempo' using errcode = 'PT409';
   end if;
   return new;
 end;
