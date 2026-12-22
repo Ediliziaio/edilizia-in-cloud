@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import colors from "tailwindcss/colors";
 import config from "../../../tailwind.config";
 import { tonoDellaFascia } from "@/lib/cruscottoMargine";
+import { getTicketStatusColor } from "@/lib/formatters";
+import { TICKET_STATI } from "@/types/tickets";
 
 describe("l'arancione degli stati non segue il marchio", () => {
   const palette = config.theme.extend.colors as unknown as Record<string, Record<string, string>>;
@@ -15,5 +17,12 @@ describe("l'arancione degli stati non segue il marchio", () => {
     const barre = (["perdita", "basso", "medio", "buono"] as const).map((f) => tonoDellaFascia(f).barra);
     expect(new Set(barre).size).toBe(4);
     expect(barre.join(" ")).not.toContain("orange");
+  });
+
+  it("lo stato di una richiesta di assistenza non prende il colore dei bottoni", () => {
+    for (const stato of TICKET_STATI) {
+      expect(getTicketStatusColor(stato.value).text, stato.value).not.toContain("--primary");
+    }
+    expect(getTicketStatusColor("aperto").text).not.toBe(getTicketStatusColor("risolto").text);
   });
 });
