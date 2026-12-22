@@ -2294,6 +2294,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/personale/tabs/TabFestivita.tsx",
     "src/pages/azienda/personale/tabs/TabGpsPercorsi.tsx",
     "src/pages/azienda/personale/tabs/TabOrganigramma.tsx",
+    "src/components/personale/ResponsabiliDaRivedere.tsx",
     "src/pages/azienda/personale/tabs/TabPresenze.tsx",
     "src/pages/azienda/personale/tabs/TabProfili.tsx",
     "src/pages/azienda/personale/tabs/TabRegiaHr.tsx",

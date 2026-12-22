@@ -63,6 +63,12 @@ export function orgLinksToReview(profili: HrProfilo[], tree: OrgTreeNode[]) {
   return profili.filter((p) => p.responsabile_id && !attached.has(p.id));
 }
 
+/** Perché il collegamento non regge. Chi non si trova, o non è più attivo, è un responsabile andato via. */
+export function motivoResponsabile(p: HrProfilo, tutti: HrProfilo[] | undefined): "stesso" | "assente" | "giro" {
+  if (p.responsabile_id === p.id) return "stesso";
+  return tutti?.find((x) => x.id === p.responsabile_id)?.attivo ? "giro" : "assente";
+}
+
 export const ORG_CARD_WIDTH = 228;
 export const ORG_CARD_HEIGHT = 116;
 const GAP = 28;

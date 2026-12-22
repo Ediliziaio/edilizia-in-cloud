@@ -12,6 +12,7 @@ import type { HrProfilo, HrSede } from "@/types/hr";
 import { buildOrgTree } from "@/lib/personale/organizzazione";
 const state = vi.hoisted(() => ({
   profiles: [] as HrProfilo[],
+  gone: [] as HrProfilo[],
   sites: [] as HrSede[],
   profileError: false,
   siteError: false,
@@ -48,6 +49,7 @@ vi.mock("@/hooks/useOrganigramma", () => ({
     isError: state.profileError,
     refetch: state.retry,
   }),
+  useAllHrProfili: () => ({ data: [...state.profiles, ...state.gone] }),
   useSyncFromEmployees: () => ({ mutate: state.sync }),
 }));
 vi.mock("@/hooks/useHrSedi", () => ({
@@ -72,12 +74,14 @@ vi.mock("@/components/hr/HrProfiloSheet", () => ({
   HrProfiloSheet: ({
     open,
     profilo,
+    apriSuResponsabile,
   }: {
     open: boolean;
     profilo: HrProfilo | null;
+    apriSuResponsabile?: boolean;
   }) =>
     open ? (
-      <div role="dialog" aria-label="Profilo HR mock">
+      <div role="dialog" aria-label="Profilo HR mock" data-responsabile={String(!!apriSuResponsabile)}>
         {profilo?.nome || "Nuovo profilo aperto"}
       </div>
     ) : null,
@@ -130,6 +134,7 @@ beforeEach(() => {
       site("s1", { nome: "Milano" }),
       site("s2", { nome: "Roma", attiva: false, lat: 41, lng: 12 }),
     ],
+    gone: [],
     profileError: false,
     siteError: false,
     peopleError: false,
@@ -202,6 +207,33 @@ describe("organigramma: flussi e regressioni", () => {
     expect(within(tree).getByText("Direttore Rossi")).toBeInTheDocument();
     expect(within(tree).getByText("Anna Rossi")).toBeInTheDocument();
     expect(screen.queryByText("Autonomo Rossi")).toBeNull();
+  });
+  it("chi ha perso il responsabile sta dietro un pulsante, col motivo, e si apre già sul campo giusto", () => {
+    expect(mount(<TabOrganigramma />).container.textContent).not.toContain("Responsabile da rivedere");
+    cleanup();
+    state.gone = [profile("Vecchio", { attivo: false })];
+    state.profiles = [...state.profiles, profile("Bruno", { responsabile_id: "Vecchio" }), profile("Carla", { responsabile_id: "Carla" }), profile("Dino", { responsabile_id: "Elsa" }), profile("Elsa", { responsabile_id: "Dino" }), profile("Fabio", { responsabile_id: "mai-visto" })];
+    mount(<TabOrganigramma />);
+    expect(screen.queryByText(/non lavora più qui/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Responsabile da rivedere/ }));
+    const elenco = screen.getByRole("dialog");
+    expect(within(elenco).getAllByRole("listitem").map((r) => r.textContent)).toEqual([
+      "Bruno RossiIl responsabile, Vecchio Rossi, non lavora più qui",
+      "Carla RossiIl responsabile indicato è la persona stessa",
+      "Dino RossiI responsabili si rimandano l'uno all'altro",
+      "Fabio RossiIl responsabile non è più fra le persone attive",
+    ]);
+    fireEvent.click(within(elenco).getByRole("button", { name: "Scegli il responsabile di Bruno Rossi" }));
+    expect(screen.getByLabelText("Profilo HR mock")).toHaveTextContent("Bruno");
+    expect(screen.getByLabelText("Profilo HR mock").dataset.responsabile).toBe("true");
+  });
+  it("dalla Regia l'elenco è già aperto; chi può solo guardare non ha niente da premere", () => {
+    state.readOnly = true;
+    state.profiles = [...state.profiles, profile("Bruno", { responsabile_id: "Vecchio" })];
+    mount(<TabOrganigramma rivediResponsabili />);
+    const elenco = screen.getByRole("dialog");
+    expect(within(elenco).getByText("Bruno Rossi")).toBeInTheDocument();
+    expect(within(elenco).queryByRole("button", { name: /^Scegli il responsabile/ })).toBeNull();
   });
   it("collapses and expands branches without remote mutations", () => {
     mount(<TabOrganigramma />);

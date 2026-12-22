@@ -156,7 +156,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       persone("senzaOrario", daOrario ? t("Senza orario di lavoro: non risultano presenti") : t("Senza orario di lavoro"), Clock, attivi.filter(senzaOrario)),
       persone("incomplete", t("Schede incomplete"), ClipboardList, attivi.filter((p) => datiMancanti(p, richiesti).length > 0)),
       ...(conSedi ? [persone("senzaSede", t("Senza sede"), Building2, attivi.filter((p) => !p.sede_id))] : []),
-      cosa("organigramma", t("Collegamenti dell'organigramma da correggere"), orgLinksToReview(attivi, buildOrgTree(attivi)).map(() => ""), Network, "organigramma"),
+      cosa("organigramma", t("Responsabile da rivedere"), orgLinksToReview(attivi, buildOrgTree(attivi)).map(nomeDi), Network, "organigramma", { filtro: "responsabili" }),
     ])];
   }, [t, richieste, attesiQ.persone, daChiudereQ.data, meseScorso, usciteQ.uscite, documenti, attivi, oggi, preavviso, richiesti, daOrario, sediQ.data, fermi]);
 

@@ -76775,5 +76775,12 @@ const dizionario: Dizionario = {
   "Prepara i link ({n})": "وجّد الروابط ({n})",
   "Questo numero è già di un'altra persona.": "هاد النمرة ديال شخص آخر من قبل.",
   "Scegli a chi. Nasce un link per persona, che poi mandi tu su WhatsApp.": "اختار لمن. كيتصاوب رابط لكل شخص، ومن بعد كتصيفطو نتا ف WhatsApp.",
+  "Responsabile da rivedere": "المسؤول خاصو يتراجع",
+  "Queste persone nell'organigramma restano staccate dalle altre finché non si sceglie il responsabile giusto.": "هاد الناس كيبقاو معزولين فالهيكل التنظيمي حتى يتختار المسؤول الصحيح.",
+  "Il responsabile indicato è la persona stessa": "المسؤول اللي مكتوب هو نفس الشخص",
+  "I responsabili si rimandano l'uno all'altro": "المسؤولين كل واحد كيرجع للآخر",
+  "Il responsabile, {nome}, non lavora più qui": "المسؤول، {nome}، ما بقاش خدام هنا",
+  "Il responsabile non è più fra le persone attive": "المسؤول ما بقاش بين الناس الخدامين",
+  "Scegli il responsabile di {nome}": "ختار المسؤول ديال {nome}",
 };
 export default dizionario;

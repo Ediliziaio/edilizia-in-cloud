@@ -77052,5 +77052,12 @@ const dizionario: Dizionario = {
   "Prepara i link ({n})": "Përgatit linket ({n})",
   "Questo numero è già di un'altra persona.": "Ky numër është tashmë i një personi tjetër.",
   "Scegli a chi. Nasce un link per persona, che poi mandi tu su WhatsApp.": "Zgjidh kujt. Krijohet një link për person, që pastaj e dërgon ti në WhatsApp.",
+  "Responsabile da rivedere": "Përgjegjësi për t'u rishikuar",
+  "Queste persone nell'organigramma restano staccate dalle altre finché non si sceglie il responsabile giusto.": "Në organigramë këta persona mbeten të shkëputur nga të tjerët derisa të zgjidhet përgjegjësi i duhur.",
+  "Il responsabile indicato è la persona stessa": "Përgjegjësi i treguar është vetë personi",
+  "I responsabili si rimandano l'uno all'altro": "Përgjegjësit i referohen njëri-tjetrit",
+  "Il responsabile, {nome}, non lavora più qui": "Përgjegjësi, {nome}, nuk punon më këtu",
+  "Il responsabile non è più fra le persone attive": "Përgjegjësi nuk është më mes personave aktivë",
+  "Scegli il responsabile di {nome}": "Zgjidh përgjegjësin e {nome}",
 };
 export default dizionario;

@@ -76775,5 +76775,12 @@ const dizionario: Dizionario = {
   "Prepara i link ({n})": "Links vorbereiten ({n})",
   "Questo numero è già di un'altra persona.": "Diese Nummer gehört schon einer anderen Person.",
   "Scegli a chi. Nasce un link per persona, che poi mandi tu su WhatsApp.": "Wähle aus, wer sie bekommt. Pro Person entsteht ein Link, den du dann selbst per WhatsApp schickst.",
+  "Responsabile da rivedere": "Vorgesetzte prüfen",
+  "Queste persone nell'organigramma restano staccate dalle altre finché non si sceglie il responsabile giusto.": "Diese Personen bleiben im Organigramm von den anderen getrennt, bis die richtige vorgesetzte Person ausgewählt wird.",
+  "Il responsabile indicato è la persona stessa": "Als vorgesetzte Person ist die Person selbst eingetragen",
+  "I responsabili si rimandano l'uno all'altro": "Die Vorgesetzten verweisen gegenseitig aufeinander",
+  "Il responsabile, {nome}, non lavora più qui": "Die vorgesetzte Person, {nome}, arbeitet nicht mehr hier",
+  "Il responsabile non è più fra le persone attive": "Die vorgesetzte Person ist nicht mehr unter den aktiven Personen",
+  "Scegli il responsabile di {nome}": "Vorgesetzte Person für {nome} auswählen",
 };
 export default dizionario;

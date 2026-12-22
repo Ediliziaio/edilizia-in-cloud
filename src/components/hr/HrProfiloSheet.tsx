@@ -56,6 +56,8 @@ interface Props {
   onApriProfilo?: (persona: HrProfilo) => void;
   /** Aprendo dalla colonna «Costo orario» la scheda parte già dal costo. */
   apriSuCosto?: boolean;
+  /** Dall'organigramma, per scegliere il nuovo responsabile: la scheda parte da quel campo. */
+  apriSuResponsabile?: boolean;
 }
 
 export function HrProfiloSheet(props: Props) {
@@ -80,7 +82,7 @@ const CAMPI_ORARIO = new Set<string>(["orario_inizio", "orario_fine", "pausa_pra
 const CON_MODULO = ["anagrafica", "ruolo", "contratto", "accessi"];
 const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
 
-function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto }: Props) {
+function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto, apriSuResponsabile }: Props) {
   const t = useT();
   const conferma = useConfirm();
   const updateMutation = useUpdateHrProfilo();
@@ -154,12 +156,15 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   // Torna sempre alla prima scheda quando si apre un profilo diverso.
   useEffect(() => {
     if (!open) return;
-    const prima = apriSuCosto ? "contratto" : "anagrafica";
+    const prima = apriSuCosto ? "contratto" : apriSuResponsabile ? "ruolo" : "anagrafica";
     setTab(prima);
     setVisitate([prima]);
-    setTuttiICampi(false);
+    setTuttiICampi(!!apriSuResponsabile); // sul telefono il campo sta fra quelli nascosti
     setFoto(null);
-  }, [open, profilo?.id, apriSuCosto]);
+    if (!apriSuResponsabile) return;
+    const attesa = setTimeout(() => { const el = document.getElementById("hr-responsabile"); el?.scrollIntoView?.({ block: "center" }); el?.focus(); }, 60);
+    return () => clearTimeout(attesa);
+  }, [open, profilo?.id, apriSuCosto, apriSuResponsabile]);
 
   const descendantIds = useMemo(() => {
     if (!profilo?.id) return new Set<string>();

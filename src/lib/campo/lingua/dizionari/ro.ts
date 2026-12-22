@@ -77072,5 +77072,12 @@ const dizionario: Dizionario = {
   "Prepara i link ({n})": "Pregătește linkurile ({n})",
   "Questo numero è già di un'altra persona.": "Acest număr este deja al altei persoane.",
   "Scegli a chi. Nasce un link per persona, che poi mandi tu su WhatsApp.": "Alege cui. Se creează un link pentru fiecare persoană, pe care apoi îl trimiți tu pe WhatsApp.",
+  "Responsabile da rivedere": "Responsabil de verificat",
+  "Queste persone nell'organigramma restano staccate dalle altre finché non si sceglie il responsabile giusto.": "În organigramă, aceste persoane rămân separate de celelalte până când se alege responsabilul corect.",
+  "Il responsabile indicato è la persona stessa": "Responsabilul indicat este chiar persoana respectivă",
+  "I responsabili si rimandano l'uno all'altro": "Responsabilii trimit unul la celălalt",
+  "Il responsabile, {nome}, non lavora più qui": "Responsabilul, {nome}, nu mai lucrează aici",
+  "Il responsabile non è più fra le persone attive": "Responsabilul nu mai este printre persoanele active",
+  "Scegli il responsabile di {nome}": "Alege responsabilul pentru {nome}",
 };
 export default dizionario;

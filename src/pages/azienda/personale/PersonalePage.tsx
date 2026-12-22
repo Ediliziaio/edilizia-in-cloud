@@ -238,7 +238,7 @@ function PersonaleContent() {
         </TabsList>
 
         <TabsContent value="regia"><Suspense fallback={<TabFallback />}><TabRegiaHr onNavigate={handleTabChange} /></Suspense></TabsContent>
-        <TabsContent value="organigramma"><Suspense fallback={<TabFallback />}><TabOrganigramma /></Suspense></TabsContent>
+        <TabsContent value="organigramma"><Suspense fallback={<TabFallback />}><TabOrganigramma rivediResponsabili={filtro === "responsabili"} /></Suspense></TabsContent>
         <TabsContent value="uffici"><Suspense fallback={<TabFallback />}><TabUffici /></Suspense></TabsContent>
         <TabsContent value="profili"><Suspense fallback={<TabFallback />}><TabProfili key={filtro ?? ""} filtroIniziale={filtro} profiloIniziale={profiloIniziale}
           rimuoviProfiloIniziale={() => rimuoviParametro("hr_profilo")} /></Suspense></TabsContent>

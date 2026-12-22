@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import type { HrProfilo } from "@/types/hr";
 import { HrProfiloSheet } from "@/components/hr/HrProfiloSheet";
+import { ResponsabiliDaRivedere } from "@/components/personale/ResponsabiliDaRivedere";
 import { OrgTreeView } from "@/components/hr/OrgTreeView";
 import { OrgNode } from "@/components/hr/OrgNode";
 import {
@@ -43,12 +44,13 @@ import {
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function TabOrganigramma() {
+/** `rivediResponsabili`: dalla Regia si arriva con l'elenco già aperto. */
+export function TabOrganigramma({ rivediResponsabili = false }: { rivediResponsabili?: boolean }) {
   const companyId = useEffectiveCompanyId();
-  return <OrganigrammaContent key={companyId || "no-company"} />;
+  return <OrganigrammaContent key={companyId || "no-company"} rivediResponsabili={rivediResponsabili} />;
 }
 
-function OrganigrammaContent() {
+function OrganigrammaContent({ rivediResponsabili }: { rivediResponsabili: boolean }) {
   const t = useT();
   const { data, isLoading, isError, refetch } = useOrganigramma();
   const sites = useHrSedi();
@@ -64,6 +66,7 @@ function OrganigrammaContent() {
   const [department, setDepartment] = useState("__all__");
   const [editing, setEditing] = useState<HrProfilo | null>(null);
   const [open, setOpen] = useState(false);
+  const [suResponsabile, setSuResponsabile] = useState(false);
   const [viewMode, setViewMode] = useState<"tree" | "list">("tree");
   const profili = useMemo(() => data?.profili || [], [data?.profili]);
   const siteNames = useMemo(
@@ -106,13 +109,15 @@ function OrganigrammaContent() {
     else next.set("sede_hr", value);
     setParams(next, { replace: true });
   };
-  const openProfile = (p: HrProfilo) => {
+  const openProfile = (p: HrProfilo, responsabile = false) => {
     setEditing(p);
+    setSuResponsabile(responsabile);
     setOpen(true);
   };
   const newProfile = () => {
     if (!canEdit) return;
     setEditing(null);
+    setSuResponsabile(false);
     setOpen(true);
   };
   const reset = () => {
@@ -153,21 +158,6 @@ function OrganigrammaContent() {
 
   return (
     <div className="space-y-4">
-      {linksToReview.length > 0 && (
-        <details className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
-          <summary className="cursor-pointer font-medium">{t("{n} collegamenti da verificare", { n: linksToReview.length })}</summary>
-          <p className="my-2 text-xs">
-            {t("Responsabile non presente tra gli attivi, riferimento a sé stessi o catena circolare. Per non nascondere persone l’albero interrompe questi collegamenti solo nella vista; i dati salvati non sono modificati.")}
-          </p>
-          <ul className="list-inside list-disc text-xs">
-            {linksToReview.map((p) => (
-              <li key={p.id}>
-                {p.nome} {p.cognome}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">
@@ -309,13 +299,20 @@ function OrganigrammaContent() {
                 ? ` ${t("· i responsabili restano visibili come contesto")}`
                 : ""}
             </p>
-            {(search ||
-              department !== "__all__" ||
-              siteFilter !== "__all__") && (
-              <Button variant="ghost" size="sm" onClick={reset}>
-                {t("Azzera filtri")}
-              </Button>
-            )}
+            <div className="flex flex-wrap items-center gap-1">
+              {(search ||
+                department !== "__all__" ||
+                siteFilter !== "__all__") && (
+                <Button variant="ghost" size="sm" onClick={reset}>
+                  {t("Azzera filtri")}
+                </Button>
+              )}
+              <ResponsabiliDaRivedere
+                aperta={rivediResponsabili}
+                persone={linksToReview}
+                onScegli={canEdit ? (p) => openProfile(p, true) : undefined}
+              />
+            </div>
           </div>
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed p-12 text-center">
@@ -424,6 +421,7 @@ function OrganigrammaContent() {
           profilo={editing}
           allProfili={profili}
           onApriProfilo={setEditing}
+          apriSuResponsabile={suResponsabile}
         />
       ) : (
         <Dialog open={open && !!editing} onOpenChange={setOpen}>
