@@ -3,7 +3,7 @@ import type { HrProfilo } from "@/types/hr";
 
 type P = Pick<HrProfilo, "attivo" | "tipo_contratto" | "data_cessazione" | "ore_giornaliere" | "giorni_lavorativi" | "ferie_residue" | "permessi_residui_ore" | "rol_residuo_ore">;
 const A_TERMINE = new Set(["determinato", "stagionale", "tirocinio", "interinale"]);
-const NON_DIPENDENTI = new Set(["partita_iva", "collaborazione", "consulenza"]);
+export const NON_DIPENDENTI = new Set(["partita_iva", "collaborazione", "consulenza"]);
 
 export const giorniAllaFine = (p: Pick<P, "data_cessazione">, oggi: string) =>
   p.data_cessazione ? Math.round((Date.parse(`${p.data_cessazione}T12:00:00Z`) - Date.parse(`${oggi}T12:00:00Z`)) / 864e5) : null;

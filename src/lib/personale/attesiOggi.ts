@@ -45,7 +45,7 @@ const LAVORA = new Set(["presente", "da_consolidare"]);
 const minuti = (ora: string) => Number(ora.slice(0, 2)) * 60 + Number(ora.slice(3, 5));
 
 /** Giorni scritti in un modo che non si riconosce valgono come non lavorativi: nessun falso «manca». */
-function lavoraOggi(oggi: string, giorni: string[]) {
+export function lavoraIl(oggi: string, giorni: string[]) {
   try { return workingDates(oggi, oggi, giorni, []).length > 0; } catch { return false; }
 }
 
@@ -80,7 +80,7 @@ export function attesiOggi(d: DatiOggi): PersonaOggi[] {
     if (!presenzaDaOrarioPossibile(p)) return ["senza_orario", "Autonomo o collaboratore"];
     if (festa) return ["riposo", festa.descrizione || "Festività"];
     if (!p.giorni_lavorativi?.length) return ["senza_orario", "Giorni di lavoro non scritti"];
-    if (!lavoraOggi(d.oggi, p.giorni_lavorativi)) return ["riposo", "Giorno di riposo"];
+    if (!lavoraIl(d.oggi, p.giorni_lavorativi)) return ["riposo", "Giorno di riposo"];
     const inizio = p.orario_inizio?.slice(0, 5) ?? null;
     if (inizio && minuti(d.adesso) < minuti(inizio)) return ["piu_tardi", null, inizio];
     if (p.timbra_dall_app === false || !d.timbranti.has(p.id)) return ["non_timbra", null, inizio];

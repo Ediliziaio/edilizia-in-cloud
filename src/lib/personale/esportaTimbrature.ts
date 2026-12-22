@@ -2,7 +2,7 @@
 // persona e il dettaglio, anche diviso per reparto / ruolo / dipendente; oppure CSV.
 import { exportToCSV, neutralizeCsvFormula } from "@/lib/csvExport";
 import {
-  chiaveGruppo, nomeFoglio, nomePersona, oreMinuti, riepilogoGiornaliero, tipoNormalizzato,
+  chiaveGruppo, nomeFoglio, nomePersona, oreMinuti, riepilogoGiornaliero, tipoNormalizzato, unisciNotti,
   type Raggruppa, type RigaTimbratura,
 } from "./timbrature";
 
@@ -51,7 +51,7 @@ export async function esportaTimbratureXlsx(opts: { righe: RigaTimbratura[]; da:
   };
 
   // 1. Riepilogo ore, per giorno e persona
-  const giorni = riepilogoGiornaliero(righe);
+  const giorni = riepilogoGiornaliero(unisciNotti(righe));
   aggiungi("Riepilogo ore", [
     { header: "Data", key: "data", width: 12 }, { header: "Dipendente", key: "persona", width: 26 },
     { header: "Reparto", key: "reparto", width: 18 }, { header: "Ruolo", key: "mansione", width: 20 },

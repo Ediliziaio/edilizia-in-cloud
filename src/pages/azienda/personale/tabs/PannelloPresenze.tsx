@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Clock, Phone } from "lucide-react";
+import { Clock, Phone, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,7 +21,7 @@ const PER_PAGINA = 6;
  * «Chi è atteso oggi»: per primi quelli che mancano, col telefono e la registrazione a portata di mano.
  * Fino al 22/12/2026 diceva solo chi aveva timbrato: chi era di riposo, in ferie o non timbra mai finiva in «Non ha timbrato».
  */
-export function PannelloPresenze({ persone, onRegistra, azioni }: { persone: PersonaOggi[]; /** Accanto al titolo. */ azioni?: ReactNode; /** Solo per chi può modificare. */ onRegistra?: (profiloId: string) => void }) {
+export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }: { /** Più persone insieme, solo per chi può modificare. */ onRegistraPiu?: (persone: PersonaOggi[]) => void; persone: PersonaOggi[]; /** Accanto al titolo. */ azioni?: ReactNode; /** Solo per chi può modificare. */ onRegistra?: (profiloId: string) => void }) {
   const t = useT();
   const [reparto, setReparto] = useState(TUTTI);
   const [scelto, setScelto] = useState<GruppoOggi | null>(null);
@@ -38,6 +38,8 @@ export function PannelloPresenze({ persone, onRegistra, azioni }: { persone: Per
   const gruppi = GRUPPI_OGGI.filter((g) => perGruppo.has(g));
   const attivo = scelto && perGruppo.has(scelto) ? scelto : gruppi[0];
   const elenco = attivo ? perGruppo.get(attivo)! : [];
+  // Chi risulta già registrato (ha una nota) non si registra due volte.
+  const insieme = attivo === "manca" || attivo === "non_timbra" ? elenco.filter((p) => !p.nota) : [];
   const dentro = (perGruppo.get("in_azienda")?.length ?? 0) + (perGruppo.get("in_pausa")?.length ?? 0);
   const key = `${reparto}:${attivo}`;
   const page = Math.min(paging.key === key ? paging.page : 0, Math.max(0, Math.ceil(elenco.length / PER_PAGINA) - 1));
@@ -84,6 +86,7 @@ export function PannelloPresenze({ persone, onRegistra, azioni }: { persone: Per
                 <span className="text-xs text-muted-foreground">{t(ETICHETTA_GRUPPO[g])}</span>
               </button>
             ))}
+            {onRegistraPiu && insieme.length > 1 && <Button size="sm" variant="ghost" className="min-h-10 gap-2 sm:ml-auto" onClick={() => onRegistraPiu(insieme)}><Users className="h-4 w-4" aria-hidden="true" />{t("Registra più persone")}</Button>}
           </div>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {elenco.slice(page * PER_PAGINA, (page + 1) * PER_PAGINA).map((p) => (

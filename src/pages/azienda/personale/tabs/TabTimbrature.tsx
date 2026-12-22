@@ -1,9 +1,12 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useQuery } from "@tanstack/react-query";
-import { useTimbratureAdmin, scaricaTimbratureAdmin, LIMITE_ELENCO_TIMBRATURE, type TimbraturaAdminRow } from "@/hooks/useTimbratura";
+import { scaricaTimbratureAdmin } from "@/hooks/useTimbratura";
+import { aRiga, useRegistroGiornate } from "@/hooks/useRegistroGiornate";
+import { RegistroGiornate, useColonneRegistro } from "@/components/personale/RegistroGiornate";
+import { filtraGiornate } from "@/lib/personale/registroGiornate";
+import type { PersonaOggi } from "@/lib/personale/attesiOggi";
 import { useAttesiOggi } from "@/hooks/useAttesiOggi";
 import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
@@ -11,7 +14,7 @@ import { UsciteDimenticate } from "@/components/personale/UsciteDimenticate";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { PannelloPresenze } from "./PannelloPresenze";
 import { HrQueryError } from "@/components/hr/HrQueryError";
-import { filtraTimbrature, valoriDistinti, type Raggruppa, type RigaTimbratura } from "@/lib/personale/timbrature";
+import { filtraTimbrature, valoriDistinti, type Raggruppa } from "@/lib/personale/timbrature";
 import { esportaTimbratureCsv, esportaTimbratureXlsx } from "@/lib/personale/esportaTimbrature";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,32 +28,13 @@ import { Button } from "@/components/ui/button";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { AlertCircle, Clock, LogIn, LogOut, Coffee, MapPin, ChevronDown, Download, Loader2 } from "lucide-react";
+import { AlertCircle, ChevronDown, Download, Loader2 } from "lucide-react";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-const TIPO_ICONS: Record<string, { icon: typeof LogIn; label: string; color: string }> = {
-  entrata: { icon: LogIn, label: "Entrata", color: "text-emerald-600" },
-  uscita: { icon: LogOut, label: "Uscita", color: "text-red-500" },
-  pausa_inizio: { icon: Coffee, label: "Inizio Pausa", color: "text-amber-500" },
-  pausa_fine: { icon: Coffee, label: "Fine Pausa", color: "text-blue-500" },
-  inizio_pausa: { icon: Coffee, label: "Inizio Pausa", color: "text-amber-500" },
-  fine_pausa: { icon: Coffee, label: "Fine Pausa", color: "text-blue-500" },
-};
-
 const TUTTI = "__tutti__";
+const RegistraPiuPersoneDialog = lazy(() => import("@/components/personale/RegistraPiuPersoneDialog").then((m) => ({ default: m.RegistraPiuPersoneDialog })));
 const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then((m) => ({ default: m.RegistraPresenzaDialog })));
-
-/** La riga di hr_timbrature nel formato dei filtri e dell'esportazione. */
-function aRiga(t: TimbraturaAdminRow): RigaTimbratura {
-  return {
-    id: t.id, data_evento: t.data_evento, ora_evento: t.ora_evento ?? null, timestamp: t.timestamp ?? null,
-    tipo: t.tipo, fonte: t.fonte ?? null, note: t.note ?? null, lat: t.lat ?? null, lng: t.lng ?? null,
-    profilo_id: t.profilo_id, profilo_nome: t.profilo_nome, profilo_cognome: t.profilo_cognome,
-    reparto: t.profilo_reparto ?? null, mansione: t.profilo_mansione ?? null,
-    cantiere_codice: t.cantiere_codice, cantiere_descrizione: t.cantiere_descrizione,
-  };
-}
 
 // Timbrature dal cantiere che il trigger DB non ha potuto specchiare nel
 // registro HR (l'operaio non ha un profilo HR collegato). Non spariscono in
@@ -70,7 +54,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
   const [filterName, setFilterName] = useState("");
   const [filtroReparto, setFiltroReparto] = useState(TUTTI);
   const [filtroRuolo, setFiltroRuolo] = useState(TUTTI);
-  const [filtroTipo, setFiltroTipo] = useState(TUTTI);
+  const [vuoleSegnali, setVuoleSegnali] = useState(false);
   const [esportando, setEsportando] = useState(false);
   // Mobile: date in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
@@ -84,11 +68,12 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
   const rangeFrom = dateFrom <= dateTo ? dateFrom : dateTo;
   const rangeTo = dateFrom <= dateTo ? dateTo : dateFrom;
 
-  const { data: timbrature = [], isLoading, isError, error, refetch, isFetching } = useTimbratureAdmin(rangeFrom, rangeTo);
+  const registro = useRegistroGiornate(rangeFrom, rangeTo);
   const attesi = useAttesiOggi();
   const permessi = usePermissions();
   const scrive = !permessi.isLoading && !!permessi.canEditPersone && !permessi.solaLettura;
   const [daRegistrare, setDaRegistrare] = useState<string | null>(null);
+  const [insieme, setInsieme] = useState<PersonaOggi[] | null>(null);
 
   const { data: orfane = [], isLoading: loadingOrfane } = useQuery({
     queryKey: ["campo-timbrature-orfane", companyId, rangeFrom, rangeTo],
@@ -112,37 +97,20 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
     enabled: !!companyId,
   });
   const uscite = giornoIniziale ? null : <UsciteDimenticate aperte={usciteAperte} />;
-  const timbratureTimedOut = useLoadingTimeout(isLoading);
+  const timbratureTimedOut = useLoadingTimeout(registro.isLoading);
 
   const normalizedFilter = filterName.trim().toLowerCase();
 
-  const righeAdmin = useMemo(() => (timbrature as TimbraturaAdminRow[]).map(aRiga), [timbrature]);
-  const filtriAttivi = {
-    testo: filterName,
-    reparto: filtroReparto === TUTTI ? undefined : filtroReparto,
-    mansione: filtroRuolo === TUTTI ? undefined : filtroRuolo,
-    tipo: filtroTipo === TUTTI ? undefined : filtroTipo,
-  };
-  const reparti = useMemo(() => valoriDistinti(righeAdmin, "reparto"), [righeAdmin]);
-  const ruoli = useMemo(() => valoriDistinti(righeAdmin, "mansione"), [righeAdmin]);
-  const filtered = useMemo(() => {
-    const ids = new Set(filtraTimbrature(righeAdmin, filtriAttivi).map((r) => r.id));
-    return (timbrature as TimbraturaAdminRow[]).filter((t) => ids.has(t.id) && (!profilo || t.profilo_id === profilo));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [righeAdmin, timbrature, filterName, filtroReparto, filtroRuolo, filtroTipo, profilo]);
-  const nFiltri = [filtroReparto, filtroRuolo, filtroTipo].filter((v) => v !== TUTTI).length;
-  // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
-  const tab = useTabellaAScelta<TimbraturaAdminRow>("timbrature_registro", [
-    { chiave: "quando", titolo: tr("Data/Ora"), valore: (t) => `${t.data_evento} ${t.ora_evento ?? ""}`, prima: true },
-    { chiave: "dipendente", titolo: tr("Dipendente"), valore: (t) => `${t.profilo_cognome ?? ""} ${t.profilo_nome ?? ""}` },
-    { chiave: "tipo", titolo: tr("Tipo"), valore: (t) => t.tipo },
-    { chiave: "cantiere", titolo: tr("Cantiere"), valore: (t) => t.cantiere_codice, classe: "hidden md:table-cell" },
-    { chiave: "fonte", titolo: tr("Fonte"), valore: (t) => t.fonte },
-    { chiave: "gps", titolo: "GPS" },
-    { chiave: "note", titolo: tr("Note"), valore: (t) => t.note, classe: "hidden lg:table-cell" },
-  ]);
+  const senzaSegnali = filtraGiornate(registro.giornate, { testo: filterName, profilo, reparto: filtroReparto === TUTTI ? undefined : filtroReparto, mansione: filtroRuolo === TUTTI ? undefined : filtroRuolo });
+  const daControllare = senzaSegnali.filter((g) => g.segnali.length > 0).length;
+  // Sistemata l'ultima, il filtro si spegne da solo: niente elenco vuoto senza motivo.
+  const soloSegnali = vuoleSegnali && daControllare > 0;
+  const giornate = soloSegnali ? senzaSegnali.filter((g) => g.segnali.length > 0) : senzaSegnali;
+  const reparti = useMemo(() => valoriDistinti(registro.giornate, "reparto"), [registro.giornate]);
+  const ruoli = useMemo(() => valoriDistinti(registro.giornate, "mansione"), [registro.giornate]);
+  const nFiltri = [filtroReparto, filtroRuolo].filter((v) => v !== TUTTI).length;
+  const tab = useColonneRegistro();
 
-  const giornoBreve = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(intlCampo(), { weekday: "short", day: "numeric", month: "short", ...(d.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" as const }) });
   const impostaPeriodo = (da: string, a: string) => { setDateFrom(da); setDateTo(a); };
   const inizioMese = (offset: number) => {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offset);
@@ -153,14 +121,15 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
     return d.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   };
 
-  // Esporta TUTTE le timbrature del periodo (non solo le prime dell'elenco), con gli stessi filtri.
+  // Si scarica quello che si vede. Se il periodo era troppo lungo per lo schermo, si rilegge tutto.
   const esporta = async (formato: "xlsx" | "csv", raggruppa: Raggruppa = "nessuno") => {
     if (!companyId) return;
     setEsportando(true);
     try {
-      const tutte = (await scaricaTimbratureAdmin(companyId, rangeFrom, rangeTo))
-        .filter(t => !profilo || t.profilo_id === profilo).map(aRiga);
-      const righe = filtraTimbrature(tutte, filtriAttivi);
+      const viste = new Set(giornate.flatMap((g) => g.eventi.map((e) => e.id)));
+      const righe = !registro.dal || soloSegnali ? registro.righe.filter((r) => viste.has(r.id)).sort((a, b) => (a.timestamp ?? "").localeCompare(b.timestamp ?? ""))
+        : filtraTimbrature((await scaricaTimbratureAdmin(companyId, rangeFrom, rangeTo)).filter((t) => !profilo || t.profilo_id === profilo).map(aRiga),
+          { testo: filterName, reparto: filtroReparto === TUTTI ? undefined : filtroReparto, mansione: filtroRuolo === TUTTI ? undefined : filtroRuolo });
       if (righe.length === 0) { toast.info(tr("Nessuna timbratura da esportare con questi filtri")); return; }
       if (formato === "csv") esportaTimbratureCsv({ righe, da: rangeFrom, a: rangeTo });
       else await esportaTimbratureXlsx({ righe, da: rangeFrom, a: rangeTo, raggruppa });
@@ -185,10 +154,11 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
       {attesi.isError && uscite}
       {attesi.isError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={attesi.refetch} />
         : attesi.isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p>
-        : <PannelloPresenze azioni={uscite} persone={attesi.persone} onRegistra={scrive ? setDaRegistrare : undefined} />}
+        : <PannelloPresenze azioni={uscite} persone={attesi.persone} onRegistra={scrive ? setDaRegistrare : undefined} onRegistraPiu={scrive ? setInsieme : undefined} />}
       {daRegistrare && <Suspense fallback={null}>
         <RegistraPresenzaDialog personaIniziale={daRegistrare} modoIniziale="assenza" dataIniziale={today} oggi={today} onClose={() => setDaRegistrare(null)} onSaved={() => setDaRegistrare(null)} />
       </Suspense>}
+      {insieme && <Suspense fallback={null}><RegistraPiuPersoneDialog persone={insieme} giorno={today} onClose={() => setInsieme(null)} /></Suspense>}
 
       {/* Mobile: ricerca per nome e bottone delle date. */}
       <CercaConFiltri
@@ -225,9 +195,11 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
           <span className="text-sm text-muted-foreground" aria-hidden="true">–</span>
           <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-[150px]" aria-label={tr("Al")} />
 
+          <div className="ml-auto flex items-center gap-2">
+          {giornate.length > 0 && <SceltaColonne colonne={tab.scelta} compatto />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="ml-auto gap-1.5" disabled={esportando}>
+              <Button variant="outline" size="sm" className="gap-1.5" disabled={esportando}>
                 {esportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 {tr("Scarica")}
                 <ChevronDown className="h-3.5 w-3.5" />
@@ -245,12 +217,13 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
               <DropdownMenuItem onClick={() => esporta("csv")}>{tr("CSV (una tabella sola)")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Input placeholder={tr("Cerca persona o cantiere...")} value={filterName} onChange={(e) => setFilterName(e.target.value)} className="max-w-[220px]" />
           {/* Senza timbrature non c'è niente da filtrare: restano solo date e ricerca. */}
-          {(timbrature.length > 0 || nFiltri > 0) && <>
+          {(registro.giornate.length > 0 || nFiltri > 0) && <>
           <Select value={filtroReparto} onValueChange={setFiltroReparto}>
             <SelectTrigger className="h-9 w-[160px]" aria-label={tr("Reparto")}><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -265,172 +238,39 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
               {ruoli.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Select value={filtroTipo} onValueChange={setFiltroTipo}>
-            <SelectTrigger className="h-9 w-[150px]" aria-label={tr("Tipo")}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TUTTI}>{tr("Tutti i tipi")}</SelectItem>
-              <SelectItem value="entrata">{tr("Entrate")}</SelectItem>
-              <SelectItem value="uscita">{tr("Uscite")}</SelectItem>
-              <SelectItem value="pausa_inizio">{tr("Inizio pausa")}</SelectItem>
-              <SelectItem value="pausa_fine">{tr("Fine pausa")}</SelectItem>
-            </SelectContent>
-          </Select>
           </>}
           {nFiltri > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => { setFiltroReparto(TUTTI); setFiltroRuolo(TUTTI); setFiltroTipo(TUTTI); }}>
+            <Button variant="ghost" size="sm" onClick={() => { setFiltroReparto(TUTTI); setFiltroRuolo(TUTTI); }}>
               {tr("Azzera filtri")}
             </Button>
           )}
+          {daControllare > 0 && <Button variant={soloSegnali ? "secondary" : "ghost"} size="sm" className="gap-2 font-normal" aria-pressed={soloSegnali} onClick={() => setVuoleSegnali(!soloSegnali)}>
+            <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />{tr("Da controllare")} · {daControllare}
+          </Button>}
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-            {isLoading ? "" : tr("{n} timbrature", { n: filtered.length })}
+            {registro.isLoading ? "" : giornate.length === 1 ? tr("1 giornata") : tr("{n} giornate", { n: giornate.length })}
           </span>
         </div>
-        {!isLoading && timbrature.length >= LIMITE_ELENCO_TIMBRATURE && (
-          <p className="text-xs text-amber-700">{tr("Sono mostrate le ultime {LIMITE_ELENCO_TIMBRATURE} timbrature del periodo: restringi le date o i filtri, oppure usa «Scarica» per averle tutte.", { LIMITE_ELENCO_TIMBRATURE: String(LIMITE_ELENCO_TIMBRATURE ?? "") })}</p>
-        )}
       </div>
 
-      {/* Mobile: una timbratura per riga (persona; tipo, cantiere e fonte; ora). */}
-      {!isLoading && !isError && filtered.length > 0 && (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
-          {filtered.map((t) => {
-            const tipoInfo = TIPO_ICONS[t.tipo] || { icon: Clock, label: t.tipo, color: "text-foreground" };
-            return (
-              <div key={t.id} className="flex items-center gap-2.5 px-3 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] font-semibold leading-tight">{t.profilo_nome} {t.profilo_cognome}</p>
-                  <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
-                    <span className={tipoInfo.color}>{tr(tipoInfo.label)}</span>
-                    {t.cantiere_codice ? ` · ${t.cantiere_codice}` : ""}
-                    {t.fonte ? ` · ${t.fonte}` : ""}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-[13px] font-semibold leading-tight tabular-nums">{t.ora_evento?.slice(0, 5)}</p>
-                  {dateFrom !== dateTo && <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{t.data_evento?.slice(8, 10)}/{t.data_evento?.slice(5, 7)}</p>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {daControllare > 0 && <Button variant={soloSegnali ? "secondary" : "ghost"} size="sm" className="min-h-11 gap-2 font-normal sm:hidden" aria-pressed={soloSegnali} onClick={() => setVuoleSegnali(!soloSegnali)}>
+        <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />{tr("Da controllare")} · {daControllare}
+      </Button>}
+      {registro.dal && <p className="text-xs text-amber-700">{tr("Periodo molto lungo: qui ci sono le giornate dal {giorno}. Con «Scarica» le hai tutte.", { giorno: new Date(`${registro.dal}T12:00:00`).toLocaleDateString(intlCampo()) })}</p>}
 
-      {/* Timbrature Table — mobile: solo per caricamento, errore e lista vuota,
-          senza bordo (è una riga di testo, non una scheda). */}
-      {!isLoading && !isError && filtered.length > 0 && <div className="flex justify-end max-sm:hidden"><SceltaColonne colonne={tab.scelta} compatto /></div>}
-      <Card className={!isLoading && !isError && filtered.length > 0 ? "max-sm:hidden" : "max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"}>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader className={filtered.length ? "max-sm:hidden" : "hidden"}>
-              <TableRow>
-                {tab.teste("h-12 px-4 align-middle font-medium text-muted-foreground")}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading && !timbratureTimedOut ? (
-                <TableRow>
-                  <TableCell colSpan={tab.quante} className="text-center py-8 text-muted-foreground">
-                    {tr("Caricamento...")}
-                  </TableCell>
-                </TableRow>
-              ) : isError || timbratureTimedOut ? (
-                <TableRow>
-                  <TableCell colSpan={tab.quante}>
-                    <div className="flex flex-col items-center justify-center py-12 gap-2 text-center">
-                      <AlertCircle className="h-10 w-10 text-amber-500" aria-hidden="true" />
-                      <p className="text-sm font-medium text-foreground">{tr("Timbrature non caricate")}</p>
-                      <p className="max-w-md text-xs text-muted-foreground">
-                        {isError ? messaggioErrore(error, tr("Dati temporaneamente non disponibili")) : tr("La risposta sta impiegando troppo tempo. Puoi riprovare senza cambiare pagina.")}
-                      </p>
-                      <Button size="sm" variant="outline" onClick={() => refetch()}>
-                        {isFetching ? tr("Forza nuovo tentativo") : tr("Riprova")}
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={tab.quante}>
-                    {/* Mobile: una riga di testo. */}
-                    <div className="flex flex-col items-center justify-center py-6 gap-1 text-center max-sm:py-1">
-                      <p className="text-sm font-medium text-foreground max-sm:text-xs max-sm:font-normal max-sm:text-muted-foreground">{tr("Nessuna timbratura trovata")}</p>
-                      <p className="text-xs text-muted-foreground max-sm:hidden">
-                        {filterName
-                          ? tr("Nessuna timbratura per \"{filterName}\" nel periodo selezionato.", { filterName: String(filterName ?? "") })
-                          : tr("Non ci sono timbrature nel periodo selezionato. Prova a cambiare le date.")}
-                      </p>
-                      {rangeFrom === today && rangeTo === today && !filterName && nFiltri === 0 && !profilo &&
-                        <Button size="sm" variant="outline" className="mt-2 max-sm:min-h-11" onClick={() => impostaPeriodo(settimana, today)}>{tr("Guarda gli ultimi 7 giorni")}</Button>}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                tab.ordina(filtered).map((t) => {
-                    const tipoInfo = TIPO_ICONS[t.tipo] || { icon: Clock, label: t.tipo, color: "text-foreground" };
-                  const TipoIcon = tipoInfo.icon;
-                  return (
-                    <TableRow key={t.id}>
-                      {tab.celle({
-                        quando: (
-                      <TableCell className="text-sm">
-                        <div>{giornoBreve(t.data_evento)}</div>
-                        <div className="text-muted-foreground">{t.ora_evento?.slice(0, 5)}</div>
-                      </TableCell>
-                        ),
-                        dipendente: (
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0"
-                            style={{ backgroundColor: t.profilo_colore || "#0EA5E9" }}
-                          >
-                            {t.profilo_nome?.[0]}{t.profilo_cognome?.[0]}
-                          </div>
-                          <span className="text-sm">{t.profilo_nome} {t.profilo_cognome}</span>
-                        </div>
-                      </TableCell>
-                        ),
-                        tipo: (
-                      <TableCell>
-                        <Badge variant="outline" className={`gap-1 ${tipoInfo.color}`}>
-                          <TipoIcon className="h-3 w-3" />
-                          {tr(tipoInfo.label)}
-                        </Badge>
-                      </TableCell>
-                        ),
-                        cantiere: (
-                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
-                        {t.cantiere_codice ?? "—"}
-                      </TableCell>
-                        ),
-                        fonte: (
-                      <TableCell className="text-sm text-muted-foreground capitalize">
-                        {t.fonte || "—"}
-                      </TableCell>
-                        ),
-                        gps: (
-                      <TableCell>
-                        {t.lat != null && t.lng != null ? (
-                          <MapPin className={`h-4 w-4 ${t.sede_id ? "text-emerald-500" : "text-amber-500"}`} />
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                        ),
-                        note: (
-                      <TableCell className="hidden lg:table-cell text-sm text-muted-foreground max-w-[200px] truncate">
-                        {t.note || "—"}
-                      </TableCell>
-                        ),
-                      })}
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      {registro.errore || timbratureTimedOut ? (
+        <HrQueryError label={registro.errore ? tr("Timbrature non caricate") : tr("La risposta sta impiegando troppo tempo. Puoi riprovare senza cambiare pagina.")} onRetry={registro.refetch} />
+      ) : registro.isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Caricamento...")}</p>
+      : giornate.length === 0 ? (
+        <div className="flex flex-col items-center gap-1 rounded-lg border bg-card py-6 text-center max-sm:border-0 max-sm:bg-transparent max-sm:py-1">
+          <p className="text-sm font-medium max-sm:text-xs max-sm:font-normal max-sm:text-muted-foreground">{tr("Nessuna timbratura trovata")}</p>
+          <p className="text-xs text-muted-foreground max-sm:hidden">
+            {filterName ? tr("Nessuna timbratura per \"{filterName}\" nel periodo selezionato.", { filterName }) : tr("Non ci sono timbrature nel periodo selezionato. Prova a cambiare le date.")}
+          </p>
+          {rangeFrom === today && rangeTo === today && !filterName && nFiltri === 0 && !profilo &&
+            <Button size="sm" variant="outline" className="mt-2 max-sm:min-h-11" onClick={() => impostaPeriodo(settimana, today)}>{tr("Guarda gli ultimi 7 giorni")}</Button>}
+        </div>
+      ) : <RegistroGiornate giornate={giornate} tab={tab} chiave={`${rangeFrom}|${rangeTo}|${filterName}|${filtroReparto}|${filtroRuolo}|${soloSegnali}`} />}
 
       {/* Timbrature dal cantiere rimaste fuori dal registro.
           Prima qui c'era una seconda tabella con TUTTE le timbrature campo: la
@@ -494,7 +334,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
         onAperto={setFiltriMobileAperti}
         attivi={periodoMobile === "oggi" ? 0 : 1}
         onAzzera={() => { setDateFrom(today); setDateTo(today); }}
-        risultati={isLoading ? undefined : filtered.length}
+        risultati={registro.isLoading ? undefined : giornate.length}
       >
         <PilloleFiltro
           titolo={tr("Periodo")}
