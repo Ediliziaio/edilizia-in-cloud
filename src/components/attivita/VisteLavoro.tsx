@@ -25,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
-import { matchesTaskSearch, type DashboardTask } from "@/lib/attivita/dashboardTasks";
+import { dashboardTasksForAssignee, matchesTaskSearch, type DashboardTask } from "@/lib/attivita/dashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import {
   getTaskStatusDefinition,
@@ -196,7 +196,7 @@ export function VisteLavoro({
     }),
   );
   const query = useDashboardTasks(team ? "projects" : "personal");
-  const rows = query.data ?? [];
+  const rows = team ? query.data ?? [] : dashboardTasksForAssignee(query.data ?? [], "me", userId);
   const { statuses } = useTaskStatuses(companyId, [
     ...new Set(rows.map((r) => r.status)),
   ]);
@@ -327,7 +327,7 @@ export function VisteLavoro({
   return (
     <div className="min-w-0 space-y-4">
       <p className="text-sm text-muted-foreground" role="status">
-        <strong>{team ? t("Ambito squadra") : t("Mie e delle mie aree")}</strong>
+        <strong>{team ? t("Attività del team") : t("Mie e delle mie aree")}</strong>
         {mode !== "squadra" && <> · {t("{n} risultati su {totale}", {n:visible.length, totale:rows.length})}</>}
         {suspendedScope && <> · {t("Filtro personale sospeso in questa vista")}</>}
       </p>
