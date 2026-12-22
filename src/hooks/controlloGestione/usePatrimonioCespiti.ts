@@ -8,6 +8,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { MessaggioPerUtente, righeToccate } from "@/lib/impostazioni/erroriPerUtente";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface PatrimonioNettoRow {
   id?: string;
@@ -150,14 +152,20 @@ export function useAggiungiCespite() {
  * degli anni in cui c'era restano: conta fino alla data di dismissione.
  */
 export function useDismettiCespite() {
+  const t = useT();
   const qc = useQueryClient();
+  const companyId = useEffectiveCompanyId();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await db
+      if (!companyId) throw new Error("Nessuna azienda selezionata");
+      const { data, error } = await db
         .from("cespiti")
         .update({ is_active: false, data_dismissione: new Date().toLocaleDateString("en-CA") })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("company_id", companyId)
+        .select("id");
       if (error) throw error;
+      if (righeToccate(data) === 0) throw new MessaggioPerUtente(t("Salvataggio non riuscito: controlla i permessi o riprova."));
     },
     onSuccess: () => invalidaCg(qc),
   });
