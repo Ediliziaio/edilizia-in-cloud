@@ -71,6 +71,7 @@ vi.mock("@/lib/export/excelEsportazione", async () => {
     },
   };
 });
+vi.mock("@/components/settings/ArchivioCompleto", () => ({ default: () => <p>pannello archivio completo</p> }));
 vi.mock("jszip", () => ({
   default: class {
     file(nome: string, contenuto: string) { stato.fileNelloZip[nome] = contenuto; }
@@ -135,6 +136,23 @@ describe("Esporta i dati: la scelta iniziale", () => {
     expect(casella("Costi")).toBeChecked();
     fireEvent.click(casella("Tutto: Amministrazione"));
     expect(screen.getByRole("button", { name: "Scegli almeno un elenco" })).toBeDisabled();
+  });
+});
+
+describe("Esporta i dati: tutto, ma proprio tutto", () => {
+  it("l'amministratore passa al pannello del server, senza elenchi né periodo", () => {
+    apri();
+    fireEvent.click(screen.getByRole("radio", { name: "Tutto, ma proprio tutto" }));
+    expect(screen.getByText("pannello archivio completo")).toBeVisible();
+    expect(screen.queryByLabelText("Periodo")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Per il commercialista" }));
+    expect(screen.getByRole("button", { name: "Scarica l'Excel" })).toBeVisible();
+  });
+
+  it("chi non è amministratore non vede la scelta", () => {
+    stato.isAdmin = false;
+    apri();
+    expect(screen.queryByRole("radio", { name: "Tutto, ma proprio tutto" })).toBeNull();
   });
 });
 

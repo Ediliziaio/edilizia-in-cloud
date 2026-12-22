@@ -5,6 +5,9 @@
  * la risposta sceglie elenchi, periodo e formato, e tutto resta correggibile.
  * Accanto agli elenchi c'è quante righe usciranno davvero.
  *
+ * «Tutto, ma proprio tutto» è un'altra cosa: lo prepara il server, solo per gli
+ * amministratori (ArchivioCompleto).
+ *
  * Su mobile questa pagina non c'è: la regola del prodotto è che su telefono non
  * si scarica niente, e un archivio da decine di MB su rete mobile è il caso in
  * cui quella regola ha più ragione.
@@ -46,8 +49,9 @@ import { creaExcel, foglioLeggibile, nomeFoglio, risolviNomi, type FoglioLeggibi
 import { PERIODI_EXPORT, periodoScelto, type SceltaPeriodo } from "@/lib/export/periodoEsportazione";
 import { inFila } from "@/lib/export/inFila";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import ArchivioCompleto from "@/components/settings/ArchivioCompleto";
 
-type Scopo = "commercialista" | "gestionale" | "mano";
+type Scopo = "commercialista" | "gestionale" | "mano" | "tutto";
 type Formato = "xlsx" | "zip";
 
 /** Oltre, Excel nel browser diventa lento e pesante: si consiglia il CSV. */
@@ -82,7 +86,7 @@ export default function SettingsEsportaDati() {
     queries: TABELLE_EXPORT.map((t) => ({
       queryKey: ["esporta-dati-conteggio", companyId, t.tabella, periodo ?? null, conCestino],
       queryFn: () => inFila(() => contaRighe(t.tabella, companyId!, { periodo, conCestino })),
-      enabled: !!companyId && !isMobile && canExportClients && !periodoSbagliato && !inCorso && scelti.includes(t.tabella),
+      enabled: scopo !== "tutto" && !!companyId && !isMobile && canExportClients && !periodoSbagliato && !inCorso && scelti.includes(t.tabella),
       staleTime: 5 * 60_000,
       retry: false,
     })),
@@ -232,6 +236,7 @@ export default function SettingsEsportaDati() {
     { id: "commercialista", titolo: tr("Per il commercialista"), testo: tr("Documenti emessi, fatture ricevute, costi, scadenze e fornitori in un Excel.") },
     { id: "gestionale", titolo: tr("Per cambiare gestionale"), testo: tr("Tutti gli elenchi, con tutte le colonne, in file CSV.") },
     { id: "mano", titolo: tr("Scelgo io"), testo: tr("Decidi elenchi, periodo e formato.") },
+    ...(isAdmin ? [{ id: "tutto" as const, titolo: tr("Tutto, ma proprio tutto"), testo: tr("Ogni dato e ogni file, preparati dal server.") }] : []),
   ];
 
   return (
@@ -241,7 +246,7 @@ export default function SettingsEsportaDati() {
           <CardTitle className="text-base" id="esporta-scopo">{tr("A cosa ti serve?")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
-          <RadioGroup value={scopo} onValueChange={(v) => scegliScopo(v as Scopo)} disabled={inCorso} aria-labelledby="esporta-scopo" className="grid gap-2 md:grid-cols-3">
+          <RadioGroup value={scopo} onValueChange={(v) => scegliScopo(v as Scopo)} disabled={inCorso} aria-labelledby="esporta-scopo" className={cn("grid gap-2", isAdmin ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3")}>
             {scopi.map((s) => (
               <Label
                 key={s.id}
@@ -257,6 +262,7 @@ export default function SettingsEsportaDati() {
             ))}
           </RadioGroup>
 
+          {scopo === "tutto" ? companyId && <ArchivioCompleto key={companyId} companyId={companyId} /> : <>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="esporta-periodo">{tr("Periodo")}</Label>
@@ -371,10 +377,11 @@ export default function SettingsEsportaDati() {
               {tr("Per scaricare l'archivio serve anche il permesso «Esporta Clienti»: chiedilo a un amministratore.")}
             </p>
           )}
+          </>}
         </CardContent>
       </Card>
 
-      {esiti && (
+      {esiti && scopo !== "tutto" && (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
