@@ -37,10 +37,21 @@ export const PUNTI_RILIEVO: Record<TipoPuntoRilievo, VocePuntoRilievo> = {
   punto_luce: { nome: "Punto luce", larghezza: 18, profondita: 18, quota: 270 },
 };
 
+/**
+ * «LVC» scritto a mano è quasi sempre un «WC» con la W larga: sul foglio vero del 18/12/2026 lo era,
+ * e in pianta finiva un attacco lavatrice al posto del vaso. La sigla da sola non decide.
+ */
+export const siglaWcOLavatrice = (...scritte: unknown[]): boolean =>
+  scritte.some((v) => typeof v === "string" && /(^|[^a-z])l\.?\s?v\.?\s?c(?![a-z])/i.test(v));
+
+export const ETICHETTA_WC_O_LAVATRICE = "WC o lavatrice?";
+
 // L'ordine conta: «colonna con attacco WC» è una colonna, «attacco lavatrice» non è una lavatrice.
 const SINONIMI: Array<[RegExp, TipoPuntoRilievo]> = [
   [/colonn|montante|braga|^col\.?(\s|$)/i, "colonna_scarico"],
-  [/lavatric|\blv[ct]\b|lava.?asciuga/i, "attacco_lavatrice"],
+  [/lavatric|\blvt\b|lava.?asciuga/i, "attacco_lavatrice"],
+  // Finché non si sa se è un WC o una lavatrice resta ciò che hanno in comune: lo scarico.
+  [/\blvc\b/i, "scarico"],
   [/scaldasalviett|termoarred/i, "scaldasalviette"],
   [/calorifer|termosifon|radiator|\ba\s*\/\s*r\b|andata.*ritorno/i, "termosifone"],
   [/saracinesc|valvol|rubinetto d.?arresto|arresto|intercett|chiave d.?arresto/i, "valvola_arresto"],
