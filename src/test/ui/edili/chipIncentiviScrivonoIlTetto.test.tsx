@@ -30,6 +30,7 @@ vi.mock("@/hooks/usePavimentiProgetto", () => ({ usePavTemplatePdf: () => templa
 vi.mock("@/hooks/usePiscineProgetto", () => ({ usePisTemplatePdf: () => template() }));
 vi.mock("@/hooks/useRistrutturazioneProgetto", () => ({ useRstTemplatePdf: () => template() }));
 vi.mock("@/hooks/usePrezzoFinaleAMano", () => ({ usePrezzoFinaleAMano: () => ({ data: false, isLoading: false, isError: false }) }));
+vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false, bloccaPrezzo: true }) }));
 vi.mock("@/hooks/useDiscountRules", () => ({ useDiscountRules: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canApproveDiscounts: false }) }));
 
