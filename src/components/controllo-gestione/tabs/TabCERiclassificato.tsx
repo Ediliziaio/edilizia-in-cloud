@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { Link, useSearchParams } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import {
   useCEriclassificato,
   useBEP,
@@ -23,7 +21,6 @@ import { CESkeleton } from "@/components/controllo-gestione/skeletons/CESkeleton
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { formatCurrency, formatCurrencyCompact, formatDate } from "@/lib/formatters";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
@@ -46,6 +43,7 @@ import { etichettaVoce, spiegazioneImposte } from "@/lib/controlloGestione/conto
 import { useImposte } from "@/hooks/controlloGestione/useImposte";
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
 import { useT, intlCampo, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle, RIGA_FORTE, StrisciaNumeri, TABELLA, ToggleGroup, ToggleGroupItem, FISSA, FISSA_FORTE, FISSA_TESTATA, RIGA_TOTALE } from "@/components/controllo-gestione/ui/stile";
 
 interface TabCERiclassificatoProps {
   anno: number;
@@ -305,7 +303,7 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
           {ViewSwitcher}
           <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setStampaCE(htmlCE())}>
-            <Printer className="mr-2 h-4 w-4" />{tr("Stampa")}
+            <Printer className="h-4 w-4" />{tr("Stampa")}
           </Button>
           <EsportaMenu anno={anno} sezioni={["ce", "ce_mensile", "bep", "imposte", "ricavi", "lavori_in_corso"]} titolo="Conto economico" />
           <ExportButton
@@ -368,14 +366,14 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
           qualityChecks={controlliSchermo}
         />
         {/* La voce 02 si capisce col lavoro in corso dietro: a portata, ma chiuso. */}
-        <details className="rounded-2xl border bg-card p-3 text-sm">
+        <details className="rounded-xl border bg-card p-3 text-sm">
           <summary className="cursor-pointer font-medium">{tr("Lavori in corso (voce 02)")}</summary>
           <div className="mt-3"><LavoriInCorsoCard anno={anno} /></div>
         </details>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Card className="rounded-2xl lg:col-span-2">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">{tr("Conto Economico Riclassificato")}</CardTitle>
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>{tr("Conto Economico Riclassificato")}</CardTitle>
               {!canDrillConsuntivo && (
                 <p className="text-xs text-muted-foreground">{tr("Le fonti di ogni voce: vista Mensile.")}</p>
               )}
@@ -398,7 +396,7 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
             </CardContent>
           </Card>
 
-          <div className="space-y-3 lg:col-span-1">
+          <div className="space-y-3 self-start lg:sticky lg:top-4 lg:col-span-1">
             {/* Ricavi, EBITDA e utile stanno nella sintesi in alto: qui solo
                 quello che la sintesi non dice. */}
             <KPIBox
@@ -445,9 +443,9 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
             )}
           </div>
 
-          <Card className="rounded-2xl lg:col-span-3">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">{tr("Ricavi e costi progressivi: quando si va in utile")}</CardTitle>
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>{tr("Ricavi e costi progressivi: quando si va in utile")}</CardTitle>
             </CardHeader>
             <CardContent>
               <BEPChart anno={anno} />
@@ -507,7 +505,7 @@ function CEExecutiveSummary({
   // Le fatture ricevute non registrate cambiano l'utile: si vedono subito, non nel riquadro chiuso.
   const inEvidenza = daControllare.filter((c) => c.id === "da-registrare" || c.id === "senza-imponibile");
   return (
-    <Card className="rounded-2xl">
+    <Card>
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
@@ -518,14 +516,14 @@ function CEExecutiveSummary({
               "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset",
               daControllare.length
                 ? "bg-muted text-foreground ring-border"
-                : "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-200 dark:ring-emerald-800",
+                : "bg-card text-emerald-700 ring-border dark:text-emerald-400",
             )}
           >
             {daControllare.length ? <FileSearch className="h-3.5 w-3.5" aria-hidden /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
             {daControllare.length ? t("Da controllare: {n}", { n: daControllare.length }) : t("Dati completi")}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StrisciaNumeri fuori="rounded-lg" className="grid-cols-2 lg:grid-cols-4">
           <MiniMetric label={t("Ricavi")} value={formatCurrency(ricavi)} />
           <MiniMetric label="EBITDA" value={formatCurrency(ebitda)} />
           <MiniMetric
@@ -534,7 +532,7 @@ function CEExecutiveSummary({
             title={ebitdaPctPil == null ? t("Non disponibile: nel periodo non ci sono ricavi.") : t("EBITDA diviso valore della produzione.")}
           />
           <MiniMetric label={t("Utile")} value={formatCurrency(utile)} />
-        </div>
+        </StrisciaNumeri>
         {inEvidenza.map((c) => (
           <p key={c.id} role="status" className="text-xs text-amber-700 dark:text-amber-300">
             <span className="font-medium">{c.label}.</span> {c.description}{" "}
@@ -542,7 +540,7 @@ function CEExecutiveSummary({
           </p>
         ))}
         {daControllare.length > 0 && (
-          <details className="rounded-lg border bg-background p-3">
+          <details>
             <summary className="cursor-pointer text-sm font-medium">{t("Cosa controllare ({n})", { n: daControllare.length })}</summary>
             <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
               {daControllare.map((c) => (
@@ -566,9 +564,9 @@ function CEExecutiveSummary({
 
 function MiniMetric({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
-    <div className="rounded-xl border bg-background p-3" title={title}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-bold tabular-nums">{value}</p>
+    <div className="px-4 py-3" title={title}>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -711,31 +709,31 @@ function CEMensileView({ anno }: { anno: number }) {
 
   return (
     <>
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("CE Mensile · {anno}", { anno: String(anno ?? "") })}</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("CE Mensile · {anno}", { anno: String(anno ?? "") })}</CardTitle>
           <p className="text-xs text-muted-foreground">{t("Clicca un importo per vedere da cosa è fatto.")}</p>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto rounded-xl border">
+          <div className={TABELLA}>
             <table className="w-full border-collapse text-sm">
               <thead className="bg-muted/40">
                 <tr>
-                  <th className="sticky left-0 z-10 w-12 bg-muted/40 px-2 py-2 text-left text-xs font-medium text-muted-foreground">
+                  <th className={cn("sticky left-0 z-10 w-12 px-2 py-1.5 text-left text-xs font-medium text-muted-foreground", FISSA_TESTATA)}>
                     {t("Cod")}
                   </th>
-                  <th className="sticky left-12 z-10 min-w-[200px] bg-muted/40 px-3 py-2 text-left text-xs font-medium text-muted-foreground">
+                  <th className={cn("sticky left-12 z-10 min-w-[200px] px-3 py-2 text-left text-xs font-medium text-muted-foreground", FISSA_TESTATA)}>
                     {t("Voce")}
                   </th>
                   {MESI_LABELS.map((m) => (
                     <th
                       key={m}
-                      className="w-[80px] px-2 py-2 text-right text-xs font-medium text-muted-foreground"
+                      className="w-[80px] px-2 py-1.5 text-right text-xs font-medium text-muted-foreground"
                     >
                       {t(m)}
                     </th>
                   ))}
-                  <th className="w-[100px] bg-primary/5 px-2 py-2 text-right text-xs font-semibold text-foreground">
+                  <th className="w-[100px] bg-muted/60 px-2 py-1.5 text-right text-xs font-semibold text-foreground">
                     {t("Totale")}
                   </th>
                 </tr>
@@ -754,16 +752,15 @@ function CEMensileView({ anno }: { anno: number }) {
                       key={v.codice}
                       className={cn(
                         "border-t",
-                        isGrasso && "bg-primary/5 font-bold",
-                        isSub && "bg-muted/50 font-semibold",
+                        isGrasso && RIGA_FORTE,
+                        v.codice === schema[schema.length - 1].codice && RIGA_TOTALE,
+                        isSub && "font-semibold",
                       )}
                     >
                       <td
                         className={cn(
-                          "sticky left-0 z-10 px-2 py-2 font-mono text-xs text-muted-foreground",
-                          isGrasso && "bg-primary/5",
-                          isSub && "bg-muted/50",
-                          !isGrasso && !isSub && "bg-background",
+                          "sticky left-0 z-10 px-2 py-1.5 font-mono text-xs text-muted-foreground",
+                          isGrasso ? FISSA_FORTE : FISSA,
                         )}
                       >
                         {v.codice}
@@ -771,9 +768,7 @@ function CEMensileView({ anno }: { anno: number }) {
                       <td
                         className={cn(
                           "sticky left-12 z-10 px-3 py-2 text-left",
-                          isGrasso && "bg-primary/5",
-                          isSub && "bg-muted/50",
-                          !isGrasso && !isSub && "bg-background",
+                          isGrasso ? FISSA_FORTE : FISSA,
                         )}
                       >
                         {etichettaVoce(v.codice, v.label)}
@@ -786,15 +781,15 @@ function CEMensileView({ anno }: { anno: number }) {
                             key={i}
                             className={cn(
                               "text-right tabular-nums text-xs",
-                              isClickable ? "p-0" : "px-2 py-2",
+                              isClickable ? "p-0" : "px-2 py-1.5",
                               val < 0 && "font-medium",
-                              isClickable && "hover:bg-primary/10 hover:underline",
+                              isClickable && "hover:bg-muted hover:underline",
                             )}
                           >
                             {isClickable ? (
                               <button
                                 type="button"
-                                className="block w-full px-2 py-2 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                                className="block w-full px-2 py-1.5 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                                 aria-label={t("Apri il dettaglio di {codice} · {valore} {anno}", { codice: String(etichettaVoce(v.codice, v.label) ?? ""), valore: String(MESI_LABELS[i] ?? ""), anno: String(anno ?? "") })}
                                 title={t("Apri il dettaglio di {codice} · {valore}", { codice: String(etichettaVoce(v.codice, v.label) ?? ""), valore: String(MESI_LABELS[i] ?? "") })}
                                 onClick={() => setDrill({ mese, codice: v.codice, label: etichettaVoce(v.codice, v.label) })}
@@ -807,7 +802,7 @@ function CEMensileView({ anno }: { anno: number }) {
                       })}
                       <td
                         className={cn(
-                          "bg-primary/5 px-2 py-2 text-right tabular-nums text-xs font-semibold",
+                          "bg-muted/60 px-2 py-1.5 text-right tabular-nums text-xs font-semibold",
                           totale < 0 && "font-medium",
                         )}
                       >
@@ -870,16 +865,16 @@ function CEConfrontoView({ anno, periodoLabel }: { anno: number; periodoLabel: s
   }
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">{t("Confronto multi-anno · {valore} → {valore2}", { valore: String(anni[0] ?? ""), valore2: String(anni[2] ?? "") })}</CardTitle>
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("Confronto multi-anno · {valore} → {valore2}", { valore: String(anni[0] ?? ""), valore2: String(anni[2] ?? "") })}</CardTitle>
         {periodoLabel !== "Anno completo" && (
           <p className="text-xs text-muted-foreground">{t("Anni interi, anche se in alto hai scelto {periodoLabel}.", { periodoLabel: t(periodoLabel).toLowerCase() })}</p>
         )}
       </CardHeader>
       <CardContent>
         {anniIndisponibili.length > 0 && (
-          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
             <span>{t("Dati non disponibili per {anniIndisponibili}.", { anniIndisponibili: anniIndisponibili.join(", ") })}</span>
             <Button size="sm" variant="outline" disabled={q.isFetching} onClick={() => void q.refetch()}>{t("Riprova")}</Button>
           </div>
@@ -888,11 +883,11 @@ function CEConfrontoView({ anno, periodoLabel }: { anno: number; periodoLabel: s
           <EmptyState title={t("Nessun dato di confronto")} description={t("Gli anni caricati non contengono voci di conto economico.")} />
         )}
         {schema.size > 0 && (
-        <div className="overflow-x-auto rounded-xl border">
+        <div className={TABELLA}>
           <table className="w-full border-collapse text-sm">
             <thead className="bg-muted/40">
               <tr>
-                <th className="w-12 px-2 py-2 text-left text-xs font-medium text-muted-foreground">
+                <th className="w-12 px-2 py-1.5 text-left text-xs font-medium text-muted-foreground">
                   {t("Cod")}
                 </th>
                 <th className="min-w-[200px] px-3 py-2 text-left text-xs font-medium text-muted-foreground">
@@ -910,7 +905,7 @@ function CEConfrontoView({ anno, periodoLabel }: { anno: number; periodoLabel: s
                 <th className="px-3 py-2 text-right text-xs font-medium text-muted-foreground">
                   {t("Variazione sull'anno prima")}
                 </th>
-                <th className="w-12 px-2 py-2 text-center text-xs font-medium text-muted-foreground">
+                <th className="w-12 px-2 py-1.5 text-center text-xs font-medium text-muted-foreground">
                   {t("Trend")}
                 </th>
               </tr>
@@ -931,11 +926,11 @@ function CEConfrontoView({ anno, periodoLabel }: { anno: number; periodoLabel: s
                   const positivo = delta > 0;
                   // Per voci di costo: positivo = brutto = rosso.
                   const buono = isCosto ? !positivo : positivo;
-                  deltaColor = buono ? "text-emerald-600" : "text-rose-600";
+                  deltaColor = buono ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400";
                   trendIcon = positivo ? (
-                    <ArrowUp className={cn("mx-auto h-3.5 w-3.5", buono ? "text-emerald-600" : "text-rose-600")} />
+                    <ArrowUp className={cn("mx-auto h-3.5 w-3.5", buono ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")} />
                   ) : (
-                    <ArrowDown className={cn("mx-auto h-3.5 w-3.5", buono ? "text-emerald-600" : "text-rose-600")} />
+                    <ArrowDown className={cn("mx-auto h-3.5 w-3.5", buono ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400")} />
                   );
                 }
 
@@ -944,30 +939,30 @@ function CEConfrontoView({ anno, periodoLabel }: { anno: number; periodoLabel: s
                     key={v.codice}
                     className={cn(
                       "border-t",
-                      isGrasso && "bg-primary/5 font-bold",
-                      isSub && "bg-muted/50 font-semibold",
+                      isGrasso && RIGA_FORTE,
+                      isSub && "font-semibold",
                     )}
                   >
-                    <td className="px-2 py-2 font-mono text-xs text-muted-foreground">
+                    <td className="px-2 py-1.5 font-mono text-xs text-muted-foreground">
                       {v.codice}
                     </td>
-                    <td className="px-3 py-2">{etichettaVoce(v.codice, v.label)}</td>
+                    <td className="px-3 py-1.5">{etichettaVoce(v.codice, v.label)}</td>
                     {valori.map((val, i) => (
                       <td
                         key={anni[i]}
                         aria-label={val === undefined ? t("Dato non disponibile") : val === 0 ? t("Zero euro") : undefined}
                         className={cn(
-                          "px-3 py-2 text-right tabular-nums",
+                          "px-3 py-1.5 text-right tabular-nums",
                           val !== undefined && val < 0 && "font-medium",
                         )}
                       >
                         {val !== undefined && val !== 0 ? formatCurrency(val) : "—"}
                       </td>
                     ))}
-                    <td className={cn("px-3 py-2 text-right tabular-nums text-xs font-medium", deltaColor)}>
+                    <td className={cn("px-3 py-1.5 text-right tabular-nums text-xs font-medium", deltaColor)}>
                       {delta !== null ? formatPctDelta(delta) : "—"}
                     </td>
-                    <td className="px-2 py-2 text-center">{trendIcon}</td>
+                    <td className="px-2 py-1.5 text-center">{trendIcon}</td>
                   </tr>
                 );
               })}

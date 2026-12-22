@@ -1,3 +1,4 @@
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
 import { costoExtra as costoDelleVoci } from "@/lib/orders/extraOperativo";
 import { PrevisioneExtra } from "./PrevisioneExtra";
 import { useState } from "react";
@@ -258,6 +259,8 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
             <details className="text-xs text-muted-foreground"><summary className="cursor-pointer font-medium">{t("Le condizioni che ci sono sempre nel PDF")}</summary>
               <ol className="mt-1 list-decimal space-y-0.5 pl-4">{CONDIZIONI_STANDARD_VARIANTE.map(c => <li key={c}>{c}</li>)}</ol></details>
             <div className="space-y-1"><Label htmlFor="variation-terms">{t("Condizioni specifiche di questa variante")}</Label><Textarea id="variation-terms" rows={3} value={draft.additionalTerms ?? ""} onChange={e => set("additionalTerms", e.target.value)} placeholder={t("Si aggiungono a quelle sopra")} /></div>
+            <CompilaCampiNelTesto testo={draft.additionalTerms} onTesto={(testo) => set("additionalTerms", testo)}
+              dati={{ company: { name: context.companyName }, quote: { client_name: context.customerName }, cantiere: { indirizzo: context.siteAddress } }} />
             <p className="text-xs text-muted-foreground">{t("L'IVA è quella della commessa: se i lavori di questa variante hanno un'altra aliquota, scrivilo nelle condizioni.")}</p>
           </section>
           <section className="min-w-0 space-y-2 sm:col-span-2" aria-label={t("Dati del documento")}>

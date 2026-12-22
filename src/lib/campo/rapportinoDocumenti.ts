@@ -414,16 +414,15 @@ export async function generaPdfInterno(variante: VarianteInterna, q: QuadroDocum
       }
     } catch { /* Senza logo si scrive la ragione sociale: il documento esce lo stesso. */ }
   }
-  const [{ supabase }, societari, { leggiModelloPdf }] = await Promise.all([
+  const [{ supabase }, societari, { leggiModelloPdfConAvviso }] = await Promise.all([
     import("@/integrations/supabase/client"),
     import("../../../supabase/functions/_shared/datiSocietari"),
-    import("@/lib/modelliPdf/repository"),
+    import("@/lib/modelliPdf/leggiConAvviso"),
   ]);
   const righeSocietarie = societari.righeSocietarie(await societari.caricaDatiSocietari(supabase, a.id));
   const fontPiede = personalizzazioneDocumento(a.id).piedeFont ? await fontPiedeBase64() : null;
   // La veste del rapporto in economia, la stessa del rendiconto giornaliero. Se non si legge, il
-  // documento esce con la veste di serie: un modello mancante non deve fermare un PDF interno.
-  const modello: ModelloPdf | undefined = await leggiModelloPdf(a.id, "economia")
-    .catch((): ModelloPdf | undefined => undefined);
+  // documento esce con la veste di serie, e chi lo stampa lo sa: un modello mancante non ferma un PDF interno.
+  const modello: ModelloPdf = await leggiModelloPdfConAvviso(a.id, "economia");
   return pdfInterno(variante, q, info, { ...a, righeSocietarie, fontPiede }, logo, modello).output("blob");
 }

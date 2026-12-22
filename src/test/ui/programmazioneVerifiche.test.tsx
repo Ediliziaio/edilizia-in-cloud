@@ -99,6 +99,27 @@ it.each([
     expect(conferma).toHaveBeenCalledTimes(tipo === "valida" ? 1 : 0);
   },
 );
+it.each([
+  ["2020-01-10", /La giornata è passata: la pubblicazione aggiorna Campo senza avvisare nessuno/],
+  ["2099-01-10", /La pubblicazione aggiorna Campo e avvisa chi è interessato dalle variazioni/],
+])("prima di pubblicare il %s dice se qualcuno viene avvisato", async (giorno, testo) => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ControlloPubblicazione
+        scope="a"
+        g={{ giorno, interventi: [] }}
+        versione={1}
+        controlli={[]}
+        verifica={vi.fn().mockResolvedValue({ versioni: { [giorno]: 1 }, problemi: [] })}
+        pronta
+        apri={vi.fn()}
+        chiudi={vi.fn()}
+        conferma={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(testo)).toBeTruthy();
+});
 it("il secondo uso dello stesso estratto non richiede un altro addebito", async () => {
   mocks.rpc.mockResolvedValue({ testo: "Domani porta teli", versione: 1 });
   mocks.invoke.mockResolvedValue({ data: { istruzioni: ["porta teli"] } });

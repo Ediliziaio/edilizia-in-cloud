@@ -15,8 +15,6 @@
 import { useMemo, useState } from "react";
 import { Archive, ChevronDown, Loader2, Plus, RotateCcw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -30,6 +28,7 @@ import { GRUPPI_CASSA, VOCI_CASSA, VOCE_PER_CHIAVE, type VoceCassa } from "@/lib
 import { SEZIONI, useCatalogoCassa, useSalvaVoceCassa, type FlussoVoce, type VoceCatalogo } from "@/lib/finance/cassaVoci";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 type Filtro = "tutte" | "attive" | "spente" | "archiviate" | "azienda";
 const FILTRI: { key: Filtro; label: string }[] = [
@@ -112,9 +111,9 @@ export function CategorieCassaConfig() {
   const totali = (catalogo.data ?? []).filter((v) => v.livello === "voce" || v.livello === "sottovoce");
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <Card className="rounded-2xl">
-        <CardHeader className="space-y-2 pb-3">
-          <CardTitle className="text-base">{t("Categorie del cash flow")}</CardTitle>
+      <Card>
+        <CardHeader className="space-y-2">
+          <CardTitle>{t("Categorie del cash flow")}</CardTitle>
           <p className="text-sm text-muted-foreground">
             {t("Le voci con cui classificare entrate e uscite di banca. Accendi quelle che usate, rinominale come le chiamate voi, aggiungine di vostre, anche categorie intere. Partono dallo standard del catalogo e valgono solo per questa azienda: le stesse si modificano dal Controllo di gestione e dalle impostazioni della Tesoreria.")}
           </p>
@@ -139,7 +138,7 @@ export function CategorieCassaConfig() {
           {albero.map(({ area, categorie }) => (
             <div key={area.id} className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{area.nome}</p>
+                <p className="text-xs font-medium text-muted-foreground">{area.nome}</p>
                 {puoModificare && (
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setScelta(area.id)} aria-label={t("Aggiungi categoria in {nome}", { nome: String(area.nome ?? "") })}>
                     <Plus className="mr-1 h-3.5 w-3.5" /> {t("Aggiungi categoria")}
@@ -202,13 +201,13 @@ export function CategorieCassaConfig() {
         {selezionata ? (
           <EditorVoce key={selezionata.id} voce={selezionata} catalogo={catalogo.data ?? []} puoModificare={puoModificare} salva={salva} onAggiunta={(id) => setScelta(id)} />
         ) : (
-          <Card className="rounded-2xl">
+          <Card>
             <CardContent className="p-4 text-sm text-muted-foreground">
               {t("Scegli una voce per vederne significato ed esempio, cambiarla o aggiungerne una sotto.")}
             </CardContent>
           </Card>
         )}
-        <Card className="rounded-2xl">
+        <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">{t("Righe del riassunto del cash flow")}</CardTitle>
             <p className="text-xs text-muted-foreground">
@@ -261,10 +260,10 @@ function EditorVoce({ voce, catalogo, puoModificare, salva, onAggiunta }: {
   };
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="space-y-1 pb-3">
+    <Card>
+      <CardHeader className="space-y-1">
         <p className="font-mono text-xs text-muted-foreground">{voce.codice}{padre ? ` · ${padre.nome}` : ""}</p>
-        <CardTitle className="text-base">{voce.nome}</CardTitle>
+        <CardTitle>{voce.nome}</CardTitle>
         <p className="text-xs text-muted-foreground">
           {SEZIONI[voce.sezione] ? t(SEZIONI[voce.sezione]) : voce.sezione} · {voce.origine === "catalogo" ? t("dal catalogo") : t("aggiunta da voi")}
           {voce.archiviata_il ? ` ${t("· archiviata il {data}", { data: new Date(voce.archiviata_il).toLocaleDateString(intlCampo()) })}` : ""}

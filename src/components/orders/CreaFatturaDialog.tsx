@@ -1,3 +1,5 @@
+import { CompilaCampiNelTesto } from "@/components/condizioni/DatiDelContratto";
+import { conRigheVuote } from "@/lib/condizioni/campi";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
 import { ripartisciLordoIva, type QuoteIvaMista } from "@/lib/orders/ivaMista";
 import "./crea-fattura-dialog.css";
@@ -1004,7 +1006,7 @@ export function CreaFatturaDialog({
     ...[...clausoleAttive].sort((a, b) => ordine(a) - ordine(b)).map((id) => testoClausola(id).trim()).filter(Boolean),
   ];
   // IVA 10% con beni significativi: il loro valore va scritto in fattura (art. 1 c. 19 L. 205/2017).
-  const causaleArr = iva10 && valoreBeniNum > 0 ? causaliConValoreBeni(causaleBase, valoreBeniNum) : causaleBase;
+  const causaleArr = (iva10 && valoreBeniNum > 0 ? causaliConValoreBeni(causaleBase, valoreBeniNum) : causaleBase).map((c) => conRigheVuote(c));
   // I beni significativi hanno il 10% solo fino al valore del resto della prestazione.
   const imponibileDieci = previewRighe.filter((r) => r.aliquota_iva === "10" && !r.natura_iva).reduce((t, r) => t + r.imponibile, 0);
   const beniOltreLimite = iva10 && valoreBeniNum > 0 && valoreBeniNum > imponibileDieci - valoreBeniNum;
@@ -1898,9 +1900,13 @@ export function CreaFatturaDialog({
                     <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                       {tr("dalle tue condizioni")}
                     </span>
-                    <span className="block text-[11px] text-muted-foreground leading-snug line-clamp-2">{c.testo}</span>
+                    <span className="block text-[11px] text-muted-foreground leading-snug line-clamp-2">{testoClausola(c.id)}</span>
                   </label>
                 </div>
+                {!aziendaTolte.includes(c.id) && (
+                  <CompilaCampiNelTesto className="ml-6" testo={testoClausola(c.id)} onTesto={(v) => setTestiClausole((prev) => ({ ...prev, [c.id]: v }))}
+                    dati={{ quote: { client_name: customerName, total: totali.totale_documento } }} />
+                )}
               </div>
             ))}
             {clausoleMie.map((c) => rigaClausola(c.id, tr("Clausola aggiunta da te"), undefined, true))}

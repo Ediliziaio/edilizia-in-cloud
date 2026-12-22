@@ -15,7 +15,7 @@ export const RETI_ENERGIA = {
 } as const;
 
 export const COLORI_RETI_ENERGIA = {
-  fotovoltaica_dc: "#d2770b", accumulo_dc: "#9771bb", alimentazione_ac: "#aa3348",
+  fotovoltaica_dc: "#d2770b", accumulo_dc: "#9771bb", alimentazione_ac: "#6b21a8",
   aria_mandata: "#1677a3", aria_ripresa: "#ab556f", fumi: "#62564e",
   vmc_mandata: "#157a62", vmc_estrazione: "#9560a0", vmc_presa_aria: "#166897", vmc_espulsione: "#a65d26",
 } as const;

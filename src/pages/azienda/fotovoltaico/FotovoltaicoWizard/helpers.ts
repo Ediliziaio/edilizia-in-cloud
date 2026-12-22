@@ -271,6 +271,9 @@ const CAMPI_STRUTTURATI: Partial<Record<keyof WizardData, (candidate: unknown) =
   manodopera_righe: sanitizzaManodopera,
   servizi_righe: sanitizzaServizi,
   modalita_pagamento: sanitizzaModalitaPagamento,
+  // I dati del contratto e la versione fissata delle condizioni: oggetti, o niente.
+  contratto_valori: (v) => (isRecord(v) ? v : null),
+  condizioni_origine: (v) => (isRecord(v) ? v : null),
   layout_tetto: (v) => (v === null ? null : sanitizzaLayoutTetto(v)),
   layout_overlay: (v) => (v === null ? null : sanitizzaLayoutOverlay(v) ?? null),
 };

@@ -140,7 +140,7 @@ describe("il PDF del rendiconto d'appalto", () => {
     expect(tutto).toContain("Ritenuta a garanzia 4%");
     expect(tutto).toContain("302,00");
     // Sotto il netto, in piccolo, cosa comprende il totale (11/11/2026).
-    expect(NOTA_TOTALE_RENDICONTO).toBe("Comprende manodopera, straordinari e voci extra dei rapportini; materiali e mezzi non sono compresi.");
+    expect(NOTA_TOTALE_RENDICONTO).toBe("Comprende le voci elencate in questo rendiconto.");
     expect(tutto).toContain(NOTA_TOTALE_RENDICONTO);
     expect(tutto.indexOf(NOTA_TOTALE_RENDICONTO)).toBeGreaterThan(tutto.indexOf("Netto da fatturare"));
     expect(tutto).toContain("Netto da fatturare");

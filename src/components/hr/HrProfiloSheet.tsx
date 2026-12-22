@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useForm } from "react-hook-form";
 import { Benvenuto, invita, numeroLibero, type Linea } from "./LinkWhatsAppPersonale";
 import { numeroWhatsAppOperativo } from "../../../supabase/functions/_shared/telefonoE164";
@@ -47,6 +47,9 @@ import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { datiContrattoLavoro } from "@/lib/contratti/contrattiDaModello";
+
+const ContrattoDaModelloDialog = lazy(() => import("@/components/condizioni/ContrattoDaModelloDialog"));
 
 interface Props {
   open: boolean;
@@ -90,6 +93,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const { data: sedi = [] } = useHrSedi();
   const isEditing = !!profilo;
   const [tab, setTab] = useState("anagrafica");
+  const [contrattoAperto, setContrattoAperto] = useState(false);
   // Una scheda già aperta resta montata: cambiando scheda non si perdono le bozze (costo, WhatsApp).
   const [visitate, setVisitate] = useState<string[]>([]);
   const [tuttiICampi, setTuttiICampi] = useState(false);
@@ -453,6 +457,17 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                   <summary className="cursor-pointer text-sm font-medium">{t("Costo per le commesse")}</summary>
                   <div className="pt-3"><CostoPersonaHr key={profilo.id} profiloId={profilo.id} inScheda /></div>
                 </details>
+              )}
+              {profilo && permessi.canEditPersone && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                  <span className="text-sm text-muted-foreground">{t("Dal tuo modello di «Contratti e condizioni», coi dati di questa persona.")}</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setContrattoAperto(true)}><FileText className="mr-1.5 h-4 w-4" />{t("Contratto da firmare")}</Button>
+                </div>
+              )}
+              {contrattoAperto && profilo && (
+                <Suspense fallback={null}>
+                  <ContrattoDaModelloDialog ambito="lavoro" onChiudi={() => setContrattoAperto(false)} nomeFile={`Contratto ${profilo.nome} ${profilo.cognome}`} {...datiContrattoLavoro(profilo)} />
+                </Suspense>
               )}
               {profilo && companyIdAttiva
                 ? <ContrattoPersonaSection companyId={companyIdAttiva} profiloId={profilo.id} persona={watch()} saldiInGiorni={<SaldiInGiorni form={form} />} />

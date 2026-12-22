@@ -19,7 +19,10 @@ export type TipoLavorazione =
   | "macerie" | "ripristino" | "intonaco" | "tinteggiatura" | "battiscopa"
   | "porta" | "finestra" | "portafinestra" | "varco" | "chiusura_vano" | "rimozione_serramento"
   | "pavimento" | "rivestimento"
-  | "radiante_pannelli" | "radiante_tubo" | "radiante_collettore"
+  | "radiante_pannelli" | "radiante_tubo" | "radiante_collettore" | "rimozione_apparecchio"
+  // Lavori di stanza (pacchettiLocali.ts): fornitura e posa sono righe separate, ognuna col suo prezzo.
+  | "rimozione_pavimento" | "rimozione_rivestimento" | "impermeabilizzazione" | "fornitura_pavimento" | "posa_pavimento"
+  | "posa_rivestimento" | "installazione_sanitari"
   // Nuova costruzione (nuovaCostruzione.ts): scavi, strutture, solai, involucro, impianti, esterni.
   | TipoCostruzione;
 
@@ -55,6 +58,15 @@ export const REGOLE_LAVORAZIONI: Record<TipoLavorazione, Regola> = {
   radiante_pannelli: { parole: [["radiant", "pavimento riscaldat"], ["pannell", "isolant", "bugnat"]], cerca: "pannello isolante bugnato pavimento radiante", indicativo: 22 },
   radiante_tubo: { parole: [["radiant", "pavimento riscaldat"], ["tubo", "tubazion", "pe x", "pex", "pe rt"]], cerca: "tubo pavimento radiante", indicativo: 2.8 },
   radiante_collettore: { parole: [["collettor"], ["radiant", "riscaldament"]], cerca: "collettore pavimento radiante", indicativo: 480 },
+  rimozione_apparecchio: { parole: [["rimozione", "smontaggio", "rimoz"], ["sanitar", "apparecch", "termosif", "radiator", "caldai", "climatizz"]], cerca: "rimozione apparecchi sanitari", indicativo: 60 },
+  // Lavori di stanza. Fornitura e posa del pavimento insieme fanno la tariffa «pavimento».
+  rimozione_pavimento: { parole: [["rimoz", "demoliz"], ["paviment", "piastrell"]], evita: ["rivestiment", "tett", "estern", "massett", "sottofond", "legno"], cerca: "demolizione pavimento ceramica", indicativo: 18 },
+  rimozione_rivestimento: { parole: [["rimoz", "demoliz", "scrostat"], ["rivestiment"]], evita: ["paviment", "tett", "facciat", "estern"], cerca: "demolizione rivestimento ceramica", indicativo: 16 },
+  impermeabilizzazione: { parole: [["impermeabilizz", "guaina liquida"]], evita: ["copertur", "tett", "terrazz", "balcon", "controterra", "contro terra", "fondazion"], cerca: "impermeabilizzazione bagno doccia", indicativo: 28 },
+  fornitura_pavimento: { parole: [["fornitura"], ["paviment", "gres", "piastrell", "parquet"]], evita: ["posa", "battiscopa", "estern", "radiant", "rivestiment"], cerca: "fornitura pavimento gres porcellanato", indicativo: 27 },
+  posa_pavimento: { parole: [["posa"], ["paviment", "gres", "piastrell", "parquet"]], evita: ["fornitura", "rivestiment", "battiscopa", "estern", "massett", "radiant"], cerca: "posa pavimento colla", indicativo: 28 },
+  posa_rivestimento: { parole: [["posa"], ["rivestiment"]], evita: ["fornitura", "paviment", "estern", "facciat"], cerca: "posa rivestimento colla", indicativo: 32 },
+  installazione_sanitari: { parole: [["installazion", "posa", "montaggi"], ["sanitar"]], evita: ["rimoz", "smontag", "fornitura"], cerca: "installazione sanitari", indicativo: 110 },
   // Nuova costruzione: fornitura e posa, ordini di grandezza 2026 per un edificio residenziale.
   ponteggio: { parole: [["ponteggi"]], evita: ["smontaggio solo"], cerca: "ponteggio metallico facciata nolo", indicativo: 14 },
   micropali: { parole: [["micropal", "pali trivell"]], cerca: "micropali perforazione armatura iniezione", indicativo: 95 },
@@ -107,17 +119,44 @@ export const REGOLE_LAVORAZIONI: Record<TipoLavorazione, Regola> = {
 
 export const FONTE_INDICATIVA = "Prezzo indicativo 2026, da confermare";
 
+/** Le aree esterne disegnate e la lavorazione che le realizza. */
+export const AREE_ESTERNE: Partial<Record<string, TipoCostruzione>> = {
+  prato: "prato", pavimentato: "pavimentazione_esterna", vialetto: "vialetto", ghiaia: "ghiaia", parcheggio: "parcheggio_esterno", aiuola: "aiuola",
+};
+
+/** I lavori di stanza che hanno un prezzo a misura. Quelli «a corpo» (revisione degli impianti, smaltimenti) restano da quotare. */
+const LAVORI_DI_STANZA: Partial<Record<string, TipoLavorazione>> = {
+  rimozione: "rimozione_pavimento", scrostatura: "rimozione_rivestimento", smontaggio: "rimozione_apparecchio", massetto: "massetto",
+  impermeabilizzazione: "impermeabilizzazione", fornitura: "fornitura_pavimento", posa: "posa_pavimento", rivestimento: "posa_rivestimento",
+  installazione: "installazione_sanitari", pareti: "tinteggiatura", soffitto: "tinteggiatura",
+};
+
+/** La fornitura di un pavimento dipende dal materiale scelto: un ordine di grandezza per famiglia, €/m². */
+const FORNITURA_PER_MATERIALE: readonly [RegExp, number][] = [
+  [/gres|ceramic|cotto|monocottura/i, 27], [/marmo|travertin|granit|pietra|ardesia/i, 75],
+  [/parquet|legno|rovere|teak/i, 55], [/resina/i, 65], [/laminat|vinil|lvt|\bspc\b|linoleum/i, 22],
+];
+const indicativo = (tipo: TipoLavorazione, r: Pick<RigaStudio, "descrizione" | "pavimento">) => tipo === "fornitura_pavimento"
+  && FORNITURA_PER_MATERIALE.find(([m]) => m.test(r.pavimento?.materiale ?? r.descrizione))?.[1] || REGOLE_LAVORAZIONI[tipo].indicativo;
+
 /** Che lavorazione è una riga dello studio; null se non la riconosco (resta da quotare). */
 export function tipoLavorazione(r: Pick<RigaStudio, "id" | "descrizione" | "pavimento">): TipoLavorazione | null {
-  // La tariffa generica può includere la fornitura. Non applicarla a una posa scorporata.
-  if (r.pavimento?.soloPosa || r.pavimento?.sfrido !== undefined || r.id.startsWith("pacchetto-") && r.id.endsWith("-posa")) return null;
+  // Materiale cambiato dopo che qualcuno ha scelto i prezzi: li riconferma una persona, non una proposta nostra.
+  if (r.pavimento?.cambiato) return null;
+  // «Pavimento» comprende la fornitura: una posa scorporata e la sua fornitura hanno ognuna la propria tariffa.
+  const diStanza = /^pacchetto-.+-([a-z]+)$/.exec(r.id)?.[1];
+  if (diStanza) return LAVORI_DI_STANZA[diStanza] ?? null;
+  if (r.pavimento?.soloPosa || r.pavimento?.sfrido !== undefined) return r.pavimento.tipo === "fornitura" ? "fornitura_pavimento" : "posa_pavimento";
   const costruzione = tipoCostruzione(r.id);
   if (costruzione) return costruzione;
+  if (r.id.startsWith("rimozione-") || /^bagno-.+-rimozione$/.test(r.id)) return "rimozione_apparecchio";
   const coda = /-(macerie|ripristino|intonaco|tinteggiatura|battiscopa)$/.exec(r.id)?.[1];
   if (coda) return coda as TipoLavorazione;
   if (/-radiante-pannelli$/.test(r.id)) return "radiante_pannelli";
   if (/-radiante-(circuito-\d+|tubo)$/.test(r.id)) return "radiante_tubo";
   if (/-radiante-collettore$/.test(r.id)) return "radiante_collettore";
+  const area = /-esterni:([a-z]+)\.superficie_mq$/.exec(r.id)?.[1];
+  if (area) return AREE_ESTERNE[area] ?? null;
   const d = r.descrizione;
   if (d.startsWith("Demolizione tramezzo")) return "demolizione_tramezzo";
   if (d.startsWith("Demolizione parete")) return "demolizione_muratura";
@@ -168,7 +207,8 @@ const adatte = (tipo: TipoLavorazione, unita: string, voci: readonly VoceDiPrezz
 const impianto = (id: string) => {
   const reteBagno = /^bagno-.+-(adduzioni|scarichi)$/.exec(id)?.[1];
   if (reteBagno) return LISTINO_IMPIANTI.find(v => v.id === `impianti:${reteBagno === "adduzioni" ? "acqua" : "scarico"}.tubo_ml`);
-  const chiave = /^impianto-[^-]+-(.+)$/.exec(id)?.[1]?.replace("elementi:nuovo:", "elementi:");
+  // L'id del piano può avere un trattino («piano-1»): la chiave comincia dal suo prefisso, non dal secondo trattino.
+  const chiave = /^impianto-.+?-((?:elementi|impianti|esterni):.+)$/.exec(id)?.[1]?.replace("elementi:nuovo:", "elementi:");
   return chiave ? LISTINO_IMPIANTI.find((v) => v.id === chiave) : undefined;
 };
 
@@ -190,11 +230,11 @@ function conSpessore(v: VoceDiPrezzo, descrizione: string): { importo: number; c
 }
 
 /** Il prezzo proposto per una riga, con la fonte; null se resta da quotare. */
-export function proponiPrezzo(r: Pick<RigaStudio, "id" | "descrizione" | "unita">, fonti: FontiPrezzi = FONTI_VUOTE): PrezzoVocePlanimetria | null {
+export function proponiPrezzo(r: Pick<RigaStudio, "id" | "descrizione" | "unita" | "pavimento">, fonti: FontiPrezzi = FONTI_VUOTE): PrezzoVocePlanimetria | null {
   const tipo = tipoLavorazione(r);
   if (!tipo) {
     const v = impianto(r.id);
-    return v && unitaCompatibili(v.unita, r.unita) ? { importo: v.prezzo, unita: r.unita, fonte: FONTE_INDICATIVA, tariffa: "" } : null;
+    return v && v.prezzo !== null && unitaCompatibili(v.unita, r.unita) ? { importo: v.prezzo, unita: r.unita, fonte: FONTE_INDICATIVA, tariffa: "" } : null;
   }
   const delListino = adatte(tipo, r.unita, fonti.listino).sort((a, b) => b.punti - a.punti)[0];
   if (delListino) return { importo: delListino.v.prezzo, unita: r.unita, fonte: "Listino aziendale", tariffa: (delListino.v.codice ?? "").slice(0, 120) };
@@ -210,7 +250,7 @@ export function proponiPrezzo(r: Pick<RigaStudio, "id" | "descrizione" | "unita"
   // «A corpo» non ha un ordine di grandezza che valga per tutti, tranne le macerie di una parete
   // e gli allacciamenti di una nuova costruzione.
   if (r.unita === "a corpo" && tipo !== "macerie" && tipo !== "allacciamenti") return null;
-  return { importo: REGOLE_LAVORAZIONI[tipo].indicativo, unita: r.unita, fonte: FONTE_INDICATIVA, tariffa: "" };
+  return { importo: indicativo(tipo, r), unita: r.unita, fonte: FONTE_INDICATIVA, tariffa: "" };
 }
 
 /** Le righe con il prezzo proposto dove manca. Quelle già quotate non si toccano. */
@@ -222,10 +262,13 @@ export function conPrezziProposti<T extends RigaStudio>(righe: readonly T[], fon
   });
 }
 
+/** Un prezzo messo da noi senza che nessuno l'abbia scelto (indicativo o di prezzario): va confermato prima di un'offerta. */
+export const fonteDaConfermare = (fonte: string | undefined) => !!fonte && fonte.endsWith(", da confermare");
+
 /** Il prezzo viene da noi e non dall'utente: va mostrato come proposta. */
 export const ePrezzoProposto = (p: Pick<PrezzoVocePlanimetria, "fonte">) =>
   p.fonte === FONTE_INDICATIVA || p.fonte === "Listino aziendale" || p.fonte.startsWith("Prezzario ");
 
 /** Le lavorazioni da cercare nel prezzario per queste righe. */
-export const tipiDaCercare = (righe: readonly Pick<RigaStudio, "id" | "descrizione" | "prezzo">[]) =>
+export const tipiDaCercare = (righe: readonly Pick<RigaStudio, "id" | "descrizione" | "prezzo" | "pavimento">[]) =>
   [...new Set(righe.flatMap((r) => (r.prezzo ? [] : [tipoLavorazione(r)])).filter((t): t is TipoLavorazione => !!t))].sort();

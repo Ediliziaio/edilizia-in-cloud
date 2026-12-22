@@ -5,7 +5,6 @@
  * Funziona anche da telefono.
  */
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -19,6 +18,7 @@ import {
 } from "@/lib/controlloGestione/esportaTutto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Button } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   anno: number;

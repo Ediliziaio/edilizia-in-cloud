@@ -159,6 +159,10 @@ it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tr
     .map((f) => `src/components/scadenzario/${f}.tsx`))).toEqual([]);
 });
 
+it("numeri del giorno e del rendiconto: il motivo di un numero che non si legge è tradotto", () => {
+  expect(frasiSenzaTraduzione(["src/components/orders/CampoNumeroIT.tsx"])).toEqual([]);
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
@@ -514,22 +518,27 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/editor/DivisoreAnteprima3D.tsx",
     "src/components/planimetrie/editor/EditorConSalvataggio.tsx",
     "src/components/planimetrie/editor/EditorPlanimetria.tsx",
+    "src/components/planimetrie/editor/GruppoComandi.tsx",
     "src/components/planimetrie/editor/EvidenzaVerificaPianta.tsx",
     "src/components/planimetrie/editor/FinitureStanza.tsx",
     "src/components/planimetrie/editor/FrazionamentoDialog.tsx",
     "src/components/planimetrie/editor/InterventiChatDisegno.tsx",
     "src/components/planimetrie/editor/LayerDwg.tsx",
+    "src/components/planimetrie/editor/LegendaImpianti.tsx",
     "src/components/planimetrie/editor/NordPianta.tsx",
     "src/components/planimetrie/editor/PannelloDettagli.tsx",
     "src/components/planimetrie/editor/PavimentoRadiantePanel.tsx",
     "src/components/planimetrie/editor/RaddrizzaSchizzo.tsx",
     "src/components/planimetrie/editor/RenderCasaDialog.tsx",
     "src/components/planimetrie/editor/RilievoTerreno.tsx",
+    "src/components/planimetrie/editor/SceltaTrattoParete.tsx",
     "src/components/planimetrie/editor/SchizzoChatScheda.tsx",
     "src/components/planimetrie/editor/SchizzoVerificheChat.tsx",
+    "src/components/planimetrie/editor/StanzaGuidata.tsx",
     "src/components/planimetrie/editor/StudioBilocaliDialog.tsx",
     "src/components/planimetrie/editor/TelaPlanimetria.tsx",
     "src/components/planimetrie/editor/TelaioStrutturale.tsx",
+    "src/components/planimetrie/editor/TotaleLavori.tsx",
     "src/components/planimetrie/editor/TracciatiImpianti.tsx",
     "src/components/planimetrie/render/TestataPlanimetrie.tsx",
     "src/components/planimetrie/tred/CatalogoArredi3D.tsx",
@@ -562,6 +571,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/AnteprimaPianta.tsx",
     "src/components/planimetrie/AnteprimaProgettoAssociato.tsx",
     "src/components/planimetrie/AttesaLetturaPianta.tsx",
+    "src/components/planimetrie/AvvioIntervento.tsx",
+    "src/components/planimetrie/AvvisoFoto.tsx",
+    "src/components/planimetrie/CaricaDocumentoPianta.tsx",
+    "src/components/planimetrie/ContestoNuovaPianta.tsx",
+    "src/components/planimetrie/UltimePiante.tsx",
     "src/components/planimetrie/ChatAvvioPlanimetria.tsx",
     "src/components/planimetrie/CircuitiRadiantiElenco.tsx",
     "src/components/planimetrie/CollegamentiPianta.tsx",
@@ -2449,6 +2463,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/impostazioni/SettingsCondizioni.tsx",
     "src/pages/azienda/impostazioni/SettingsCondizioniFirma.tsx",
     "src/pages/azienda/impostazioni/SettingsCondizioniModello.tsx",
+    "src/components/condizioni/CampiNelModello.tsx",
+    "src/components/condizioni/CronologiaModello.tsx",
+    "src/components/condizioni/DatiDelContratto.tsx",
     "src/pages/azienda/impostazioni/SettingsNotifiche.tsx",
     "src/pages/azienda/impostazioni/SettingsSilvioCommesse.tsx",
     "src/pages/azienda/impostazioni/SettingsSopralluoghi.tsx",
@@ -2625,6 +2642,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Altro — R6": [
     "src/components/documentiAzienda/ConfermaDateLette.tsx",
+    "src/components/documentiAzienda/CartellaGara.tsx",
+    "src/components/documentiAzienda/CompletaCarte.tsx",
+    "src/components/documentiAzienda/SceltaFile.tsx",
     "src/components/documentiOperativi/DestinazioneDocumento.tsx",
     "src/components/documentiOperativi/DocumentoEmailDialog.tsx",
     "src/components/documentiOperativi/DocumentoInvioDialog.tsx",

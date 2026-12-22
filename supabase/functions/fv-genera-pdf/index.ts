@@ -47,6 +47,7 @@ import { vistePdfTetto } from "../_shared/fvVistePdf.ts";
 import { inquadraturaSatellitePdf, type SatelliteDocumentoFv } from "../_shared/fvSatelliteDocumento.ts";
 import { PIANO_ALTEZZA, PIANO_LARGHEZZA, PIANO_ZOOM, leggiPiano } from "../_shared/fvPianoTetto.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
+import { campiNonValidi, valoriConNoti, valoriPerIlDocumento } from "../_shared/campiContratto.ts";
 import { buildMergeContext, substituteMergeTags } from "../_shared/quoteTemplateComposer.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
@@ -791,6 +792,14 @@ Deno.serve(async (req: Request) => {
       condizioniStandard("fotovoltaico"),
     );
 
+    // I campi {{contratto.…}} di questo impianto. Letti a parte: se la colonna non c'è ancora, il documento esce lo stesso.
+    const { data: rigaValori } = await supabaseAdmin.from("fv_progetti").select("contratto_valori").eq("id", prog.id).maybeSingle();
+    const contrattoValori = valoriConNoti((rigaValori as { contratto_valori?: unknown } | null)?.contratto_valori, prog);
+    const nonValidi = p.con_condizioni === true ? campiNonValidi(testoCondizioni, contrattoValori) : [];
+    if (nonValidi.length > 0) {
+      return errorResponse(`Nel contratto c'è un dato scritto male: ${nonValidi.map((c) => c.etichetta).join(", ")}. Correggilo o lascialo vuoto.`, 400, corsHeaders);
+    }
+
     // ── Costruzione data context ──────────────────────────────────────────
     const data: FvPdfTemplateData = {
       azienda: {
@@ -1034,6 +1043,7 @@ Deno.serve(async (req: Request) => {
                     ? [{ label: "Anticipo", percent: modalitaPagamento.anticipo_pct, amount: modalitaPagamento.anticipo_eur }]
                     : [],
                 created_at: prog.created_at,
+                custom_field_values: { _template_values: valoriPerIlDocumento(testoCondizioni, contrattoValori) },
               },
               company: {
                 name: (template as { ragione_sociale?: string | null }).ragione_sociale ?? (company as { name?: string | null }).name ?? "",

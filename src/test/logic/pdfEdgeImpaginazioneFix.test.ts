@@ -84,8 +84,8 @@ describe("fix impaginazione/encoding PDF edge (audit)", () => {
       expect(source).toContain("if (titolo) sezione(titolo, minimo + 36); else ensure(minimo + 10);");
     });
 
-    it("emoji e simboli fuori dal set WinAnsi diventano «?» una volta sola per simbolo (flag u)", () => {
-      expect(source).toContain('/[^\\x20-\\x7E\\xA0-\\xFF\\n‘’“”…€]/gu');
+    it("emoji e simboli fuori dal set WinAnsi passano dalla regola comune dei documenti", () => {
+      expect(source).toContain("return testoDocumento(");
     });
   });
 });

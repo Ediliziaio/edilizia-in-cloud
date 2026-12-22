@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Download, Loader2, CheckCircle2, FileDown, AlertTriangle, ExternalLink } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,6 +9,7 @@ import { useRating } from "@/hooks/controlloGestione/useStatoPatrimoniale";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
 interface TabPacchettoBancaProps {
   anno: number;
@@ -103,9 +102,9 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
 
   return (
     <div className="space-y-4">
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
             <FileText className="h-4 w-4" /> {t("Pacchetto banca {anno}", { anno })}
           </CardTitle>
           <p className="text-xs text-muted-foreground">
@@ -125,7 +124,7 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
             {rating.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento…")}</p>}
             {rating.isError && <ErrorBlock onRetry={() => void rating.refetch()} />}
             {provvisorio && (
-              <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <div role="alert" className="rounded-lg border bg-muted/40 p-3 text-xs [&_svg]:text-amber-600">
                 <p className="flex items-center gap-1.5 font-semibold">
                   <AlertTriangle className="h-4 w-4" /> {t("Uscirà come BOZZA")}
                 </p>
@@ -162,9 +161,9 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("Pacchetti generati")}</CardTitle>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("Pacchetti generati")}</CardTitle>
         </CardHeader>
         <CardContent>
           {exports.isLoading ? (

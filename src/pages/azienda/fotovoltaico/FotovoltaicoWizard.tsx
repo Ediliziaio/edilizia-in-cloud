@@ -658,6 +658,8 @@ function FotovoltaicoWizard() {
       // Le condizioni contrattuali decise per questo preventivo (ultima fase).
       condizioni_nel_pdf: (progettoEsistente as { condizioni_nel_pdf?: boolean | null }).condizioni_nel_pdf ?? null,
       condizioni_testo: (progettoEsistente as { condizioni_testo?: string | null }).condizioni_testo ?? null,
+      contratto_valori: (progettoEsistente as { contratto_valori?: unknown }).contratto_valori ?? null,
+      condizioni_origine: (progettoEsistente as { condizioni_origine?: unknown }).condizioni_origine ?? null,
       // Sconto commerciale persistito (Step 6): ri-idrata tipo + valore.
       sconto_tipo:
         ((progettoEsistente as { sconto_tipo?: "pct" | "importo" | null }).sconto_tipo ?? "pct"),
@@ -1700,6 +1702,8 @@ function FotovoltaicoWizard() {
         patch: {
           condizioni_nel_pdf: data.condizioni_nel_pdf,
           condizioni_testo: data.condizioni_testo,
+          contratto_valori: data.contratto_valori,
+          ...(data.condizioni_origine ? { condizioni_origine: data.condizioni_origine } : {}),
         } as never,
       });
       if (!mountedRef.current) return;
@@ -1841,6 +1845,8 @@ function FotovoltaicoWizard() {
           // condizioni contrattuali di questo preventivo (ultima fase)
           condizioni_nel_pdf: data.condizioni_nel_pdf,
           condizioni_testo: data.condizioni_testo,
+          contratto_valori: data.contratto_valori,
+          ...(data.condizioni_origine ? { condizioni_origine: data.condizioni_origine } : {}),
           // immobile
           tipologia_immobile: data.tipologia_immobile,
           superficie_immobile_mq: data.superficie_immobile_mq,
@@ -6590,10 +6596,14 @@ function Step8Genera({
       {!readOnly && (
         <div className="mb-3">
           <CondizioniDelPreventivoCard
-            progetto={{ condizioni_nel_pdf: data.condizioni_nel_pdf, condizioni_testo: data.condizioni_testo }}
+            progetto={{ condizioni_nel_pdf: data.condizioni_nel_pdf, condizioni_testo: data.condizioni_testo, contratto_valori: data.contratto_valori,
+              condizioni_origine: data.condizioni_origine }}
+            datiPreventivo={{ indirizzo: data.indirizzo, comune: data.comune, provincia: data.provincia, cap: data.cap }}
             onChange={(patch) => {
               if ("condizioni_nel_pdf" in patch) update("condizioni_nel_pdf", patch.condizioni_nel_pdf ?? null);
               if ("condizioni_testo" in patch) update("condizioni_testo", patch.condizioni_testo ?? null);
+              if ("contratto_valori" in patch) update("contratto_valori", patch.contratto_valori ?? null);
+              if ("condizioni_origine" in patch) update("condizioni_origine", patch.condizioni_origine ?? null);
             }}
             testoDelModello={condizioniDelModello}
             modelloAssociatoId={modelloCondizioniId}

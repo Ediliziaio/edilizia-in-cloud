@@ -42,7 +42,7 @@ interface Props {
   /** Telefono: le voci di «Da completare» portano al passo in cui si completano. */
   onVaiAlPasso?: (passo: SrWizardStep) => void;
   /** Scrive sul preventivo la scelta sulle condizioni contrattuali. */
-  onCondizioni?: (patch: { condizioni_nel_pdf?: boolean | null; condizioni_testo?: string | null }) => void;
+  onCondizioni?: (patch: Partial<import("@/lib/preventivi/condizioniDelPreventivo").CondizioniDelPreventivo>) => void;
 }
 
 interface ChecklistItem {

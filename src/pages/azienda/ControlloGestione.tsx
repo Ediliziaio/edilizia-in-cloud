@@ -268,7 +268,7 @@ function AnalisiAzienda() {
           <DashboardSelectorBar title={t("Controllo di Gestione")} soloSelettore />
           {/* mr-auto e non flex-1+truncate: se i filtri non ci stanno vanno a
               capo loro, il titolo non si taglia («Controllo di Ges…»). */}
-          <h1 className="mr-auto whitespace-nowrap text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Controllo di Gestione")}</h1>
+          <h1 className="mr-auto whitespace-nowrap text-xl font-semibold leading-tight tracking-tight text-foreground">{t("Controllo di Gestione")}</h1>
           <FilterBar
             value={filters}
             onChange={setFilters}
@@ -306,7 +306,7 @@ function AnalisiAzienda() {
                 <button
                   type="button"
                   className={cn(
-                    "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     fasciaAttiva === "menu" && "bg-background text-foreground shadow-sm",
                     fasciaAttiva === "xl" && "max-xl:bg-background max-xl:text-foreground max-xl:shadow-sm",
                     fasciaAttiva === "2xl" && "max-2xl:bg-background max-2xl:text-foreground max-2xl:shadow-sm",

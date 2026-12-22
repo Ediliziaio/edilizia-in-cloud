@@ -9,6 +9,8 @@
  * Non scrive niente e non toglie niente: il testo che il modello aveva resta lì, e vale finché l'azienda
  * non ha un modello nell'archivio (regola in `condizioniDelPdf`).
  */
+import { leggiCondizioniPreventivo } from "@/lib/condizioni/letturaPreventivo";
+import { caricaDatiSocietari } from "../../../supabase/functions/_shared/datiSocietari";
 import { registraMemoria } from "@/lib/memorieDaSvuotare";
 import { supabase } from "@/integrations/supabase/client";
 import { CHIAVE_ARCHIVIO, caricaArchivioDelDocumento, type ArchivioDelDocumento } from "../../../supabase/functions/_shared/condizioniArchivio";
@@ -25,6 +27,22 @@ export const DURATA_ARCHIVIO_MS = 60_000;
 export function dimenticaArchivioLetto(): void { LETTI.clear(); }
 registraMemoria(dimenticaArchivioLetto);
 
+async function leggiArchivio(companyId: string | null, associatoId: string | null, origine: unknown): Promise<ArchivioDelDocumento> {
+  const dati = companyId ? await leggiCondizioniPreventivo(companyId, origine) : null;
+  if (!dati) return caricaArchivioDelDocumento(supabase, companyId, { ambito: "preventivo", associatoId, origine });
+  // Un modello associato può essere stato scritto per un altro tipo di documento: allora si legge come prima.
+  if (associatoId && !dati.modelli.some((m) => m.id === associatoId)) {
+    const diPrima = await caricaArchivioDelDocumento(supabase, companyId, { ambito: "preventivo", associatoId, origine });
+    if (diPrima.associato) return { ...diPrima, fissate: dati.fissata ?? diPrima.fissate };
+  }
+  return {
+    associato: dati.modelli.find((m) => m.id === associatoId) ?? null,
+    predefinito: dati.modelli.find((m) => m.predefinito) ?? null,
+    fissate: dati.fissata,
+    societari: await caricaDatiSocietari(supabase, companyId!),
+  };
+}
+
 export async function conArchivioDelDocumento<T extends object>(
   template: T,
   documento: { company_id?: string | null; condizioni_origine?: unknown } | null | undefined,
@@ -40,9 +58,11 @@ export async function conArchivioDelDocumento<T extends object>(
   if (!letto || ora - letto.quando > DURATA_ARCHIVIO_MS) {
     letto = {
       quando: ora,
-      archivio: caricaArchivioDelDocumento(supabase, companyId, { ambito: "preventivo", associatoId, origine: documento?.condizioni_origine }),
+      archivio: leggiArchivio(companyId, associatoId, documento?.condizioni_origine),
     };
     LETTI.set(chiave, letto);
+    // Una lettura andata male non resta in memoria: il prossimo giro riprova.
+    letto.archivio.catch(() => { LETTI.delete(chiave); });
   }
   const archivio = await letto.archivio;
   return { ...template, [CHIAVE_ARCHIVIO]: archivio } as T;

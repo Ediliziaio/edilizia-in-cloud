@@ -39,6 +39,7 @@ const COMPILATO: WizardData = {
   modalita_pagamento: { tranche: [{ label: "Acconto", pct: 50 }, { label: "Saldo", pct: 50 }], note: "bonifico", anticipo_pct: 20 },
   // Le condizioni contrattuali decise per questo preventivo (ultima fase).
   condizioni_nel_pdf: false, condizioni_testo: "<p>Condizioni scritte per questo cliente</p>",
+  contratto_valori: { unita_immobiliare: "Int. 4" }, condizioni_origine: { modello_id: "m-1", versione: 2 },
 };
 
 const salvaERilegge = (data: WizardData, step = 5): WizardData | undefined => {

@@ -60,6 +60,7 @@ async function ordiniConFase(ids: string[]): Promise<Set<string>> {
   return buoni;
 }
 
+/** L'azienda si filtra sempre: la RLS fa vedere le righe di tutte le aziende a cui l'utente ha accesso. */
 async function leggiCosti(companyId: string, orderId: string): Promise<Lettura<CostoAffidabilita>> {
   const [diretti, ripartiti] = await Promise.all([
     righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("company_id", companyId).eq("order_id", orderId).order("id").limit(LIMITE_RIGHE)),

@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import {
+  TIPI_MODELLI_PDF,
   normalizzaModelloPdf,
+  type aspettoDelModello,
   type ModelloPdf,
   type TipoModelloPdf,
 } from "./catalogo";
@@ -71,4 +73,32 @@ export async function salvaModelloPdf(
         : "Modello non salvato. Le modifiche restano nell’editor: riprova.",
     );
   return data as unknown as ModelloPdfSalvato;
+}
+
+/**
+ * Lo stesso aspetto (colori, carattere, logo, margini, numerazione) su tutti i documenti (22/12/2026). I testi di
+ * ciascuno restano i suoi. Si rileggono i modelli un attimo prima, e ogni salvataggio porta la sua versione: se un
+ * collega sta cambiando un modello, quello resta com'è e torna fra i `falliti`.
+ */
+export async function applicaAspettoATutti(
+  companyId: string,
+  origine: TipoModelloPdf,
+  aspetto: ReturnType<typeof aspettoDelModello>,
+): Promise<{ aggiornati: TipoModelloPdf[]; falliti: TipoModelloPdf[] }> {
+  const salvati = await leggiModelliPdf(companyId);
+  const daSalvare = TIPI_MODELLI_PDF.filter((tipo) => tipo !== origine).flatMap((tipo) => {
+    const record = salvati.find((r) => r.document_type === tipo);
+    const attuale = normalizzaModelloPdf(tipo, record?.config);
+    const nuovo = { ...attuale, ...aspetto };
+    return JSON.stringify(nuovo) === JSON.stringify(attuale)
+      ? []
+      : [{ tipo, nuovo, versione: record?.updated_at ?? null }];
+  });
+  const esiti = await Promise.allSettled(
+    daSalvare.map(({ tipo, nuovo, versione }) => salvaModelloPdf(companyId, tipo, nuovo, versione)),
+  );
+  return {
+    aggiornati: daSalvare.filter((_, i) => esiti[i].status === "fulfilled").map((m) => m.tipo),
+    falliti: daSalvare.filter((_, i) => esiti[i].status === "rejected").map((m) => m.tipo),
+  };
 }

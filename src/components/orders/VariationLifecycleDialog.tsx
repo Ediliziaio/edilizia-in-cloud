@@ -26,6 +26,7 @@ import { emptyVariationDraft, variationImpact, type VariationDraft } from "@/lib
 import { bozzaPulita, calaIlContratto, campoDaCorreggere, deltaBozza, leggiImporto } from "@/lib/orders/variationCampi";
 import { variationDocumentContext } from "@/lib/orders/variationDocumentContext";
 import { formatCurrency } from "@/lib/formatters";
+import { conRigheVuote } from "@/lib/condizioni/campi";
 import { VariationEditor, type VariationContext } from "./VariationEditor";
 import { VariationTemplatePicker } from "./VariationTemplatePicker";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
@@ -92,6 +93,11 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
   // si può correggere qui, e cambiare il modello domani non tocca le varianti già fatte.
   const condizioniAzienda = useCondizioniDocumento("commessa");
   const condizioniCopiate = useRef(false);
+  // Troppo lunghe per il campo della variante: non si tagliano di nascosto, lo si dice.
+  const condizioniTroppoLunghe = !existing && condizioniAzienda.disponibile && condizioniAzienda.testo.length > 10_000;
+  useEffect(() => {
+    if (condizioniTroppoLunghe) toast.warning(tr("Le tue condizioni per i lavori extra superano i 10.000 caratteri e qui non entrano: accorciale in Contratti e condizioni."), { id: "condizioni-troppo-lunghe" });
+  }, [condizioniTroppoLunghe, tr]);
   useEffect(() => {
     if (existing || condizioniCopiate.current || !condizioniAzienda.disponibile || condizioniAzienda.testo.length > 10_000) return;
     condizioniCopiate.current = true;
@@ -204,8 +210,11 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
     return !m || /non-2xx|FunctionsHttpError|fetch/i.test(m) ? ripiego : tr(m);
   };
 
-  const save = async () => {
-    const pulita = bozzaPulita(form);
+  const campiAperti = !!form.additionalTerms && conRigheVuote(form.additionalTerms) !== form.additionalTerms;
+  /** `perIlPdf`: i campi lasciati vuoti diventano righe da riempire. La bozza invece li tiene, da compilare dopo. */
+  const save = async (perIlPdf = false) => {
+    const bozza = bozzaPulita(form);
+    const pulita = perIlPdf && bozza.additionalTerms ? { ...bozza, additionalTerms: conRigheVuote(bozza.additionalTerms) } : bozza;
     try {
       const data = await workflow.request(id,"save",{revision:receipt?.workspace?.revision ?? 0,content:pulita,context:variationDocumentContext(pulita,context)});
       if(alive.current) absorb(data); return data;
@@ -271,10 +280,10 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
 
   /** Dal passo «Cosa fai» a «Rivedi»: salva e prepara il PDF da solo. */
   const vaiARivedi = (): void => { if (!mancaQualcosa()) void run("Preparo il PDF…", async () => {
-    const data = dirty || !receipt ? await save() : receipt;
+    const data = dirty || !receipt || campiAperti ? await save(true) : receipt;
     const revisione = data.workspace?.revision;
     if (revisione === undefined) throw new Error(tr("Questa variante è stata scritta prima e non si può rifare da qui: aprila da Economia → Documenti."));
-    if (!fresh || dirty) {
+    if (!fresh || dirty || campiAperti) {
       const next = await workflow.request(id,"document",{revision:revisione});
       absorb(next);
     }
@@ -363,7 +372,7 @@ export function VariationLifecycleDialog({ id, existing, order, company, context
       cancelLabel: tr("Non ancora"),
     });
     if (!ok) return;
-    if (dirty || !receipt) await save();
+    if (dirty || !receipt || campiAperti) await save(true);
     absorb(await workflow.request(id, "approve_interno", { confirmed: true, signer_name: nomeCliente.trim() }));
     if (alive.current) setPasso("manda");
     toast.success(tr("Variante approvata"));

@@ -10,13 +10,12 @@
  * economico resta quindi senza ricavi, e questo avviso dice perché e che cosa
  * c'è al suo posto: il portafoglio commesse, chiamato col suo nome.
  */
-import { Card, CardContent } from "@/components/ui/card";
 import { FileText } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/formatters";
 import type { RicaviProvenienza } from "@/hooks/controlloGestione/useCEriclassificato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent } from "@/components/controllo-gestione/ui/stile";
 
 interface AvvisoRicaviCommesseProps {
   provenienza: RicaviProvenienza | null | undefined;
@@ -40,7 +39,7 @@ export function AvvisoRicaviCommesse({
   const periodo = periodoLabel === "Anno completo" ? String(anno) : `${t(periodoLabel)} ${anno}`;
 
   return (
-    <Card className="rounded-2xl border-amber-300 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30">
+    <Card>
       <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-3">
           <FileText className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
