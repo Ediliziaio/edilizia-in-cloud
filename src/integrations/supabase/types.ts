@@ -136462,6 +136462,7 @@ export type Database = {
           fish_call_id: string | null
           id: string
           is_recurring: boolean
+          linked_documents: Json
           notes: string | null
           office_stage: string | null
           opportunity_id: string | null
@@ -136508,6 +136509,7 @@ export type Database = {
           fish_call_id?: string | null
           id?: string
           is_recurring?: boolean
+          linked_documents?: Json
           notes?: string | null
           office_stage?: string | null
           opportunity_id?: string | null
@@ -136554,6 +136556,7 @@ export type Database = {
           fish_call_id?: string | null
           id?: string
           is_recurring?: boolean
+          linked_documents?: Json
           notes?: string | null
           office_stage?: string | null
           opportunity_id?: string | null
@@ -157689,6 +157692,14 @@ export type Database = {
       }
     }
     Functions: {
+      attivita_collegamenti: {
+        Args: { p_company: string; p_kind: string; p_id?: string | null; p_search?: string }
+        Returns: Json
+      }
+      attivita_sposta: {
+        Args: { p_company: string; p_task: string; p_from: string; p_to: string; p_version: string }
+        Returns: string
+      }
       salva_quadro_piano: {
         Args: { p_company_id: string; p_modello: string; p_vista: string; p_base: string; p_iva: boolean; p_picco: boolean }
         Returns: undefined

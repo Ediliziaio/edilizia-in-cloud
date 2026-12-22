@@ -42,7 +42,7 @@ function CallbackTaskEditor({ id, companyId, close }: { id: string; companyId: s
   const scope = task.data.activity_scope;
   return (
     <Suspense fallback={<p role="status" className="text-sm">{t("Apro l’attività…")}</p>}>
-      <TaskDialog open onOpenChange={open => { if (!open) close(); }}
+      <TaskDialog workspace open onOpenChange={open => { if (!open) close(); }}
         task={{
           ...task.data,
           notes: task.data.notes || "",

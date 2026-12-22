@@ -35,6 +35,12 @@ export function applicaQuotaDocumento(doc: Planimetria, id: string, cm: number, 
     if (!apertura || !muro || !["larghezza", "altezza"].includes(r.campo)) throw new Error("Correggi questo dettaglio selezionando l'apertura sul disegno.");
     const lunghezza = Math.hypot(muro.p2.x - muro.p1.x, muro.p2.y - muro.p1.y);
     if (r.campo === "larghezza" && apertura.offset + cm > lunghezza + 0.05) throw new Error("Il vano supererebbe l'angolo. Verifica anche la posizione sul disegno.");
+    if (r.campo === "larghezza") {
+      const sopra = livello.fatto.aperture.find((a) => a.id !== apertura.id && a.muroId === apertura.muroId && a.stato !== "da_demolire"
+        && Math.min(a.offset + a.larghezza, apertura.offset + cm) - Math.max(a.offset, apertura.offset) > 0.5
+        && Math.min(a.davanzale + a.altezza, apertura.davanzale + apertura.altezza) - Math.max(a.davanzale, apertura.davanzale) > 0.5);
+      if (sopra) throw new Error(`Con questa misura il vano finirebbe sopra un'altra apertura (${sopra.tipo}) della stessa parete. Sposta prima una delle due sul disegno.`);
+    }
     if (r.campo === "altezza" && apertura.davanzale + cm > muro.altezza) throw new Error("L'apertura supererebbe l'altezza della parete.");
     nuova = { ...doc, livelli: doc.livelli.map((l) => l.id !== livello.id ? l : { ...l, fatto: { ...l.fatto, aperture: l.fatto.aperture.map((a) => a.id === apertura.id ? { ...a, [r.campo]: cm, origineMisure: { ...a.origineMisure, [r.campo]: "rilevata" } } : a) } }) };
   } else if (r.campo === "altezza") {

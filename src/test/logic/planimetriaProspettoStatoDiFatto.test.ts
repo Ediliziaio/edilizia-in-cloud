@@ -39,13 +39,16 @@ describe("prospetto annotato di una parete", () => {
     expect(p.elementi[0]).toMatchObject({ x_cm: 40, y_cm: 25, origine: { x: "da_documento", y: "stimata", larghezza: "da_documento", altezza: "stimata" } });
     // 36 cm dallo spigolo DESTRO di una parete da 232, specchio da 80: bordo sinistro a 116
     expect(p.elementi[1]).toMatchObject({ x_cm: 116, y_cm: 115, origine: { x: "da_documento" } });
-    expect(p.punti.map((q) => q.tipo)).toEqual(["scarico", "punto_acqua", "attacco_lavatrice"]);
+    expect(p.punti.map((q) => q.tipo)).toEqual(["scarico", "punto_acqua", "scarico"]);
     expect(p.punti[1]).toMatchObject({ serve: "lavabo", x_cm: 80, quota_cm: 60, interasse_cm: 15 });
     expect(p.punti[2]).toMatchObject({ da_spigolo: "destra", distanza_cm: 31, x_cm: 201, quota_cm: null, origine: { x: "da_documento", quota: "stimata" } });
     expect(p.avvisi.filter((a) => a.startsWith("Quota dello specchio"))).toHaveLength(1);
     // il WC a 210 + 38 esce da una parete di 232: lo dice
     expect(p.avvisi.some((a) => a.includes("esce dalla parete"))).toBe(true);
-    expect(p.dubbi).toEqual([{ descrizione: "116 oppure 176", valori_cm: [116, 176] }, { descrizione: "altezza parete non scritta", valori_cm: [] }]);
+    expect(p.dubbi).toEqual([{ descrizione: "116 oppure 176", valori_cm: [116, 176] }, { descrizione: "altezza parete non scritta", valori_cm: [] }, { descrizione: expect.stringContaining("«LVC» può essere un WC"), valori_cm: [] }]);
+    // riletta da salvata non raddoppia il dubbio e non perde l'etichetta
+    expect(p.punti.find((x) => x.serve === "WC o lavatrice?")).toBeTruthy();
+    expect(leggiLetturaProspetto(p).dubbi.filter((d) => d.descrizione.includes("LVC"))).toHaveLength(1);
   });
 
   it("una distanza da destra senza larghezza di parete non diventa una x; una risposta vuota non inventa niente", () => {
@@ -74,7 +77,7 @@ describe("prospetto annotato di una parete", () => {
 describe("pezzi del rilievo", () => {
   it("le sigle di cantiere diventano tipi di punto", () => {
     expect(["LVC", "lvt", "attacco lavatrice", "A/R", "calorifero", "scaldasalviette", "col. scarico", "braga", "saracinesca", "valvola d'arresto", "aspiratore", "scatola di derivazione", "acqua fredda", "sc.", "unicorno"].map(tipoPuntoRilievoDa))
-      .toEqual(["attacco_lavatrice", "attacco_lavatrice", "attacco_lavatrice", "termosifone", "termosifone", "scaldasalviette", "colonna_scarico", "colonna_scarico", "valvola_arresto", "valvola_arresto", "aspiratore", "scatola_derivazione", "punto_acqua", "scarico", null]);
+      .toEqual(["scarico", "attacco_lavatrice", "attacco_lavatrice", "termosifone", "termosifone", "scaldasalviette", "colonna_scarico", "colonna_scarico", "valvola_arresto", "valvola_arresto", "aspiratore", "scatola_derivazione", "punto_acqua", "scarico", null]);
   });
 
   it("catena di quote: piana, con gli stipiti dentro il vano, o da rimisurare", () => {

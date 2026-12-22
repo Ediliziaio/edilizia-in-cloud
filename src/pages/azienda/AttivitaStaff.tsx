@@ -1,3 +1,7 @@
+import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
+import { getTaskStatusEventType, getTaskStatusTransitionDescription } from "@/lib/taskStatuses";
+import { TaskCorrelationPicker, type RelatedPatch } from "@/components/attivita/TaskCorrelationPicker";
+import { useTaskMailbox } from "@/hooks/useTaskMailbox";
 import {TaskWorkspaceDialog,TaskWindowTools} from "@/components/attivita/TaskWorkspaceDialog";
 import { taskViewButton } from "@/components/attivita/taskViewStyles";
 import { useTaskDraft } from "@/lib/attivita/useTaskDraft";
@@ -102,7 +106,10 @@ import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
 const TaskInbox=lazy(()=>import("@/components/attivita/TaskInbox"));
+const TaskChangeLog = lazy(() => import("@/components/attivita/TaskMore").then(m=>({default:m.TaskChangeLog})));
+const TaskMore = lazy(() => import("@/components/attivita/TaskMore"));
 const TaskDiscussion=lazy(()=>import("@/components/attivita/TaskDiscussion"));
+const TaskLinks=lazy(()=>import("@/components/attivita/TaskLinks").then(m=>({default:m.TaskLinks})));
 const TaskContext=lazy(()=>import("@/components/attivita/TaskDocuments").then(m=>({default:m.TaskContext})));
 const ProjectPicker=lazy(()=>import("@/components/attivita/ProgettiInterni").then(m=>({default:m.ProjectPicker})));
 const caricaViste = () => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro}));
@@ -332,12 +339,12 @@ function collegamentoDelTask(t: any): CollegamentoAttivita | null {
     return {
       tipo: "opportunita",
       id: t.opportunity_id,
-      etichetta: t.opportunita?.name || "Opportunità",
+      etichetta: t.opportunita?.name || t.opportunity?.name || "Opportunità",
       contactId: t.contact_id ?? null,
     };
   }
   if (t?.contact_id) {
-    const nome = [t.contatto?.first_name, t.contatto?.last_name].filter(Boolean).join(" ");
+    const nome = [(t.contatto ?? t.contact)?.first_name, (t.contatto ?? t.contact)?.last_name].filter(Boolean).join(" ");
     return { tipo: "contatto", id: t.contact_id, etichetta: nome || "Contatto" };
   }
   return null;
@@ -368,7 +375,22 @@ function useRitornoElenco() {
   return { initial: initial?.key === scope ? initial : undefined, scope };
 }
 
-export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { calendarDrag?: React.MutableRefObject<((date: string) => void) | null>; teamScope?: boolean; focusRequest?: number; vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+
+type EditorOptions = {
+  filteredTasks: DashboardTask[];
+  taskStatuses: ReturnType<typeof useTaskStatuses>["statuses"];
+  ricorda?: (id: string) => void;
+  busy?: boolean;
+  external?: { onSaved?: () => void; task: any; onClose: () => void };
+};
+
+export function ExistingTaskEditor({ task, onClose, onSaved }: NonNullable<EditorOptions["external"]>) {
+  const { statuses } = useTaskStatuses(task.company_id, [task.status]);
+  const { dialog } = useTaskEditor({filteredTasks: [], taskStatuses: statuses, external: {task, onClose, onSaved}});
+  return dialog;
+}
+
+function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: EditorOptions) {
   const { user, effectiveCompany, role, isImpersonating } = useAuth();
   const tr = useT();
   const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
@@ -376,7 +398,440 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const regia = platform ? "/admin/attivita?tab=regia" : "/azienda/attivita?tab=regia";
   const { isLoading: loadingAccess, canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders: orders, canEditOrders, isAdmin: adminAccess } = usePermissions();
   const isAdmin = role === "company_admin" || (role === "super_admin" && (platform || isImpersonating) && adminAccess);
-  const canViewOrders = !platform && orders;
+  const canViewOrders = !platform && (orders || isAdmin);
+  const seesTeamTasks = isAdmin || canViewTeamTasks;
+  const companyId = effectiveCompany?.id;
+  const queryClient = useQueryClient();
+  const [collaboration,setCollaboration]=useState(false);
+  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
+  const [dialogExpanded,setExpanded]=useState(false);
+  const [dialogOpen, setOpen] = useState(false);
+  const closeExternal = external?.onClose;
+  const setDialogOpen = useCallback((open: boolean) => {
+    if (!open && closeExternal) closeExternal();
+    else setOpen(open);
+  }, [closeExternal]);
+  const [editingTask, setEditingTask] = useState<any>(null);
+  // ── Form state ──
+  const [formTitle, setFormTitle] = useState("");
+  const [formNotes, setFormNotes] = useState("");
+  const [formPriority, setFormPriority] = useState("normale");
+  const [formDueDate, setFormDueDate] = useState("");
+  const [formCategory, setFormCategory] = useState("altro");
+  const [formStatus, setFormStatus] = useState("da_fare");
+  const [formAssignedTo, setFormAssignedTo] = useState("");
+  const [formOffice, setFormOffice] = useState("");
+  const [extra,setExtra]=useState<Extra>({});
+  const [internal,setInternal]=useState<string|undefined>();
+  const [formOrder, setFormOrder] = useState("");
+  const canLinkOrder = !platform && (isAdmin || canEditOrders);
+  const taskSaveRef = useRef(false);
+  const offices = useUfficiAttivi(companyId);
+  const availableOffices = offices.data.filter(o => isAdmin || o.membri.includes(user?.id ?? ""));
+  // A chi è attaccata l'attività: cliente o opportunità (23/09/2026).
+  const [formCollegamento, setFormCollegamento] = useState<CollegamentoAttivita | null>(null);
+
+  const { data: teamMembers = [] } = useCompanyStaffUsers(isAdmin ? companyId : null);
+  const checkWrite = () => { if (loadingAccess || !companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
+
+  const invalidate = async () => {
+    await Promise.all([invalidateOfficeWorkspace(queryClient),
+      queryClient.invalidateQueries({queryKey:["task-mail", companyId]}),
+      queryClient.invalidateQueries({queryKey:["task-children"]}),
+      queryClient.invalidateQueries({queryKey:["task-activity-log",companyId]}),
+    ]);
+  };
+  const [related, setRelated] = useState<RelatedPatch>({});
+  const createTask = useMutation({
+    mutationFn: async (task: { requestId?: string; title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; extra?:Extra; collegamento?: CollegamentoAttivita | null }) => {
+      checkWrite();
+      if (task.order_id && !canLinkOrder) throw new Error(tr("Non puoi collegare attività a questa commessa."));
+      const { data, error } = await supabase.from("tasks").insert({
+        ...(task.requestId ? {id:task.requestId} : {}),
+        company_id: companyId!, ...taskAssignment({ officeId: task.ufficio_id, assigneeId: task.assigned_to, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }), created_by: user!.id,
+        title: task.title, notes: task.notes || null,
+        priority: task.priority, due_date: task.due_date || null,
+        category: task.category, status: "da_fare",
+        ...(isAdmin && task.internal_project_id && !task.order_id ? {internal_project_id:task.internal_project_id}:{}),
+        order_id: task.order_id || null,
+        activity_scope: task.order_id ? "ufficio" : "generale",
+        ...(task.order_id ? { office_stage: "altro" } : {}),
+        ...collegamentiDelModulo(task.collegamento),...task.extra,
+      } as any).select("id").single();
+      if (error?.code === "23505" && task.requestId) {
+        // La risposta precedente potrebbe essersi persa dopo il commit.
+        const existing = await supabase.from("tasks").select("id")
+          .eq("company_id", companyId!).eq("created_by", user!.id).eq("id", task.requestId).maybeSingle();
+        if (existing.data?.id === task.requestId) return existing.data;
+      }
+      if (error) throw error;
+      if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
+      return data;
+    },
+    onSuccess: () => {
+      toast.success(tr("Attività creata"));
+      // L'inserimento è confermato. Aggiornare le liste senza trattenere il modulo.
+      void invalidate();
+    },
+    onSettled: () => { taskSaveRef.current = false; },
+    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
+  });
+
+  const updateTask = useMutation({
+    mutationFn: async ({ id, version, ...updates }: any) => {
+      checkWrite();
+      const source = editingTask?.id === id ? editingTask : null;
+      if (source?.status === "in_attesa" && (source.bloccata_da_task_id || source.attende_fase_id)
+          && updates.status && updates.status !== source.status) throw new Error(tr("Completa prima la dipendenza indicata."));
+      let q = supabase.from("tasks").update(updates).eq("id", id).eq("company_id", companyId!);
+      if (!isAdmin) q = q.eq("assigned_to", user!.id);
+
+      if (version) q = q.eq("updated_at", version);
+      const { error } = await q.select("id").single();
+      if (error) throw error;
+      if (source) {
+        const changes = Object.fromEntries(Object.entries(updates as Record<string, import("@/integrations/supabase/types").Json>).filter(([field,value]) => value !== source[field]));
+        const changed = source.status !== updates.status && !!updates.status;
+        void logTaskActivity({
+          companyId: companyId!, userId: user!.id, taskId: id, taskTitle: updates.title ?? source.title,
+          eventType: changed ? getTaskStatusEventType(source.status,updates.status,taskStatuses) : "task_updated",
+          description: changed ? getTaskStatusTransitionDescription(source.status,updates.status,taskStatuses) : describeTaskChanges(changes),
+          changes, beforeSnapshot: Object.fromEntries(Object.keys(changes).map(key=>[key, source[key] ?? null])), afterSnapshot: changes,
+        });
+      }
+    },
+    onSuccess: async () => { toast.success(tr("Attività aggiornata")); await invalidate(); },
+    onSettled: () => { taskSaveRef.current = false; },
+    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
+  });
+
+  const removeTask = useMutation({
+    mutationFn: async () => {
+      checkWrite();
+      if (!editingTask?.updated_at || !isAdmin) throw new Error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare."));
+      const {error} = await supabase.from("tasks").delete().eq("company_id",companyId!)
+        .eq("id",editingTask.id).eq("updated_at",editingTask.updated_at).select("id").single();
+      if (error) throw error;
+      await logTaskActivity({companyId:companyId!,userId:user!.id,taskId:editingTask.id,
+        taskTitle:editingTask.title,eventType:"task_deleted",description:"ha eliminato l'attività",
+        beforeSnapshot:editingTask,importance:"high"});
+    },
+    onSuccess: async () => {
+      await invalidate();
+      external?.onSaved?.();
+      setDialogOpen(false);
+    },
+    onError: () => toast.error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare.")),
+    onSettled: () => { taskSaveRef.current=false; },
+  });
+  const [moveTo,setMoveTo]=useState("");
+  const moveTask=useMutation({
+    mutationFn:async () => {
+      checkWrite();
+      if(!isAdmin || !editingTask?.order_id || !moveTo || !editingTask.updated_at) throw new Error();
+      const {data,error}=await supabase.rpc("attivita_sposta",{
+        p_company:companyId,p_task:editingTask.id,p_from:editingTask.order_id,p_to:moveTo,p_version:editingTask.updated_at,
+      });
+      if(error || data!==editingTask.id) throw error ?? new Error();
+    },
+    onSuccess:async()=>{
+      await invalidate();
+      external?.onSaved?.();
+      setDialogOpen(false);
+      toast.success(tr("Attività aggiornata"));
+    },
+    onError:()=>toast.error(tr("Non puoi collegare attività a questa commessa.")),
+    onSettled:()=>{taskSaveRef.current=false;},
+  });
+  const mutationBusy = moveTask.isPending || removeTask.isPending || !!busy || createTask.isPending || updateTask.isPending;
+  const readOnlyDialog = loadingAccess || solaLettura || !!(editingTask && !isAdmin && (editingTask.assigned_to !== user?.id || editingTask.ufficio_id && editingTask.created_by !== user?.id));
+
+  const defaultAssignee = user?.id;
+
+  // ── Helpers ──
+  const openCreate = useCallback((dueDate?: string) => {
+    // In sola lettura la policy su tasks rifiuta l'inserimento: niente modulo.
+    if (solaLettura) return;
+    setEditingTask(null);
+    setFormTitle(""); setFormNotes(""); setFormPriority("normale");
+    setFormDueDate(dueDate ?? ""); setFormCategory("altro"); setFormStatus("da_fare");
+    setFormAssignedTo(defaultAssignee ?? "");
+    setFormCollegamento(null);
+    setFormOffice("");
+    setMoveTo(""); setRelated({}); setExtra({});setInternal(undefined); setFormOrder("");
+    setCollaboration(false); setExpanded(false);
+    setDialogOpen(true);
+  }, [solaLettura, defaultAssignee, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
+
+  const openEdit = useCallback((t: any) => {
+    setEditingTask({ ...t, assignee: t.assignee ?? t.assigned_profile ?? t.assigned });
+    setFormTitle(t.title); setFormNotes(t.notes ?? "");
+    setFormPriority(t.priority ?? "normale");
+    setFormDueDate(t.due_date?.slice(0,10) ?? ""); setFormCategory(t.category ?? "altro");
+    setFormStatus(t.status ?? "da_fare");
+    setFormAssignedTo(t.assigned_to ?? "");
+    setFormOffice(t.ufficio_id ?? "");
+    setMoveTo(""); setRelated({}); setExtra({});setInternal(undefined); setFormOrder(t.order_id ?? "");
+    setFormCollegamento(collegamentoDelTask(t));
+    setCollaboration(false); setExpanded(false);
+    setDialogOpen(true);
+  }, [setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
+
+  if (external && !editingTask) openEdit(external.task);
+  const handleSave = () => {
+    if (readOnlyDialog || mutationBusy || taskSaveRef.current) return;
+    if (!formTitle.trim()) { toast.error(tr("Inserisci un titolo")); return; }
+    if (formTitle.trim().length > 250) { toast.error(tr("Il titolo può contenere al massimo 250 caratteri")); return; }
+    const assignmentChanged = !editingTask || (editingTask.assigned_to ?? "") !== formAssignedTo;
+    if (assignmentChanged && (offices.isLoading || offices.isError)) { toast.error(tr("Attendi il caricamento delle aree o riprova.")); return; }
+    if (assignmentChanged) {
+      try { taskAssignment({ officeId: formOffice, assigneeId: formAssignedTo, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }); }
+      catch (error) { toast.error(error instanceof Error ? error.message : tr("Assegnazione non disponibile")); return; }
+    }
+    if ((extra.planned_start && formDueDate && extra.planned_start>formDueDate)||[extra.estimated_hours,extra.actual_hours].some(x=>x!=null&&x<0)){toast.error("Controlla date e ore di lavoro");return;}
+    taskSaveRef.current = true;
+    if (editingTask) {
+      const updates: any = { ...extra,...related,id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
+      if (isAdmin && (internal!==undefined || formOrder)) updates.internal_project_id=formOrder?null:internal||null;
+      if (canLinkOrder && formOrder !== (editingTask.order_id ?? "")) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
+      if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
+      if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
+      updateTask.mutate(updates, { onSuccess: () => { external?.onSaved?.(); setDialogOpen(false); } });
+    } else {
+      createTask.mutate({ extra:{...extra,...related},internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
+    }
+  };
+  const taskBase = platform ? "/admin/attivita" : "/azienda/attivita";
+  async function copyTaskLink(id: string) {
+    const url = new URL(taskBase, window.location.origin);
+    url.searchParams.set("tab", "posta");
+    url.searchParams.set("scheda", id);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast.success(tr("Link copiato"));
+    } catch {
+      toast.error(tr("Impossibile copiare il link"));
+    }
+  }
+  const dirty=!!editingTask && (formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
+      formPriority!==(editingTask.priority??"normale") || formStatus!==editingTask.status ||
+      formDueDate!==(editingTask.due_date?.slice(0,10)??"") || formOrder!==(editingTask.order_id??"") ||
+      formOffice!==(editingTask.ufficio_id??"") || formAssignedTo!==(editingTask.assigned_to??"") ||
+      formCategory!==(editingTask.category??"altro") || Object.keys(related).length>0 || Object.keys(extra).length>0 || internal!==undefined ||
+      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask)));
+  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
+  function stepTask(step:number){
+    const target=filteredTasks[position+step];
+    if(!target||!editingTask||mutationBusy)return;
+    if((dirty || !!document.querySelector(".task-workspace-body > section textarea:not(:placeholder-shown)")) &&
+      !window.confirm("Lasciare la scheda e scartare le modifiche non salvate?")) return;
+    openEdit(target);
+  }
+  const getAssigneeName = (t: any) => {
+    if (!seesTeamTasks || t.assigned_to === user?.id) return null;
+    const a = t.assignee ?? teamMembers.find(member=>member.id===t.assigned_to);
+    return a ? `${a.first_name || ""} ${a.last_name || ""}`.trim() : null;
+  };
+
+  const dialog = (
+      <TaskWorkspaceDialog open={dialogOpen} editing={!!editingTask} expanded={dialogExpanded} chat={collaboration}
+        onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
+          <DialogHeader className={editingTask ? "sr-only" : undefined}>
+            <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
+            <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
+          </DialogHeader>
+          {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
+            {position>=0 && filteredTasks.length>1 && <div className="flex items-center rounded-lg border text-xs tabular-nums">
+              <button type="button" disabled={!position||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività precedente" onClick={()=>stepTask(-1)}>↑</button>
+              {position+1} / {filteredTasks.length}
+              <button type="button" disabled={position===filteredTasks.length-1||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività successiva" onClick={()=>stepTask(1)}>↓</button>
+            </div>}
+            <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
+              {tr("Attività")}
+              {editingTask.order?.order_code && <span className="ms-2 text-primary">/ {editingTask.order.order_code}</span>}
+              {collaboration && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{formTitle}</strong>}
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                <span aria-hidden className={cn("size-1.5 rounded-full", editingTask.completed_at ? "bg-emerald-500" : "bg-slate-400")} />
+                {tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+                <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
+                {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask) || (editingTask.assigned_to ? tr("Responsabile assegnato") : tr("Da assegnare"))}
+              </span>
+              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>
+                <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
+                {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
+              </span>
+            </div>
+            <TaskWindowTools onCopy={()=>void copyTaskLink(editingTask.id)} {...{dialogExpanded,setExpanded,collaboration,setCollaboration}}/>
+          </div>}
+          <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
+          <div className="task-editor-main min-w-0 space-y-3"><form className="min-w-0 space-y-3" id="attivita-modulo"
+            onKeyDown={event => {
+              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              const submit = event.currentTarget.ownerDocument.querySelector<HTMLButtonElement>('button[form="attivita-modulo"][type="submit"]');
+              if (submit && !submit.disabled) submit.click();
+            }} onSubmit={e => { e.preventDefault(); handleSave(); }}>
+          <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
+            <div className="space-y-1.5">
+              <Label className={editingTask ? "sr-only" : undefined} htmlFor="task-title">{tr("Titolo *")}</Label>
+              {editingTask ? (
+                <Textarea id="task-title" rows={1} required maxLength={250} value={formTitle}
+                  className="border-transparent bg-transparent px-1 py-1 font-semibold tracking-tight shadow-none hover:border-input"
+                  onChange={e => setFormTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); document.getElementById("task-notes")?.focus(); } }} />
+              ) : (
+                <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus />
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
+              <Textarea id="task-notes" placeholder={tr("Aggiungi dettagli, link, note...")} value={formNotes} onChange={e => setFormNotes(e.target.value)} rows={2} className="resize-none" />
+            </div>
+            {companyId&&user&&!readOnlyDialog&&<TaskExtras key={[companyId,user.id,formCategory,editingTask?.id].join(":")} scope={companyId+":"+user.id} category={formCategory} notes={formNotes} setNotes={setFormNotes}/>}
+            <TaskAssignmentFields offices={availableOffices}
+              people={[
+                ...(user ? [{ id: user.id, name: tr("Me stesso") }] : []),
+                ...teamMembers.filter(m => m.id !== user?.id).map(m => ({ id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(" ") || tr("Nome non disponibile") })),
+                ...(editingTask?.assigned_to && editingTask.assigned_to !== user?.id && !teamMembers.some(m => m.id === editingTask.assigned_to)
+                  ? [{ id: editingTask.assigned_to as string, name: [editingTask.assignee?.first_name, editingTask.assignee?.last_name].filter(Boolean).join(" ") || tr("Responsabile assegnato") }] : []),
+              ]}
+              manageOffices={isAdmin && !platform} userId={user?.id} officeId={formOffice} assigneeId={formAssignedTo}
+              onOfficeChange={office => { setFormOffice(office); setFormAssignedTo(office ? "" : user?.id ?? ""); }}
+              onAssigneeChange={setFormAssignedTo} officeDisabled={!!editingTask}
+              canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
+              onRetry={() => { void offices.refetch(); }} />
+            <div className={cn("grid gap-3",editingTask?"sm:grid-cols-3":"sm:grid-cols-2")}>
+                {editingTask && <div className="space-y-1.5">
+                  <Label htmlFor="task-status">{tr("Stato")}</Label>
+                  <OfficeSelect id="task-status" label={tr("Stato")} disabled={isTaskBlockedStatus(editingTask.status, taskStatuses)}
+                    value={formStatus} onValueChange={setFormStatus} options={taskStatuses.map(v => ({ value: v.value, label: tr(v.label) }))} />
+                </div>}
+              <div className="space-y-1.5">
+                <Label htmlFor="task-priority">{tr("Priorità")}</Label>
+                <OfficeSelect id="task-priority" label={tr("Priorità")} value={formPriority} onValueChange={setFormPriority}
+                  options={Object.entries(PRIORITY_CONFIG).map(([value, config]) => ({ value, label: tr(config.label) }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="task-due">{tr("Scadenza")}</Label>
+                <Input id="task-due" type="date" value={formDueDate} onChange={e => setFormDueDate(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-1">
+              {[0, 1, 7].map(offset => {
+                const due = format(addDays(new Date(), offset), "yyyy-MM-dd");
+                return <Button key={offset} type="button" className="h-7 rounded-full px-3 text-xs" aria-pressed={formDueDate === due}
+                  variant={formDueDate === due ? "default" : "outline"} onClick={() => setFormDueDate(formDueDate === due ? "" : due)}>
+                  {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(new Date(), 7), "EEE d MMM", { locale: dateFnsCampo() })}
+                </Button>;
+              })}
+            </div>
+            </fieldset>
+            {editingTask && <div ref={setSummaryTarget} />}
+            <fieldset disabled={readOnlyDialog || mutationBusy} className="min-w-0 space-y-3">
+            <details open={!editingTask} className="rounded-xl border p-3" onInvalidCapture={e => { e.currentTarget.open = true; }}>
+              <summary className="cursor-pointer text-sm font-medium">{tr("Pianificazione")}</summary>
+              <div className="mt-3">
+              {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
+              </div>
+            </details>
+            <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
+            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
+            <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
+              {companyId && dialogOpen && <Suspense fallback={null}><TaskLinks key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra}/></Suspense>}
+              {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
+              {canViewOrders && <div className="sm:col-span-2">
+                <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
+                  disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
+                {isAdmin && editingTask?.order_id && editingTask.activity_scope==="ufficio" && !readOnlyDialog &&
+                  <details key={editingTask.id} className="mt-2 text-xs">
+                    <summary className="cursor-pointer text-primary">Sposta in un’altra commessa</summary>
+                    <p className="my-2 text-muted-foreground">Solo per attività autonome senza dipendenze o documenti. Salva prima eventuali modifiche.</p>
+                    <TaskOrderLink companyId={companyId} value={moveTo} disabled={dirty} onChange={setMoveTo}/>
+                    <Button type="button" className="mt-2" size="sm" variant="outline" disabled={dirty||!moveTo||moveTo===editingTask.order_id}
+                      onClick={()=>{
+                        if(!taskSaveRef.current && window.confirm("Spostare subito l’attività nella commessa selezionata?")){
+                          taskSaveRef.current=true;
+                          moveTask.mutate();
+                        }
+                      }}>Conferma spostamento</Button>
+                  </details>}
+              </div>}
+            {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
+                nella scheda del cliente né in quella dell'opportunità. */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="task-link">{tr("Cliente / Opportunità")}</Label>
+
+              <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} allowContacts={isAdmin || canViewMarketingContacts} allowOpportunities={isAdmin || canViewMarketingOpportunities} onChange={setFormCollegamento} />
+              {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
+                <Link to={linkOpportunita(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                  <ExternalLink className="h-3 w-3" />
+                  {tr("Apri l'opportunità")}
+                </Link>
+              )}
+              {formCollegamento?.tipo === "contatto" && canViewMarketingContacts && (
+                <Link to={linkContatto(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                  <ExternalLink className="h-3 w-3" />
+                  {tr("Apri il contatto")}
+                </Link>
+              )}
+            </div>
+              <div className="contents">
+                <div className="space-y-1.5">
+                  <Label htmlFor="task-category">{tr("Categoria")}</Label>
+                  <OfficeSelect id="task-category" label={tr("Categoria")} value={formCategory} onValueChange={setFormCategory}
+                    options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: tr(c.label) }))} />
+                </div>
+
+              </div>
+              {companyId && !platform && <TaskCorrelationPicker company={companyId} taskId={editingTask?.id}
+                patch={related} onChange={setRelated} disabled={readOnlyDialog || mutationBusy} />}
+            </section>
+            </details>
+          </fieldset>
+          </form>
+          {editingTask && dialogOpen && !readOnlyDialog && companyId && <Suspense fallback={null}>
+            <TaskMore key={editingTask.id} task={editingTask} companyId={companyId}/>
+          </Suspense>}
+          </div>
+
+          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion
+            changeLog={!readOnlyDialog && <TaskChangeLog task={editingTask} companyId={companyId} statusOptions={taskStatuses}/>}
+            summary={{target:summaryTarget, base:taskBase, reveal:()=>setCollaboration(true)}} completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskDoneStatus(editingTask.status,taskStatuses)||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog} commentsReadOnly={external ? !!solaLettura : readOnlyDialog}/></Suspense>}
+          </div>
+          <DialogFooter className="gap-2">
+            {editingTask?.updated_at && isAdmin && !readOnlyDialog &&
+              <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" disabled={mutationBusy}
+                onClick={() => {
+                  if (!taskSaveRef.current && window.confirm(tr("Eliminare l’attività?")+" "+editingTask.title)) {
+                    taskSaveRef.current=true;
+                    removeTask.mutate();
+                  }
+                }}>{tr("Elimina")}</Button>}
+            <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
+            {editingTask && ricorda && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs max-sm:hidden"><Link to={`${regia}&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => { ricorda(editingTask.id); setDialogOpen(false); }}><ExternalLink className="h-3 w-3" />{tr("Apri {nome}", { nome: tr("Attività del team") })}</Link></Button>}
+            {!readOnlyDialog && <Button type="submit" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Invio" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
+              {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              {editingTask ? tr("Salva modifiche") : tr("Crea attività")}
+            </Button>}
+          </DialogFooter>
+      </TaskWorkspaceDialog>
+  );
+  return { dialog, openCreate, openEdit, mutationBusy, createTask, updateTask, setCollaboration,
+    setFormDueDate, setFormTitle, setFormNotes, setFormOrder, setFormCategory, setInternal,
+    setFormAssignedTo, setFormPriority, taskSaveRef, defaultAssignee, copyTaskLink };
+}
+
+export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { calendarDrag?: React.MutableRefObject<((date: string) => void) | null>; teamScope?: boolean; focusRequest?: number; vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+  const { user, effectiveCompany, role, isImpersonating } = useAuth();
+  const tr = useT();
+  const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
+  const crmBase = platform ? "/admin/marketing" : "/azienda/marketing";
+  const { isLoading: loadingAccess, canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders, canEditOrders, isAdmin: adminAccess } = usePermissions();
+  const isAdmin = role === "company_admin" || (role === "super_admin" && (platform || isImpersonating) && adminAccess);
   const creaTitle = solaLettura ? tr("Sei in sola lettura") : undefined;
   // La lista è sempre personale. Il permesso team abilita il passaggio alla
   // Regia, dove la lettura segue i permessi e la visibilità assegnata.
@@ -387,11 +842,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const [localFilter, setLocalFilter] = useState<TaskFilter>(initial?.filter ?? "tutte");
   const filter = controlledFilter ?? localFilter;
   const setFilter = (next: TaskFilter) => { setLocalFilter(next); onFilterChange?.(next); };
-  const [collaboration,setCollaboration]=useState(false);
-  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
-  const [dialogExpanded,setExpanded]=useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<any>(null);
 
   const quickAddRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
@@ -418,20 +868,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   // Mobile: le opzioni di raggruppamento stanno in un pannello.
   const [filtriAperti, setFiltriAperti] = useState(false);
 
-  // ── Form state ──
-  const [formTitle, setFormTitle] = useState("");
-  const [formNotes, setFormNotes] = useState("");
-  const [formPriority, setFormPriority] = useState("normale");
-  const [formDueDate, setFormDueDate] = useState("");
-  const [formCategory, setFormCategory] = useState("altro");
-  const [formStatus, setFormStatus] = useState("da_fare");
-  const [formAssignedTo, setFormAssignedTo] = useState("");
-  const [formOffice, setFormOffice] = useState("");
-  const [extra,setExtra]=useState<Extra>({});
-  const [internal,setInternal]=useState<string|undefined>();
-  const [formOrder, setFormOrder] = useState("");
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
-  const taskSaveRef = useRef(false);
 
   const [areaView, setAreaView] = useState(initial?.areaView ?? "all");
   const draft = useTaskDraft(JSON.stringify([scope,areaView,calendarDate,solaLettura]));
@@ -448,12 +885,8 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
   const offices = useUfficiAttivi(companyId);
   const availableOffices = offices.data.filter(o => isAdmin || o.membri.includes(user?.id ?? ""));
-  // A chi è attaccata l'attività: cliente o opportunità (23/09/2026).
-  const [formCollegamento, setFormCollegamento] = useState<CollegamentoAttivita | null>(null);
 
-  const { data: teamMembers = [] } = useCompanyStaffUsers(isAdmin ? companyId : null);
 
-  useTaskRefresh(companyId,user?.id);
   const { data: allTasks = [], isLoading, isError, error, refetch } = useDashboardTasks();
   const observedStatuses = useMemo(() => [...new Set(allTasks.map(t => t.status))], [allTasks]);
   const { statuses: taskStatuses } = useTaskStatuses(companyId, observedStatuses);
@@ -564,55 +997,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   };
   const checkWrite = () => { if (loadingAccess || !companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
 
-  const createTask = useMutation({
-    mutationFn: async (task: { requestId?: string; title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; extra?:Extra; collegamento?: CollegamentoAttivita | null }) => {
-      checkWrite();
-      if (task.order_id && !canLinkOrder) throw new Error(tr("Non puoi collegare attività a questa commessa."));
-      const { data, error } = await supabase.from("tasks").insert({
-        ...(task.requestId ? {id:task.requestId} : {}),
-        company_id: companyId!, ...taskAssignment({ officeId: task.ufficio_id, assigneeId: task.assigned_to, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }), created_by: user!.id,
-        title: task.title, notes: task.notes || null,
-        priority: task.priority, due_date: task.due_date || null,
-        category: task.category, status: "da_fare",
-        ...(isAdmin && task.internal_project_id && !task.order_id ? {internal_project_id:task.internal_project_id}:{}),
-        order_id: task.order_id || null,
-        activity_scope: task.order_id ? "ufficio" : "generale",
-        ...(task.order_id ? { office_stage: "altro" } : {}),
-        ...collegamentiDelModulo(task.collegamento),...task.extra,
-      } as any).select("id").single();
-      if (error?.code === "23505" && task.requestId) {
-        // La risposta precedente potrebbe essersi persa dopo il commit.
-        const existing = await supabase.from("tasks").select("id")
-          .eq("company_id", companyId!).eq("created_by", user!.id).eq("id", task.requestId).maybeSingle();
-        if (existing.data?.id === task.requestId) return existing.data;
-      }
-      if (error) throw error;
-      if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
-      return data;
-    },
-    onSuccess: () => {
-      toast.success(tr("Attività creata"));
-      // L'inserimento è confermato. Aggiornare le liste senza trattenere il modulo.
-      void invalidate();
-    },
-    onSettled: () => { taskSaveRef.current = false; },
-    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
-  });
-
-  const updateTask = useMutation({
-    mutationFn: async ({ id, version, ...updates }: any) => {
-      checkWrite();
-      let q = supabase.from("tasks").update(updates).eq("id", id).eq("company_id", companyId!);
-      if (!isAdmin) q = q.eq("assigned_to", user!.id);
-
-      if (version) q = q.eq("updated_at", version);
-      const { error } = await q.select("id").single();
-      if (error) throw error;
-    },
-    onSuccess: async () => { toast.success(tr("Attività aggiornata")); await invalidate(); },
-    onSettled: () => { taskSaveRef.current = false; },
-    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
-  });
 
   const deleteTask = useMutation({
     mutationFn: async ({ id: taskId, updated_at: version }: { id: string; updated_at?: string }) => {
@@ -681,39 +1065,12 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
   });
 
-  const mutationBusy = createTask.isPending || updateTask.isPending || deleteTask.isPending || bulkUpdateStatus.isPending || bulkDelete.isPending || postponeMutation.isPending;
-  const readOnlyDialog = loadingAccess || solaLettura || !!(editingTask && !isAdmin && (editingTask.assigned_to !== user?.id || editingTask.ufficio_id && editingTask.created_by !== user?.id));
-
-  const defaultAssignee = user?.id;
-
-  // ── Helpers ──
-  const openCreate = useCallback((dueDate?: string) => {
-    // In sola lettura la policy su tasks rifiuta l'inserimento: niente modulo.
-    if (solaLettura) return;
-    setEditingTask(null);
-    setFormTitle(""); setFormNotes(""); setFormPriority("normale");
-    setFormDueDate(dueDate ?? ""); setFormCategory("altro"); setFormStatus("da_fare");
-    setFormAssignedTo(defaultAssignee ?? "");
-    setFormCollegamento(null);
-    setFormOffice("");
-    setExtra({});setInternal(undefined); setFormOrder("");
-    setCollaboration(false); setExpanded(false);
-    setDialogOpen(true);
-  }, [solaLettura, defaultAssignee, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
-
-  const openEdit = useCallback((t: any) => {
-    setEditingTask(t);
-    setFormTitle(t.title); setFormNotes(t.notes ?? "");
-    setFormPriority(t.priority ?? "normale");
-    setFormDueDate(t.due_date?.slice(0,10) ?? ""); setFormCategory(t.category ?? "altro");
-    setFormStatus(t.status ?? "da_fare");
-    setFormAssignedTo(t.assigned_to ?? (t.ufficio_id ? "" : user?.id ?? ""));
-    setFormOffice(t.ufficio_id ?? "");
-    setExtra({});setInternal(undefined); setFormOrder(t.order_id ?? "");
-    setFormCollegamento(collegamentoDelTask(t));
-    setCollaboration(false); setExpanded(false);
-    setDialogOpen(true);
-  }, [user?.id, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
+  const { dialog, openCreate, openEdit, mutationBusy, createTask, updateTask, setCollaboration,
+    setFormDueDate, setFormTitle, setFormNotes, setFormOrder, setFormCategory, setInternal,
+    setFormAssignedTo, setFormPriority, taskSaveRef, defaultAssignee, copyTaskLink } = useTaskEditor({
+      filteredTasks, taskStatuses, ricorda,
+      busy: deleteTask.isPending || bulkUpdateStatus.isPending || bulkDelete.isPending || postponeMutation.isPending,
+    });
 
   const openedRequest = useRef<number | null>(null);
   useEffect(() => {
@@ -731,29 +1088,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     return () => { cancelled = true; };
   }, [initialDueDate, openCreate]);
 
-  const handleSave = () => {
-    if (readOnlyDialog || mutationBusy || taskSaveRef.current) return;
-    if (!formTitle.trim()) { toast.error(tr("Inserisci un titolo")); return; }
-    if (formTitle.trim().length > 250) { toast.error(tr("Il titolo può contenere al massimo 250 caratteri")); return; }
-    const assignmentChanged = !editingTask || (editingTask.assigned_to ?? "") !== formAssignedTo;
-    if (assignmentChanged && (offices.isLoading || offices.isError)) { toast.error(tr("Attendi il caricamento delle aree o riprova.")); return; }
-    if (assignmentChanged) {
-      try { taskAssignment({ officeId: formOffice, assigneeId: formAssignedTo, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }); }
-      catch (error) { toast.error(error instanceof Error ? error.message : tr("Assegnazione non disponibile")); return; }
-    }
-    if ((extra.planned_start && formDueDate && extra.planned_start>formDueDate)||[extra.estimated_hours,extra.actual_hours].some(x=>x!=null&&x<0)){toast.error("Controlla date e ore di lavoro");return;}
-    taskSaveRef.current = true;
-    if (editingTask) {
-      const updates: any = { ...extra,id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
-      if (isAdmin && (internal!==undefined || formOrder)) updates.internal_project_id=formOrder?null:internal||null;
-      if (canLinkOrder) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
-      if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
-      if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
-      updateTask.mutate(updates, { onSuccess: () => setDialogOpen(false) });
-    } else {
-      createTask.mutate({ extra,internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
-    }
-  };
 
   const pendingDelete = usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
   const {literal,setLiteral}=draft;
@@ -831,32 +1165,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   };
   const signals=useTaskSignals(companyId,user?.id,JSON.stringify([role,seesTeamTasks,solaLettura]),visibleTasks.map(t=>t.id),
     columns.activity&&!platform&&!loadingAccess&&!isError&&!isLoading&&(vista==="elenco"||vista==="agenda"));
-  const taskBase = platform ? "/admin/attivita" : "/azienda/attivita";
-  async function copyTaskLink(id: string) {
-    const url = new URL(taskBase, window.location.origin);
-    url.searchParams.set("tab", "posta");
-    url.searchParams.set("scheda", id);
-    try {
-      await navigator.clipboard.writeText(url.href);
-      toast.success(tr("Link copiato"));
-    } catch {
-      toast.error(tr("Impossibile copiare il link"));
-    }
-  }
-  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
-  function stepTask(step:number){
-    const target=filteredTasks[position+step];
-    if(!target||!editingTask||mutationBusy)return;
-    const dirty=formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
-      formPriority!==(editingTask.priority??"normale") || formStatus!==editingTask.status ||
-      formDueDate!==(editingTask.due_date?.slice(0,10)??"") || formOrder!==(editingTask.order_id??"") ||
-      formOffice!==(editingTask.ufficio_id??"") || formAssignedTo!==(editingTask.assigned_to??(editingTask.ufficio_id?"":user?.id??"")) ||
-      formCategory!==(editingTask.category??"altro") || Object.keys(extra).length>0 || internal!==undefined ||
-      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask));
-    if((dirty || !!document.querySelector(".task-workspace-body > section textarea:not(:placeholder-shown)")) &&
-      !window.confirm("Lasciare la scheda e scartare le modifiche non salvate?")) return;
-    openEdit(target);
-  }
   const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)}>{renderRow(t)}</TaskBranch>;
   const renderRow = (t: any) => {
     const indicators=<TaskSignals row={signals.get(t.id)} open={()=>{openEdit(t);setCollaboration(true)}}/>;
@@ -1398,161 +1706,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
         </CardContent>
       </Card>}
 
-      {/* ── Dialog crea/modifica task ── */}
-      <TaskWorkspaceDialog open={dialogOpen} editing={!!editingTask} expanded={dialogExpanded} chat={collaboration}
-        onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
-          <DialogHeader className={editingTask ? "sr-only" : undefined}>
-            <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
-            <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
-          </DialogHeader>
-          {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
-            {position>=0 && filteredTasks.length>1 && <div className="flex items-center rounded-lg border text-xs tabular-nums">
-              <button type="button" disabled={!position||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività precedente" onClick={()=>stepTask(-1)}>↑</button>
-              {position+1} / {filteredTasks.length}
-              <button type="button" disabled={position===filteredTasks.length-1||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività successiva" onClick={()=>stepTask(1)}>↓</button>
-            </div>}
-            <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
-              {tr("Attività")}
-              {editingTask.order?.order_code && <span className="ms-2 text-primary">/ {editingTask.order.order_code}</span>}
-              {collaboration && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{formTitle}</strong>}
-            </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
-                <span aria-hidden className={cn("size-1.5 rounded-full", editingTask.completed_at ? "bg-emerald-500" : "bg-slate-400")} />
-                {tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}
-              </span>
-              <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-                <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
-                {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")}
-              </span>
-              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>
-                <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
-                {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
-              </span>
-            </div>
-            <TaskWindowTools onCopy={()=>void copyTaskLink(editingTask.id)} {...{dialogExpanded,setExpanded,collaboration,setCollaboration}}/>
-          </div>}
-          <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
-          <form className="min-w-0 space-y-3" id="attivita-modulo"
-            onKeyDown={event => {
-              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              const submit = event.currentTarget.ownerDocument.querySelector<HTMLButtonElement>('button[form="attivita-modulo"][type="submit"]');
-              if (submit && !submit.disabled) submit.click();
-            }} onSubmit={e => { e.preventDefault(); handleSave(); }}>
-          <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
-            <div className="space-y-1.5">
-              <Label className={editingTask ? "sr-only" : undefined} htmlFor="task-title">{tr("Titolo *")}</Label>
-              {editingTask ? (
-                <Textarea id="task-title" rows={1} required maxLength={250} value={formTitle}
-                  className="border-transparent bg-transparent px-1 py-1 font-semibold tracking-tight shadow-none hover:border-input"
-                  onChange={e => setFormTitle(e.target.value.replace(/[\r\n]+/g, " "))}
-                  onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); document.getElementById("task-notes")?.focus(); } }} />
-              ) : (
-                <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus />
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
-              <Textarea id="task-notes" placeholder={tr("Aggiungi dettagli, link, note...")} value={formNotes} onChange={e => setFormNotes(e.target.value)} rows={2} className="resize-none" />
-            </div>
-            {companyId&&user&&!readOnlyDialog&&<TaskExtras key={[companyId,user.id,formCategory,editingTask?.id].join(":")} scope={companyId+":"+user.id} category={formCategory} id={isAdmin?editingTask?.id:undefined} notes={formNotes} setNotes={setFormNotes}/>}
-            <TaskAssignmentFields offices={availableOffices}
-              people={[
-                ...(user ? [{ id: user.id, name: tr("Me stesso") }] : []),
-                ...teamMembers.filter(m => m.id !== user?.id).map(m => ({ id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(" ") || tr("Nome non disponibile") })),
-                ...(editingTask?.assigned_to && editingTask.assigned_to !== user?.id && !teamMembers.some(m => m.id === editingTask.assigned_to)
-                  ? [{ id: editingTask.assigned_to as string, name: [editingTask.assignee?.first_name, editingTask.assignee?.last_name].filter(Boolean).join(" ") || tr("Responsabile assegnato") }] : []),
-              ]}
-              manageOffices={isAdmin && !platform} userId={user?.id} officeId={formOffice} assigneeId={formAssignedTo}
-              onOfficeChange={office => { setFormOffice(office); setFormAssignedTo(office ? "" : user?.id ?? ""); }}
-              onAssigneeChange={setFormAssignedTo} officeDisabled={!!editingTask}
-              canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
-              onRetry={() => { void offices.refetch(); }} />
-            <div className={cn("grid gap-3",editingTask?"sm:grid-cols-3":"sm:grid-cols-2")}>
-                {editingTask && <div className="space-y-1.5">
-                  <Label htmlFor="task-status">{tr("Stato")}</Label>
-                  <OfficeSelect id="task-status" label={tr("Stato")} disabled={isTaskBlockedStatus(editingTask.status, taskStatuses)}
-                    value={formStatus} onValueChange={setFormStatus} options={taskStatuses.map(v => ({ value: v.value, label: tr(v.label) }))} />
-                </div>}
-              <div className="space-y-1.5">
-                <Label htmlFor="task-priority">{tr("Priorità")}</Label>
-                <OfficeSelect id="task-priority" label={tr("Priorità")} value={formPriority} onValueChange={setFormPriority}
-                  options={Object.entries(PRIORITY_CONFIG).map(([value, config]) => ({ value, label: tr(config.label) }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="task-due">{tr("Scadenza")}</Label>
-                <Input id="task-due" type="date" value={formDueDate} onChange={e => setFormDueDate(e.target.value)} />
-              </div>
-            </div>
-            <div className="flex flex-wrap justify-end gap-1">
-              {[0, 1, 7].map(offset => {
-                const due = format(addDays(new Date(), offset), "yyyy-MM-dd");
-                return <Button key={offset} type="button" className="h-7 rounded-full px-3 text-xs" aria-pressed={formDueDate === due}
-                  variant={formDueDate === due ? "default" : "outline"} onClick={() => setFormDueDate(formDueDate === due ? "" : due)}>
-                  {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(new Date(), 7), "EEE d MMM", { locale: dateFnsCampo() })}
-                </Button>;
-              })}
-            </div>
-            </fieldset>
-            {editingTask && <div ref={setSummaryTarget} />}
-            <fieldset disabled={readOnlyDialog || mutationBusy} className="min-w-0 space-y-3">
-            <details open={!editingTask} className="rounded-xl border p-3" onInvalidCapture={e => { e.currentTarget.open = true; }}>
-              <summary className="cursor-pointer text-sm font-medium">{tr("Pianificazione")}</summary>
-              <div className="mt-3">
-              {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
-              </div>
-            </details>
-            <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
-            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
-            <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
-              {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
-              {canViewOrders && <div className="sm:col-span-2">
-                <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
-                  disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
-              </div>}
-            {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
-                nella scheda del cliente né in quella dell'opportunità. */}
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="task-link">{tr("Cliente / Opportunità")}</Label>
-
-              <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} onChange={setFormCollegamento} />
-              {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
-                <Link to={linkOpportunita(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                  <ExternalLink className="h-3 w-3" />
-                  {tr("Apri l'opportunità")}
-                </Link>
-              )}
-              {formCollegamento?.tipo === "contatto" && canViewMarketingContacts && (
-                <Link to={linkContatto(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                  <ExternalLink className="h-3 w-3" />
-                  {tr("Apri il contatto")}
-                </Link>
-              )}
-            </div>
-              <div className="contents">
-                <div className="space-y-1.5">
-                  <Label htmlFor="task-category">{tr("Categoria")}</Label>
-                  <OfficeSelect id="task-category" label={tr("Categoria")} value={formCategory} onValueChange={setFormCategory}
-                    options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: tr(c.label) }))} />
-                </div>
-
-              </div>
-            </section>
-            </details>
-          </fieldset>
-          </form>
-          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion summary={{target:summaryTarget, base:taskBase, reveal:()=>setCollaboration(true)}} completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
-          </div>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
-            {editingTask && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs max-sm:hidden"><Link to={`${regia}&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => { ricorda(editingTask.id); setDialogOpen(false); }}><ExternalLink className="h-3 w-3" />{tr("Apri {nome}", { nome: tr("Attività del team") })}</Link></Button>}
-            {!readOnlyDialog && <Button type="submit" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Invio" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
-              {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {editingTask ? tr("Salva modifiche") : tr("Crea attività")}
-            </Button>}
-          </DialogFooter>
-      </TaskWorkspaceDialog>
+      {dialog}
 
       {/* ── Conferma eliminazione singola ── */}
       <AlertDialog open={!!taskToDelete} onOpenChange={(o) => !o && setTaskToDelete(null)}>
@@ -2007,9 +2161,19 @@ export default function AttivitaStaff() {
 
 const RegistroGiornata = lazy(() => import("@/components/attivita/RegistroGiornata"));
 
+function PostaBadge() {
+  const { list } = useTaskMailbox();
+  const t = useT();
+  const count = list.isSuccess ? list.data[0]?.total : 0;
+  return count ? <span aria-live="polite" className="rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 tabular-nums text-primary-foreground">
+    {count}<span className="sr-only"> {t("da leggere")}</span>
+  </span> : null;
+}
+
 function AttivitaAzienda({ companyId }: { companyId: string }) {
   const { role, user } = useAuth();
   const t = useT();
+  useTaskRefresh(companyId,user?.id);
   const isAdmin = role === "company_admin";
   // La Regia è lo strumento "di team": la vede l'admin e chi ha il permesso
   // esplicito "Attività del team" (che già vedeva i filtri per persona nella
@@ -2093,7 +2257,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
           <AttivitaHeader />
           <TabsList className="flex h-auto max-w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/60 p-1 [&>button]:min-h-9 [&>button]:shrink-0 [&>button]:rounded-lg [&>button[data-state=active]]:text-primary">
             <TabsTrigger value="attivita" className="gap-1.5 text-xs"><ClipboardCheck className="h-4 w-4" />{t("Attività")}</TabsTrigger>
-            <TabsTrigger value="posta" className="gap-1.5 text-xs"><Inbox className="h-4 w-4"/>{t("Posta")}</TabsTrigger>
+            <TabsTrigger value="posta" className="gap-1.5 text-xs"><Inbox className="h-4 w-4"/>{t("Posta")}<PostaBadge/></TabsTrigger>
             {vedeEccezioni && <TabsTrigger value="eccezioni" className="gap-1.5 text-xs"><AlertCircle className="h-4 w-4" />{t("Eccezioni")}</TabsTrigger>}
             {(isAdmin || delegato) && <TabsTrigger value="registro" className="gap-1.5 text-xs"><Clock className="h-4 w-4" />{t("Report")}</TabsTrigger>}
           </TabsList>

@@ -50,6 +50,8 @@ export type MailRow = {
   due_date: string | null;
   stage: string;
   unread: number;
+  new_assignment?: boolean;
+  new_request?: boolean;
   messages: number;
   files: number;
   checks: number;

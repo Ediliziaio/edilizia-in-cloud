@@ -228,12 +228,16 @@ export function SortableTaskRow({
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
             {branch}
-            <span title={compact ? task.title : undefined} dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{compact ? compactTitle(task.title) : task.title}</span>
+            <button type="button" title={task.title} dir="auto"
+              className={cn("line-clamp-1 min-w-0 text-start hover:text-primary hover:underline focus-visible:underline", isCompleted && "line-through")}
+              onClick={event => { event.stopPropagation(); onSelect(); }}>
+              {compact ? compactTitle(task.title) : task.title}
+            </button>
             {task.is_recurring && (
               <span className="text-[10px] text-muted-foreground" title={t("Attività ricorrente")}>↻</span>
             )}
           </div>
-          {!compact && <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal text-muted-foreground">
+          {!compact && (creatorName || task.notes) && <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-normal text-muted-foreground">
             {creatorName && <span>{t("Creata da {nome}", { nome: creatorName })}</span>}
             {task.notes && <span className="hidden max-w-[200px] truncate md:inline xl:max-w-[260px]">{task.notes}</span>}
           </div>}

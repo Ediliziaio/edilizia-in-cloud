@@ -11,7 +11,7 @@ import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
 
 setupRadixMenus();
 const state = vi.hoisted(() => ({
-  tasks: [] as import("@/lib/attivita/dashboardTasks").DashboardTask[], role: "company_admin", readonly: false, teamPermission: true, reportPermission: false, permissionsLoading: false,
+  tasks: [] as import("@/lib/attivita/dashboardTasks").DashboardTask[], role: "company_admin", readonly: false, teamPermission: true, mailCount: 0, reportPermission: false, permissionsLoading: false,
   fail: false, calls: [] as { method: string; args: unknown[] }[],
   success: vi.fn(), error: vi.fn(), extraStatuses: [] as import("@/lib/taskStatuses").TaskStatusDefinition[],
 }));
@@ -25,7 +25,7 @@ vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: 
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({ OrderSelectCombobox: ({ value, onChange, disabled, id }: { id?: string; value?: string; disabled?: boolean; onChange: (id: string) => void }) => <button type="button" id={id} role="combobox" aria-label="Commessa" disabled={disabled} onClick={() => onChange("order-demo")}>{value || "Scegli commessa"}</button> }));
 vi.mock("@/components/tasks/CollegaAttivitaPicker", () => ({ CollegaAttivitaPicker: () => <div>Collegamento attività</div>, etichettaCollegamento: () => null as null }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "registro_accesso" ? state.reportPermission : args[0] === "attivita_posta" || args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "registro_accesso" ? state.reportPermission : args[0] === "attivita_posta" && state.mailCount ? [{total:state.mailCount}] : args[0] === "attivita_posta" || args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
   const builder: Record<string, unknown> = {};
   for (const method of ["insert", "update", "delete", "eq", "in", "select"]) builder[method] = (...args: unknown[]) => { state.calls.push({ method, args }); return builder; };
   const reply = () => state.fail ? { data: null as null, error: { message: "Salvataggio rifiutato" } } : { data: { id: "task" }, error: null as null };
@@ -49,7 +49,7 @@ function page(props = {}) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 9, 14, 12));
   state.tasks = [task("today"), task("old", { due_date: "2026-10-13" }), task("other", { assigned_to: "other" })];
-  state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.reportPermission = false; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
+  state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.mailCount = 0; state.reportPermission = false; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -492,4 +492,63 @@ it("la delega al report non abilita la gestione delle attività altrui", async (
   expect(screen.queryByRole("button",{name:"Attività del team"})).toBeNull();
   expect(screen.queryByRole("combobox",{name:"Ambito"})).toBeNull();
   expect(screen.queryByText("Attività other")).toBeNull();
+});
+
+it("la scheda aperta dai progetti mantiene la vista dopo la chiusura", async () => {
+  state.tasks = [task("posa")];
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter initialEntries={["/azienda/attivita?vista=progetti"]}>
+    <QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider>
+  </MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button",{name:"Attività posa"},{timeout:8000}));
+  expect(await screen.findByRole("dialog")).toHaveClass("task-workspace-dialog");
+  expect(screen.getByDisplayValue("Attività posa")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
+  expect(await screen.findByRole("button",{name:"Progetti"})).toHaveAttribute("aria-pressed","true");
+  expect(screen.getByRole("button",{name:"Attività posa"})).toBeVisible();
+});
+
+it("mostra il totale Posta anche fuori dalla scheda e rimuove il badge dopo la lettura",async()=>{
+  state.mailCount = 81;
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter><QueryClientProvider client={client}><AttivitaStaff /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByRole("tab",{name:/Posta.*81.*da leggere/})).toBeVisible();
+  state.mailCount = 0;
+  await client.invalidateQueries({queryKey:["task-mail"]});
+  expect(await screen.findByRole("tab",{name:"Posta"})).toBeVisible();
+});
+
+it("Team e Posta usano lo stesso modulo dell'agenda e non inviano modifiche prima del salvataggio", async () => {
+  const {TaskDetailPanel} = await import("@/components/attivita/TaskDetailPanel");
+  const close=vi.fn();
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const row = {...task("linked"),company_id:"company",updated_at:"2026-10-10T10:00:00Z"};
+  render(<MemoryRouter><QueryClientProvider client={client}>
+    <TaskDetailPanel task={row} onClose={close}/>
+  </QueryClientProvider></MemoryRouter>);
+  const dialog=await screen.findByRole("dialog",{}, {timeout:8000});
+  expect(dialog).toHaveClass("task-workspace-dialog");
+  expect(within(dialog).getByText("Pianificazione")).toBeVisible();
+  expect(within(dialog).getByText("Collegamenti e organizzazione")).toBeVisible();
+  fireEvent.change(within(dialog).getByLabelText("Titolo *"),{target:{value:"Rilievo aggiornato"}});
+  expect(state.calls.filter(c=>c.method==="update")).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole("button",{name:"Salva modifiche"}));
+  await waitFor(()=>expect(close).toHaveBeenCalledTimes(1));
+  expect(state.calls.find(c=>c.method==="update")?.args[0]).toMatchObject({title:"Rilievo aggiornato"});
+  expect(state.calls).toContainEqual({method:"eq",args:["updated_at",row.updated_at]});
+});
+
+it("il modulo condiviso protegge attività di altre aziende e la sola lettura",async()=>{
+  const {TaskDetailPanel} = await import("@/components/attivita/TaskDetailPanel");
+  state.readonly=true;
+  const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const view=(company_id:string)=><MemoryRouter><QueryClientProvider client={client}>
+    <TaskDetailPanel task={{...task("readonly"),company_id}} onClose={vi.fn()}/>
+  </QueryClientProvider></MemoryRouter>;
+  const {rerender}=render(view("other"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  rerender(view("company"));
+  const dialog=await screen.findByRole("dialog");
+  expect(within(dialog).getByLabelText("Titolo *")).toBeDisabled();
+  expect(within(dialog).queryByRole("button",{name:"Salva modifiche"})).toBeNull();
 });

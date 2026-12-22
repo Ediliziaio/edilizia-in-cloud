@@ -44,6 +44,12 @@ export function prospettoDaRisposta(testo: string, req?: RichiestaProspetto): Le
   return lettura;
 }
 
+/** Un JSON valido ma senza niente dentro non è una lettura: si dice, e il credito torna indietro. */
+export function letturaVuota(l: LetturaProspetto): boolean {
+  return !l.punti.length && !l.elementi.length && !l.finiture.length && !l.dubbi.length
+    && l.parete.larghezza_cm === null && l.parete.altezza_cm === null && l.parete.altezza_rivestimento_cm === null;
+}
+
 export async function leggiProspetto(req: RichiestaProspetto, chiama: ChiamaModello): Promise<EsitoProspetto> {
   const tentativi: Tentativo[] = [];
   const messaggi = messaggiProspetto(req);
@@ -55,6 +61,9 @@ export async function leggiProspetto(req: RichiestaProspetto, chiama: ChiamaMode
     if (!lettura) continue;
     if (!lettura.leggibile) {
       return { ok: false, codice: "non_leggibile", messaggio: lettura.motivo_non_leggibile ?? "Non riesco a leggere il prospetto: riprova con una foto più nitida e dritta.", tentativi };
+    }
+    if (letturaVuota(lettura)) {
+      return { ok: false, codice: "non_leggibile", messaggio: "Nella foto non ho trovato misure, attacchi o finiture. Riprova con una foto più vicina e dritta della parete.", tentativi };
     }
     return { ok: true, prospetto: lettura, tentativi };
   }
