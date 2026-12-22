@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "Weitere Stundenpositionen (Geräte) · Verzeichniscode",
+  "Contabilità per località prima del SAL": "Abrechnung je Standort vor dem Leistungsstand (SAL)",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "Der SAL verteilt Centbeträge auf die kumulierte Summe. Je Standort kann ein Cent Abweichung entstehen.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "Ergänzen Sie fehlende Verzeichniscodes für Stundenpositionen. Material wird pro Stück vor Anwendung des Faktors gerundet. Der SAL rundet die kumulierte Summe.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "Bestätigte Zeilen werden gemäß Vertrag zu Aufmaßen. Prüfen Sie fehlende Preise vor der Übernahme. Bereits im SAL enthaltene Aufmaße bleiben unverändert.",
+  "Manodopera · codice di elenco": "Arbeitskräfte · Verzeichniscode",
+  "Mezzi · codice di elenco": "Fahrzeuge · Verzeichniscode",
+  "Pregresso esterno già contabilizzato (€)": "Bereits extern abgerechnet (€)",
+  "Prima del ribasso": "Vor Nachlass",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "Nur außerhalb der Software verbuchte Beträge. Sie mindern den Restbetrag ohne erneuten Abzug im SAL.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "Preisverzeichnis der Vereinbarung für Standortberichte verwenden",
   "Venduto delle fasi superiore al contratto di {importo}": "Verkaufswert der Phasen übersteigt den Vertrag um {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Bestellungen nach Bauende · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Prognoserisiko · {importo} an Bestellverpflichtungen in den Kosten enthalten",

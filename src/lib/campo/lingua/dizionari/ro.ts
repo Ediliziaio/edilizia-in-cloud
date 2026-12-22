@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "Alte poziții tarifate la oră (echipamente) · cod din listă",
+  "Contabilità per località prima del SAL": "Decontare pe localități înainte de situația de lucrări",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "Situația de lucrări distribuie cenții pe totalul cumulat. Poate exista o diferență de un cent pe localitate.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "Completează codurile din listă pentru rândurile orare fără cod. Materialele se rotunjesc pe bucată înainte de aplicarea coeficientului. Situația de lucrări rotunjește totalul cumulat.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "Rândurile confirmate devin măsurători conform contractului. Verifică tarifele lipsă înainte de transfer. Măsurătorile deja incluse într-o situație de lucrări rămân neschimbate.",
+  "Manodopera · codice di elenco": "Manoperă · cod din listă",
+  "Mezzi · codice di elenco": "Vehicule · cod din listă",
+  "Pregresso esterno già contabilizzato (€)": "Sume deja contabilizate extern (€)",
+  "Prima del ribasso": "Înainte de reducere",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "Doar sumele deja înregistrate în afara sistemului. Reduc soldul fără a fi scăzute din nou din situația de lucrări.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "Folosește lista de prețuri a acordului în rapoartele pe localități",
   "Venduto delle fasi superiore al contratto di {importo}": "Valoarea vândută pe faze depășește contractul cu {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Comenzi de achiziție după încheierea lucrărilor · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Risc la finalizare · angajamente de achiziție de {importo} incluse în costuri",

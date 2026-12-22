@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "Autres postes horaires (équipement) · code du bordereau",
+  "Contabilità per località prima del SAL": "Comptabilité par site avant la situation de travaux",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "La situation répartit les centimes sur le total cumulé. Un écart d’un centime est possible par site.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "Indiquez les codes du bordereau pour les lignes horaires sans code. Les matériaux sont arrondis par pièce avant application du coefficient. La situation arrondit le total cumulé.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "Les lignes confirmées deviennent des métrés selon le contrat. Vérifiez les tarifs manquants avant le transfert. Les métrés déjà inclus dans une situation restent inchangés.",
+  "Manodopera · codice di elenco": "Main-d’œuvre · code du bordereau",
+  "Mezzi · codice di elenco": "Véhicules · code du bordereau",
+  "Pregresso esterno già contabilizzato (€)": "Montant déjà comptabilisé ailleurs (€)",
+  "Prima del ribasso": "Avant remise",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "Uniquement les montants comptabilisés hors du logiciel. Ils réduisent le solde sans nouvelle déduction sur la situation.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "Utiliser le bordereau de l’accord dans les rapports par site",
   "Venduto delle fasi superiore al contratto di {importo}": "Le montant vendu par phase dépasse le contrat de {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Commandes après la fin des travaux · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Risque à terminaison · {importo} d’engagements d’achat inclus dans les coûts",

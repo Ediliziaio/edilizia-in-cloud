@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "Other hourly items (equipment) · price list code",
+  "Contabilità per località prima del SAL": "Accounting by location before the progress statement",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "The progress statement allocates cents across the cumulative total. Individual locations may differ by one cent.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "Enter price list codes for uncoded hourly items. Materials are rounded per unit before applying the coefficient. The progress statement rounds the cumulative total.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "Confirmed lines become measurements under the contract rules. Check missing rates before transfer. Measurements already included in a progress statement remain unchanged.",
+  "Manodopera · codice di elenco": "Labour · price list code",
+  "Mezzi · codice di elenco": "Vehicles · price list code",
+  "Pregresso esterno già contabilizzato (€)": "Previously accounted for externally (€)",
+  "Prima del ribasso": "Before discount",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "Only amounts already recorded outside this system. They reduce the balance without being deducted again from the progress statement.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "Use the agreement price list in location reports",
   "Venduto delle fasi superiore al contratto di {importo}": "Phase sales exceed the contract by {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Purchase orders after work end · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Forecast risk · {importo} in purchase commitments included in costs",

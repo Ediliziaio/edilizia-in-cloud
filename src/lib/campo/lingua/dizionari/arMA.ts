@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "بنود أخرى بالساعة (معدات) · رمز القائمة",
+  "Contabilità per località prima del SAL": "الحساب حسب الموقع قبل مستخلص الأعمال",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "يوزع المستخلص السنتات على الإجمالي التراكمي. قد يختلف المبلغ بسنت واحد لكل موقع.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "أدخل رموز القائمة لبنود الساعات التي لا تحمل رمزًا. تُقرّب قيمة المواد لكل قطعة قبل تطبيق المعامل. يُقرّب المستخلص الإجمالي التراكمي.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "تتحول الصفوف المؤكدة إلى قياسات وفقًا للعقد. تحقق من الأسعار الناقصة قبل النقل. تبقى القياسات المدرجة في مستخلص سابق دون تغيير.",
+  "Manodopera · codice di elenco": "العمالة · رمز القائمة",
+  "Mezzi · codice di elenco": "المركبات · رمز القائمة",
+  "Pregresso esterno già contabilizzato (€)": "المبالغ المحتسبة سابقًا خارج النظام (€)",
+  "Prima del ribasso": "قبل الخصم",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "فقط المبالغ المحتسبة خارج النظام. تُخفض الرصيد المتبقي دون خصمها مرة أخرى من المستخلص.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "استخدام قائمة أسعار الاتفاقية في تقارير المواقع",
   "Venduto delle fasi superiore al contratto di {importo}": "قيمة المبيعات في المراحل تتجاوز العقد بمقدار {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "أوامر الشراء بعد انتهاء الأعمال · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "مخاطر عند الإنجاز · التكاليف تشمل التزامات شراء بقيمة {importo}",

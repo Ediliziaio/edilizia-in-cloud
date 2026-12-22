@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Spagnolo — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "Otras partidas por hora (equipos) · código de lista",
+  "Contabilità per località prima del SAL": "Contabilidad por localidad antes de la certificación de obra",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "La certificación distribuye los céntimos sobre el total acumulado. Puede haber un céntimo de diferencia por localidad.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "Indica los códigos de lista para las filas por hora sin código. Los materiales se redondean por pieza antes de aplicar el coeficiente. La certificación redondea el total acumulado.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "Las filas confirmadas pasan a ser mediciones según el contrato. Revisa las tarifas que faltan antes de transferir. Las mediciones ya certificadas no cambian.",
+  "Manodopera · codice di elenco": "Mano de obra · código de lista",
+  "Mezzi · codice di elenco": "Vehículos · código de lista",
+  "Pregresso esterno già contabilizzato (€)": "Importe ya contabilizado externamente (€)",
+  "Prima del ribasso": "Antes del descuento",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "Solo importes ya contabilizados fuera del sistema. Reducen el saldo sin volver a descontarse en la certificación.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "Usar la lista de precios del acuerdo en los informes por localidad",
   "Venduto delle fasi superiore al contratto di {importo}": "Las ventas por fase superan el contrato en {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Pedidos de compra después del fin de obra · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Riesgo al cierre · {importo} de compromisos de compra incluidos en los costes",

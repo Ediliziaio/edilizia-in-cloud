@@ -2,6 +2,17 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Altre voci orarie (attrezzature) · codice di elenco": "Zëra të tjerë me orë (pajisje) · kodi i listës",
+  "Contabilità per località prima del SAL": "Llogaritja sipas vendndodhjes para situacionit",
+  "Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.": "Situacioni shpërndan centët në totalin e grumbulluar. Për çdo vendndodhje mund të ketë një cent diferencë.",
+  "Indica i codici dell’elenco per le righe orarie senza codice. I materiali sono calcolati per pezzo con arrotondamento prima del coefficiente. Il SAL arrotonda sul totale progressivo.": "Vendos kodet e listës për rreshtat me orë pa kod. Materialet rrumbullakosen për copë para zbatimit të koeficientit. Situacioni rrumbullakos totalin e grumbulluar.",
+  "Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.": "Rreshtat e konfirmuar bëhen matje sipas kontratës. Kontrollo tarifat që mungojnë para transferimit. Matjet e përfshira tashmë në situacion nuk ndryshojnë.",
+  "Manodopera · codice di elenco": "Fuqia punëtore · kodi i listës",
+  "Mezzi · codice di elenco": "Automjete · kodi i listës",
+  "Pregresso esterno già contabilizzato (€)": "Shuma të regjistruara më parë jashtë sistemit (€)",
+  "Prima del ribasso": "Para zbritjes",
+  "Solo importi già contabilizzati fuori dal gestionale. Riducono il residuo senza essere detratti di nuovo dal SAL.": "Vetëm shumat e regjistruara jashtë sistemit. Ato ulin mbetjen pa u zbritur përsëri nga situacioni.",
+  "Usa l’elenco dell’accordo nei rendiconti delle località": "Përdor listën e çmimeve të marrëveshjes në raportet sipas vendndodhjes",
   "Venduto delle fasi superiore al contratto di {importo}": "Vlera e shitjeve sipas fazave tejkalon kontratën me {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Porosi blerjeje pas përfundimit të punimeve · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Rrezik në përfundim · {importo} angazhime blerjeje të përfshira në kosto",
