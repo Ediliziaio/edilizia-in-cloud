@@ -5,6 +5,8 @@ import { fireEvent, render as renderRtl, screen, waitFor, within } from "@testin
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ComputoNativoEditor from "@/components/computo/ComputoNativoEditor";
 import { bozzaVuota, leggiBozzaComputo, voceVuota } from "@/lib/computo/editorNativo";
+import { intestazioneDocumentoComputo } from "@/lib/computo/documentoComputo";
+import { modelloComputoSchema } from "@/lib/computo/modelloComputo";
 
 // Il passo Dati cerca i contatti del CRM dell'azienda: qui basta un'azienda qualsiasi.
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-test" }));
@@ -207,16 +209,110 @@ describe("editor computo integrato", () => {
     const testoContratto = "Condizioni complete del documento. ".repeat(700);
     localStorage.setItem("ui-documento-raccolto", JSON.stringify({ ...bozzaVuota(), ivaModalita: "applicata", ivaAliquota: "22", condizioniContrattuali: testoContratto, voci: Array.from({ length: 8 }, (_, n) => ({ ...voceVuota(), capitolo: `Capitolo ${n + 1}`, descrizione: `Voce ${n + 1}`, quantita: "1", prezzo: "10" })) }));
     render(<ComputoNativoEditor initialFase={4} storageKey="ui-documento-raccolto" />);
-    expect(screen.getByRole("switch", { name: "Capitolo Capitolo 1 nel documento" }).closest("details")).not.toHaveAttribute("open");
-    fireEvent.click(screen.getByText(/Capitoli nel documento/));
+    expect(within(screen.getByRole("region", { name: "Capitoli" })).getAllByRole("switch")).toHaveLength(8);
     fireEvent.click(screen.getByRole("switch", { name: "Capitolo Capitolo 1 nel documento" }));
     expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("70,00 €");
     expect(screen.getByLabelText("Importi del documento")).toHaveTextContent("85,40 €");
     expect(screen.getByText("Capitoli inclusi nel PDF")).toBeInTheDocument();
-    fireEvent.click(screen.getByText(/Contratto e condizioni dell'azienda/));
-    expect(screen.getByRole("textbox", { name: "Condizioni contrattuali" })).toHaveValue(testoContratto);
-    expect(screen.getByRole("textbox", { name: "Condizioni contrattuali" })).toHaveAttribute("maxlength", "100000");
+    fireEvent.click(screen.getByRole("button", { name: "Leggi e modifica" }));
+    expect(await screen.findByRole("textbox", { name: "Condizioni contrattuali" }, { timeout: 15000 })).toHaveTextContent(testoContratto.trim());
     await waitFor(() => expect(leggiBozzaComputo(localStorage.getItem("ui-documento-raccolto")!).condizioniContrattuali).toBe(testoContratto));
+  });
+  // L'ambiente di prova non misura il testo: il foglio del contratto lo chiede per scorrere fino al cursore.
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+  it("mostra il contratto già impaginato, coi dati veri al posto dei campi", async () => {
+    localStorage.setItem("ui-contratto", JSON.stringify({ ...bozzaVuota(), committente: "Mario Rossi", condizioniContrattuali: "## 1. Oggetto\nPer **{{cliente.nome_completo}}** presso {{cantiere.indirizzo}}.", voci: [{ ...voceVuota(), descrizione: "Posa", quantita: "10", prezzo: "100" }] }));
+    render(<ComputoNativoEditor initialFase={4} storageKey="ui-contratto" />);
+    fireEvent.click(screen.getByRole("button", { name: "Leggi e modifica" }));
+    const foglio = await screen.findByRole("textbox", { name: "Condizioni contrattuali" }, { timeout: 15000 });
+    expect(within(foglio).getByRole("heading", { name: "1. Oggetto" })).toBeInTheDocument();
+    expect(foglio).not.toHaveTextContent(/[#*{]/);
+    expect(foglio.querySelector("strong")).toHaveTextContent("Mario Rossi");
+    expect(within(foglio).getByTitle("Indirizzo dei lavori")).toHaveTextContent("Indirizzo dei lavori");
+    expect(screen.getByText(/quelli che mancano: Indirizzo dei lavori/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inserisci un dato" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Nome dell'azienda/ }));
+    await waitFor(() => expect(leggiBozzaComputo(localStorage.getItem("ui-contratto")!).condizioniContrattuali).toContain("{{azienda.ragione_sociale}}"));
+  });
+  describe("passo Documento", () => {
+    const apri = (patch: Partial<ReturnType<typeof bozzaVuota>> = {}, props = {}) => {
+      localStorage.setItem("ui-documento", JSON.stringify({ ...bozzaVuota(), condizioniContrattuali: "Contratto", voci: [{ ...voceVuota(), descrizione: "Posa", quantita: "10", prezzo: "100" }], ...patch }));
+      return render(<ComputoNativoEditor initialFase={4} storageKey="ui-documento" {...props} />);
+    };
+    const salvata = () => leggiBozzaComputo(localStorage.getItem("ui-documento")!);
+    const sezione = (nome: string) => screen.getByRole("switch", { name: `Sezione ${nome}` });
+
+    it("dice quali parti sono ancora vuote e porta dove si compilano", () => {
+      apri();
+      for (const nome of ["Detrazione fiscale", "Cronoprogramma", "Note", "Piano dei pagamenti"]) expect(screen.getByRole("button", { name: `Compila: ${nome}` })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Compila: Condizioni contrattuali" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Compila: Note" }));
+      expect(screen.getByRole("region", { name: "Note" })).toHaveFocus();
+    });
+    it("spegnere le note non spegne più contratto e pagamenti", async () => {
+      apri({ condizioni: "Nota mia" });
+      fireEvent.click(sezione("Note"));
+      expect(sezione("Condizioni contrattuali")).toBeChecked();
+      await waitFor(() => expect(salvata().sezioniPdf).toMatchObject({ note: false, contrattuali: true, pagamenti: true }));
+      expect(intestazioneDocumentoComputo(salvata(), {})).toMatchObject({ condizioni: "", condizioniContrattuali: "Contratto" });
+    });
+    it("una bozza vecchia con le condizioni spente resta com'era, e si riaccende una parte alla volta", async () => {
+      apri({ condizioni: "Nota mia", mostraCondizioni: false });
+      for (const nome of ["Note", "Piano dei pagamenti", "Condizioni contrattuali"]) expect(sezione(nome)).not.toBeChecked();
+      fireEvent.click(sezione("Condizioni contrattuali"));
+      await waitFor(() => expect(salvata()).toMatchObject({ mostraCondizioni: true, sezioniPdf: { note: false, pagamenti: false, contrattuali: true } }));
+      expect(intestazioneDocumentoComputo(salvata(), {})).toMatchObject({ condizioni: "", condizioniContrattuali: "Contratto" });
+    });
+    it("blocca le parti che il formato o il modello dell'azienda non stampano", async () => {
+      apri({}, { modello: modelloComputoSchema.parse({ mostraFirma: false }) });
+      expect(sezione("Accettazione e firme")).toBeDisabled();
+      expect(sezione("Accettazione e firme")).toHaveAttribute("title", "Spenta nel modello dell'azienda");
+      await scegliFormato("Elenco prezzi unitari");
+      expect(sezione("Copertina")).toBeDisabled();
+      expect(sezione("Lavorazioni")).toBeChecked();
+      await scegliFormato("Preventivo cliente");
+      expect(sezione("Copertina")).toBeEnabled();
+      expect(sezione("Copertina")).toBeChecked();
+    });
+    it("la detrazione si sceglie con due tocchi e mostra il conto", async () => {
+      apri();
+      const scegli = (nome: string) => fireEvent.click(screen.getByRole("radio", { name: nome }));
+      expect(screen.queryByLabelText("Percentuale")).not.toBeInTheDocument();
+      scegli("Ristrutturazione");
+      expect(screen.getByLabelText("Conto della detrazione")).toHaveTextContent("500,00 €");
+      scegli("Altre case");
+      expect(screen.getByLabelText("Conto della detrazione")).toHaveTextContent("360,00 €");
+      scegli("Ecobonus");
+      expect(screen.getByRole("radio", { name: "Altre case" })).toBeChecked();
+      await waitFor(() => expect(salvata().detrazione.tipo).toBe("ecobonus-altre"));
+      scegli("Altra");
+      expect(screen.getByRole("alert")).toHaveTextContent("Scrivi la percentuale");
+      scegli("Nessuna");
+      await waitFor(() => expect(salvata().detrazione.tipo).toBe("nessuna"));
+    });
+    it("prepara i tempi dai capitoli e corregge le fasi nel pop-up", async () => {
+      apri();
+      fireEvent.click(screen.getByRole("button", { name: "Parti dai capitoli" }));
+      expect(screen.queryByLabelText("Nome della fase 1")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Modifica le fasi" }));
+      fireEvent.change(screen.getByLabelText("Nome della fase 1"), { target: { value: "Demolizioni" } });
+      fireEvent.click(screen.getByRole("button", { name: "Fatto" }));
+      expect(screen.getByText("Demolizioni")).toBeInTheDocument();
+      expect(sezione("Cronoprogramma")).toBeChecked();
+      fireEvent.click(sezione("Cronoprogramma"));
+      await waitFor(() => expect(salvata()).toMatchObject({ mostraCronoprogrammaPdf: false, sezioniPdf: { cronoprogramma: false } }));
+    });
+    it("scrive note, inclusioni, esclusioni e tempi nello stesso riquadro, senza mischiarli", async () => {
+      apri();
+      fireEvent.change(screen.getByRole("textbox", { name: "Note" }), { target: { value: "Prima nota" } });
+      fireEvent.click(screen.getByRole("tab", { name: "Escluso" }));
+      expect(screen.getByRole("textbox", { name: "Esclusioni e limiti" })).toHaveValue("");
+      fireEvent.change(screen.getByRole("textbox", { name: "Esclusioni e limiti" }), { target: { value: "Ponteggi" } });
+      fireEvent.click(screen.getByRole("tab", { name: /^Note/ }));
+      expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("Prima nota");
+      await waitFor(() => expect(salvata()).toMatchObject({ condizioni: "Prima nota", esclusioni: "Ponteggi", inclusioni: "", tempi: "" }));
+    });
   });
   it("crea una voce, salva e genera il PDF con i dati dell'editor", async () => {
     const { unmount } = render(<ComputoNativoEditor initialFase={2} storageKey="ui-test" />);

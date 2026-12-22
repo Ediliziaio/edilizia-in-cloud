@@ -26,6 +26,7 @@ import type { PropostaPdfComputo } from "./AnteprimaComputoSilvio";
 import ComputoDati, { indirizzoDaCantiere } from "./ComputoDati";
 import ComputoEconomia from "./ComputoEconomia";
 import ComputoDocumento from "./ComputoDocumento";
+import { valoriCampiComputo } from "@/lib/computo/testiDocumentoComputo";
 import ComputoRevisioni from "./ComputoRevisioni";
 import { InviaFirmaCard } from "@/components/moduli/InviaFirmaCard";
 import type { ModuleQuoteInput } from "@/lib/moduli/quoteBridge";
@@ -805,11 +806,12 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
       </span>
     </div>}
     <CorpoPreventivatore anteprimaCompatta className="gap-3 px-0 py-0 sm:px-0" anteprimaNascosta={!anteprimaVisibile} anteprima={<div className="flex h-[65dvh] min-h-[420px] flex-col gap-2">
-      <div className="flex items-center gap-2">
+      {/* Nel passo Documento il formato si sceglie a sinistra: qui sarebbe un doppione. */}
+      {step !== 4 && <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1"><ComputoFormatoSelect label={tr("Variante anteprima PDF")} value={bozza.formatoPdf} disabled={esportando || caricando || conflitto || erroreLettura} onChange={value => cambia(applicaVarianteComputo(bozza, value))} /></div>
         <Button type="button" variant="outline" size="icon" aria-label={tr("Ingrandisci anteprima")} title={tr("Ingrandisci anteprima")}
           disabled={!anteprimaDisponibile || caricando || esportando} onClick={() => void esporta(true)}><Maximize2 className="h-4 w-4" /></Button>
-      </div>
+      </div>}
       <div className="min-h-0 flex-1"><PdfBlobLivePreviewPanel renderBlobUrl={renderLive} depsKey={liveKey} debounceMs={900} enabled={desktop && anteprimaVisibile} downloadFileName="preventivo-computo.pdf"
         activeDestination={step === 2 && vocePdf ? destinazioneVoceComputo(vocePdf.id) : null} destinationRequest={vocePdf?.richiesta}
         destinationLabel={`Voce ${bozza.voci.find(r => r.id === vocePdf?.id)?.numero || bozza.voci.findIndex(r => r.id === vocePdf?.id) + 1}`} /></div>
@@ -932,7 +934,9 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
               onClick={() => { apriVoce(voce.id); cambiaFase(2); }}>{voce.descrizione.split("\n")[0]}</Button>
           </div>)}
         </div>} onVaiA={cambiaFase} companyId={ai?.companyId ?? firmaOnline?.companyId} disabilitato={conflitto || erroreLettura || esportando || caricando}
-        condizioniDelModello={modello?.condizioniContrattuali}
+        condizioniDelModello={modello?.condizioniContrattuali} premessaDelModello={modello?.premessa} campiPersonali={modello?.campiPersonalizzati}
+        leggiCampiContratto={chiavi => valoriCampiComputo(intestazione, vociDaBozza(bozzaPdf, senzaPrezzi), chiavi)}
+        sezioniDelModello={modello && { ...modello.sezioni, firme: modello.sezioni.firme && modello.mostraFirma }}
         puoRiscrivereCondizioni={puoRiscrivereCondizioni}
         invioFirma={firmaOnline && <InviaFirmaCard nomeModello={modello?.sopratitolo || "Computo metrico"} companyId={firmaOnline.companyId} moduleKey="computo" progettoId={firmaOnline.draftId}
           titolo={bozza.titolo.trim() || tr("Preventivo con computo")} clientName={bozza.committente.trim() || "Cliente"} clientEmail={bozza.clienteEmail || null} clientPhone={bozza.clienteTelefono || null}
