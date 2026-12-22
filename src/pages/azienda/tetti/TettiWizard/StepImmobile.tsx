@@ -3,7 +3,7 @@
  * L'indirizzo dei lavori (via, città, CAP, provincia) sta nel passo Cliente.
  *
  * Campi: tipo immobile, superficie mq,
- * anno e piani, tipo intervento (select) e vincoli/note. Tutti controllati,
+ * anno e piani dove servono (`passoDati.ts`), tipo intervento (select) e vincoli/note. Tutti controllati,
  * salvano sul progetto via `onChange`.
  *
  * NB: la tabella `tet_progetti` non ha una colonna dedicata "vincoli": usiamo
@@ -26,6 +26,8 @@ import { calcSuperficieFalda, stimaLattoneria } from "@/lib/tetti/calcoli";
 import type { TetProgetto } from "@/types/tetti";
 import type { TetFormPatch } from "./types";
 import type { TETTI_TEMPLATE_MODULES } from "@/lib/moduli-vendita/tettiTemplateModules";
+import { CampiAnnoPiani } from "@/components/moduli/CampiAnnoPiani";
+import { chiedeAnnoEPiani } from "@/lib/moduli/passoDati";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Mette pezzi di interfaccia (grassetti, numeri) al posto dei segnaposto di una frase già tradotta. */
@@ -162,35 +164,15 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             <CampoDecimale
               value={form.immobile_superficie_mq}
               onCommit={(v) => onChange("immobile_superficie_mq", v == null ? null : Math.max(0, v))}
-              placeholder="6"
+              placeholder="130"
               className="h-9 tabular-nums"
             />
           </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Anno")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              value={form.immobile_anno ?? ""}
-              onChange={(e) => onChange("immobile_anno", toInt(e.target.value))}
-              placeholder="1975"
-              className="h-9 tabular-nums"
-            />
-          </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Piani")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              min={0}
-              value={form.immobile_piani ?? ""}
-              onChange={(e) => onChange("immobile_piani", toInt(e.target.value))}
-              placeholder="2"
-              className="h-9 tabular-nums"
-            />
-          </div>
+          <CampiAnnoPiani
+            chiede={chiedeAnnoEPiani("tetti", model?.id, form.tipo_intervento)}
+            anno={form.immobile_anno} onAnno={(v) => onChange("immobile_anno", v)}
+            piani={form.immobile_piani} onPiani={(v) => onChange("immobile_piani", v)}
+          />
         </div>
 
         {/* ─── Calcolatore copertura (roof-specific) ──────────────────────────── */}
