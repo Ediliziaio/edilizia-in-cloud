@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import type {
   CartaDaLeggere, DatiDocumento, DocumentoAzienda, VersioneDocumento,
 } from '@/types/documentiAzienda';
+import { documentoCambiato, salvataggioRifiutato } from '@/lib/documentiAzienda/regole';
 import { contaScadenze, type ConteggioScadenze } from '@/lib/documentiAzienda/rigaScadenze';
 
 const BUCKET = 'azienda-documenti';
@@ -173,10 +174,11 @@ async function collegaFileDocumento(
     ? modifica.eq('file_path', documento.file_path)
     : modifica.is('file_path', null)
   ).select('id').maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    await rimuoviFileDocumento(caricato.path).catch(() => {});
-    throw new Error('Il documento è cambiato o è stato rinnovato. Ricarica la pagina e riprova.');
+  const problema = error ?? (data ? null : documentoCambiato());
+  if (problema) {
+    // Nessuna carta mostra il file appena caricato: se il no è certo si toglie, o resta lì per sempre.
+    if (salvataggioRifiutato(problema)) await rimuoviFileDocumento(caricato.path).catch(() => {});
+    throw problema;
   }
   if (documento.file_path) await rimuoviFileDocumento(documento.file_path).catch(() => {});
 }
@@ -195,11 +197,26 @@ export function useSalvaDocumentoAzienda() {
   const { user } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, dati }: { id?: string; dati: DatiDocumento }) => {
+    mutationFn: async ({ id, dati, precedente }: {
+      id?: string;
+      dati: DatiDocumento;
+      /** La carta com'era all'apertura della finestra: se intanto è cambiata non si sovrascrive. */
+      precedente?: DocumentoPerAllegato;
+    }) => {
       const riga = pulisci(dati);
       if (id) {
-        const { error } = await db.from('azienda_documenti').update(riga).eq('id', id);
+        let modifica = db.from('azienda_documenti').update(riga)
+          .eq('company_id', companyId).eq('id', id).is('archiviato_il', null);
+        if (precedente) modifica = modifica.eq('updated_at', precedente.updated_at);
+        const { data, error } = await modifica.select('id').maybeSingle();
         if (error) throw error;
+        // Nessuna riga toccata non è un errore per il database: prima si leggeva «Documento
+        // aggiornato» anche quando un collega l'aveva appena rinnovato.
+        if (!data) throw documentoCambiato();
+        // Il file di prima non lo mostra più nessuno.
+        if (dati.file_path && precedente?.file_path && precedente.file_path !== dati.file_path) {
+          await rimuoviFileDocumento(precedente.file_path).catch(() => {});
+        }
         return id;
       }
       const { data, error } = await db
@@ -317,7 +334,10 @@ export function useAllegaFileInBlocco() {
               file_path: caricato.path,
               file_name: caricato.name,
             }).select('id').single();
-            if (error) throw error;
+            if (error) {
+              if (salvataggioRifiutato(error)) await rimuoviFileDocumento(caricato.path).catch(() => {});
+              throw error;
+            }
             esito.creati++;
             esito.daLeggere.push({
               documentoId: (data as { id: string }).id,
@@ -382,11 +402,14 @@ export function useApplicaLettureDocumenti() {
       let errori = 0;
       for (const riga of righe) {
         if (Object.keys(riga.dati).length === 0) continue;
-        const { error } = await db
+        const { data, error } = await db
           .from('azienda_documenti')
           .update(pulisci(riga.dati as DatiDocumento))
-          .eq('id', riga.documentoId);
-        if (error) errori++;
+          .eq('id', riga.documentoId)
+          .is('archiviato_il', null)
+          .select('id')
+          .maybeSingle();
+        if (error || !data) errori++;
         else messe++;
       }
       return { messe, errori };
@@ -425,9 +448,11 @@ export function useEliminaDocumentoAzienda() {
       }
       if (ids.length === 0) ids.push(documento.id);
 
-      const { error } = await db.from('azienda_documenti').delete().in('id', ids);
+      const { data: tolti, error } = await db.from('azienda_documenti').delete().in('id', ids).select('id');
       if (error) throw error;
-      for (const path of files) await rimuoviFileDocumento(path);
+      // Zero righe tolte = non era permesso: i file restano dove sono.
+      if (!tolti?.length) throw new Error('Il documento non si è eliminato. Ricarica la pagina e riprova.');
+      for (const path of files) await rimuoviFileDocumento(path).catch(() => {});
     },
     onSuccess: () => {
       invalidaDocumentiAzienda(qc, companyId);
@@ -459,7 +484,9 @@ export function useRinnovaDocumentoAzienda() {
         p_data_scadenza: p.dataScadenza || null,
         p_file_path: p.filePath || null,
         p_file_name: p.fileName || null,
-        p_numero: p.numero || null,
+        // Vuoto non è null: con null il database rimette il numero di prima, e un numero
+        // cancellato apposta ricompariva sulla versione nuova.
+        p_numero: p.numero ?? null,
       });
       if (error) throw error;
       return data as string;

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { DocumentoAzienda } from "@/types/documentiAzienda";
-const state = vi.hoisted(() => ({ save: vi.fn(), readError: false, retry: vi.fn() }));
+const state = vi.hoisted(() => ({ save: vi.fn(), readError: false, retry: vi.fn(), documenti: null as DocumentoAzienda[] | null }));
 const documento: DocumentoAzienda = {
   id: "documento-demo", company_id: "demo", categoria: "certificazioni", titolo: "Documento demo", ente: null, numero: null,
   sede_id: null, sede_nome: null, data_documento: "2026-01-01", data_scadenza: "2026-02-01", rinnovo_mesi: 12,
@@ -15,15 +15,16 @@ vi.mock("@/hooks/useSediAnalytics", () => ({ useSediList: () => ({ data: [{ id: 
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/components/documentiAzienda/ConfermaDateLette", () => ({ default: (): null => null }));
 vi.mock("@/hooks/useDocumentiAzienda", () => ({
-  useDocumentiAzienda: () => ({ data: state.readError ? [] : [documento], isLoading: false, isError: state.readError, refetch: state.retry }),
+  useDocumentiAzienda: () => ({ data: state.readError ? [] : state.documenti ?? [documento], isLoading: false, isError: state.readError, refetch: state.retry }),
   useElencoDiPartenzaDaMostrare: () => ({ data: false }),
   useStoricoDocumento: () => ({ data: [] as unknown[] }),
   useSalvaDocumentoAzienda: () => ({ mutateAsync: state.save }),
   useRinnovaDocumentoAzienda: () => ({ mutateAsync: state.save }),
+  useAllegaFileDocumento: () => ({ isPending: false, mutate: state.save }),
   useEliminaDocumentoAzienda: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }));
 import SettingsDocumentiAzienda from "@/pages/azienda/settings/SettingsDocumentiAzienda";
-beforeEach(() => { state.save.mockReset(); state.readError = false; state.retry.mockClear(); });
+beforeEach(() => { state.save.mockReset(); state.readError = false; state.documenti = null; state.retry.mockClear(); });
 afterEach(cleanup);
 function apri(mode: "nuovo" | "rinnovo") {
   render(<SettingsDocumentiAzienda />);
@@ -92,4 +93,32 @@ it.each(["-1", "366", "2.5"])("ferma un preavviso non valido prima della richies
   fireEvent.click(save);
   expect(state.save).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog")).toBeInTheDocument();
+});
+
+it("una carta che si rinnova ma non ha la data non è «a posto»", () => {
+  const senza = (n: number, rinnovo_mesi: number | null): DocumentoAzienda => ({ ...documento, id: `d${n}`, titolo: `Carta ${n}`, data_scadenza: null, giorni_mancanti: null, stato: "senza_scadenza", rinnovo_mesi });
+  state.documenti = [...[1, 2, 3].map((n) => senza(n, 36)), ...[4, 5, 6, 7, 8].map((n) => senza(n, null))];
+  render(<SettingsDocumentiAzienda />);
+  expect(screen.getByRole("button", { name: /A posto/ })).toHaveTextContent("5");
+  expect(screen.getByText("A 3 carte manca la scadenza.")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Metti la scadenza" })).toHaveLength(3);
+  fireEvent.click(screen.getAllByRole("button", { name: "Mostrale" })[0]);
+  expect(screen.getByText("Carta 1")).toBeInTheDocument();
+  expect(screen.queryByText("Carta 4")).not.toBeInTheDocument();
+});
+it("una scadenza scritta a mano non viene ricalcolata cambiando la data del documento", () => {
+  apri("nuovo");
+  fireEvent.change(screen.getByLabelText("Scade il"), { target: { value: "2027-12-31" } });
+  fireEvent.change(screen.getByLabelText("Data del documento"), { target: { value: "2026-12-01" } });
+  expect(screen.getByLabelText("Scade il")).toHaveValue("2027-12-31");
+});
+it("sostituire un file chiede prima se è il rinnovo", () => {
+  state.documenti = [{ ...documento, file_path: "demo/a.pdf", file_name: "a.pdf" }];
+  render(<SettingsDocumentiAzienda />);
+  fireEvent.click(screen.getByRole("button", { name: /^Documento demo/ }));
+  fireEvent.change(screen.getByLabelText("Carica il file", { selector: "input" }), { target: { files: [new File(["x"], "nuovo.pdf")] } });
+  expect(state.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "È il rinnovo" }));
+  expect(screen.getByRole("group", { name: "Dati del rinnovo" })).toBeInTheDocument();
+  expect(screen.getByText("nuovo.pdf")).toBeInTheDocument();
 });
