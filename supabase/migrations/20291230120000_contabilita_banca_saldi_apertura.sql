@@ -1,4 +1,15 @@
 -- Confronto con la banca, saldi dopo la chiusura, apertura e chiusura protette.
+--
+-- 1. Con l'anno chiuso i saldi si riaprono all'01/01. Chi sommava tutte le scritture dall'inizio contava
+--    due volte il riportato: confronto con la banca, cassa contanti e anticipi a fornitori del Controllo di
+--    gestione. Ora si parte dall'ultima apertura viva.
+-- 2. Il confronto con la banca guarda tutti i depositi bancari del piano (C.IV.1), non un conto solo: di là
+--    si sommano già tutti i conti collegati.
+-- 3. L'apertura e la chiusura nate dalla chiusura dell'esercizio non si stornano, modificano o eliminano da
+--    sole: l'anno nuovo resterebbe senza saldi iniziali. Per correggerle si riapre l'esercizio.
+--
+-- Si sostituisce un punto solo nel corpo vivo delle funzioni, che deve comparire una volta. Si può rilanciare.
+
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
