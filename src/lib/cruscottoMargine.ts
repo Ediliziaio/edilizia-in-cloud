@@ -79,7 +79,7 @@ export interface TonoMargine {
 
 const TONI_MARGINE: Record<FasciaMargine | "nd", Omit<TonoMargine, "fascia">> = {
   perdita: { testo: "text-red-600", barra: "bg-red-500", bollino: "bg-red-100 text-red-800 border-red-200 border", colore: "hsl(0 72% 50%)" },
-  basso: { testo: "text-orange-600", barra: "bg-orange-500", bollino: "bg-orange-100 text-orange-800 border-orange-200 border", colore: "hsl(25 95% 53%)" },
+  basso: { testo: "text-allerta-600", barra: "bg-allerta-500", bollino: "bg-allerta-100 text-allerta-800 border-allerta-200 border", colore: "hsl(25 95% 53%)" },
   medio: { testo: "text-amber-600", barra: "bg-amber-500", bollino: "bg-amber-100 text-amber-800 border-amber-200 border", colore: "hsl(43 96% 50%)" },
   buono: { testo: "text-green-600", barra: "bg-green-500", bollino: "bg-green-100 text-green-800 border-green-200 border", colore: "hsl(142 64% 40%)" },
   nd: { testo: "text-muted-foreground", barra: "bg-muted-foreground/40", bollino: "bg-muted text-muted-foreground border", colore: "hsl(var(--muted-foreground))" },

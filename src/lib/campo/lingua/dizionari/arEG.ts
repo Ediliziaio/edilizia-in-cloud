@@ -75976,5 +75976,14 @@ const dizionario: Dizionario = {
   "Colore secondario {c}": "اللون الثانوي {c}",
   "· copertina, fasce e titoli": "· الغلاف والأشرطة والعناوين",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· الخطوط وأرقام الفصول والإجماليات والعنوان العلوي",
+  "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "لون الأزرار فاتح أوي على النص الأبيض: عشان يفضل مقروء بيتستخدم درجة أغمق من نفس اللون ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "يُستخدم في كل مكان: المنصة والإيميلات وملفات PDF وبوابة العملاء. غيّره هنا أو في",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "لونان للمنصة وللمستندات: الدرجات بتتظبط لوحدها.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "الشريط الجانبي والترويسات؛ وفي ملفات PDF الغلاف والعناوين.",
+  "Vuoto: si usa il colore del marchio.": "فارغ: يُستخدم لون العلامة.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "الصور بتتحفظ أول ما ترفعها، والباقي بـ«احفظ البراند».",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "يرجّع الألوان والاسم و«Powered by» للأصل. اللوجو والأيقونة والعناوين تفضل.",
+  "Si aggiorna mentre scegli.": "بتتحدّث وأنت بتختار.",
+  "Colori dell’azienda": "ألوان الشركة",
 };
 export default dizionario;

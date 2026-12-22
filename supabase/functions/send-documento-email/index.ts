@@ -64,9 +64,12 @@ Deno.serve(async (req) => {
     }
 
     // Fetch company profile
-    const { data: company } = await supabase
-      .from("anagrafica_azienda").select("*").eq("company_id", doc.company_id).single();
-    const companyData = company || {};
+    // Dalla scheda azienda i due colori: li usa temaFattura se la fattura non ha un colore suo.
+    const [{ data: company }, { data: marchio }] = await Promise.all([
+      supabase.from("anagrafica_azienda").select("*").eq("company_id", doc.company_id).single(),
+      supabase.from("companies").select("brand_primary_color, brand_secondary_color").eq("id", doc.company_id).maybeSingle(),
+    ]);
+    const companyData = { ...(company || {}), ...(marchio || {}) };
 
     const tipo = doc.tipo as string;
     const docLabel = TIPO_LABELS[tipo] || "Documento";

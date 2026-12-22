@@ -180,7 +180,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
             {["tecnico","senza-prezzi","elenco-prezzi"].includes(m.formatoPredefinito) && <p className="text-xs text-muted-foreground">{tr("Formato tecnico senza copertina e pagina di accettazione.")}</p>}
             {m.formatoPredefinito==="cliente"&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" className="accent-teal-700" checked={m.righeCompatte!==false} onChange={e=>cambia({righeCompatte:e.target.checked})}/>{tr("Prezzi e quantità sulla stessa riga della lavorazione")}</label>}
             <CollezioniComputo key={companyId} m={m} cambia={cambia}/>
-            <ComputoSceltaCopertina modello={m} colore={colore} font={font} onChange={m => { cambia(m); setRichiestaCopertina(n => n + 1); }} />
+            <ComputoSceltaCopertina modello={m} colore={colore} coloreSecondario={coloreSecondario} font={font} onChange={m => { cambia(m); setRichiestaCopertina(n => n + 1); }} />
             <ComputoAssetUpload {...fileProps} tipo="copertina" label={tr("Immagine di copertina")} valore={m.immagineCopertina} onChange={immagineCopertina => cambia({ immagineCopertina })} />
             {!m.sezioni.copertina && m.immagineCopertina && <p className="text-xs text-amber-700">{tr("L'immagine è caricata. Attiva la copertina in «Pagine e contenuti» per mostrarla.")}</p>}
             <details className="rounded-lg border p-3"><summary className="cursor-pointer mb-1 flex items-center gap-2 text-sm font-semibold"><Type className="h-4 w-4 text-muted-foreground" />{tr("Carattere e colori")}<span className="ml-auto text-xs font-normal">{tr("Personalizza")} ▾</span></summary>

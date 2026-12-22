@@ -16,9 +16,9 @@ import { calcRigaImporto } from "@/lib/preventivi/calcoliComputo";
 import { applicaMergeTagModulo } from "@/lib/mergeTagsModuli";
 import { leggiTestoRiccoContratto, separaFirmeContratto } from '../../../../supabase/functions/_shared/testoRiccoContratto';
 import { renderTemplateText, buildStandardReplacements } from "@/lib/pdf/renderTemplateText";
-import { coloreDelDocumento as coloreDocumento } from "../../../../supabase/functions/_shared/temaColori";
+import { COLORE_DI_FABBRICA_MARCHIO, coloreDelDocumento as coloreDocumento, normalizzaHex } from "../../../../supabase/functions/_shared/temaColori";
 import { condizioniStandard, type SettoreCondizioni } from "@/lib/condizioniStandard";
-import { tipografiaDaModello } from "./temaDocumento";
+import { secondarioDelModello, tipografiaDaModello } from "./temaDocumento";
 import { leggiOrdine, leggiPagineLibere } from "./ordineCapitoli";
 import { testiPerPdf } from "../../../../supabase/functions/_shared/testoPerPdf";
 import { leggiVotiOnline } from "../../../../supabase/functions/_shared/recensioniOnline";
@@ -176,6 +176,8 @@ export interface AziendaComune {
   logo_url?: string | null;
   /** Kit del marchio dell'azienda (Brand & Azienda). */
   colore_marca?: string | null;
+  /** «Colore dei bottoni e delle evidenze» del marchio: filetti, numeri e totali. Vuoto = come il marchio. */
+  colore_secondario?: string | null;
   logo_chiaro_url?: string | null;
   /** Il voto su Google, Trustpilot… (companies.recensioni_online), se chi chiama l'ha letto. */
   recensioni_online?: unknown;
@@ -191,6 +193,22 @@ export const COLORE_DI_FABBRICA_MODELLO = "#1E3A5F";
  */
 export function coloreDelDocumento(delModello: string | null, delMarchio: string | null): string | null {
   return coloreDocumento(delModello, delMarchio, COLORE_DI_FABBRICA_MODELLO);
+}
+
+/**
+ * Il secondario del documento: quello scelto nel modello, poi quello dell'azienda. Il secondario
+ * dell'azienda accompagna solo il colore dell'azienda: se il modello ha un principale tutto suo
+ * (un modello verde in un'azienda blu e arancione) resta della sua tinta.
+ */
+export function secondarioDelDocumento(
+  modello: { primario: string | null; secondario: string | null },
+  azienda: Pick<AziendaComune, "colore_marca" | "colore_secondario"> | null | undefined,
+): string | null {
+  const delModello = secondarioDelModello(modello.secondario);
+  if (delModello) return delModello;
+  const primario = normalizzaHex(modello.primario);
+  const seguonoIlMarchio = [null, COLORE_DI_FABBRICA_MODELLO, COLORE_DI_FABBRICA_MARCHIO, normalizzaHex(azienda?.colore_marca)];
+  return seguonoIlMarchio.includes(primario) ? normalizzaHex(azienda?.colore_secondario) : null;
 }
 
 export function leggiModello(
@@ -261,7 +279,7 @@ export function leggiModello(
   return {
     tipografia: tipografiaDaModello(t.font_family),
     colorePrimario: coloreDelDocumento(stringa(t.color_primary), azienda?.colore_marca ?? null),
-    coloreSecondario: stringa(t.color_secondary),
+    coloreSecondario: secondarioDelDocumento({ primario: stringa(t.color_primary), secondario: stringa(t.color_secondary) }, azienda),
     coloreAccento: stringa(t.color_accent),
     copertina: {
       occhiello: espandi(cover(t, "eyebrow")),

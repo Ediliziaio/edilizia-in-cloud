@@ -982,7 +982,7 @@ export function getCriticalityLabel(level: number): { label: string; color: stri
     2: { label: 'LIEVE', color: 'text-lime-600' },
     3: { label: 'MODERATO', color: 'text-yellow-600' },
     4: { label: 'SIGNIFICATIVO', color: 'text-amber-600' },
-    5: { label: 'ELEVATO', color: 'text-orange-600' },
+    5: { label: 'ELEVATO', color: 'text-allerta-600' },
     6: { label: 'ALTO', color: 'text-red-500' },
     7: { label: 'MOLTO ALTO', color: 'text-red-600' },
     8: { label: 'CRITICO', color: 'text-red-700' }

@@ -783,7 +783,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               <AnteprimaXmlFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} />
             ) : (
               <FoglioFatturaAdattabile>
-                <PreviewFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} logoAziendale={aziendaAnteprima?.logo_url} scale={1} />
+                <PreviewFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} logoAziendale={aziendaAnteprima?.logo_url} marchio={aziendaAnteprima} scale={1} />
               </FoglioFatturaAdattabile>
             )}
           </aside>

@@ -285,7 +285,7 @@ function ScambioCaselle({ giri, senders }: { giri: GiroWarmup[] | null; senders:
             <div key={g.giorno} className="flex flex-1 flex-col items-center gap-0.5"
               title={`${g.giorno.split("-").reverse().join("/")}: ${fmt(g.inviate)} email, ${g.risposte} risposte, ${g.giri} giri${mancano ? `, ${mancano} saltati` : ""}${g.interrotti ? `, ${g.interrotti} chiusi a metà` : ""}`}>
               <div className="flex h-8 w-full items-end rounded-sm bg-muted">
-                <div className={`w-full rounded-sm ${g.giriInErrore || g.fallite ? "bg-destructive/70" : mancano || g.interrotti ? "bg-amber-400" : "bg-amber-400"}`} style={{ height: `${Math.max(6, (g.inviate / massimo) * 100)}%` }} />
+                <div className={`w-full rounded-sm ${g.giriInErrore || g.fallite ? "bg-destructive/70" : mancano || g.interrotti ? "bg-amber-400" : "bg-allerta-400"}`} style={{ height: `${Math.max(6, (g.inviate / massimo) * 100)}%` }} />
               </div>
               <span className={`text-[9px] tabular-nums ${mancano ? "font-semibold text-amber-700" : "text-muted-foreground"}`}>{g.giorno.slice(8)}</span>
             </div>

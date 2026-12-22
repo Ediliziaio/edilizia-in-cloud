@@ -148,6 +148,30 @@ describe("il kit del marchio: si sceglie una volta in «Brand & Azienda»", () =
     const m = leggiModello({ color_primary: "#1E3A5F" }, { progetto: PROGETTO, azienda: { colore_marca: "#CBA87E" } });
     expect(m.colorePrimario).toBe("#CBA87E");
   });
+
+  const secondario = (template: Record<string, string>, azienda: { colore_marca?: string | null; colore_secondario?: string | null }) =>
+    leggiModello(template, { progetto: PROGETTO, azienda }).coloreSecondario;
+
+  it("il colore dei bottoni dell'azienda fa filetti, numeri e totali se il modello segue il marchio", () => {
+    const azienda = { colore_marca: "#15448F", colore_secondario: "#ea580c" };
+    expect(secondario({}, azienda)).toBe("#EA580C");
+    // I valori con cui nascono i modelli non sono una scelta.
+    expect(secondario({ color_primary: "#1E3A5F", color_secondary: "#F97316" }, azienda)).toBe("#EA580C");
+    expect(secondario({ color_primary: "#1E40AF", color_secondary: "#3B82F6" }, azienda)).toBe("#EA580C");
+    expect(secondario({ color_primary: "#15448f" }, azienda)).toBe("#EA580C");
+  });
+
+  it("un modello con colori suoi non prende il secondario dell'azienda", () => {
+    const azienda = { colore_marca: "#15448F", colore_secondario: "#EA580C" };
+    expect(secondario({ color_primary: "#166534" }, azienda)).toBeNull();
+    expect(secondario({ color_primary: "#166534", color_secondary: "#22C55E" }, azienda)).toBe("#22C55E");
+    expect(secondario({ color_primary: "#1E3A5F", color_secondary: "#22C55E" }, azienda)).toBe("#22C55E");
+  });
+
+  it("senza secondario dell'azienda, o scritto male, il documento resta di un colore solo", () => {
+    expect(secondario({ color_primary: "#1E3A5F", color_secondary: "#F97316" }, { colore_marca: "#15448F" })).toBeNull();
+    expect(secondario({}, { colore_marca: "#15448F", colore_secondario: "arancione" })).toBeNull();
+  });
 });
 
 describe("dal modulo al documento", () => {

@@ -39,7 +39,7 @@ interface RigaInsoluto {
 
 const COLORE_FASCIA: Record<string, string> = {
   "0-7 giorni": "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  "8-14 giorni": "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
+  "8-14 giorni": "bg-allerta-100 text-allerta-800 dark:bg-allerta-950 dark:text-allerta-200",
   "15-30 giorni": "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
   "oltre 30 giorni": "bg-red-200 text-red-900 dark:bg-red-900 dark:text-red-100",
 };

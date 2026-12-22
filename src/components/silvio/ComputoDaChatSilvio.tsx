@@ -134,10 +134,11 @@ export default function ComputoDaChatSilvio({ companyId, userId, draftId, source
     const documento = proposta ? { ...baseline, voci: proposta.voci } : baseline;
     const anteprima = vociPerAnteprima(documento);
     return createPdfPreviewUrl(await generaDocumentoComputo(anteprima.voci, { companyId, titolo: documento.titolo,
-      azienda: effectiveCompany?.name, presentazione: "preventivo", stato: "Bozza da confermare",
+      azienda: effectiveCompany?.name, colore: effectiveCompany?.brand_primary_color ?? undefined,
+      coloreSecondario: effectiveCompany?.brand_secondary_color, presentazione: "preventivo", stato: "Bozza da confermare",
       ivaModalita: documento.ivaModalita, ivaAliquota: documento.ivaAliquota,
       parziale: anteprima.incomplete ? `${anteprima.incomplete} lavorazioni da completare. Gli importi mancanti non sono inclusi.` : undefined }));
-  }, [baseline, companyId, effectiveCompany?.name]);
+  }, [baseline, companyId, effectiveCompany?.name, effectiveCompany?.brand_primary_color, effectiveCompany?.brand_secondary_color]);
   if (!open) return null;
   return <section className="flex min-h-0 flex-1 flex-col" aria-label="Computo nella conversazione con Silvio">
     {salvato && <div role="status" className="mx-3 my-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm">

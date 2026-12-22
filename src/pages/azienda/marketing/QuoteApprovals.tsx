@@ -368,7 +368,7 @@ export default function QuoteApprovals() {
                 a.margine_stimato_pct < minimo
                   ? "text-red-600"
                   : a.margine_stimato_pct < obiettivo
-                  ? "text-orange-600"
+                  ? "text-allerta-600"
                   : "text-emerald-600"
               }`}
             >
@@ -602,7 +602,7 @@ export default function QuoteApprovals() {
             <p className={`font-semibold tabular-nums ${
               !permissions.canViewMargins || a.margine_stimato_pct == null ? "text-muted-foreground" :
               a.margine_stimato_pct < minimo ? "text-red-600" :
-              a.margine_stimato_pct < obiettivo ? "text-orange-600" : "text-emerald-600"
+              a.margine_stimato_pct < obiettivo ? "text-allerta-600" : "text-emerald-600"
             }`}>
               {permissions.canViewMargins && a.margine_stimato_pct != null ? `${a.margine_stimato_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%` : "—"}
             </p>

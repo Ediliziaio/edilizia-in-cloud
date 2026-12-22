@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bozzaVuota, voceVuota, vociDaBozza } from "@/lib/computo/editorNativo";
 import { generaComputoPdf } from "@/lib/computo/esportaComputo";
 import { leggiModelloComputo, modelloComputoDiSerie, vesteDalModello } from "@/lib/computo/modelloComputo";
+import { intestazioneDocumentoComputo } from "@/lib/computo/documentoComputo";
 import { creaTema, secondarioDelModello } from "@/components/preventivi/pdf/temaDocumento";
 
 /**
@@ -30,6 +31,17 @@ describe("computo a due colori", () => {
     expect(t.fondoSecondario).toBe(t.fondo);
     expect(t.tintaSecondaria).toBe(t.tinta);
     expect(t.tintaSecondariaForte).toBe(t.tintaForte);
+  });
+
+  it("il documento del computo (app, WhatsApp, Silvio) porta fino al PDF il secondario dell'azienda", async () => {
+    const intestazione = (coloreSecondario?: string | null) =>
+      intestazioneDocumentoComputo(bozza(), { companyId: "c", azienda: "Impresa Demo", colore: "#1E3A5F", coloreSecondario });
+    expect(intestazione("#C2410C").coloreSecondario).toBe("#C2410C");
+    const stampa = async (secondario?: string | null) => (await generaComputoPdf(vociDaBozza(bozza()), intestazione(secondario))).output()
+      .replace(/\/(CreationDate|ModDate) \(D:[^)]*\)/g, "").replace(/\/ID \[[^\]]*\]/g, "");
+    const senza = await stampa();
+    expect(await stampa(null)).toBe(senza);
+    expect(await stampa("#C2410C")).not.toBe(senza);
   });
 
   it("un secondario giallo chiaro diventa un inchiostro leggibile sul bianco", () => {
