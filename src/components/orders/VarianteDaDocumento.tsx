@@ -35,20 +35,22 @@ function nomePulito(name: string): string {
   return `${base || "documento"}${ext}`;
 }
 
-export function VarianteDaDocumento({ companyId, orderId, context, onBozza }: {
+/** Si apre dal menu «Importa» del registro varianti: il comando sta lì, qui c'è solo la finestra. */
+export function VarianteDaDocumento({ companyId, orderId, context, onBozza, aperto, onAperto }: {
   companyId: string;
   orderId: string;
   context: VariationContext;
   onBozza: (bozza: VariationDraft) => void;
+  aperto: boolean;
+  onAperto: (aperto: boolean) => void;
 }) {
   const t = useT();
-  const [aperto, setAperto] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [scritto, setScritto] = useState("");
   const [leggo, setLeggo] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
 
-  const chiudi = () => { if (leggo) return; setAperto(false); setFile(null); setScritto(""); setErrore(null); };
+  const chiudi = () => { if (leggo) return; onAperto(false); setFile(null); setScritto(""); setErrore(null); };
 
   const leggi = async () => {
     const daLeggere = file ?? (scritto.trim() ? new File([scritto.trim().slice(0, MAX_TESTO)], "testo-incollato.txt", { type: "text/plain" }) : null);
@@ -79,7 +81,7 @@ export function VarianteDaDocumento({ companyId, orderId, context, onBozza }: {
         documentCompanyName: context.companyName, documentCompanyDetails: context.companyDetails,
         documentCustomerName: context.customerName, documentCustomerDetails: context.customerAddress,
       });
-      setLeggo(false); setAperto(false); setFile(null); setScritto(""); setErrore(null);
+      setLeggo(false); onAperto(false); setFile(null); setScritto(""); setErrore(null);
       onBozza(bozza);
       toast.success(t("Variante scritta dal documento: controllala"), avvisi.length
         ? { description: avvisi.join(" "), duration: 15000 }
@@ -92,9 +94,6 @@ export function VarianteDaDocumento({ companyId, orderId, context, onBozza }: {
 
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setAperto(true)} aria-label={t("Leggi una variante con l'AI")}>
-        <Sparkles className="h-4 w-4" /><span className="ml-1.5 hidden sm:inline">{t("Leggi con l'AI")}</span>
-      </Button>
       <Dialog open={aperto} onOpenChange={(o) => !o && chiudi()}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>

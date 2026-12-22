@@ -37,10 +37,10 @@ vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ 
 vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false }) }));
 vi.mock("@/components/fatturazione/PreviewFattura", () => ({ PreviewFattura: (): null => null }));
 
-const apri = (installments: Installment[] = [], customerId: string | null = null, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), onApriBozza?: (id: string) => void, vatSplit?:QuoteIvaMista, totalAmount=30000) => render(
+const apri = (installments: Installment[] = [], customerId: string | null = null, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }), onApriBozza?: (id: string) => void, vatSplit?:QuoteIvaMista, totalAmount=30000, rataIniziale?: string) => render(
   <QueryClientProvider client={client}>
     <MemoryRouter>
-      <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={totalAmount} vatRate={vatSplit ? 13.6 : 10} vatSplit={vatSplit} customerId={customerId} customerName="Mario" installments={installments} onApriBozza={onApriBozza} />
+      <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={totalAmount} vatRate={vatSplit ? 13.6 : 10} vatSplit={vatSplit} customerId={customerId} customerName="Mario" installments={installments} onApriBozza={onApriBozza} rataIniziale={rataIniziale} />
     </MemoryRouter>
   </QueryClientProvider>,
 );
@@ -283,6 +283,32 @@ it("il doppio clic attende anche il collegamento alla commessa e crea una sola b
   await waitFor(() => expect(button).not.toBeDisabled());
 });
 
+
+describe("Crea fattura dalla riga di una rata", () => {
+  const rate = [
+    { id: "r1", position: 0, type: "deposit", label: "Acconto", amount: 9900, is_paid: false },
+    { id: "r2", position: 1, type: "balance", label: "Saldo lavori", amount: 3300, is_paid: false },
+  ] as unknown as Installment[];
+
+  it("parte dalla rata cliccata, non dalla prima e non dalle fasi maturate", async () => {
+    apri(rate, null, undefined, undefined, undefined, undefined, "r2");
+    expect(await screen.findByRole("button", { name: "Un importo", pressed: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Crea fattura ·/ })).toHaveTextContent("3.300,00"));
+    await creaFattura();
+    expect(righeCreate()).toEqual([expect.objectContaining({ id: "importo-rata", prezzo_unitario: 3000, descrizione: "Saldo lavori — commessa n. ORD-1\nLavori" })]);
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("collega_rata_fattura", { p_rata_id: "r2", p_documento_id: "nuova-fattura" }));
+  });
+
+  it("se la rata è quella di un SAL si parte dal suo SAL, anche se ce n'è uno più vecchio", async () => {
+    mocks.tabelle.sal_records = [
+      { id: "s2", numero_sal: 2, stato: "approvato", importo_totale: 12000, installment_id: "r2", sal_voci: [{ descrizione: "Opere", importo_sal: 12000 }] },
+      { id: "s1", numero_sal: 1, stato: "approvato", importo_totale: 9000, installment_id: "r1", sal_voci: [{ descrizione: "Opere", importo_sal: 9000 }] },
+    ];
+    apri(rate, null, undefined, undefined, undefined, undefined, "r2");
+    expect(await screen.findByRole("button", { name: "SAL", pressed: true })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByLabelText("Descrizione della riga").map((d) => (d as HTMLTextAreaElement).value).join(" ")).toContain("SAL n. 2"));
+  });
+});
 
 it("SAL successivo: fattura soltanto la quota nuova e la collega alla commessa e alla rata esistenti", async () => {
   mocks.tabelle.sal_records = [

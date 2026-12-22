@@ -143,7 +143,8 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
 
   const sB = input.struttura.budget == null ? null : cent(input.struttura.budget);
   const sC = input.struttura.maturata == null ? null : cent(input.struttura.maturata);
-  const sA = input.struttura.futura == null ? null : cent(input.struttura.futura);
+  // Senza la quota maturata anche il «da finire» resta vuoto: uno zero accanto a un trattino sembrerebbe un dato.
+  const sA = sC == null || input.struttura.futura == null ? null : cent(input.struttura.futura);
   const strutt = { budget: sB, consuntivo: sC, aFinire: sA, finale: somma(sC, sA) };
   const dopo = {
     budget: meno(diretto.budget, strutt.budget),

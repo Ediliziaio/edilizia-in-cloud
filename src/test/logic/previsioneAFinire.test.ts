@@ -185,3 +185,11 @@ describe("dalle righe del conto ai tre insiemi", () => {
     });
   });
 });
+
+it("quota struttura maturata ignota: anche «a finire» resta vuoto, non zero", () => {
+  const p = previsioneAFinire({ ricavi: { budget: 100, maturati: 100, finali: 100 }, voci: [], struttura: { budget: null, maturata: null, futura: 0 } });
+  expect(p.struttura).toMatchObject({ consuntivo: null, aFinire: null, finale: null });
+  expect(p.margineDopoStruttura.aFinire).toBeNull();
+  const nota = previsioneAFinire({ ricavi: { budget: 100, maturati: 100, finali: 100 }, voci: [], struttura: { budget: null, maturata: 10, futura: 0 } });
+  expect(nota.struttura).toMatchObject({ aFinire: 0, finale: 10 });
+});

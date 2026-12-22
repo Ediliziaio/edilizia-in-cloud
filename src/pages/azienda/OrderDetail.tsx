@@ -4,6 +4,7 @@ import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { usePipelineLocali } from "@/lib/orders/pipelineLocali";
 import { mostraPipelinePrincipale } from "@/lib/orders/pipelinePrincipale";
 import { usePianoRateVerificato } from "@/hooks/usePianoRateVerificato";
+import { letturaMaterialiPerFase } from "@/hooks/useMaterialiPerFase";
 import { incassoParzialeDaVerificare } from "@/lib/fatturazione/incassoDaVerificare";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { articoliPerEditor, useDatiArticoliCommessa, useScritturaArticoliCommessa } from "@/hooks/useArticoliCommessaEditor";
@@ -51,7 +52,7 @@ import { EsposizioneCommessa } from "@/components/orders/EsposizioneCommessa";
 import { AltroIncassiCommessa } from "@/components/orders/AltroIncassiCommessa";
 import { PrevisioneCassaMateriali, haScenarioMateriali } from "@/components/orders/PrevisioneCassaMateriali";
 import { OrderCommissions } from "@/components/orders/OrderCommissions";
-import { IncassiMarginiCommessa } from "@/components/orders/IncassiMarginiCommessa";
+import { IncassiMarginiCommessa, IvaRitenuteCommessa } from "@/components/orders/IncassiMarginiCommessa";
 import { formatDateTime, formatCurrency } from "@/lib/formatters";
 import { differenceInDays, parseISO, isBefore, startOfDay, format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
@@ -76,13 +77,15 @@ import { LinkedAppointments } from "@/components/appointments/LinkedAppointments
 import { type OrderStatus, type Installment, deleteOrderCascading, commessaTrattenutaDaiDocumenti, buildInstallmentsFromLegacy } from "@/lib/orderUtils";
 import { dataAttesaRata } from "@/lib/orders/rateEventi";
 import { useFattureByOrdine } from "@/hooks/billing/useFatturaOrdineLink";
+import { useTrasmissioneFatture } from "@/hooks/billing/useTrasmissioneFatture";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { OrderCommessaSummary } from "@/components/orders/OrderCommessaSummary";
 const ProntezzaCommessa = lazy(() => import("@/components/orders/ProntezzaCommessa"));
 const SubappaltatoriCommessa = lazy(() => import("@/components/orders/SubappaltatoriCommessa").then(m => ({ default: m.SubappaltatoriCommessa })));
 const OrdineRapportiniCampo = lazy(() => import("@/components/orders/OrdineRapportiniCampo").then(m => ({ default: m.OrdineRapportiniCampo })));
 const RendicontiGiornalieri = lazy(() => import("@/components/orders/RendicontiGiornalieri").then(m => ({ default: m.RendicontiGiornalieri })));
-const MaterialiPerFase = lazy(() => import("@/components/orders/materiali/MaterialiPerFase"));
+const caricaMaterialiPerFase = () => import("@/components/orders/materiali/MaterialiPerFase");
+const MaterialiPerFase = lazy(caricaMaterialiPerFase);
 // Le viste di economia e cantiere si caricano quando si aprono (31/10/2026):
 // prima erano tutte nel pacchetto del dettaglio, oltre 1 MB scaricato anche
 // per guardare solo la panoramica.
@@ -187,6 +190,7 @@ import { OrderCostiCommessaCard } from "@/components/orders/OrderCostiCommessa";
 import { OrdineFotoCantiere } from "@/components/campo/OrdineFotoCantiere";
 import { WhatsAppActivityFeed } from "@/components/whatsapp/WhatsAppActivityFeed";
 import { CreaFatturaDialog } from "@/components/orders/CreaFatturaDialog";
+import { FatturazioneSpentaDialog } from "@/components/orders/FatturazioneSpentaDialog";
 import { EditorFatturaCommessa } from "@/components/orders/EditorFatturaCommessa";
 import { CantiereDaOrganizzare } from "@/components/orders/CantiereDaOrganizzare";
 import type { ControlloAvvio } from "@/lib/orders/nuovaCommessa";
@@ -469,6 +473,12 @@ function OrderDetailInner() {
     },
   });
   const schedaPronta = !!id && !!companyId && (scheda.isSuccess || scheda.isError);
+  // Materiali è la scheda più pesante: si comincia a leggerla quando il puntatore ci arriva sopra.
+  const anticipaScheda = (tab: string) => {
+    if (tab !== "articoli" || !schedaPronta) return;
+    caricaMaterialiPerFase().catch((): void => undefined);
+    void queryClient.prefetchQuery(letturaMaterialiPerFase(companyId, id));
+  };
   const contractLink = useOrderContractLink(schedaPronta ? id : undefined);
   // Commessa di un'unità in vendita: caparre, acconti e saldi registrati sull'unità contano come incassato.
   const incassiUnita = useIncassiUnita(id);
@@ -499,6 +509,11 @@ function OrderDetailInner() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [firmaOpen, setFirmaOpen] = useState(false);
   const [creaFatturaOpen, setCreaFatturaOpen] = useState(false);
+  // La rata da cui si è cliccato «Crea fattura»; null = la prima ancora da fatturare.
+  const [rataDaFatturare, setRataDaFatturare] = useState<string | null>(null);
+  const [fatturazioneSpenta, setFatturazioneSpenta] = useState(false);
+  // Le finestre del menu «Importa» delle varianti: da un preventivo accettato, o dal contratto letto con l'AI.
+  const [importaVariante, setImportaVariante] = useState<"preventivo" | "contratto" | null>(null);
   const [fatturaInEditor, setFatturaInEditor] = useState<string | null>(null);
   const chiudiEditorFattura = useCallback(() => setFatturaInEditor(null), []);
   const [creaDDTOpen, setCreaDDTOpen] = useState(false);
@@ -797,6 +812,7 @@ function OrderDetailInner() {
   // Fetch linked fatture
   const fattureCommessaQuery = useFattureByOrdine(schedaPronta ? id : undefined);
   const fattureCollegate = fattureCommessaQuery.data ?? [];
+  const fattureConInvio = useTrasmissioneFatture(companyId, id, fattureCollegate, permissions.canViewBilling);
   const fattureSoloNative = fattureCommessaQuery.isSuccess && fattureCommessaQuery.ambito === "native";
   const quoteFattureIncerte = fattureCollegate.filter(f => f.quota_da_verificare);
   const totaliFatture = riepilogoFattureCommessa(fattureCollegate);
@@ -806,7 +822,8 @@ function OrderDetailInner() {
   const salConfermato = quadro && permissions.canViewOrderAmounts ? ultimoSalConfermato(quadro.sal_cliente) : null;
   const importiFattureIncompleti = Object.values(totaliFatture).some(importo => importo == null);
   const pianoRateVerifica = usePianoRateVerificato(companyId, id, schedaPronta);
-  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
+  // Durante una rilettura vale l'ultima risposta: prima l'intera vista Margini spariva e tornava a ogni controllo.
+  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isPlaceholderData;
   const incassiAffidabili = fattureCommessaQuery.isSuccess && !fattureSoloNative && quoteFattureIncerte.length === 0 && !importiFattureIncompleti && pianoRateAffidabile;
 
   const { data: documentiCommessa = [] } = useQuery<OrderDocumentSummary[]>({
@@ -1436,79 +1453,32 @@ function OrderDetailInner() {
   const collectedGross = usaPiano ? incassiRate.incassatoLordo : incassi.incassatoLordo;
   const incassoSenzaAttribuzione = incassoParzialeDaVerificare(fattureCommessaQuery.error);
   const avvisoQuoteFatture = fattureSoloNative ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{t("Sono visibili solo i documenti del gestionale. I totali delle fatture della commessa non sono disponibili con questo accesso.")}</p>
-    : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching ? vistaInCaricamento : <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-    <p>{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}</p>
-    {!pianoRateAffidabile && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="mt-2" onClick={() => void pianoRateVerifica.refetch()}>{t("Riprova")}</Button>}
-    {quoteFattureIncerte.map(f => <Link key={f.id} className="mt-1 block font-medium underline" to={`/azienda/documenti/${f.id}/dettaglio`}>{t("Apri fattura {numero}", { numero: f.numero })}</Link>)}
-    {fattureCommessaQuery.isError && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="mt-2" onClick={() => void fattureCommessaQuery.refetch()}>{t("Riprova fatture")}</Button>}
+    : fattureCommessaQuery.isPending || pianoRateVerifica.isPending || pianoRateVerifica.isFetching ? vistaInCaricamento : <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm">
+    <p className="min-w-0 flex-1 basis-80">{t(incassoSenzaAttribuzione ? "Un incasso di una fattura condivisa non è attribuibile con certezza a questa commessa. I totali non sono disponibili." : !pianoRateAffidabile ? "Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli." : importiFattureIncompleti && quoteFattureIncerte.length === 0 ? "Importi di alcune fatture da verificare." : "I totali degli incassi non sono disponibili: verifica la ripartizione delle fatture tra le commesse.")}{!pianoRateAffidabile && !incassoSenzaAttribuzione && permissions.canViewBilling && <> {t("Finché non è a posto non si creano fatture nuove.")}</>}</p>
+    {!pianoRateAffidabile && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="h-8" onClick={() => void pianoRateVerifica.refetch()}>{t("Riprova")}</Button>}
+    {quoteFattureIncerte.length > 0 && <div className="flex basis-full flex-wrap gap-x-4 gap-y-1">{quoteFattureIncerte.map(f => <Link key={f.id} className="font-medium underline" to={`/azienda/documenti/${f.id}/dettaglio`}>{t("Apri fattura {numero}", { numero: f.numero })}</Link>)}</div>}
+    {fattureCommessaQuery.isError && !incassoSenzaAttribuzione && <Button variant="outline" size="sm" className="h-8" onClick={() => void fattureCommessaQuery.refetch()}>{t("Riprova fatture")}</Button>}
   </div>;
-  const azioniFattureCliente = (<div>
-                {documentiBloccati && <p className="mb-2 text-xs text-muted-foreground">{motivoDocumentiBloccati}</p>}
-                <div className="flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">
-                  {permissions.canViewBilling && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={documentiBloccati} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
-                    onClick={() => setCreaFatturaOpen(true)}
-                  >
-                    <Receipt className="h-3.5 w-3.5 mr-1" />
-                    {t("Fattura")}
-                  </Button>
-                  )}
-                  {permissions.canViewBilling && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={documentiBloccati} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
-                    className="max-sm:hidden"
-                    onClick={() => setCreaProformaOpen(true)}
-                  >
-                    <FileText className="h-3.5 w-3.5 mr-1" />
-                    Proforma
-                  </Button>
-                  )}
-                  {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={documentiBloccati} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
-                    className="max-sm:hidden"
-                    onClick={() => setCreaDDTOpen(true)}
-                  >
-                    <Truck className="h-3.5 w-3.5 mr-1" />
-                    DDT
-                  </Button>
-                  )}
-                  {permissions.canViewBilling && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={documentiBloccati} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
-                    className="max-sm:hidden"
-                    onClick={() => setCreaNotaCreditoOpen(true)}
-                  >
-                    <FileWarning className="h-3.5 w-3.5 mr-1" />
-                    {t("N. Credito")}
-                  </Button>
-                  )}
-                  {/* Telefono: in vista solo «Fattura»; proforma, DDT e nota di credito nel menu. */}
-                  {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="sm:hidden" disabled={documentiBloccati} aria-label={t("Altri documenti")}>
-                        <MoreHorizontal className="h-3.5 w-3.5 mr-1" />{t("Altro")}
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      {permissions.canViewBilling && <DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>}
-                      <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
-                      {permissions.canViewBilling && <DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  )}
-                </div>
-                </div>);
+  // Un comando per la fattura e un menu per gli altri documenti (22/12/2026). «Crea fattura» c'è sempre, per chi
+  // ha «Fatturazione»: se la fatturazione del gestionale è spenta il clic dice perché e porta ad accenderla.
+  const azioniFattureCliente = (<div className="flex flex-wrap gap-2">
+    {permissions.canViewBilling && (
+      <Button size="sm" disabled={permissions.solaLettura} title={documentiBloccati ? motivoDocumentiBloccati : undefined}
+        onClick={() => isNativeBilling ? setCreaFatturaOpen(true) : setFatturazioneSpenta(true)}><Receipt className="mr-1 h-3.5 w-3.5" />{t("Crea fattura")}</Button>
+    )}
+    {(permissions.canViewBilling || permissions.canEditOrders || permissions.canViewWarehouse) && (documentiBloccati ? null :
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="sm"><MoreHorizontal className="mr-1 h-3.5 w-3.5" />{t("Altri documenti")}</Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
+          <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
+          {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )}
+  </div>);
 
   const cashTotalGross = Math.max(0,incassi.totaleLordo-nettoUnitaInLordo(incassiUnita.data?.permute??0,order.vat_rate??22));
   // Stessa base della lista. La media locale serve se il dato di commessa manca.
@@ -1623,8 +1593,9 @@ function OrderDetailInner() {
       onElimina={permissions.isAdmin || permissions.canDeleteOrders ? () => setDeleteConfirmOpen(true) : undefined}
       onCreateInvoice={permissions.canViewBilling ? () => {
         if (isNativeBilling && !permissions.solaLettura) setCreaFatturaOpen(true);
+        else if (!permissions.solaLettura) setFatturazioneSpenta(true);
       } : undefined}
-      invoiceDisabled={documentiBloccati}
+      invoiceDisabled={permissions.solaLettura}
       invoiceHint={documentiBloccati ? motivoDocumentiBloccati : t("Prepara una fattura collegata alla commessa")}
 
     />
@@ -1803,7 +1774,7 @@ function OrderDetailInner() {
             if (isOrderDetailTab(value)) navigateTo({ tab: value });
           }}
         >
-          <OrderDetailNavigation operational={contractLink.data?.workflow_kind === "intervento"} conCosti={!!permissions.canViewCosts} />
+          <OrderDetailNavigation operational={contractLink.data?.workflow_kind === "intervento"} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
 
           {/* Tab: Panoramica */}
           <TabsContent value="panoramica" className="order-detail-tab-panel space-y-4 mt-4">
@@ -2121,7 +2092,10 @@ function OrderDetailInner() {
                un errore in una NON può buttare giù il dettaglio commessa. ── */}
             {/* Conto economico: riepilogo a colpo d'occhio, sempre in cima */}
             {/* Conto economico = costi + margine → solo a chi può vederli. */}
-            {activeEconomiaView === "margini" && !incassiAffidabili && avvisoQuoteFatture}
+            {activeEconomiaView === "margini" && !incassiAffidabili && <>
+              {avvisoQuoteFatture}
+              {!fattureSoloNative && !fattureCommessaQuery.isPending && !pianoRateVerifica.isPending && permissions.canViewCosts && <p className="text-sm text-muted-foreground">{t("«Chi finanzia il cantiere», trattenute e provvigioni tornano visibili quando il controllo qui sopra è a posto.")}</p>}
+            </>}
             {activeEconomiaView === "margini" && !mostraConto && incassiAffidabili && contractLink.data?.workflow_kind !== "contratto" && (permissions.canViewCosts || permissions.canViewMargins) && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Conto economico non disponibile. Ricarica la pagina per riprovare.")}</p>}>
                 {contoEconomico}
@@ -2155,9 +2129,9 @@ function OrderDetailInner() {
             {/* Piano rate: destinazione dei link dalla Panoramica. */}
             {activeEconomiaView === "pagamenti" && <div className="commessa-income-workspace space-y-4">
             {/* Lo stato in una lettura (01/11/2026): i quattro numeri, poi le rate del cliente, poi i SAL
-                emessi. IVA, ritenute, blocca prezzo e bonus in fondo; provvigioni e «Chi finanzia il
+                emessi. Blocca prezzo e bonus in fondo; IVA, ritenute, provvigioni e «Chi finanzia il
                 cantiere» in Margini e costi; le uscite in Fatture e costi. */}
-            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} />}</> : <QuadroPagamentiCommessa
+            {!incassiAffidabili ? <>{!fattureSoloNative && avvisoQuoteFatture}{!fattureCommessaQuery.isError && !fattureCommessaQuery.isPending && <FattureCommessaCard documents={fattureCollegate} installments={displayInstallments} onRetry={() => { void fattureCommessaQuery.refetch(); }} onDownload={handleDownloadFiscalDocument} actions={azioniFattureCliente} pianoIncerto={!pianoRateAffidabile} soloNative={fattureSoloNative} avvisoSopra={!fattureSoloNative} />}</> : <QuadroPagamentiCommessa
               orderId={id!}
               mostraIncassi={permissions.canViewOrderAmounts}
               mostraUscite={permissions.canViewCosts}
@@ -2173,7 +2147,7 @@ function OrderDetailInner() {
                     vatSplit={ivaMistaDaOrdine(order)}
                     orderId={id!}
                     totaliIncassi={{incassato: collectedGross, daIncassare: saldoResiduoGross}}
-                    fatture={{documents: fattureCollegate, loading: fattureCommessaQuery.isPending, error: fattureCommessaQuery.isError, onRetry: () => { void fattureCommessaQuery.refetch(); }, onDownload: handleDownloadFiscalDocument, actions: azioniFattureCliente}}
+                    fatture={{documents: fattureConInvio, loading: fattureCommessaQuery.isPending, error: fattureCommessaQuery.isError, onRetry: () => { void fattureCommessaQuery.refetch(); }, onDownload: handleDownloadFiscalDocument, actions: azioniFattureCliente, onCreaFattura: permissions.canViewBilling && !documentiBloccati ? (rata) => { setRataDaFatturare(rata.id || `pos-${rata.position}`); setCreaFatturaOpen(true); } : undefined}}
                     totalAmount={agreedAmount}
                     vatRate={order.vat_rate ?? 22}
                     paymentType={(order.payment_type as PaymentType) || "standard"}
@@ -2204,35 +2178,13 @@ function OrderDetailInner() {
               customerId={order.customer_id}
               saldoPagato={displayInstallments.some((i) => i.type === "balance" && i.is_paid)}
               pivaImpresa={effectiveCompany?.vat_number ?? null}
-              conIva={permissions.canViewOrderAmounts && permissions.canViewCosts}
               conImporti={permissions.canViewOrderAmounts}
+              onIvaRitenute={() => vaiAllaFinanza(permissions.canViewOrderAmounts && permissions.canViewCosts ? "section-iva-commessa" : "section-ritenute")}
             />
             </div>}
 
-            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts && (
-              <ErrorBoundary fallback={<p role="alert" className="rounded-lg border bg-background p-4 text-sm">{t("IVA, trattenute e cassa non disponibili.")}</p>}>
-                <IncassiMarginiCommessa orderId={id!} rate={displayInstallments} documenti={fattureCollegate}
-                  statoIncassi={installmentsError || fattureCommessaQuery.isError ? "errore"
-                    : installmentsPending || fattureCommessaQuery.isPending ? "in_caricamento" : "pronto"}
-                  residuoContratto={Math.max(0, Math.round((cashTotalGross - collectedGross) * 100) / 100)}
-                  incassato={collectedGross}
-                  conCommerciali={permissions.canViewMargins}
-                  conRitenuteBancarie={permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota)}
-                  apriRegistroBancario={permissions.canViewPrimaNota}
-                  vaiA={vaiAllaFinanza} />
-              </ErrorBoundary>
-            )}
-
-            {/* Margini e costi (01/11/2026): dopo il conto economico, le provvigioni dei venditori (sono un
-                costo), chi finanzia il cantiere coi movimenti veri e la previsione sui materiali. Stavano
-                in fondo agli incassi, dove nessuno le trovava. */}
-            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && (
-              <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Provvigioni non disponibili. Ricarica la pagina per riprovare.")}</p>}>
-                <div id="section-provvigioni" className="scroll-mt-24">
-                  <OrderCommissions orderId={id!} totalAmount={agreedAmount} collectedAmount={collectedAmount} vatRate={order.vat_rate ?? 22} readOnly={permissions.solaLettura} />
-                </div>
-              </ErrorBoundary>
-            )}
+            {/* Chi finanzia il cantiere sta subito sotto il conto economico (22/12/2026): in fondo,
+                dopo trattenute e provvigioni, non lo trovava nessuno. */}
             {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts && (
               <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Movimenti di cassa non disponibili. Ricarica la pagina per riprovare.")}</p>}>
                 <EsposizioneCommessa
@@ -2254,6 +2206,34 @@ function OrderDetailInner() {
               </ErrorBoundary>
             )}
 
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts && (
+              <ErrorBoundary fallback={<p role="alert" className="rounded-lg border bg-background p-4 text-sm">{t("IVA, trattenute e cassa non disponibili.")}</p>}>
+                <IncassiMarginiCommessa orderId={id!} rate={displayInstallments} documenti={fattureCollegate}
+                  statoIncassi={installmentsError || fattureCommessaQuery.isError ? "errore"
+                    : installmentsPending || fattureCommessaQuery.isPending ? "in_caricamento" : "pronto"}
+                  residuoContratto={Math.max(0, Math.round((cashTotalGross - collectedGross) * 100) / 100)}
+                  incassato={collectedGross}
+                  conCommerciali={permissions.canViewMargins}
+                  conRitenuteBancarie={permissions.isAdmin || (role === "accountant" && permissions.canViewPrimaNota)}
+                  apriRegistroBancario={permissions.canViewPrimaNota}
+                  vaiA={vaiAllaFinanza} />
+              </ErrorBoundary>
+            )}
+
+            {/* Senza il riquadro completo IVA e ritenute restano raggiungibili: le ritenute non dipendono dai costi. */}
+            {activeEconomiaView === "margini" && !(incassiAffidabili && permissions.canViewOrderAmounts && permissions.canViewCosts) && (
+              <IvaRitenuteCommessa orderId={id!} conIva={permissions.canViewOrderAmounts && permissions.canViewCosts} />
+            )}
+
+            {/* Margini e costi (01/11/2026): dopo il conto economico, le provvigioni dei venditori (sono un
+                costo). Stavano in fondo agli incassi, dove nessuno le trovava. */}
+            {activeEconomiaView === "margini" && incassiAffidabili && permissions.canViewMargins && permissions.canViewOrderAmounts && (
+              <ErrorBoundary fallback={<p role="alert" className="rounded-lg border border-amber-300 p-4">{t("Provvigioni non disponibili. Ricarica la pagina per riprovare.")}</p>}>
+                <div id="section-provvigioni" className="scroll-mt-24">
+                  <OrderCommissions orderId={id!} totalAmount={agreedAmount} collectedAmount={collectedAmount} readOnly={permissions.solaLettura} />
+                </div>
+              </ErrorBoundary>
+            )}
             {/* Errori e perdite: il riquadro parla dell'azienda (ultimi 12 mesi)
                 e si registra al computer. */}
             {/* Le perdite sono importi di costo: solo a chi può vedere costi o margini. */}
@@ -2265,13 +2245,20 @@ function OrderDetailInner() {
               {/* Per privato e committente (14/11/2026): un preventivo accettato diventa lavoro extra, un contratto
                   letto con l'AI aggiorna importo, voci e rate. Solo a chi modifica le commesse e ne vede gli importi. */}
               {puoImportareNellaCommessa && (
-                <div className="mb-3 flex flex-wrap gap-2">
+                <>
                   <ImportaDaPreventivoCommessa orderId={id!} companyId={effectiveCompany.id} customerId={order.customer_id ?? null}
+                    aperto={importaVariante === "preventivo"} onAperto={(o) => setImportaVariante(o ? "preventivo" : null)}
                     onScelto={(quoteId) => setParametriUrl((p) => { const n = new URLSearchParams(p); n.set("lavoro_extra_da", quoteId); return n; }, { replace: true })} />
-                  <LeggiContrattoCommessa orderId={id!} companyId={effectiveCompany.id} perCommittente={inAppalto} />
-                </div>
+                  <LeggiContrattoCommessa orderId={id!} companyId={effectiveCompany.id} perCommittente={inAppalto}
+                    aperto={importaVariante === "contratto"} onAperto={(o) => setImportaVariante(o ? "contratto" : null)} />
+                </>
               )}
-              <OrdineVariazione orderId={id!} companyId={effectiveCompany.id} context={contestoVarianti} onOpenDocuments={()=>navigateTo({tab:"panoramica",section:"section-documenti"})} />
+              <OrdineVariazione orderId={id!} companyId={effectiveCompany.id} context={contestoVarianti} onOpenDocuments={()=>navigateTo({tab:"panoramica",section:"section-documenti"})}
+                onFase={() => navigateTo({ tab: "cantiere", cantiereView: "lavorazioni" })}
+                importa={puoImportareNellaCommessa ? {
+                  daPreventivo: order.customer_id ? () => setImportaVariante("preventivo") : undefined,
+                  daContratto: () => setImportaVariante("contratto"),
+                } : undefined} />
             </div>}
 
             {/* Le uscite verso fornitori, subappalti, ditte, professionisti, noleggi e
@@ -2571,7 +2558,8 @@ function OrderDetailInner() {
         open={creaFatturaOpen}
         onApriBozza={setFatturaInEditor}
         indirizzoLavori={order.work_address || order.indirizzo_lavori}
-        onOpenChange={setCreaFatturaOpen}
+        rataIniziale={rataDaFatturare}
+        onOpenChange={(aperto) => { setCreaFatturaOpen(aperto); if (!aperto) setRataDaFatturare(null); }}
         orderId={id!}
         orderCode={order.order_code}
         orderDescription={order.description}
@@ -2585,6 +2573,7 @@ function OrderDetailInner() {
         }
         installments={displayInstallments}
       />
+      <FatturazioneSpentaDialog open={fatturazioneSpenta} onOpenChange={setFatturazioneSpenta} puoAttivare={permissions.isAdmin} />
       {fatturaInEditor && <EditorFatturaCommessa key={fatturaInEditor} id={fatturaInEditor} onChiudi={chiudiEditorFattura} />}
 
       {/* Crea DDT Dialog — prefill from order items */}

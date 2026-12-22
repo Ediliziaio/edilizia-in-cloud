@@ -34,7 +34,7 @@ const eur = (v: number | null | undefined) => (v == null ? "—" : formatCurrenc
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
 const segno = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 
-/** Scostamento con testo e simbolo, non solo colore. `costo`: in più è sfavorevole. */
+/** La freccia segue il segno del numero; colore, suggerimento e testo dicono se è sfavorevole (`costo`: in più lo è). */
 function Delta({ v, costo, punti }: { v: number | null; costo?: boolean; punti?: boolean }) {
   const t = useT();
   if (v == null) return <span className="text-muted-foreground">—</span>;
@@ -44,8 +44,8 @@ function Delta({ v, costo, punti }: { v: number | null; costo?: boolean; punti?:
     ? `${segno(v)}${Math.abs(v).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} p.p.`
     : `${segno(v)}${formatCurrency(Math.abs(v))}`;
   return (
-    <span className={cn("font-medium", sfavorevole ? "text-red-700" : "text-emerald-700")}>
-      <span aria-hidden="true">{sfavorevole ? "▼ " : "▲ "}</span>{testo}
+    <span title={sfavorevole ? t("sfavorevole") : t("favorevole")} className={cn("font-medium", sfavorevole ? "text-red-700" : "text-emerald-700")}>
+      <span aria-hidden="true">{v > 0 ? "▲ " : "▼ "}</span>{testo}
       <span className="sr-only"> {sfavorevole ? t("sfavorevole") : t("favorevole")}</span>
     </span>
   );
@@ -560,7 +560,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         <span className="text-muted-foreground">Impegni residui {eur(p.voci.reduce((s,v)=>s+v.coperto,0))} · Altre spese previste {p.voci.some(v=>v.libero==null)?"da stimare":eur(p.voci.reduce((s,v)=>s+(v.libero??0),0))}</span>
       </div>}
       <div className="ce-foglio mt-3 overflow-auto rounded-lg border" role="region" aria-labelledby="ce-fine-lavori" tabIndex={0}>
-        <table className="w-full min-w-[310px] table-fixed text-xs md:min-w-[860px] md:text-sm">
+        <table className="w-full table-fixed text-xs md:min-w-[860px] md:text-sm">
           <thead>
             <tr className="h-10 bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
               <th scope="col" className="pl-2 text-left font-medium">{t("Voce")}</th>

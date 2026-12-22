@@ -864,7 +864,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         : await supabase.rpc("commessa_salva", salvataggio);
 
       if (error) {
-        // Niente è stato scritto: la pagina chiede il motivo e risalva (20291231150800). È una
+        // Niente è stato scritto: la pagina chiede il motivo e risalva (20291231180800). È una
         // domanda, non un errore: lanciandolo l'app mostrerebbe anche «Operazione non riuscita».
         if (!args?.motivo && oltreContratto(error)) return { sottoFasi: limiteDaErrore(error) };
         // PT409 è il conflitto di versione (40001 resta compatibile coi vecchi server): lo diciamo con il messaggio che la

@@ -1,5 +1,5 @@
 -- SOLA LETTURA. Non eseguita in produzione da chi l'ha scritta (22/12/2026, conto economico V01).
--- Commesse il cui margine cambia con 20291231150700 perché una fattura d'acquisto è stata
+-- Commesse il cui margine cambia con 20291231180700 perché una fattura d'acquisto è stata
 -- annullata per intero da una nota di credito e poi rifatta sullo stesso ordine.
 -- «costo_in_piu» è l'impegno che torna sull'ordine: il margine scende della stessa cifra.
 -- Si lancia PRIMA della migrazione; dopo, le stesse righe mostrano lo stesso importo.

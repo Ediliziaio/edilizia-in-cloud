@@ -42,14 +42,34 @@ async function righe<T>(richiesta: PromiseLike<{ data: T[] | null; error: unknow
 
 const blocchi = <T,>(tutti: T[]) => Array.from({ length: Math.ceil(tutti.length / BLOCCO) }, (_, i) => tutti.slice(i * BLOCCO, (i + 1) * BLOCCO));
 
-async function leggiCosti(orderId: string): Promise<Lettura<CostoAffidabilita>> {
+/**
+ * Gli ordini le cui righe sono tutte di articoli con una fase: «Costi per fase» mette il loro costo
+ * su quelle fasi (acquistiPerFase, economiaFasi), quindi qui non è un costo senza fase.
+ */
+async function ordiniConFase(ids: string[]): Promise<Set<string>> {
+  const gruppi = await Promise.all(blocchi(ids).map((g) => righe<{ purchase_order_id: string; order_item_id: string | null }>(
+    db.from("purchase_order_items").select("purchase_order_id, order_item_id").in("purchase_order_id", g).order("id").limit(LIMITE_RIGHE))));
+  // Una lettura al tetto può aver perso righe: non si dà la fase per buona.
+  const acquisti = gruppi.flatMap((g) => (g.length >= LIMITE_RIGHE ? [] : g));
+  const idArticoli = [...new Set(acquisti.map((r) => r.order_item_id).filter((v): v is string => !!v))];
+  const articoli = await Promise.all(blocchi(idArticoli).map((g) => righe<{ id: string }>(
+    db.from("order_items").select("id").in("id", g).not("phase_id", "is", null))));
+  const conFase = new Set(articoli.flat().map((a) => a.id));
+  const buoni = new Set(acquisti.map((r) => r.purchase_order_id));
+  for (const r of acquisti) if (!r.order_item_id || !conFase.has(r.order_item_id)) buoni.delete(r.purchase_order_id);
+  return buoni;
+}
+
+async function leggiCosti(companyId: string, orderId: string): Promise<Lettura<CostoAffidabilita>> {
   const [diretti, ripartiti] = await Promise.all([
-    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("order_id", orderId).order("id").limit(LIMITE_RIGHE)),
-    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO)
+    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("company_id", companyId).eq("order_id", orderId).order("id").limit(LIMITE_RIGHE)),
+    righe<CostoAffidabilita>(db.from("company_costs").select(COSTO).eq("company_id", companyId)
       .contains("allocations", JSON.stringify([{ order_id: orderId }])).order("id").limit(LIMITE_RIGHE)),
   ]);
+  const costi = [...new Map([...diretti, ...ripartiti].map((k) => [k.id, k])).values()];
+  const ordini = await ordiniConFase([...new Set(costi.flatMap((k) => (!k.order_work_phase_id && k.purchase_order_id ? [k.purchase_order_id] : [])))]);
   return {
-    righe: [...new Map([...diretti, ...ripartiti].map((k) => [k.id, k])).values()],
+    righe: costi.map((k) => (k.purchase_order_id && ordini.has(k.purchase_order_id) ? { ...k, fase_da_articoli: true } : k)),
     troncata: diretti.length >= LIMITE_RIGHE || ripartiti.length >= LIMITE_RIGHE,
   };
 }
@@ -155,7 +175,7 @@ export function useAffidabilitaConto(orderId: string | undefined) {
     staleTime: 60_000,
     queryFn: async () => {
       const [costi, ordini, ore] = await Promise.all([
-        prova("costi", () => leggiCosti(orderId!)),
+        prova("costi", () => leggiCosti(companyId!, orderId!)),
         prova("ordini d'acquisto", () => leggiOrdini(orderId!)),
         prova("ore", () => leggiOre(orderId!)),
       ]);

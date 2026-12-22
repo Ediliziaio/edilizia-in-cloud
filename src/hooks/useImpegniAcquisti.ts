@@ -3,7 +3,7 @@ import { useEffectiveCompanyId } from '@/hooks/useEffectiveCompanyId';
 import { documentiDb as db } from '@/lib/ddt/documentiPersistenti';
 import { readAllOrderRows } from '@/lib/orders/listScope';
 import { eNotaDiCredito } from '@/lib/fatturazione/noteDiCredito';
-import { dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
+import { annullateNonRifatte, dettaglioAcquisti, totaliAcquisti, type OrdineImpegno, type CostoImpegno, type QuotaImpegno, type NotaImpegno } from '@/lib/orders/impegniAcquisti';
 
 type QuotaDocumento = QuotaImpegno & {
   fattura: {
@@ -72,6 +72,8 @@ export async function leggiImpegniAcquisti(companyId: string, orderId: string) {
   }));
   return {
     dettaglio, ...totaliAcquisti(dettaglio),
+    annullate: annullateNonRifatte(ordini, costi, [...quote, ...quoteAltrove], note)
+      .map(a => ({ ...a, numero: ordini.find(o => o.id === a.id)?.oda_number ?? null })),
     dateOrdini: ordini.flatMap(o => o.issue_date ? [o.issue_date] : []),
   };
 }

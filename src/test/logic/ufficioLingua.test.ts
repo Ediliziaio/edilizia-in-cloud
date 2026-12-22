@@ -1256,6 +1256,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/GiornaleCard.tsx",
     "src/components/orders/GiornataPersona.tsx",
     "src/components/orders/ImportaDaPreventivoCommessa.tsx",
+    "src/components/orders/FatturazioneSpentaDialog.tsx",
     "src/components/orders/ImportaFasiDaComputo.tsx",
     "src/components/orders/IncassiMarginiCommessa.tsx",
     "src/components/orders/InlineEditableDatesCard.tsx",

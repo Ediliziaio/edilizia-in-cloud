@@ -41,6 +41,20 @@ export function dettaglioAcquisti<T extends Ordine>(ordini: T[], costi: Costo[],
       impegno: Math.max(0, n(o.subtotal) - costo - ripartito - crediti) };
   });
 }
+/** Ordini con un costo annullato per intero da una nota di credito e non fatturato di nuovo: il
+ * programma lo tratta come un reso e libera l'ordine. Solo un avviso, i conti non cambiano.
+ * Tace quando altri costi coprono già tutto l'ordinato. */
+export function annullateNonRifatte<T extends Ordine>(ordini: T[], costi: Costo[], quote: Quota[], note: Nota[]) {
+  return dettaglioAcquisti(ordini, costi, quote, note).flatMap(o => {
+    const spese = costi.filter(c => c.purchase_order_id === o.id);
+    const sueQuote = quote.filter(q => q.purchase_order_id === o.id && vale(q));
+    const annullato = spese.filter(c => n(c.amount) <= 0.005).reduce((s, c) =>
+      s + note.filter(x => x.company_cost_id === c.id).reduce((t, x) => t + Math.abs(n(x.imponibile_totale)), 0)
+        - rifatto(c, spese, sueQuote, note), 0);
+    const importo = Math.round(Math.min(annullato, o.ordinato - o.registrato - o.impegno) * 100) / 100;
+    return importo > 0 ? [{ id: o.id, importo }] : [];
+  });
+}
 export function totaliAcquisti(righe: readonly { registrato: number; impegno: number }[]) {
   const registrato = righe.reduce((s, o) => s + o.registrato, 0);
   const impegno = righe.reduce((s, o) => s + o.impegno, 0);

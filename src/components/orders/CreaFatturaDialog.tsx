@@ -171,6 +171,8 @@ interface CreaFatturaDialogProps {
   installments: Installment[];
   /** Il cantiere: nelle fatture vere sta nella descrizione. */
   indirizzoLavori?: string | null;
+  /** La rata da cui si è cliccato «Crea fattura» (id, o `pos-N`): senza, la prima ancora da fatturare. */
+  rataIniziale?: string | null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────
@@ -323,6 +325,7 @@ export function CreaFatturaDialog({
   customerName,
   installments,
   indirizzoLavori,
+  rataIniziale,
 }: CreaFatturaDialogProps) {
   const tr = useT();
   const navigate = useNavigate();
@@ -347,6 +350,8 @@ export function CreaFatturaDialog({
   const [salScelto, setSalScelto] = useState<string | null>(null);
   const [scelteRighe, setScelteRighe] = useState<Record<string, SceltaRiga>>({});
   const [rataManualeId, setRataManualeId] = useState<string | null>(null);
+  // Rata chiesta dall'elenco: decide da dove si parte (il suo SAL, se ne ha uno, se no il suo importo).
+  const [rataRichiesta, setRataRichiesta] = useState<string | null>(null);
   const [salSenzaRata, setSalSenzaRata] = useState<string | null>(null);
   // Importo della riga «a corpo»: parte dalla rata e si cambia (il SAL vero non
   // è quasi mai quello previsto in contratto).
@@ -399,10 +404,11 @@ export function CreaFatturaDialog({
     if (contratto > 0) setQuotaArticoli(scriviPercentuale(((inst.amount || 0) / contratto) * 100));
   };
 
-  // Alla apertura: prima rata non pagata, fatturata per il suo importo.
+  // Alla apertura: la rata cliccata nell'elenco, o la prima non pagata, fatturata per il suo importo.
   useEffect(() => {
     if (open) {
-      const firstUnpaid = primaRataDaFatturare(installments);
+      const richiesta = rataIniziale ? installments.find((i) => (i.id || `pos-${i.position}`) === rataIniziale) : undefined;
+      const firstUnpaid = richiesta ?? primaRataDaFatturare(installments);
       if (firstUnpaid) {
         setRataManualeId(firstUnpaid.id || `pos-${firstUnpaid.position}`);
         applicaRata(firstUnpaid);
@@ -413,6 +419,7 @@ export function CreaFatturaDialog({
       }
       // reset composizione a ogni apertura
       setModoScelto(null);
+      setRataRichiesta(richiesta?.id ?? null);
       setSalScelto(null);
       setSalSenzaRata(null);
       setScelteRighe({});
@@ -656,10 +663,11 @@ export function CreaFatturaDialog({
   const salDaFatturare = salDisponibili.filter((s) => statoSal(s).stato === "da_fatturare");
   // Il più vecchio ancora da fatturare: prima il SAL 1, poi il 2.
   const salPredefinito = salDaFatturare[salDaFatturare.length - 1] ?? null;
-  const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salPredefinito;
+  const salRichiesto = rataRichiesta ? salDisponibili.find((s) => s.installment_id === rataRichiesta) ?? null : null;
+  const salAttivo = salDisponibili.find((s) => s.id === salScelto) ?? salRichiesto ?? salPredefinito;
 
   const caricamento = itemsLoading || fasiLoading || salLoading || documentiLoading;
-  const suggerito = modoSuggerito({
+  const suggerito: ModoFattura = rataRichiesta ? (salRichiesto ? "sal" : "importo") : modoSuggerito({
     salDaFatturare: salDaFatturare.length > 0 && residuoContratto > 0,
     fasiConQuota: fasiVendute.some((f) => f.calcolato > 0),
     rataDaFatturare: !!primaRataDaFatturare(installments),

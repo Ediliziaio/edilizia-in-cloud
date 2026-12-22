@@ -49,7 +49,7 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
       if (e1 || e2 || e3) throw e1 ?? e2 ?? e3;
       if (!q) throw new Error(t("Preventivo non trovato."));
       if (q.status !== "accettata" || q.variante_id || (giaCommessa ?? []).length > 0) {
-        throw new Error(t("Questo preventivo non è accettato, oppure è già diventato una commessa o un lavoro extra."));
+        throw new Error(t("Questo preventivo non è accettato, oppure è già diventato una commessa o una variante."));
       }
       return { q: q as TestataPerVariante, righe: (righe ?? []) as RigaPerVariante[] };
     },
@@ -70,13 +70,13 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { error } = await (supabase as any).rpc("preventivo_diventa_lavoro_extra", { p_quote: quoteId, p_variante: idVariante });
         if (error) throw new Error(error.message ?? t("Collegamento non riuscito."));
-        toast.success(t("Lavoro extra creato dal preventivo"), { description: t("Mandalo da firmare o carica la copia firmata: all'approvazione diventa una fase.") });
+        toast.success(t("Variante creata dal preventivo"), { description: t("Mandalo da firmare o carica la copia firmata: all'approvazione diventa una fase.") });
         queryClient.invalidateQueries({ queryKey: ["preventivi-committente"] });
         queryClient.invalidateQueries({ queryKey: ["preventivi-cliente"] });
         queryClient.invalidateQueries({ queryKey: ["preventivi-per-commessa"] });
       }
     } catch (e) {
-      toast.error(t("Il lavoro extra c'è, ma il preventivo non risulta collegato"), { description: messaggioErrore(e) });
+      toast.error(t("La variante c'è, ma il preventivo non risulta collegato"), { description: messaggioErrore(e) });
     } finally {
       onChiudi();
     }
@@ -87,7 +87,7 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
       <Dialog open onOpenChange={(o) => !o && onChiudi()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Lavoro extra dal preventivo")}</DialogTitle>
+            <DialogTitle>{t("Variante dal preventivo")}</DialogTitle>
             <DialogDescription>{preventivo.error instanceof Error ? preventivo.error.message : t("Preventivo non leggibile.")}</DialogDescription>
           </DialogHeader>
         </DialogContent>
@@ -99,7 +99,7 @@ export function LavoroExtraDaPreventivo({ quoteId, orderId, companyId, context, 
     <Dialog open onOpenChange={(o) => !o && onChiudi()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
-          <DialogTitle>{t("Lavoro extra dal preventivo {numero}", { numero: preventivo.data?.q.quote_number ?? "" })}</DialogTitle>
+          <DialogTitle>{t("Variante dal preventivo {numero}", { numero: preventivo.data?.q.quote_number ?? "" })}</DialogTitle>
           <DialogDescription>{t("Voci e importo vengono dal preventivo accettato. Controlla e salva.")}</DialogDescription>
         </DialogHeader>
         <OdVSection orderId={orderId} companyId={companyId} context={context} bozzaIniziale={{ id: idVariante, bozza }} onBozzaChiusa={() => void chiusa()} />
