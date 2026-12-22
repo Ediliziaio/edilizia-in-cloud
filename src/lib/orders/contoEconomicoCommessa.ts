@@ -177,6 +177,27 @@ export function acquistiPerVoce(
   return voci;
 }
 
+const daSpostare = (k?: Partial<Record<VoceConto, number>>) => VOCI_ORDINE.map((voce) => c(f(k?.[voce])));
+/** La divisione regge se non sposta più di quanto la vista conta come acquisti. */
+const divisioneCoerente = (acquisti: number, k?: Partial<Record<VoceConto, number>>) => {
+  const importi = daSpostare(k);
+  return importi.every((v) => v >= 0) && c(importi.reduce((s, v) => s + v, 0)) <= c(f(acquisti));
+};
+
+/**
+ * Le tre divisioni che servono alla scheda della commessa, coerenti fra loro: se quella del
+ * consuntivo non regge sul totale della vista, anche impegni e registrato restano in Materiali.
+ */
+export function dividiAcquisti(ordini: Parameters<typeof acquistiPerVoce>[0], acquistiVista: number) {
+  const tutto = acquistiPerVoce(ordini);
+  const divisi = divisioneCoerente(acquistiVista, tutto);
+  const parte = (quale: "tutto" | "registrato" | "impegno"): Partial<Record<VoceConto, number>> => {
+    const voci = acquistiPerVoce(ordini, quale);
+    return divisi ? voci : { materiali: c(Object.values(voci).reduce((s, v) => s + v, 0)) };
+  };
+  return { tutto: parte("tutto"), registrato: parte("registrato"), impegno: parte("impegno") };
+}
+
 export function contoEconomicoCommessa(input: {
   ricavi: number;
   ricaviBudget?: number;
@@ -223,10 +244,8 @@ export function contoEconomicoCommessa(input: {
 
   // Gli ordini di noleggio, posa e professionisti escono da Materiali per la stessa cifra: il totale
   // non cambia. Se la divisione supera gli acquisti della vista le due letture non sono allineate: niente si sposta.
-  const ordini = { subappalti: 0, professionisti: 0, noleggi: 0 };
-  for (const voce of VOCI_ORDINE) ordini[voce] = c(f(k.acquistiPerVoce?.[voce]));
-  const spostati = c(ordini.subappalti + ordini.professionisti + ordini.noleggi);
-  if (spostati > c(f(k.acquisti)) || VOCI_ORDINE.some((voce) => ordini[voce] < 0)) for (const voce of VOCI_ORDINE) ordini[voce] = 0;
+  const [subappalti, professionisti, noleggi] = divisioneCoerente(k.acquisti, k.acquistiPerVoce) ? daSpostare(k.acquistiPerVoce) : [0, 0, 0];
+  const ordini = { subappalti, professionisti, noleggi };
   const acquistiMateriali = f(k.acquisti) - ordini.subappalti - ordini.professionisti - ordini.noleggi;
 
   const persone = Math.min(f(k.persone), f(k.manodopera));

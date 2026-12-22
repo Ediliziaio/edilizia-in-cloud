@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acquistiPerVoce, contoEconomicoCommessa, voceDaTipoFornitore, type ConsuntivoCommessa } from "@/lib/orders/contoEconomicoCommessa";
+import { acquistiPerVoce, dividiAcquisti, contoEconomicoCommessa, voceDaTipoFornitore, type ConsuntivoCommessa } from "@/lib/orders/contoEconomicoCommessa";
 import { quotaCostoDiretto } from "@/hooks/useCostiDirettiPerTipo";
 
 const consuntivo = (p: Partial<ConsuntivoCommessa> = {}): ConsuntivoCommessa => ({
@@ -159,6 +159,12 @@ describe("gli ordini d'acquisto nella voce del loro fornitore", () => {
     const prima = conto({}), dopo = conto({ acquistiPerVoce: { noleggi: 20000.01 } });
     expect(voci(dopo)).toEqual(voci(prima));
     expect(voci(conto({ acquistiPerVoce: { errori: 500, manodopera: 500 } }))).toEqual(voci(prima));
+  });
+
+  it("consuntivo, registrato e impegni restano coerenti anche quando la divisione non regge", () => {
+    expect(dividiAcquisti(ordini, 20000).impegno).toEqual({ noleggi: 3000, materiali: 1500 });
+    // La vista conta meno di quanto si sposterebbe: tutto in Materiali, impegni compresi.
+    expect(dividiAcquisti(ordini, 9000)).toEqual({ tutto: { materiali: 20000 }, registrato: { materiali: 15500 }, impegno: { materiali: 4500 } });
   });
 
   it("i centesimi non si perdono nel dividere", () => {
