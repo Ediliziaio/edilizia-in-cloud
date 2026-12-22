@@ -76275,5 +76275,7 @@ const dizionario: Dizionario = {
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· linii, numerele capitolelor, totaluri și supratitlu",
   "Controllo merce non fatturata non disponibile": "Verificarea mărfii nefacturate nu este disponibilă",
   "Conto economico non generato: alcuni dati non sono stati letti.": "Contul de profit și pierdere nu a fost generat: unele date nu au putut fi citite.",
+  "Perdita minima dopo struttura": "Pierdere minimă după cheltuielile de structură",
+  "Perdita già certa: almeno {importo}.": "Pierdere deja sigură: cel puțin {importo}.",
 };
 export default dizionario;

@@ -75978,5 +75978,7 @@ const dizionario: Dizionario = {
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· filets, numéros des chapitres, totaux et surtitre",
   "Controllo merce non fatturata non disponibile": "Contrôle des marchandises non facturées indisponible",
   "Conto economico non generato: alcuni dati non sono stati letti.": "Compte de résultat non généré : certaines données n'ont pas pu être lues.",
+  "Perdita minima dopo struttura": "Perte minimale après frais de structure",
+  "Perdita già certa: almeno {importo}.": "Perte déjà certaine : au moins {importo}.",
 };
 export default dizionario;

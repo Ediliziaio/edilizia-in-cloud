@@ -70,6 +70,8 @@ export interface PrevisioneAFinire {
   costiFinaliNoti: number;
   /** Ricavi finali − costi già certi: con stime mancanti il margine diretto non può essere più alto di così. */
   margineDirettoMassimo: number;
+  /** Lo stesso limite tolta la quota di struttura; null = struttura finale non nota. */
+  margineDopoStrutturaMassimo: number | null;
   /** Tutte le variazioni, ordinate per impatto assoluto sul margine. */
   cause: CausaScostamento[];
 }
@@ -171,6 +173,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
     stimaCompleta: vociDaStimare.length === 0 && sA != null && sC != null && dopo.finale != null,
     vociDaStimare, cause: tutte,
     costiFinaliNoti: euro(noti), margineDirettoMassimo: euro(rF - noti),
+    margineDopoStrutturaMassimo: strutt.finale == null ? null : euro(rF - noti - strutt.finale),
   };
 }
 

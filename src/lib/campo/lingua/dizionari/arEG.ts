@@ -75978,5 +75978,7 @@ const dizionario: Dizionario = {
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· الخطوط وأرقام الفصول والإجماليات والعنوان العلوي",
   "Controllo merce non fatturata non disponibile": "التحقق من البضاعة غير المفوترة غير متاح",
   "Conto economico non generato: alcuni dati non sono stati letti.": "لم يتم إنشاء الحساب الاقتصادي: تعذرت قراءة بعض البيانات.",
+  "Perdita minima dopo struttura": "الحد الأدنى للخسارة بعد مصاريف الهيكل",
+  "Perdita già certa: almeno {importo}.": "خسارة مؤكدة: على الأقل {importo}.",
 };
 export default dizionario;

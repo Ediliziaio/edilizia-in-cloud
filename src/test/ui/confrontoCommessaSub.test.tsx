@@ -188,6 +188,22 @@ it("008 distingue la perdita già a budget dallo scostamento, anche nella vista 
   vista.rerender(renderizza(true, "008"));
   expect(vista.container.textContent).toContain("Perdita minima sui costi noti · 579,33");
   expect(vista.container.textContent).toContain("Per chiudere il finale manca la stima di: Altro.");
+  fireEvent.click(screen.getByRole("button", { name: "Fine lavori" }));
+  expect(vista.container.textContent).toContain("Perdita minima sui costi noti · 579,33");
+  const limite = screen.getByRole("cell", { name: /^≤ -?−?579,33/ });
+  expect(limite.className).toContain("text-red-700");
+  expect(vista.container.textContent).toMatch(/≥ 16\.379,33/);
+  fireEvent.click(screen.getByRole("button", { name: "Margine diretto" }));
+  fireEvent.click(screen.getByRole("button", { name: "Come si calcola" }));
+  expect(screen.getByRole("dialog").textContent).toMatch(/≤ .?579,33/);
+});
+
+it("con la struttura nota la perdita minima la comprende, anche se il margine diretto resta positivo", () => {
+  const vista = render(<PrevisioneFineLavori orderId="008" mostraMargini maturatoStimato={false} impegniOda={0} subappaltiDaMaturare={0}
+    ricavi={{ budget: 1000, maturati: 500, finali: 1000 }} struttura={{ budget: 300, maturata: 100, futura: 200 }}
+    righe={[{ key: "manodopera", label: "Manodopera", preventivo: 900, consuntivo: 900, gruppo: "diretti" }]} />);
+  expect(vista.container.textContent).toContain("Perdita minima dopo struttura · 200,00");
+  expect(vista.container.textContent).toMatch(/≤ .?200,00/);
 });
 
 it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare", () => {

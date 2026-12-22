@@ -202,7 +202,13 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const periodo = vista === "fine" ? "finale" : "consuntivo";
   const limiteGrafico = vista === "fine" && p.margineDiretto.finale == null;
   const strutturaNota = p.struttura[periodo] != null;
-  const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
+  const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDopoStrutturaMassimo ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
+  // A finale aperto si mostra il limite già certo: una perdita certa non diventa un trattino.
+  const limiti = {
+    costi: `≥ ${formatCurrency(p.costiFinaliNoti)}`,
+    diretto: `≤ ${formatCurrency(p.margineDirettoMassimo)}`,
+    dopo: p.margineDopoStrutturaMassimo == null ? undefined : `≤ ${formatCurrency(p.margineDopoStrutturaMassimo)}`,
+  };
   const titoloMargine = strutturaNota ? t("Margine dopo struttura") : t("Margine diretto");
   const margine = strutturaNota ? p.margineDopoStruttura : p.margineDiretto;
   const percento = (m: number | null, r: number | null) => (m == null || r == null || r <= 0 ? null : Math.round((m / r) * 10000) / 100);
@@ -211,14 +217,14 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   // una voce cade sotto la colonna a cui appartiene.
   const cella = "whitespace-nowrap px-1 py-1.5 text-right tabular-nums max-md:text-[11px] md:px-2";
   const nasc = { budget: "max-md:hidden", oggi: vista === "fine" ? "max-md:hidden" : "", finire: "max-md:hidden", finale: vista === "oggi" ? "max-md:hidden" : "" };
-  const valori = ({ c, forte, costo, margineRiga, limite }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string }) => {
+  const valori = ({ c, forte, costo, margineRiga, limite, perdita }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean }) => {
     const tono = (v: number | null) => (margineRiga && v != null ? (v >= 0 ? "text-emerald-700" : "text-red-700") : "");
     return (
       <>
         <td className={cn(cella, nasc.budget, tono(c.budget))}>{eur(c.budget)}</td>
         <td className={cn(cella, nasc.oggi, tono(c.consuntivo))}>{eur(c.consuntivo)}</td>
         <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{eur(c.aFinire)}</td>
-        <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && "text-muted-foreground")}
+        <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && (perdita ? "text-red-700" : "text-muted-foreground"))}
           title={c.finale == null && limite ? t("Solo i costi già certi: mancano le stime delle voci da stimare.") : undefined}>{c.finale == null && limite ? limite : eur(c.finale)}</td>
         <td className={cn(cella,"ce-delta-cella")}>{margineRiga && c.delta === 0 && (c.finale ?? 0) < 0
             ? <span className="text-red-700">Perdita a budget</span>
@@ -351,7 +357,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     );
   };
 
-  const totale = ({ label, c, nota, forte, costo, margineRiga, limite, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; spiega: Totale }) => {
+  const totale = ({ label, c, nota, forte, costo, margineRiga, limite, perdita, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean; spiega: Totale }) => {
     const mostraCause = periodo === "finale" && spiega === (strutturaNota ? "margineDopo" : "margineDiretto");
     const extra = mostraCause ? <>
           <div className="max-w-xl py-1">
@@ -396,7 +402,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
         )}
       </th>
-      {valori({ c, forte, costo, margineRiga, limite })}
+      {valori({ c, forte, costo, margineRiga, limite, perdita })}
     </tr>
     {contenuto && aperte[key] && (
       <tr className="bg-muted/20">
@@ -491,7 +497,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             {risultatoFinale < 0 && (
               <p role="status" className="flex items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-300">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                {p.margineDiretto.finale == null ? "Perdita minima sui costi noti" :
+                {p.margineDiretto.finale == null ? (p.margineDopoStrutturaMassimo == null ? "Perdita minima sui costi noti" : t("Perdita minima dopo struttura")) :
                   p.margineDopoStruttura.finale == null ? "Perdita diretta prevista" : "Perdita prevista dopo struttura"}
                 {" · "}{eur(-risultatoFinale)}
               </p>
@@ -566,9 +572,9 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               </tr>
               {aperte.subappalti && contratti(null)}
             </>}
-            {totale({ label: t("Costi diretti"), c: p.costiDiretti, forte: true, costo: true, spiega: "costi", limite: `≥ ${formatCurrency(p.costiFinaliNoti)}` })}
+            {totale({ label: t("Costi diretti"), c: p.costiDiretti, forte: true, costo: true, spiega: "costi", limite: limiti.costi })}
             {props.mostraMargini && <>
-              {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: `≤ ${formatCurrency(p.margineDirettoMassimo)}` })}
+              {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: limiti.diretto, perdita: p.margineDirettoMassimo < 0 })}
               <tr className="border-t text-muted-foreground">
                 <th scope="row" className="pl-7 py-2 text-left font-medium">{t("Margine diretto %")}</th>
                 {(["budget", "consuntivo", "aFinire", "finale"] as const).map((key, i) => (
@@ -579,7 +585,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 <td className={cella}>—</td>
               </tr>
               {totale({ label: t("Quota struttura"), c: p.struttura, costo: true, spiega: "struttura" })}
-              {totale({ label: t("Margine dopo struttura"), c: p.margineDopoStruttura, forte: true, margineRiga: true, spiega: "margineDopo",
+              {totale({ label: t("Margine dopo struttura"), c: p.margineDopoStruttura, forte: true, margineRiga: true, spiega: "margineDopo", limite: limiti.dopo, perdita: (p.margineDopoStrutturaMassimo ?? 0) < 0,
                 nota: t("gestionale, non l'utile dell'azienda") })}
               {strutturaNota && (
               <tr className="border-t">
@@ -638,19 +644,19 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             note: [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
           costi: { titolo: t("Costi diretti"), descrizione: t("La somma delle voci di costo del cantiere. Clicca una voce per vederne fatture e costi."),
             righe: [...p.voci.map((v, i) => r(v.key, t(v.label), v, { segno: i === 0 ? "" : "+", ...(props.orderId && VOCI_DA_FATTURE.has(v.key) ? { onApri: () => apriVoce(v) } : {}) })),
-              r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true })],
+              r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true, limite: limiti.costi })],
             note: [t("Ad oggi: costi già maturati. A finire: ordini e contratti già firmati più quello che resta da spendere.")] },
           margineDiretto: { titolo: t("Margine diretto"), descrizione: t("Ricavi meno costi diretti, prima delle spese di struttura."),
-            righe: [r("ricavi", t("Ricavi"), contr), r("costi", t("Costi diretti"), p.costiDiretti, { segno: "−" }), r("margine", t("Margine diretto"), p.margineDiretto, { segno: "=", forte: true })],
+            righe: [r("ricavi", t("Ricavi"), contr), r("costi", t("Costi diretti"), p.costiDiretti, { segno: "−", limite: limiti.costi }), r("margine", t("Margine diretto"), p.margineDiretto, { segno: "=", forte: true, limite: limiti.diretto })],
             note: [fonteMaturato] },
           struttura: { titolo: t("Quota struttura"), descrizione: t("La parte delle spese fisse dell'azienda che tocca a questa commessa."),
             righe: [r("struttura", t("Quota struttura"), p.struttura, { forte: true })],
             note: [t("Le spese fisse (ufficio, affitti, personale non di cantiere) si dividono tra le commesse secondo le date dei lavori."), t("Ad oggi: la parte del periodo già trascorsa. A finire: quella che manca fino a fine lavori.")] },
           margineDopo: { titolo: t("Margine dopo struttura"), descrizione: t("Margine diretto meno la quota di struttura: è un dato gestionale, non l'utile dell'azienda."),
-            righe: [r("diretto", t("Margine diretto"), p.margineDiretto), r("struttura", t("Quota struttura"), p.struttura, { segno: "−" }), r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { segno: "=", forte: true })],
+            righe: [r("diretto", t("Margine diretto"), p.margineDiretto, { limite: limiti.diretto }), r("struttura", t("Quota struttura"), p.struttura, { segno: "−" }), r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { segno: "=", forte: true, limite: limiti.dopo })],
             note: [fonteMaturato] },
           marginePct: { titolo: t("Margine %"), descrizione: t("Margine dopo struttura diviso i ricavi della stessa colonna."),
-            righe: [r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura), r("ricavi", t("Ricavi"), contr, { segno: "÷" }), r("pct", t("Margine %"), pctC, { segno: "=", forte: true, percentuale: true })],
+            righe: [r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { limite: limiti.dopo }), r("ricavi", t("Ricavi"), contr, { segno: "÷" }), r("pct", t("Margine %"), pctC, { segno: "=", forte: true, percentuale: true })],
             note: [fonteMaturato] },
         };
         const s = spieg[spiegato];

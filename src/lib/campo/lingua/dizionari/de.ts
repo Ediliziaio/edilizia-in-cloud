@@ -75978,5 +75978,7 @@ const dizionario: Dizionario = {
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· Linien, Kapitelnummern, Summen und Dachzeile",
   "Controllo merce non fatturata non disponibile": "Prüfung nicht berechneter Ware nicht verfügbar",
   "Conto economico non generato: alcuni dati non sono stati letti.": "Erfolgsrechnung nicht erstellt: einige Daten konnten nicht gelesen werden.",
+  "Perdita minima dopo struttura": "Mindestverlust nach Gemeinkosten",
+  "Perdita già certa: almeno {importo}.": "Verlust bereits sicher: mindestens {importo}.",
 };
 export default dizionario;

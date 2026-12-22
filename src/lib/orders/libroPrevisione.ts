@@ -25,7 +25,7 @@ export function libroPrevisione(p: PrevisioneAFinire, note: string[]) {
       const forte =
         n === 1 ||
         ["Costi diretti", "Margine diretto", "Margine dopo struttura"].includes(
-          String(row.getCell(1).value),
+          String(row.getCell(1).value).split(" · ")[0],
         );
       row.height = n === 1 ? 26 : 21;
       row.eachCell({ includeEmpty: true }, (cell) => {

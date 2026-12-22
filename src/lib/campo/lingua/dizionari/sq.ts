@@ -76255,5 +76255,7 @@ const dizionario: Dizionario = {
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· vija, numrat e kapitujve, totale dhe mbititulli",
   "Controllo merce non fatturata non disponibile": "Kontrolli i mallit të pafaturuar nuk është i disponueshëm",
   "Conto economico non generato: alcuni dati non sono stati letti.": "Llogaria ekonomike nuk u krijua: disa të dhëna nuk u lexuan.",
+  "Perdita minima dopo struttura": "Humbja minimale pas shpenzimeve të strukturës",
+  "Perdita già certa: almeno {importo}.": "Humbje tashmë e sigurt: të paktën {importo}.",
 };
 export default dizionario;

@@ -75978,5 +75978,7 @@ const dizionario: Dizionario = {
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· rules, chapter numbers, totals and kicker",
   "Controllo merce non fatturata non disponibile": "Check on uninvoiced goods not available",
   "Conto economico non generato: alcuni dati non sono stati letti.": "Profit and loss not generated: some data could not be read.",
+  "Perdita minima dopo struttura": "Minimum loss after overheads",
+  "Perdita già certa: almeno {importo}.": "Loss already certain: at least {importo}.",
 };
 export default dizionario;
