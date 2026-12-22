@@ -77463,5 +77463,6 @@ const dizionario: Dizionario = {
   "Le giornate più vecchie di {n1} giorni le sistema l'ufficio.": "Zilele mai vechi de {n1} zile le rezolvă biroul.",
   "Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.": "Fiecare își trimite propriile ore: șeful de șantier nu le scrie pentru ceilalți.",
   "Nessun modello scelto per le commesse nuove.": "Niciun model ales pentru comenzile noi.",
+  "Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.": "Se vor vedea din nou doar în Asistență. Contractele, termenele și intervențiile rămân; costurile se citesc în fișa fiecăreia. Le poți readuce aici oricând.",
 };
 export default dizionario;

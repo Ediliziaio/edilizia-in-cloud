@@ -120,7 +120,7 @@ it("portate dentro: nessun messaggio, automazione o fase, e una seconda volta no
     .toEqual([{ k: "generale", c: "O-2", n: null, w: null, r: false }, { k: "commessa", c: "MAN-0001", n: "Mario Rossi", w: "Via Verdi 1", r: false }, { k: "commessa", c: "MAN-0003", n: "Bianchi Srl", w: null, r: false }]);
   expect(await righe(`select 1 from impianti_cliente where id='${ESTRANEA}' and commessa_manutenzione_id is not null`)).toEqual([]);
   // Un cantiere vero, invece, continua ad avvisare come prima.
-  await db.exec(`insert into orders(company_id,description,order_code) values('${AZIENDA}','Cantiere','O-9')`);
+  await db.exec(`insert into orders(company_id,description,order_code) values('${AZIENDA}','Cantiere','C-9')`);
   expect((await righe<{ chi: string }>("select chi from partito order by chi")).map((r) => r.chi)).toEqual(
     ["automation_on_order_insert", "global_webhook_record_event", "ia_order_created", "trg_fire_order_automation", "trg_flusso_su_commessa_nuova"]);
   await db.exec("delete from partito");
@@ -155,13 +155,25 @@ it("la garanzia decisa dopo riporta il costo sul cantiere che ha installato, e v
   expect(await dove()).toEqual({ t: sotto.id, c: sotto.id });
 });
 
+it("la garanzia senza commessa scelta va da sola sul cantiere, e un motivo qualunque non sposta niente", async () => {
+  await db.exec(`insert into tickets(id,company_id,impianto_id,motivo_gratuito,costo_materiale) values('${u(74)}','${AZIENDA}','${CALDAIA}','garanzia',9);
+    alter table tickets disable trigger manutenzione_intervento_sulla_sottocommessa;
+    insert into tickets(id,company_id,impianto_id,order_id,costo_materiale) values('${u(75)}','${AZIENDA}','${CALDAIA}','${INSTALLAZIONE}',4);
+    alter table tickets enable trigger manutenzione_intervento_sulla_sottocommessa;
+    update tickets set motivo_gratuito='cortesia' where id='${u(75)}'`);
+  expect(await righe(`select order_id o from company_costs where ticket_id in ('${u(74)}','${u(75)}')`)).toEqual([{ o: INSTALLAZIONE }, { o: INSTALLAZIONE }]);
+  await db.exec(`delete from company_costs where ticket_id in ('${u(74)}','${u(75)}'); delete from tickets where id in ('${u(74)}','${u(75)}')`);
+});
+
 it("entrano gli interventi aperti, non quelli già chiusi, e nessuno viene avvisato", async () => {
-  await db.exec(`insert into tickets(id,company_id,impianto_id,status,costo_materiale) values('${u(81)}','${AZIENDA}','${CONDIZIONATORE}','aperto',7),('${u(82)}','${AZIENDA}','${CONDIZIONATORE}','chiuso',800);
-    insert into impianti_cliente(id,company_id,customer_id,tipo_impianto,codice) values('${CONDIZIONATORE}','${AZIENDA}','${BIANCHI}','climatizzatore','MAN-0009');
+  await db.exec(`insert into tickets(id,company_id,impianto_id,status,costo_materiale) values('${u(81)}','${AZIENDA}','${CONDIZIONATORE}','aperto',7),('${u(82)}','${AZIENDA}','${CONDIZIONATORE}','chiuso',800),('${u(83)}','${AZIENDA}','${CONDIZIONATORE}','preventivo_rifiutato',90);
+    insert into tickets(id,company_id,impianto_id,motivo_gratuito) values('${u(84)}','${AZIENDA}','${CONDIZIONATORE}','garanzia');
+    insert into orders(id,company_id,description,customer_id,order_code) values('${u(51)}','${AZIENDA}','Posa clima','${BIANCHI}','O-51'); delete from partito;
+    insert into impianti_cliente(id,company_id,customer_id,order_id,tipo_impianto,codice) values('${CONDIZIONATORE}','${AZIENDA}','${BIANCHI}','${u(51)}','climatizzatore','MAN-0009');
     delete from internal_automation_queue; delete from internal_automation_enrollments;`);
   await porta([CONDIZIONATORE]);
   const sotto = await sottoDi(CONDIZIONATORE);
-  expect(await righe(`select order_id o from tickets where id in ('${u(81)}','${u(82)}') order by id`)).toEqual([{ o: sotto.id }, { o: null }]);
+  expect(await righe(`select order_id o from tickets where id in ('${u(81)}','${u(82)}','${u(83)}','${u(84)}') order by id`)).toEqual([{ o: sotto.id }, { o: null }, { o: null }, { o: u(51) }]);
   expect(await righe("select 1 from internal_automation_queue union all select 1 from internal_automation_enrollments")).toEqual([]);
 });
 

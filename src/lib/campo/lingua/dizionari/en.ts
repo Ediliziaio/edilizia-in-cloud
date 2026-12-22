@@ -77166,5 +77166,6 @@ const dizionario: Dizionario = {
   "Le giornate più vecchie di {n1} giorni le sistema l'ufficio.": "Days older than {n1} days are fixed by the office.",
   "Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.": "Everyone sends their own hours: the site foreman does not enter them for others.",
   "Nessun modello scelto per le commesse nuove.": "No template chosen for new jobs.",
+  "Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.": "They will show only in Support again. Contracts, due dates and visits stay; costs are shown on each item's page. You can bring them back here any time.",
 };
 export default dizionario;

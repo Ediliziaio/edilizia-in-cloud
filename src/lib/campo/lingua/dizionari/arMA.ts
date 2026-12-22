@@ -77166,5 +77166,6 @@ const dizionario: Dizionario = {
   "Le giornate più vecchie di {n1} giorni le sistema l'ufficio.": "النهارات لي قدم من {n1} يام كيقادهم المكتب.",
   "Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.": "كل واحد كيصيفط السوايع ديالو: شاف الورش ما كيكتبهمش للآخرين.",
   "Nessun modello scelto per le commesse nuove.": "ما تختار حتى نموذج للأوراش الجداد.",
+  "Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.": "غادي يبانو غير فالمساعدة. العقود والمواعيد والتدخلات كيبقاو؛ والمصاريف كتقراهم فالبطاقة ديال كل وحدة. تقدر ترجعهم هنا فوقما بغيتي.",
 };
 export default dizionario;

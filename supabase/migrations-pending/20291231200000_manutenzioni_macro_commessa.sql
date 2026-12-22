@@ -183,7 +183,7 @@ begin
   -- Un intervento già assegnato resta dov'è, salvo quando si decide (o si toglie) la garanzia.
   if new.impianto_id is null
      or (tg_op = 'UPDATE' and new.order_id is not null
-         and (new.motivo_gratuito = 'garanzia') is not distinct from (old.motivo_gratuito = 'garanzia')) then
+         and coalesce(new.motivo_gratuito = 'garanzia', false) = coalesce(old.motivo_gratuito = 'garanzia', false)) then
     return new;
   end if;
   select o.id, i.order_id into v_sotto, v_installazione
@@ -191,8 +191,10 @@ begin
     join public.orders o on o.id = i.commessa_manutenzione_id and o.deleted_at is null
    where i.id = new.impianto_id and i.company_id = new.company_id;
   -- La garanzia la paga il cantiere che ha installato, non la manutenzione.
-  if v_installazione is not null and new.order_id = v_sotto and new.motivo_gratuito = 'garanzia' then
-    new.order_id := v_installazione;
+  if new.motivo_gratuito = 'garanzia' and v_installazione is not null and v_sotto is not null then
+    if new.order_id is null or new.order_id = v_sotto then
+      new.order_id := v_installazione;
+    end if;
   elsif v_sotto is not null
      and (new.order_id is null or (new.order_id = v_installazione and new.motivo_gratuito is distinct from 'garanzia')) then
     new.order_id := v_sotto;
@@ -275,7 +277,7 @@ begin
   end if;
 
   for r in
-    select i.id, i.codice, i.customer_id, i.tipo_impianto, i.marca, i.modello, i.commessa_manutenzione_id,
+    select i.id, i.codice, i.customer_id, i.order_id as installazione, i.tipo_impianto, i.marca, i.modello, i.commessa_manutenzione_id,
            coalesce(nullif(btrim(p.business_name), ''), nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), 'Cliente') as cliente,
            (select coalesce(nullif(btrim(w.work_address), ''), nullif(btrim(w.indirizzo_lavori), ''))
               from public.orders w where w.id = i.order_id and w.company_id = p_azienda) as indirizzo,
@@ -360,9 +362,11 @@ begin
       end if;
       -- Gli interventi ancora aperti e senza commessa vengono con lei. Quelli chiusi no: il loro costo
       -- comparirebbe oggi nei conti di mesi già passati. Restano nella storia della scheda.
-      update public.tickets t set order_id = v_sotto
+      -- Le riparazioni in garanzia vanno sul cantiere che ha installato.
+      update public.tickets t
+         set order_id = case when t.motivo_gratuito = 'garanzia' then coalesce(r.installazione, v_sotto) else v_sotto end
        where t.impianto_id = r.id and t.company_id = p_azienda and t.order_id is null
-         and coalesce(t.status::text, '') not in ('risolto', 'chiuso', 'annullato');
+         and coalesce(t.status::text, '') not in ('risolto', 'chiuso', 'annullato', 'preventivo_rifiutato');
       perform private.manutenzione_zitta(r.id);
       v_toccate := v_toccate || r.id;
     end if;

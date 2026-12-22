@@ -77166,5 +77166,6 @@ const dizionario: Dizionario = {
   "Le giornate più vecchie di {n1} giorni le sistema l'ufficio.": "Los días de hace más de {n1} días los arregla la oficina.",
   "Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.": "Cada uno envía sus propias horas: el jefe de obra no las escribe por los demás.",
   "Nessun modello scelto per le commesse nuove.": "Ningún modelo elegido para las obras nuevas.",
+  "Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.": "Volverán a verse solo en Asistencia. Contratos, vencimientos e intervenciones se conservan; los costes se leen en la ficha de cada uno. Puedes traerlos aquí cuando quieras.",
 };
 export default dizionario;

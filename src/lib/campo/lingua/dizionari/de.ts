@@ -77166,5 +77166,6 @@ const dizionario: Dizionario = {
   "Le giornate più vecchie di {n1} giorni le sistema l'ufficio.": "Tage, die älter als {n1} Tage sind, korrigiert das Büro.",
   "Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.": "Jeder sendet seine eigenen Stunden: Der Bauleiter trägt sie nicht für andere ein.",
   "Nessun modello scelto per le commesse nuove.": "Keine Vorlage für neue Aufträge gewählt.",
+  "Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.": "Sie erscheinen wieder nur im Kundendienst. Verträge, Termine und Einsätze bleiben; die Kosten stehen im jeweiligen Datenblatt. Du kannst sie jederzeit hierher zurückholen.",
 };
 export default dizionario;

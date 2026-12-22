@@ -77443,5 +77443,6 @@ const dizionario: Dizionario = {
   "Le giornate più vecchie di {n1} giorni le sistema l'ufficio.": "Ditët më të vjetra se {n1} ditë i rregullon zyra.",
   "Ogni persona manda le proprie ore: il capocantiere non le scrive per gli altri.": "Secili dërgon orët e veta: përgjegjësi i kantierit nuk i shkruan për të tjerët.",
   "Nessun modello scelto per le commesse nuove.": "Asnjë model i zgjedhur për porositë e reja.",
+  "Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.": "Do të shihen sërish vetëm te Asistenca. Kontratat, afatet dhe ndërhyrjet mbeten; kostot lexohen te skeda e secilës. Mund t'i kthesh këtu kur të duash.",
 };
 export default dizionario;

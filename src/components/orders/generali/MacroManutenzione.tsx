@@ -193,7 +193,7 @@ export function MacroManutenzione({ riepilogo: r }: { riepilogo: RiepilogoGenera
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Togliere queste manutenzioni dalle commesse?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano come sono, e puoi riportarle qui quando vuoi.")}</AlertDialogDescription>
+            <AlertDialogDescription>{t("Tornano a vedersi solo in Assistenza. Contratti, scadenze e interventi restano; i costi si leggono nella scheda di ognuna. Puoi riportarle qui quando vuoi.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
