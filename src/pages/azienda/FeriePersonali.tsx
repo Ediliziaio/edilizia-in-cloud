@@ -24,18 +24,14 @@ import {
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
 import { annullaRichiestaPersonale, useCreateRichiesta } from "@/hooks/useRichieste";
 import { useAuth } from "@/contexts/AuthContext";
 import type { HrRichiesta, RichiestaTipo, RichiestaStato } from "@/types/hr";
+import { GRUPPI_TIPO_RICHIESTA, NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } from "@/lib/personale/tipiRichiesta";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -50,26 +46,8 @@ const STATO_CONFIG: Record<RichiestaStato, { label: string; icon: React.ElementT
 };
 
 // ── Tipi richiesta ─────────────────────────────────────────────────────────
-const TIPI_RICHIESTA: { value: RichiestaTipo; label: string }[] = [
-  { value: "ferie",         label: "Ferie" },
-  { value: "permesso",      label: "Permesso" },
-  { value: "malattia",      label: "Malattia" },
-  { value: "rol",           label: "ROL" },
-  { value: "smart_working", label: "Smart Working" },
-  { value: "straordinario", label: "Straordinario" },
-  { value: "trasferta",     label: "Trasferta" },
-  { value: "formazione",    label: "Formazione" },
-  { value: "cambio_turno",  label: "Cambio turno" },
-  { value: "lutto",         label: "Lutto" },
-  { value: "legge_104",     label: "Legge 104" },
-  { value: "congedo_studio", label: "Congedo studio" },
-  { value: "sciopero",      label: "Sciopero" },
-  { value: "maternita",     label: "Maternità" },
-  { value: "paternita",     label: "Paternità" },
-  { value: "infortunio",    label: "Infortunio" },
-  { value: "rimborso",      label: "Rimborso" },
-  { value: "altro",         label: "Altro" },
-];
+// Le note e le correzioni di timbratura si mandano dalla pagina delle timbrature.
+const GRUPPI = GRUPPI_TIPO_RICHIESTA.map(g => ({ ...g, tipi: g.tipi.filter(x => x !== "rettifica_timbratura" && x !== "segnalazione") }));
 
 // ── Form data ──────────────────────────────────────────────────────────────
 interface NuovaRichiestaForm {
@@ -171,7 +149,7 @@ export default function FeriePersonali() {
         tipo: form.tipo,
         data_inizio: form.data_inizio,
         data_fine: form.data_fine,
-        ore_richieste: form.ore_richieste ? Number(form.ore_richieste) : null,
+        ore_richieste: form.ore_richieste && oreAmmesse(form.tipo, form.data_inizio, form.data_fine) ? Number(form.ore_richieste) : null,
         motivo: form.motivo || null,
       });
       setDialogOpen(false);
@@ -194,8 +172,7 @@ export default function FeriePersonali() {
       else toast.info(tr("La richiesta è già stata aggiornata. Controlla il nuovo stato."));
     } catch (errore) {
       toast.error(tr("Impossibile annullare la richiesta"), {
-        description: typeof errore === "object" && errore !== null && "message" in errore
-          ? String(errore.message) : tr("Riprova tra poco."),
+        description: messaggioErrore(errore, tr("Riprova tra poco.")),
       });
     } finally {
       await qc.invalidateQueries({ queryKey: ["my-richieste", profilo.id] });
@@ -312,7 +289,7 @@ export default function FeriePersonali() {
               {mieRichieste.map(r => {
                 const cfg = STATO_CONFIG[r.stato as RichiestaStato] ?? STATO_CONFIG.in_attesa;
                 const StatusIcon = cfg.icon;
-                const tipoLabel = TIPI_RICHIESTA.find(t => t.value === r.tipo)?.label ?? r.tipo;
+                const tipoLabel = nomeTipoRichiesta(r.tipo);
                 const giorni = r.data_fine
                   ? differenceInCalendarDays(parseISO(r.data_fine), parseISO(r.data_inizio)) + 1
                   : 1;
@@ -338,9 +315,9 @@ export default function FeriePersonali() {
                           {" · "}
                           {r.ore_richieste ? `${r.ore_richieste}h` : tr(giorni === 1 ? "{n} giorno" : "{n} giorni", { n: giorni })}
                         </p>
-                        {(r as any).note_risposta && (
-                          <p className="text-xs text-red-600 mt-1 italic">
-                            {tr("Nota:")} <span dir="auto">{(r as any).note_risposta}</span>
+                        {r.note_risposta && (
+                          <p className={cn("mt-1 text-xs", r.stato === "rifiutata" ? "text-red-700" : "text-muted-foreground")}>
+                            {tr("Risposta:")} <span dir="auto">{r.note_risposta}</span>
                           </p>
                         )}
                       </div>
@@ -385,8 +362,11 @@ export default function FeriePersonali() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TIPI_RICHIESTA.map(t => (
-                    <SelectItem key={t.value} value={t.value}>{tr(t.label)}</SelectItem>
+                  {GRUPPI.map(g => (
+                    <SelectGroup key={g.titolo}>
+                      <SelectLabel>{tr(g.titolo)}</SelectLabel>
+                      {g.tipi.map(x => <SelectItem key={x} value={x}>{tr(NOME_TIPO_RICHIESTA[x])}</SelectItem>)}
+                    </SelectGroup>
                   ))}
                 </SelectContent>
               </Select>
@@ -399,7 +379,7 @@ export default function FeriePersonali() {
                   id="data_inizio"
                   type="date"
                   value={form.data_inizio}
-                  onChange={e => setForm(f => ({ ...f, data_inizio: e.target.value }))}
+                  onChange={e => { const v = e.target.value; setForm(f => ({ ...f, data_inizio: v, data_fine: f.data_fine < v || f.data_fine === f.data_inizio ? v : f.data_fine })); }}
                 />
               </div>
               <div className="space-y-1.5">
@@ -414,9 +394,9 @@ export default function FeriePersonali() {
               </div>
             </div>
 
-            {(form.tipo === "permesso" || form.tipo === "rol" || form.tipo === "straordinario") && (
+            {oreAmmesse(form.tipo, form.data_inizio, form.data_fine) && (
               <div className="space-y-1.5">
-                <Label htmlFor="ore">{tr("Ore richieste (facoltativo)")}</Label>
+                <Label htmlFor="ore">{tr("Ore (vuoto = tutto il giorno)")}</Label>
                 <Input
                   id="ore"
                   type="number"

@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrProfilo, HrRichiesta, RichiestaStato, RichiestaTipo } from "@/types/hr";
@@ -217,7 +217,9 @@ export function useRichieste(filters?: { stato?: RichiestaStato; meseAnno?: stri
       }
       return righe;
     },
-    staleTime: 5 * 60 * 1000,
+    // Chi decide deve vedere le richieste di adesso: un dipendente può averla ritirata.
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
     gcTime: 15 * 60 * 1000,
   });
 }
@@ -227,7 +229,8 @@ export function useCreateRichiesta() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: Partial<HrRichiesta>) => {
+    /** `approva`: l'ufficio la registra già decisa. Se l'approvazione non passa la richiesta resta in attesa. */
+    mutationFn: async ({ approva, ...data }: Partial<HrRichiesta> & { approva?: boolean }) => {
       if (!companyId) throw new Error("Azienda non disponibile");
       if (!data.profilo_id) throw new Error("Profilo HR obbligatorio");
       if (!data.data_inizio || !data.data_fine) throw new Error("Periodo richiesta obbligatorio");
@@ -272,7 +275,9 @@ export function useCreateRichiesta() {
         stati: ["in_attesa", "approvata"],
       });
 
+      const id = crypto.randomUUID();
       const payload: HrRichiestaInsert = {
+        id,
         company_id: companyId,
         profilo_id: data.profilo_id!,
         tipo,
@@ -285,11 +290,23 @@ export function useCreateRichiesta() {
 
       const { error } = await supabase.from("hr_richieste").insert(payload);
       if (error) throw error;
+      if (!approva) return { id, nonApprovata: null };
+      try {
+        const riuscita = await updateRichiestaStatoRpc({ id, stato: "approvata" });
+        return { id, nonApprovata: riuscita ? null : "Riprova dall’elenco." };
+      } catch (errore) {
+        return { id, nonApprovata: messaggioErrore(errore, "Riprova dall’elenco.") };
+      }
     },
-    onSuccess: () => {
+    onSuccess: ({ nonApprovata }, { approva }) => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
       qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
-      toast.success("Richiesta creata con successo");
+      if (nonApprovata) {
+        toast.warning("Richiesta creata, ma resta da approvare", { description: nonApprovata });
+        return;
+      }
+      if (approva) dopoDecisione(qc);
+      toast.success(approva ? "Richiesta creata e approvata" : "Richiesta creata");
     },
     onError: (error: unknown) => toast.error(messaggioErrore(error, "Creazione non riuscita. Riprova.")),
   });
@@ -320,6 +337,20 @@ export function useCollegaRichiesta() {
   });
 }
 
+/** Dopo una decisione cambiano anche saldi, scheda e Presenze. */
+function dopoDecisione(qc: QueryClient) {
+  qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+  qc.invalidateQueries({ queryKey: ["my-richieste"] });
+  qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
+  qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
+  qc.invalidateQueries({ queryKey: ["hr-organigramma"] });
+  void aggiornaPresenze(qc);
+}
+
+const ESITO: Partial<Record<RichiestaStato, string>> = {
+  approvata: "Richiesta approvata", rifiutata: "Richiesta rifiutata", revocata: "Approvazione annullata",
+};
+
 export function useUpdateRichiestaStato() {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
@@ -333,14 +364,14 @@ export function useUpdateRichiestaStato() {
 
       throw new Error("Le richieste non si possono aggiornare adesso. Nessun saldo è cambiato.");
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr-richieste"] });
-      qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
-      qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
-      qc.invalidateQueries({ queryKey: ["hr-organigramma"] });
-      void aggiornaPresenze(qc);
-      toast.success("Stato richiesta aggiornato");
+    onSuccess: (_esito, { stato }) => {
+      dopoDecisione(qc);
+      toast.success(ESITO[stato] ?? "Richiesta aggiornata");
     },
-    onError: (error: unknown) => toast.error(messaggioErrore(error, "Aggiornamento non riuscito. Riprova.")),
+    onError: (error: unknown) => {
+      // Può essere cambiata nel frattempo: si rilegge, così a schermo c'è lo stato vero.
+      void qc.invalidateQueries({ queryKey: ["hr-richieste"] });
+      toast.error(messaggioErrore(error, "Aggiornamento non riuscito. Riprova."));
+    },
   });
 }

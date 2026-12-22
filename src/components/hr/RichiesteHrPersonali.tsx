@@ -28,7 +28,9 @@ import { annullaRichiestaPersonale, useCreateRichiesta } from "@/hooks/useRichie
 import type { RichiestaTipo, RichiestaStato } from "@/types/hr";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeTipoRichiesta } from "@/lib/personale/tipiRichiesta";
 
 // ── Tipi selezionabili dal dipendente (no ferie/permessi: gestiti nel tab Ferie) ──
 type TipoOption = { value: RichiestaTipo; label: string; help: string; needsDate: boolean; dateLabel?: string };
@@ -38,15 +40,6 @@ const TIPI_DIPENDENTE: TipoOption[] = [
   { value: "rimborso", label: "Rimborso spese", help: "Richiesta di rimborso spese sostenute", needsDate: false },
   { value: "altro", label: "Altro", help: "Altra richiesta all'amministrazione", needsDate: false },
 ];
-
-// Etichette per lo storico (include anche i tipi creati altrove, es. ferie)
-const TIPO_LABEL: Partial<Record<RichiestaTipo, string>> = {
-  ferie: "Ferie", permesso: "Permesso", rol: "ROL", malattia: "Malattia",
-  straordinario: "Straordinario", cambio_turno: "Cambio turno", rimborso: "Rimborso spese",
-  smart_working: "Smart working", trasferta: "Trasferta", formazione: "Formazione",
-  infortunio: "Infortunio", maternita: "Maternità", paternita: "Paternità", lutto: "Lutto", legge_104: "Legge 104", sciopero: "Sciopero", congedo_studio: "Congedo studio",
-  rettifica_timbratura: "Rettifica timbratura", segnalazione: "Segnalazione", altro: "Altro",
-};
 
 const STATO_STYLE: Record<RichiestaStato, { label: string; className: string; icon: React.ElementType }> = {
   in_attesa: { label: "In attesa", className: "bg-amber-100 text-amber-800 border-amber-200", icon: Clock3 },
@@ -67,7 +60,7 @@ type RichiestaRow = {
   created_at: string;
 };
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 
 export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: string; profiloId: string }) {
   const tr = useT();
@@ -106,7 +99,7 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
       if (annullata) toast.success(tr("Richiesta annullata"));
       else toast.info(tr("La richiesta è già stata aggiornata. Controlla il nuovo stato."));
     },
-    onError: (e: unknown) => toast.error(tr("Errore: {messaggio}", { messaggio: e instanceof Error ? e.message : tr("riprova") })),
+    onError: (e: unknown) => toast.error(messaggioErrore(e, tr("Impossibile annullare la richiesta"))),
   });
 
   function resetForm() {
@@ -183,7 +176,7 @@ export function RichiesteHrPersonali({ companyId, profiloId }: { companyId: stri
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-medium">{TIPO_LABEL[r.tipo] ? tr(TIPO_LABEL[r.tipo]!) : r.tipo}</span>
+                        <span className="text-sm font-medium">{nomeTipoRichiesta(r.tipo) ? tr(nomeTipoRichiesta(r.tipo)!) : r.tipo}</span>
                         <Badge variant="outline" className={cn("text-[10px] gap-1 px-1.5 py-0", stato.className)}>
                           <StatoIcon className="h-2.5 w-2.5" />
                           {tr(stato.label)}
