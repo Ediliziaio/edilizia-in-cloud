@@ -1,4 +1,5 @@
 import { graficoRisultato } from "./graficoRisultato";
+import type { ColonnePrevisione, PrevisioneAFinire } from "./previsioneAFinire";
 import { verificaRipartoFasi } from "./verificheMargine";
 import type { DossierEconomico, ParteNonDisponibile } from "@/lib/orders/dossierEconomico";
 import { CATEGORIE, STATO_USCITA, documentoUscita, statoRata } from "@/lib/orders/quadroPagamenti";
@@ -46,6 +47,8 @@ interface Stampa {
   esclusi?: number;
   verificaPersonale?: string;
   strutturaPerCategoria?: ReadonlyMap<string, number>;
+  /** La previsione a fine lavori che si vede nella scheda. `null` se non è stata calcolata; assente se chi stampa non vede i margini. */
+  previsione?: PrevisioneAFinire | null;
 }
 
 const stile = `
@@ -114,6 +117,31 @@ const scarto = (n: number | null, ricavoOMargine = false) =>
 function tabella(titoli: string[], righe: string[], totali = "", classe = "") {
   return `<table class="${classe}"><thead><tr>${titoli.map((t) => `<th>${t}</th>`).join("")}</tr></thead>
     <tbody>${righe.join("")}</tbody>${totali ? `<tbody class="somme">${totali}</tbody>` : ""}</table>`;
+}
+
+/**
+ * Ad oggi, a finire e a fine lavori, come nella scheda. Se manca una stima si scrive il limite già
+ * certo (≥ sui costi, ≤ sui margini): senza un SAL era l'unico posto dove si vedeva la perdita prevista.
+ */
+function sezionePrevisione(p: PrevisioneAFinire): string {
+  const riga = (nome: string, c: ColonnePrevisione, limite?: number | null, margine = false) =>
+    `<tr class="${margine ? "total" : ""}"><td>${nome}</td><td>${eur(c.budget)}</td><td>${eur(c.consuntivo)}</td><td>${eur(c.aFinire)}</td>
+ <td class="${margine && (c.finale ?? limite ?? 0) < 0 ? "bad" : ""}"><b>${c.finale == null && limite != null ? `${margine ? "≤" : "≥"} ${eur(limite)}` : eur(c.finale)}</b></td></tr>`;
+  const conStruttura = p.struttura.consuntivo != null || p.struttura.finale != null;
+  return `<h2>Previsione a fine lavori</h2>${tabella(
+    ["Voce", "Budget", "Ad oggi", "A finire", "A fine lavori"],
+    [
+      riga("Ricavi", p.ricavi),
+      riga("Costi diretti", p.costiDiretti, p.costiFinaliNoti),
+      riga("Margine diretto previsto", p.margineDiretto, p.margineDirettoMassimo, true),
+      ...(conStruttura
+        ? [
+            riga("Quota struttura", p.struttura),
+            riga("Margine previsto dopo struttura", p.margineDopoStruttura, p.margineDopoStrutturaMassimo, true),
+          ]
+        : []),
+    ],
+  )}${p.vociDaStimare.length ? `<p>Mancano le stime di ${esc(p.vociDaStimare.join(", "))}. I costi finali non possono essere più bassi, il margine non può essere più alto.</p>` : ""}`;
 }
 
 export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocumento, opzioni: Stampa) {
@@ -303,6 +331,7 @@ export function htmlContoEconomico(d: DossierEconomico, azienda: AziendaDocument
  ${margini && (c.risorseDedicate.preventivo || c.risorseDedicate.consuntivo) ? `Margine prima della squadra interna · ${eur(c.margineContribuzione.maturato)}. Squadra già inclusa nei costi diretti.` : ""}
  ${margini && struttura == null ? "Quota di struttura non disponibile." : ""}</p>
  ${note ? `<p><b>${note}</b></p>` : ""}
+ ${opzioni.previsione ? sezionePrevisione(opzioni.previsione) : opzioni.previsione === null ? "<p><b>Previsione a fine lavori non disponibile.</b></p>" : ""}
  ${vociStruttura ? `<h2>Struttura ripartita sui giorni di attività</h2>${vociStruttura}` : ""}
  ${
    fasi.length

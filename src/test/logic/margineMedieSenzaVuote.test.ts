@@ -20,7 +20,7 @@ const chiama = async (dati: OrdineMarginalitaRow[], args: { solo_in_perdita?: bo
   const query = (data: unknown[]) => {
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "order", "not"]) q[m] = () => q;
-    q.limit = async () => ({ data, error: null });
+    q.limit = async (): Promise<{ data: unknown[]; error: Error | null }> => ({ data, error: null });
     return q;
   };
   const ctx = { company_id: "c", supabase: { from: (t: string) => query(t === "orders" ? [] : dati) } };

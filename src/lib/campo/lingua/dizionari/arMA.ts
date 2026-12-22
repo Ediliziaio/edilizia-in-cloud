@@ -76194,6 +76194,7 @@ const dizionario: Dizionario = {
   "Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.": "باش تكتب المبالغ خاصك صلاحية «المبيوع والمبالغ»: طلبها من مول الشركة.",
   "Venduto oltre il contratto": "المبيعات فايتة العقد",
   "Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.": "ب {importo} على «{fase}» المراحل كيفوتو العقد والتغييرات الموافق عليها.",
+  "Con un contratto di {importo} le fasi superano contratto e varianti approvate.": "بعقد ديال {importo} المراحل كتفوت العقد والتعديلات المقبولة.",
   "Venduto delle fasi": "مبيعات المراحل",
   "Oltre il limite": "فوق الحد",
   "Motivo del superamento": "سبب التجاوز",

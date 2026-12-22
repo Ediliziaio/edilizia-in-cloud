@@ -8,7 +8,7 @@ import { LottiCommessa } from "./LottiCommessa";
 import { confrontoSal, simulaStruttura } from "@/lib/orders/consuntivoCommessa";
 import { useImpegniAcquisti } from "@/hooks/useImpegniAcquisti";
 import { useAuth } from "@/contexts/AuthContext";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,7 +21,7 @@ import { fmtMesi } from "@/lib/controlloGestione/tempoCommessa";
 import { useCostoPrevistoCommessa } from "@/hooks/useCostoPrevistoCommessa";
 import { leggiSalIncluso, scartoDiretti, useCostiDirettiPerTipo, useCostiDirettiPerVoce } from "@/hooks/useCostiDirettiPerTipo";
 import { useMerceDaFatturare } from "@/hooks/useMerceDaFatturare";
-import { maturatoDaTotaleConImpegni } from "@/lib/orders/previsioneAFinire";
+import { maturatoDaTotaleConImpegni, type PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
 import { contoEconomicoCommessa, dividiAcquisti, type VoceConto } from "@/lib/orders/contoEconomicoCommessa";
 import { ContoEconomicoMacroVoci } from "@/components/orders/ContoEconomicoMacroVoci";
 import { BarraControlliCommessa } from "./BarraControlliCommessa";
@@ -288,6 +288,8 @@ export function OrderEconomicsSummary({
   const confronto = quality.canShowMargin ? confrontoSal(salConfermato, actual.costs, impegno) : null;
   const [documento, setDocumento] = useState<{ html: string; nome: string } | null>(null);
   const [preparando, setPreparando] = useState(false);
+  const previsioneMostrata = useRef<PrevisioneAFinire | null>(null);
+  const suPrevisione = useCallback((p: PrevisioneAFinire | null) => { previsioneMostrata.current = p; }, []);
   const scaricaConto = async () => {
     if (preparando) return;
     setPreparando(true);
@@ -311,7 +313,8 @@ export function OrderEconomicsSummary({
         ? calcolaConto(maturatoDaTotaleConImpegni(actual.purchases, impegno), ordiniPerVoce.registrato)
         : conto;
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
-        { strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
+        { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
+          strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
           impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
@@ -574,7 +577,7 @@ export function OrderEconomicsSummary({
           {quadroPagamenti.isError || impegniOda.isError || subappaltiDaMaturare == null ?
             <p role="alert">{t("Previsione sospesa. Verifica gli ordini e gli importi dei subappalti.")}</p>
           : quadroPagamenti.isLoading || impegniOda.isLoading ? <Skeleton className="h-24" /> :
-          <PrevisioneFineLavori aperturaConto={aperturaConto} lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={aperturaConto?.chiave ?? orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
+          <PrevisioneFineLavori suPrevisione={suPrevisione} aperturaConto={aperturaConto} lavoriTerminati={lavoriTerminati} indicatori={permessi.canViewOrderAmounts && permessi.canViewCosts ? indicatori : undefined} key={aperturaConto?.chiave ?? orderId} quotaMensile={mensileSimulazione} orderId={orderId} righe={conto.righe} ricavi={ricaviPrevisione} struttura={strutturaPrevisione}
             riepilogoAcquisti={permessi.canViewCosts && permessi.canViewWarehouse && impegniOda.data && (
               <RiepilogoAcquisti orderId={orderId} netto={actual.purchases}
                 registrato={impegniOda.data.registrato} impegno={impegniOda.data.impegno} />

@@ -162199,6 +162199,19 @@ export type Database = {
         }
         Returns: Json
       }
+      commessa_salva_sotto_fasi: {
+        Args: {
+          p_bonus?: Json
+          p_campi?: Json
+          p_commessa: string
+          p_motivo: string
+          p_rate?: Json
+          p_venditore?: Json
+          p_versione?: number
+          p_voci?: Json
+        }
+        Returns: Json
+      }
       commessa_sigla_protocollo: {
         Args: { p_commessa: string; p_sigla: string }
         Returns: Json

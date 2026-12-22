@@ -26,7 +26,7 @@ import { useSalvaStimeAFinire, useStimeAFinire } from "@/hooks/useStimeAFinire";
 import { toast } from "sonner";
 import {
   previsioneAFinire, vociDaConto,
-  type ColonnePrevisione, type InputPrevisione, type RigaPrevisione,
+  type ColonnePrevisione, type InputPrevisione, type PrevisioneAFinire, type RigaPrevisione,
 } from "@/lib/orders/previsioneAFinire";
 
 type Vista = "oggi" | "fine";
@@ -92,6 +92,8 @@ export interface PrevisioneFineLavoriProps {
   approfondimenti?: Partial<Record<string, ReactNode>>;
   riepilogoAcquisti?: React.ReactNode;
   lavoriTerminati?: boolean;
+  /** Riceve la previsione mostrata, senza il ritardo simulato: è quella che va nel documento. */
+  suPrevisione?: (p: PrevisioneAFinire | null) => void;
   indicatori?: IndicatoriCommessa;
   quotaMensile?: number | null;
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
@@ -172,16 +174,24 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     requestAnimationFrame(() => document.getElementById("ce-riga-" + key)?.scrollIntoView({ block: "center" }));
   };
   const impatto = Math.round(ritardo * (props.quotaMensile ?? 0) * 100) / 100;
-  const { previsione, approssimate } = useMemo(() => {
+  const { previsione, approssimate, daStampare } = useMemo(() => {
     const { voci, approssimate } = vociDaConto(props.righe, {
       lavoriTerminati: props.lavoriTerminati,
       impegniInclusi: props.impegniOda,
       impegniAggiuntivi: { subappalti: { label: "Subappalti e ditte", importo: props.subappaltiDaMaturare } },
       stime,
     });
-    return { previsione: previsioneAFinire({ ricavi: props.ricavi, voci, struttura: { ...props.struttura, futura: props.struttura.futura == null ? null : props.struttura.futura + impatto } }), approssimate };
+    const con = (ritardoSimulato: number) => previsioneAFinire({ ricavi: props.ricavi, voci,
+      struttura: { ...props.struttura, futura: props.struttura.futura == null ? null : props.struttura.futura + ritardoSimulato } });
+    const previsione = con(impatto);
+    return { previsione, approssimate, daStampare: impatto === 0 ? previsione : con(0) };
   }, [props.righe, props.ricavi, props.struttura, props.lavoriTerminati, props.impegniOda, props.subappaltiDaMaturare, stime, impatto]);
   const p = previsione;
+  const { suPrevisione } = props;
+  useEffect(() => {
+    suPrevisione?.(daStampare);
+    return () => suPrevisione?.(null);
+  }, [suPrevisione, daStampare]);
   const [estesa, estendi] = useState(false);
   useEffect(()=>{
     if(!estesa) return;

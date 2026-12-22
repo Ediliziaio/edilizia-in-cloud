@@ -76471,6 +76471,7 @@ const dizionario: Dizionario = {
   "Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.": "Për të shkruar shumat duhet leja «Të shiturat dhe shumat»: kërkoja pronarit të firmës.",
   "Venduto oltre il contratto": "Shitur mbi kontratën",
   "Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.": "Me {importo} te «{fase}» fazat e kalojnë kontratën dhe variantet e miratuara.",
+  "Con un contratto di {importo} le fasi superano contratto e varianti approvate.": "Me një kontratë prej {importo}, fazat e tejkalojnë kontratën dhe ndryshimet e miratuara.",
   "Venduto delle fasi": "Shitja e fazave",
   "Oltre il limite": "Mbi kufirin",
   "Motivo del superamento": "Arsyeja e tejkalimit",

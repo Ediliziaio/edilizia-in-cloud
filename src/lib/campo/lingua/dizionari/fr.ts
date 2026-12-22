@@ -76194,6 +76194,7 @@ const dizionario: Dizionario = {
   "Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.": "Pour écrire les montants, il faut l'autorisation « Vendu et montants » : demande-la au titulaire de l'entreprise.",
   "Venduto oltre il contratto": "Vendu au-delà du contrat",
   "Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.": "Avec {importo} sur « {fase} », les phases dépassent le contrat et les avenants approuvés.",
+  "Con un contratto di {importo} le fasi superano contratto e varianti approvate.": "Avec un contrat de {importo}, les phases dépassent le contrat et les avenants approuvés.",
   "Venduto delle fasi": "Vendu des phases",
   "Oltre il limite": "Au-delà de la limite",
   "Motivo del superamento": "Motif du dépassement",

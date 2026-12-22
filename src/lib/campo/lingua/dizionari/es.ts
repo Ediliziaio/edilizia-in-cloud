@@ -76194,6 +76194,7 @@ const dizionario: Dizionario = {
   "Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.": "Para escribir los importes hace falta el permiso «Vendido e importes»: pídelo al titular de la empresa.",
   "Venduto oltre il contratto": "Vendido por encima del contrato",
   "Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.": "Con {importo} en «{fase}» las fases superan el contrato y las variantes aprobadas.",
+  "Con un contratto di {importo} le fasi superano contratto e varianti approvate.": "Con un contrato de {importo} las fases superan el contrato y las modificaciones aprobadas.",
   "Venduto delle fasi": "Vendido de las fases",
   "Oltre il limite": "Por encima del límite",
   "Motivo del superamento": "Motivo del exceso",

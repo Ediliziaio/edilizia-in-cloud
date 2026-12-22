@@ -89,7 +89,7 @@ it("noleggio e trasporto al singolare e riga ignota conservano la propria destin
 });
 
 describe("gli ordini d'acquisto stanno nella voce del loro fornitore (lotto 4, A12)", () => {
-  const conOrdine = (id: string, tipo: string | null) => ({
+  const conOrdine = (id: string, tipo: string | null): CostoDellaVoce => ({
     id, name: id, amount: 100, category: null, order_id: "o1", allocations: null, purchase_order_id: "po-" + id,
     order_external_team_id: null, order_work_phase_id: null, documento_riferimento: null, documento_data: null,
     ripartizione_categorie: null, suppliers: tipo ? { name: id, tipo } : null,

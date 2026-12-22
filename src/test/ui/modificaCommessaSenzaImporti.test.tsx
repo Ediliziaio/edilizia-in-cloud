@@ -37,10 +37,10 @@ vi.mock("@/integrations/supabase/client", () => {
 import EditOrder from "@/pages/azienda/EditOrder";
 import { toast } from "sonner";
 
-function apri() {
+function apri(altro: Record<string, unknown> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   // Dalla vista: chi non ha il diritto riceve importi e IVA a null.
-  qc.setQueryData(["order", "order"], { id: "order", customer_id: "cliente", description: "Ristrutturazione", total_amount: null, vat_rate: null, payment_type: null, updated_at: "2025-01-01T00:00:00Z", version: 1 });
+  qc.setQueryData(["order", "order"], { id: "order", customer_id: "cliente", description: "Ristrutturazione", total_amount: null, vat_rate: null, payment_type: null, updated_at: "2025-01-01T00:00:00Z", version: 1, ...altro });
   for (const key of [["order-items", "order"], ["order-installments", "order"], ["order-bonus-lines", "order"], ["order-statuses", "company"]]) qc.setQueryData(key, []);
   qc.setQueryData(["order-salesperson", "order"], null);
   qc.setQueryData(["order-customer", "cliente"], { id: "cliente", first_name: "Cliente", last_name: "Demo" });
@@ -78,5 +78,20 @@ describe("Modifica commessa senza «Venduto e importi»", () => {
     apri();
     await screen.findByDisplayValue("Ristrutturazione");
     expect(screen.getByLabelText("Parte economica")).toBeInTheDocument();
+  });
+
+  it("contratto sotto le fasi: chiede il motivo e risalva con quello", async () => {
+    m.importi = true;
+    m.rpc.mockImplementation(async (nome: string) => nome === "commessa_salva"
+      ? { data: null, error: { code: "EC001", message: "sotto le fasi", details: '{"venduto":85000,"limite":1000,"eccedenza":84000}' } }
+      : { data: {}, error: null });
+    apri({ total_amount: 1000, vat_rate: 22, payment_type: "bank_transfer" });
+    await screen.findByDisplayValue("Ristrutturazione");
+    fireEvent.click(screen.getByRole("button", { name: "Salva Modifiche" }));
+    expect(await screen.findByText(/84\.000,00/)).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Motivo del superamento"), { target: { value: "Sconto concordato" } });
+    fireEvent.click(screen.getByRole("button", { name: "Conferma e salva" }));
+    await waitFor(() => expect(m.rpc).toHaveBeenCalledWith("commessa_salva_sotto_fasi", expect.objectContaining({ p_motivo: "Sconto concordato", p_commessa: "order" })));
   });
 });

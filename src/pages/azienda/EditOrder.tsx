@@ -49,12 +49,15 @@ import {
   QuotePrimaryButton,
 } from "@/components/marketing/preventivi/ui/builderUI";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/formatters";
 import { CreateCustomerDialog } from "@/components/orders/CreateCustomerDialog";
 import { OrderItemsList, OrderItem } from "@/components/orders/OrderItemsList";
 import { FinancialSummary, PaymentType } from "@/components/orders/FinancialSummary";
 import { useBonusFiscaliFlags } from "@/hooks/useBonusFiscaliFlags";
 import { type BonusLine, parseBonusLines, serializeBonusLines } from "@/lib/orders/bonusFiscali";
 import { conSaldoFinale, importoSaldoFinale } from "@/lib/orders/saldoFinale";
+import { FinestraOltreContratto } from "@/components/orders/VendutoOltreContratto";
+import { limiteDaErrore, oltreContratto, type LimiteVenduto } from "@/lib/orders/limiteVenduto";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
 import { SalespersonSelect } from "@/components/salespeople/SalespersonSelect";
 import { AssignedToSelect } from "@/components/orders/AssignedToSelect";
@@ -658,12 +661,14 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     return head.length > 0 ? [...head, ...customers] : customers;
   })();
 
+  const [sottoFasi, setSottoFasi] = useState<{ customerId?: string; limite: LimiteVenduto | null } | null>(null);
+
   // Update order mutation
   const updateOrderMutation = useMutation({
     // customerId via argomento, NON dallo state: setCustomerId nel submit è
     // async e la closure leggerebbe il valore vecchio (rischio customer_id
     // vuoto scritto a DB quando scatta l'auto-heal della race cliente).
-    mutationFn: async (args?: { customerId?: string }) => {
+    mutationFn: async (args?: { customerId?: string; motivo?: string }) => {
       if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
       if (order?.workflow_kind === "intervento") throw new Error(t("Gli importi si gestiscono sul contratto di origine."));
       if (puoImporti && order?.workflow_kind === "contratto" && (!vatRate.trim() || (!salPayment && !installments.length))) throw new Error(t("Conferma IVA e piano dei pagamenti prima di salvare i dati economici del contratto."));
@@ -840,7 +845,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           }
         : {};
 
-      const { error } = await supabase.rpc("commessa_salva", {
+      const salvataggio = {
         p_commessa: id!,
         p_campi: campi,
         // `null` = rate e righe bonus restano come sono: chi non vede gli importi non le riscrive.
@@ -852,9 +857,15 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         // questa pagina era aperta la versione non combacia, e la funzione si
         // ferma invece di sovrascrivere il suo lavoro.
         p_versione: versioneCaricataRef.current,
-      });
+      };
+      // Col motivo: il contratto scende sotto il venduto delle fasi e chi salva l'ha confermato.
+      const { error } = args?.motivo
+        ? await supabase.rpc("commessa_salva_sotto_fasi", { ...salvataggio, p_motivo: args.motivo })
+        : await supabase.rpc("commessa_salva", salvataggio);
 
       if (error) {
+        // Niente è stato scritto: la pagina chiede il motivo e risalva (20291230090800).
+        if (oltreContratto(error)) throw error;
         // PT409 è il conflitto di versione (40001 resta compatibile coi vecchi server): lo diciamo con il messaggio che la
         // pagina sa già mostrare, non con l'errore grezzo di Postgres.
         if (["PT409", "40001"].includes(error.code ?? "")) throw new ConflittoModifica("commessa");
@@ -933,7 +944,11 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
       toast.success(t("Commessa aggiornata"), { description: t("La commessa è stata aggiornata con successo.") });
       navigate(`/azienda/ordini/${id}`);
     },
-    onError: (error) => {
+    onError: (error, args) => {
+      if (oltreContratto(error)) {
+        setSottoFasi({ customerId: args?.customerId, limite: limiteDaErrore(error) });
+        return;
+      }
       if (isConflittoModifica(error)) {
         // Non è un errore tecnico: è una persona che ha salvato prima di te.
         // La bozza locale resta, così quello che hai scritto non si perde.
@@ -1555,6 +1570,15 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         onOpenChange={setShowCreateCustomer}
         onCustomerCreated={handleCustomerCreated}
       />
+
+      {sottoFasi && (
+        <FinestraOltreContratto
+          descrizione={t("Con un contratto di {importo} le fasi superano contratto e varianti approvate.", { importo: formatCurrency(total) })}
+          limite={sottoFasi.limite}
+          conferma={(motivo) => updateOrderMutation.mutateAsync({ customerId: sottoFasi.customerId, motivo })}
+          onChiudi={() => setSottoFasi(null)}
+        />
+      )}
     </div>
   );
 }

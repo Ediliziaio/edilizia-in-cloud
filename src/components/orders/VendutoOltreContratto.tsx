@@ -66,6 +66,22 @@ export function useVendutoOltreContratto({ orderId, companyId, scrivi, nomeFase 
 
 function ConfermaOltreContratto({ richiesta, nome, onChiudi }: { richiesta: Richiesta; nome: string; onChiudi: (salvato: boolean) => void }) {
   const tr = useT();
+  return <FinestraOltreContratto limite={richiesta.limite} onChiudi={onChiudi}
+    descrizione={tr("Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.", { importo: formatCurrency(richiesta.importo), fase: nome })}
+    conferma={async (motivo) => {
+      const { error } = await db.rpc("fase_venduto_oltre_contratto", { p_fase_id: richiesta.faseId, p_importo: richiesta.importo, p_motivo: motivo });
+      if (error) throw error;
+    }} />;
+}
+
+/** Chiede il motivo e aspetta il salvataggio: se fallisce, l'errore resta nella finestra. */
+export function FinestraOltreContratto({ descrizione, limite: l, conferma: salva, onChiudi }: {
+  descrizione: string;
+  limite: LimiteVenduto | null;
+  conferma: (motivo: string) => Promise<unknown>;
+  onChiudi: (salvato: boolean) => void;
+}) {
+  const tr = useT();
   const [motivo, setMotivo] = useState("");
   const [inCorso, setInCorso] = useState(false);
   const [errore, setErrore] = useState("");
@@ -73,19 +89,23 @@ function ConfermaOltreContratto({ richiesta, nome, onChiudi }: { richiesta: Rich
   const conferma = async () => {
     if (!valido || inCorso) return;
     setInCorso(true); setErrore("");
-    const { error } = await db.rpc("fase_venduto_oltre_contratto", { p_fase_id: richiesta.faseId, p_importo: richiesta.importo, p_motivo: motivo.trim() });
+    try {
+      await salva(motivo.trim());
+    } catch (e) {
+      setInCorso(false);
+      setErrore(messaggioErrore(e));
+      return;
+    }
     setInCorso(false);
-    if (error) setErrore(messaggioErrore(error));
-    else onChiudi(true);
+    onChiudi(true);
   };
-  const l = richiesta.limite;
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o && !inCorso) onChiudi(false); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{tr("Venduto oltre il contratto")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {tr("Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.", { importo: formatCurrency(richiesta.importo), fase: nome })}
+            {descrizione}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {l && <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
@@ -110,7 +130,7 @@ function ConfermaOltreContratto({ richiesta, nome, onChiudi }: { richiesta: Rich
   );
 }
 
-interface Eccezione { tipo: "conferma" | "creazione"; eccedenza: number; motivo: string; autore_nome: string | null; created_at: string }
+interface Eccezione { tipo: "conferma" | "creazione" | "contratto"; eccedenza: number; motivo: string; autore_nome: string | null; created_at: string }
 
 const chiaveEccezioni = (orderId: string) => ["order-venduto-eccezioni", orderId] as const;
 

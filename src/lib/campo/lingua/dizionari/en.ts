@@ -76194,6 +76194,7 @@ const dizionario: Dizionario = {
   "Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.": "Writing amounts needs the «Sold amounts» permission: ask the company owner for it.",
   "Venduto oltre il contratto": "Sold beyond the contract",
   "Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.": "With {importo} on «{fase}» the phases exceed the contract and approved variations.",
+  "Con un contratto di {importo} le fasi superano contratto e varianti approvate.": "With a contract of {importo} the phases exceed the contract and approved variations.",
   "Venduto delle fasi": "Sold amount of the phases",
   "Oltre il limite": "Over the limit",
   "Motivo del superamento": "Reason for exceeding",

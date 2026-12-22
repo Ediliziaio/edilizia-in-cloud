@@ -76491,6 +76491,7 @@ const dizionario: Dizionario = {
   "Per scrivere gli importi serve il permesso «Venduto e importi»: chiedilo al titolare dell'azienda.": "Pentru a scrie sumele este nevoie de permisiunea «Vândut și sume»: cere-o titularului firmei.",
   "Venduto oltre il contratto": "Vândut peste contract",
   "Con {importo} su «{fase}» le fasi superano contratto e varianti approvate.": "Cu {importo} pe «{fase}» fazele depășesc contractul și variantele aprobate.",
+  "Con un contratto di {importo} le fasi superano contratto e varianti approvate.": "Cu un contract de {importo}, fazele depășesc contractul și modificările aprobate.",
   "Venduto delle fasi": "Vândutul fazelor",
   "Oltre il limite": "Peste limită",
   "Motivo del superamento": "Motivul depășirii",

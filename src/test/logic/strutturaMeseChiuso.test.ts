@@ -34,7 +34,7 @@ describe("A17, mese chiuso", () => {
     expect(parziale.perOrdine.get("ce33")!.righe.map((r) => r.quota)).toEqual([3000, 3000, 1500]);
   });
   it("la fotografia vale anche se la commessa perde le date o la spesa sparisce", () => {
-    const senzaDate = { ...ce33, work_start_date: null };
+    const senzaDate: typeof ce33 = { ...ce33, work_start_date: null };
     const s = strutturaStorica([senzaDate], [], oggi, nessuno, foto(["2025-12", "2026-04"].slice(1)));
     expect(s.perOrdine.get("ce33")!.totale).toBe(3000);
     expect([...s.perOrdine.get("ce33")!.spese!.values()].flatMap((m) => [...m.values()]).reduce((v, r) => v + cent(r.quota), 0)).toBe(300000);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { writeFileSync } from "node:fs";
 import { caricaDossierEconomico } from "@/lib/orders/dossierEconomico";
 import type { QuadroPagamenti } from "@/lib/orders/quadroPagamenti";
+import { previsioneAFinire } from "@/lib/orders/previsioneAFinire";
 import { htmlContoEconomico } from "@/lib/orders/contoEconomicoHtml";
 import { isValidElement } from "react";
 import { createOrdinePDFDocument } from "@/components/orders/OrdinePDF";
@@ -116,6 +117,24 @@ describe("dossier economico della commessa", () => {
     const base = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
     expect(d.fasi[0].economia.costoConsuntivo - base.fasi[0].economia.costoConsuntivo).toBeCloseTo(1727.79);
     expect(d.conto.costiConsuntivo).toBe(base.conto.costiConsuntivo);
+  });
+
+  it("senza SAL il documento dice la perdita già prevista, col segno del limite", async () => {
+    const d = await caricaDossierEconomico(dbFinto(tabelle, quadro), "o");
+    const base = { ricavi: { budget: 10000, maturati: null as number | null, finali: 10000 }, struttura: { budget: null as number | null, maturata: null as number | null, futura: null as number | null } };
+    const voce = { key: "materiali", label: "Materiali", budget: 5000, maturato: 4631.33, coperto: 5948 };
+    const stampa = (libero: number | null) => htmlContoEconomico(d, { ragione_sociale: "Demo" }, {
+      mostraMargini: false, mostraIncassi: false, baseSal: null, previsione: previsioneAFinire({ ...base, voci: [{ ...voce, libero }] }) });
+    const aperta = stampa(null).replace(/\s/g, " ");
+    expect(aperta).toContain("SAL non disponibile");
+    expect(aperta).toMatch(/class="bad"><b>≤ -579,33 €/);
+    expect(aperta).toMatch(/≥ 10\.579,33 €/);
+    expect(aperta).toContain("Mancano le stime di Materiali");
+    const chiusa = stampa(0).replace(/\s/g, " ");
+    expect(chiusa).toMatch(/<b>-579,33 €/);
+    expect(chiusa).not.toContain("≤");
+    expect(htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: false, mostraIncassi: false, previsione: null })).toContain("Previsione a fine lavori non disponibile");
+    expect(htmlContoEconomico(d, { ragione_sociale: "Demo" }, { mostraMargini: false, mostraIncassi: false })).not.toContain("Previsione a fine lavori");
   });
 
   it("senza i permessi su margini e incassi quelle parti non escono", async () => {

@@ -125,7 +125,7 @@ it("il budget concordato di struttura prevale sulla stima corrente anche se espl
 });
 
 describe("gli ordini d'acquisto nella voce del loro fornitore", () => {
-  const struttura = { mensile: null, mesiPrevisti: null, mesiMaturati: null };
+  const struttura: Parameters<typeof contoEconomicoCommessa>[0]["struttura"] = { mensile: null, mesiPrevisti: null, mesiMaturati: null };
   const conto = (p: Partial<ConsuntivoCommessa>) => contoEconomicoCommessa({ ricavi: 100000, avanzamentoPct: 50, consuntivo: consuntivo(p), previsto: null, struttura });
   const voci = (x: ReturnType<typeof conto>) => Object.fromEntries(x.righe.map(r => [r.key, r.consuntivo]));
   const ordini = [

@@ -191,3 +191,50 @@ describe("Chi le può chiamare", () => {
       has_table_privilege('authenticated', 'order_fasi_import_righe', 'select') r`)).rows).toEqual([{ l: true, s: false, r: false }]);
   });
 });
+
+describe("Il contratto sotto il venduto delle fasi (20291230090800)", () => {
+  beforeAll(async () => {
+    await pg.exec(`create table public.unita_immobiliari(order_id uuid); create table public.generale_computo(figlia_id uuid);
+      create function public.commessa_salva(p_commessa uuid, p_campi jsonb, p_rate jsonb, p_bonus jsonb, p_voci jsonb, p_venditore jsonb, p_versione integer) returns jsonb language sql as
+        $f$ update public.orders set total_amount = (p_campi->>'total_amount')::numeric where id = p_commessa; select '{"ok":true}'::jsonb $f$;`);
+    for (let i = 0; i < 2; i++) await pg.exec(`begin;\n${migrazione("20291230090800_contratto_sotto_venduto_fasi")}\ncommit;`);
+  });
+  beforeEach(() => pg.exec("truncate unita_immobiliari, generale_computo"));
+  const contrattoOra = async () => Number((await pg.query<{ t: string }>("select total_amount t from orders")).rows[0].t);
+  const registro = async () => (await pg.query("select tipo, importo_prima::float, importo_dopo::float, eccedenza::float, motivo, autore_nome from order_venduto_eccezioni")).rows;
+  const salva = (importo: number, motivo: string) => pg.query("select commessa_salva_sotto_fasi($1, $2, $3)", [motivo, O, JSON.stringify({ total_amount: importo })]);
+
+  it("ridotto sotto le fasi: respinto con le cifre, e il contratto resta quello di prima", async () => {
+    await fase(20000);
+    await expect(contratto(1000)).rejects.toMatchObject({ code: "EC001", message: expect.stringContaining("19.000,00 €"), detail: expect.stringContaining('"eccedenza": 19000') });
+    expect(await contrattoOra()).toBe(20396);
+  });
+  it("fino al venduto delle fasi passa; insieme alle fasi anche; un aumento sempre", async () => {
+    const id = await fase(20000);
+    await contratto(20000);
+    await pg.exec(`begin; update orders set total_amount = 1000; update order_work_phases set importo_venduto = 1000 where id = '${id}'; commit;`);
+    await contratto(1500);
+    expect(await contrattoOra()).toBe(1500);
+  });
+  it("col motivo passa e resta nel registro; vale solo per quella riduzione", async () => {
+    await fase(20000);
+    await expect(salva(5000, " ")).rejects.toThrow("Scrivi il motivo");
+    await salva(5000, "Sconto concordato");
+    expect(await contrattoOra()).toBe(5000);
+    expect(await registro()).toEqual([{ tipo: "contratto", importo_prima: 20396, importo_dopo: 5000, eccedenza: 15000, motivo: "Sconto concordato", autore_nome: "Anna Prova" }]);
+    await expect(contratto(4000)).rejects.toMatchObject({ code: "EC001" });
+    await contratto(6000);
+  });
+  it("senza permesso sugli importi non si conferma e non si leggono cifre", async () => {
+    await fase(20000);
+    await pg.exec("insert into permessi_negati values ('can_view_order_amounts')");
+    await expect(salva(5000, "Prova")).rejects.toMatchObject({ code: "42501" });
+    await expect(contratto(5000)).rejects.toMatchObject({ code: "EC001", message: expect.not.stringMatching(/\d/) });
+  });
+  it("il prezzo che arriva dall'unità o dall'elenco prezzi non si ferma, ma si registra", async () => {
+    await fase(20000);
+    await pg.query("insert into unita_immobiliari values ($1)", [O]);
+    await contratto(5000);
+    expect(await registro()).toMatchObject([{ tipo: "contratto", importo_prima: 20396, eccedenza: 15000 }]);
+  });
+});
