@@ -110,7 +110,10 @@ o spento, ultimo controllo o esito. Niente interruttori sparsi in altre pagine. 
 3. **Un elemento** in `AUTOMATISMI` (`src/components/settings/automazioni/registroAutomatismi.ts`):
    `{ id, area, titolo, cosaFa, daSpento, useStato, useUltimoEsito, Azione? }`. Chi segue
    l'interruttore comune usa `useStato: useStatoCollegamento` (esportato dallo stesso file):
-   l'interruttore resta uno solo. `Azione` (facoltativa) è un componente `{ companyId,
+   l'interruttore resta uno solo, e mette `segue: "collegamento-documenti"`: la riga sta sotto quella
+   voce, senza un interruttore suo (cinque interruttori sulla stessa impostazione sembravano cinque
+   scelte). Chi ha un interruttore proprio mette `inBreve`, la frase sempre visibile. `dove`
+   (facoltativo) è il collegamento alla pagina dove si fa il lavoro che aspetta. `Azione` (facoltativa) è un componente `{ companyId,
    puoModificare }` mostrato sotto l'ultimo esito; per il collegamento è il popup di verifica. `id` in minuscolo col
    trattino (diventa l'ancora `#id`); `cosaFa` e `daSpento` in una o due frasi da cantiere.
 4. **Test**: aggiungi i tuoi casi in `src/test/ui/impostazioniAutomazioni.test.tsx` (lì c'è già
@@ -293,10 +296,11 @@ alla scheda del fornitore della fattura (`suppliers.subappaltatore_id`): il cont
 subappaltatore resta escluso. Il 15/11: 165 contratti con numero, 519 fatture che citano un contratto.
 
 **Lotto 16 — il lavoro da fare si vede** (Impostazioni → Automazioni, riquadro «Da fare»,
-`acquisti_da_fare`, migrazione `20290404307000`): proposte da confermare, fatture agganciate per
+`acquisti_da_fare`, migrazione `20290404307000`): fatture agganciate per
 solo importo da ricontrollare, fornitori senza tipo, fatture senza fornitore divise fra «c'è un
 identificativo ma non si è potuto creare» e «senza P.IVA né codice fiscale». Un numero per cosa,
-col link alla pagina dove si fa; gli zeri non si mostrano.
+col link alla pagina dove si fa; gli zeri non si mostrano. Le proposte da confermare stanno solo
+nella voce «Collegamento automatico», col pulsante «Verifica collegamenti».
 
 **Revisione finale del 15/11** (migrazione `20290404309000`, catena e righe):
 - fattura già contabilizzata e ordine col costo della merce arrivata: non si collegano né da soli né

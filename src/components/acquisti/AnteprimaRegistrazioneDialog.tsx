@@ -22,7 +22,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId: string; puoModificare: boolean }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
-  const { data: acceso = false } = useRegistrazioneAutomatica(companyId);
+  const { data: acceso } = useRegistrazioneAutomatica(companyId);
   const { data, isLoading } = useAnteprimaRegistrazione(companyId, aperto);
   const registra = useRegistraLeCerte(companyId);
   return (
@@ -120,9 +120,9 @@ export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId
                 </Button>
               </div>
             )}
-            {!acceso && (
+            {acceso === false && (
               <p className="text-sm text-muted-foreground">
-                {t("L'interruttore è spento: nessuna di queste si registra da sola. Accendilo qui sopra quando i numeri ti convincono.")}
+                {t("L'interruttore è spento: nessuna di queste si registra da sola.")}
               </p>
             )}
           </div>

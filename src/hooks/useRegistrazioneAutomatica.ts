@@ -59,7 +59,8 @@ export function useRegistrazioneAutomatica(companyId: string | undefined) {
     queryFn: async (): Promise<boolean> => {
       if (!companyId) return false;
       const { data, error } = await db.rpc("azienda_registrazione_automatica", { p_company: companyId });
-      if (error) return false;
+      // Chi legge `data` senza valore lo tratta come spento; la pagina delle impostazioni dice che non lo sa.
+      if (error) throw error;
       return data === true;
     },
   });
@@ -188,7 +189,7 @@ export function testoUltimaRegistrazione(
 }
 
 export function useUltimaRegistrazioneAutomatica(companyId: string): UltimoEsito | null | undefined {
-  const { data: acceso = false } = useRegistrazioneAutomatica(companyId);
+  const { data: acceso = false, isError } = useRegistrazioneAutomatica(companyId);
   const { data: anteprima } = useAnteprimaRegistrazione(companyId, !acceso);
   const { data } = useQuery({
     queryKey: ["ultima-registrazione-automatica", companyId, acceso],
@@ -207,5 +208,6 @@ export function useUltimaRegistrazioneAutomatica(companyId: string): UltimoEsito
       return (r as { stato: string; updated_at: string } | null) ?? null;
     },
   });
-  return testoUltimaRegistrazione(acceso, anteprima, data ?? null);
+  // Senza sapere se è accesa, non si racconta un esito da spenta.
+  return isError ? null : testoUltimaRegistrazione(acceso, anteprima, data ?? null);
 }

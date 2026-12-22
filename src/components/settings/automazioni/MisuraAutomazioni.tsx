@@ -49,17 +49,14 @@ export function MisuraAutomazioni({ companyId }: { companyId: string }) {
   const t = useT();
   const { data, isLoading } = useMisuraAutomazioni(companyId);
   return (
-    <section className="space-y-3" aria-labelledby="misura-automazioni">
-      <div>
-        <h3 id="misura-automazioni" className="font-medium">{t("Quanto lavorano da sole · ultimi 30 giorni")}</h3>
-        <p className="text-sm text-muted-foreground">
-          {t("Quanti lavori si chiudono senza AI, e quanti collegamenti fatti dalle regole una persona ha dovuto correggere.")}
-        </p>
-      </div>
+    <section className="space-y-3" aria-label={t("Quanto lavorano da sole · ultimi 30 giorni")}>
+      <p className="text-sm text-muted-foreground">
+        {t("Quanti lavori si chiudono senza AI, e quanti collegamenti fatti dalle regole una persona ha dovuto correggere.")}
+      </p>
       {isLoading && <p className="text-sm text-muted-foreground">{t("Carico…")}</p>}
       {data && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-lg border">
+          <div className="overflow-x-auto rounded-lg border">
             <p className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">{t("Lavori chiusi senza AI")}</p>
             {data.flussi === null ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">{t("Non disponibile per il tuo ruolo.")}</p>
@@ -83,7 +80,7 @@ export function MisuraAutomazioni({ companyId }: { companyId: string }) {
               </table>
             )}
           </div>
-          <div className="rounded-lg border">
+          <div className="overflow-x-auto rounded-lg border">
             <p className="border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground">{t("Collegamenti fatti dalle regole")}</p>
             {data.regole === null ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">{t("Non disponibile per il tuo ruolo.")}</p>
@@ -103,7 +100,7 @@ export function MisuraAutomazioni({ companyId }: { companyId: string }) {
                 <tbody>
                   {data.regole.map((r) => (
                     <tr key={r.regola} className="border-t">
-                      <td className="px-3 py-2">{etichettaRegola(r.regola)}</td>
+                      <td className="px-3 py-2">{t(etichettaRegola(r.regola))}</td>
                       <td className={cella}>{r.da_soli}</td>
                       <td className={cella}>{r.confermati}</td>
                       <td className={cella}>{r.in_attesa}</td>

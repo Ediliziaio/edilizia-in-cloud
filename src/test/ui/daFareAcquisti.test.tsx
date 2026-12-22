@@ -43,19 +43,27 @@ describe("riquadro «Da fare»", () => {
   it("solo le voci con un numero, nell'ordine in cui conviene farle; le fatture senza fornitore divise per motivo", () => {
     const v = vociDaFare({ proposte: 2, da_ricontrollare: 0, fornitori_senza_tipo: 1, fatture_senza_fornitore: 30, fatture_senza_identificativo: 25 });
     expect(v.map((x) => [x.chiave, x.numero])).toEqual([
-      ["proposte", 2],
       ["fornitori_senza_tipo", 1],
       ["fatture_con_identificativo", 5],
       ["fatture_senza_identificativo", 25],
     ]);
-    expect(v[1].testo).toBe("fornitore senza tipo");
+    expect(v[0].testo).toBe("fornitore senza tipo");
+  });
+
+  it("se restano solo le proposte non dice «niente da fare»", async () => {
+    state.risposta = { data: { ...zero, proposte: 2 }, error: null };
+    open();
+    expect(screen.getByText("Carico…")).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByText("Carico…")).toBeNull());
+    expect(screen.queryByText(/Niente da fare/)).toBeNull();
   });
 
   it("mostra i numeri col link alla pagina giusta, letti per l'azienda della pagina", async () => {
     state.risposta = { data: { ...zero, proposte: 3, fornitori_senza_tipo: 12045 }, error: null };
     open();
     expect(await screen.findByText("12.045")).toBeInTheDocument();
-    expect(screen.getByText("collegamenti proposti da confermare")).toBeInTheDocument();
+    // Le proposte le dice già la voce «Collegamento automatico», col suo pulsante: qui sarebbero un doppione.
+    expect(screen.queryByText(/collegamenti proposti/)).toBeNull();
     expect(screen.getByRole("link", { name: "Tipi dei fornitori" }).getAttribute("href")).toBe("/azienda/documenti/tipi-fornitori");
     expect(state.chiamate).toEqual([["acquisti_da_fare", { p_company: "company-1" }]]);
   });

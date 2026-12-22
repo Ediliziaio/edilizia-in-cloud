@@ -44,12 +44,7 @@ interface Voce {
 export function vociDaFare(d: DaFare): Voce[] {
   const conId = d.fatture_senza_fornitore - d.fatture_senza_identificativo;
   const voci: Voce[] = [
-    {
-      chiave: "proposte",
-      numero: d.proposte,
-      testo: d.proposte === 1 ? "collegamento proposto da confermare" : "collegamenti proposti da confermare",
-      dove: "«Verifica collegamenti», qui sopra",
-    },
+    // Le proposte da confermare (d.proposte) no: le dice già la voce «Collegamento automatico», col suo pulsante.
     {
       chiave: "da_ricontrollare",
       numero: d.da_ricontrollare,
@@ -89,6 +84,8 @@ export function DaFareAcquisti({ companyId }: { companyId: string }) {
   const t = useT();
   const { data, isLoading, isError } = useDaFareAcquisti(companyId);
   const voci = data ? vociDaFare(data) : [];
+  // Restano solo le proposte, già dette sopra: né un elenco vuoto né un «niente da fare» falso.
+  if (data && !voci.length && data.proposte > 0) return null;
   return (
     <section className="space-y-2" aria-labelledby="da-fare-acquisti">
       <h3 id="da-fare-acquisti" className="font-medium">{t("Da fare")}</h3>
@@ -96,15 +93,15 @@ export function DaFareAcquisti({ companyId }: { companyId: string }) {
       {isError && <p className="text-sm text-muted-foreground">{t("Non riesco a leggere il lavoro da fare (permesso o rete).")}</p>}
       {data && !voci.length && <p className="text-sm text-muted-foreground">{t("Niente da fare: le regole hanno chiuso tutto.")}</p>}
       {voci.length > 0 && (
-        <ul className="rounded-lg border divide-y">
+        <ul className="divide-y rounded-lg border bg-card">
           {voci.map((v) => (
-            <li key={v.chiave} className="grid gap-1 px-4 py-2 text-sm md:grid-cols-[5rem_minmax(0,1fr)_16rem] md:items-center">
+            <li key={v.chiave} className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-1 px-4 py-2 text-sm md:grid-cols-[4rem_minmax(0,1fr)_18rem] md:items-center">
               <span className="font-semibold tabular-nums">{new Intl.NumberFormat(intlCampo()).format(v.numero)}</span>
               <span>{t(v.testo)}</span>
               {v.link ? (
-                <Link to={v.link} className="text-primary hover:underline md:text-right">{t(v.dove)}</Link>
+                <Link to={v.link} className="col-start-2 text-primary hover:underline md:col-start-auto">{t(v.dove)}</Link>
               ) : (
-                <span className="text-muted-foreground md:text-right">{t(v.dove)}</span>
+                <span className="col-start-2 text-muted-foreground md:col-start-auto">{t(v.dove)}</span>
               )}
             </li>
           ))}
