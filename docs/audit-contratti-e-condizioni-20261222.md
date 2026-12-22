@@ -325,6 +325,6 @@ Non indico tempi risparmiati: non esiste una misura di partenza.
 - **Pagina**: ricerca, usi, duplica, archiviati con ripristino, conferme, PDF su telefono.
 - **Editor**: due copie di `prosemirror-model` nel pacchetto facevano fallire Invio e incolla (`dedupe` in `vite.config.ts`).
 
-Migrazione: `20291226180000_condizioni_campi_versione_salvataggio`. Va applicata **prima** del push del frontend: senza la colonna `contratto_valori` il salvataggio dei preventivatori fallisce.
+Migrazione: `20291226190000_condizioni_campi_versione_salvataggio`. Va applicata **prima** del push del frontend: senza la colonna `contratto_valori` il salvataggio dei preventivatori fallisce.
 
 Resta fuori: acquisti, manutenzione e contratti di lavoro non stampano ancora da soli i modelli dell'archivio (la pagina ora lo dice). I testi non sono stati verificati da un legale.

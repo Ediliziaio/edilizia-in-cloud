@@ -1,5 +1,5 @@
 /**
- * La migrazione 20291226180000 su un Postgres vero (PGlite): la versione si fissa quando il documento parte, il
+ * La migrazione 20291226190000 su un Postgres vero (PGlite): la versione si fissa quando il documento parte, il
  * salvataggio di un modello è tutto o niente, e chi fa preventivi legge le condizioni che ci stampa.
  */
 // @vitest-environment node
@@ -46,7 +46,7 @@ beforeAll(async () => {
         modello_snapshot jsonb, condizioni_testo text, condizioni_origine jsonb);`).join("")}
   `);
   await db.exec(sql("20281219110000_condizioni_archivio"));
-  const nuova = sql("20291226180000_condizioni_campi_versione_salvataggio");
+  const nuova = sql("20291226190000_condizioni_campi_versione_salvataggio");
   await db.exec(nuova);
   await db.exec(nuova); // idempotente
 }, 60_000);
