@@ -82,6 +82,49 @@ with check (
   )
 );
 
+-- I saldi dello Scadenzario si fermano per tutti se il testo di una regola di lettura non è quello atteso
+-- (private.scadenze_saldi_policy_contract). La riga di scadenze_lettura prende il testo appena creato, le altre
+-- restano come sono; poi il controllo si esegue, e se non passa si annulla tutta la migrazione.
+do $contratto$
+declare
+  v_percorso text := current_setting('search_path');
+  v_def text := pg_get_functiondef('private.scadenze_saldi_policy_contract()'::regprocedure);
+  v_inizio constant text := $r$('scadenze','scadenze_lettura','r',true,'{authenticated}'::text[],$r$;
+  v_fine constant text := $r$),
+('scadenze','scadenze_super_admin',$r$;
+  v_da integer := position(v_inizio in v_def);
+  v_a integer := position(v_fine in v_def);
+  v_regola text;
+begin
+  if v_da = 0 or v_a <= v_da then
+    raise exception 'Il controllo delle regole dello Scadenzario è cambiato: va riallineato a mano.';
+  end if;
+  -- Il controllo gira con questo percorso, e il testo della regola dipende dal percorso.
+  perform set_config('search_path', 'pg_catalog, public', true);
+  select pg_get_expr(polqual, polrelid) into strict v_regola from pg_policy
+   where polrelid = 'public.scadenze'::regclass and polname = 'scadenze_lettura';
+  execute substr(v_def, 1, v_da - 1) || v_inizio || quote_literal(v_regola) || substr(v_def, v_a);
+  perform private.scadenze_saldi_policy_contract();
+  perform set_config('search_path', v_percorso, true);
+end $contratto$;
+
+-- I saldi chiesti per identificativo (scadenze_saldi_per_id) non passano dalle regole della tabella: stessa condizione.
+create or replace function private.scadenza_saldo_native_read(r public.scadenze)
+returns boolean
+language sql stable security definer set search_path to 'pg_catalog', 'public'
+as $function$
+ select coalesce(public.utente_bloccato()is false
+ and public.commercial_ancestor_access(r.company_id,to_jsonb(r))
+ and(public.has_role(auth.uid(),'super_admin'::public.app_role)
+ or public.user_can_read_accountant_company(r.company_id)
+ or(r.company_id=public.get_my_company_id()and not public.utente_e_cliente_esterno()
+ and r.company_id=any(public.aziende_con_uno_dei_permessi(array['can_view_billing','can_view_scadenzario','can_view_tesoreria','can_view_prima_nota','can_view_forecast','can_view_cruscotto','can_view_controllo_gestione','can_manage_payments','can_view_costs','can_view_financial_reports','can_view_tickets','can_manage_suppliers','can_edit_settings_suppliers']))
+ and(r.auto_source is distinct from 'stipendio_cedolino'
+ or r.company_id=any(public.aziende_con_uno_dei_permessi(array['can_view_billing','can_view_scadenzario','can_view_tesoreria','can_view_prima_nota','can_view_forecast','can_view_cruscotto','can_view_controllo_gestione','can_manage_payments','can_view_financial_reports']))
+ or(r.company_id=any(public.aziende_con_permesso('can_view_costs'))
+ and r.company_id=any(public.aziende_con_uno_dei_permessi(array['can_view_employees','can_view_persone'])))))),false)
+$function$;
+
 -- ── 3. Cedolini di ogni azienda che si amministra ────────────────────────────────────────────────────────────
 -- Il super admin ha già la sua regola (cedolini_super_admin_all).
 

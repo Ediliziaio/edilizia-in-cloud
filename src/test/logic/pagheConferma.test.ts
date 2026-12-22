@@ -25,6 +25,14 @@ describe("prima nota paghe: blocchi del server spiegati", () => {
     expect(b.valori).toEqual({ voce: "Salari e stipendi" });
     expect(b.passo).toBe("Conti");
   });
+  it("l'F24 diverso dice quali tributi non tornano e dove guardare", () => {
+    const [b] = spiegaBlocchi("F24 diverso dal prospetto: 1001, 1712");
+    expect(b).toMatchObject({ valori: { voce: "1001, 1712" }, passo: "Voci" });
+    expect(b.messaggio).not.toContain("1001");
+  });
+  it("un tributo col segno sbagliato manda a ricaricare il prospetto", () => {
+    expect(spiegaBlocchi("Segno del tributo non previsto: 1631")[0]).toMatchObject({ valori: { voce: "1631" }, passo: "PDF" });
+  });
   it("un testo sconosciuto resta com'è, senza azione", () => {
     expect(spiegaBlocchi("Qualcosa di nuovo")).toEqual([
       { messaggio: "Qualcosa di nuovo", originale: "Qualcosa di nuovo" },

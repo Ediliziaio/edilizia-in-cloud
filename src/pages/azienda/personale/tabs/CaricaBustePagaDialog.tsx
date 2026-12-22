@@ -25,6 +25,7 @@ import { abbinaProfilo, NOMI_MESI, periodoPrevalente, TIPI_DOCUMENTO, type Profi
 import { espandiFile, leggiFile, ritagliaPdf, type DocumentoDaFile } from "@/lib/paghe/pdfBustePaga";
 import { chiaveBusta, esitoBusta, mensilitaDelMese, nettoDiverso, type CedolinoPresente } from "@/lib/paghe/esitoBusta";
 import { MENSILITA, type MensilitaBusta } from "@/lib/paghe/mensilita";
+import { f24DaCorreggere, f24Pagato, saldoF24, type F24Presente } from "@/lib/paghe/f24Presenti";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { apriDocumentoDaRichiesta } from "@/lib/campo/apriDocumento";
@@ -36,6 +37,8 @@ interface RigaAnteprima extends DocumentoDaFile {
   alDipendente: boolean;
   /** Netto diverso dalla busta già caricata: la corregge, oppure quella di prima era un'altra mensilità. */
   rispetto?: "corregge" | "precedente";
+  /** F24: l'id di quello già caricato che corregge, «tutti» se ne riunisce più d'uno, «altro» se è un versamento in più. */
+  f24Rispetto?: string;
 }
 
 interface Profilo extends ProfiloPerAbbinamento { attivo: boolean | null }
@@ -132,6 +135,29 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
       return new Map((cedolini as unknown as CedolinoPresente[]).map((c) => [chiaveBusta(c.employee_id, c.anno, c.mese, c.mensilita), c]));
     },
   });
+  // Lo stesso per gli F24: uno già caricato con gli stessi tributi può essere quello che questo corregge.
+  const periodoF24 = (r: RigaAnteprima) => ({ anno: r.f24?.anno ?? r.anno ?? periodo?.anno ?? null, mese: r.f24?.mese ?? r.mese ?? periodo?.mese ?? null });
+  const conF24 = righe.filter((r) => r.tipo === "f24" && r.f24?.righe.length);
+  const anniF24 = [...new Set(conF24.map((r) => periodoF24(r).anno).filter((a): a is number => !!a))].sort();
+  const f24Query = useQuery({
+    queryKey: ["f24-versamenti", companyId, "presenti", anniF24.join(",")],
+    enabled: open && anniF24.length > 0,
+    staleTime: 0,
+    queryFn: ({ signal }) => readAllPages<F24Presente>((from, to) => supabase.from("f24_versamenti" as never)
+      .select("id, anno, mese, saldo, data_versamento, scadenza:scadenze(status), righe:f24_versamenti_righe(sezione, codice, causale)")
+      .eq("company_id", companyId).in("anno", anniF24).order("id").range(from, to).abortSignal(signal) as never),
+  });
+  const f24Doppi = conF24.flatMap((r) => {
+    const { anno, mese } = periodoF24(r);
+    const candidati = f24DaCorreggere(r.f24!, anno, mese, f24Query.data ?? []);
+    return candidati.length ? [{ r, anno, mese, candidati }] : [];
+  });
+  /** Gli F24 di cui questo prende il posto. Nessuno se la scelta manca o tocca un F24 pagato. */
+  const f24Corretti = ({ r, candidati }: (typeof f24Doppi)[number]) => {
+    const scelti = candidati.filter((c) => r.f24Rispetto === "tutti" || r.f24Rispetto === c.id);
+    return scelti.some(f24Pagato) ? [] : scelti.map((c) => c.id);
+  };
+  const f24Deciso = (x: (typeof f24Doppi)[number]) => x.r.f24Rispetto === "altro" || f24Corretti(x).length > 0;
   const chiaveRiga = (r: RigaAnteprima) => {
     const persona = r.tipo === "cedolino" && r.profiloId ? profiliPerId.get(r.profiloId)?.employee_id : null;
     return persona ? chiaveBusta(persona, r.anno ?? periodo?.anno ?? null, r.mese ?? periodo?.mese ?? null, r.mensilita) : null;
@@ -160,7 +186,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
     if (!r.alDipendente) return presente ? tTesto("Solo in archivio: il cedolino del mese resta quello già caricato.") : tTesto("Solo in archivio: niente cedolino né scadenza di pagamento.");
     if (presente && r.rispetto === "precedente" && diverse.includes(r)) return tTesto("Quella già caricata, {netto}, diventa: {mensilita}.", { netto: formatCurrency(Number(presente.netto)), mensilita: tTesto(MENSILITA[altraMensilita]) });
     const esito = presente ? esitoBusta(presente, r.netto) : null;
-    if (esito === "pagata") return tTesto("Già pagata con un netto di {netto}: questa busta resta in archivio. Per usarla, storna prima il pagamento nello Scadenzario.", { netto: formatCurrency(Number(presente!.netto)) });
+    if (esito === "pagata") return tTesto("Già pagata con un netto di {netto}: questa busta resta in archivio. Per usarla, togli prima il pagamento dallo Scadenzario.", { netto: formatCurrency(Number(presente!.netto)) });
     if (esito === "consegnata") return tTesto("Il dipendente ha già la busta di questo mese: la nuova la sostituisce quando la pubblichi.");
     if (presente?.netto != null && nettoDiverso(presente, r.netto)) return tTesto("Prende il posto della busta già caricata, con un netto di {netto}.", { netto: formatCurrency(Number(presente.netto)) });
     return null;
@@ -195,7 +221,8 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
     && !sceltaCoerente(r.codiceFiscale, profiliPerId.get(r.profiloId), profili));
   // Senza sapere cosa c'è già non si salva: una busta potrebbe sostituirne un'altra senza che nessuno lo veda.
   const presentiIgnoti = anni.length > 0 && !presentiQuery.data;
-  const sospeso = doppie.size > 0 || presentiIgnoti || diverse.some((r) => !r.rispetto) || !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
+  const f24Ignoti = anniF24.length > 0 && !f24Query.data;
+  const sospeso = doppie.size > 0 || presentiIgnoti || f24Ignoti || diverse.some((r) => !r.rispetto) || !f24Doppi.every(f24Deciso) || !righe.length || !!salvataggio || !!lettura || caricoProfili || erroreProfili || conflitto;
   const mancaDestinatario = conteggio.senzaPersona > 0 || conteggio.senzaAnagrafica > 0;
   const salva = async (pubblica: boolean) => {
     if (sospeso || (pubblica && mancaDestinatario)) return;
@@ -211,6 +238,7 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         await presentiQuery.refetch();
       }
       const documenti = [];
+      const corretti = new Map<string, string[]>();
       for (const r of righe) {
         const anno = r.anno ?? periodo?.anno ?? null;
         const mese = r.mese ?? periodo?.mese ?? null;
@@ -219,6 +247,8 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         const { error } = await supabase.storage.from("buste-paga").upload(percorso, new Blob([byte as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf" });
         if (error) throw new Error("Non riesco a salvare i file. Riprova tra poco.");
         caricati.push(percorso);
+        const doppio = f24Doppi.find((x) => x.r.chiave === r.chiave);
+        if (doppio) corretti.set(percorso, f24Corretti(doppio));
         const persona = !r.collettiva && r.profiloId && !SENZA_PERSONA.includes(r.tipo) ? profiliPerId.get(r.profiloId) : null;
         const chi = persona ? `${persona.cognome ?? ""} ${persona.nome ?? ""}`.trim() : r.nome;
         documenti.push({
@@ -259,9 +289,9 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
       const inArchivio = (salvate ?? []).filter((d) => d.employee_id && !d.cedolino_id);
       const entrate = esito.cedolini - inArchivio.length;
       // Gli F24 letti diventano versamento + scadenza fiscale (Scadenzario, abbinamento in banca).
-      // Il PDF è già salvato: se questo passo fallisce l'F24 resta archiviato e si riprova dalla scheda.
-      const f24Registrati: { saldo: number; duplicato: boolean; quadra: boolean }[] = [];
-      let f24Falliti = 0;
+      // Il PDF è già salvato: se questo passo fallisce l'F24 resta archiviato, e si riprova caricandolo di nuovo.
+      const f24Registrati: { saldo: number; duplicato: boolean; quadra: boolean; corregge: number }[] = [];
+      const f24Falliti: string[] = [];
       // La quota Cassa Edile di ogni busta: serve al controllo del versamento mensile. Se non riesce, non ferma niente.
       // Con la quota Cassa Edile viaggiano TFR del mese, ratei e fondo di previdenza letti dalla stessa busta.
       for (const d of documenti) {
@@ -271,24 +301,28 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
       }
       for (const d of documenti) {
         if (d.tipo !== "f24" || !d.f24) continue;
-        const { data: ris, error: errF24 } = await supabase.rpc("paghe_registra_f24" as never, { p_company: companyId, p_file_path: d.file_path, p_f24: d.f24 } as never);
-        if (errF24) { logger.warn("[buste-paga] registrazione F24 non riuscita", errF24); f24Falliti += 1; continue; }
+        const sostituisce = corretti.get(d.file_path) ?? [];
+        const { data: ris, error: errF24 } = await supabase.rpc("paghe_registra_f24" as never, { p_company: companyId, p_file_path: d.file_path, p_f24: sostituisce.length ? { ...d.f24, sostituisce } : d.f24 } as never);
+        if (errF24) { logger.warn("[buste-paga] registrazione F24 non riuscita", errF24); f24Falliti.push(errF24.code === "P0001" ? errF24.message : ""); continue; }
         const r = ris as unknown as { saldo?: number; duplicato: boolean; quadra_letto?: boolean };
-        f24Registrati.push({ saldo: r.saldo ?? 0, duplicato: r.duplicato, quadra: r.quadra_letto ?? false });
+        f24Registrati.push({ saldo: r.saldo ?? 0, duplicato: r.duplicato, quadra: r.quadra_letto ?? false, corregge: sostituisce.length });
       }
-      toast.success(pubblica ? tTesto("Pubblicate {cedolini} buste paga", { cedolini: String(entrate) }) : tTesto("Salvate {cedolini} buste paga, non ancora pubblicate", { cedolini: String(entrate) }), {
+      toast.success(!entrate ? tTesto("Documenti salvati") : pubblica ? tTesto("Pubblicate {cedolini} buste paga", { cedolini: String(entrate) }) : tTesto("Salvate {cedolini} buste paga, non ancora pubblicate", { cedolini: String(entrate) }), {
         description: [
           esito.documenti_azienda ? `${esito.documenti_azienda} documenti restano all'azienda.` : "",
           esito.codici_fiscali_imparati ? `Codice fiscale aggiunto a ${esito.codici_fiscali_imparati} profili: dal prossimo mese l'aggancio è automatico.` : "",
           esito.senza_anagrafica?.length ? `Non arrivano nell'area personale di: ${esito.senza_anagrafica.join(", ")} (scheda dipendente da completare).` : "",
           ...f24Registrati.map((f) => f.duplicato ? "F24 già presente: non l'ho registrato due volte."
-            : `F24 registrato: ${formatCurrency(f.saldo)} nello Scadenzario${f.quadra ? "" : " (le righe lette non quadrano coi totali del modello: controllale)"}.`),
-          f24Falliti ? `${f24Falliti} F24 archiviati ma non registrati nello Scadenzario: riprova dalla scheda.` : "",
+            : `F24 registrato: ${formatCurrency(f.saldo)} nello Scadenzario${f.corregge ? f.corregge > 1 ? ", al posto di quelli di prima" : ", al posto di quello di prima" : ""}${f.quadra ? "" : " (le righe lette non quadrano coi totali del modello: controllale)"}.`),
         ].filter(Boolean).join(" "),
+      });
+      if (f24Falliti.length) toast.warning(tTesto("F24 in archivio ma non nello Scadenzario: {n}", { n: f24Falliti.length }), {
+        description: [...new Set(f24Falliti.filter(Boolean).map((m) => m.replace(/\.$/, ""))), tTesto("Per riprovare carica di nuovo il file.")].join(". "),
+        duration: 15000,
       });
       if (inArchivio.length) toast.warning(tTesto("{n} buste restano in archivio e non cambiano il cedolino", { n: inArchivio.length }), {
         description: [...inArchivio.map((d) => d.titolo.split(" · ").slice(1).join(" · ")),
-          pubblica ? tTesto("Il netto è diverso da quello già pagato: storna prima il pagamento nello Scadenzario.") : tTesto("Entrano quando le pubblichi, o quando storni il pagamento già fatto.")].join(" — "),
+          pubblica ? tTesto("Il netto è diverso da quello già pagato: togli prima il pagamento dallo Scadenzario.") : tTesto("Entrano quando le pubblichi, o quando togli il pagamento già fatto.")].join(" — "),
         duration: 15000,
       });
       for (const k of ["cedolini", "f24-versamenti", "paghe-documenti", "my-cedolini", "my-documenti-paghe", "paghe-profili"]) queryClient.invalidateQueries({ queryKey: [k] });
@@ -367,6 +401,22 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
                 <Button size="sm" className="h-8" variant={deciso("precedente") ? "default" : "outline"} aria-pressed={deciso("precedente")} onClick={() => decidi({ rispetto: "precedente" })}>{tTesto("Quelle di prima: {mensilita}", { mensilita: tTesto(MENSILITA[altraMensilita]) })}</Button>
               </div>
             )}
+
+            {f24Doppi.map(({ r, anno, mese, candidati }) => (
+              <div key={r.chiave} role="group" aria-label={tTesto("F24 già caricato per lo stesso mese")} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p className="flex min-w-64 flex-1 gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{tTesto("F24 di {periodo} da {importo}: ce n'è già uno con gli stessi tributi.", { periodo: periodoTesto(anno, mese).toLowerCase(), importo: formatCurrency(saldoF24(r.f24!)) })}</p>
+                <div className="ml-auto flex flex-wrap justify-end gap-2">
+                  {candidati.map((c) => (
+                    <Button key={c.id} size="sm" className="h-8" disabled={f24Pagato(c)} variant={r.f24Rispetto === c.id ? "default" : "outline"} aria-pressed={r.f24Rispetto === c.id} onClick={() => cambia(r.chiave, { f24Rispetto: c.id })}>{tTesto("Corregge quello da {importo}", { importo: formatCurrency(Number(c.saldo)) })}</Button>
+                  ))}
+                  {candidati.length > 1 && !candidati.some(f24Pagato) && <Button size="sm" className="h-8" variant={r.f24Rispetto === "tutti" ? "default" : "outline"} aria-pressed={r.f24Rispetto === "tutti"} onClick={() => cambia(r.chiave, { f24Rispetto: "tutti" })}>{tTesto("Li corregge tutti")}</Button>}
+                  <Button size="sm" className="h-8" variant={r.f24Rispetto === "altro" ? "default" : "outline"} aria-pressed={r.f24Rispetto === "altro"} onClick={() => cambia(r.chiave, { f24Rispetto: "altro" })}>{tTesto("È un altro versamento")}</Button>
+                </div>
+                {candidati.filter(f24Pagato).map((c) => (
+                  <p key={c.id} className="w-full text-xs">{tTesto("Quello da {importo} risulta pagato: per correggerlo togli prima il pagamento dallo Scadenzario.", { importo: formatCurrency(Number(c.saldo)) })}</p>
+                ))}
+              </div>
+            ))}
 
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
@@ -451,6 +501,12 @@ export function CaricaBustePagaDialog({ companyId, open, onOpenChange }: { compa
         )}
 
         {conflitto && <p role="alert" className="text-destructive">{tTesto("Controlla il codice fiscale e la persona selezionata.")}</p>}
+        {f24Ignoti && f24Query.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {tTesto("Non riesco a leggere gli F24 già caricati, e senza non posso dirti cosa cambia.")}{" "}
+            <button type="button" className="underline" onClick={() => void f24Query.refetch()}>{tTesto("Riprova")}</button>
+          </p>
+        )}
         {presentiIgnoti && presentiQuery.isError && (
           <p role="alert" className="text-sm text-destructive">
             {tTesto("Non riesco a leggere le buste già caricate, e senza non posso dirti cosa cambia.")}{" "}

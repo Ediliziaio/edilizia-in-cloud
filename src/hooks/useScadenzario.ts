@@ -330,6 +330,18 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     onError: (e) => toast.error("Incasso non annullato", { description: (e as { message?: string }).message ?? String(e) }),
   });
 
+  const togliPagamentoMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc("togli_pagamento_scadenza" as never, { p_scadenza_id: id } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      refreshFinancialQueries(queryClient);
+      toast.success("Pagamento tolto: la scadenza è di nuovo da pagare");
+    },
+    onError: (e) => toast.error("Pagamento non tolto", { description: (e as { message?: string }).message ?? String(e) }),
+  });
+
   const totalCount = scadenzeQuery.data?.totalCount ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
@@ -371,5 +383,6 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     update: updateMutation,
     cancelMany: cancelManyMutation,
     annullaIncasso: annullaIncassoMutation,
+    togliPagamento: togliPagamentoMutation,
   };
 }

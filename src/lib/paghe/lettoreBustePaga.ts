@@ -438,7 +438,8 @@ function periodoTredicesima(righe: string[]): { mese: number; anno: number } | n
  * mese e la spezzava via dal documento.
  */
 function periodoF24(righe: string[]): { mese: number; anno: number } | null {
-  for (const riga of righe) {
+  // Prima la riga dei dipendenti: artigiani e professionisti stanno nella stessa sezione, con un altro periodo.
+  for (const riga of [...righe.filter((r) => /\bDM10\b/.test(r)), ...righe]) {
     for (const cella of riga.split("|")) {
       const m = cella.replace(/\s+/g, "").match(/^(0[1-9]|1[0-2])(20\d{2})$/);
       if (m) return { mese: Number(m[1]), anno: Number(m[2]) };
@@ -676,17 +677,17 @@ export function riconosciProgramma(testo: string): string | null {
 // F24: lettura delle righe, senza AI
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type SezioneF24 = "erario" | "inps" | "regioni" | "locali";
+export type SezioneF24 = "erario" | "inps" | "regioni" | "locali" | "inail";
 
 export interface RigaF24 {
   sezione: SezioneF24;
-  /** Codice tributo (erario, regioni, locali) o codice sede INPS. */
+  /** Codice tributo (erario, regioni, locali), codice sede INPS, oppure «INAIL». */
   codice: string;
-  /** INPS: la causale del contributo («DM10», «CXX»). */
+  /** INPS e INAIL: la causale del versamento («DM10», «CXX», «P»). */
   causale: string | null;
-  /** Regione (due cifre) o comune (codice catastale, es. «A024»), dove c'è. */
+  /** Regione (due cifre), comune (codice catastale, es. «A024») o sede INAIL, dove c'è. */
   ente: string | null;
-  /** Rateazione/mese di riferimento come stampato («0009»), o null. */
+  /** Rateazione/mese di riferimento come stampato («0009»), numero di riferimento INAIL, o null. */
   rateazione: string | null;
   /** Mese e anno del periodo di riferimento. Per erario/regioni/locali l'anno è quello d'imposta. */
   mese: number | null;
@@ -702,7 +703,7 @@ export interface LetturaF24 {
   codiceFiscale: string | null;
   /** Data di versamento stampata nel riquadro della banca, ISO (aaaa-mm-gg). */
   dataVersamento: string | null;
-  /** Periodo del versamento: quello della sezione INPS (come per il tipo del documento). */
+  /** Periodo del versamento: quello della sezione INPS; senza contributi, quello delle ritenute, dell'IVA o del versamento. */
   mese: number | null;
   anno: number | null;
   totaleDebiti: number;
@@ -716,12 +717,18 @@ export interface LetturaF24 {
 
 const CENT = (a: string, b: string) => Number(a.replace(/\./g, "")) + Number(b) / 100;
 const AMT = String.raw`(\d{1,9})\s(\d{2})`;
-const RE_ERARIO = new RegExp(String.raw`(\d{4})\s*\|\s*(\d{4})\s*\|\s*(20\d{2})\s*\|\s*${AMT}(?!\d)`);
-const RE_REGIONI = new RegExp(String.raw`(\d)\s(\d)\s*\|\s*(\d{4})\s*\|\s*(\d{4})\s*\|\s*(20\d{2})\s*\|\s*${AMT}(?!\d)`);
-const RE_LOCALI = new RegExp(String.raw`([A-Z])\s(\d{2})\s(\d)\s*\|\s*(\d{4})\s*\|\s*(\d{4})\s*\|\s*(20\d{2})\s*\|\s*${AMT}(?!\d)`);
-const RE_INPS = new RegExp(String.raw`^(\d{4})\s+([A-Z0-9]{2,4})\b[^|]*(?:\|[^|]*)?\|\s*(0[1-9]|1[0-2])(20\d{2})\s*\|\s*${AMT}(?!\d)`);
+// La rateazione può mancare: IVA, IRES e rimborsi del 730 hanno solo l'anno di riferimento.
+const CODICE_E_ANNO = String.raw`([1-9]\d{3})\s*\|\s*(?:(\d{4})\s*\|\s*)?(20\d{2})\s*\|\s*${AMT}(?!\d)`;
+const RE_ERARIO = new RegExp(CODICE_E_ANNO);
+const RE_REGIONI = new RegExp(String.raw`(\d)\s(\d)\s*\|\s*${CODICE_E_ANNO}`);
+// Fra il comune e il codice, per l'IMU, ci sono le crocette (acconto, saldo…) e il numero degli immobili.
+const RE_LOCALI = new RegExp(String.raw`([A-Z])\s(\d{2})\s(\d)\s*\|\s*(?:[Xx\d](?:\s?[Xx\d]){0,2}\s*\|\s*){0,6}?${CODICE_E_ANNO}`);
+// Artigiani, commercianti e professionisti hanno due periodi (da, a): DM10 e CXX uno solo.
+const RE_INPS = new RegExp(String.raw`^(\d{4})[\s|]+([A-Z0-9]{2,4})\b[^|]*(?:\|[^|]*)?\|\s*(0[1-9]|1[0-2])(20\d{2})\s*\|\s*(?:(?:0[1-9]|1[0-2])20\d{2}\s*\|\s*)?${AMT}(?!\d)`);
+// INAIL: sede (5 cifre), codice ditta (7-9), controcodice (2), numero di riferimento (6), causale, importo.
+const RE_INAIL = new RegExp(String.raw`(?:^|\|)\s*((?:\d[\s|]*){20,22})([A-Z])\s*\|\s*${AMT}(?!\d)`);
 /** Codici che nell'F24 di un datore di lavoro sono crediti compensati (colonna B), quando il totale stampato non basta a stabilirlo. */
-const CREDITI_NOTI = new Set(["1627", "1655", "1701", "1704"]);
+const CREDITI_NOTI = new Set(["1627", "1628", "1631", "1633", "1634", "1655", "1669", "1671", "1701", "1702", "1703", "1704", "3796", "3797", "6781", "6782"]);
 
 function totaleStampato(righe: string[], lettera: string): number | null {
   const re = new RegExp(String.raw`\|\s*${lettera}\s*\|\s*(?:${AMT}|,)`);
@@ -748,18 +755,43 @@ function indiciACredito(importi: number[], codici: string[], creditoStampato: nu
   return trovati.length === 1 ? trovati[0] : null;
 }
 
+/** L'IVA scrive il periodo nel codice tributo: 6001-6012 i mesi, 6031-6034 i trimestri, 6013 e 6035 l'acconto di dicembre. */
+const MESE_DEL_CODICE_IVA: Record<string, number> = {
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(6001 + i), i + 1])),
+  "6031": 3, "6032": 6, "6033": 9, "6034": 12, "6013": 12, "6035": 12,
+};
+
+/**
+ * Il mese di un F24 senza contributi INPS: quello scritto fra le righe dell'erario (le ritenute «0009», l'IVA di
+ * settembre 6009), il più recente. Se nessuna ce l'ha (IMU, imposte sui redditi) vale il mese prima del versamento,
+ * come per ogni F24 del 16. L'anno da solo non dice niente: su un saldo è quello d'imposta.
+ */
+function periodoSenzaInps(righe: RigaF24[], dataVersamento: string | null): { mese: number; anno: number } | null {
+  let scelto: { mese: number; anno: number } | null = null;
+  for (const r of righe) {
+    const mese = r.sezione === "erario" ? r.mese ?? MESE_DEL_CODICE_IVA[r.codice] : null;
+    if (mese && r.anno && (!scelto || r.anno * 12 + mese > scelto.anno * 12 + scelto.mese)) scelto = { mese, anno: r.anno };
+  }
+  if (scelto || !dataVersamento) return scelto;
+  const [anno, mese] = dataVersamento.split("-").map(Number);
+  if (!(mese >= 1 && mese <= 12)) return null;
+  return mese === 1 ? { mese: 12, anno: anno - 1 } : { mese: mese - 1, anno };
+}
+
 /** Legge un F24 (tutte le facciate, ciascuna come righe di celle unite da « | »). Solo regole: niente AI. */
 export function leggiF24(facciate: { righe: string[]; indice: number }[]): LetturaF24 {
   const righeLette: RigaF24[] = [];
   const avvisi: string[] = [];
   let cf: string | null = null;
   let dataVersamento: string | null = null;
-  let periodo: { mese: number; anno: number } | null = null;
   let saldoFinale: number | null = null;
   let quadra = true;
+  // Lo stesso modello stampato in più copie (banca, poste, contribuente) si conta una volta sola.
+  const gia = new Set<string>();
 
   for (const { righe, indice } of facciate) {
     let sezione: SezioneF24 | null = null;
+    let saldoPagina: number | null = null;
     const daPagina: RigaF24[] = [];
 
     for (const r of righe) {
@@ -774,25 +806,36 @@ export function leggiF24(facciate: { righe: string[]; indice: number }[]): Lettu
       const intestazione = r.match(/SEZIONE\s+(ERARIO|INPS|REGIONI|IMU|ALTRI ENTI)/);
       if (intestazione) {
         sezione = intestazione[1] === "ERARIO" ? "erario" : intestazione[1] === "INPS" ? "inps"
-          : intestazione[1] === "REGIONI" ? "regioni" : intestazione[1] === "IMU" ? "locali" : null;
+          : intestazione[1] === "REGIONI" ? "regioni" : intestazione[1] === "IMU" ? "locali" : "inail";
         continue;
       }
       const fin = r.match(new RegExp(String.raw`^EURO\s*\|\s*[+\-–]?\s*\|\s*${AMT}\s*$`));
-      if (fin) { saldoFinale = Math.round(((saldoFinale ?? 0) + CENT(fin[1], fin[2])) * 100) / 100; continue; }
+      if (fin) { saldoPagina = Math.round(((saldoPagina ?? 0) + CENT(fin[1], fin[2])) * 100) / 100; continue; }
       if (!sezione) continue;
 
       let m: RegExpMatchArray | null;
       if (sezione === "erario" && (m = r.match(RE_ERARIO))) {
-        daPagina.push({ sezione, codice: m[1], causale: null, ente: null, rateazione: m[2], mese: null, anno: Number(m[3]), debito: CENT(m[4], m[5]), credito: 0, pagina: indice });
+        daPagina.push({ sezione, codice: m[1], causale: null, ente: null, rateazione: m[2] ?? null, mese: null, anno: Number(m[3]), debito: CENT(m[4], m[5]), credito: 0, pagina: indice });
       } else if (sezione === "regioni" && (m = r.match(RE_REGIONI))) {
-        daPagina.push({ sezione, codice: m[3], causale: null, ente: m[1] + m[2], rateazione: m[4], mese: null, anno: Number(m[5]), debito: CENT(m[6], m[7]), credito: 0, pagina: indice });
+        daPagina.push({ sezione, codice: m[3], causale: null, ente: m[1] + m[2], rateazione: m[4] ?? null, mese: null, anno: Number(m[5]), debito: CENT(m[6], m[7]), credito: 0, pagina: indice });
       } else if (sezione === "locali" && (m = r.match(RE_LOCALI))) {
-        daPagina.push({ sezione, codice: m[4], causale: null, ente: m[1] + m[2] + m[3], rateazione: m[5], mese: null, anno: Number(m[6]), debito: CENT(m[7], m[8]), credito: 0, pagina: indice });
+        daPagina.push({ sezione, codice: m[4], causale: null, ente: m[1] + m[2] + m[3], rateazione: m[5] ?? null, mese: null, anno: Number(m[6]), debito: CENT(m[7], m[8]), credito: 0, pagina: indice });
       } else if (sezione === "inps" && (m = r.match(RE_INPS))) {
         daPagina.push({ sezione, codice: m[1], causale: m[2], ente: null, rateazione: null, mese: Number(m[3]), anno: Number(m[4]), debito: CENT(m[5], m[6]), credito: 0, pagina: indice });
-        periodo ??= { mese: Number(m[3]), anno: Number(m[4]) };
+      } else if (sezione === "inail" && (m = r.match(RE_INAIL))) {
+        const cifre = m[1].replace(/\D/g, "");
+        const riferimento = cifre.slice(-6);
+        // «902026» è l'autoliquidazione del 2026; gli altri numeri di riferimento non dicono l'anno.
+        daPagina.push({ sezione, codice: "INAIL", causale: m[2], ente: cifre.slice(0, 5), rateazione: riferimento, mese: null, anno: /^9020\d{2}$/.test(riferimento) ? Number(riferimento.slice(2)) : null, debito: CENT(m[3], m[4]), credito: 0, pagina: indice });
       }
     }
+
+    if (daPagina.length || saldoPagina != null) {
+      const firma = JSON.stringify([saldoPagina, daPagina.map(({ pagina: _pagina, ...riga }) => riga)]);
+      if (gia.has(firma)) continue;
+      gia.add(firma);
+    }
+    if (saldoPagina != null) saldoFinale = Math.round(((saldoFinale ?? 0) + saldoPagina) * 100) / 100;
 
     // Mese di riferimento dalla rateazione «00MM»; l'anno è già quello della riga.
     for (const riga of daPagina) {
@@ -800,7 +843,7 @@ export function leggiF24(facciate: { righe: string[]; indice: number }[]): Lettu
     }
 
     // Debiti e crediti: il totale stampato in colonna B/D/F/H dice quanto vale la colonna a credito.
-    const lettere: Record<SezioneF24, [string, string]> = { erario: ["A", "B"], inps: ["C", "D"], regioni: ["E", "F"], locali: ["G", "H"] };
+    const lettere: Record<SezioneF24, [string, string]> = { erario: ["A", "B"], inps: ["C", "D"], regioni: ["E", "F"], locali: ["G", "H"], inail: ["I", "L"] };
     for (const s of Object.keys(lettere) as SezioneF24[]) {
       const sue = daPagina.filter((x) => x.sezione === s);
       const deb = totaleStampato(righe, lettere[s][0]);
@@ -813,8 +856,13 @@ export function leggiF24(facciate: { righe: string[]; indice: number }[]): Lettu
       const sommaDeb = Math.round(sue.reduce((t, x) => t + x.debito, 0) * 100) / 100;
       if (deb != null && sommaDeb !== deb) { quadra = false; avvisi.push(`F24 pagina ${indice + 1}: i debiti letti in ${s} (${sommaDeb}) non sono quelli stampati (${deb})`); }
     }
+    if (totaleStampato(righe, "M")) { quadra = false; avvisi.push(`F24 pagina ${indice + 1}: ci sono versamenti ad altri enti previdenziali, che non si leggono da soli`); }
     righeLette.push(...daPagina);
   }
+  // Il mese è quello dei contributi dei dipendenti: artigiani e professionisti versano per trimestri.
+  const inps = righeLette.filter((x) => x.sezione === "inps");
+  const periodo = inps.find((x) => x.causale === "DM10") ?? inps.find((x) => x.causale === "CXX" || x.causale === "C10") ?? inps[0]
+    ?? periodoSenzaInps(righeLette, dataVersamento);
 
   const totaleDebiti = Math.round(righeLette.reduce((t, x) => t + x.debito, 0) * 100) / 100;
   const totaleCrediti = Math.round(righeLette.reduce((t, x) => t + x.credito, 0) * 100) / 100;

@@ -74,7 +74,8 @@ type Stato = {
   registrata: boolean;
   mappa: Record<string, string>;
   bozza: null | (Doc & { motivo: string; f24: string });
-  f24: { id: string; saldo: number; ok: boolean }[];
+  /** `personale` falso: un F24 senza tributi delle paghe, per esempio la sola IVA. */
+  f24: { id: string; saldo: number; ok: boolean; personale?: boolean }[];
   // Mesi con cedolini e senza prima nota paghe: bloccano la chiusura dell'esercizio.
   scoperti?: { anno: number; mese: number; cedolini: number; netti: number }[];
   altrove?: { motivo: string; data: string; dove: DoveCosto } | null;
@@ -173,7 +174,12 @@ export function PrimaNotaMese({
     },
   });
   const valid = s?.f24.filter((x) => x.ok) ?? [];
-  const id = f24 ?? s?.bozza?.f24 ?? (valid.length === 1 ? valid[0].id : "");
+  // L'F24 delle paghe si sceglie da solo quando è uno. Quello della bozza vale finché c'è: una correzione lo sostituisce.
+  const paghe = valid.filter((x) => x.personale !== false);
+  const id =
+    f24 ??
+    s?.f24.find((x) => x.id === s.bozza?.f24)?.id ??
+    (paghe.length === 1 ? paghe[0].id : "");
   const input = {
     nota: file?.nota,
     hash: file?.hash,
@@ -971,6 +977,7 @@ export function PrimaNotaMese({
                       <option key={v.id} value={v.id}>
                         F24 {valid.length > 1 ? "n. " + (i + 1) : ""} ·{" "}
                         {formatCurrency(v.saldo)}
+                        {v.personale === false && " · " + t("senza tributi delle paghe")}
                       </option>
                     ))}
                   </UniformSelect>
