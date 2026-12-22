@@ -120,6 +120,7 @@ export interface SerramentoPdfEnriched {
     logo_url?: string | null;
     brand_logo_dark_url?: string | null;
     brand_primary_color?: string | null;
+    brand_secondary_color?: string | null;
     website?: string | null;
     /** Il voto su Google, Trustpilot… (companies.recensioni_online). */
     recensioni_online?: unknown;

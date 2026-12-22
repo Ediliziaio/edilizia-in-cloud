@@ -48,6 +48,7 @@ interface Props {
   companyLogoUrl?: string | null;
   companyLogoDarkUrl?: string | null;
   companyBrandColor?: string | null;
+  companySecondaryColor?: string | null;
   companyIndirizzo?: string | null;
   /** Sezione attiva nell'editor → usata per l'auto-scroll alla pagina PDF. */
   activeSection?: string | null;
@@ -67,6 +68,7 @@ export function SerramentiLivePreviewPanel({
   companyLogoUrl,
   companyLogoDarkUrl,
   companyBrandColor,
+  companySecondaryColor,
   companyIndirizzo,
   activeSection,
   sectionExcluded = false,
@@ -96,8 +98,8 @@ export function SerramentiLivePreviewPanel({
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const templateKey = useMemo(
-    () => JSON.stringify(template) + "|" + (moduleId ?? "") + "|" + (companyName ?? "") + "|" + (companyLogoUrl ?? "") + "|" + (companyLogoDarkUrl ?? "") + "|" + (companyBrandColor ?? "") + "|" + (companyIndirizzo ?? ""),
-    [template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companyIndirizzo],
+    () => JSON.stringify(template) + "|" + (moduleId ?? "") + "|" + (companyName ?? "") + "|" + (companyLogoUrl ?? "") + "|" + (companyLogoDarkUrl ?? "") + "|" + (companyBrandColor ?? "") + "|" + (companySecondaryColor ?? "") + "|" + (companyIndirizzo ?? ""),
+    [template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companySecondaryColor, companyIndirizzo],
   );
 
   const generate = async () => {
@@ -120,7 +122,7 @@ export function SerramentiLivePreviewPanel({
       ]);
 
       const enriched = await buildMockPdfData({
-        template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companyIndirizzo,
+        template, moduleId, companyName, companyLogoUrl, companyLogoDarkUrl, companyBrandColor, companySecondaryColor, companyIndirizzo,
       });
       if (myGen !== genIdRef.current) return;
       // SerramentoPDF returns a Document; react-pdf's API only types the root props.

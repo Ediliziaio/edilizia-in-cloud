@@ -141,6 +141,19 @@ it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per va
   }
 });
 
+it("esporta i dati: elenchi, gruppi e periodi arrivano a t() da variabile e sono tradotti", async () => {
+  expect(frasiSenzaTraduzione(["src/pages/azienda/settings/SettingsEsportaDati.tsx", "src/components/settings/ArchivioCompleto.tsx"])).toEqual([]);
+  const { TABELLE_EXPORT, GRUPPI_EXPORT } = await import("@/lib/export/esportaDatiAzienda");
+  const { PERIODI_EXPORT } = await import("@/lib/export/periodoEsportazione");
+  const frasi = [...TABELLE_EXPORT.map((x) => x.etichetta), ...GRUPPI_EXPORT, ...PERIODI_EXPORT.map((x) => x.etichetta),
+    // Gli errori che la pagina riceve dalla edge function `esporta-tutto`.
+    "Il servizio che prepara l'archivio non risponde. Riprova fra poco.", "Operazione non riuscita. Riprova fra poco.",
+    "Archivio non più disponibile", "Solo un amministratore dell'azienda può preparare l'archivio completo"];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
@@ -2277,6 +2290,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",
+    "src/components/settings/ModelliDelMarchio.tsx",
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",

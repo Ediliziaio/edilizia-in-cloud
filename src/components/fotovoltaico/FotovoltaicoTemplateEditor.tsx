@@ -2509,6 +2509,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
                 form={form as unknown as Record<string, unknown>}
                 companyName={form.ragione_sociale || companyAnagrafica?.ragione_sociale || null}
                 logoUrl={logoAnteprima}
+                coloriAzienda={effectiveCompany}
                 activeSection={activeSection==="page_testi_immagini"?`pdf:${paginaPersonalizzata}`:activeSection}
                 renderCampione={localModule?.renderCampione}
               />
@@ -2632,6 +2633,7 @@ if (field === "dynamicSubtitle") { update("pdf_cover_subhero_template", (value ?
             form={form as unknown as Record<string, unknown>}
             companyName={form.ragione_sociale || companyAnagrafica?.ragione_sociale || null}
             logoUrl={logoAnteprima}
+                coloriAzienda={effectiveCompany}
           />
         </Suspense>
       )}
