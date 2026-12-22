@@ -109,6 +109,38 @@ it("voce del conto economico del cantiere per conto di costo: tutte le frasi son
   }
 });
 
+it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per variabile, sono tradotte", async () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/personale/PrimaNotaMese.tsx",
+    "src/components/personale/primaNota/PassiPrimaNota.tsx",
+    "src/components/personale/primaNota/PassoVoci.tsx",
+    "src/components/personale/primaNota/PassoConti.tsx",
+    "src/components/personale/primaNota/PassoAnteprima.tsx",
+    "src/components/personale/primaNota/PassoConferma.tsx",
+    "src/components/personale/primaNota/MessaggioServer.tsx",
+  ])).toEqual([]);
+  // Spiegazioni dei blocchi, etichette dei controlli e motivi di attesa arrivano a t() da variabile.
+  const { REGOLE_BLOCCHI } = await import("@/lib/paghe/spiegaBlocchi");
+  const { quadratureModello } = await import("@/lib/paghe/modelloPrimaNota");
+  const conferma = readFileSync("src/components/personale/primaNota/PassoConferma.tsx", "utf8");
+  const inizio = conferma.indexOf("= {", conferma.indexOf("const ETICHETTE"));
+  const etichette = conferma.slice(inizio, conferma.indexOf("};", inizio));
+  const pagina = readFileSync("src/components/personale/PrimaNotaMese.tsx", "utf8");
+  const frasi = [
+    ...REGOLE_BLOCCHI.flatMap((r) => [r.messaggio, ...(r.azione ? [r.azione] : [])]),
+    ...[...etichette.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string),
+    ...[...pagina.matchAll(/motivo: "((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string),
+    // Lotto 5: i nomi delle quadrature del modello Excel.
+    ...quadratureModello((await import("@/test/fixtures/paghe/notaSettembre")).nota()).map((q) => q.nome),
+  ];
+  expect(frasi.length).toBeGreaterThan(40);
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map((m) => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
