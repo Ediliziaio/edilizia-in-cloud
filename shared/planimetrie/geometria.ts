@@ -177,9 +177,15 @@ interface Lato { da: number; a: number; muro: Muro }
 
 export function ricostruisciLocali(muri: Muro[], tolleranza = TOLLERANZA_CM): ContornoRicostruito[] {
   const validi = muri.filter(m => m.stato !== "da_demolire" && lunghezzaMuro(m) > tolleranza);
+  /** Quanto due tratti sono di traverso: 0 paralleli, 1 a squadra. */
+  const traverso = (a: Pick<Muro, "p1" | "p2">, b: Pick<Muro, "p1" | "p2">) =>
+    Math.abs((a.p2.x - a.p1.x) * (b.p2.y - b.p1.y) - (a.p2.y - a.p1.y) * (b.p2.x - b.p1.x)) / ((distanza(a.p1, a.p2) * distanza(b.p1, b.p2)) || 1);
 
-  // 1a. Capi dentro lo spessore di un altro muro: si portano sul suo asse.
+  // 1a. Capi dentro lo spessore di un altro muro: si portano sul suo asse, allungando il muro senza storcerlo.
   const assi = validi.map(m => ({ p1: { ...m.p1 }, p2: { ...m.p2 } }));
+  // Due muri quasi in fila che si continuano ma non combaciano, come una facciata con un risalto di 10 cm: restano dritti e
+  // in mezzo va il pezzetto che manca, uno per coppia.
+  const raccordi = new Map<string, Muro>();
   for (let i = 0; i < validi.length; i++) {
     for (const capo of ["p1", "p2"] as const) {
       // Un capo già sull'asse di un altro muro è a posto: in uno scalino di pochi centimetri due capi vicini si scambierebbero il posto.
@@ -187,10 +193,44 @@ export function ricostruisciLocali(muri: Muro[], tolleranza = TOLLERANZA_CM): Co
       for (let j = 0; j < validi.length; j++) {
         if (i === j) continue;
         const { punto } = proiezioneSulSegmento(assi[i][capo], validi[j].p1, validi[j].p2);
-        const d = distanza(assi[i][capo], punto);
-        if (d > tolleranza && d <= validi[j].spessore / 2 + tolleranza) { assi[i][capo] = punto; break; }
+        const d = distanza(assi[i][capo], punto), portata = validi[j].spessore / 2 + tolleranza;
+        if (d <= tolleranza || d > portata) continue;
+        const incrocio = traverso(validi[i], validi[j]) > 0.35 ? intersezioneAssi(validi[i], validi[j]) : null;
+        const pezzo = { p1: { ...validi[i][capo] }, p2: punto };
+        const altroCapo = proiezioneSulSegmento(validi[i][capo === "p1" ? "p2" : "p1"], validi[j].p1, validi[j].p2).punto;
+        if (incrocio && sulTratto(incrocio.tB, validi[j]) && distanza(incrocio.punto, validi[i][capo]) < lunghezzaMuro(validi[i]) / 2) assi[i][capo] = incrocio.punto;
+        else if (!incrocio && distanza(altroCapo, punto) <= portata && traverso(pezzo, validi[i]) > 0.5 && traverso(pezzo, validi[j]) > 0.5) {
+          const coppia = `${Math.min(i, j)}-${Math.max(i, j)}`;
+          if (!raccordi.has(coppia)) raccordi.set(coppia, { ...validi[i], ...pezzo });
+        } else assi[i][capo] = punto;
+        break;
       }
     }
+  }
+
+  // Due capi che finiscono uno nello spessore dell'altro si sono cercati a vicenda: si sono scambiati il posto e l'angolo è
+  // rimasto aperto. Si allungano tutti e due fino allo spigolo. Se sono quasi in fila uno torna dov'era, quello dove arrivano
+  // anche altri muri, e l'altro si allunga fin lì.
+  const capi = validi.flatMap((m, i) => (["p1", "p2"] as const).map(capo => ({ i, capo, era: m[capo] })));
+  const adesso = (c: typeof capi[number]) => assi[c.i][c.capo];
+  const spostati = capi.filter(c => distanza(c.era, adesso(c)) > tolleranza);
+  spostati.forEach((a, k) => spostati.slice(k + 1).forEach(b => {
+    if (a.i === b.i || distanza(adesso(a), b.era) > tolleranza || distanza(adesso(b), a.era) > tolleranza) return;
+    const spigolo = traverso(validi[a.i], validi[b.i]) > 0.35 ? intersezioneAssi(validi[a.i], validi[b.i])?.punto : undefined;
+    const portata = (validi[a.i].spessore + validi[b.i].spessore) / 2 + tolleranza;
+    if (spigolo && [a, b].every(c => distanza(spigolo, c.era) <= portata)) {
+      for (const c of [a, b]) assi[c.i][c.capo] = { ...spigolo };
+      return;
+    }
+    const arrivano = (p: Punto) => capi.filter(c => c !== a && c !== b && distanza(adesso(c), p) <= tolleranza).length;
+    const torna = arrivano(a.era) >= arrivano(b.era) ? a : b;
+    assi[torna.i][torna.capo] = { ...torna.era };
+  }));
+  for (const pezzo of raccordi.values()) {
+    // Se un tramezzo arriva proprio lì, nella stessa direzione, il pezzetto ne è la continuazione.
+    const inFila = capi.find(c => [pezzo.p1, pezzo.p2].some(p => distanza(adesso(c), p) <= tolleranza) && traverso(pezzo, validi[c.i]) < 0.1);
+    validi.push({ ...pezzo, spessore: inFila ? validi[inFila.i].spessore : 0 });
+    assi.push({ p1: { ...pezzo.p1 }, p2: { ...pezzo.p2 } });
   }
 
   // 1b. Punti in cui spezzare ogni muro (parametro t lungo l'asse).
@@ -315,7 +355,13 @@ function spostaVersoInterno(asse: Punto[], muri: Muro[]): Punto[] {
     }
     const w = { x: r2.p.x - r1.p.x, y: r2.p.y - r1.p.y };
     const t = (w.x * r2.d.y - w.y * r2.d.x) / den;
-    out.push({ x: r1.p.x + r1.d.x * t, y: r1.p.y + r1.d.y * t });
+    const v = asse[i], incontro = { x: r1.p.x + r1.d.x * t, y: r1.p.y + r1.d.y * t };
+    // Quasi allineati e di spessore diverso: i due fili si incontrano lontano dal nodo, in una punta che non esiste. È un gradino.
+    if (r1.d.x * r2.d.x + r1.d.y * r2.d.y > 0 && distanza(incontro, v) > 2 * (r1.h + r2.h) + 10) {
+      out.push({ x: v.x - r1.d.y * r1.h, y: v.y + r1.d.x * r1.h }, { x: v.x - r2.d.y * r2.h, y: v.y + r2.d.x * r2.h });
+      continue;
+    }
+    out.push(incontro);
   }
   return out.map(p => ({ x: arrotondaCm(p.x), y: arrotondaCm(p.y) }));
 }

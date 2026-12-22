@@ -187,6 +187,7 @@ export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[
           })}
         </ul>
         <p className="flex justify-between text-sm font-semibold"><span>{t("Totale previsto")}</span><span className="tabular-nums">{euro().format(p.totale)}</span></p>
+        {!!p.aParte?.importo && <p className="text-xs text-muted-foreground">{t("Opere a parte, fuori dal totale: {importo}", { importo: euro().format(p.aParte.importo) })}</p>}
         <p className="text-xs text-muted-foreground">{t("Spese generali e utile sono già nei prezzi delle voci. Gli importi a corpo sono valori tipici: correggili nel computo.")}</p>
         {fonte && canViewCosts && !solaLettura && <SalvaConCommessa fonte={fonte} previsione={p} accesi={accesi} />}
       </div>

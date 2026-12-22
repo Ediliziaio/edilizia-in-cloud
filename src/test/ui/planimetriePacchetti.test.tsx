@@ -7,7 +7,7 @@ import {annulla,esegui,nuovaStoria} from "@/components/planimetrie/editor/storia
 import {studioVariante} from "@/lib/planimetrie/studioImmobiliare";
 import {offertaVariante} from "@/lib/planimetrie/offertaVariante";
 import {misureDalProgetto,vociInizialiDaPianta,confrontaComputoConPianta} from "@/lib/computo/computoDallaPianta";
-import {FONTI_VUOTE,tipoLavorazione} from "@/lib/planimetrie/prezziProposti";
+import {FONTE_INDICATIVA,FONTI_VUOTE,tipoLavorazione} from "@/lib/planimetrie/prezziProposti";
 import {validaPlanimetria} from "../../../shared/planimetrie/modello";
 import {pacchettiValidi} from "../../../shared/planimetrie/pacchettiLocali";
 import {stanzeFabbisogno} from "../../../shared/planimetrie/fabbisogno";
@@ -99,13 +99,30 @@ it("crea la prima variante su una copia del rilievo senza alterare le misure",()
  expect(studioVariante(progetto,"A").righe.find(r=>r.id.endsWith("l3-fornitura"))?.quantita).toBe(8.33);
 });
 
+it("con i prezzi dell’azienda le voci nascono quotate, la cifra scritta a mano vince e solo quella si salva",()=>{
+ const documento=piantaCollaudoConVariante(),applica=vi.fn();
+ render(<LavoriStanza {...{documento,applica}} costi fonti={FONTI_VUOTE} chiudi={vi.fn()} livello="pt" variante="A" iniziale="l3"/>);
+ clic("Bagno completo");
+ const posa=screen.getByLabelText(/Prezzo unitario Posa pavimento/);
+ expect(posa).toHaveValue("");
+ expect(posa).toHaveAttribute("placeholder","28");
+ expect(screen.getAllByText(FONTE_INDICATIVA).length).toBeGreaterThan(5);
+ // Restano da quotare solo le voci che si valutano sul posto.
+ expect(screen.getByRole("button",{name:/^Da quotare · 3$/})).toBeTruthy();
+ fireEvent.change(posa,{target:{value:"31,5"}});
+ clic("Applica al progetto");
+ expect(applica.mock.calls[0][0].prezziProgetto).toEqual({"pacchetto-l3-posa":{importo:31.5,unita:"m²",fonte:"Prezzo manuale di progetto",tariffa:""}});
+});
+
 it("evita la tariffa comprensiva di materiale se il pacchetto scorpora la fornitura",()=>{
  const d=piantaCollaudoConVariante(),p=d.livelli[0].proposte[0];
  p.locali[0].finiture={pavimento:"Parquet"};
  p.pacchettiLocali={l1:{voci:["posa","fornitura"],sfrido:10}};
  const v=studioVariante(d,"A").righe.filter(r=>r.riferimento?.id==="l1");
  expect(v.filter(r=>r.id==="pacchetto-l1-fornitura")).toHaveLength(1);
- expect(tipoLavorazione(v.find(r=>r.pavimento?.tipo==="posa")!)).toBeNull();
+ // «Pavimento» comprende il materiale: qui posa e fornitura hanno ognuna la propria tariffa.
+ expect(tipoLavorazione(v.find(r=>r.pavimento?.tipo==="posa")!)).toBe("posa_pavimento");
+ expect(tipoLavorazione(v.find(r=>r.id==="pacchetto-l1-fornitura")!)).toBe("fornitura_pavimento");
 });
 
 it("filtra le quantità mancanti, mantiene il parziale e protegge le scelte in uscita",()=>{

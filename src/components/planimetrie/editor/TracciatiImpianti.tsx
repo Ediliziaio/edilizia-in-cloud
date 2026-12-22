@@ -111,11 +111,11 @@ export function TracciatiImpianti({ rete, onCambiaRete, percorsi, daRicollegare,
   const nome = (t: Pick<TracciatoImpianto, "daId" | "aId" | "circuito">) => `${simboli.get(t.daId) ?? t.daId} → ${t.circuito ? DATI_CIRCUITO[t.circuito].nome : simboli.get(t.aId) ?? t.aId}`;
   const chiave = selezionato ? chiaveTratto(selezionato) : "";
   const corrente = anteprima ?? selezionato;
-  return <aside aria-label={soloRadiante ? tr("Pavimento radiante") : tr("Tracciati impianti")} className="z-[1] max-h-[44dvh] shrink-0 space-y-3 overflow-y-auto border-t bg-background p-3 lg:max-h-none lg:w-[19rem] lg:border-l lg:border-t-0">
+  return <aside aria-label={soloRadiante ? tr("Pavimento radiante") : tr("Percorsi impianti")} className="z-[1] max-h-[44dvh] min-h-0 space-y-3 overflow-y-auto border-t bg-background p-3 lg:max-h-none lg:w-[19rem] lg:shrink-0 lg:border-l lg:border-t-0">
     <div className="flex items-center gap-2">
       <Route className="size-4 text-primary" aria-hidden="true" />
-      <h3 className="flex-1 text-sm font-semibold">{soloRadiante ? tr("Pavimento radiante") : tr("Tracciati impianti")}</h3>
-      <Button variant="ghost" size="icon" className="size-7" aria-label={tr("Chiudi tracciati impianti")} onClick={onChiudi}><X className="size-4" /></Button>
+      <h3 className="flex-1 text-sm font-semibold">{soloRadiante ? tr("Pavimento radiante") : tr("Percorsi impianti")}</h3>
+      <Button variant="ghost" size="icon" className="size-7 max-sm:-my-1 max-sm:size-10" aria-label={tr("Chiudi tracciati impianti")} onClick={onChiudi}><X className="size-4" /></Button>
     </div>
     {!soloRadiante && onPredisponi && <section className="space-y-2">
       {proposta ? <>

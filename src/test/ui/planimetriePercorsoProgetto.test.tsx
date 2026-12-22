@@ -39,12 +39,23 @@ function apri(props: Partial<ComponentProps<typeof PercorsoProgetto>> = {}) {
   );
   return { azione, seleziona, scegliVariante };
 }
-it("richiede di scegliere una variante prima del computo", () => {
+it("con una variante sola la apre senza farla scegliere", () => {
   const { scegliVariante } = apri({ obiettivo: "costi" });
-  fireEvent.change(screen.getByLabelText("Variante per il computo"), {
-    target: { value: "A" },
-  });
+  expect(screen.queryByLabelText("Variante per il computo")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Passa a Variante A" }));
   expect(scegliVariante).toHaveBeenCalledWith("A");
+  expect(screen.getByText("Computo metrico").closest("button")).toBeDisabled();
+});
+it("con più varianti chiede quale prima del computo", () => {
+  const due = piantaCollaudoConVariante();
+  const [a] = due.livelli[0].proposte;
+  due.livelli[0].proposte.push({ ...structuredClone(a), id: "B", nome: "Variante B" });
+  const { scegliVariante } = apri({ obiettivo: "costi", documento: due });
+  fireEvent.change(screen.getByLabelText("Variante per il computo"), {
+    target: { value: "B" },
+  });
+  expect(scegliVariante).toHaveBeenCalledWith("B");
+  expect(screen.queryByRole("button", { name: /Passa a/ })).toBeNull();
   expect(screen.getByText("Computo metrico").closest("button")).toBeDisabled();
 });
 it("separa computo e confronto per piano", () => {

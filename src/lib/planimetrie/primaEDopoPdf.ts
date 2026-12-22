@@ -3,7 +3,7 @@
  * nelle pagine dopo, i lavori stanza per stanza con i costi di massima e il totale.
  * Le immagini arrivano già fatte (PNG delle due piante sullo stesso riquadro).
  */
-import { euro, nomeGenere, scriviQuantita, type RiepilogoLavori } from "./primaEDopo";
+import { euro, nomeGenere, nomeNellaStanza, scriviQuantita, type RiepilogoLavori } from "./primaEDopo";
 
 export interface DatiPdfPrimaEDopo {
   titolo: string;
@@ -78,11 +78,11 @@ export async function pdfPrimaEDopo(d: DatiPdfPrimaEDopo): Promise<Uint8Array> {
     y -= 15;
     for (const l of s.lavori) {
       if (y < M + 30) nuovaPagina();
-      pag.drawText(taglia(l.descrizione, 245 * MM), { x: colonne.descr + 8, y, size: 9, font, color: scuro });
+      pag.drawText(taglia(nomeNellaStanza(l.descrizione, s.stanza), 245 * MM), { x: colonne.descr + 8, y, size: 9, font, color: scuro });
       pag.drawText(pulito(nomeGenere(l.genere)), { x: colonne.genere, y, size: 9, font, color: grigio });
       pag.drawText(pulito(scriviQuantita(l)), { x: colonne.qta, y, size: 9, font, color: scuro });
       pag.drawText(pulito(l.prezzo == null ? "-" : euro(l.prezzo)), { x: colonne.prezzo, y, size: 9, font, color: grigio });
-      const imp = l.prezzo == null ? "a parte" : euro(l.importo);
+      const imp = l.daQuantificare ? "da misurare" : l.prezzo == null ? "a parte" : euro(l.importo);
       pag.drawText(pulito(imp), { x: colonne.importo - font.widthOfTextAtSize(pulito(imp), 9), y, size: 9, font, color: scuro });
       y -= 13;
     }

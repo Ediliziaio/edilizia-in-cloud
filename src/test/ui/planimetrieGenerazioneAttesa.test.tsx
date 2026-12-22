@@ -35,7 +35,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 async function monta(file = new File(["foto"], "pianta.png", { type: "image/png" })) {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/planimetrie/nuova?da=documento"]}><RenderPlanimetriaNuova /></MemoryRouter></QueryClientProvider>);
   fireEvent.change(screen.getByLabelText("PDF o foto della pianta"), { target: { files: [file] } });
-  const bottone = screen.getByRole("button", { name: "Ricava la pianta" }) as HTMLButtonElement;
+  const bottone = await screen.findByRole("button", { name: "Leggi con l’AI" }) as HTMLButtonElement;
   await waitFor(() => expect(bottone).toBeEnabled());
   return bottone;
 }
@@ -87,11 +87,11 @@ describe("preparazione del documento", () => {
   it("riunisce le quattro origini nella stessa pagina e conserva il contesto della commessa", () => {
     const commessa="11111111-1111-4111-8111-111111111111";
     const query=new URLSearchParams({commessa,titolo:"Appartamento A",torna:`/azienda/ordini/${commessa}`});
-    render(<MemoryRouter initialEntries={[`/azienda/planimetrie/nuova?${query}`]}><RenderPlanimetriaNuova/></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/azienda/planimetrie/nuova?${query}`]}><RenderPlanimetriaNuova/></MemoryRouter></QueryClientProvider>);
     const origini=screen.getByRole("navigation",{name:"Origine della planimetria"});
     expect(screen.getByRole("heading",{name:"Nuova planimetria"})).toBeInTheDocument();
     expect(within(origini).getAllByRole("link")).toHaveLength(4);
-    const link=within(origini).getByRole("link",{name:/Importa tavola/});
+    const link=within(origini).getByRole("link",{name:/Una foto o un PDF/});
     const destinazione=new URL(link.getAttribute("href")!,"https://example.test");
     expect(Object.fromEntries(destinazione.searchParams)).toMatchObject({commessa,titolo:"Appartamento A",da:"documento"});
     fireEvent.click(link);
@@ -227,10 +227,10 @@ describe("preparazione del documento", () => {
   });
   it("un HEIC non decodificabile non avvia l'AI e non consuma un credito", async () => {
     api.normalizza.mockRejectedValue(new Error("HEIC non leggibile"));
-    render(<MemoryRouter initialEntries={["/?da=documento"]}><RenderPlanimetriaNuova /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/?da=documento"]}><RenderPlanimetriaNuova /></MemoryRouter></QueryClientProvider>);
     fireEvent.change(screen.getByLabelText("PDF o foto della pianta"), { target: { files: [new File(["x"], "bagno.heic", { type: "image/heic" })] } });
     expect(await screen.findByRole("alert")).toHaveTextContent("HEIC non leggibile");
-    expect(screen.getByRole("button", { name: "Ricava la pianta" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Leggi con l’AI" })).not.toBeInTheDocument();
     expect(api.invoke).not.toHaveBeenCalled();
   });
   it("rilegge lo stesso documento con le indicazioni dell'utente e apre la nuova bozza nell'editor", async () => {

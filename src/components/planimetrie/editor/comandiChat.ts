@@ -982,16 +982,10 @@ export function eseguiComandoChat(pianta: Pianta, vista: C.Vista, frase: string,
   const posizione = istruzione.slice(coppia.index + coppia[0].length).trim();
   const riferimento = posizione.match(RIFERIMENTO);
   if (posizione && !riferimento) throw new Error("Per posizionare la stanza, indica «a destra della cucina», «a sinistra della cucina», «sopra» o «sotto».");
-  const spessore = SPESSORE_TRAMEZZO;
   let origineIn: Punto | undefined;
+  let posto: C.PostoStanza | undefined;
   if (riferimento) {
-    const esistente = localeConNome(pianta, vista, nomePulito(riferimento[2]));
-    const r = riquadro(esistente.contorno);
-    const verso = riferimento[1].toLowerCase();
-    origineIn = {
-      x: verso === "destra" ? r.x1 : verso === "sinistra" ? r.x0 - w - spessore : r.x0,
-      y: verso === "sotto" ? r.y1 : verso === "sopra" ? r.y0 - h - spessore : r.y0,
-    };
+    posto = { lato: riferimento[1].toLowerCase() as C.LatoStanza, accanto: localeConNome(pianta, vista, nomePulito(riferimento[2])).id };
   } else {
     const occupati = [
       ...muriVisibili(pianta, vista).flatMap(m => [m.p1, m.p2]),
@@ -1002,7 +996,7 @@ export function eseguiComandoChat(pianta: Pianta, vista: C.Vista, frase: string,
       origineIn = { x: r.x1 + 60, y: r.y0 };
     }
   }
-  const prossima = C.aggiungiStanzaDaMisure(pianta, w, h, { origineIn, nome, destinazione: destinazioneDa(null, nome),
+  const prossima = C.aggiungiStanzaDaMisure(pianta, w, h, { origineIn, posto, nome, destinazione: destinazioneDa(null, nome),
     stato: C.statoNuovo(vista), origine: "stimata" });
   const locale = prossima.pianta.locali.at(-1)!;
   const riscontro = misure(prossima.pianta, locale);

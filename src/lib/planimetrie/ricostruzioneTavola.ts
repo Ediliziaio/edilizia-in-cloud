@@ -1,7 +1,8 @@
 import { validaPlanimetria, type Planimetria } from "../../../shared/planimetrie/modello";
 import type { ElementoLetturaTavola, TipoTavola } from "../../../shared/planimetrie/letturaAssistita";
 import { chiudiLocaliTavola, esaminaPropostaTavola } from "./letturaAssistita";
-import { areaPoligono, interniSovrapposti } from "../../../shared/planimetrie/geometria";
+import { areaPoligono, interniSovrapposti, ricostruisciLocali } from "../../../shared/planimetrie/geometria";
+import { spaziAbitabili } from "../../../shared/planimetrie/ripartizione";
 
 const ordine: Record<TipoTavola, number> = { muro: 0, porta: 1, finestra: 2, scala: 3, locale: 4, superficie: 5, terrazzo: 6 };
 export interface EsitoRicostruzioneTavola {
@@ -50,9 +51,12 @@ export function preparaRicostruzioneTavola(documento: Planimetria, livelloId: st
   const generati = risultante.fatto.locali.filter(l=>!l.aperto && !preesistenti.has(l.id));
   const areaFoglio = piano.ricalco.larghezzaCm ** 2 * piano.ricalco.proporzione;
   const microLocali = generati.filter(l=>areaPoligono(l.contorno) < areaFoglio * .002);
-  if (microLocali.length && microLocali.length > generati.length / 2) avvisi.push(
+  // I contorni larghi pochi centimetri non diventano stanze, ma qui contano: dicono che arredi e tratteggi sono stati letti come pareti.
+  const scartati = ricostruisciLocali(risultante.fatto.muri).length - spaziAbitabili(risultante.fatto.muri).length;
+  const contorni = generati.length + scartati, piccoli = microLocali.length + scartati;
+  if (piccoli > contorni / 2) avvisi.push(
     "Molti contorni sono piccoli rispetto al foglio. Confrontali con la tavola: potrebbero rappresentare arredi anziché stanze.");
-  if (generati.length > 24 && microLocali.length > generati.length / 2) criticita.push(
+  if (contorni > 24 && piccoli > contorni / 2) criticita.push(
     "La ricostruzione produce molti piccoli contorni: potrebbero essere arredi o tratteggi scambiati per pareti. Deseleziona i falsi muri prima di applicare.");
   if (generati.some((a,i)=>generati.slice(i+1).some(b=>interniSovrapposti(a.contorno,b.contorno)))) criticita.push(
     "Alcuni nuovi locali si sovrappongono. Verifica le pareti selezionate e i contorni prima di applicare.");

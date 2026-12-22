@@ -11,7 +11,7 @@ vi.mock("@/lib/planimetrie/computoDaVariante",()=>({apriComputoDaVariante:f.apri
 vi.mock("@/lib/planimetrie/archivio",async originale=>({
   ...await originale<typeof import("@/lib/planimetrie/archivio")>(),creaPlanimetria:f.crea,salvaNuovaVersione:f.salva
 }));
-vi.mock("@/components/planimetrie/CostoProposta",()=>({CostoProposta:(): null=>null}));
+vi.mock("@/components/planimetrie/editor/TotaleLavori",()=>({TotaleLavori:(): null=>null}));
 vi.mock("sonner",()=>({toast:{error:f.errore,success:vi.fn()}}));
 afterEach(()=>vi.unstubAllGlobals());
 beforeEach(()=>{
