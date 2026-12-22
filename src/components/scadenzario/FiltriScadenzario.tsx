@@ -40,7 +40,7 @@ interface Props {
   azzera: () => void;
   /** Il periodo lo sceglie il navigatore del mese: qui restano solo le date del «Personalizzato». */
   senzaPeriodo?: boolean;
-  /** In «Arretrato» il limite è già nel chip: niente campi data. */
+  /** Le date stanno accanto al mese, o il limite è già nel chip: niente campi data. */
   senzaDate?: boolean;
 }
 const attivo = (v: string) => !!v && v !== "all";
@@ -71,6 +71,16 @@ export function CampiAltriFiltriScadenzario({ valore: v, cambia, compatto }: Pic
   </div>;
 }
 
+/** Da–A del periodo: scriverne una passa al periodo personalizzato. */
+export function DateDelPeriodo({ dal, al, cambia, className }: { dal: string; al: string; cambia: (dal: string, al: string) => void; className?: string }) {
+  const t = useT();
+  return <span className={cn("flex items-center gap-1", className)}>
+    <Input aria-label={t("Da")} type="date" value={dal} max={al || undefined} onChange={e => cambia(e.target.value, al)} className="h-8 w-[130px] min-w-0 px-2 text-xs max-lg:h-10 max-lg:flex-1" />
+    <span className="text-xs text-muted-foreground">–</span>
+    <Input aria-label={t("A")} type="date" value={al} min={dal || undefined} onChange={e => cambia(dal, e.target.value)} className="h-8 w-[130px] min-w-0 px-2 text-xs max-lg:h-10 max-lg:flex-1" />
+  </span>;
+}
+
 export function FiltriScadenzario({ valore: v, anno, companyId, periodi, cambia, senzaPeriodo, senzaDate }: Props) {
   const t = useT();
   return <>
@@ -81,11 +91,7 @@ export function FiltriScadenzario({ valore: v, anno, companyId, periodi, cambia,
         {periodi.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
       </SelectContent>
     </Select>}
-    {v.periodo === "custom" && !senzaDate && <span className="flex items-center gap-1">
-      <Input aria-label={t("Da")} type="date" value={v.dal} onChange={e => cambia({ periodo: "custom", dal: e.target.value, al: v.al })} className="h-8 w-[130px] min-w-0 px-2 text-xs" />
-      <span className="text-xs text-muted-foreground">–</span>
-      <Input aria-label={t("A")} type="date" value={v.al} min={v.dal || undefined} onChange={e => cambia({ periodo: "custom", dal: v.dal, al: e.target.value })} className="h-8 w-[130px] min-w-0 px-2 text-xs" />
-    </span>}
+    {v.periodo === "custom" && !senzaDate && <DateDelPeriodo dal={v.dal} al={v.al} cambia={(dal, al) => cambia({ periodo: "custom", dal, al })} />}
     <SceltaEntitaScadenzario tipo="fornitore" companyId={companyId} valore={v.fornitore} onScegli={fornitore => cambia({ fornitore })} />
     <SceltaEntitaScadenzario tipo="cantiere" companyId={companyId} valore={v.commessa} onScegli={commessa => cambia({ commessa })} />
     <Select value={v.metodo || "all"} onValueChange={metodo => cambia({ metodo: metodo === "all" ? "" : metodo })}>
