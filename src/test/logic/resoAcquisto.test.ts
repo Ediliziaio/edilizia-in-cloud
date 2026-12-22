@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resoAcquisto } from "@/lib/orders/costiFaseDdt";
-import type { MovimentoMagazzino } from "@/lib/orders/economiaFasi";
+import { valorizzaRighe, type MovimentoMagazzino } from "@/lib/orders/economiaFasi";
 
 /**
  * Gli stessi movimenti passano dalla regola a schermo e dal blocco SQL della migrazione, preso dal
@@ -58,7 +58,7 @@ describe("reso su acquisti: stessa regola a schermo e nel database", () => {
   }, 60_000);
   afterAll(() => db.close());
 
-  it.each(casi)("%s", async (_nome, movimenti, valore, coperta, atteso, verificare) => {
+  it.each(casi)("%s", async (nome, movimenti, valore, coperta, atteso, verificare) => {
     const schermo = resoAcquisto(movimenti, valore, coperta);
     expect(schermo.importo).toBeCloseTo(atteso, 6);
     expect(schermo.daVerificare).toBe(verificare);
@@ -73,6 +73,13 @@ describe("reso su acquisti: stessa regola a schermo e nel database", () => {
     const { rows } = await db.query<{ importo: string | null; n: string }>(`select r[1] importo, r[2] n from (select ${blocco} r from orders o) x`);
     expect(Number(rows[0].importo ?? 0)).toBeCloseTo(schermo.importo, 6);
     expect(Number(rows[0].n) > 0).toBe(verificare);
+
+    // Il percorso vero della schermata: costo della riga, al netto del reso.
+    const righe = valorizzaRighe([{ order_item_id: "r", quantity: coperta, line_total: valore }],
+      movimenti.map((m) => ({ ...m, order_item_id: "r" })));
+    expect(righe.costo.get("r")).toBeCloseTo(valore - Number(rows[0].importo ?? 0), 6);
+    expect(righe.resiDaVerificare).toEqual(verificare ? ["r"] : []);
+    if (nome.startsWith("consumo parziale")) expect(righe.costo.get("r")).toBe(180);
   });
 });
 
