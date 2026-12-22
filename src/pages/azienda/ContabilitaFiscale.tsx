@@ -155,6 +155,7 @@ function Content({
           anno={p.anno}
           onApriImpostazioni={() => p.set({ [chiaveVista]: "impostazioni_iva" })}
           onApriRegistro={onApriRegistro ?? (() => p.set({ sezione: "iva", vista: "" }))}
+          onApriF24={(mese) => p.set({ [chiaveVista]: "f24", mese: String(mese) })}
         />
       ) : (
         <>

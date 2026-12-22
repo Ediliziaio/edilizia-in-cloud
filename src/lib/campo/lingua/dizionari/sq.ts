@@ -26165,7 +26165,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "Kontrolli i dëftesës",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "Nuk është e disponueshme: duhen rezultati, identifikuesi dhe përputhja me këtë regjistrim.",
   "Segna pagato": "Shëno si të paguar",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "Me datën dhe referencën e dëftesës (protokoll telematik, CRO ose dëftesë bankare). Më pas nuk ndryshohet më dhe del nga parashikimi.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "Me datën dhe referencën e dëftesës (protokoll telematik, CRO ose dëftesë bankare). Del nga parashikimi; nëse është gabim, e kthen për t'u paguar.",
   "Riferimento quietanza": "Referenca e dëftesës",
   "Protocollo o CRO": "Protokolli ose CRO",
   "Impostazioni IVA {anno}": "Cilësimet e TVSH-së {anno}",
@@ -73189,7 +73189,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Pagesa nuk është ende në kontabilitet: regjistrohet vetë brenda 15 minutash.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Regjistrimi nr. {numero}/{esercizio} i datës {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "Mungojnë gjendjet fillestare të {anno}: ushtrimi {prima} nuk është mbyllur ende, ndaj bilanci tregon vetëm lëvizjet e {anno}. Gjendjet barten vetë kur mbyll {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Mungon hapja e ushtrimit: nuk ka regjistrime të vitit të kaluar, ndaj gjendjet fillestare të bankës, kërkesave dhe detyrimeve nuk janë në kontabilitet. Bilanci tregon vetëm lëvizjet e {anno}. Regjistro gjendjet më 1 janar me një regjistrim manual.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "Mungon hapja e ushtrimit: nuk ka regjistrime të vitit të kaluar, ndaj gjendjet fillestare të bankës, kërkesave dhe detyrimeve nuk janë në kontabilitet. Bilanci tregon vetëm lëvizjet e {anno}. Regjistro gjendjet më 1 janar.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banka: kontabiliteti përputhet me ekstraktin, por ka gjëra për t'u rregulluar",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banka: kontabiliteti ndryshon nga ekstrakti me {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Llogaria bankare në kontabilitet: {contabile}. Gjendja e llogarive në bankë: {banca}.",
@@ -76695,5 +76695,10 @@ const dizionario: Dizionario = {
   "Accantonamento": "Provigjion",
   "Apertura conti": "Hapja e llogarive",
   "Chiusura conti": "Mbyllja e llogarive",
+  "Un documento del periodo non entra in questi numeri:": "Një dokument i periudhës nuk hyn në këto shifra:",
+  "F24 di {importo} pagato il {data}": "F24 prej {importo} i paguar më {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 prej {importo} në regjistër, për t'u paguar",
+  "Apri il Registro F24": "Hap Regjistrin F24",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Bashkëngjitjet i sheh dhe i ngarkon kush ka lejen «Faturimi».",
 };
 export default dizionario;

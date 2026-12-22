@@ -2109,7 +2109,7 @@ function useSaldiMancanti(companyId: string | undefined, anno: number, scritture
 function testoSaldiMancanti(quale: Exclude<MancanoSaldi, null>, anno: number, t: Traduttore): string {
   return quale === "anno_prima_aperto"
     ? t("Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.", { anno, prima: anno - 1 })
-    : t("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno });
+    : t("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.", { anno });
 }
 
 function AperturaMancante({ companyId, anno, scritture, conti, puoScrivere }: {

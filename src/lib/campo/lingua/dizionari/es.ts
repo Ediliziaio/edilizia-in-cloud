@@ -26073,7 +26073,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "Verificación del justificante",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "No disponible: hacen falta resultado, identificador y correspondencia con este registro.",
   "Segna pagato": "Marcar como pagado",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "Con la fecha y la referencia del justificante (protocolo telemático, CRO o comprobante del banco). Después ya no se modifica y sale de la previsión.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "Con la fecha y la referencia del justificante (protocolo telemático, CRO o comprobante del banco). Sale de la previsión; si es un error, lo vuelves a poner por pagar.",
   "Riferimento quietanza": "Referencia del justificante",
   "Protocollo o CRO": "Protocolo o CRO",
   "Impostazioni IVA {anno}": "Configuración de IVA {anno}",
@@ -72900,7 +72900,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "El pago aún no está en contabilidad: se registra solo en un plazo de 15 minutos.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Asiento n.º {numero}/{esercizio} del {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "Faltan los saldos iniciales de {anno}: el ejercicio {prima} aún no está cerrado, por lo que el balance solo muestra los movimientos de {anno}. Los saldos se trasladan solos cuando cierras {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Falta la apertura del ejercicio: no hay asientos del año anterior, por lo que los saldos iniciales de banco, cobros y pagos no están en contabilidad. El balance solo muestra los movimientos de {anno}. Registra los saldos al 1 de enero con un asiento manual.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "Falta la apertura del ejercicio: no hay asientos del año anterior, por lo que los saldos iniciales de banco, cobros y pagos no están en contabilidad. El balance solo muestra los movimientos de {anno}. Registra los saldos al 1 de enero.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banco: la contabilidad coincide con el extracto, pero hay cosas que corregir",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banco: la contabilidad difiere del extracto en {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Cuenta bancaria en contabilidad: {contabile}. Saldo de las cuentas en el banco: {banca}.",
@@ -76420,5 +76420,10 @@ const dizionario: Dizionario = {
   "Chiusura conti": "Cierre de cuentas",
   "«N. scrittura» è il numero nel libro giornale, in ordine di data: una scrittura registrata oggi con data 30/09 prende il suo posto a settembre e le successive scalano, finché il giornale non è stampato in definitivo. Sotto, in piccolo, il numero d'inserimento. Il numero della fattura è nella colonna «Documento».": "«N.º asiento» es el número en el libro diario, por orden de fecha: un asiento registrado hoy con fecha 30/09 ocupa su lugar en septiembre y los siguientes se desplazan, hasta que el diario se imprime en definitivo. Debajo, en pequeño, el número de introducción. El número de la factura está en la columna «Documento».",
   "Numero d'inserimento: l'ordine in cui è stata registrata": "Número de introducción: el orden en que se registró",
+  "Un documento del periodo non entra in questi numeri:": "Un documento del período no entra en estas cifras:",
+  "F24 di {importo} pagato il {data}": "F24 de {importo} pagado el {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 de {importo} en el registro, por pagar",
+  "Apri il Registro F24": "Abrir el registro F24",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Los adjuntos los ve y los carga quien tiene el permiso «Facturación».",
 };
 export default dizionario;

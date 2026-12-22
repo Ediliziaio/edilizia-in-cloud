@@ -26073,7 +26073,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "راجع الإيصال",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "مش متاح: لازم النتيجة والمعرّف والتطابق مع التسجيل ده.",
   "Segna pagato": "علّم إنه اتدفع",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "بتاريخ ومرجع الإيصال (البروتوكول الإلكتروني، CRO أو إشعار البنك). بعد كده مبيتعدّلش، وبيطلع من التوقعات.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "بتاريخ ومرجع الإيصال (البروتوكول الإلكتروني، CRO أو إشعار البنك). بيطلع من التوقعات؛ ولو غلطة، رجّعه محتاج يتدفع.",
   "Riferimento quietanza": "مرجع الإيصال",
   "Protocollo o CRO": "البروتوكول أو CRO",
   "Impostazioni IVA {anno}": "إعدادات الـIVA {anno}",
@@ -72900,7 +72900,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "الدفع لسه مدخلش المحاسبة: بيتسجل لوحده خلال 15 دقيقة.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "القيد رقم {numero}/{esercizio} بتاريخ {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "الأرصدة الافتتاحية لسنة {anno} ناقصة: السنة المحاسبية {prima} لسه ما اتقفلتش، فالميزانية بتعرض حركات {anno} بس. الأرصدة بتترحّل لوحدها لما تقفل {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "افتتاح السنة المحاسبية ناقص: مفيش قيود للسنة اللي فاتت، يعني الأرصدة الافتتاحية للبنك والمديونيات مش في الدفاتر. الميزانية بتعرض حركات {anno} بس. سجّل الأرصدة في أول يناير بقيد يدوي.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "افتتاح السنة المحاسبية ناقص: مفيش قيود للسنة اللي فاتت، يعني الأرصدة الافتتاحية للبنك والمديونيات مش في الدفاتر. الميزانية بتعرض حركات {anno} بس. سجّل الأرصدة في أول يناير.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "البنك: المحاسبة متطابقة مع الكشف، بس فيه حاجات لازم تتصلح",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "البنك: المحاسبة مختلفة عن الكشف بمقدار {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "الحساب البنكي في المحاسبة: {contabile}. رصيد الحسابات في البنك: {banca}.",
@@ -76420,5 +76420,10 @@ const dizionario: Dizionario = {
   "Chiusura conti": "قفل الحسابات",
   "«N. scrittura» è il numero nel libro giornale, in ordine di data: una scrittura registrata oggi con data 30/09 prende il suo posto a settembre e le successive scalano, finché il giornale non è stampato in definitivo. Sotto, in piccolo, il numero d'inserimento. Il numero della fattura è nella colonna «Documento».": "«رقم القيد» هو الرقم في دفتر اليومية، بترتيب التاريخ: قيد اتسجّل النهارده بتاريخ 30/09 بياخد مكانه في سبتمبر واللي بعده بيتأخر رقم، لحد ما اليومية تتطبع نهائي. تحته، بخط صغير، رقم الإدخال. رقم الفاتورة موجود في عمود «مستند».",
   "Numero d'inserimento: l'ordine in cui è stata registrata": "رقم الإدخال: الترتيب اللي اتسجّل بيه",
+  "Un documento del periodo non entra in questi numeri:": "فيه مستند واحد من الفترة مش داخل في الأرقام دي:",
+  "F24 di {importo} pagato il {data}": "F24 بمبلغ {importo} اتدفع يوم {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 بمبلغ {importo} في السجل، لسه ما اتدفعش",
+  "Apri il Registro F24": "افتح سجل F24",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "المرفقات بيشوفها ويرفعها اللي عنده صلاحية «الفواتير».",
 };
 export default dizionario;

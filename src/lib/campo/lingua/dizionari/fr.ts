@@ -26073,7 +26073,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "Vérification de la quittance",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "Non disponible : il faut le résultat, l'identifiant et la correspondance avec cet enregistrement.",
   "Segna pagato": "Marquer payé",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "Avec la date et la référence de la quittance (protocole télématique, CRO ou avis bancaire). Ensuite, plus aucune modification, et il sort du prévisionnel.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "Avec la date et la référence de la quittance (protocole télématique, CRO ou avis bancaire). Il sort du prévisionnel ; en cas d'erreur, tu le remets à payer.",
   "Riferimento quietanza": "Référence quittance",
   "Protocollo o CRO": "Protocole ou CRO",
   "Impostazioni IVA {anno}": "Paramètres IVA {anno}",
@@ -72900,7 +72900,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Le paiement n'est pas encore en comptabilité : il s'enregistre tout seul sous 15 minutes.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Écriture n° {numero}/{esercizio} du {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "Les soldes initiaux de {anno} manquent : l'exercice {prima} n'est pas encore clôturé, donc le bilan ne montre que les mouvements de {anno}. Les soldes sont reportés automatiquement à la clôture de {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "L'ouverture de l'exercice manque : il n'y a pas d'écritures de l'année précédente, donc les soldes initiaux de banque, créances et dettes ne sont pas en comptabilité. Le bilan ne montre que les mouvements de {anno}. Enregistrez les soldes au 1er janvier avec une écriture manuelle.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "L'ouverture de l'exercice manque : il n'y a pas d'écritures de l'année précédente, donc les soldes initiaux de banque, créances et dettes ne sont pas en comptabilité. Le bilan ne montre que les mouvements de {anno}. Enregistrez les soldes au 1er janvier.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banque : la comptabilité correspond au relevé, mais il y a des points à corriger",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banque : la comptabilité diffère du relevé de {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Compte bancaire en comptabilité : {contabile}. Solde des comptes en banque : {banca}.",
@@ -76420,5 +76420,10 @@ const dizionario: Dizionario = {
   "Chiusura conti": "Clôture des comptes",
   "«N. scrittura» è il numero nel libro giornale, in ordine di data: una scrittura registrata oggi con data 30/09 prende il suo posto a settembre e le successive scalano, finché il giornale non è stampato in definitivo. Sotto, in piccolo, il numero d'inserimento. Il numero della fattura è nella colonna «Documento».": "« N° écriture » est le numéro dans le livre-journal, par ordre de date : une écriture enregistrée aujourd'hui avec la date du 30/09 prend sa place en septembre et les suivantes se décalent, tant que le journal n'est pas imprimé en version définitive. En dessous, en petit, le numéro de saisie. Le numéro de facture est dans la colonne « Document ».",
   "Numero d'inserimento: l'ordine in cui è stata registrata": "Numéro de saisie : l'ordre dans lequel elle a été enregistrée",
+  "Un documento del periodo non entra in questi numeri:": "Un document de la période n'est pas compris dans ces chiffres :",
+  "F24 di {importo} pagato il {data}": "F24 de {importo} payé le {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 de {importo} dans le registre, à payer",
+  "Apri il Registro F24": "Ouvrir le registre F24",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Les pièces jointes sont visibles et ajoutées par qui a l'autorisation «Facturation».",
 };
 export default dizionario;

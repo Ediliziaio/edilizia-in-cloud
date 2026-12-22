@@ -210,10 +210,10 @@ DROP POLICY IF EXISTS fiscalita_impostazioni_iva_contabilita_modifica ON public.
 CREATE POLICY fiscalita_impostazioni_iva_contabilita_modifica ON public.fiscalita_impostazioni_iva FOR UPDATE TO authenticated
   USING ((SELECT public.contabilita_puo_scrivere(company_id))) WITH CHECK ((SELECT public.contabilita_puo_scrivere(company_id)));
 
--- L'F24 DELLA LIQUIDAZIONE. Lo studio con la delega operativa conferma la liquidazione IVA, ma «Crea F24» gli
--- rispondeva «Operazione fiscale non autorizzata»: la guardia ammetteva solo gli amministratori. Ora vale chi può
--- scrivere il fisco dell'azienda (la stessa regola delle liquidazioni). Le scritture a mano nel registro F24 restano
--- agli amministratori: quelle le decidono le regole della tabella, che non cambiano.
+-- IL REGISTRO F24. Lo studio con la delega operativa conferma la liquidazione IVA, ma «Crea F24» gli rispondeva
+-- «Operazione fiscale non autorizzata»: la guardia ammetteva solo gli amministratori. Ora vale chi può scrivere il
+-- fisco dell'azienda (la stessa regola delle liquidazioni), e vale per tutto il registro: chi crea un F24 lo corregge,
+-- lo annulla e lo segna pagato. La tabella non gli faceva trovare la riga («non è più da pagare: aggiorna la pagina»).
 DO $guardia$
 DECLARE v_def text := pg_get_functiondef('private.fiscalita_guard()'::regprocedure);
   v_prima constant text := '  perform public.fiscalita_verifica_scrittura(c);';
@@ -232,6 +232,28 @@ END $guardia$;
 DROP POLICY IF EXISTS f24_lettura_contabilita ON public.f24_entries;
 CREATE POLICY f24_lettura_contabilita ON public.f24_entries FOR SELECT TO authenticated
   USING (company_id = ANY ((SELECT public.contabilita_aziende_leggibili())::uuid[]));
+
+DROP POLICY IF EXISTS f24_scrittura_fisco_crea ON public.f24_entries;
+CREATE POLICY f24_scrittura_fisco_crea ON public.f24_entries FOR INSERT TO authenticated
+  WITH CHECK (private.fisco_puo_scrivere(company_id));
+DROP POLICY IF EXISTS f24_scrittura_fisco_modifica ON public.f24_entries;
+CREATE POLICY f24_scrittura_fisco_modifica ON public.f24_entries FOR UPDATE TO authenticated
+  USING (private.fisco_puo_scrivere(company_id)) WITH CHECK (private.fisco_puo_scrivere(company_id));
+
+-- «Nuovo F24»: l'anteprima del mese e la conferma chiedevano anche loro l'amministratore.
+DO $registro$
+DECLARE f text; v_def text; v_prima constant text := 'perform public.fiscalita_verifica_scrittura(p_company);';
+BEGIN
+  FOREACH f IN ARRAY ARRAY['public.fiscalita_f24_anteprima(uuid,integer,integer)', 'public.fiscalita_f24_conferma(uuid,integer,integer,text,jsonb,text)'] LOOP
+    v_def := pg_get_functiondef(f::regprocedure);
+    CONTINUE WHEN strpos(v_def, 'private.fisco_puo_scrivere(p_company)') > 0;
+    IF (length(v_def) - length(replace(v_def, v_prima, ''))) / length(v_prima) <> 1 THEN
+      RAISE EXCEPTION '% è cambiata: rileggere prima di ammettere lo studio', f;
+    END IF;
+    EXECUTE replace(v_def, v_prima, 'if private.fisco_puo_scrivere(p_company) is not true or public.utente_bloccato() or public.utente_sola_lettura(p_company)'
+      || E'\n   then ' || v_prima || ' end if;');
+  END LOOP;
+END $registro$;
 
 -- I conti delle righe di una fattura: chi scrive la contabilità li sceglie. Prima bloccava la riga coi permessi di
 -- chi chiama, e lo studio (che la fattura la vede ma non la modifica) leggeva «non è più disponibile: ricarica».

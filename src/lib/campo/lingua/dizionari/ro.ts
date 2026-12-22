@@ -26165,7 +26165,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "Verificare chitanță",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "Indisponibil: sunt necesare rezultatul, identificatorul și corespondența cu această înregistrare.",
   "Segna pagato": "Marchează ca plătit",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "Cu data și referința chitanței (număr telematic, CRO sau extras bancar). După aceea nu se mai modifică și iese din previzional.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "Cu data și referința chitanței (număr telematic, CRO sau extras bancar). Iese din previzional; dacă e o greșeală, îl readuci la «de plătit».",
   "Riferimento quietanza": "Referință chitanță",
   "Protocollo o CRO": "Număr de înregistrare sau CRO",
   "Impostazioni IVA {anno}": "Setări TVA {anno}",
@@ -73209,7 +73209,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Plata nu este încă în contabilitate: se înregistrează automat în 15 minute.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Înregistrarea nr. {numero}/{esercizio} din {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "Lipsesc soldurile inițiale pentru {anno}: exercițiul {prima} nu este încă închis, deci bilanțul arată doar mișcările din {anno}. Soldurile se reportează automat când închizi {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Lipsește deschiderea exercițiului: nu există înregistrări din anul anterior, deci soldurile inițiale de bancă, creanțe și datorii nu sunt în contabilitate. Bilanțul arată doar mișcările din {anno}. Înregistrează soldurile la 1 ianuarie cu o notă manuală.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "Lipsește deschiderea exercițiului: nu există înregistrări din anul anterior, deci soldurile inițiale de bancă, creanțe și datorii nu sunt în contabilitate. Bilanțul arată doar mișcările din {anno}. Înregistrează soldurile la 1 ianuarie.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Banca: contabilitatea corespunde cu extrasul, dar mai sunt lucruri de corectat",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "Banca: contabilitatea diferă de extras cu {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Cont bancar în contabilitate: {contabile}. Soldul conturilor din bancă: {banca}.",
@@ -76715,5 +76715,10 @@ const dizionario: Dizionario = {
   "Accantonamento": "Provizion",
   "Apertura conti": "Deschiderea conturilor",
   "Chiusura conti": "Închiderea conturilor",
+  "Un documento del periodo non entra in questi numeri:": "Un document din perioadă nu intră în aceste cifre:",
+  "F24 di {importo} pagato il {data}": "F24 de {importo} plătit pe {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 de {importo} în registru, de plătit",
+  "Apri il Registro F24": "Deschide Registrul F24",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Atașamentele le vede și le încarcă cine are permisiunea «Facturare».",
 };
 export default dizionario;

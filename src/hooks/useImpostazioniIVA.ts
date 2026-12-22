@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 /** Una riga di `fiscalita_impostazioni_iva`: le scelte IVA dell'azienda per un anno. */
 export interface ImpostazioniIVA {
@@ -102,9 +103,7 @@ export function useImpostazioniIVA(anno: number) {
       void qc.invalidateQueries({ queryKey: key });
       // Periodicità, pro-rata e credito iniziale cambiano i periodi e i loro calcoli.
       void qc.invalidateQueries({ queryKey: ["fiscal-impostazioni-iva-precedente", company] });
-      void qc.invalidateQueries({ queryKey: ["liquidazioni-iva", company] });
-      void qc.invalidateQueries({ queryKey: ["liquidazione-righi", company] });
-      void qc.invalidateQueries({ queryKey: ["contabilita-generale", company, "controllo-iva"] });
+      void aggiornaIva(qc, company);
     },
     onError: (e) =>
       toast.error(

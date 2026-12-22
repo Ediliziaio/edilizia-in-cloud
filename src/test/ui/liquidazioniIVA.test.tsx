@@ -9,6 +9,7 @@ const s = vi.hoisted(() => ({
   rpc: [] as { fn: string; args: Record<string, unknown> }[],
   anno: [] as unknown[],
   righi: {} as Record<string, unknown>,
+  f24: [] as Record<string, unknown>[],
   admin: true,
 }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
@@ -18,6 +19,7 @@ vi.mock("@/hooks/useImpostazioniIVA", () => ({ useImpostazioniIVA: () => ({ impo
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    from: () => { const b = { select: () => b, eq: () => b, neq: () => b, limit: async () => ({ data: s.f24, error: null as null }) }; return b; },
     rpc: (fn: string, args: Record<string, unknown>) => {
       s.rpc.push({ fn, args });
       if (fn === "liquidazioni_iva_anno") return Promise.resolve({ data: s.anno, error: null });
@@ -35,7 +37,7 @@ const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryCli
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
-  s.imp = imp; s.rpc = []; s.anno = []; s.admin = true; s.righi = { calcolabile: true, trimestre: 1, righi }; });
+  s.imp = imp; s.rpc = []; s.anno = []; s.f24 = []; s.admin = true; s.righi = { calcolabile: true, trimestre: 1, righi }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("liquidazione IVA", () => {
@@ -263,6 +265,31 @@ describe("dopo la conferma", () => {
     fireEvent.click(await screen.findByRole("button", { name: /1° trimestre/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Crea F24 da questa liquidazione" }));
     await waitFor(() => expect(s.rpc.find((r) => r.fn === "liquidazione_iva_crea_f24")?.args).toEqual({ p_report: "r1" }));
+  });
+
+  // 22/12/2026: «Crea F24» restava lì anche dopo averlo creato, e il percorso guidato diceva ancora «0 periodi confermati».
+  it("creato l'F24, al posto del pulsante c'è il versamento, e si apre nel registro", async () => {
+    const conf = confermata();
+    s.anno = [{ ...conf, dati: { ...conf.dati, versamento: { stato: "da_versare", codice: "6031", scadenza: "2026-05-18" } } }];
+    s.righi = { calcolabile: true, trimestre: 1, righi };
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }), rileggi = vi.spyOn(qc, "invalidateQueries"), apri = vi.fn();
+    render(<QueryClientProvider client={qc}><LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} onApriF24={apri} /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: /1° trimestre/ }));
+    const crea = await screen.findByRole("button", { name: "Crea F24 da questa liquidazione" });
+    s.f24 = [{ id: "f1", mese: 3, importo: 111.1, stato: "da_pagare", data_scadenza: "2026-05-18", data_pagamento: null }];
+    fireEvent.click(crea);
+    expect(await screen.findByText(/F24 di 111,10\s€ nel registro, da pagare/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crea F24 da questa liquidazione" })).toBeNull();
+    expect(rileggi.mock.calls.map(([x]) => x?.queryKey)).toContainEqual(["contabilita-generale", "c1", "controllo-iva"]);
+    fireEvent.click(screen.getByRole("button", { name: "Apri il Registro F24" }));
+    expect(apri).toHaveBeenCalledWith(3);
+  });
+
+  it("confermare rinfresca percorso guidato e giroconto", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }), rileggi = vi.spyOn(qc, "invalidateQueries");
+    render(<QueryClientProvider client={qc}><LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Conferma liquidazione" }));
+    await waitFor(() => expect(rileggi.mock.calls.map(([x]) => x?.queryKey)).toContainEqual(["contabilita-generale", "c1"]));
   });
 
   it("sotto 100 € niente F24, e lo dice", async () => {

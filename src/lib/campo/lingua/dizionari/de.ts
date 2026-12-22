@@ -26073,7 +26073,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "Prüfung der Quittung",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "Nicht verfügbar: es braucht Ergebnis, Kennung und Übereinstimmung mit dieser Buchung.",
   "Segna pagato": "Als bezahlt markieren",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "Mit Datum und Verweis der Quittung (Online-Protokoll, CRO oder Bankbeleg). Danach ist keine Änderung mehr möglich, und sie fällt aus der Vorschau heraus.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "Mit Datum und Verweis der Quittung (Online-Protokoll, CRO oder Bankbeleg). Sie fällt aus der Vorschau heraus; bei einem Irrtum setzt du sie wieder auf „zu zahlen“.",
   "Riferimento quietanza": "Verweis Quittung",
   "Protocollo o CRO": "Protokoll oder CRO",
   "Impostazioni IVA {anno}": "IVA-Einstellungen {anno}",
@@ -72900,7 +72900,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "Die Zahlung ist noch nicht in der Buchhaltung: sie wird automatisch innerhalb von 15 Minuten erfasst.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Buchung Nr. {numero}/{esercizio} vom {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "Die Anfangssalden für {anno} fehlen: Das Geschäftsjahr {prima} ist noch nicht abgeschlossen, daher zeigt die Bilanz nur die Bewegungen von {anno}. Die Salden werden beim Abschluss von {prima} automatisch übertragen.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "Die Eröffnung des Geschäftsjahres fehlt: Es gibt keine Buchungen des Vorjahres, daher fehlen die Anfangssalden von Bank, Forderungen und Verbindlichkeiten. Die Bilanz zeigt nur die Bewegungen von {anno}. Erfasse die Salden zum 1. Januar mit einer manuellen Buchung.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "Die Eröffnung des Geschäftsjahres fehlt: Es gibt keine Buchungen des Vorjahres, daher fehlen die Anfangssalden von Bank, Forderungen und Verbindlichkeiten. Die Bilanz zeigt nur die Bewegungen von {anno}. Erfasse die Salden zum 1. Januar.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Bank: Die Buchhaltung stimmt mit dem Kontoauszug überein, aber es gibt etwas zu korrigieren",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "Bank: Die Buchhaltung weicht vom Kontoauszug um {differenza} ab",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Bankkonto in der Buchhaltung: {contabile}. Saldo der Bankkonten: {banca}.",
@@ -76420,5 +76420,10 @@ const dizionario: Dizionario = {
   "Chiusura conti": "Kontoabschluss",
   "«N. scrittura» è il numero nel libro giornale, in ordine di data: una scrittura registrata oggi con data 30/09 prende il suo posto a settembre e le successive scalano, finché il giornale non è stampato in definitivo. Sotto, in piccolo, il numero d'inserimento. Il numero della fattura è nella colonna «Documento».": "„Buchungs-Nr.“ ist die Nummer im Journal, nach Datum geordnet: Eine heute mit Datum 30.09. erfasste Buchung reiht sich im September ein und die folgenden rücken nach, solange das Journal nicht endgültig gedruckt ist. Darunter, klein, die Eingabenummer. Die Rechnungsnummer steht in der Spalte „Dokument“.",
   "Numero d'inserimento: l'ordine in cui è stata registrata": "Eingabenummer: die Reihenfolge der Erfassung",
+  "Un documento del periodo non entra in questi numeri:": "Ein Beleg des Zeitraums ist in diesen Zahlen nicht enthalten:",
+  "F24 di {importo} pagato il {data}": "F24 über {importo} bezahlt am {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 über {importo} im Register, zu bezahlen",
+  "Apri il Registro F24": "F24-Register öffnen",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Anhänge sieht und lädt nur hoch, wer die Berechtigung «Rechnungsstellung» hat.",
 };
 export default dizionario;

@@ -26073,7 +26073,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "راجع الوصل",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "ما متاحش: خاص النتيجة، المعرّف والتطابق مع هاد التسجيل.",
   "Segna pagato": "علّم مخلص",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "بالتاريخ والمرجع ديال الوصل (رقم الإيداع الإلكتروني، CRO ولا الإشعار ديال البنكة). من بعد ما بقاش كيتبدل، وكيخرج من التوقعات.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "بالتاريخ والمرجع ديال الوصل (رقم الإيداع الإلكتروني، CRO ولا الإشعار ديال البنكة). كيخرج من التوقعات؛ وإلا كان غلط، رجّعو خاصو يتخلّص.",
   "Riferimento quietanza": "مرجع الوصل",
   "Protocollo o CRO": "رقم الإيداع ولا CRO",
   "Impostazioni IVA {anno}": "إعدادات IVA {anno}",
@@ -72900,7 +72900,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "الأداء مازال ماداخلش فالمحاسبة: كيتسجل وحدو فظرف 15 دقيقة.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "القيد رقم {numero}/{esercizio} ديال {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "الأرصدة الأولية ديال {anno} ناقصة: السنة المحاسبية {prima} مازال ما تسدّاتش، داكشي علاش الميزانية كتبين غير حركات {anno}. الأرصدة كيترحلو بوحدهم ملي تسد {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "فتح السنة المحاسبية ناقص: ما كاينش قيود ديال العام اللي فات، يعني الأرصدة الأولية ديال البنك والديون ما كايناش فالمحاسبة. الميزانية كتبين غير حركات {anno}. سجل الأرصدة فاتح يناير بقيد يدوي.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "فتح السنة المحاسبية ناقص: ما كاينش قيود ديال العام اللي فات، يعني الأرصدة الأولية ديال البنك والديون ما كايناش فالمحاسبة. الميزانية كتبين غير حركات {anno}. سجل الأرصدة فاتح يناير.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "البنك: المحاسبة كتوافق مع الكشف، ولكن كاين اللي خاص يتصلح",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "البنك: المحاسبة كتختلف على الكشف ب {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "الحساب البنكي فالمحاسبة: {contabile}. رصيد الحسابات فالبنك: {banca}.",
@@ -76420,5 +76420,10 @@ const dizionario: Dizionario = {
   "Chiusura conti": "سد الحسابات",
   "«N. scrittura» è il numero nel libro giornale, in ordine di data: una scrittura registrata oggi con data 30/09 prende il suo posto a settembre e le successive scalano, finché il giornale non è stampato in definitivo. Sotto, in piccolo, il numero d'inserimento. Il numero della fattura è nella colonna «Documento».": "«رقم القيد» هو الرقم فدفتر اليومية، حسب التاريخ: قيد تسجل اليوم بتاريخ 30/09 كياخد بلاصتو فشتنبر واللي من بعدو كيتزادو برقم، حتى تتطبع اليومية بشكل نهائي. لتحت، بالصغير، رقم الإدخال. رقم الفاتورة كاين فخانة «الوثيقة».",
   "Numero d'inserimento: l'ordine in cui è stata registrata": "رقم الإدخال: الترتيب اللي تسجل بيه",
+  "Un documento del periodo non entra in questi numeri:": "وثيقة وحدة ديال الفترة ما داخلاش فهاد الأرقام:",
+  "F24 di {importo} pagato il {data}": "F24 ديال {importo} تخلّص نهار {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 ديال {importo} فالسجل، خاصو يتخلّص",
+  "Apri il Registro F24": "فتح سجل F24",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "المرفقات كيشوفهم وكيرفعهم غير اللي عندو صلاحية «الفاتورات».",
 };
 export default dizionario;

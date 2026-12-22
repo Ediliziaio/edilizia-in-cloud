@@ -23,6 +23,7 @@ import { ComunicazioniLipe } from "./ComunicazioniLipe";
 import { RiepilogoRegistriIva } from "./RiepilogoRegistriIva";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { documentiScartati, type DocumentiDelPeriodo } from "@/lib/contabilita/documentiScartati";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -194,9 +195,9 @@ function SezioniProspetto({ prospetto, editabile, manuali, setManuali, testi, se
   );
 }
 
-function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScrivere, finito, onCambiato, onApriRegistro }: {
+function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScrivere, finito, onCambiato, onApriRegistro, onApriF24 }: {
   company: string; anno: number; periodo: number; mensile: boolean; confermata?: LiquidazioneIVAConfermata; puoScrivere: boolean; finito: boolean;
-  onCambiato: () => void; onApriRegistro: () => void;
+  onCambiato: () => void; onApriRegistro: () => void; onApriF24?: (mese: number) => void;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -272,6 +273,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ["f24"] });
       void qc.invalidateQueries({ queryKey: ["cashflow"] });
+      void qc.invalidateQueries({ queryKey: ["contabilita-generale", company, "controllo-iva"] });
       toast.success(d.gia_creato ? t("F24 già presente nel Registro F24")
         : d.aggiornato ? t("F24 aggiornato con i dati della liquidazione")
         : t("F24 con codice {codice} aggiunto al Registro F24", { codice: String(d.codice ?? "") }));
@@ -286,6 +288,19 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
     onSuccess: () => { toast.success(t("Liquidazione riaperta")); onCambiato(); },
     onError: (e: Error) => toast.error(t("Non riaperta"), { description: e.message }),
   });
+
+  // Il versamento già nel registro: senza, «Crea F24» restava lì anche dopo averlo creato.
+  const codice = confermata?.dati.versamento?.stato === "da_versare" ? String(confermata.dati.versamento.codice ?? "") : "";
+  const f24 = useQuery({
+    queryKey: ["f24", "iva-periodo", company, anno, codice],
+    enabled: !!codice,
+    queryFn: async () => {
+      const { data, error } = await db.from("f24_entries").select("id, mese, importo, stato, data_scadenza, data_pagamento")
+        .eq("company_id", company).eq("anno", anno).eq("tributo_code", codice).neq("stato", "annullato").limit(1);
+      if (error) throw error;
+      return ((data ?? [])[0] ?? null) as { id: string; mese: number; importo: number; stato: string; data_scadenza: string | null; data_pagamento: string | null } | null;
+    },
+  }).data;
 
   if (!bloccata && calcolo.isPending) return <p className="p-3 text-sm text-muted-foreground">{t("Calcolo…")}</p>;
   if (!bloccata && calcolo.isError) return <p role="alert" className="p-3 text-sm text-destructive">{t("Calcolo non riuscito: {message}", { message: String((calcolo.error as Error).message ?? "") })}</p>;
@@ -333,7 +348,8 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
         <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
           <p className="font-medium">
             {scartati.quanti > 0
-              ? t("{quanti} documenti del periodo non entrano in questi numeri:", { quanti: String(scartati.quanti) })
+              ? scartati.quanti === 1 ? t("Un documento del periodo non entra in questi numeri:")
+                : t("{quanti} documenti del periodo non entrano in questi numeri:", { quanti: String(scartati.quanti) })
               : t("Da sapere su questi numeri:")}
           </p>
           <ul className="mt-0.5 list-disc space-y-0.5 pl-4">
@@ -412,6 +428,16 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
       {versabile && r?.versamento?.scadenza && (
         <p className="text-xs text-muted-foreground">{t("Versamento entro il {scadenza} · Codice {codice}", { scadenza: formatDate(r.versamento.scadenza), codice: String(r.versamento.codice ?? "") })}</p>
       )}
+      {f24 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs">
+          <span className={f24.stato === "pagato" ? "text-emerald-700" : "text-amber-800"}>
+            {f24.stato === "pagato"
+              ? t("F24 di {importo} pagato il {data}", { importo: formatCurrency(Number(f24.importo)), data: formatDate(f24.data_pagamento) })
+              : t("F24 di {importo} nel registro, da pagare", { importo: formatCurrency(Number(f24.importo)) })}
+          </span>
+          {onApriF24 && <button type="button" className="text-primary hover:underline" onClick={() => onApriF24(f24.mese)}>{t("Apri il Registro F24")}</button>}
+        </p>
+      )}
       {!bloccata && !finito && <p className="text-xs text-muted-foreground">{t("Periodo ancora in corso: si conferma quando è finito. Intanto vedi il calcolo a oggi.")}</p>}
       {sbagliati.length > 0 && <p role="alert" className="text-xs text-destructive">{t("Scrivi un importo valido, per esempio 1.234,50.")}</p>}
       {puoScrivere && (
@@ -421,7 +447,7 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
               {conferma.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("Conferma liquidazione")}
             </Button>
           )}
-          {bloccata && versabile && (
+          {bloccata && versabile && !f24 && (
             <Button size="sm" onClick={() => creaF24.mutate()} disabled={creaF24.isPending || (cambiati && !inviati)}>{t("Crea F24 da questa liquidazione")}</Button>
           )}
           {bloccata && !inviati && (
@@ -433,7 +459,9 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   );
 }
 
-export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { anno: number; onApriImpostazioni: () => void; onApriRegistro?: () => void }) {
+export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onApriF24 }: {
+  anno: number; onApriImpostazioni: () => void; onApriRegistro?: () => void; onApriF24?: (mese: number) => void;
+}) {
   const tr = useT();
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
@@ -457,10 +485,11 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   });
   const aggiorna = () => {
     setAperto(undefined);
-    void qc.invalidateQueries({ queryKey: ["liquidazioni-iva"] });
-    void qc.invalidateQueries({ queryKey: ["liquidazione-righi"] });
+    void aggiornaIva(qc, company);
     void qc.invalidateQueries({ queryKey: ["f24"] });
     void qc.invalidateQueries({ queryKey: ["cashflow"] });
+    // Anche il giroconto in contabilità parte dalla liquidazione confermata.
+    void qc.invalidateQueries({ queryKey: ["contabilita-generale", company] });
   };
 
   // Il calcolo di ogni periodo non confermato, per vedere i numeri in tabella senza aprire il mese
@@ -626,7 +655,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
                 {isAperto && company && (
                   <DettaglioPeriodo key={`${company}:${anno}:${p.periodo}`} company={company} anno={anno} periodo={p.periodo}
                     mensile={mensile} confermata={c} puoScrivere={puoScrivere} finito={finito(p.dal)} onCambiato={aggiorna}
-                    onApriRegistro={onApriRegistro ?? (() => undefined)} />
+                    onApriRegistro={onApriRegistro ?? (() => undefined)} onApriF24={onApriF24} />
                 )}
               </div>
             );

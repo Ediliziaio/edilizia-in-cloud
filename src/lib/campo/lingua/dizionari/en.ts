@@ -26073,7 +26073,7 @@ const dizionario: Dizionario = {
   "Verifica quietanza": "Receipt check",
   "Non disponibile: occorrono esito, identificativo e corrispondenza con questa registrazione.": "Not available: outcome, identifier and match with this entry are required.",
   "Segna pagato": "Mark as paid",
-  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.": "With the date and reference of the receipt (online protocol number, CRO or bank statement). Afterwards it can no longer be edited, and it leaves the forecast.",
+  "Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».": "With the date and reference of the receipt (online protocol number, CRO or bank statement). It leaves the forecast; if it was a mistake, set it back to unpaid.",
   "Riferimento quietanza": "Receipt reference",
   "Protocollo o CRO": "Protocol number or CRO",
   "Impostazioni IVA {anno}": "VAT settings {anno}",
@@ -72900,7 +72900,7 @@ const dizionario: Dizionario = {
   "Il pagamento non è ancora in contabilità: si registra da solo entro 15 minuti.": "The payment is not in the accounts yet: it is recorded automatically within 15 minutes.",
   "Scrittura n. {numero}/{esercizio} del {data} · {causale}": "Entry no. {numero}/{esercizio} of {data} · {causale}",
   "Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.": "The opening balances for {anno} are missing: the {prima} financial year is not closed yet, so the balance sheet only shows {anno} movements. The balances carry over automatically when you close {prima}.",
-  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.": "The opening of the year is missing: there are no entries for the previous year, so the opening balances of bank, receivables and payables are not in the books. The balance sheet only shows {anno} movements. Record the balances at 1 January with a manual entry.",
+  "Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio.": "The opening of the year is missing: there are no entries for the previous year, so the opening balances of bank, receivables and payables are not in the books. The balance sheet only shows {anno} movements. Record the balances at 1 January.",
   "Banca: la contabilità quadra con l'estratto, ma c'è da sistemare": "Bank: the books match the statement, but there is something to fix",
   "Banca: la contabilità non quadra con l'estratto di {differenza}": "Bank: the books differ from the statement by {differenza}",
   "Conto Banca c/c in contabilità: {contabile}. Saldo dei conti in banca: {banca}.": "Bank current account in the books: {contabile}. Balance of the bank accounts: {banca}.",
@@ -76420,5 +76420,10 @@ const dizionario: Dizionario = {
   "Chiusura conti": "Closing of accounts",
   "«N. scrittura» è il numero nel libro giornale, in ordine di data: una scrittura registrata oggi con data 30/09 prende il suo posto a settembre e le successive scalano, finché il giornale non è stampato in definitivo. Sotto, in piccolo, il numero d'inserimento. Il numero della fattura è nella colonna «Documento».": "«Entry no.» is the number in the general journal, in date order: an entry recorded today and dated 30/09 takes its place in September and the following ones shift, until the journal is printed as final. Below, in small print, the input number. The invoice number is in the «Document» column.",
   "Numero d'inserimento: l'ordine in cui è stata registrata": "Input number: the order in which it was recorded",
+  "Un documento del periodo non entra in questi numeri:": "One document of the period is not included in these figures:",
+  "F24 di {importo} pagato il {data}": "F24 of {importo} paid on {data}",
+  "F24 di {importo} nel registro, da pagare": "F24 of {importo} in the register, to be paid",
+  "Apri il Registro F24": "Open the F24 register",
+  "Gli allegati li vede e li carica chi ha il permesso «Fatturazione».": "Attachments are visible to, and uploaded by, whoever has the «Invoicing» permission.",
 };
 export default dizionario;

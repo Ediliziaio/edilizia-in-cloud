@@ -656,7 +656,7 @@ export function F24Generator({
             >
               <p className="text-sm font-medium">{tr("Segna pagato")}</p>
               <p className="text-xs text-muted-foreground">
-                {tr("Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Dopo non si modifica più, ed esce dal previsionale.")}
+                {tr("Con la data e il riferimento della quietanza (protocollo telematico, CRO o contabile della banca). Esce dal previsionale; se è un errore, lo riporti a «da pagare».")}
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1">

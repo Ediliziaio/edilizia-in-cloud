@@ -151,6 +151,17 @@ begin
  return new;
 end $f$;
 create trigger fiscalita_guard before insert or update on f24_entries for each row execute function private.fiscalita_guard();
+create function fiscalita_f24_anteprima(p_company uuid, p_anno int, p_mese int) returns jsonb language plpgsql stable set search_path to 'public' as $f$
+begin
+ perform public.fiscalita_verifica_scrittura(p_company);
+ return jsonb_build_object('registrazioni',(select count(*) from public.f24_entries where company_id=p_company));
+end $f$;
+create function fiscalita_f24_conferma(p_company uuid, p_anno int, p_mese int, p_versione text, p_righe jsonb, p_riferimento text) returns jsonb language plpgsql set search_path to 'public' as $f$
+begin
+ perform public.fiscalita_verifica_scrittura(p_company);
+ insert into public.f24_entries(company_id,importo) select p_company,(r->>'importo')::numeric from jsonb_array_elements(p_righe) r;
+ return '{"ok": true}';
+end $f$;
 create function crea_f24_della_liquidazione(uuid) returns void language sql security definer as $$ insert into public.f24_entries(company_id,importo) values($1,306) $$;
 create function contabilita_salva_conti_fattura(p_fattura uuid, p_conti jsonb, p_precedenti jsonb) returns jsonb language plpgsql set search_path to 'public' as $f$
 declare f public.fatture_ricevute; begin select * into f from public.fatture_ricevute where id=p_fattura for update;
@@ -261,11 +272,17 @@ describe("contabilità: il commercialista esterno", () => {
       for (const u of ["operaio", "sospeso"] as const) expect([u, await prova(u, chiama(FUNZIONI[7]))]).toEqual([u, { no: "42501 Accesso negato" }]);
     });
 
-    it("lo studio crea l'F24 della liquidazione ma non scrive a mano nel registro", async () => {
-      expect(await prova("operativo", `select crea_f24_della_liquidazione('${az}')::text v`)).toEqual({ ok: null });
-      expect(await prova("lettura", `select crea_f24_della_liquidazione('${az}')::text v`)).toEqual({ no: "42501 Operazione fiscale non autorizzata" });
-      expect(await prova("operativo", `insert into f24_entries(company_id,importo) values('${az}',1) returning importo v`)).toMatchObject({ no: expect.stringContaining("42501") });
-      expect(await prova("titolare", `insert into f24_entries(company_id,importo) values('${az}',1) returning importo::text v`)).toEqual({ ok: "1" });
+    // 22/12/2026, dal browser: creava l'F24 e poi «Segna pagato» rispondeva «non è più da pagare: aggiorna la pagina».
+    it("il registro F24 lo tiene chi scrive il fisco: anche lo studio con la delega operativa", async () => {
+      const crea = `select crea_f24_della_liquidazione('${az}')::text v`, nuovo = (c: string) => `insert into f24_entries(company_id,importo) values('${c}',1) returning importo::text v`;
+      const cambia = `update f24_entries set importo=101 where company_id='${az}' returning importo::text v`;
+      const anteprima = (c: string) => `select fiscalita_f24_anteprima('${c}',2026,1)->>'registrazioni' v`, conferma = (c: string) => `select fiscalita_f24_conferma('${c}',2026,1,'x','[{"importo":5}]','prospetto')->>'ok' v`;
+      for (const u of ["titolare", "operativo"] as const) for (const [s, ok] of [[crea, null], [nuovo(az), "1"], [cambia, "101"], [anteprima(az), "1"], [conferma(az), "true"]] as const) expect([u, s, await prova(u, s)]).toEqual([u, s, { ok }]);
+      for (const u of ["lettura", "sospeso", "ufficio", "operaio"] as const) for (const s of [crea, nuovo(az), anteprima(az), conferma(az)]) expect([u, s, await prova(u, s)]).toMatchObject([u, s, { no: expect.stringContaining("42501") }]);
+      for (const u of ["lettura", "sospeso", "operaio"] as const) expect([u, await prova(u, cambia)]).not.toEqual([u, { ok: "101" }]);
+      for (const u of ["titolare", "operativo"] as const) for (const s of [nuovo(altra), anteprima(altra), conferma(altra)]) expect([u, s, await prova(u, s)]).toMatchObject([u, s, { no: expect.stringContaining("42501") }]);
+      // Una riga che si vede non si sposta su un'altra azienda.
+      expect(await prova("operativo", `update f24_entries set company_id='${altra}' where company_id='${az}' returning importo::text v`)).toMatchObject({ no: expect.stringContaining("42501") });
     });
 
     it("i conti di una fattura li sceglie chi scrive la contabilità; sulle altre aziende la risposta è una sola", async () => {

@@ -75,6 +75,12 @@ export function useF24(anno?: number) {
   const canEdit =
     autorizzato && !permissions.solaLettura && !permissions.isLoading;
   const annoCorrente = anno ?? new Date().getFullYear();
+  // Un F24 cambiato si vede anche nella liquidazione da cui nasce, nel percorso IVA e nel previsionale.
+  const aggiorna = () => {
+    void qc.invalidateQueries({ queryKey: ["f24"] });
+    void qc.invalidateQueries({ queryKey: ["cashflow"] });
+    void qc.invalidateQueries({ queryKey: ["contabilita-generale", companyId, "controllo-iva"] });
+  };
 
   const f24Query = useQuery({
     queryKey: ["f24", "list", companyId, annoCorrente],
@@ -159,9 +165,7 @@ export function useF24(anno?: number) {
       }
     },
     onSuccess: () => {
-      qc.invalidateQueries({
-        queryKey: ["f24", "list", companyId, annoCorrente],
-      });
+      aggiorna();
       toast.success("Registrazione F24 salvata. Nessun pagamento eseguito.");
     },
     onError: (e) => toast.error("F24 non salvato", { description: messaggioErrore(e) }),
@@ -199,8 +203,7 @@ export function useF24(anno?: number) {
       }
     },
     onSuccess: (_, { azione }) => {
-      qc.invalidateQueries({ queryKey: ["f24", "list", companyId, annoCorrente] });
-      qc.invalidateQueries({ queryKey: ["cashflow"] });
+      aggiorna();
       toast.success(azione === "correggi" ? "F24 corretto" : azione === "annulla" ? "F24 annullato" : "F24 di nuovo da pagare");
     },
     onError: (e) => toast.error("F24 non modificato", { description: messaggioErrore(e) }),
@@ -229,8 +232,7 @@ export function useF24(anno?: number) {
       if (!data?.length) throw Error("L’F24 non è più da pagare: aggiorna la pagina");
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["f24", "list", companyId, annoCorrente] });
-      qc.invalidateQueries({ queryKey: ["cashflow"] });
+      aggiorna();
       toast.success("F24 segnato pagato con la quietanza");
     },
     onError: (e) => toast.error("F24 non segnato pagato", { description: messaggioErrore(e) }),

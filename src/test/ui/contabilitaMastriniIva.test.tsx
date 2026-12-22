@@ -54,9 +54,9 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null as null };
       if (fn === "contabilita_partite_soggetti") return { data: {
         scritture: { s1: "id:alfa", s2: "id:alfa", s3: "id:beta" },
-        soggetti: { "id:alfa": "Cliente Alfa Srl", "id:beta": "Cliente Beta Spa" }, riporto: [],
-      }, error: null };
-      if (fn !== "contabilita_liquida_iva") return { data: null, error: null };
+        soggetti: { "id:alfa": "Cliente Alfa Srl", "id:beta": "Cliente Beta Spa" }, riporto: [] as unknown[],
+      }, error: null as null };
+      if (fn !== "contabilita_liquida_iva") return { data: null as null, error: null as null };
       const gennaio = args.p_dal === "2026-01-01";
       const febbraio = args.p_dal === "2026-02-01";
       return {
