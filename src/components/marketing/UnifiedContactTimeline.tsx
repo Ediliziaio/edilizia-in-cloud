@@ -1,4 +1,6 @@
-import { companyWaInvoke, useCompanyWhatsappLocale, type CompanyWaMessage } from "@/hooks/useCompanyWhatsappLocale";
+import { contactFile, contactMessages } from "./ContactWaFiles";
+import { AllegatiMessaggio } from "@/components/conversazioni/AllegatiMessaggio";
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +39,7 @@ interface TimelineEvent {
   direction?: "outbound" | "inbound";
   /** Solo per messaggi: canale + stato per i meta sotto la bolla. */
   channelLabel?: string;
+  localFile?: ReturnType<typeof contactFile>;
   status?: string;
   metadata?: Record<string, any>;
   /** Una riga che si disegna da sé (gli invii del registro: area, allegati, link). */
@@ -206,8 +209,7 @@ export function UnifiedContactTimeline({
     queryKey: ["unified_wa_locale", contactId, companyId],
     queryFn: async () => {
       if(companyId !== "00000000-0000-0000-0000-000000000001") {
-        const r=await companyWaInvoke<{messages:CompanyWaMessage[]}>('messages',companyId,{contact_id:contactId});
-        return r.messages.map(m=>({...m,media_url:m.media_path}));
+        return contactMessages(companyId, contactId);
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
@@ -531,6 +533,9 @@ export function UnifiedContactTimeline({
         category: "message",
         direction: wl.direction === "inbound" ? "inbound" : "outbound",
         channelLabel: "WA Locale",
+        localFile: !platformLocal && wl.media_url
+          ? contactFile(wl.id, wl.media_url, "media_type" in wl && typeof wl.media_type === "string" ? wl.media_type : undefined)
+          : undefined,
         status: wl.direction === "outbound" ? wl.status : undefined,
         icon: <MessageSquare className="h-3 w-3" />,
         color: "",
@@ -729,7 +734,7 @@ export function UnifiedContactTimeline({
     // ASCENDENTE: i più vecchi sopra, i più recenti in fondo (stile chat).
     events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     return events;
-  }, [activities, messages, waMessaggi, emailInbox, emailOutbox, emailLogs, inviiEmail, preventivi, callLogs, appointments, notes, waLocale, sequenze, automazioni, chiamateDaFare, tasks, t]);
+  }, [platformLocal, activities, messages, waMessaggi, emailInbox, emailOutbox, emailLogs, inviiEmail, preventivi, callLogs, appointments, notes, waLocale, sequenze, automazioni, chiamateDaFare, tasks, t]);
 
   const filtroAttivo = FILTER_OPTIONS.find((o) => o.key === filter) ?? FILTER_OPTIONS[0];
   const filtered = filter === "all" ? allEvents : allEvents.filter(filtroAttivo.match);
@@ -887,7 +892,10 @@ export function UnifiedContactTimeline({
                           {riga && (
                             <p className={cn("mb-0.5 text-[10px]", out ? "text-emerald-100" : "text-muted-foreground")}>{riga}</p>
                           )}
-                          <p>{event.description || t("(vuoto)")}</p>
+                          {(!event.localFile || !["Allegato", "📎 Allegato"].includes(event.description ?? "")) && <p>{event.description || t("(vuoto)")}</p>}
+                          {event.localFile && <div className="w-56 max-w-full text-foreground">
+                            <AllegatiMessaggio companyId={companyId} files={[event.localFile]} />
+                          </div>}
                           <div
                             className={cn(
                               "mt-0.5 flex items-center justify-end gap-1 text-[10px] max-sm:text-[11px]",

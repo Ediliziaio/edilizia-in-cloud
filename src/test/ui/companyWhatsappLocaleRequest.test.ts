@@ -63,7 +63,7 @@ describe("CRM WhatsApp Locale default and scope", () => {
       /setMessageChannel\(!contact\.phone && contact\.email \? "email" : (?:"whatsapp"|null)\);/,
     )?.[0];
     const derived = source.match(
-      /const messageChannel=.*;/,
+      /const preferLocal = .*;\s*const messageChannel = .*;/,
     )?.[0];
     expect(reset).toBeTruthy();
     expect(derived).toBeTruthy();
