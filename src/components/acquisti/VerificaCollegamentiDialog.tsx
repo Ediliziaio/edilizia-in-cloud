@@ -151,6 +151,7 @@ export function VerificaCollegamentiDialog({
   puoModificare,
   trigger,
   filtro,
+  onAperto,
 }: {
   companyId: string;
   /** Solo i collegamenti di questa fattura; senza, tutti quelli dell'azienda. */
@@ -159,6 +160,8 @@ export function VerificaCollegamentiDialog({
   trigger?: ReactNode;
   /** Aperto da una voce di «Da fare»: solo quelle righe, senza le altre schede. */
   filtro?: FiltroVerifica;
+  /** Avvisa chi la contiene: «Da fare» tiene la riga finché la finestra è aperta, anche se il numero arriva a zero. */
+  onAperto?: (aperto: boolean) => void;
 }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
@@ -192,7 +195,7 @@ export function VerificaCollegamentiDialog({
   );
 
   return (
-    <Dialog open={aperto} onOpenChange={setAperto}>
+    <Dialog open={aperto} onOpenChange={(v) => { setAperto(v); onAperto?.(v); }}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button variant="link" size="sm" className="h-auto min-h-0 p-0 text-xs">

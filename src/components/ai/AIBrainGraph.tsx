@@ -54,7 +54,7 @@ import {
   Brain, Maximize2, Minimize2, RotateCcw,
   Filter, X, Sparkles, Network, Camera,
   Flame, Palette, ChevronRight, ChevronDown,
-  Link2, Zap, Ghost, Settings2, ZoomIn, ZoomOut, MessageSquare,
+  Link2, Zap, Ghost, Settings2, ZoomIn, ZoomOut,
 } from "lucide-react";
 import {
   Popover, PopoverTrigger, PopoverContent,
@@ -167,8 +167,20 @@ const MEMORY_TYPE_LABELS: Record<string, string> = {
   fact:       "Fatto",
   preference: "Preferenza",
   decision:   "Decisione",
-  pattern:    "Pattern",
+  pattern:    "Abitudine",
   avoid:      "Da evitare",
+};
+
+/** Da dove viene un ricordo, con le stesse parole della scheda Memoria. */
+function origineRicordo(source: string | null | undefined, tr: (testo: string) => string): string {
+  if (source?.startsWith("session:") || source === "chat") return tr("da una conversazione");
+  return source === "user_explicit" || source === "manual" ? tr("scritto a mano") : tr("dall'assistente");
+}
+
+/** I reparti come li legge chi usa il gestionale (nel database sono in inglese). */
+const NOMI_REPARTI: Record<string, string> = {
+  executive: "Direzione", finance: "Amministrazione", hr: "Personale", operations: "Cantieri", sales: "Vendite",
+  marketing: "Marketing", client: "Clienti", compliance: "Sicurezza e legale", meta: "Assistente personale",
 };
 
 const PERSONA_CATEGORY_COLORS: Record<string, string> = {
@@ -1645,7 +1657,7 @@ const BrainGraphCanvas = forwardRef<BrainGraphCanvasHandle, BrainGraphCanvasProp
                   paintOrder="stroke"
                   className="select-none"
                 >
-                  {t("guida tutte le personas")}
+                  {t("guida tutti gli assistenti")}
                 </text>
               )}
               {(isSilvio || hoverNode === node.id || selections[0] === node.id || (isPersona && !faded && (!isGlobeView || pos.opacity > 0.66))) && label && (
@@ -2000,7 +2012,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       if (node) {
         graphRef.current?.fitNodesInView([pendingId], { fitOnlyIfNodesNotInView: false });
         setSelectedNode(node as unknown as InternalGraphNode);
-      } else toast.info(tr("Nessuna memoria per questo filtro."));
+      } else toast.info(tr("Questo ricordo non è sulla mappa: ci stanno al massimo gli ultimi 300."));
       setPendingId(null);
     });
     return () => window.cancelAnimationFrame(frame);
@@ -2076,41 +2088,11 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
   }, [memories, personas, crossPersonaLinks, tr]);
 
   const totalMemories = memories.filter((m) => m.enabled).length;
-  const personasInMemory = useMemo(
-    () => new Set(
-      memories
-        .filter((m) => m.enabled && knownPersonaKeys.has(m.persona_key))
-        .map((m) => m.persona_key),
-    ).size,
-    [knownPersonaKeys, memories],
-  );
-  const personaActivationPct = personas.length > 0
-    ? Math.round((personasInMemory / personas.length) * 100)
-    : 0;
   const totalCrossPersonaLinks = useMemo(() => {
     let n = 0;
     for (const [, t] of crossPersonaLinks) for (const [, c] of t) n += c;
     return n;
   }, [crossPersonaLinks]);
-
-  // Confronto vs 7 giorni fa: quante memorie create / hits accumulati
-  const periodComparison = useMemo(() => {
-    const now = avvio;
-    const dayMs = 24 * 60 * 60 * 1000;
-    const sevenDaysAgo = now - 7 * dayMs;
-    const fourteenDaysAgo = now - 14 * dayMs;
-
-    let current = 0;
-    let previous = 0;
-    for (const m of memories) {
-      if (!m.enabled) continue;
-      const t = new Date(m.created_at).getTime();
-      if (t >= sevenDaysAgo) current++;
-      else if (t >= fourteenDaysAgo) previous++;
-    }
-    const delta = current - previous;
-    return { current, previous, delta };
-  }, [avvio, memories]);
 
   // ── Stats ─────────────────────────────────────────────────────────────────
 
@@ -2562,7 +2544,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       >
         <div className="flex flex-col items-center gap-3">
           <Brain className="h-10 w-10 text-orange-400 animate-pulse" />
-          <p className="text-sm text-slate-300">{tr("Caricamento cervello AI…")}</p>
+          <p className="text-sm text-slate-300">{tr("Caricamento della mappa…")}</p>
         </div>
       </div>
     );
@@ -2576,7 +2558,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       >
         <div className="flex flex-col items-center gap-3 text-center px-4 max-w-md">
           <Network className="h-12 w-12 text-orange-400" />
-          <p className="text-sm text-slate-100 font-semibold">{tr("Cervello AI non caricato")}</p>
+          <p className="text-sm text-slate-100 font-semibold">{tr("Mappa non caricata")}</p>
           <p className="text-xs text-slate-300">
             {loadError ?? tr("Il caricamento sta impiegando troppo tempo")}{". "}{tr("Puoi riprovare senza ricaricare tutta la pagina.")}
           </p>
@@ -2604,9 +2586,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       >
         <div className="flex flex-col items-center gap-3 text-center px-4 max-w-md">
           <Network className="h-12 w-12 text-slate-700" />
-          <p className="text-sm text-slate-200 font-medium">{tr("Nessuna memoria AI ancora")}</p>
+          <p className="text-sm text-slate-200 font-medium">{tr("Ancora nessun ricordo")}</p>
           <p className="text-xs text-slate-300">
-            {tr("Inizia a parlare con le AI Personas nella tab Chat. Il sistema creerà automaticamente memorie che appariranno qui come nodi collegati.")}
+            {tr("Aggiungi un ricordo nella scheda Memoria, o salvane uno da una conversazione: comparirà qui.")}
           </p>
           {isDemoCompany && (
             <Button
@@ -2625,12 +2607,12 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
               className="mt-3 gap-2 bg-orange-500 hover:bg-orange-600 text-white"
               onClick={() => setSearchParams((prev) => {
                 const sp = new URLSearchParams(prev);
-                sp.set("tab", "chat");
+                sp.set("tab", "memoria");
                 return sp;
               })}
             >
-              <MessageSquare className="h-3.5 w-3.5" />
-              {tr("Vai alla Chat AI")}
+              <Brain className="h-3.5 w-3.5" />
+              {tr("Vai alla Memoria")}
             </Button>
           )}
         </div>
@@ -2640,140 +2622,33 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
 
   return (
     <div className="space-y-3">
-      {/* ── Hero panel storytelling ──────────────────────────────────────── */}
+      {/* Testata: cosa si vede e il periodo. Tolti i voti e la formula della «qualità», che non portavano a niente da fare. */}
       {!fullscreen && (
-        <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 via-orange-50/30 to-amber-50/40 p-4 md:p-5">
-          {/* Background pattern decorativo */}
-          <div
-            className="absolute inset-0 opacity-[0.04] pointer-events-none"
-            style={{
-              backgroundImage: `radial-gradient(circle, #f97316 1px, transparent 1px)`,
-              backgroundSize: "24px 24px",
-            }}
-          />
-          <div className="relative flex flex-col md:flex-row md:items-center gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-orange-400 to-eic-amber-strong flex items-center justify-center shadow-lg shadow-orange-500/30">
-                <Brain className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">{tr("Mappa della memoria")}</h2>
-                <p className="text-xs text-slate-600">{tr("Seleziona un nodo per vedere i ricordi e i collegamenti.")}</p>
-              </div>
-            </div>
-
-            {/* Numeri hero */}
-            <div className="flex flex-wrap items-center gap-3 md:ml-5 md:gap-5">
-              <div>
-                <div className="text-2xl font-bold text-slate-900 tabular-nums leading-tight">{stats.personaCount}</div>
-                <div className="text-[10px] font-semibold text-slate-500">{tr("Assistenti")}</div>
-                <div className="text-[9px] text-orange-600 font-semibold">{tr("{personasInMemory} in rete · {personaActivationPct}%", { personasInMemory: String(personasInMemory ?? ""), personaActivationPct: String(personaActivationPct ?? "") })}</div>
-              </div>
-              <div className="h-8 w-px bg-slate-200" />
-              <div>
-                <div className="flex items-baseline gap-1.5">
-                  <div className="text-2xl font-bold text-slate-900 tabular-nums leading-tight">{totalMemories}</div>
-                  {periodComparison.delta !== 0 && (
-                    <span className={cn(
-                      "text-[10px] font-semibold tabular-nums",
-                      periodComparison.delta > 0 ? "text-emerald-600" : "text-rose-600",
-                    )}>
-                      {periodComparison.delta > 0 ? "▲" : "▼"}{Math.abs(periodComparison.delta)}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
-                  {tr("memorie")} {periodComparison.delta !== 0 ? tr("vs 7gg") : ""}
-                </div>
-              </div>
-              <div className="h-8 w-px bg-slate-200" />
-              <div>
-                <div className="text-2xl font-bold text-orange-600 tabular-nums leading-tight">{totalCrossPersonaLinks}</div>
-                <div className="text-[10px] font-semibold text-slate-500">{tr("Collegamenti")}</div>
-              </div>
-              <div className="h-8 w-px bg-slate-200" />
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button className="text-left cursor-pointer group">
-                    <div className={cn(
-                      "text-2xl font-bold tabular-nums leading-tight group-hover:underline",
-                      insights.healthPct >= 70 ? "text-emerald-600" : insights.healthPct >= 40 ? "text-amber-600" : "text-rose-600",
-                    )}>
-                      {insights.healthPct}%
-                    </div>
-                    <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold flex items-center gap-1">
-                      {tr("Qualità memoria")}
-                      <span className="text-orange-500 text-[9px]">▾</span>
-                    </div>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-56 p-3 bg-white border-slate-200 shadow-xl">
-                  <p className="mb-2 text-xs font-semibold text-slate-700">{tr("Come viene calcolata la qualità")}</p>
-                  <div className="space-y-2">
-                    {([
-                      { label: tr("Copertura"), value: insights.healthBreakdown.coverage, desc: tr("% assistenti con almeno 3 memorie") },
-                      { label: tr("Collegamenti"), value: insights.healthBreakdown.crossLinkage, desc: tr("% assistenti collegati") },
-                      { label: tr("Freschezza"), value: insights.healthBreakdown.freshness, desc: tr("% memorie ultimi 30gg") },
-                      { label: tr("Attività"), value: insights.healthBreakdown.activity, desc: tr("% memorie usate") },
-                    ] as const).map((m) => (
-                      <div key={m.label}>
-                        <div className="flex items-center justify-between mb-0.5">
-                          <span className="text-[10px] font-semibold text-slate-700">{m.label}</span>
-                          <span className={cn(
-                            "text-[10px] font-bold tabular-nums",
-                            m.value >= 70 ? "text-emerald-600" : m.value >= 40 ? "text-amber-600" : "text-rose-600",
-                          )}>
-                            {m.value}%
-                          </span>
-                        </div>
-                        <div className="h-1 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className={cn(
-                              "h-full rounded-full transition-all",
-                              m.value >= 70 ? "bg-emerald-500" : m.value >= 40 ? "bg-amber-500" : "bg-rose-500",
-                            )}
-                            style={{ width: `${m.value}%` }}
-                          />
-                        </div>
-                        <p className="text-[9px] text-slate-500 mt-0.5">{m.desc}</p>
-                      </div>
-                    ))}
-                  </div>
-                  <p className="text-[9px] text-slate-400 mt-3 pt-2 border-t border-slate-100">
-                    {tr("Score = (copertura×0.2 + cross×0.3 + freschezza×0.2 + attività×0.3)")}
-                  </p>
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            {/* Filtro temporale */}
-            <div className="md:ml-auto flex items-center gap-1.5">
-              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">{tr("Periodo")}</span>
-              <div className="flex bg-white border border-slate-200 rounded-md overflow-hidden shadow-sm">
-                {([
-                  { v: "7d", l: "7g" },
-                  { v: "30d", l: "30g" },
-                  { v: "90d", l: "90g" },
-                  { v: "all", l: "Tutto" },
-                ] as const).map((opt, i) => (
-                  <button
-                    key={opt.v}
-                    onClick={() => setTimeFilter(opt.v)}
-                    className={cn(
-                      "h-7 px-2 text-[10px] font-medium transition-colors",
-                      timeFilter === opt.v
-                        ? "bg-orange-500 text-white"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-                      i > 0 && "border-l border-slate-200",
-                    )}
-                  >
-                    {opt.l}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <p className="max-w-sm text-xs text-muted-foreground">{tr("Le linee indicano affinità di testo, non scambi tra assistenti.")}</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold">{tr("Mappa della memoria")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {tr("Tocca un assistente per vedere i suoi ricordi. Le linee uniscono quelli che parlano delle stesse cose.")}
+            </p>
+          </div>
+          <div className="inline-flex rounded-md border p-0.5 text-xs" role="group" aria-label={tr("Periodo")}>
+            {([
+              { v: "7d", l: tr("7 giorni") },
+              { v: "30d", l: tr("30 giorni") },
+              { v: "90d", l: tr("90 giorni") },
+              { v: "all", l: tr("Tutto") },
+            ] as const).map((opt) => (
+              <button
+                key={opt.v}
+                type="button"
+                aria-pressed={timeFilter === opt.v}
+                onClick={() => setTimeFilter(opt.v)}
+                className={cn("rounded px-2.5 py-1 font-medium max-md:min-h-11",
+                  timeFilter === opt.v ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {opt.l}
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -2791,7 +2666,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       <BrainStarfield />
 
       {/* Onboarding tour (solo primo accesso, persistito in localStorage) */}
-      <BrainOnboardingTour />
+      {isAdmin && <BrainOnboardingTour />}
 
       {/* Sheet fullscreen scheda persona */}
       <BrainPersonaSheet
@@ -2807,8 +2682,8 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
         typeLabels={MEMORY_TYPE_LABELS}
       />
 
-      {/* LIVE heartbeat indicator */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+      {/* LIVE heartbeat indicator: solo per il superadmin (sul telefono copriva i numeri) */}
+      {isAdmin && <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
         <div
           className={cn(
             "flex items-center gap-1.5 bg-slate-900/95 backdrop-blur-sm rounded-full border px-2.5 py-1 shadow-lg transition-all duration-300",
@@ -2832,21 +2707,21 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             </span>
           )}
         </div>
-      </div>
+      </div>}
       {/* ── Top bar ────────────────────────────────────────────────────────── */}
       <div className="absolute top-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex max-w-full flex-wrap items-center gap-1.5 pointer-events-auto sm:gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-1.5 pointer-events-auto max-sm:hidden sm:gap-2">
           <Badge className="bg-slate-900/95 text-slate-200 border-slate-600 backdrop-blur-sm shadow-lg text-[10px] gap-1.5">
             <Brain className="h-3 w-3 text-orange-400" />
             {stats.personaCount} {tr("Assistenti")}
           </Badge>
             <Badge className="bg-slate-900/95 text-slate-200 border-slate-600 backdrop-blur-sm shadow-lg text-[10px] gap-1.5">
               <Sparkles className="h-3 w-3 text-violet-400" />
-              {totalMemories} {tr("memorie")}
+              {totalMemories} {tr("ricordi")}
             </Badge>
             <Badge className="bg-slate-900/95 text-slate-200 border-slate-600 backdrop-blur-sm shadow-lg text-[10px] gap-1.5">
               <Network className="h-3 w-3 text-emerald-400" />
-              {totalCrossPersonaLinks} {tr("Affinità testuali")}
+              {totalCrossPersonaLinks} {tr("Collegamenti")}
             </Badge>
           {stats.xpEdges > 0 && fullscreen && (
             <Badge className="bg-orange-100 text-orange-700 border-orange-300 backdrop-blur-sm text-[10px] gap-1.5">
@@ -2854,7 +2729,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
               {stats.xpEdges} {tr("Coppie di assistenti")}
             </Badge>
           )}
-          {!graphIntegrity.ok && <Badge
+          {isAdmin && !graphIntegrity.ok && <Badge
             className={cn(
               "backdrop-blur-sm text-[10px] gap-1.5 shadow-lg",
               graphIntegrity.ok
@@ -2878,7 +2753,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
           )}
         </div>
 
-        <div className="flex max-w-full flex-wrap items-center justify-start gap-1.5 pointer-events-auto sm:justify-end">
+        <div className="flex max-w-full flex-wrap items-center justify-start gap-1.5 pointer-events-auto max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11 sm:justify-end">
           {/* AI Search semantico con dropdown risultati */}
           <BrainSemanticSearch
             className="w-40 sm:w-auto"
@@ -2900,7 +2775,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             size="sm"
             variant="ghost"
             className={cn(
-              "h-7 px-2.5 text-[10px] gap-1 backdrop-blur-sm shadow-sm border",
+              "h-7 px-2.5 text-[10px] gap-1 backdrop-blur-sm shadow-sm border max-lg:hidden",
               viewDim === "core"
                 ? "bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white border-orange-400 hover:opacity-90"
                 : "bg-slate-900/95 text-slate-200 border-slate-600 hover:bg-slate-800 hover:text-white",
@@ -2922,7 +2797,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             size="sm"
             variant="ghost"
             className={cn(
-              "h-7 px-2.5 text-[10px] gap-1 backdrop-blur-sm shadow-sm border",
+              "h-7 px-2.5 text-[10px] gap-1 backdrop-blur-sm shadow-sm border max-lg:hidden",
               viewMode === "detail"
                 ? "bg-orange-500 text-white border-orange-400 hover:bg-orange-600"
                 : "bg-slate-900/95 text-slate-200 border-slate-600 hover:bg-slate-800 hover:text-white",
@@ -2931,12 +2806,12 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
               if (viewMode === "galaxy") setViewMode("detail");
               else { setViewMode("galaxy"); setExpandedPersonas(new Set()); }
             }}
-            title={viewMode === "galaxy" ? tr("Mostra tutte le memorie") : tr("Torna alla vista galassia")}
+            title={viewMode === "galaxy" ? tr("Mostra tutti i ricordi") : tr("Torna agli assistenti")}
           >
             {viewMode === "galaxy" ? (
               <><Sparkles className="h-3 w-3" /> {tr("Espandi tutto")}</>
             ) : (
-              <><Brain className="h-3 w-3" /> {tr("Galassia")}</>
+              <><Brain className="h-3 w-3" /> {tr("Assistenti")}</>
             )}
           </Button>
           {/* Demo seed (only for demo company) */}
@@ -2944,7 +2819,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-[10px] bg-orange-500/15 text-orange-300 hover:bg-orange-500/25 border border-orange-500/40 shadow-sm gap-1"
+              className="max-lg:hidden h-7 px-2 text-[10px] bg-orange-500/15 text-orange-300 hover:bg-orange-500/25 border border-orange-500/40 shadow-sm gap-1"
               onClick={handleSeedDemo}
               disabled={isSeeding}
               title={tr("Popola con memorie demo realistiche")}
@@ -3006,7 +2881,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             type="button"
             size="icon"
             variant="ghost"
-            className="h-7 w-7 bg-slate-900/95 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-600 backdrop-blur-sm shadow-sm"
+            className="h-7 w-7 bg-slate-900/95 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-600 backdrop-blur-sm shadow-sm max-md:hidden"
             onClick={toggleFullscreen}
             aria-label={tr("Modalita fullscreen grafo")}
             title={fullscreen ? tr("Esci fullscreen (F)") : tr("Fullscreen (F)")}
@@ -3019,7 +2894,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 bg-slate-900/95 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-600 backdrop-blur-sm shadow-sm"
+                className="h-7 w-7 bg-slate-900/95 text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-600 backdrop-blur-sm shadow-sm max-md:hidden"
                 aria-label={tr("Opzioni avanzate grafo")}
                 title={tr("Opzioni avanzate")}
               >
@@ -3113,12 +2988,12 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       </div>
 
       {/* Galaxy mode hint — solo quando nessuna è espansa, posizionato in basso (no overlap con LIVE) */}
-      {viewMode === "galaxy" && expandedPersonas.size === 0 && nodes.length > 0 && (
+      {viewMode === "galaxy" && viewDim !== "2d" && expandedPersonas.size === 0 && nodes.length > 0 && (
         <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
           <div className="bg-slate-900/95 backdrop-blur-sm rounded-full border border-slate-600 px-3 py-1 shadow-lg">
             <p className="text-[10px] text-slate-300 flex items-center gap-1.5">
               <Sparkles className="h-3 w-3 text-orange-400" />
-              {viewDim === "2d" ? tr("Click su una persona per esplorare le sue memorie") : tr("Trascina lo spazio per ruotare il globo")}
+              {tr("Trascina lo spazio per ruotare il globo")}
             </p>
           </div>
         </div>
@@ -3167,7 +3042,8 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
       )}
 
       {/* ── #6: Insights panel ─────────────────────────────────────────────── */}
-      <div className="absolute top-12 left-3 z-10 pointer-events-auto" style={{ marginTop: (filterPersona || filterType) ? 28 : 0 }}>
+      {/* Solo per il superadmin: voti e consigli tecnici che a un'azienda non servono. */}
+      {isAdmin && <div className="absolute top-12 left-3 z-10 pointer-events-auto" style={{ marginTop: (filterPersona || filterType) ? 28 : 0 }}>
         <button
           className="flex items-center gap-1.5 text-[10px] text-slate-300 hover:text-white bg-slate-900/95 backdrop-blur-sm rounded-lg px-2 py-1.5 border border-slate-600 shadow-sm transition-colors"
           onClick={() => setInsightsOpen(!insightsOpen)}
@@ -3371,17 +3247,17 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             )}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── Legend ──────────────────────────────────────────────────────────── */}
-      <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-1 pointer-events-auto max-w-xs">
+      <div className="absolute bottom-3 left-3 z-10 flex flex-col gap-1 pointer-events-auto max-w-xs max-lg:hidden">
         <div className="bg-slate-900/95 backdrop-blur-sm rounded-lg p-2 border border-slate-600 shadow-lg">
           <p className="text-[9px] text-slate-300 uppercase tracking-wider mb-1.5 font-semibold">
             {colorMode === "heat"
               ? tr("Attività (dormiente → attiva)")
               : colorMode === "type"
-              ? tr("Tipo memoria")
-              : tr("Cluster (per persona)")}
+              ? tr("Tipo di ricordo")
+              : tr("Reparti")}
           </p>
           {colorMode === "heat" ? (
             <div className="flex items-center gap-1">
@@ -3420,7 +3296,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                 return (
                   <div key={cat} className="flex items-center gap-1 text-[10px] px-1.5 py-0.5">
                     <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                    <span className="text-slate-300 capitalize">{cat}</span>
+                    <span className="text-slate-300">{tr(NOMI_REPARTI[cat] ?? cat)}</span>
                   </div>
                 );
               })}
@@ -3429,7 +3305,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
           {/* Cross-persona edge legend */}
           <div className="flex items-center gap-1.5 mt-1.5 pt-1.5 border-t border-slate-600">
             <span className="h-[2px] w-4 bg-orange-400/60" />
-            <span className="text-[9px] text-slate-300">{tr("Affinità testuali")}</span>
+            <span className="text-[9px] text-slate-300">{tr("Parlano delle stesse cose")}</span>
           </div>
         </div>
       </div>
@@ -3444,7 +3320,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             maxWidth: 220,
           }}
         >
-          <p className="text-[9px] text-slate-300 uppercase tracking-wider mb-1 font-semibold">{tr("Keyword condivise")}</p>
+          <p className="text-[9px] text-slate-300 uppercase tracking-wider mb-1 font-semibold">{tr("Parole in comune")}</p>
           <div className="flex flex-wrap gap-1">
             {(edgeKeywords.get(hoveredEdge.id) ?? []).map((kw) => (
               <Badge key={kw} className="text-[9px] h-4 px-1.5 bg-orange-100 text-orange-700 border-orange-300">
@@ -3452,7 +3328,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
               </Badge>
             ))}
             {(edgeKeywords.get(hoveredEdge.id) ?? []).length === 0 && (
-              <span className="text-[10px] text-slate-300">{tr("overlap semantico")}</span>
+              <span className="text-[10px] text-slate-300">{tr("argomento simile")}</span>
             )}
           </div>
         </div>
@@ -3460,7 +3336,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
 
       {/* ── Detail panel ───────────────────────────────────────────────────── */}
       {selectedNode && (
-        <div className="absolute bottom-3 right-3 z-10 w-72 bg-slate-900/95 backdrop-blur-md rounded-lg border border-slate-600 p-3 pointer-events-auto shadow-2xl">
+        <div className="absolute bottom-3 right-3 z-10 max-h-[calc(100%-1.5rem)] w-72 overflow-y-auto bg-slate-900/95 backdrop-blur-md rounded-lg border border-slate-600 p-3 pointer-events-auto shadow-2xl max-md:[&_button]:min-h-11 max-md:[&_button]:min-w-11 max-md:[&_a]:min-h-11 max-md:[&_a]:content-center">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
               {selectedNode.data?.type === "silvio" ? (
@@ -3471,24 +3347,24 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                     </div>
                     <div className="min-w-0">
                       <p className="text-sm font-bold text-white leading-tight">Silvio</p>
-                      <p className="text-[9px] uppercase tracking-wider text-orange-300 font-semibold">{tr("orchestratore AI")}</p>
+                      <p className="text-[9px] uppercase tracking-wider text-orange-300 font-semibold">{tr("Assistente principale")}</p>
                     </div>
                   </div>
                   <p className="text-[10px] text-slate-200 leading-relaxed">
-                    {tr("Conosce la memoria aziendale, collega le personas e guida le risposte operative del sistema.")}
+                    {tr("Coordina gli altri assistenti e risponde usando i ricordi dell'azienda.")}
                   </p>
                   <div className="grid grid-cols-3 gap-1.5 mt-2">
                     <div className="rounded-md bg-orange-500/15 border border-orange-500/30 px-2 py-1">
                       <p className="text-sm font-bold text-orange-200 tabular-nums">{stats.personaCount}</p>
-                      <p className="text-[8px] uppercase tracking-wider text-orange-300">{tr("personas")}</p>
+                      <p className="text-[8px] uppercase tracking-wider text-orange-300">{tr("assistenti")}</p>
                     </div>
                     <div className="rounded-md bg-slate-800/80 border border-slate-600 px-2 py-1">
                       <p className="text-sm font-bold text-slate-100 tabular-nums">{totalMemories}</p>
-                      <p className="text-[8px] uppercase tracking-wider text-slate-300">{tr("memorie")}</p>
+                      <p className="text-[8px] uppercase tracking-wider text-slate-300">{tr("ricordi")}</p>
                     </div>
                     <div className="rounded-md bg-emerald-500/10 border border-emerald-500/25 px-2 py-1">
                       <p className="text-sm font-bold text-emerald-200 tabular-nums">{totalCrossPersonaLinks}</p>
-                      <p className="text-[8px] uppercase tracking-wider text-emerald-300">{tr("ponti")}</p>
+                      <p className="text-[8px] uppercase tracking-wider text-emerald-300">{tr("Collegamenti")}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-2">
@@ -3532,7 +3408,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-300">
-                    {tr("Categoria:")} {selectedNode.data.persona.category}
+                    {tr(NOMI_REPARTI[selectedNode.data.persona.category] ?? selectedNode.data.persona.category)}
                   </p>
 
                   {/* Mini-stats: donut + sparkline + top memorie */}
@@ -3569,13 +3445,15 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                       }
                     }
                     if (xpLinks.length === 0) return null;
+                    // Solo i più legati: l'elenco intero rendeva la scheda più alta della mappa.
+                    const piuLegati = xpLinks.sort((a, b) => b.count - a.count).slice(0, 5);
                     return (
                       <div className="mt-2 pt-2 border-t border-slate-600">
-                        <p className="text-[9px] text-slate-300 uppercase tracking-wider mb-1">{tr("Connessa con")}</p>
-                        {xpLinks.map((l) => (
+                        <p className="text-[9px] text-slate-300 uppercase tracking-wider mb-1">{tr("Più legato a")}</p>
+                        {piuLegati.map((l) => (
                           <div key={l.name} className="flex items-center justify-between text-[10px]">
-                            <span className="text-orange-700 font-medium">{l.name}</span>
-                            <span className="text-slate-300">{tr("{count} link", { count: String(l.count ?? "") })}</span>
+                            <span className="text-orange-300 font-medium">{l.name}</span>
+                            <span className="text-slate-300">{l.count}</span>
                           </div>
                         ))}
                       </div>
@@ -3663,9 +3541,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                     {selectedNode.data.memory.content}
                   </p>
                   <div className="flex items-center gap-3 mt-2 text-[10px] text-slate-300">
-                    <span>{selectedNode.data.memory.hits_count ?? 0} {tr("hits")}</span>
-                    <span>{tr("Conf. {valore}%", { valore: ((selectedNode.data.memory.confidence ?? 1) * 100).toFixed(0) })}</span>
-                    <span>{selectedNode.data.memory.source ?? tr("auto")}</span>
+                    {isAdmin && <span>{selectedNode.data.memory.hits_count ?? 0} {tr("hits")}</span>}
+                    <span>{tr("Sicurezza {valore}%", { valore: ((selectedNode.data.memory.confidence ?? 1) * 100).toFixed(0) })}</span>
+                    <span>{origineRicordo(selectedNode.data.memory.source, tr)}</span>
                   </div>
                   {/* Connections count */}
                   {(() => {
@@ -3674,7 +3552,7 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
                     if (crossCount === 0) return null;
                     return (
                       <p className="text-[9px] text-orange-400 mt-1.5">
-                        {tr(crossCount === 1 ? "Collegata a {n} altra memoria" : "Collegata a {n} altre memorie", { n: crossCount })}
+                        {tr(crossCount === 1 ? "Collegato a {n} altro ricordo" : "Collegato a {n} altri ricordi", { n: crossCount })}
                       </p>
                     );
                   })()}
@@ -3684,8 +3562,9 @@ export default function AIBrainGraph({ scope = "azienda" }: AIBrainGraphProps = 
             <Button
               size="icon"
               variant="ghost"
-              className="h-6 w-6 shrink-0 text-slate-300 hover:text-white"
+              className="sticky top-0 h-6 w-6 shrink-0 bg-slate-900 text-slate-300 hover:text-white"
               onClick={() => setSelectedNode(null)}
+              aria-label={tr("Chiudi")}
             >
               <X className="h-3.5 w-3.5" />
             </Button>

@@ -13,7 +13,7 @@ import { useAssegnaFornitore, useFattureSenzaFornitore } from "@/hooks/useFattur
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function AbbinaPerFornitoreDialog({ companyId, trigger }: { companyId: string; trigger: ReactNode }) {
+export function AbbinaPerFornitoreDialog({ companyId, trigger, onAperto }: { companyId: string; trigger: ReactNode; onAperto?: (aperto: boolean) => void }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   const [scelti, setScelti] = useState<Record<string, string>>({});
@@ -34,7 +34,7 @@ export function AbbinaPerFornitoreDialog({ companyId, trigger }: { companyId: st
   const azzera = () => { setSelezione(new Set()); setScelti({}); setCambia(new Set()); };
 
   return (
-    <Dialog open={aperto} onOpenChange={(v) => { if (assegna.isPending) return; setAperto(v); if (!v) azzera(); }}>
+    <Dialog open={aperto} onOpenChange={(v) => { if (assegna.isPending) return; setAperto(v); onAperto?.(v); if (!v) azzera(); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-3xl">
         <DialogHeader>

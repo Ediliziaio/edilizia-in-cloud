@@ -30,6 +30,7 @@ export const FRASI_ESITO = [
   "Accesa, nessuna fattura registrata da sola per ora",
   "Ultima registrazione automatica disfatta da una persona",
   "Ultima fattura registrata da sola",
+  "Non riesco a leggere l'ultimo esito.",
 ] as const;
 
 export type FraseEsito = (typeof FRASI_ESITO)[number];
@@ -44,4 +45,17 @@ export function esito(
 ): UltimoEsito {
   const testo = Object.entries(valori ?? {}).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), frase as string);
   return { quando, tono, testo, frase, valori, attesa };
+}
+
+/** La lettura non è riuscita (rete, database): è diverso da «nessun esito», che si dice solo quando la risposta c'è. */
+export const ESITO_NON_LETTO: UltimoEsito = { ...esito("errore", null, "Non riesco a leggere l'ultimo esito."), nonLetto: true };
+
+/** Chi non ha il permesso non ha niente da sistemare: per lui è «nessun esito», non un guasto. */
+export function senzaPermesso(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "42501";
+}
+
+/** Il risultato di una lettura: il dato (anche quello di prima, se il nuovo giro fallisce), il guasto, oppure `undefined` mentre legge. */
+export function esitoDellaLettura(q: { data: UltimoEsito | null | undefined; isError: boolean }): UltimoEsito | null | undefined {
+  return q.data === undefined && q.isError ? ESITO_NON_LETTO : q.data;
 }

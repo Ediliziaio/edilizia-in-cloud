@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
-import { esito } from "@/components/settings/automazioni/esito";
+import { esito, esitoDellaLettura, senzaPermesso } from "@/components/settings/automazioni/esito";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
@@ -18,7 +18,7 @@ export function testoUltimoEsitoBollette(doppioni: number, daCollegare: number, 
 }
 
 export function useUltimoEsitoBollette(companyId: string): UltimoEsito | null | undefined {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["ultimo-esito-bollette", companyId],
     enabled: !!companyId,
     staleTime: 60 * 1000,
@@ -28,9 +28,11 @@ export function useUltimoEsitoBollette(companyId: string): UltimoEsito | null | 
         db.from("bollette").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("costo_esito", "da_collegare"),
         db.from("bollette").select("letta_il").eq("company_id", companyId).order("letta_il", { ascending: false }).limit(1).maybeSingle(),
       ]);
-      if (dop.error || coll.error || ultima.error) return null;
+      const guasto = dop.error ?? coll.error ?? ultima.error;
+      if (senzaPermesso(guasto)) return null;
+      if (guasto) throw guasto;
       return testoUltimoEsitoBollette(dop.count ?? 0, coll.count ?? 0, (ultima.data as { letta_il: string } | null)?.letta_il ?? null);
     },
   });
-  return data;
+  return esitoDellaLettura({ data, isError });
 }

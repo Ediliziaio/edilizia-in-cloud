@@ -4,9 +4,9 @@
 // sola e si salva da sola.
 import type { ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RigaImpostazione, RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
 import { CampoNumero } from "@/components/settings/CampoNumero";
 import NumerazioneOrdiniConfig from "@/components/settings/NumerazioneOrdiniConfig";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,17 +17,6 @@ import {
 } from "@/hooks/useImpostazioniAcquisti";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-/** Una lettura fallita non si traveste da valore: al posto delle scelte c'è scritto che non si leggono. */
-function NonLetta({ onRiprova }: { onRiprova: () => void }) {
-  const t = useT();
-  return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-      {t("Non riesco a leggere queste scelte. Non è cambiato niente.")}
-      <Button type="button" size="sm" variant="outline" onClick={onRiprova}>{t("Riprova")}</Button>
-    </div>
-  );
-}
 
 /** Le due soglie valgono insieme: una differenza conta solo se supera tutte e due. */
 function DueSoglie({ children }: { children: ReactNode }) {
@@ -71,7 +60,7 @@ export default function AcquistiMaterialiConfig({ puoModificare }: { puoModifica
     <div className="space-y-4">
       <SezioneImpostazione id="ordini" titolo={tr("Ordini ai fornitori")} evidenziata={evidenziata === "validazione" || evidenziata === "numerazione-ordini"}>
         <div id="validazione" className="scroll-mt-28">
-          {isError ? <NonLetta onRiprova={() => void refetch()} /> : (
+          {isError ? <ScelteNonLette onRiprova={() => void refetch()} /> : (
             <RigaInterruttore
               id="validazione-obbligatoria"
               titolo={tr("Ordina solo i materiali validati dal tecnico")}
@@ -96,7 +85,7 @@ export default function AcquistiMaterialiConfig({ puoModificare }: { puoModifica
       </SezioneImpostazione>
 
       <SezioneImpostazione id="fabbisogno" titolo={tr("Consegne e promemoria")} evidenziata={evidenziata === "fabbisogno"}>
-        {isError ? <NonLetta onRiprova={() => void refetch()} /> : (<>
+        {isError ? <ScelteNonLette onRiprova={() => void refetch()} /> : (<>
           <RigaImpostazione
             titolo={tr("Giorni di consegna")}
             descrizione={tr("Per i fornitori che non hanno i loro nella scheda. Servono a sapere entro quando ordinare.")}
@@ -131,7 +120,7 @@ export default function AcquistiMaterialiConfig({ puoModificare }: { puoModifica
 
       <SezioneImpostazione id="controlli" titolo={tr("Controlli su conferme e fatture")} evidenziata={evidenziata === "controlli"}
         descrizione={tr("Dove il campo è vuoto vale il numero in grigio.")}>
-        {isError ? <NonLetta onRiprova={() => void refetch()} /> : (
+        {isError ? <ScelteNonLette onRiprova={() => void refetch()} /> : (
           <RigaImpostazione
             titolo={tr("Misure diverse dall'ordine: accetta fino a")}
             descrizione={tr("Nella conferma del fornitore. Fino a questo valore è solo un avviso, oltre è un errore.")}
@@ -142,7 +131,7 @@ export default function AcquistiMaterialiConfig({ puoModificare }: { puoModifica
             }
           />
         )}
-        {discordanze.isError ? <NonLetta onRiprova={() => void discordanze.refetch()} /> : (<>
+        {discordanze.isError ? <ScelteNonLette onRiprova={() => void discordanze.refetch()} /> : (<>
           <RigaImpostazione
             titolo={tr("Fattura diversa dalla bolla: segnala sopra")}
             descrizione={tr("Quantità e prezzo, riga per riga. La differenza deve superare tutti e due i valori.")}
@@ -171,7 +160,7 @@ export default function AcquistiMaterialiConfig({ puoModificare }: { puoModifica
 
       <SezioneImpostazione id="scadenzario" titolo={tr("Scadenzario")} evidenziata={evidenziata === "scadenzario"}>
         {/* Nasce spento: su chi non registra i costi l'archivio importato diventerebbe debito aperto (6.770 fatture su un'azienda). */}
-        {fatture.isError ? <NonLetta onRiprova={() => void fatture.refetch()} /> : (
+        {fatture.isError ? <ScelteNonLette onRiprova={() => void fatture.refetch()} /> : (
           <RigaInterruttore
             id="fatture-scadenzario"
             titolo={tr("Mostra anche le fatture ricevute non ancora registrate")}
@@ -181,7 +170,7 @@ export default function AcquistiMaterialiConfig({ puoModificare }: { puoModifica
             onCheckedChange={(v) => salvaFatture.mutate(v)}
           />
         )}
-        {quadratura.isError ? <NonLetta onRiprova={() => void quadratura.refetch()} /> : (<>
+        {quadratura.isError ? <ScelteNonLette onRiprova={() => void quadratura.refetch()} /> : (<>
           {/* Le due soglie valgono INSIEME: la percentuale sola grida sui piccoli, l'importo solo sui grandi.
               L'avviso (ops-canarino, modo «quadratura») oggi parte verso i super admin, non verso l'azienda: la riga lo dice. */}
           <RigaInterruttore

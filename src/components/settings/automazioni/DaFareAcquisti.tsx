@@ -4,9 +4,9 @@
  * si mostrano; se la lettura fallisce lo dice. Conteggi da `acquisti_da_fare` (migrazione
  * 20290404307000) e dagli esiti di banca, bollette e fornitori (`attesa`).
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -52,8 +52,11 @@ interface Voce {
   nota?: { testo: string; n: number };
 }
 
-/** Le voci da mostrare, nell'ordine in cui conviene farle. Esportata per i test. */
-export function vociDaFare(d: DaFare, altre: AltreAttese = {}): Voce[] {
+/**
+ * Le voci da mostrare, nell'ordine in cui conviene farle. Esportata per i test.
+ * `aperta`: la voce con la finestra aperta resta anche a zero, altrimenti sparirebbe la finestra con lei.
+ */
+export function vociDaFare(d: DaFare, altre: AltreAttese = {}, aperta: Voce["chiave"] | null = null): Voce[] {
   const cedenti = altre.cedenti ?? 0;
   // Un cedente fuori rubrica ha almeno una fattura senza fornitore: è la stessa voce, non un'altra.
   const conId = Math.max(d.fatture_senza_fornitore - d.fatture_senza_identificativo, 0);
@@ -82,7 +85,7 @@ export function vociDaFare(d: DaFare, altre: AltreAttese = {}): Voce[] {
           : "fatture senza P.IVA né codice fiscale del fornitore: va scelto a mano",
     },
   ];
-  return voci.filter((v) => v.numero > 0);
+  return voci.filter((v) => v.numero > 0 || v.chiave === aperta);
 }
 
 const NIENTE: DaFare = { proposte: 0, da_ricontrollare: 0, fornitori_senza_tipo: 0, fatture_senza_fornitore: 0, fatture_senza_identificativo: 0 };
@@ -91,15 +94,22 @@ const AZIONE = "inline-flex items-center gap-1 text-left font-medium text-primar
 export function DaFareAcquisti({ companyId, puoModificare = true, children }: { companyId: string; puoModificare?: boolean; children?: ReactNode }) {
   const t = useT();
   const permessi = usePermissions();
-  const { data, isLoading, isError, refetch } = useDaFareAcquisti(companyId);
+  const qc = useQueryClient();
+  const [aperta, setAperta] = useState<Voce["chiave"] | null>(null);
+  const { data, isLoading, isError } = useDaFareAcquisti(companyId);
   const banca = useUltimoEsitoTesoreria(companyId);
   const bollette = useUltimoEsitoBollette(companyId);
   const cedenti = useUltimoEsitoFornitoriDalleFatture(companyId);
   // Se gli acquisti non si leggono, banca e bollette si mostrano lo stesso.
-  const voci = data || isError ? vociDaFare(data ?? NIENTE, { movimenti: banca?.attesa, bollette: bollette?.attesa, cedenti: cedenti?.attesa }) : [];
+  const voci = data || isError ? vociDaFare(data ?? NIENTE, { movimenti: banca?.attesa, bollette: bollette?.attesa, cedenti: cedenti?.attesa }, aperta) : [];
 
   // Finché banca, bollette e fornitori stanno leggendo non si può dire «niente da fare».
   const inLettura = [banca, bollette, cedenti].includes(undefined);
+  // Quello che non si è riuscito a leggere si dice per nome: senza, sembrava che non ci fosse niente da fare.
+  const nonLetti = [isError && "acquisti e fatture", banca?.nonLetto && "movimenti di banca", bollette?.nonLetto && "bollette", cedenti?.nonLetto && "fornitori da aggiungere"]
+    .filter((x): x is string => !!x);
+  const riprova = (): void => void qc.refetchQueries({ type: "active", predicate: (q) => q.state.status === "error" && q.queryKey.includes(companyId) });
+  const segui = (chiave: Voce["chiave"]) => (v: boolean): void => setAperta(v ? chiave : null);
 
   const vai = (to: string, etichetta: string) => (
     <Link to={to} className={AZIONE}>{t(etichetta)}<ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden /></Link>
@@ -111,19 +121,19 @@ export function DaFareAcquisti({ companyId, puoModificare = true, children }: { 
   const azione = (chiave: Voce["chiave"]): ReactNode => {
     switch (chiave) {
       case "proposte":
-        return <VerificaCollegamentiDialog companyId={companyId} puoModificare={puoModificare} filtro="proposte" trigger={apre("Conferma i collegamenti")} />;
+        return <VerificaCollegamentiDialog companyId={companyId} puoModificare={puoModificare} filtro="proposte" trigger={apre("Conferma i collegamenti")} onAperto={segui(chiave)} />;
       case "da_ricontrollare":
-        return <VerificaCollegamentiDialog companyId={companyId} puoModificare={puoModificare} filtro="da_ricontrollare" trigger={apre("Ricontrolla")} />;
+        return <VerificaCollegamentiDialog companyId={companyId} puoModificare={puoModificare} filtro="da_ricontrollare" trigger={apre("Ricontrolla")} onAperto={segui(chiave)} />;
       case "movimenti":
         return permessi.canViewTesoreria && vai("/azienda/tesoreria", "Tesoreria");
       case "bollette":
-        return vai("/azienda/costi?tab=utenze", "Utenze");
+        return permessi.canViewCosts && vai("/azienda/costi?tab=utenze", "Utenze");
       case "fornitori_senza_tipo":
         return permessi.canViewBilling && vai("/azienda/documenti/tipi-fornitori", "Tipi dei fornitori");
       case "fatture_con_identificativo":
         return permessi.canViewSettingsSuppliers && vai("/azienda/impostazioni/fornitori", "Fornitori");
       case "fatture_senza_identificativo":
-        return permessi.canViewBilling && <AbbinaPerFornitoreDialog companyId={companyId} trigger={apre("Abbina per fornitore")} />;
+        return permessi.canViewBilling && <AbbinaPerFornitoreDialog companyId={companyId} trigger={apre("Abbina per fornitore")} onAperto={segui(chiave)} />;
     }
   };
 
@@ -131,13 +141,13 @@ export function DaFareAcquisti({ companyId, puoModificare = true, children }: { 
     <section className="space-y-2" aria-labelledby="da-fare-acquisti">
       <h2 id="da-fare-acquisti" className="font-medium">{t("Da fare")}</h2>
       {isLoading && <p className="text-sm text-muted-foreground">{t("Carico…")}</p>}
-      {isError && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          {t("Non riesco a leggere il lavoro da fare (permesso o rete).")}{" "}
-          <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
+      {nonLetti.length > 0 && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("Non riesco a leggere: {cosa}.", { cosa: nonLetti.map((x) => t(x)).join(", ") })}{" "}
+          <button type="button" className="underline" onClick={riprova}>{t("Riprova")}</button>
         </p>
       )}
-      {data && !voci.length && !inLettura && <p className="text-sm text-muted-foreground">{t("Niente da fare: le regole hanno chiuso tutto.")}</p>}
+      {data && !voci.length && !inLettura && !nonLetti.length && <p className="text-sm text-muted-foreground">{t("Niente da fare: le regole hanno chiuso tutto.")}</p>}
       {voci.length > 0 && (
         <ul className="divide-y rounded-lg border bg-card">
           {voci.map((v) => (

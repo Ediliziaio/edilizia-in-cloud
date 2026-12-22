@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
-import { esito } from "@/components/settings/automazioni/esito";
+import { esito, esitoDellaLettura, senzaPermesso } from "@/components/settings/automazioni/esito";
 
 type Riga = { id: string; company_id: string; stato: string; esito: string; regola: string; created_at: string; updated_at: string };
 type Db = { public: { Tables: { acquisti_collegamenti: { Row: Riga; Insert: never; Update: never; Relationships: [] } }; Views: {}; Functions: {} } };
@@ -29,7 +29,7 @@ export function testoUltimoCollegamento(inAttesa: number, ultimo: Pick<Riga, "st
 }
 
 export function useUltimoCollegamento(companyId: string): UltimoEsito | null | undefined {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["ultimo-collegamento", companyId],
     enabled: !!companyId,
     staleTime: 60 * 1000,
@@ -38,9 +38,11 @@ export function useUltimoCollegamento(companyId: string): UltimoEsito | null | u
         db.from("acquisti_collegamenti").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("stato", "proposto"),
         db.from("acquisti_collegamenti").select("stato, esito, updated_at").eq("company_id", companyId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
-      if (attesa.error || ultimo.error) return null;
+      const guasto = attesa.error ?? ultimo.error;
+      if (senzaPermesso(guasto)) return null;
+      if (guasto) throw guasto;
       return testoUltimoCollegamento(attesa.count ?? 0, (ultimo.data as Riga | null) ?? null);
     },
   });
-  return data;
+  return esitoDellaLettura({ data, isError });
 }

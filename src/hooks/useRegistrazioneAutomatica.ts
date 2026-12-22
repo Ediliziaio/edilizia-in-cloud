@@ -16,7 +16,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { esito } from "@/components/settings/automazioni/esito";
+import { ESITO_NON_LETTO, esito, senzaPermesso } from "@/components/settings/automazioni/esito";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -107,8 +107,9 @@ export function useAnteprimaRegistrazione(companyId: string | undefined, attiva 
     queryFn: async (): Promise<AnteprimaRegistrazione | null> => {
       if (!companyId) return null;
       const { data, error } = await db.rpc("fatture_registrazione_anteprima", { p_company: companyId, p_limite: 3000 });
-      if (error || !data) return null;
-      return data as AnteprimaRegistrazione;
+      if (senzaPermesso(error)) return null;
+      if (error) throw error;
+      return (data as AnteprimaRegistrazione | null) ?? null;
     },
   });
 }
@@ -186,8 +187,8 @@ export function testoUltimaRegistrazione(
 
 export function useUltimaRegistrazioneAutomatica(companyId: string): UltimoEsito | null | undefined {
   const { data: acceso = false, isError } = useRegistrazioneAutomatica(companyId);
-  const { data: anteprima } = useAnteprimaRegistrazione(companyId, !acceso);
-  const { data } = useQuery({
+  const { data: anteprima, isError: anteprimaNonLetta } = useAnteprimaRegistrazione(companyId, !acceso);
+  const { data, isError: nonLetta } = useQuery({
     queryKey: ["ultima-registrazione-automatica", companyId, acceso],
     enabled: !!companyId && acceso,
     staleTime: 60 * 1000,
@@ -200,10 +201,14 @@ export function useUltimaRegistrazioneAutomatica(companyId: string): UltimoEsito
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      if (error) return null;
+      if (senzaPermesso(error)) return null;
+      if (error) throw error;
       return (r as { stato: string; updated_at: string } | null) ?? null;
     },
   });
   // Senza sapere se è accesa, non si racconta un esito da spenta.
-  return isError ? null : testoUltimaRegistrazione(acceso, anteprima, data ?? null);
+  if (isError) return ESITO_NON_LETTO;
+  if (!acceso && !anteprima && anteprimaNonLetta) return ESITO_NON_LETTO;
+  if (acceso && nonLetta && data === undefined) return ESITO_NON_LETTO;
+  return testoUltimaRegistrazione(acceso, anteprima, data ?? null);
 }

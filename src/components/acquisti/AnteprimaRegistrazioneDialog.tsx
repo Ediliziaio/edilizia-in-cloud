@@ -16,6 +16,7 @@ import { ClipboardCheck } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
 import { useAnteprimaRegistrazione, useRegistraLeCerte, useRegistrazioneAutomatica } from "@/hooks/useRegistrazioneAutomatica";
 import { motivoBreve } from "@/lib/acquisti/motiviRegistrazione";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -24,7 +25,7 @@ export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId
   const t = useT();
   const [aperto, setAperto] = useState(false);
   const { data: acceso } = useRegistrazioneAutomatica(companyId);
-  const { data, isLoading } = useAnteprimaRegistrazione(companyId, aperto);
+  const { data, isLoading, isError, refetch } = useAnteprimaRegistrazione(companyId, aperto);
   const registra = useRegistraLeCerte(companyId);
   return (
     <Dialog open={aperto} onOpenChange={setAperto}>
@@ -43,7 +44,8 @@ export function AnteprimaRegistrazione({ companyId, puoModificare }: { companyId
         </DialogHeader>
 
         {isLoading && <p className="text-sm text-muted-foreground">{t("Conto…")}</p>}
-        {!isLoading && !data && (
+        {isError && !data && <ScelteNonLette onRiprova={() => void refetch()} />}
+        {!isLoading && !isError && !data && (
           <p className="text-sm text-muted-foreground">{t("Non disponibile per il tuo ruolo: serve il permesso sui costi.")}</p>
         )}
         {data && (

@@ -58,7 +58,7 @@ function Esito({ a, companyId, puoConfermare }: { a: Automatismo; companyId: str
   const esito = (a.useUltimoEsito ?? nessunEsito)(companyId);
   // Quello che aspetta è già in cima alla pagina, col suo pulsante: qui basta dire dov'è.
   const inDaFare = puoConfermare && !!esito?.attesa && esito.tono === "attenzione";
-  const aspetta = !inDaFare && (esito?.tono === "attenzione" || esito?.tono === "errore");
+  const aspetta = !inDaFare && !esito?.nonLetto && (esito?.tono === "attenzione" || esito?.tono === "errore");
   return (
     <div className="space-y-1.5 text-sm">
       {inDaFare ? (

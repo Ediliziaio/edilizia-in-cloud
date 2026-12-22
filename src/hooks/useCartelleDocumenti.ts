@@ -41,6 +41,15 @@ export function useCartelleDocumenti(opzioni: { tutte?: boolean; enabled?: boole
   };
 }
 
+/** Tutti i numeri in una lettura. `null` se non si può usare: funzione non ancora nel database, oppure chi guarda non gestisce le cartelle. */
+async function conteggiInUnaLettura(companyId: string, signal: AbortSignal): Promise<Record<string, number> | null> {
+  const { data, error } = await (supabase as unknown as { rpc: (f: string, a: unknown) => { abortSignal: (s: AbortSignal) => PromiseLike<{ data: Array<{ folder_id: string; documenti: number }> | null; error: { code?: string } | null }> } })
+    .rpc("cartelle_documenti_conteggi", { p_company: companyId }).abortSignal(signal);
+  if (error && ["PGRST202", "42883", "42501"].includes(error.code ?? "")) return null;
+  if (error) throw error;
+  return Object.fromEntries((data ?? []).map((r) => [r.folder_id, Number(r.documenti)]));
+}
+
 /** Allegati caricati nelle commesse dell'azienda: non include i documenti del cliente collegati senza copia. */
 export function useDocumentiPerCartella(ids: string[]) {
   const companyId = useEffectiveCompanyId();
@@ -53,6 +62,9 @@ export function useDocumentiPerCartella(ids: string[]) {
     retry: false,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }): Promise<Record<string, number>> => {
+      const insieme = await conteggiInUnaLettura(companyId!, signal);
+      if (insieme) return insieme;
+      // Un conteggio per cartella ripassa i permessi di ogni documento: lento, resta solo come ripiego.
       // A timeout must not fan out into one expensive request (and retries) per folder.
       const risultati: Record<string, number> = {};
       for (const id of new Set(ids)) {

@@ -39,10 +39,14 @@ describe("telefonia: solo l'amministratore, in ogni strato", () => {
 
   it("le due funzioni edge (comprare/rilasciare un numero) controllano il ruolo, non solo l'appartenenza all'azienda", () => {
     const proxy = leggi("supabase/functions/telnyx-proxy/index.ts");
-    expect(proxy).toContain("async function isCompanyAdmin(");
-    // Entrambe le azioni chiamano isCompanyAdmin prima di parlare con Telnyx.
+    // Entrambe le azioni controllano il ruolo prima di parlare con Telnyx.
     const buyBlocco = proxy.slice(proxy.indexOf('case "buy_number"'), proxy.indexOf('case "list_numbers"'));
-    expect(buyBlocco).toContain("isCompanyAdmin(adminClient, userId)");
+    // 22/12/2026: amministratore dell'azienda aperta nella pagina, la stessa di cui si controllano i dati normativi.
+    expect(buyBlocco).toContain("amministraAzienda(adminClient, userId, companyId)");
+    expect(buyBlocco.indexOf("amministraAzienda(")).toBeLessThan(buyBlocco.indexOf("telnyxFetch("));
+    const dati = leggi("supabase/functions/telnyx-requirement-group/index.ts");
+    expect(dati.indexOf("ruoliNellAzienda(admin, user.id, companyId)")).toBeGreaterThan(0);
+    expect(dati.indexOf("ruoliNellAzienda(admin")).toBeLessThan(dati.indexOf(".update("));
     const releaseBlocco = proxy.slice(proxy.indexOf('case "release_number"'), proxy.indexOf('case "send_sms"'));
     // 26/09/2026: amministratore dell'azienda a cui il numero appartiene
     // (vedi amministraAziendaFunzioniServer.test.ts), non di un'azienda qualsiasi.

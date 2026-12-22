@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { UltimoEsito } from "@/components/settings/automazioni/registroAutomatismi";
-import { esito } from "@/components/settings/automazioni/esito";
+import { esito, esitoDellaLettura, senzaPermesso } from "@/components/settings/automazioni/esito";
 
 export interface StatoTesoreria {
   in_attesa: number;
@@ -39,15 +39,16 @@ export function testoUltimoEsitoTesoreria(stato: StatoTesoreria | null | undefin
 }
 
 export function useUltimoEsitoTesoreria(companyId: string): UltimoEsito | null | undefined {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["ultimo-esito-tesoreria", companyId],
     enabled: !!companyId,
     staleTime: 60 * 1000,
     queryFn: async () => {
       const { data: stato, error } = await db.rpc("tesoreria_stato_automatismo", { p_company: companyId });
-      if (error) return null;
+      if (senzaPermesso(error)) return null;
+      if (error) throw error;
       return testoUltimoEsitoTesoreria(stato);
     },
   });
-  return data;
+  return esitoDellaLettura({ data, isError });
 }

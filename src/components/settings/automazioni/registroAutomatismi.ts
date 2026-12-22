@@ -44,6 +44,8 @@ export interface UltimoEsito {
   valori?: Record<string, number>;
   /** Quante cose aspettano una persona: stanno in «Da fare», in cima alla pagina, e non si ripetono qui. */
   attesa?: number;
+  /** La lettura è fallita: non si sa se qualcosa aspetta, quindi nessuno può dire «niente da fare». */
+  nonLetto?: boolean;
 }
 
 export interface Automatismo {
@@ -60,7 +62,7 @@ export interface Automatismo {
    */
   segue?: string;
   /** Dove si fa il lavoro che aspetta: si mostra solo se l'esito chiede attenzione. */
-  dove?: { to: string; etichetta: string; permesso?: "canViewSettingsSuppliers" | "canViewTesoreria" };
+  dove?: { to: string; etichetta: string; permesso?: "canViewSettingsSuppliers" | "canViewTesoreria" | "canViewCosts" };
   /** Cosa fa, per esteso: si legge aprendo «Come funziona». */
   cosaFa: string;
   /** Cosa succede se resta spento (di base tutti nascono spenti, salvo decisione diversa del titolare). */
@@ -163,7 +165,7 @@ export const AUTOMATISMI: Automatismo[] = [
     area: "Bollette",
     titolo: "Bollette di luce e gas: utenza e commessa",
     segue: "collegamento-documenti",
-    dove: { to: "/azienda/costi?tab=utenze", etichetta: "Utenze" },
+    dove: { to: "/azienda/costi?tab=utenze", etichetta: "Utenze", permesso: "canViewCosts" },
     cosaFa:
       "Un giro del server legge le bollette arrivate: riconosce l'utenza dal POD o dal PDR (non dall'indirizzo), il periodo e l'importo, e distingue un doppione da un conguaglio o da una nota di credito. Se l'utenza è collegata a una commessa, ci mette il costo. Senza AI.",
     daSpento:

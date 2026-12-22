@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const stato = vi.hoisted(() => ({ fermaB: true, lette: [] as string[] }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "a1" }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: () => ({ abortSignal: async () => ({ data: null as null, error: { code: "PGRST202" } }) }), from: () => {
   let cartella = "";
   const b = {
     select: () => b,

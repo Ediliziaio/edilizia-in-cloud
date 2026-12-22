@@ -7,9 +7,8 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
 import { MessaggioPerUtente, motivoDelRifiuto, righeToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -57,27 +56,20 @@ export function BozzaGiornaleSerale({
       id="bozza-giornale"
       evidenziata={evidenziata}
       titolo={t("Bozza del giornale dei lavori")}
-      descrizione={t("Si salva subito, senza «Salva modifiche».")}
+      descrizione={t("Si salva subito.")}
     >
-      {isError ? (
-        <div className="p-4 text-sm text-muted-foreground">
-          {t("Non riesco a leggere questa impostazione.")}{" "}
-          <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
-        </div>
-      ) : (
-        <div className="flex items-start justify-between gap-4 p-4">
-          <div className="min-w-0">
-            <Label htmlFor="bozza-giornale-serale" className="text-sm font-medium">{t("Prepara ogni sera la bozza del giornale")}</Label>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t("Ogni sera prepara una bozza per i cantieri con lavoro registrato. Nessuna pagina viene firmata da sola.")}</p>
-            {!canEdit && <p className="mt-1 text-xs text-muted-foreground">{t("La cambia chi può modificare il profilo dell'azienda.")}</p>}
-          </div>
-          <Switch
-            id="bozza-giornale-serale"
-            checked={acceso === true}
-            disabled={!canEdit || isLoading || inSalvataggio}
-            onCheckedChange={(v) => void cambia(v)}
-          />
-        </div>
+      {isError ? <ScelteNonLette onRiprova={() => void refetch()} /> : (
+        <RigaInterruttore
+          id="bozza-giornale-serale"
+          titolo={t("Prepara ogni sera la bozza del giornale")}
+          descrizione={<>
+            {t("Ogni sera prepara una bozza per i cantieri con lavoro registrato. Nessuna pagina viene firmata da sola.")}
+            {!canEdit && <> {t("La cambia chi può modificare il profilo dell'azienda.")}</>}
+          </>}
+          checked={acceso === true}
+          disabled={!canEdit || isLoading || inSalvataggio}
+          onCheckedChange={(v) => void cambia(v)}
+        />
       )}
     </SezioneImpostazione>
   );

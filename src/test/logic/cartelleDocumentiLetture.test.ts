@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   requests: [] as { table: string; filters: [string, unknown][]; from?: number; order: string[]; select: string; patch?: unknown }[],
   errorePagina: false, conteggioNullo: false, updateNegato: false,
   pendingCount: null as null | Promise<void>,
+  insieme: { data: null, error: { code: "PGRST202" } } as { data: unknown; error: null | { code?: string; message?: string } },
+  rpc: [] as unknown[],
   setQueryData: vi.fn(),
   invalidate: vi.fn().mockResolvedValue(undefined),
 }));
@@ -18,7 +20,7 @@ vi.mock("@tanstack/react-query", () => ({
   useMutation: (options: Mutation) => { state.mutations.push(options); return {}; },
   useQueryClient: () => ({ getQueryData: () => state.cached, setQueryData: state.setQueryData, invalidateQueries: state.invalidate }),
 }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: string) => {
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (f: string, a: unknown) => { state.rpc.push([f, a]); return { abortSignal: async () => state.insieme }; }, from: (table: string) => {
   const filters: [string, unknown][] = [];
   const order: string[] = [];
   let select = "";
@@ -50,6 +52,7 @@ const folder = (id: string, extra: Partial<CartellaDocumenti> = {}): CartellaDoc
 });
 beforeEach(() => {
   state.queries = []; state.mutations = []; state.folders = []; state.cached = []; state.data = []; state.requests = [];
+  state.insieme = { data: null, error: { code: "PGRST202" } }; state.rpc = [];
   state.pendingCount = null; state.errorePagina = false; state.conteggioNullo = false; state.updateNegato = false; state.invalidate.mockClear(); state.setQueryData.mockClear();
 });
 
@@ -164,4 +167,22 @@ it("ogni conteggio si vede appena arriva, senza aspettare l'ultima cartella", as
   expect(state.setQueryData.mock.calls[1][1](undefined)).toEqual({ b: 3, a: 3 });
   // I numeri già in vista non spariscono mentre si ricontano.
   expect(aggiorna({ z: 9 })).toMatchObject({ z: 9, b: 3 });
+});
+
+it("con la funzione nel database i numeri arrivano tutti in una lettura", async () => {
+  state.insieme = { data: [{ folder_id: "a", documenti: 12 }, { folder_id: "b", documenti: 0 }], error: null };
+  useDocumentiPerCartella(["b", "a"]);
+  expect(await state.queries[0].queryFn({ signal: new AbortController().signal })).toEqual({ a: 12, b: 0 });
+  expect(state.rpc).toEqual([["cartelle_documenti_conteggi", { p_company: "azienda-1" }]]);
+  expect(state.requests).toHaveLength(0);
+});
+
+it("chi non gestisce le cartelle conta come prima; un guasto vero non fa ripartire venti letture", async () => {
+  state.insieme = { data: null, error: { code: "42501" } };
+  useDocumentiPerCartella(["a"]);
+  expect(await state.queries[0].queryFn({ signal: new AbortController().signal })).toEqual({ a: 3 });
+  state.requests = [];
+  state.insieme = { data: null, error: { code: "57014", message: "timeout" } };
+  await expect(state.queries[0].queryFn({ signal: new AbortController().signal })).rejects.toMatchObject({ code: "57014" });
+  expect(state.requests).toHaveLength(0);
 });
