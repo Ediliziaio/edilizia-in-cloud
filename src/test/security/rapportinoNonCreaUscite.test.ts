@@ -66,10 +66,15 @@ describe("Il rapportino non crea uscite", () => {
   });
 
   it("nessuna migrazione successiva rimette la copia in contabilità", () => {
-    const ultima = readdirSync(CARTELLA).filter((f) => f.endsWith(".sql")).sort()
-      .map((f) => readFileSync(CARTELLA + f, "utf8"))
-      .filter((s) => /create or replace function public\.rapportino_voce_applica\(/i.test(s)).at(-1)!;
-    const inizio = ultima.search(/create or replace function public\.rapportino_voce_applica\(/i);
+    // Dalla più recente all'indietro, fermandosi alla prima: rileggerle tutte supera il tempo del test.
+    const FIRMA = /create or replace function public\.rapportino_voce_applica\(/i;
+    let ultima = "";
+    for (const f of readdirSync(CARTELLA).filter((x) => x.endsWith(".sql")).sort().reverse()) {
+      const testo = readFileSync(CARTELLA + f, "utf8");
+      if (FIRMA.test(testo)) { ultima = testo; break; }
+    }
+    expect(ultima).not.toBe("");
+    const inizio = ultima.search(FIRMA);
     expect(ultima.slice(inizio, ultima.indexOf("$function$;", inizio))).not.toMatch(/insert into public\.company_costs/i);
   });
 });
