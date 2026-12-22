@@ -36,6 +36,8 @@ import { ConfiguraServizio } from "@/components/moduli/ConfiguraServizio";
 import { LavorazioniDelModello } from "@/components/moduli/InterventoScelto";
 import type { StatoSalvataggio } from "@/components/preventivatore";
 import { MisureNelComputo, MisurePasso2Provider } from "@/components/preventivatore/MisurePasso2";
+import { LavorazioniDalRilievo } from "@/components/ristrutturazione/LavorazioniDalRilievo";
+import type { RilievoDellaRistrutturazione } from "@/lib/ristrutturazione/collegamentoSopralluogo";
 import { segnaVociNuove, type MisurePasso2 } from "@/lib/preventivatore/misurePasso2";
 import { dettagliPerSalvataggio } from "@/lib/computo/vociDettagli";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -56,11 +58,13 @@ interface Props {
   media?: RstProgettoMedia[];
   /** Le misure scritte al passo 2: quantità proposte alle voci, mai scritte da sole. */
   misure: MisurePasso2;
+  /** Il sopralluogo da cui nasce il preventivo: le sue lavorazioni si propongono qui. */
+  rilievo?: RilievoDellaRistrutturazione;
 }
 
 const LISTINO_SETTINGS_HREF = percorsoManodoperaDelModulo("rst");
 
-export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, misure }: Props) {
+export default function StepComputo({ progettoId, initialComputo, initialDirty = false, onVociChange, onStato, model, aiContext, media, misure, rilievo }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const saveMut = useSaveComputo(progettoId);
@@ -284,7 +288,10 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
               </Button>
             </>
           }
-          avvisi={(cambia) => <MisureNelComputo voci={computo} onCambia={cambia} />}
+          avvisi={(cambia) => <>
+            {rilievo && <LavorazioniDalRilievo lavorazioni={rilievo.lavorazioni} codice={rilievo.codice} voci={computo} progettoId={progettoId} companyId={companyId} onCambia={cambia} />}
+            <MisureNelComputo voci={computo} onCambia={cambia} />
+          </>}
         />
         </MisurePasso2Provider>
       ) : (

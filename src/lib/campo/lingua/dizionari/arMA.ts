@@ -76258,5 +76258,10 @@ const dizionario: Dizionario = {
   "Lavoro in quota": "الخدمة فالعلو",
   "Bagno accessibile": "حمام سهل الولوج",
   "Nel computo mancano ancora": "باقي ناقص فالحساب",
+  "Lavorazioni scritte nel sopralluogo {codice}: {n}": "الأشغال المسجلة فالزيارة {codice}: {n}",
+  "Non aggiungere": "ما تزيدش",
+  "Lavorazioni dal sopralluogo": "الأشغال من الزيارة التقنية",
+  "Togli la spunta a quelle che non servono. I prezzi si mettono dopo, nel computo.": "حيّد العلامة على اللي ما محتاجش. الأثمنة كيتزادو من بعد فالحساب.",
+  "{n} lavorazioni aggiunte dal sopralluogo: restano da mettere i prezzi.": "تزادو {n} ديال الأشغال من الزيارة: باقي خاص الأثمنة.",
 };
 export default dizionario;

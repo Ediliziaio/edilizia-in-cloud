@@ -76258,5 +76258,10 @@ const dizionario: Dizionario = {
   "Lavoro in quota": "Trabajo en altura",
   "Bagno accessibile": "Baño accesible",
   "Nel computo mancano ancora": "En el presupuesto faltan todavía",
+  "Lavorazioni scritte nel sopralluogo {codice}: {n}": "Trabajos anotados en la visita {codice}: {n}",
+  "Non aggiungere": "No añadir",
+  "Lavorazioni dal sopralluogo": "Trabajos de la visita técnica",
+  "Togli la spunta a quelle che non servono. I prezzi si mettono dopo, nel computo.": "Desmarca los que no hagan falta. Los precios se ponen después, en las mediciones.",
+  "{n} lavorazioni aggiunte dal sopralluogo: restano da mettere i prezzi.": "{n} trabajos añadidos desde la visita: faltan los precios.",
 };
 export default dizionario;

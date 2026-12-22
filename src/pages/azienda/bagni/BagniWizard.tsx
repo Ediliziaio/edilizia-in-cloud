@@ -502,7 +502,7 @@ export default function BagniWizard() {
   return (
     <>
       {/* ── Riprendi bozza: su "nuovo", se esiste una bozza propria ── */}
-      <AlertDialog open={Boolean(isNew && !requestedModel && ultimaBozza && !resumeDismissed)}>
+      <AlertDialog open={Boolean(isNew && !requestedModel && !collegamentoUrl && ultimaBozza && !resumeDismissed)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Hai un preventivo in bozza")}</AlertDialogTitle>

@@ -54,6 +54,9 @@ import { anteprimaComputo } from "@/lib/preventivatore/anteprimaComputo";
 import { RITENTA_SALVATAGGIO_DOPO_MS } from "@/lib/moduli/salvataggioProgetto";
 import { avvisaSalvataggioFallito, motivoSalvataggioNonRiuscito, type OpzioniAvviso } from "@/lib/preventivatore/salvataggioFallito";
 import { leggiClienteDelContatto, riempiClienteVuoto } from "@/lib/preventivatore/clienteDalContatto";
+import { leggiSopralluogoRst } from "@/lib/ristrutturazione/catenaSopralluogo";
+import { salvaSopralluogoRst, sopralluogoDelProgetto, useRilievoRst } from "@/lib/ristrutturazione/collegamentoSopralluogo";
+import { riempiBagnoVuoto as riempiVuoti } from "@/lib/bagni/catenaSopralluogo";
 import { righeSenzaPrezzo } from "@/lib/preventivatore/anteprima";
 import * as calcoliRst from "@/lib/ristrutturazione/calcoli";
 import {
@@ -215,6 +218,33 @@ export default function RistrutturazioneWizard() {
     }
   }, [isNew, urlContactId, urlOpportunityId]);
 
+  // Dal sopralluogo (?sopralluogo=…): il preventivo nasce con misure, indirizzo e note già scritti e resta collegato.
+  const progettoGrezzo = detail?.progetto as unknown as ({ id: string; company_id: string } & Record<string, unknown>) | undefined;
+  const sopralluogoId = isNew ? leggiSopralluogoRst(searchParams) : sopralluogoDelProgetto(progettoGrezzo);
+  const rilievo = useRilievoRst(sopralluogoId);
+  const didPrefillDalRilievoRef = useRef(false);
+  useEffect(() => {
+    if (!isNew || didPrefillDalRilievoRef.current || !rilievo.data) return;
+    didPrefillDalRilievoRef.current = true;
+    const dati = rilievo.data.dati;
+    // Solo i campi ancora vuoti: quello che si è già scritto nel frattempo non si tocca.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- prefill one-shot dal sopralluogo
+    setForm((prev) => riempiVuoti(prev, dati));
+    setDirty(true);
+    if (dati.cliente_id && !urlContactId) {
+      void leggiClienteDelContatto(dati.cliente_id).then((cliente) => {
+        if (cliente) setForm((prev) => riempiClienteVuoto(prev, cliente));
+      });
+    }
+  }, [isNew, rilievo.data, urlContactId]);
+  // Collegamento rimasto nel browser: si riprova a salvarlo, una volta per apertura.
+  const didRisalvaSopralluogoRef = useRef(false);
+  useEffect(() => {
+    if (isNew || !progettoGrezzo || !sopralluogoId || didRisalvaSopralluogoRef.current) return;
+    didRisalvaSopralluogoRef.current = true;
+    if (!leggiSopralluogoRst(progettoGrezzo)) void salvaSopralluogoRst(progettoGrezzo.id, progettoGrezzo.company_id, sopralluogoId);
+  }, [isNew, progettoGrezzo, sopralluogoId]);
+
   // Auto-advance Step 1 → Step 2 dopo creazione iniziale (single-fire).
   const didAutoAdvanceRef = useRef(false);
   useEffect(() => {
@@ -358,6 +388,7 @@ export default function RistrutturazioneWizard() {
       setCreating(true);
       try {
         const created = await upsertMut.mutateAsync(await createInput());
+        if (sopralluogoId) await salvaSopralluogoRst(created.id, created.company_id, sopralluogoId);
         navigate(`/azienda/ristrutturazione/${created.id}/modifica`, { replace: true });
       } catch (e) {
         toast.error(tr("Creazione progetto fallita"), {
@@ -450,7 +481,7 @@ export default function RistrutturazioneWizard() {
   return (
     <>
       {/* ── Riprendi bozza: su "nuovo", se esiste una bozza propria ── */}
-      <AlertDialog open={Boolean(isNew && !requestedModel && ultimaBozza && !resumeDismissed)}>
+      <AlertDialog open={Boolean(isNew && !requestedModel && !sopralluogoId && ultimaBozza && !resumeDismissed)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Hai un preventivo in bozza")}</AlertDialogTitle>
@@ -498,7 +529,8 @@ export default function RistrutturazioneWizard() {
             <AlertDialogAction
               onClick={async () => {
                 try {
-                  await upsertMut.mutateAsync(isNew ? await createInput() : { ...form });
+                  const salvato = await upsertMut.mutateAsync(isNew ? await createInput() : { ...form });
+                  if (isNew && sopralluogoId) await salvaSopralluogoRst(salvato.id, salvato.company_id, sopralluogoId);
                   toast.success(tr("Bozza salvata — la ritrovi nella lista"));
                 } catch (e) {
                   toast.error(tr("Salvataggio bozza fallito"), { description: motivoSalvataggioNonRiuscito(e) });
@@ -552,7 +584,7 @@ export default function RistrutturazioneWizard() {
           onAvanti: handleSaveAndContinue,
           onSalva: isNew ? undefined : () => { void saveProgetto(); },
           etichettaAvanti: isNew ? "Crea e continua" : ultimoPasso ? "Salva" : "Salva e continua",
-          avantiDisabilitato: upsertMut.isPending || creating || Boolean(isNew && requestedModel && !modelSupport.supported),
+          avantiDisabilitato: upsertMut.isPending || creating || (isNew && rilievo.isLoading) || Boolean(isNew && requestedModel && !modelSupport.supported),
           inCorso: upsertMut.isPending || creating,
           ultimoPasso,
           // Al passo PDF, sul telefono, la barra la disegna lo step: indietro · PDF · invia.
@@ -582,7 +614,7 @@ export default function RistrutturazioneWizard() {
                 { titolo: "Programmare la riapertura", descrizione: "Concordare i controlli da completare prima di riprendere le attività." },
               ] : ESIGENZE_DI_SERIE.ristrutturazione}
             />
-            <StepImmobile form={form} onChange={onChange} model={model} />
+            <StepImmobile form={form} onChange={onChange} model={model} rilievo={rilievo.data} />
           </>
         )}
         {currentStep === "computo" && id && detail && (
@@ -600,10 +632,11 @@ export default function RistrutturazioneWizard() {
             model={model}
             media={detail.media}
             misure={misure}
+            rilievo={rilievo.data}
           />
         )}
         {currentStep === "media" && id && detail && (
-          <StepMedia progettoId={id} media={detail.media} />
+          <StepMedia progettoId={id} media={detail.media} rilievo={rilievo.data} />
         )}
         {currentStep === "economia" && detail && (
           <StepEconomia

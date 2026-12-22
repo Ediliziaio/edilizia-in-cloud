@@ -76535,5 +76535,10 @@ const dizionario: Dizionario = {
   "Lavoro in quota": "Punë në lartësi",
   "Bagno accessibile": "Banjo e aksesueshme",
   "Nel computo mancano ancora": "Në preventiv mungojnë ende",
+  "Lavorazioni scritte nel sopralluogo {codice}: {n}": "Punime të shënuara në inspektimin {codice}: {n}",
+  "Non aggiungere": "Mos shto",
+  "Lavorazioni dal sopralluogo": "Punime nga inspektimi",
+  "Togli la spunta a quelle che non servono. I prezzi si mettono dopo, nel computo.": "Hiq shenjën nga ato që nuk duhen. Çmimet vendosen më pas, në preventiv.",
+  "{n} lavorazioni aggiunte dal sopralluogo: restano da mettere i prezzi.": "{n} punime u shtuan nga inspektimi: mbeten për t'u vendosur çmimet.",
 };
 export default dizionario;

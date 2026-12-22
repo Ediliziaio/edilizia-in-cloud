@@ -76258,5 +76258,10 @@ const dizionario: Dizionario = {
   "Lavoro in quota": "Work at height",
   "Bagno accessibile": "Accessible bathroom",
   "Nel computo mancano ancora": "Still missing from the bill of quantities",
+  "Lavorazioni scritte nel sopralluogo {codice}: {n}": "Work items recorded in site survey {codice}: {n}",
+  "Non aggiungere": "Don't add",
+  "Lavorazioni dal sopralluogo": "Work items from the site survey",
+  "Togli la spunta a quelle che non servono. I prezzi si mettono dopo, nel computo.": "Untick the ones you don't need. Prices are added later, in the bill of quantities.",
+  "{n} lavorazioni aggiunte dal sopralluogo: restano da mettere i prezzi.": "{n} work items added from the site survey: prices still to be entered.",
 };
 export default dizionario;

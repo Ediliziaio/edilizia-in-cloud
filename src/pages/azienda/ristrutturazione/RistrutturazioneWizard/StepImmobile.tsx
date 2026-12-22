@@ -20,7 +20,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Home, Calculator } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Home, Calculator, ClipboardList, RefreshCw } from "lucide-react";
 import { stimaSuperficiVani } from "@/lib/ristrutturazione/calcoli";
 import type { RstProgetto } from "@/types/ristrutturazione";
 import type { RstFormPatch } from "./types";
@@ -28,13 +30,17 @@ import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { InterventoScelto } from "@/components/moduli/InterventoScelto";
 import { CampiAnnoPiani, useCampoVisibile } from "@/components/moduli/CampiAnnoPiani";
 import { ETICHETTE_SUPERFICIE, domandeRistrutturazione } from "@/lib/moduli/passoDati";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { differenzeRst } from "@/lib/ristrutturazione/catenaSopralluogo";
+import type { RilievoDellaRistrutturazione } from "@/lib/ristrutturazione/collegamentoSopralluogo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   form: Partial<RstProgetto>;
   onChange: <K extends keyof RstFormPatch>(key: K, value: RstFormPatch[K]) => void;
   /** L'intervento della libreria, se il preventivo nasce da un modello. */
   model?: SalesIntervention;
+  /** Il sopralluogo da cui nasce il preventivo, se c'è. */
+  rilievo?: RilievoDellaRistrutturazione;
 }
 
 /** Tipi di intervento tipici per una ristrutturazione. */
@@ -74,8 +80,11 @@ const toInt = (raw: string): number | null => {
   return v == null ? null : Math.trunc(v);
 };
 
-export default function StepImmobile({ form, onChange, model }: Props) {
+export default function StepImmobile({ form, onChange, model, rilievo }: Props) {
   const tr = useT();
+  const diversi = rilievo ? differenzeRst(form, rilievo.dati) : [];
+  const nomiMisure = { immobile_superficie_mq: tr("Superficie"), numero_vani: tr("N. vani"), altezza_media_m: tr("Altezza media (m)") };
+  const num = (v: number | null) => (v === null ? "—" : Number(v).toLocaleString(intlCampo(), { maximumFractionDigits: 2 }));
   const isMobile = useIsMobile();
   // Stima superfici da vani (puro, nessuno stato): pavimenti/soffitti/pareti/tinteggiature.
   const spec = specializzazione(model?.id);
@@ -126,6 +135,21 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </p>
           </div>
         </div>
+
+        {rilievo && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-950">
+            <p className="flex min-w-0 items-center gap-1.5">
+              <ClipboardList className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+              <span>{tr("Dati dal sopralluogo")}{rilievo.codice && <> · <Link className="underline" to={`/azienda/sopralluoghi/${rilievo.surveyId}`}>{rilievo.codice}</Link></>}</span>
+            </p>
+            {diversi.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="tabular-nums">{diversi.map((d) => `${nomiMisure[d.campo]}: ${num(d.nelPreventivo)} → ${num(d.nelRilievo)}`).join(" · ")}</span>
+                <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => diversi.forEach((d) => onChange(d.campo, d.nelRilievo))}><RefreshCw className="h-3 w-3" />{tr("Riallinea al sopralluogo")}</Button>
+              </span>
+            ) : <span className="text-emerald-700">{tr("Allineato al sopralluogo")}</span>}
+          </div>
+        )}
 
         {/* Tipo intervento */}
         <div>
@@ -202,7 +226,7 @@ export default function StepImmobile({ form, onChange, model }: Props) {
                 <p className="text-[11px] text-slate-700">
                   <span className="max-sm:hidden">{tr("Stima:")} </span><span className="font-semibold tabular-nums">{superfici.pavimenti} m²</span> {tr("pavimenti/soffitti")} ·{" "}
                   <span className="font-semibold tabular-nums">≈ {superfici.pareti} m²</span> {tr("pareti")} ·{" "}
-                  <span className="font-semibold tabular-nums">≈ {superfici.tinteggiature} m²</span> {tr("tinteggiature")}<span className="max-sm:hidden">. {tr("Da usare nel computo.")}</span>
+                  <span className="font-semibold tabular-nums">≈ {superfici.tinteggiature} m²</span> {tr("tinteggiature")}
                 </p>
               ) : (
                 <p className="text-[10px] text-muted-foreground max-sm:hidden">

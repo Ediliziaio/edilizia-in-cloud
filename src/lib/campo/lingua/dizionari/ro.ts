@@ -76555,5 +76555,10 @@ const dizionario: Dizionario = {
   "Lavoro in quota": "Lucru la înălțime",
   "Bagno accessibile": "Baie accesibilă",
   "Nel computo mancano ancora": "În deviz lipsesc încă",
+  "Lavorazioni scritte nel sopralluogo {codice}: {n}": "Lucrări notate în vizita tehnică {codice}: {n}",
+  "Non aggiungere": "Nu adăuga",
+  "Lavorazioni dal sopralluogo": "Lucrări din vizita tehnică",
+  "Togli la spunta a quelle che non servono. I prezzi si mettono dopo, nel computo.": "Debifează cele care nu sunt necesare. Prețurile se pun după, în deviz.",
+  "{n} lavorazioni aggiunte dal sopralluogo: restano da mettere i prezzi.": "{n} lucrări adăugate din vizita tehnică: mai trebuie puse prețurile.",
 };
 export default dizionario;
