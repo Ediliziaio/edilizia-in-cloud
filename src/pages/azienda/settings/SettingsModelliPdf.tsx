@@ -1,6 +1,7 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { lazy, Suspense, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   FileText,
   ShoppingCart,
@@ -8,11 +9,10 @@ import {
   Truck,
   HardHat,
   ClipboardCheck,
-  PenLine,
   RotateCcw,
   Save,
   RefreshCw,
-  Palette,
+  CopyCheck,
   Check,
   CalendarDays,
   CalendarRange,
@@ -39,7 +39,10 @@ import {
   type TipoDocumentoOperativo,
 } from "@/lib/documentiOperativi/modello";
 import type { ModelloPdfSalvato } from "@/lib/modelliPdf/repository";
-import { anteprimaModello } from "@/lib/modelliPdf/anteprima";
+import { anteprimaModello, type EsempioAnteprima } from "@/lib/modelliPdf/anteprima";
+import { coloreNelPdf, sfondoLeggibile } from "@/lib/modelliPdf/colori";
+import { leggiModelliPerDocumento } from "@/lib/condizioni/perDocumento";
+import { PAGINA_CONDIZIONI } from "@/lib/condizioni/indirizzi";
 import { createPdfPreviewUrl } from "@/lib/pdfPreviewSource";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
 import { LogoSizeControl } from "@/components/shared/LogoSizeControl";
@@ -52,12 +55,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-const Contratti = lazy(() => import("./modelliPdf/ModelliContrattiPanel"));
 const ICONE = {
   materiali: ShoppingCart,
   richiesta: Send,
@@ -69,9 +75,8 @@ const ICONE = {
   rendiconto_giorno: CalendarDays,
   rendiconto_periodo: CalendarRange,
   rendiconto_appalto: Receipt,
-  contratti: PenLine,
 };
-const DESCRIZIONI: Record<TipoModelloPdf | "contratti", string> = {
+const DESCRIZIONI: Record<TipoModelloPdf, string> = {
   materiali: "Materiali, fornitore e consegna",
   richiesta: "Articoli e richiesta di quotazione",
   servizi: "Prestazioni e condizioni di lavoro",
@@ -82,8 +87,18 @@ const DESCRIZIONI: Record<TipoModelloPdf | "contratti", string> = {
   rendiconto_giorno: "Un giorno di cantiere per il committente",
   rendiconto_periodo: "I giorni confermati, con il raggruppamento scelto",
   rendiconto_appalto: "SAL: cantieri, ritenuta a garanzia e netto",
-  contratti: "Clausole e condizioni dei preventivi",
 };
+/** I documenti raggruppati per chi li riceve: undici schede grandi spingevano l'editor sotto la prima schermata. */
+const GRUPPI: { titolo: string; tipi: TipoModelloPdf[] }[] = [
+  { titolo: "Acquisti", tipi: ["richiesta", "materiali", "servizi"] },
+  { titolo: "Cantiere", tipi: ["rapportino", "fine_lavori", "trasporti", "economia"] },
+  { titolo: "Per il committente", tipi: ["rendiconto_giorno", "rendiconto_periodo", "rendiconto_appalto"] },
+];
+/** Le condizioni d'acquisto dell'archivio si stampano solo su questi. */
+const CON_CONDIZIONI_ACQUISTO: TipoModelloPdf[] = ["richiesta", "materiali", "servizi"];
+/** Personalizzato = esce diverso dallo standard. Il vecchio «nome del modello» non si stampava da nessuna parte: non conta. */
+const personalizzato = (tipo: TipoModelloPdf, modello: ModelloPdf) =>
+  JSON.stringify({ ...modello, nome: "" }) !== JSON.stringify({ ...modelloPdfStandard(tipo), nome: "" });
 /**
  * Che documento è, davvero, il modello (08/12/2026). I due rendiconti al committente sono
  * documenti di tipo `economia`: le clausole da mostrare qui sono le sue. Il rendiconto d'appalto
@@ -108,81 +123,76 @@ function Libreria() {
   const query = useDocumentPdfTemplates();
   const [params, setParams] = useSearchParams();
   const richiesto = params.get("modello");
-  const selected: TipoModelloPdf | "contratti" =
-    richiesto === "contratti"
-      ? "contratti"
-      : TIPI_MODELLI_PDF.includes(richiesto as TipoModelloPdf)
-        ? (richiesto as TipoModelloPdf)
-        : "materiali";
+  const selected: TipoModelloPdf = TIPI_MODELLI_PDF.includes(richiesto as TipoModelloPdf)
+    ? (richiesto as TipoModelloPdf)
+    : "materiali";
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const conferma = useSettingsDraftGuard(dirty);
   const canEdit = permissions.isAdmin || permissions.canEditSettingsOrders;
   const record = query.data?.find((r) => r.document_type === selected);
-  const titoli = { ...NOMI_MODELLI_PDF, contratti: "Contratti e condizioni" };
-  const select = (tipo: TipoModelloPdf | "contratti") => {
+  const select = (tipo: TipoModelloPdf) => {
     if (saving || tipo === selected || !conferma()) return;
     setDirty(false);
     setParams({ modello: tipo }, { replace: true });
   };
+  // I testi si scrivono in un posto solo (07/11/2026): la vecchia scheda «Contratti» di questa pagina porta lì.
+  if (richiesto === "contratti" && permissions.canViewCondizioni) return <Navigate to={PAGINA_CONDIZIONI} replace />;
   return (
-    <div className="min-w-0 space-y-6" data-testid="modelli-pdf-pagina">
-      <p className="text-sm text-muted-foreground">{t("Scegli il documento da personalizzare. Le modifiche salvate valgono per le nuove generazioni, senza cambiare i PDF già creati.")}</p>
-      <section
-        aria-label={t("Libreria modelli PDF")}
-        className="grid grid-cols-2 gap-3 xl:grid-cols-4"
-      >
-        {([...TIPI_MODELLI_PDF, "contratti"] as const).map((tipo) => {
-          const Icon = ICONE[tipo];
-          const custom = query.data?.some(
-            (r) =>
-              r.document_type === tipo &&
-              JSON.stringify(
-                normalizzaModelloPdf(r.document_type, r.config),
-              ) !== JSON.stringify(modelloPdfStandard(r.document_type)),
-          );
-          return (
-            <button
-              key={tipo}
-              type="button"
-              disabled={saving}
-              onClick={() => select(tipo)}
-              aria-pressed={selected === tipo}
-              className={cn(
-                "min-w-0 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/50 focus-visible:outline-primary",
-                selected === tipo
-                  ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                  : "border-border",
-              )}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <Icon
-                  className={cn(
-                    "h-5 w-5",
-                    selected === tipo ? "text-primary" : "text-muted-foreground",
-                  )}
-                />
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                  {tipo === "contratti"
-                    ? t("Libreria contratti")
-                    : custom
-                      ? t("Personalizzato")
-                      : t("Standard")}
-                </span>
-              </div>
-              <h2 className="mt-3 text-sm font-semibold text-slate-900">
-                {t(titoli[tipo])}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">{t(DESCRIZIONI[tipo])}</p>
-            </button>
-          );
-        })}
+    <div className="min-w-0 space-y-4" data-testid="modelli-pdf-pagina">
+      {/* Su telefono una tendina: dieci righe spingevano l'editor sotto la prima schermata. */}
+      <div className="sm:hidden">
+        <Label htmlFor="pdf-documento" className="sr-only">{t("Documento")}</Label>
+        <UniformSelect id="pdf-documento" value={selected} disabled={saving} onChange={(e) => select(e.target.value as TipoModelloPdf)}
+          className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+          {GRUPPI.flatMap((gruppo) => gruppo.tipi).map((tipo) => (
+            <option key={tipo} value={tipo}>{t(NOMI_MODELLI_PDF[tipo])}</option>
+          ))}
+        </UniformSelect>
+      </div>
+      <section aria-label={t("Libreria modelli PDF")} className="hidden gap-x-4 gap-y-3 rounded-xl border bg-card p-3 sm:grid sm:grid-cols-2 lg:grid-cols-3">
+        {GRUPPI.map((gruppo) => (
+          <div key={gruppo.titolo} className="min-w-0">
+            <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(gruppo.titolo)}</h2>
+            <ul>
+              {gruppo.tipi.map((tipo) => {
+                const Icon = ICONE[tipo];
+                const salvato = query.data?.find((r) => r.document_type === tipo);
+                const custom = !!salvato && personalizzato(tipo, normalizzaModelloPdf(tipo, salvato.config));
+                return (
+                  <li key={tipo}>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => select(tipo)}
+                      aria-pressed={selected === tipo}
+                      title={t(DESCRIZIONI[tipo])}
+                      className={cn(
+                        "flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-primary",
+                        selected === tipo && "bg-primary/10 font-medium text-primary hover:bg-primary/10",
+                      )}
+                    >
+                      <Icon className={cn("h-4 w-4 shrink-0", selected !== tipo && "text-muted-foreground")} aria-hidden="true" />
+                      <span className="min-w-0 flex-1">{t(NOMI_MODELLI_PDF[tipo])}</span>{" "}
+                      <span className={cn("shrink-0 text-xs font-normal", custom ? "text-foreground" : "text-muted-foreground/70")}>
+                        {custom ? t("Personalizzato") : t("Standard")}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        <p className="px-2 text-xs text-muted-foreground sm:col-span-full">
+          {t("Le modifiche salvate valgono per i nuovi PDF: quelli già creati non cambiano.")}{" "}
+          {permissions.canViewCondizioni && <>
+            {t("I testi dei contratti si scrivono in")}{" "}
+            <Link to={PAGINA_CONDIZIONI} className="font-medium text-foreground underline underline-offset-2">{t("Contratti e condizioni")}</Link>.
+          </>}
+        </p>
       </section>
-      {selected === "contratti" ? (
-        <Suspense fallback={<p>{t("Caricamento contratti…")}</p>}>
-          <Contratti onDirty={setDirty} onSaving={setSaving} />
-        </Suspense>
-      ) : query.isLoading ? (
+      {query.isLoading ? (
         <Card>
           <CardContent className="p-8 text-sm text-slate-600">
             {t("Caricamento dei modelli aziendali…")}
@@ -191,13 +201,13 @@ function Libreria() {
       ) : query.error && !query.data ? (
         <Card>
           <CardContent className="space-y-3 p-6">
-            <p role="alert">{query.error.message}</p>
+            <p role="alert">{t(query.error.message)}</p>
             <Button onClick={() => query.refetch()}>{t("Riprova caricamento")}</Button>
           </CardContent>
         </Card>
       ) : (
         <EditorModello
-          key={`${selected}:${record?.updated_at ?? "standard"}`}
+          key={selected}
           tipo={selected}
           record={record}
           altriModelli={(query.data ?? []).filter((modello) => modello.document_type !== selected)}
@@ -205,6 +215,8 @@ function Libreria() {
           onDirty={setDirty}
           onSaving={setSaving}
           save={query.save}
+          applicaATutti={query.applicaATutti}
+          vedeCondizioni={permissions.canViewCondizioni}
           reload={async () => {
             if (!conferma()) return false;
             const esito = await query.refetch();
@@ -224,6 +236,8 @@ function EditorModello({
   onDirty,
   onSaving,
   save,
+  applicaATutti,
+  vedeCondizioni,
   reload,
 }: {
   tipo: TipoModelloPdf;
@@ -233,6 +247,8 @@ function EditorModello({
   onDirty: (v: boolean) => void;
   onSaving: (v: boolean) => void;
   save: ReturnType<typeof useDocumentPdfTemplates>["save"];
+  applicaATutti: ReturnType<typeof useDocumentPdfTemplates>["applicaATutti"];
+  vedeCondizioni: boolean;
   reload: () => Promise<boolean>;
 }) {
   const t = useT();
@@ -242,12 +258,26 @@ function EditorModello({
     normalizzaModelloPdf(tipo, record?.config),
   );
   const [draft, setDraft] = useState(base);
-  const [operazione, setOperazione] = useState<"salva" | "ricarica" | null>(null);
+  const [operazione, setOperazione] = useState<"salva" | "ricarica" | "tutti" | null>(null);
   const busy = operazione !== null;
   const [error, setError] = useState("");
   const [version, setVersion] = useState(record?.updated_at ?? null);
   const [sezione, setSezione] = useState("aspetto");
+  const [esempio, setEsempio] = useState<EsempioAnteprima>("prezzi");
   const dirty = JSON.stringify(draft) !== JSON.stringify(base);
+  // La versione nuova arriva dal server (ricarica, aspetto applicato a tutti) e l'editor la prende senza rimontarsi:
+  // prima si rimontava a ogni salvataggio e riportava alla prima scheda. Una bozza aperta non si tocca mai; se nel
+  // frattempo il modello è cambiato, il salvataggio lo dice.
+  const versioneServer = record?.updated_at ?? null;
+  const viste = useRef(new Set([versioneServer]));
+  useEffect(() => {
+    if (dirty || busy || versioneServer === version || viste.current.has(versioneServer)) return;
+    viste.current.add(versioneServer);
+    const nuovo = normalizzaModelloPdf(tipo, record?.config);
+    setBase(nuovo);
+    setDraft(nuovo);
+    setVersion(versioneServer);
+  }, [busy, dirty, record?.config, tipo, version, versioneServer]);
   const scarta = () => {
     setDraft(base);
     setError("");
@@ -275,12 +305,7 @@ function EditorModello({
     onDirty(JSON.stringify(next) !== JSON.stringify(base));
   };
   const salva = async () => {
-    if (busy || !canEdit || savingGuard.current) return;
-    if (!draft.nome.trim()) {
-      setError(t("Indica il nome del modello."));
-      setSezione("aspetto");
-      return;
-    }
+    if (busy || !canEdit || savingGuard.current) return false;
     savingGuard.current = true;
     setOperazione("salva");
     onSaving(true);
@@ -291,10 +316,33 @@ function EditorModello({
       setBase(next);
       setDraft(next);
       setVersion(r.updated_at);
+      viste.current.add(r.updated_at);
       onDirty(false);
       toast.success(t("Modello salvato per questa azienda"));
+      return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Salvataggio non riuscito."));
+      setError(e instanceof Error ? t(e.message) : t("Salvataggio non riuscito."));
+      return false;
+    } finally {
+      savingGuard.current = false;
+      setOperazione(null);
+      onSaving(false);
+    }
+  };
+  const suTutti = async () => {
+    // Prima questo documento, coi suoi testi; poi il solo aspetto sugli altri nove.
+    if (dirty && !(await salva())) return;
+    savingGuard.current = true;
+    setOperazione("tutti");
+    onSaving(true);
+    try {
+      const { aggiornati, falliti } = await applicaATutti(tipo, draft);
+      if (falliti.length)
+        setError(t("Aspetto non applicato a: {elenco}. Riprova.", { elenco: falliti.map((f) => t(NOMI_MODELLI_PDF[f])).join(", ") }));
+      else if (aggiornati.length) toast.success(t("Aspetto applicato a tutti i documenti"));
+      else toast.info(t("Tutti i documenti hanno già questo aspetto"));
+    } catch (e) {
+      setError(e instanceof Error ? t(e.message) : t("Salvataggio non riuscito."));
     } finally {
       savingGuard.current = false;
       setOperazione(null);
@@ -302,7 +350,7 @@ function EditorModello({
     }
   };
   const render = async () =>
-    createPdfPreviewUrl(await anteprimaModello(tipo, draft, effectiveCompany!));
+    createPdfPreviewUrl(await anteprimaModello(tipo, draft, effectiveCompany!, esempio));
   const isRapporto = tipo === "rapportino" || tipo === "fine_lavori";
   // Il rendiconto d'appalto ha un suo generatore e non stampa le clausole standard: solo le condizioni.
   const clausole = isRapporto || tipo === "rendiconto_appalto"
@@ -311,6 +359,8 @@ function EditorModello({
   // Il riquadro delle righe da compilare esiste solo dove il documento può partire senza prezzi.
   const haDaIndicare =
     tipo === "richiesta" || tipo === "materiali" || tipo === "servizi";
+  const haSenzaPrezzi = tipo === "materiali" || tipo === "servizi";
+  const colore = coloreNelPdf(draft.colore, effectiveCompany!);
   const patchClausola = (id: string, value: Partial<SceltaClausola>) => {
     const unite = { ...(draft.clausole[id] ?? {}), ...value };
     const pulita: SceltaClausola = {};
@@ -323,42 +373,38 @@ function EditorModello({
   };
   return (
     <div className="min-w-0 space-y-4">
-      <Card>
-        <CardHeader className="space-y-3 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Palette className="h-5 w-5 text-orange-500" />
-              {NOMI_MODELLI_PDF[tipo]}
-            </CardTitle>
-            <Badge aria-live="polite" variant={dirty ? "outline" : "secondary"}>
-              {dirty
-                ? t("Modifiche da salvare")
-                : record &&
-                    JSON.stringify(base) !==
-                      JSON.stringify(modelloPdfStandard(tipo))
-                  ? t("Modello aziendale")
-                  : t("Standard di sistema")}
-            </Badge>
+      {/* Resta in vista mentre si scorrono i campi: nome del documento, stato e salvataggio. */}
+      <div className="sticky top-0 z-20 space-y-2 rounded-xl border bg-card px-4 py-2.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold">{t(NOMI_MODELLI_PDF[tipo])}</h2>
+              <Badge aria-live="polite" variant={dirty ? "outline" : "secondary"}>
+                {dirty
+                  ? t("Modifiche da salvare")
+                  : personalizzato(tipo, base)
+                    ? t("Personalizzato")
+                    : t("Standard")}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground max-sm:hidden">{t(DESCRIZIONI[tipo])}</p>
           </div>
-          <p className="text-xs text-slate-500">
-            {t("Salva il modello per usare queste impostazioni nei prossimi PDF di questo tipo.")}
-          </p>
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
           <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={ricarica} aria-label={t("Ricarica")}>
+              <RefreshCw className={cn("h-4 w-4 sm:mr-1.5", operazione === "ricarica" && "animate-spin")} aria-hidden="true" />
+              <span className="max-sm:hidden">{operazione === "ricarica" ? t("Ricarico…") : t("Ricarica")}</span>
+            </Button>
+            {canEdit && <div className={cn(!dirty && "max-sm:hidden")}><DiscardDocumentDraft disabled={!dirty || busy} onDiscard={scarta} /></div>}
             <Button type="button" size="sm" onClick={salva} disabled={!canEdit || !dirty || busy}>
               <Save className="mr-1.5 h-4 w-4" aria-hidden="true" />
               {operazione === "salva" ? t("Salvataggio…") : t("Salva modello")}
             </Button>
-            {canEdit && <DiscardDocumentDraft disabled={!dirty || busy} onDiscard={scarta} />}
-            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={ricarica}>
-              <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              {operazione === "ricarica" ? t("Ricarico…") : t("Ricarica")}
-            </Button>
           </div>
-        </CardHeader>
-      </Card>
+        </div>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      </div>
       <DocumentEditorWorkspace colonne="xl:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)]"
-        previewClassName="xl:sticky xl:top-4"
+        previewClassName="xl:sticky xl:top-24"
         editor={<Card>
         <CardContent className="space-y-4 p-4 sm:p-5">
           {!canEdit && (
@@ -378,15 +424,6 @@ function EditorModello({
             <TabsContent value="aspetto">
             <fieldset disabled={!canEdit || busy} className="min-w-0 space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="pdf-nome">{t("Nome del modello")}</Label>
-              <Input
-                id="pdf-nome"
-                maxLength={120}
-                value={draft.nome}
-                onChange={(e) => patch({ nome: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="pdf-titolo">{t("Titolo nel PDF")}</Label>
               <Input
                 id="pdf-titolo"
@@ -399,77 +436,10 @@ function EditorModello({
                 {t("Lascia vuoto per usare il titolo originale.")}
               </p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="pdf-colore">{t("Colore principale")}</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    id="pdf-colore"
-                    type="color"
-                    className="h-10 w-16 p-1"
-                    value={draft.colore || "#1f3a5d"}
-                    onChange={(e) => patch({ colore: e.target.value })}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => patch({ colore: "" })}
-                  >
-                    {t("Standard")}
-                  </Button>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="pdf-carattere">{t("Carattere")}</Label>
-                <UniformSelect
-                  id="pdf-carattere"
-                  className="h-10 w-full rounded-md border bg-white px-3 text-sm"
-                  value={draft.carattere}
-                  onChange={(e) =>
-                    patch({
-                      carattere: e.target.value as ModelloPdf["carattere"],
-                    })
-                  }
-                >
-                  <option value="helvetica">{t("Helvetica · moderno")}</option>
-                  <option value="times">{t("Times · classico")}</option>
-                  <option value="courier">{t("Courier · tecnico")}</option>
-                </UniformSelect>
-              </div>
-            </div>
-            <div className="space-y-4 rounded-lg border p-3 sm:p-4">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="pdf-logo">{t("Mostra il logo aziendale")}</Label>
-                <Switch id="pdf-logo" checked={draft.mostraLogo}
-                  onCheckedChange={(mostraLogo) => patch({ mostraLogo })} />
-              </div>
-              {draft.mostraLogo && <>
-                <LogoSizeControl value={draft.scalaLogo} onChange={(scalaLogo) => patch({ scalaLogo })} />
-                <LogoAlignmentControl value={draft.allineamentoLogo} onChange={(allineamentoLogo) => patch({ allineamentoLogo })} />
-              </>}
-            </div>
-            {altriModelli.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="pdf-copia-aspetto">{t("Copia l’impaginazione da")}</Label>
-                <UniformSelect id="pdf-copia-aspetto" value="" onChange={(e) => {
-                  const sorgente = altriModelli.find((modello) => modello.document_type === e.target.value);
-                  if (sorgente) patch(aspettoDelModello(normalizzaModelloPdf(sorgente.document_type, sorgente.config)));
-                }} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
-                  <option value="">{t("Scegli un modello salvato")}</option>
-                  {altriModelli.map((modello) => <option key={modello.document_type} value={modello.document_type}>
-                    {NOMI_MODELLI_PDF[modello.document_type]}
-                  </option>)}
-                </UniformSelect>
-                <p className="text-xs text-muted-foreground">{t("Applica colori, carattere, margini, logo e numerazione alla bozza.")}</p>
-              </div>
-            )}
-            <div className="space-y-3 rounded-xl border bg-muted/40 p-4">
+            <div className="space-y-3">
               <div>
-                <h3 className="font-medium">{t("Stile e impaginazione")}</h3>
-                <p className="text-xs text-slate-500">
-                  {t("Parti da uno stile, poi regola ogni opzione. I testi già scritti restano tuoi.")}
-                </p>
+                <h3 className="text-sm font-medium">{t("Stile di partenza")}</h3>
+                <p className="text-xs text-muted-foreground">{t("Imposta colori, carattere e margini insieme. I testi già scritti restano tuoi.")}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {(
@@ -520,7 +490,69 @@ function EditorModello({
                   </Button>
                 ))}
               </div>
+              {altriModelli.length > 0 && (
+                <div className="space-y-2 border-t pt-3">
+                  <Label htmlFor="pdf-copia-aspetto">{t("Copia l’impaginazione da")}</Label>
+                  <UniformSelect id="pdf-copia-aspetto" value="" onChange={(e) => {
+                    const sorgente = altriModelli.find((modello) => modello.document_type === e.target.value);
+                    if (sorgente) patch(aspettoDelModello(normalizzaModelloPdf(sorgente.document_type, sorgente.config)));
+                  }} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                    <option value="">{t("Scegli un modello salvato")}</option>
+                    {altriModelli.map((modello) => <option key={modello.document_type} value={modello.document_type}>
+                      {t(NOMI_MODELLI_PDF[modello.document_type])}
+                    </option>)}
+                  </UniformSelect>
+                  <p className="text-xs text-muted-foreground">{t("Applica colori, carattere, margini, logo e numerazione alla bozza.")}</p>
+                </div>
+              )}
+            </div>
+            <div className="space-y-3 border-t pt-4">
               <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="pdf-colore">{t("Colore principale")}</Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="pdf-colore"
+                      type="color"
+                      className="h-10 w-16 p-1"
+                      value={(draft.colore || colore.effettivo).toLowerCase()}
+                      onChange={(e) => patch({ colore: e.target.value })}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!draft.colore}
+                      onClick={() => patch({ colore: "" })}
+                    >
+                      {t("Colore dell’azienda")}
+                    </Button>
+                  </div>
+                  {colore.motivo && (
+                    <p role="status" className="text-xs text-amber-800">
+                      {colore.motivo === "veste"
+                        ? t("La tua azienda ha documenti con una grafica propria: il colore resta quello.")
+                        : t("Troppo chiaro per leggersi sul bianco: nel PDF esce il colore standard.")}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="pdf-carattere">{t("Carattere")}</Label>
+                  <UniformSelect
+                    id="pdf-carattere"
+                    className="h-10 w-full rounded-md border bg-white px-3 text-sm"
+                    value={draft.carattere}
+                    onChange={(e) =>
+                      patch({
+                        carattere: e.target.value as ModelloPdf["carattere"],
+                      })
+                    }
+                  >
+                    <option value="helvetica">{t("Helvetica · moderno")}</option>
+                    <option value="times">{t("Times · classico")}</option>
+                    <option value="courier">{t("Courier · tecnico")}</option>
+                  </UniformSelect>
+                </div>
                 <div className="space-y-2">
                   <Label htmlFor="pdf-margini">{t("Margini laterali")}</Label>
                   <UniformSelect
@@ -529,7 +561,7 @@ function EditorModello({
                     value={draft.margine}
                     onChange={(e) => patch({ margine: Number(e.target.value) })}
                   >
-                    <option value={0}>{t("Standard del documento")}</option>
+                    <option value={0}>{t("Standard")}</option>
                     <option value={10}>{t("Stretti · 10 mm")}</option>
                     <option value={14}>{t("Medi · 14 mm")}</option>
                     <option value={18}>{t("Ampi · 18 mm")}</option>
@@ -547,7 +579,7 @@ function EditorModello({
                       patch({ dimensioneTesto: Number(e.target.value) })
                     }
                   >
-                    <option value={0}>{t("Standard del documento")}</option>
+                    <option value={0}>{t("Standard")}</option>
                     <option value={8}>{t("Compatta · 8 pt")}</option>
                     <option value={9}>{t("Media · 9 pt")}</option>
                     <option value={10}>{t("Grande · 10 pt")}</option>
@@ -570,14 +602,18 @@ function EditorModello({
                     <Button
                       type="button"
                       variant="ghost"
+                      size="sm"
+                      disabled={!draft.coloreRiquadri}
                       onClick={() => patch({ coloreRiquadri: "" })}
                     >
                       {t("Standard")}
                     </Button>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    {t("Scegli una tinta chiara per leggere bene i dati.")}
-                  </p>
+                  {!sfondoLeggibile(draft.coloreRiquadri) && (
+                    <p role="status" className="text-xs text-amber-800">
+                      {t("Tinta troppo scura: le scritte nei riquadri non si leggono bene.")}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -588,6 +624,17 @@ function EditorModello({
                   onCheckedChange={(value) => patch({ righeAlternate: value })}
                 />
               </div>
+            </div>
+            <div className="space-y-4 border-t pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="pdf-logo">{t("Mostra il logo aziendale")}</Label>
+                <Switch id="pdf-logo" checked={draft.mostraLogo}
+                  onCheckedChange={(mostraLogo) => patch({ mostraLogo })} />
+              </div>
+              {draft.mostraLogo && <>
+                <LogoSizeControl value={draft.scalaLogo} onChange={(scalaLogo) => patch({ scalaLogo })} />
+                <LogoAlignmentControl value={draft.allineamentoLogo} onChange={(allineamentoLogo) => patch({ allineamentoLogo })} />
+              </>}
             </div>
             {tipo === "rendiconto_periodo" && (
               <div className="space-y-2 rounded-xl border bg-muted/40 p-4">
@@ -607,11 +654,30 @@ function EditorModello({
                 </p>
               </div>
             )}
-            <div className="space-y-1">
-              <Button type="button" variant="ghost" size="sm" onClick={() => patch(modelloPdfStandard(tipo))}>
+            <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <CopyCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    {operazione === "tutti" ? t("Salvataggio…") : t("Usa questo aspetto su tutti i documenti")}
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{t("Usare questo aspetto su tutti i documenti?")}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {t("Colori, carattere, logo, margini e numeri di pagina diventano questi su tutti i documenti dell’elenco, anche su quelli già personalizzati. Titoli, testi e firme di ciascuno non cambiano.")}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => void suTutti()}>{t("Applica a tutti")}</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+              <Button type="button" variant="ghost" size="sm" title={t("Riporta stile e testi ai valori iniziali nella bozza.")} onClick={() => patch(modelloPdfStandard(tipo))}>
                 <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Ripristina standard")}
               </Button>
-              <p className="text-xs text-muted-foreground">{t("Riporta stile e testi ai valori iniziali nella bozza.")}</p>
             </div>
             </fieldset>
             </TabsContent>
@@ -669,7 +735,7 @@ function EditorModello({
                 onChange={(e) => patch({ introduzione: e.target.value })}
               />
             </div>
-            {!isRapporto && (
+            {clausole.length > 0 && (
               <div className="space-y-3 rounded-xl border bg-slate-50/60 p-4">
                 <div>
                   <h3 className="font-medium">{t("Condizioni stampate sul documento")}</h3>
@@ -678,24 +744,32 @@ function EditorModello({
                     <code>{"{commessa}"}</code> {t("solo l’uno o l’altra.")}
                   </p>
                 </div>
+                {draft.condizioni.trim() && (
+                  <p role="status" className="text-xs text-amber-800">
+                    {t("Ora non si stampano: al loro posto escono le condizioni scritte più sotto.")}
+                  </p>
+                )}
                 {clausole.map((c) => {
+                  // Le condizioni proprie prendono il posto di tutte, tranne la dicitura sui prezzi da confermare.
+                  const sostituita = !!draft.condizioni.trim() && !c.soloSenzaPrezzi;
                   const scelta = draft.clausole[c.id] ?? {};
                   const attiva = scelta.attiva !== false;
                   return (
                     <div
                       key={c.id}
-                      className="space-y-2 rounded-lg border bg-white p-3"
+                      className={cn("space-y-2 rounded-lg border bg-white p-3", sostituita && "opacity-60")}
                     >
                       <div className="flex items-center justify-between gap-3">
                         <Label
                           htmlFor={`pdf-clausola-${c.id}`}
                           className="text-sm"
                         >
-                          {c.etichetta}
+                          {t(c.etichetta)}
                         </Label>
                         <Switch
                           id={`pdf-clausola-${c.id}`}
                           checked={attiva}
+                          disabled={sostituita}
                           onCheckedChange={(value) =>
                             patchClausola(c.id, { attiva: value })
                           }
@@ -703,8 +777,9 @@ function EditorModello({
                       </div>
                       {attiva && (
                         <Textarea
-                          aria-label={t("Testo della clausola {etichetta}", { etichetta: String(c.etichetta ?? "") })}
+                          aria-label={t("Testo della clausola {etichetta}", { etichetta: t(c.etichetta) })}
                           rows={2}
+                          disabled={sostituita}
                           maxLength={600}
                           placeholder={c.testo}
                           value={scelta.testo ?? ""}
@@ -745,21 +820,22 @@ function EditorModello({
             {!isRapporto && (
               <div className="space-y-2">
                 <Label htmlFor="pdf-condizioni">
-                  {t("Condizioni predefinite (sostituiscono le clausole)")}
+                  {clausole.length ? t("Condizioni predefinite (sostituiscono le clausole)") : t("Condizioni stampate sul documento")}
                 </Label>
                 <Textarea
                   id="pdf-condizioni"
                   rows={5}
                   maxLength={4000}
-                  placeholder={t("Lascia vuoto per usare le clausole qui sopra…")}
+                  placeholder={clausole.length ? t("Lascia vuoto per usare le clausole qui sopra…") : t("Lascia vuoto per non stamparle…")}
                   value={draft.condizioni}
                   onChange={(e) => patch({ condizioni: e.target.value })}
                 />
-                <p className="text-xs text-slate-500">
+                {clausole.length > 0 && <p className="text-xs text-slate-500">
                   {t("Se scrivi qui, questo testo prende il posto di tutte le clausole qui sopra. Le condizioni scritte sul singolo documento hanno comunque la precedenza.")}
-                </p>
+                </p>}
               </div>
             )}
+            {CON_CONDIZIONI_ACQUISTO.includes(tipo) && <CondizioniAcquisto companyId={effectiveCompany!.id} apribile={vedeCondizioni} />}
             <div className="space-y-2">
               <Label htmlFor="pdf-conclusione">{t("Testo conclusivo")}</Label>
               <Textarea
@@ -781,7 +857,17 @@ function EditorModello({
           </Tabs>
         </CardContent>
       </Card>}
-        anteprima={<section aria-label={t("Anteprima con dati di esempio")}>
+        anteprima={<section aria-label={t("Anteprima con dati di esempio")} className="space-y-2">
+        <div role="group" aria-label={t("Documento di esempio")} className="flex flex-wrap gap-1">
+          {([
+            ["prezzi", haSenzaPrezzi ? "Con prezzi" : "Una pagina"],
+            ...(haSenzaPrezzi ? [["senza_prezzi", "Senza prezzi"]] : []),
+            ["lungo", "Più pagine"],
+          ] as [EsempioAnteprima, string][]).map(([valore, nome]) => (
+            <Button key={valore} type="button" size="sm" variant={esempio === valore ? "secondary" : "ghost"}
+              aria-pressed={esempio === valore} onClick={() => setEsempio(valore)}>{t(nome)}</Button>
+          ))}
+        </div>
         <div className="h-[72dvh] min-h-[380px] overflow-hidden rounded-xl border bg-card">
           <PdfBlobLivePreviewPanel
             renderBlobUrl={render}
@@ -789,7 +875,9 @@ function EditorModello({
               effectiveCompany?.id,
               effectiveCompany?.logo_url,
               tipo,
-              draft,
+              // Il nome non si stampa: da solo non deve rigenerare il PDF.
+              { ...draft, nome: "" },
+              esempio,
             ])}
             downloadFileName={`anteprima-${tipo}.pdf`}
             showDownloadOnMobile
@@ -800,5 +888,25 @@ function EditorModello({
       </section>}
       />
     </div>
+  );
+}
+/** Quali condizioni d'acquisto finiscono in coda a ordini e richieste: si scrivono altrove, ma qui se ne vede l'effetto. */
+function CondizioniAcquisto({ companyId, apribile }: { companyId: string; apribile: boolean }) {
+  const t = useT();
+  const { data, isError } = useQuery({
+    queryKey: ["modelli-pdf-condizioni-acquisto", companyId],
+    queryFn: async () => (await leggiModelliPerDocumento(companyId, "acquisto")).find((m) => m.predefinito)?.nome ?? null,
+    staleTime: 60_000,
+  });
+  if (data === undefined && !isError) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {isError
+        ? t("Le condizioni d’acquisto non si leggono in questo momento.")
+        : data
+          ? t("In coda si stampano anche le condizioni d’acquisto «{nome}».", { nome: data })
+          : t("Puoi aggiungere in coda le tue condizioni d’acquisto.")}{" "}
+      {apribile && <Link to={PAGINA_CONDIZIONI} className="font-medium text-foreground underline underline-offset-2">{t("Apri Contratti e condizioni")}</Link>}
+    </p>
   );
 }

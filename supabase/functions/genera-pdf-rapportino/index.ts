@@ -6,6 +6,7 @@
 // 10/11/2026 (terzo giro): rapportino e fine lavori nello stile unico dei documenti (_shared/stileDocumenti.ts):
 // logo a sinistra su bianco senza fascia né riquadro, titolo a destra, filetto d'accento, sezioni, tabelle, riquadri e
 // piè uguali agli altri documenti. Vedi render.ts.
+// 22/12/2026: pallini, «≥» ed emoji non escono più come «?», righe alternate visibili, vedi render.ts.
 // 15/11/2026: nuove sezioni «Mezzi e attrezzature» (mezzi_usati) e «Sottofasi» in ogni fase. Vedi render.ts.
 import { normalizzaModelloPdf } from "../_shared/modelliPdfOperativi.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";

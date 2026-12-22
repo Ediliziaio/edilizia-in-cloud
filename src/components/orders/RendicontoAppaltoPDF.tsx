@@ -29,7 +29,8 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { riepilogoRendiconto, type CantiereDelRendiconto } from "@/lib/appalto/fattura";
-import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
+import { fondoRigaAlternata, modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
+import { testiDocumento } from "../../../supabase/functions/_shared/testoDocumento";
 import type { CantiereAllegato } from "@/lib/appalto/giornaleAllegato";
 import {
   Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, evidenzaPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
@@ -234,26 +235,28 @@ function Numero({ etichetta, valore, accento, fondo, grassetto }: {
 
 /* ── Il documento ───────────────────────────────────────────────────── */
 
-export function RendicontoAppaltoPDF({
-  numero,
-  periodoDal,
-  periodoAl,
-  statoEtichetta,
-  azienda,
-  committente,
-  contrattoNome,
-  riferimentoCommittente,
-  cantieri,
-  totale,
-  ritenutaPct,
-  ritenuta,
-  netto,
-  note,
-  societarie = [],
-  giornale = [],
-  companyId,
-  modello,
-}: RendicontoAppaltoPDFProps) {
+export function RendicontoAppaltoPDF(props: RendicontoAppaltoPDFProps) {
+  // Helvetica non ha «≥», spunte ed emoji: senza questo passaggio uscivano come caratteri a caso.
+  const {
+    numero,
+    periodoDal,
+    periodoAl,
+    statoEtichetta,
+    azienda,
+    committente,
+    contrattoNome,
+    riferimentoCommittente,
+    cantieri,
+    totale,
+    ritenutaPct,
+    ritenuta,
+    netto,
+    note,
+    societarie = [],
+    giornale = [],
+    companyId,
+    modello,
+  } = testiDocumento(props);
   const righeTotali = cantieri.reduce((s, c) => s + c.righe.length, 0);
   const riepilogo = riepilogoRendiconto(cantieri);
   // Il modello dell'azienda (Modelli PDF → «Rendiconto d'appalto / SAL»); senza, lo standard, che
@@ -285,7 +288,7 @@ export function RendicontoAppaltoPDF({
   );
   /** Il fondo di una riga di dettaglio: righe alternate, se il modello le vuole. */
   const fondoRiga = (i: number) =>
-    m.righeAlternate && i % 2 === 1 ? { backgroundColor: fondo || colore.fondoTenue } : {};
+    m.righeAlternate && i % 2 === 1 ? { backgroundColor: fondoRigaAlternata(m) } : {};
   const sotto = [
     `N° ${numero} · dal ${giornoIT(periodoDal)} al ${giornoIT(periodoAl)}`,
     `${righeTotali} ${righeTotali === 1 ? "voce" : "voci"} su ${cantieri.length} ${cantieri.length === 1 ? "cantiere" : "cantieri"}`,
@@ -437,7 +440,7 @@ export function RendicontoAppaltoPDF({
           {ritenutaPct > 0 ? (
             <View style={styles.totaleRiga}>
               <Text style={styles.totaleLabel}>Ritenuta a garanzia {quantita(ritenutaPct)}%</Text>
-              <Text style={[styles.totaleValore, G]}>− € {soldi(ritenuta)}</Text>
+              <Text style={[styles.totaleValore, G]}>- € {soldi(ritenuta)}</Text>
             </View>
           ) : null}
           <View style={styles.totaleNetto}>
