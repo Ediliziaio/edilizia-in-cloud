@@ -14,8 +14,8 @@ DECLARE
             $new$;
 BEGIN
   FOREACH firma IN ARRAY ARRAY[
-    'private.commercial_rls_rpc_1159044(uuid,integer,uuid)',
-    'private.commercial_raw_rpc_1159044(uuid,integer,uuid)',
+    format('private.commercial_rls_rpc_%s(uuid,integer,uuid)', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),
+    format('private.commercial_raw_rpc_%s(uuid,integer,uuid)', to_regprocedure('public.contabilita_genera_da_documenti(uuid,integer,uuid)')::oid),
     'private.fattura_conto_generale_genera(uuid,integer,uuid)',
     'public.contabilita_genera_da_documenti(uuid,integer,uuid)'
   ] LOOP

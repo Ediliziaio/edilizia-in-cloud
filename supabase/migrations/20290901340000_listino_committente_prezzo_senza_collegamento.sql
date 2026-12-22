@@ -80,7 +80,7 @@ BEGIN
   END IF;
 
   -- 2 e 3. Il salvataggio del rendiconto giornaliero (copie con accessi per riga e senza).
-  FOREACH v_firma IN ARRAY ARRAY['private.commercial_rls_rpc_1438215(jsonb)', 'private.commercial_raw_rpc_1438215(jsonb)'] LOOP
+  FOREACH v_firma IN ARRAY ARRAY[format('private.commercial_rls_rpc_%s(jsonb)', to_regprocedure('public.rendiconto_giornaliero_salva(jsonb)')::oid), format('private.commercial_raw_rpc_%s(jsonb)', to_regprocedure('public.rendiconto_giornaliero_salva(jsonb)')::oid)] LOOP
     -- Le copie nascono nel database di produzione, non dalle migrazioni: su un database nuovo non ci sono.
     IF to_regprocedure(v_firma) IS NULL THEN RAISE NOTICE '% non esiste: niente da correggere', v_firma; CONTINUE; END IF;
     SELECT pg_get_functiondef(v_firma::regprocedure) INTO v_def;
