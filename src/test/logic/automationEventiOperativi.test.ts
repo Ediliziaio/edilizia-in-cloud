@@ -9,7 +9,7 @@
  *    si incastrino.
  */
 import { describe, it, expect } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TRIGGER_CATALOG } from "@/lib/flow-node-catalog";
 import { MAPPA_EVENTI_OPERATIVI, VOCI_EVENTI_OPERATIVI } from "@/lib/automations/vociEventiOperativi";
