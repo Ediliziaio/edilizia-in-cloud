@@ -242,7 +242,7 @@ function Contenuto({ companyId, azienda, carica, onApri, puoPagare = false, vede
           {!giornoValido && <p role="alert" className="text-xs text-destructive">{t("La data non può essere nel futuro.")}</p>}
           <p className="text-xs text-muted-foreground">{t("Sono già spuntate quelle scadute a questa data: togli quelle non passate. Quando arriva l'addebito in banca si collega a questi pagamenti, senza contarli due volte.")}</p>
         </div>}
-        {errori.length > 0 && <ul role="alert" className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs">
+        {errori.length > 0 && <ul role="alert" className="max-h-28 shrink-0 space-y-1 overflow-y-auto rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs">
           {errori.map((e, i) => <li key={i}><span className="font-medium">{e.nome}</span>: {e.messaggio}</li>)}
         </ul>}
 
