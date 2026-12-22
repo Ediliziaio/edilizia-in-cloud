@@ -126,6 +126,8 @@ export interface SrPdfData {
   azienda_partita_iva: string | null;
   azienda_logo_url: string | null;
   colore_primario: string;
+  /** Il secondo colore dell'azienda (filetti, numeri, prezzo): vuoto = tutto nel primario. */
+  colore_secondario?: string | null;
 }
 
 const SR_GREEN = "#2D7D5C";
@@ -1039,8 +1041,19 @@ html, body { background: #f5f6f8; font-family: -apple-system, "Segoe UI", Roboto
  * usciva nei colori dell'azienda e la pagina online del preventivo no. Ogni verde
  * diventa la variante corrispondente del colore scelto, tenendo il testo
  * leggibile anche con un marchio chiaro (il lime di Renova).
+ *
+ * Col secondo colore dell'azienda, occhielli, filetti, numeri e prezzo vanno in quello;
+ * titoli, logo e numero del preventivo restano del primario, come nel PDF.
  */
-export function cssDelMarchio(colorePrimario: string | null | undefined): string {
+export function cssDelMarchio(colorePrimario: string | null | undefined, coloreSecondario?: string | null): string {
+  const secondario = normalizzaHex(coloreSecondario);
+  if (secondario) {
+    const titoli = testoSuChiaro(normalizzaHex(colorePrimario) ?? SR_GREEN);
+    return `${cssDelMarchio(secondario)}
+.logo-letter { border-color: ${titoli}; }
+.logo-letter, .stima-num, .page-title, .section-title, .bullet-title, .signature-link-title { color: ${titoli}; }
+`;
+  }
   const marca = normalizzaHex(colorePrimario);
   if (!marca || marca === SR_GREEN) return css;
   const tinta = schiarisci(marca, 0.9);
@@ -1064,7 +1077,7 @@ export function renderSrPdfHtml(d: SrPdfData): string {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(title)}</title>
-<style>${cssDelMarchio(d.colore_primario)}</style>
+<style>${cssDelMarchio(d.colore_primario, d.colore_secondario)}</style>
 </head>
 <body>
   <div class="print-wrap">

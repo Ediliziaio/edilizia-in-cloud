@@ -58,6 +58,7 @@ import {
   CheckCircle2, RefreshCw, FileText, Image as ImageIcon, Wand2, Monitor, LogIn, Save,
 } from "lucide-react";
 import { LogoUploader } from "@/components/settings/LogoUploader";
+import { ModelliDelMarchio } from "@/components/settings/ModelliDelMarchio";
 import { UnlockFeatureDialog } from "@/components/feature-preview/UnlockFeatureDialog";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { cn } from "@/lib/utils";
@@ -338,7 +339,8 @@ function AnteprimaPiattaforma({
         </div>
       )}
 
-      {scurito && (
+      {/* Nel documento non ci sono bottoni: la nota lì non c'entra. */}
+      {scurito && vista !== "documento" && (
         <p className="text-[11px] text-muted-foreground">{conSecondario
           ? tr("Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })
           : tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
@@ -1012,7 +1014,8 @@ export default function SettingsBranding() {
                     </RadioGroup>
                   </CardHeader>
                   <CardContent>
-                    <fieldset disabled={standardColors || !canEdit || !canChangeColors} className="space-y-6 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
+                    {/* Anche con «Colori standard» i colori si toccano: il primo scelto fa passare da sé a «Colori personalizzati». */}
+                    <fieldset disabled={!canEdit || !canChangeColors} className="space-y-6 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <HexColorInput
                         id="bnd-colore-marchio"
@@ -1063,6 +1066,9 @@ export default function SettingsBranding() {
                           {leggendoLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Wand2 className="h-4 w-4 mr-2" aria-hidden="true" />}
                           {t("Usa i colori del logo")}
                         </Button>
+                        {!effectiveCompany?.logo_url && (
+                          <span className="text-xs text-muted-foreground">{t("Carica prima il logo, qui sopra.")}</span>
+                        )}
                         <div role="group" aria-label={t("Coppie pronte")} className="flex flex-wrap gap-2">
                           {COPPIE_SUGGERITE.map((c) => (
                             <PallinoColore
@@ -1076,7 +1082,7 @@ export default function SettingsBranding() {
                             />
                           ))}
                         </div>
-                        <div role="group" aria-label={t("Oppure scegli solo il colore del marchio")} className="flex flex-wrap gap-2 sm:border-l sm:pl-4">
+                        <div role="group" aria-label={t("Oppure scegli solo il colore del marchio")} className="flex flex-wrap gap-2">
                           {COLORI_SUGGERITI.map((hex) => (
                             <PallinoColore
                               key={hex}
@@ -1116,6 +1122,15 @@ export default function SettingsBranding() {
                     </fieldset>
                   </CardContent>
                 </Card>
+
+                {/* Quali preventivi prendono questi colori, e quali ne hanno uno loro */}
+                <ModelliDelMarchio
+                  azienda={companyId}
+                  primario={form.brand_primary_color}
+                  secondario={form.brand_secondary_color}
+                  salvati={!isDirty && !!marchioScelto(form.brand_primary_color)}
+                  puoModificare={canEdit}
+                />
 
                 {/* 2 · NOME E IMMAGINI */}
                 <Card>

@@ -5,7 +5,7 @@ import { DocumentoInvioDialog } from "./DocumentoInvioDialog";
 import { titoloDocumento, type DocumentoOperativo } from "@/lib/documentiOperativi/modello";
 import { preparaRendicontoTrasporti } from "@/lib/documentiOperativi/rendicontoTrasporti";
 import type { RapportinoCompleto } from "@/hooks/useRapportiniMese";
-import { nomeCantiere, statoDi } from "@/lib/orders/rapportiniMese";
+import { codiceAccanto, nomeCantiere, statoDi } from "@/lib/orders/rapportiniMese";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { toast } from "sonner";
 import type { QuadroPerRapporto } from "@/lib/documentiOperativi/rapporti";
@@ -285,14 +285,14 @@ export function RapportiPeriodoDialog({
               { value: "", label: t("Scegli il cantiere") },
               ...cantieri
                 .filter((r) =>
-                  [r.order?.order_code, nomeCantiere(r)]
+                  [codiceAccanto(r.order), nomeCantiere(r)]
                     .join(" ")
                     .toLocaleLowerCase("it")
                     .includes(cercaCantiere.trim().toLocaleLowerCase("it")),
                 )
                 .map((r) => ({
                   value: r.order_id,
-                  label: [r.order?.order_code, nomeCantiere(r)]
+                  label: [codiceAccanto(r.order), nomeCantiere(r)]
                     .filter(Boolean)
                     .join(" · "),
                 })),
