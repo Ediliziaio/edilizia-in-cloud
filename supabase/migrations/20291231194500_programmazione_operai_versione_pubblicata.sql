@@ -1,6 +1,3 @@
--- PROPOSTA: non applicata. Resta fuori da supabase/migrations finché non c'è l'ok, perché lì
--- dentro andrebbe in produzione al primo push.
---
 -- Programmazione: gli operai vedono solo quello che l'ufficio ha pubblicato, e l'avviso guarda
 -- il contenuto (22/12/2026).
 --
@@ -12,12 +9,10 @@
 --    «Cambio di programma». Ora si confronta il contenuto e l'avviso dice cosa è cambiato.
 -- 3. Ripubblicare una giornata già passata non avvisa nessuno.
 --
--- Come si applica: PRIMA questa, poi il push del codice (la riga dell'ufficio «gli operai vedono
--- ancora…» è vera solo con la copia). Le due funzioni si modificano nel corpo vivo, dietro il
--- dispatcher commerciale quando c'è: ogni punto da cambiare deve esserci una volta sola,
--- altrimenti si ferma tutto. Si può rilanciare. Per tornare indietro bastano le definizioni di
--- prima: salvare pg_get_functiondef delle due funzioni prima di applicarla.
--- Serve la 20291226140000.
+-- Va in produzione PRIMA del codice: la riga dell'ufficio «gli operai vedono ancora…» è vera solo
+-- con la copia. Le due funzioni si modificano nel corpo vivo, dietro il dispatcher commerciale
+-- quando c'è: ogni punto da cambiare deve esserci una volta sola, altrimenti si ferma tutto.
+-- Si può rilanciare. Serve la 20291226140000.
 
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';

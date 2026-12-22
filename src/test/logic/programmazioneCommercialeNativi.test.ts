@@ -123,7 +123,7 @@ it("nota privata, permesso revocato prima della conferma e ripristino dello scop
 });
 
 describe("Agli operai la versione pubblicata, dietro i dispatcher commerciali",()=>{
- const PROPOSTA="docs/sql-proposte/programmazione_operai_versione_pubblicata.sql";
+ const MIGRAZIONE="supabase/migrations/20291231194500_programmazione_operai_versione_pubblicata.sql";
  const PUBBLICHE=["public.programmazione_pubblica(uuid,date,integer)","public.commercial_guard_rpc_1425899(uuid,date,integer)","private.commercial_rls_rpc_1425899(uuid,date,integer)"];
  const definizioni=(firme:string[])=>Promise.all(firme.map(async f=>(await db.query<{d:string}>("select pg_get_functiondef($1::regprocedure)d",[f])).rows[0].d));
  const app=async()=>{await actor();return(await db.query<{r:{note:string|null;visto:boolean;cambiato:string[]|null}[]}>("select public.campo_mio_programma(current_date+1)r")).rows[0].r;};
@@ -143,7 +143,7 @@ describe("Agli operai la versione pubblicata, dietro i dispatcher commerciali",(
    revoke all on function public.commercial_guard_rpc_9000001(date),public.campo_mio_programma(date)from public,anon;grant execute on function public.commercial_guard_rpc_9000001(date),public.campo_mio_programma(date)to authenticated;`);
   prima=await definizioni(PUBBLICHE);
   await actor();await expect(db.query("select public.campo_mio_programma(current_date)")).rejects.toMatchObject({code:"42501"});
-  await db.exec("reset role");await db.exec(read(PROPOSTA));
+  await db.exec("reset role");await db.exec(read(MIGRAZIONE));
  },30_000);
  beforeEach(async()=>{await db.exec(`reset role;insert into public.programmazione_giornate(id,company_id,giorno,stato,versione)values('${G}','${A}',current_date+1,'bozza',1);insert into public.programmazione_interventi(id,company_id,order_id,giornata_id,titolo,tipo,inizio,fine,note)values('${I}','${A}','${O}','${G}','Posa serramenti','commessa','08:00','12:00','Chiavi dal custode');insert into public.programmazione_persone(intervento_id,hr_profilo_id,company_id)values('${I}','${H}','${A}')`);});
 
@@ -154,7 +154,7 @@ describe("Agli operai la versione pubblicata, dietro i dispatcher commerciali",(
   expect(corpo).toContain("private.programmazione_firma(");
   for(const segno of ["capocantiere_segue_il_capo","capocantiere_non_torna_indietro","programmazione_destinatario_scope","private.programmazione_evento_marca(","private.programmazione_incarichi_autorizza("])expect(corpo).toContain(segno);
   expect(ingresso).toContain("private.commercial_raw_rpc_9000001(");expect(ingresso).not.toContain("commercial_rls_rpc_9000001");
-  await db.exec(read(PROPOSTA));
+  await db.exec(read(MIGRAZIONE));
   expect(await definizioni(["private.commercial_raw_rpc_1425899(uuid,date,integer)","public.campo_mio_programma(date)"])).toEqual([corpo,ingresso]);
  });
  it("chi pubblica e chi lavora con lo scope commerciale: ritocco invisibile, poi un solo evento «modifica» che dice cosa cambia",async()=>{

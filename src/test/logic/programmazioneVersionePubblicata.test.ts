@@ -2,14 +2,14 @@
  * Programmazione: gli operai vedono solo quello che l'ufficio ha pubblicato, e l'avviso guarda il
  * contenuto (22/12/2026).
  *
- * Prova docs/sql-proposte/programmazione_operai_versione_pubblicata.sql sopra le funzioni vere —
+ * Prova supabase/migrations/20291231194500_programmazione_operai_versione_pubblicata.sql sopra le funzioni vere —
  * salvare, pubblicare, app di cantiere, «Ok, visto» — in un Postgres in memoria.
  */
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { read, routine } from "@/test/helpers/programmazioneCommercialeCanonico";
 
-const PROPOSTA = "docs/sql-proposte/programmazione_operai_versione_pubblicata.sql";
+const MIGRAZIONE = "supabase/migrations/20291231194500_programmazione_operai_versione_pubblicata.sql";
 const M = "supabase/migrations/";
 const id = (n: number) => `00000000-0000-4000-a000-${String(n).padStart(12, "0")}`;
 const AZIENDA = id(10), UFFICIO = id(99);
@@ -28,7 +28,7 @@ const riga = (n: number, x: Record<string, unknown> = {}) => ({
   inizio: "08:00", fine: "12:00", persone: [MARIO, LUCA], mezzi: [DAILY], esterni: [] as string[], capoId: MARIO, note: "Chiavi dal custode", ...x,
 });
 
-/** La programmazione com'è in produzione prima della proposta. */
+/** La programmazione com'è in produzione prima di questa migrazione. */
 async function prima() {
   const db = new PGlite();
   await db.exec(read("src/test/fixtures/programmazioneGiorniAtomici.sql"));
@@ -66,14 +66,14 @@ async function prima() {
     app: async (persona: string, giorno = domani) => { await come(ACCOUNT[persona]); return uno<Uscita[]>("select public.campo_mio_programma($1::date)", [giorno]); },
     visto: async (persona: string, giorno = domani) => { await come(ACCOUNT[persona]); return uno<number>("select public.campo_programma_visto($1::date)", [giorno]); },
     avvisi: async (persona: string) => { await db.exec("reset role"); return (await db.query<{ title: string; body: string }>("select title,body from public.notifications where user_id=$1 order by n", [ACCOUNT[persona]])).rows; },
-    applica: async () => { await db.exec("reset role"); await db.transaction(async (t) => { await t.exec(read(PROPOSTA)); }); },
+    applica: async () => { await db.exec("reset role"); await db.transaction(async (t) => { await t.exec(read(MIGRAZIONE)); }); },
     funzione: async (firma: string) => { await db.exec("reset role"); return uno<string>("select pg_get_functiondef($1::regprocedure)", [firma]); },
     svuota: () => db.exec("reset role; delete from public.programmazione_avvisi; delete from public.programmazione_giornate; delete from public.notifications; delete from public.order_campo_assignments"),
   };
 }
 type Banco = Awaited<ReturnType<typeof prima>>;
 
-describe("la giornata pubblicata, con la proposta applicata", () => {
+describe("la giornata pubblicata, con la migrazione applicata", () => {
   let b: Banco;
   beforeAll(async () => { b = await prima(); await b.applica(); }, 60_000);
   beforeEach(() => b.svuota());
@@ -199,7 +199,7 @@ describe("la giornata pubblicata, con la proposta applicata", () => {
   });
 });
 
-describe("le giornate pubblicate prima della proposta", () => {
+describe("le giornate pubblicate prima della migrazione", () => {
   it("ricevono la copia: nessun avviso alla prima ripubblicazione uguale, uno se cambia la nota", async () => {
     const b = await prima();
     try {
