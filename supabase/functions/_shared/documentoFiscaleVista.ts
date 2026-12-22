@@ -11,7 +11,7 @@
  * Modulo puro (niente Deno, niente DOM): lo importano funzioni, app e test.
  */
 
-import { normalizzaHex, schiarisci, testoSuChiaro } from "./temaColori.ts";
+import { COLORE_FATTURA_DI_SERIE, normalizzaHex, schiarisci, testoSuChiaro } from "./temaColori.ts";
 import { normalizzaScalaLogo, normalizzaAllineamentoLogo } from "./dimensioniLogo.ts";
 import {
   ETICHETTA_TIPO_RIFERIMENTO,
@@ -21,24 +21,42 @@ import {
 } from "./riferimentiPaFattura.ts";
 
 /** Il colore delle fatture quando l'azienda non ne ha scelto uno (Impostazioni → Fatturazione → Template PDF). */
-export const COLORE_FATTURA_DI_SERIE = "#0EA5E9";
+export { COLORE_FATTURA_DI_SERIE };
 
 export interface TemaFattura {
   /** Il colore scelto dall'azienda: filetti e bordi. */
   accento: string;
   /** Lo stesso colore, scurito quanto basta per leggersi come testo su bianco. */
   accentoTesto: string;
+  /** Le evidenze: filetti, importo in evidenza e totale. Uguali all'accento se l'azienda ha un colore solo. */
+  evidenza: string;
+  evidenzaTesto: string;
   /** Una tinta chiarissima del colore: fondo dell'intestazione tabella e del totale. */
   tinta: string;
   /** Una tinta chiara del colore: bordo dei riquadri colorati. */
   tintaBordo: string;
 }
 
-export function temaFattura(colore: unknown): TemaFattura {
-  const accento = normalizzaHex(colore) ?? COLORE_FATTURA_DI_SERIE;
+/** I due colori di «Marchio e colori», come stanno su `companies`. */
+export interface MarchioFattura { brand_primary_color?: string | null; brand_secondary_color?: string | null }
+
+/**
+ * Il colore della fattura è quello di Impostazioni → Fatturazione. Fa eccezione chi ha scelto due colori aziendali e
+ * lì non ha toccato niente (azzurro di serie) o ha messo lo stesso marchio: la fattura prende i due colori
+ * dell'azienda, come gli altri documenti (22/12/2026). Senza secondario non cambia niente per nessuno.
+ */
+export function temaFattura(colore: unknown, marchio?: MarchioFattura | null): TemaFattura {
+  const scelto = normalizzaHex(colore) ?? COLORE_FATTURA_DI_SERIE;
+  const principale = normalizzaHex(marchio?.brand_primary_color);
+  const secondario = normalizzaHex(marchio?.brand_secondary_color);
+  const segueAzienda = !!principale && !!secondario && (scelto === COLORE_FATTURA_DI_SERIE || scelto === principale);
+  const accento = segueAzienda ? principale : scelto;
+  const evidenza = segueAzienda ? secondario : scelto;
   return {
     accento,
     accentoTesto: testoSuChiaro(accento),
+    evidenza,
+    evidenzaTesto: testoSuChiaro(evidenza),
     tinta: schiarisci(accento, 0.92),
     tintaBordo: schiarisci(accento, 0.7),
   };
@@ -362,7 +380,7 @@ export function cssFoglio(t: TemaFattura, scalaLogo: unknown = 100, allineamento
 .fd-valore { min-width: 0; text-align: right; font-size: 9pt; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
 .fd-valore.fd-numero { font-size: 11pt; font-weight: 700; }
 .fd-voce.fd-evidenza { font-weight: 600; color: #475569; }
-.fd-valore.fd-evidenza { font-size: 11pt; font-weight: 800; color: ${t.accentoTesto}; }
+.fd-valore.fd-evidenza { font-size: 11pt; font-weight: 800; color: ${t.evidenzaTesto}; }
 .fd-riquadro { border: 1px solid #e2e8f0; border-radius: 2mm; padding: 3.4mm 4.2mm; }
 .fd-destinatario { text-align: left; }
 .fd-fascia { display: flex; align-items: flex-start; gap: 5mm; margin: 0 0 3.5mm; }
@@ -372,7 +390,7 @@ export function cssFoglio(t: TemaFattura, scalaLogo: unknown = 100, allineamento
 .fd-etichetta { margin-bottom: 1.2mm; font-size: 6.8pt; font-weight: 600; line-height: 1.3; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
 .fd-cliente { margin-bottom: 0.8mm; font-size: 10.5pt; font-weight: 700; line-height: 1.25; color: #0f172a; }
 .fd-cliente-dati { font-size: 8pt; line-height: 1.55; color: #475569; }
-.fd-filetto { height: 0; margin: 3.6mm 0; border: 0; border-top: 2px solid ${t.accento}; }
+.fd-filetto { height: 0; margin: 3.6mm 0; border: 0; border-top: 2px solid ${t.evidenza}; }
 .fd-riferimenti { display: grid; grid-template-columns: 1fr 1fr; column-gap: 6mm; row-gap: 0.6mm; margin: 0 0 3.5mm; padding: 2.2mm 3.4mm; border: 1px solid #e2e8f0; border-radius: 2mm; background: #f8fafc; font-size: 7.8pt; line-height: 1.45; color: #334155; }
 .fd-rif { display: flex; gap: 1.6mm; min-width: 0; }
 .fd-fascia .fd-rif + .fd-rif { margin-top: 0.6mm; }
@@ -404,7 +422,7 @@ export function cssFoglio(t: TemaFattura, scalaLogo: unknown = 100, allineamento
 .fd-totali td { padding: 1.3mm 2.5mm; color: #334155; white-space: nowrap; }
 .fd-totali td.fd-d { color: #0f172a; }
 .fd-totali .fd-totale td { padding-top: 2.2mm; border-top: 1.5px solid #0f172a; font-size: 10pt; font-weight: 700; color: #0f172a; }
-.fd-totali .fd-finale td { padding-top: 2.4mm; padding-bottom: 2.4mm; background: ${t.tinta}; font-size: 12pt; font-weight: 800; color: ${t.accentoTesto}; }
+.fd-totali .fd-finale td { padding-top: 2.4mm; padding-bottom: 2.4mm; background: ${t.tinta}; font-size: 12pt; font-weight: 800; color: ${t.evidenzaTesto}; }
 .fd-totali .fd-finale td:first-child { border-radius: 1.5mm 0 0 1.5mm; }
 .fd-totali .fd-finale td:last-child { border-radius: 0 1.5mm 1.5mm 0; }
 .fd-totali .fd-stacco td { height: 1.6mm; padding: 0; }

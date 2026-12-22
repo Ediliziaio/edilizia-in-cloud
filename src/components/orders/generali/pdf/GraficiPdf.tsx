@@ -8,10 +8,9 @@ import { Circle, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText, Text
 import {
   cifraCompatta, fetteTorta, passiCascata, passoEtichette, percorsoSpicchio, scalaAsse,
 } from "@/lib/orders/generali/graficiPdf";
+import { useColoriPdf } from "@/components/orders/generali/pdf/tavolozza";
 
-export const COLORI_GRAFICI = {
-  navy: "#1E3A5F",
-  orange: "#F97316",
+const COLORI_GRAFICI = {
   green: "#047857",
   greenChiaro: "#a7f3d0",
   red: "#b91c1c",
@@ -23,7 +22,8 @@ export const COLORI_GRAFICI = {
   gray700: "#374151",
   gray900: "#111827",
 };
-const C = COLORI_GRAFICI;
+/** Grigi e toni fissi, più i due colori del documento (tavolozza.ts). */
+const useC = () => ({ ...COLORI_GRAFICI, ...useColoriPdf() });
 
 // «always»: in italiano Intl non mette il punto nelle cifre a quattro.
 const EURO = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
@@ -34,6 +34,7 @@ export const LARGHEZZA_PAGINA = 515;
 
 /** Il riquadro che tiene un grafico: titolo piccolo, il disegno, una nota. Non si spezza tra due pagine. */
 export function RiquadroGrafico({ titolo, nota, children, larghezza }: { titolo?: string; nota?: string; children: ReactNode; larghezza?: number | string }) {
+  const C = useC();
   return (
     <View wrap={false} style={{ width: larghezza ?? "100%", border: `0.5pt solid ${C.gray200}`, borderRadius: 4, padding: 8, marginBottom: 8 }}>
       {titolo ? <Text style={{ fontSize: 7, fontFamily: "Helvetica-Bold", color: C.gray500, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>{titolo}</Text> : null}
@@ -62,16 +63,16 @@ export function Torta({ voci, diametro = 104, centro, massimo = 7, compatta = fa
   /** Legenda senza importi, per i riquadri stretti. */
   compatta?: boolean;
 }) {
+  const C = useC();
   const fette = fetteTorta(voci, massimo);
   if (fette.length === 0) return null;
   const r = diametro / 2;
-  let da = 0;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       <Svg viewBox={`0 0 ${diametro} ${diametro}`} style={{ width: diametro, height: diametro }}>
-        {fette.map((f) => {
+        {fette.map((f, i) => {
+          const da = fette.slice(0, i).reduce((somma, x) => somma + x.quota, 0);
           const percorso = percorsoSpicchio(r, r, r, r * 0.58, da, da + f.quota);
-          da += f.quota;
           return <Path key={f.nome} d={percorso} fill={f.colore} stroke="#ffffff" strokeWidth={fette.length > 1 ? 0.8 : 0} />;
         })}
         {centro ? (
@@ -98,9 +99,11 @@ export function Torta({ voci, diametro = 104, centro, massimo = 7, compatta = fa
 // ── Anello di avanzamento ──────────────────────────────────────────────────
 
 /** Un anello che si riempie: lavori al 70%, unità vendute 3 su 4. `quota` da 0 a 1. */
-export function Anello({ quota, valore, etichetta, sotto, colore = C.navy, diametro = 58 }: {
+export function Anello({ quota, valore, etichetta, sotto, colore: scelto, diametro = 58 }: {
   quota: number | null; valore: string; etichetta: string; sotto?: string; colore?: string; diametro?: number;
 }) {
+  const C = useC();
+  const colore = scelto ?? C.navy;
   const q = quota === null || !Number.isFinite(quota) ? 0 : Math.max(0, Math.min(1, quota));
   const r = diametro / 2;
   return (
@@ -125,6 +128,7 @@ export function Anello({ quota, valore, etichetta, sotto, colore = C.navy, diame
 export function Cascata({ ricavi, costi, larghezza = LARGHEZZA_PAGINA - 18, altezza = 150, massimo = 7 }: {
   ricavi: number; costi: { nome: string; valore: number }[]; larghezza?: number; altezza?: number; massimo?: number;
 }) {
+  const C = useC();
   const passi = passiCascata(ricavi, costi, massimo);
   if (passi.length < 3 && ricavi <= 0) return null;
   const livelli = passi.flatMap((p) => [p.da, p.a]);
@@ -194,6 +198,7 @@ export function Linee({ etichette, serie, larghezza = LARGHEZZA_PAGINA - 18, alt
   etichette: string[]; serie: SerieLinea[]; larghezza?: number; altezza?: number;
   evidenzia?: { indice: number; testo: string } | null; oggi?: number | null;
 }) {
+  const C = useC();
   const n = etichette.length;
   if (n < 2) return null;
   const tutti = serie.flatMap((s) => s.valori.filter((v): v is number => v !== null && Number.isFinite(v)));
@@ -261,6 +266,7 @@ export function Linee({ etichette, serie, larghezza = LARGHEZZA_PAGINA - 18, alt
 export function BarreMensili({ etichette, entrate, uscite, cumulato, larghezza = LARGHEZZA_PAGINA - 18, altezza = 140 }: {
   etichette: string[]; entrate: number[]; uscite: number[]; cumulato?: number[]; larghezza?: number; altezza?: number;
 }) {
+  const C = useC();
   const n = etichette.length;
   if (n === 0) return null;
   const valori = [...entrate, ...uscite.map((u) => -Math.abs(u)), ...(cumulato ?? [])];
@@ -301,9 +307,11 @@ export function BarreMensili({ etichette, entrate, uscite, cumulato, larghezza =
 
 // ── Barre orizzontali: previsto contro stima, per categoria ────────────────
 
-export function BarreConfronto({ righe, nomi = ["Previsto", "Stima finale"], colori = [C.gray300, C.navy] }: {
+export function BarreConfronto({ righe, nomi = ["Previsto", "Stima finale"], colori: scelti }: {
   righe: { nome: string; a: number; b: number }[]; nomi?: [string, string]; colori?: [string, string];
 }) {
+  const C = useC();
+  const colori = scelti ?? [C.gray300, C.navy];
   const utili = righe.filter((r) => Math.abs(r.a) > 0.5 || Math.abs(r.b) > 0.5);
   if (utili.length === 0) return null;
   const max = Math.max(1, ...utili.flatMap((r) => [Math.abs(r.a), Math.abs(r.b)]));
@@ -348,6 +356,7 @@ export function BarraImpilata({ parti, altezza = 10 }: { parti: { nome: string; 
 }
 
 export function LegendaGrafico({ voci }: { voci: { colore: string; testo: string; tratteggio?: boolean }[] }) {
+  const C = useC();
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 3 }}>
       {voci.map((v) => (

@@ -22,13 +22,12 @@ import React from "react";
 import { Document, Page, Text, View, StyleSheet, Image } from "@react-pdf/renderer";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
+import { tavolozzaPdf, type TavolozzaPdf } from "@/components/orders/generali/pdf/tavolozza";
 import { etichettaCausale } from "@/lib/ddt/causaliTrasporto";
 import { personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 
 /* ── Palette (coerente OrdinePDF) ─────────────────────────────────────── */
-const C = {
-  navy: "#1E3A5F",
-  orange: "#F97316",
+const BASE = {
   green: "#16a34a",
   gray50: "#f9fafb",
   gray100: "#f3f4f6",
@@ -39,7 +38,7 @@ const C = {
   white: "#ffffff",
 };
 
-const styles = StyleSheet.create({
+const creaStili = (C: typeof BASE & TavolozzaPdf) => StyleSheet.create({
   page: {
     fontFamily: "Helvetica",
     fontSize: 9,
@@ -210,6 +209,9 @@ const styles = StyleSheet.create({
 /* ── Tipi dati input ─────────────────────────────────────────────────── */
 
 export interface DDTCompanyMittente {
+  /** I due colori di «Marchio e colori»: contano solo se c'è il secondario. */
+  colore?: string | null;
+  coloreSecondario?: string | null;
   name: string;
   /** Per la veste propria dell'azienda, se ne ha una (personalizzazioneDocumenti). */
   company_id?: string | null;
@@ -357,6 +359,9 @@ export function ShipmentDDTPDF({
   firma_digitale,
   platformName = "Edilizia in Cloud",
 }: ShipmentDDTPDFProps) {
+  // Blu e arancio di serie; con due colori aziendali, il marchio e il secondario (tavolozza.ts).
+  const C = { ...BASE, ...tavolozzaPdf(mittente) };
+  const styles = creaStili(C);
   const destinatarioName =
     destinatario.ragione_sociale ||
     [destinatario.nome, destinatario.cognome].filter(Boolean).join(" ") ||

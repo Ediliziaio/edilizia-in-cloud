@@ -74,10 +74,13 @@ Deno.serve(async (req) => {
     // Il logo dell'anagrafica vince; vuoto vale quello aziendale (_shared/logoAzienda.ts).
     const { data: profiloAzienda } = await supabase
       .from("companies")
-      .select("logo_url")
+      .select("logo_url, brand_primary_color, brand_secondary_color")
       .eq("id", doc.company_id)
       .maybeSingle();
     azienda.logo_url = logoDiRiserva(azienda.logo_url, profiloAzienda?.logo_url);
+    // I due colori di «Marchio e colori»: li usa temaFattura se la fattura non ha un colore suo.
+    azienda.brand_primary_color = profiloAzienda?.brand_primary_color ?? null;
+    azienda.brand_secondary_color = profiloAzienda?.brand_secondary_color ?? null;
 
     // Branding dinamico
     const branding = await getBrandingForCompany(supabase, doc.company_id);

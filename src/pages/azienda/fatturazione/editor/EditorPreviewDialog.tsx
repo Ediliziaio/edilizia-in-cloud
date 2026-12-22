@@ -119,7 +119,7 @@ export function EditorPreviewDialog({ state, open, onOpenChange }: Props) {
           ) : (
             <FoglioFatturaAdattabile>
               <div ref={previewRef}>
-                <PreviewFattura documento={state} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={1} />
+                <PreviewFattura documento={state} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={1} />
               </div>
             </FoglioFatturaAdattabile>
           )}

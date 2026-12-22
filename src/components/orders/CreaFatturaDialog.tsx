@@ -2136,7 +2136,7 @@ export function CreaFatturaDialog({
         <aside className="fattura-commessa-anteprima" aria-label={tr("Anteprima PDF della bozza")}>
           <h3 className="border-b px-3 py-2 text-sm font-medium">{tr("Anteprima PDF")}</h3>
           <div className="fattura-commessa-foglio">
-            {open && <PreviewFattura documento={documentoAnteprima} azienda={aziendaFiscale ?? null} logoAziendale={effectiveCompany?.logo_url} scale={1} />}
+            {open && <PreviewFattura documento={documentoAnteprima} azienda={aziendaFiscale ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={1} />}
           </div>
         </aside>
         </div>
@@ -2188,7 +2188,7 @@ export function CreaFatturaDialog({
             <PreviewFattura
               documento={documentoAnteprima}
               azienda={aziendaFiscale ?? null}
-              logoAziendale={effectiveCompany?.logo_url}
+              logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany}
               scale={0.85}
             />
           </div>

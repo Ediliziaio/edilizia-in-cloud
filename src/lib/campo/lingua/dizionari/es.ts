@@ -75977,5 +75977,13 @@ const dizionario: Dizionario = {
   "· copertina, fasce e titoli": "· portada, franjas y títulos",
   "· filetti, numeri dei capitoli, totali e sopratitolo": "· filetes, números de capítulo, totales y antetítulo",
   "Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).": "El color de los botones es demasiado claro para el texto blanco: para que se lea bien se usa un tono más oscuro del mismo color ({primary}).",
+  "Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in": "Se usa en todas partes: plataforma, correos, PDF y portal de clientes. Lo cambias aquí o en",
+  "Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.": "Dos colores, para la plataforma y los documentos: los tonos se adaptan solos.",
+  "Barra laterale e intestazioni; nei PDF copertina e titoli.": "Barra lateral y encabezados; en los PDF, portada y títulos.",
+  "Vuoto: si usa il colore del marchio.": "Vacío: se usa el color de la marca.",
+  "Le immagini si salvano appena le carichi, il resto con «Salva marchio».": "Las imágenes se guardan al subirlas; el resto, con «Guardar marca».",
+  "Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.": "Devuelve colores, nombre y «Powered by» al original. Logo, icono y direcciones se mantienen.",
+  "Si aggiorna mentre scegli.": "Se actualiza mientras eliges.",
+  "Colori dell’azienda": "Colores de la empresa",
 };
 export default dizionario;

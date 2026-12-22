@@ -240,7 +240,7 @@ describe("Marchio: le parole sono in italiano e i campi hanno il loro nome", () 
     expect(screen.getByRole("radio", { name: /Colori standard/ })).toBeChecked();
     expect(screen.getByRole("button", { name: "Usa il colore #1E40AF" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("button", { name: "Usa il colore #0F766E" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("group", { name: "Oppure parti da uno di questi" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Oppure scegli solo il colore del marchio" })).toBeInTheDocument();
   });
 
   it("i tre «Carica» dicono per cosa sono", () => {

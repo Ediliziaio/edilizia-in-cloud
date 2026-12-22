@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
     const companyData: Record<string, unknown> = {
       name: az.nome, vat_number: az.partitaIva, fiscal_code: az.codiceFiscale,
       address: az.via, city: az.citta, zip: az.cap, phone: az.telefono, email: az.email, logo_url: az.logo,
+      brand_primary_color: az.colore ?? null, brand_secondary_color: az.coloreSecondario ?? null,
     };
     // I dati fiscali veri dell'azienda stanno sull'anagrafica, non su `companies`:
     // leggendo solo quest'ultima, al cliente arrivava un'email intestata «Azienda».

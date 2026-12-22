@@ -32,7 +32,7 @@ import { riepilogoRendiconto, type CantiereDelRendiconto } from "@/lib/appalto/f
 import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
 import type { CantiereAllegato } from "@/lib/appalto/giornaleAllegato";
 import {
-  Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
+  Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, evidenzaPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
 } from "@/components/documenti/stileDocumentoPdf";
 
 const styles = StyleSheet.create({
@@ -104,6 +104,8 @@ export interface RendicontoAzienda {
   logo_url?: string | null;
   /** Il colore principale dell'azienda: l'accento del documento, se si legge su bianco. */
   colore?: string | null;
+  /** Il secondario dell'azienda, se scelto: filetto, totale e netto. */
+  coloreSecondario?: string | null;
 }
 
 export interface RendicontoCommittente {
@@ -267,6 +269,7 @@ export function RendicontoAppaltoPDF({
   // Lo stile unico (10/11/2026): il logo su bianco a sinistra, senza ripetere il nome; senza logo il nome. La veste
   // propria (Vulcano) decide la misura del logo e il piè; i Modelli PDF la scalano e la spostano.
   const accento = accentoPdf(companyId, m.colore || azienda.colore);
+  const evidenza = evidenzaPdf(companyId, { marchio: azienda.colore, secondario: azienda.coloreSecondario, modello: m.colore });
   const righePiede = societarie.length ? societarie : [azienda.name];
   const margineBasso = margineInferioreDocumento(companyId, righePiede.length);
   /** Il piè, uguale su ogni foglio: nota di pagina e numerazione come li vuole il modello. */
@@ -276,7 +279,7 @@ export function RendicontoAppaltoPDF({
   );
   /** La testata, uguale sui due fogli: titolo del modello, logo con la sua misura e il suo posto. */
   const testata = (titolo: string, sotto: string[]) => (
-    <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
+    <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={evidenza}
       titolo={titolo} sotto={sotto} scalaLogo={m.scalaLogo} allineamentoLogo={m.allineamentoLogo}
       carattereGrassetto={carattere.grassetto} />
   );
@@ -299,7 +302,7 @@ export function RendicontoAppaltoPDF({
         {piede}
 
         {/* 1-2. Testata: chi manda il rendiconto, e che rendiconto è */}
-        <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
+        <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={evidenza}
           titolo={m.titolo || "Rendiconto lavori in appalto"} sotto={sotto} stato={statoEtichetta}
           scalaLogo={m.scalaLogo} allineamentoLogo={m.allineamentoLogo} carattereGrassetto={carattere.grassetto} />
 
@@ -353,7 +356,7 @@ export function RendicontoAppaltoPDF({
             {riepilogo.ore > 0 ? <Numero etichetta="Ore lavorate" valore={quantita(riepilogo.ore)} fondo={fondo} grassetto={carattere.grassetto} /> : null}
             {riepilogo.giornate > 0 ? <Numero etichetta="Giornate" valore={quantita(riepilogo.giornate)} fondo={fondo} grassetto={carattere.grassetto} /> : null}
             <Numero etichetta={cantieri.length === 1 ? "Cantiere" : "Cantieri"} valore={String(cantieri.length)} fondo={fondo} grassetto={carattere.grassetto} />
-            <Numero etichetta="Totale" valore={`€ ${soldi(totale)}`} accento={accento} fondo={fondo} grassetto={carattere.grassetto} />
+            <Numero etichetta="Totale" valore={`€ ${soldi(totale)}`} accento={evidenza} fondo={fondo} grassetto={carattere.grassetto} />
           </View>
           <View style={[styles.thead, fondo ? { backgroundColor: fondo } : {}]}>
             <Text style={[styles.th, styles.rDesc, G]}>Voce</Text>
@@ -439,7 +442,7 @@ export function RendicontoAppaltoPDF({
           ) : null}
           <View style={styles.totaleNetto}>
             <Text style={[styles.nettoLabel, G]}>Netto da fatturare</Text>
-            <Text style={[st.rNumero, G, { color: accento }]}>€ {soldi(netto)}</Text>
+            <Text style={[st.rNumero, G, { color: evidenza }]}>€ {soldi(netto)}</Text>
           </View>
           <Text style={[st.nota, { marginTop: 3 }]}>{NOTA_TOTALE_RENDICONTO}</Text>
         </View>

@@ -16,7 +16,7 @@ import {
   codiciElenco, elencoCantiereSenzaCifre, normaInversioneContratto, riepilogoEconomicoContratto, testoComprende, totaleElencoLavori, type DatiContrattoSubappalto,
 } from "@/lib/subappaltatori/contrattoSubappaltoHtml";
 import {
-  Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
+  Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, evidenzaPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
 } from "@/components/documenti/stileDocumentoPdf";
 
 Font.registerHyphenationCallback((word) => [word]);
@@ -85,6 +85,7 @@ export function RigaEcoTotale({ label, valore, accento }: { label: string; valor
 export function ContrattoSubappaltoPDF({ d }: { d: DatiContrattoSubappalto }) {
   const companyId = d.veste?.companyId ?? null;
   const accento = accentoPdf(companyId, d.veste?.colore);
+  const evidenza = evidenzaPdf(companyId, { marchio: d.veste?.colore, secondario: d.veste?.coloreSecondario });
   const articoli = articoliContratto(d);
   const eco = riepilogoEconomicoContratto(d);
   const a = d.committente;
@@ -108,7 +109,7 @@ export function ContrattoSubappaltoPDF({ d }: { d: DatiContrattoSubappalto }) {
         {/* Il piè sta per primo: dopo un contenuto su più fogli react-pdf lo disegnava fuori pagina. */}
         <PiedeDocumento righe={righePiede} companyId={pieConVeste} riferimento={riferimento} />
         {/* Testata su ogni foglio: logo (o nome) e il titolo. */}
-        <TestataDocumento fixed logo={d.veste?.logoUrl} ragioneSociale={a.ragioneSociale} companyId={companyId} accento={accento}
+        <TestataDocumento fixed logo={d.veste?.logoUrl} ragioneSociale={a.ragioneSociale} companyId={companyId} accento={evidenza}
           titolo="Contratto di subappalto"
           sotto={[[d.numero && `N. ${d.numero}`, `stipulato il ${dataContratto(d.dataStipula)}`].filter(Boolean).join(" · "), d.commessa.codice && `Commessa ${d.commessa.codice}`]} />
 
@@ -186,7 +187,7 @@ export function ContrattoSubappaltoPDF({ d }: { d: DatiContrattoSubappalto }) {
           />
           {!eco.reverseCharge && <RigaEco label="Totale fattura" valore={euroContratto(eco.totaleFattura)} forte />}
           {eco.ritenutaPct > 0 && <RigaEco label={`Ritenuta di garanzia ${eco.ritenutaPct}% (svincolo dopo ${d.durataGaranziaMesi} mesi)`} valore={`- ${euroContratto(eco.ritenuta)}`} colore={colore.avviso} />}
-          <RigaEcoTotale label={eco.ritenutaPct > 0 ? "Da pagare ai SAL, al netto della ritenuta" : "Da pagare ai SAL"} valore={euroContratto(eco.nettoAiSal)} accento={accento} />
+          <RigaEcoTotale label={eco.ritenutaPct > 0 ? "Da pagare ai SAL, al netto della ritenuta" : "Da pagare ai SAL"} valore={euroContratto(eco.nettoAiSal)} accento={evidenza} />
           <Text style={s.ecoNota}>
             <Text style={s.bold}>Modalità di pagamento: </Text>
             {d.modalitaPagamento?.trim() || "SAL dell'elenco pagamenti allegato; fattura pagata entro 7 giorni lavorativi dalla consegna nel cassetto fiscale dell'Affidataria."}
@@ -231,13 +232,13 @@ export async function generaPdfContrattoSubappalto(d: DatiContrattoSubappalto): 
 export async function generaPdfElencoCantiere(d: DatiContrattoSubappalto): Promise<Blob> {
   const gruppi = elencoCantiereSenzaCifre(d);
   const companyId = d.veste?.companyId ?? null;
-  const accento = accentoPdf(companyId, d.veste?.colore);
+  const evidenza = evidenzaPdf(companyId, { marchio: d.veste?.colore, secondario: d.veste?.coloreSecondario });
   const righePiede = [d.committente.ragioneSociale].filter(Boolean);
   return pdf(
     <Document title={`Elenco lavori ${d.commessa.codice}`} author={d.committente.ragioneSociale} producer="Edilizia in Cloud">
       <Page size="A4" style={[s.pagina, { paddingBottom: margineInferioreDocumento(null, righePiede.length) }]}>
         <PiedeDocumento righe={righePiede} />
-        <TestataDocumento logo={d.veste?.logoUrl} ragioneSociale={d.committente.ragioneSociale} companyId={companyId} accento={accento}
+        <TestataDocumento logo={d.veste?.logoUrl} ragioneSociale={d.committente.ragioneSociale} companyId={companyId} accento={evidenza}
           titolo="Elenco lavori"
           sotto={[[`ditta ${d.subappaltatore.ragioneSociale}`, `commessa ${d.commessa.codice}`].join(" · "), d.commessa.indirizzoCantiere && `cantiere ${d.commessa.indirizzoCantiere}`]} />
         <View style={s.tTesta} fixed>
