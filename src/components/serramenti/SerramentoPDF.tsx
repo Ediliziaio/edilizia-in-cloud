@@ -59,7 +59,7 @@ import { lavoriDiversiDalCliente } from "@/lib/preventivatore/indirizzoLavori";
 import { testoScelta } from "@/lib/listino/scelteVariante";
 import { schedaPosizione, titoloConLinea } from "@/lib/serramenti/schedaPosizione";
 import { inchiostroSuBianco, testoSopra } from "@/lib/pdf/contrastoColori";
-import { coloreDelDocumento, fondoPerTestoBianco, scurisci, testoSuChiaro, testoSuScuro } from "../../../supabase/functions/_shared/temaColori";
+import { coloreDelDocumento, fondoPerTestoBianco, scurisci, secondarioDelMarchio, testoSuChiaro, testoSuScuro } from "../../../supabase/functions/_shared/temaColori";
 import { clausoleDaApprovare, condizioniStandard, MODULO_RECESSO, perArticoli, righeDaStampare, righeDelleCondizioni } from "../../../supabase/functions/_shared/condizioniStandard";
 import { condizioniTolteDalPdf } from "@/lib/preventivi/condizioniDelPreventivo";
 import {
@@ -125,9 +125,11 @@ function fondoCopertinaDiSerie(primary: string): string {
   return scurisci(fondoPerTestoBianco(primary), 0.62);
 }
 
-function makePalette(primary: string, accent = DEFAULT_ACCENT) {
+function makePalette(primary: string, secondary: string | null = null, accent = DEFAULT_ACCENT) {
   const safePrimary = normalizeHexColor(primary, DEFAULT_PRIMARY) ?? DEFAULT_PRIMARY;
   const safeAccent = normalizeHexColor(accent, DEFAULT_ACCENT) ?? DEFAULT_ACCENT;
+  // Il secondo colore dell'azienda: occhielli, filetti, numeri e totali. Senza, è il primario.
+  const safeSecondary = normalizeHexColor(secondary, safePrimary) ?? safePrimary;
   return {
     primary: safePrimary,
     accent: safeAccent,
@@ -137,6 +139,10 @@ function makePalette(primary: string, accent = DEFAULT_ACCENT) {
     // finché si leggono; con un colore chiaro (il lime di Renova) no.
     ink: inchiostroSuBianco(safePrimary),
     onPrimary: testoSopra(safePrimary),
+    secondario: safeSecondary,
+    secondarioLight: hexToTint(safeSecondary, 0.92),
+    inkSecondario: inchiostroSuBianco(safeSecondary),
+    onSecondario: testoSopra(safeSecondary),
     coverBg: fondoCopertinaDiSerie(safePrimary),
     white: "#FFFFFF",
     gray50: "#F8FAFC",
@@ -329,7 +335,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     // Tipografia pagine
     pageEyebrow: {
       fontSize: 9,
-      color: C.ink,
+      color: C.inkSecondario,
       fontWeight: 700,
       letterSpacing: 1.3,
       textTransform: "uppercase" as const,
@@ -394,7 +400,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     bulletItem: { flexDirection: "row", marginBottom: 10, alignItems: "flex-start" },
     bulletDot: {
       width: 5, height: 5, borderRadius: 2.5,
-      backgroundColor: C.primary, marginTop: 6, marginRight: 9,
+      backgroundColor: C.secondario, marginTop: 6, marginRight: 9,
     },
     bulletContent: { flex: 1 },
     bulletTitle: { fontSize: 11, fontWeight: 700, color: C.gray900, marginBottom: 2 },
@@ -409,36 +415,36 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       paddingVertical: 12,
       backgroundColor: C.gray50,
       borderRadius: 6,
-      borderLeft: `3pt solid ${C.primary}`,
+      borderLeft: `3pt solid ${C.secondario}`,
     },
 
     // Prezzo big
     priceBox: {
-      backgroundColor: C.primaryLight,
+      backgroundColor: C.secondarioLight,
       borderRadius: 10,
       padding: 22,
       marginTop: 6,
       marginBottom: 18,
     },
     priceBoxCompact: {
-      backgroundColor: C.primaryLight,
+      backgroundColor: C.secondarioLight,
       borderRadius: 3,
       padding: 16,
       marginTop: 4,
       marginBottom: 10,
-      borderLeft: `3pt solid ${C.primary}`,
+      borderLeft: `3pt solid ${C.secondario}`,
     },
     priceLabel: {
       fontSize: 9,
-      color: C.ink,
+      color: C.inkSecondario,
       fontWeight: 700,
       textTransform: "uppercase" as const,
       letterSpacing: 0.9,
       marginBottom: 6,
     },
-    priceValue: { fontSize: 28, fontWeight: 800, color: C.ink },
-    priceValueCompact: { fontSize: 26, fontWeight: 800, color: C.ink, lineHeight: 1.08 },
-    priceSuffix: { fontSize: 11, color: C.ink, marginLeft: 8, fontWeight: 500 },
+    priceValue: { fontSize: 28, fontWeight: 800, color: C.inkSecondario },
+    priceValueCompact: { fontSize: 26, fontWeight: 800, color: C.inkSecondario, lineHeight: 1.08 },
+    priceSuffix: { fontSize: 11, color: C.inkSecondario, marginLeft: 8, fontWeight: 500 },
     priceFinePrint: { fontSize: 7.5, color: C.gray500, marginTop: 5, lineHeight: 1.35, fontStyle: "italic" as const },
 
     // Milestone 7: highlight rata mensile + netto post-fiscale dentro priceBox.
@@ -447,20 +453,20 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       flexDirection: "row",
       marginTop: 12,
       paddingTop: 10,
-      borderTop: `0.5pt solid ${C.primary}`,
+      borderTop: `0.5pt solid ${C.secondario}`,
       gap: 18,
     },
     priceExtraItem: { flex: 1 },
     priceExtraLabel: {
       fontSize: 8,
-      color: C.ink,
+      color: C.inkSecondario,
       textTransform: "uppercase" as const,
       letterSpacing: 0.6,
       fontWeight: 700,
       marginBottom: 2,
     },
-    priceExtraValue: { fontSize: 14, color: C.ink, fontWeight: 800 },
-    priceExtraSub: { fontSize: 7.5, color: C.ink, marginTop: 1 },
+    priceExtraValue: { fontSize: 14, color: C.inkSecondario, fontWeight: 800 },
+    priceExtraSub: { fontSize: 7.5, color: C.inkSecondario, marginTop: 1 },
 
     // Milestone 8: la tabella ecobonus 10 anni è una TabellaAnni (anni in colonna).
     ecobonusFootnote: { fontSize: 7.5, color: C.gray500, marginTop: 8, fontStyle: "italic" as const },
@@ -487,16 +493,16 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     },
     payStepIdxBox: {
       width: 24, height: 24, borderRadius: 12,
-      backgroundColor: C.primary,
+      backgroundColor: C.secondario,
       alignItems: "center", justifyContent: "center",
       marginRight: 12,
     },
-    payStepIdxText: { color: C.onPrimary, fontSize: 10, fontWeight: 700 },
+    payStepIdxText: { color: C.onSecondario, fontSize: 10, fontWeight: 700 },
     payStepBody: { flex: 1, paddingRight: 8 },
     payStepLabel: { fontSize: 10.5, fontWeight: 700, color: C.gray900 },
     payStepWhen: { fontSize: 9, color: C.gray500, marginTop: 2 },
     payStepRight: { width: 95, alignItems: "flex-end" },
-    payStepPct: { fontSize: 13, fontWeight: 700, color: C.ink },
+    payStepPct: { fontSize: 13, fontWeight: 700, color: C.inkSecondario },
     payStepAmount: { fontSize: 8.5, color: C.gray500, marginTop: 2 },
 
     // Milestone 6: timeline orizzontale schema pagamento.
@@ -514,18 +520,18 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       paddingHorizontal: 4,
       borderRadius: 6,
       backgroundColor: C.gray50,
-      borderBottom: `2pt solid ${C.primary}`,
+      borderBottom: `2pt solid ${C.secondario}`,
     },
     payTimelineIdx: {
       width: 22, height: 22, borderRadius: 11,
-      backgroundColor: C.primary,
+      backgroundColor: C.secondario,
       alignItems: "center", justifyContent: "center",
       marginBottom: 4,
     },
-    payTimelineIdxText: { color: C.onPrimary, fontSize: 9, fontWeight: 700 },
+    payTimelineIdxText: { color: C.onSecondario, fontSize: 9, fontWeight: 700 },
     payTimelineLabel: { fontSize: 8.5, fontWeight: 700, color: C.gray900, textAlign: "center" as const, marginBottom: 2 },
     payTimelineWhen: { fontSize: 7, color: C.gray500, textAlign: "center" as const, marginBottom: 4 },
-    payTimelinePct: { fontSize: 16, fontWeight: 700, color: C.ink, marginTop: 2 },
+    payTimelinePct: { fontSize: 16, fontWeight: 700, color: C.inkSecondario, marginTop: 2 },
     payTimelineAmount: { fontSize: 7.5, color: C.gray500, marginTop: 1 },
 
     // Finanziamento
@@ -541,7 +547,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       fontSize: 8.5, color: C.gray500, fontWeight: 700,
       textTransform: "uppercase" as const, letterSpacing: 0.7, marginBottom: 6,
     },
-    finCardValue: { fontSize: 20, fontWeight: 800, color: C.ink },
+    finCardValue: { fontSize: 20, fontWeight: 800, color: C.inkSecondario },
     finCardSub: { fontSize: 8.5, color: C.gray500, marginTop: 3 },
 
     // Tabella prodotti
@@ -729,9 +735,9 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       padding: 10,
       backgroundColor: C.gray50,
       borderRadius: 6,
-      borderLeft: `2pt solid ${C.primary}`,
+      borderLeft: `2pt solid ${C.secondario}`,
     },
-    articoloNoteLabel: { fontSize: 8, color: C.ink, fontWeight: 700, textTransform: "uppercase" as const, marginBottom: 3 },
+    articoloNoteLabel: { fontSize: 8, color: C.inkSecondario, fontWeight: 700, textTransform: "uppercase" as const, marginBottom: 3 },
     articoloNoteText: { fontSize: 9.5, color: C.gray700, lineHeight: 1.5 },
 
     // Milestone 10: "Perché noi" data-driven — riga di big-number cards.
@@ -744,19 +750,19 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     },
     percheNoiMetricaCard: {
       flex: 1,
-      backgroundColor: C.primaryLight,
+      backgroundColor: C.secondarioLight,
       borderRadius: 8,
       paddingVertical: 12,
       paddingHorizontal: 8,
       alignItems: "center" as const,
-      borderTop: `2pt solid ${C.primary}`,
+      borderTop: `2pt solid ${C.secondario}`,
     },
     percheNoiMetricaIcon: { fontSize: 16, marginBottom: 4 },
-    percheNoiMetricaValue: { fontSize: 20, fontWeight: 800, color: C.ink, textAlign: "center" as const },
-    percheNoiMetricaSuffix: { fontSize: 11, fontWeight: 600, color: C.ink },
+    percheNoiMetricaValue: { fontSize: 20, fontWeight: 800, color: C.inkSecondario, textAlign: "center" as const },
+    percheNoiMetricaSuffix: { fontSize: 11, fontWeight: 600, color: C.inkSecondario },
     percheNoiMetricaLabel: {
       fontSize: 8,
-      color: C.ink,
+      color: C.inkSecondario,
       textAlign: "center" as const,
       marginTop: 3,
       textTransform: "uppercase" as const,
@@ -878,7 +884,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     testimonialBox: {
       marginBottom: 12,
       paddingLeft: 14,
-      borderLeft: `2pt solid ${C.primary}`,
+      borderLeft: `2pt solid ${C.secondario}`,
     },
     testimonialQuote: { fontSize: 10, fontStyle: "italic" as const, color: C.gray700, lineHeight: 1.55 },
     testimonialAuthor: { fontSize: 8.5, color: C.gray500, marginTop: 4 },
@@ -887,14 +893,14 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
     // Garanzie: griglia 2 colonne con badge
     garanziaCard: {
       width: "48%",
-      borderTop: `1pt solid ${C.primary}`,
+      borderTop: `1pt solid ${C.secondario}`,
       paddingVertical: 11,
       paddingRight: 12,
       marginBottom: 6,
     },
     garanziaIcon: {
       width: 32, height: 32, borderRadius: 16,
-      backgroundColor: C.primary,
+      backgroundColor: C.secondario,
       alignItems: "center" as const, justifyContent: "center" as const,
       marginBottom: 8,
     },
@@ -912,7 +918,7 @@ function makeStyles(C: ReturnType<typeof makePalette>) {
       letterSpacing: 1, textTransform: "uppercase" as const, marginBottom: 4,
     },
     urgenzaTitle: { fontSize: 14, fontWeight: 700, color: C.gray900, marginBottom: 3 },
-    urgenzaScadenza: { fontSize: 12, fontWeight: 700, color: C.ink },
+    urgenzaScadenza: { fontSize: 12, fontWeight: 700, color: C.inkSecondario },
     urgenzaDesc: { fontSize: 9, color: C.gray700, marginTop: 4, lineHeight: 1.4 },
 
     // Confronto Prima/Dopo
@@ -1787,7 +1793,7 @@ function SezioneBlocco({ blocco, foto, C, styles, moduloLocale = false, fotoTecn
         <Text style={[styles.pageTitle, { fontSize: 26, marginBottom: 6 }]}>
           {spezzaAccento(blocco.titolo).map((pezzo, i) => (
             pezzo.accento
-              ? <Text key={i} style={{ color: C.ink, fontStyle: "italic" as const }}>{pezzo.testo}</Text>
+              ? <Text key={i} style={{ color: C.inkSecondario, fontStyle: "italic" as const }}>{pezzo.testo}</Text>
               : <Text key={i}>{pezzo.testo}</Text>
           ))}
         </Text>
@@ -1805,8 +1811,8 @@ function SezioneBlocco({ blocco, foto, C, styles, moduloLocale = false, fotoTecn
               {blocco.voci.map((x, i) => (
                 <View key={i} wrap={false} style={{ marginBottom: 12 }}>
                   <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-                    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: C.primaryLight, alignItems: "center", justifyContent: "center", marginRight: 6 }}>
-                      {x.icona ? <IconaPdf nome={x.icona} colore={C.ink} lato={9} /> : null}
+                    <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: C.secondarioLight, alignItems: "center", justifyContent: "center", marginRight: 6 }}>
+                      {x.icona ? <IconaPdf nome={x.icona} colore={C.inkSecondario} lato={9} /> : null}
                     </View>
                     <Text style={{ flex: 1, fontSize: 10.5, fontWeight: 700, color: C.gray900, lineHeight: 1.3, paddingTop: 1 }}>{x.titolo}</Text>
                   </View>
@@ -1833,8 +1839,8 @@ function SezioneBlocco({ blocco, foto, C, styles, moduloLocale = false, fotoTecn
       {schema && blocco.nota ? <Text style={{ fontSize: 8, color: C.gray500, lineHeight: 1.35, marginBottom: 12 }}>{blocco.nota}</Text> : null}
       {moduloLocale && !schema && foto.length === 0 && blocco.voci.length <= 4 ? blocco.voci.map((x, i) => (
         <View key={i} wrap={false} style={{ flexDirection: "row", minHeight: 94, padding: 16, marginBottom: 12, borderRadius: 8, backgroundColor: C.gray50 }}>
-          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.primaryLight, alignItems: "center", justifyContent: "center", marginRight: 14 }}>
-            {x.icona ? <IconaPdf nome={x.icona} colore={C.ink} lato={17} /> : null}
+          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.secondarioLight, alignItems: "center", justifyContent: "center", marginRight: 14 }}>
+            {x.icona ? <IconaPdf nome={x.icona} colore={C.inkSecondario} lato={17} /> : null}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 13, fontWeight: 700, color: C.gray900, lineHeight: 1.3 }}>{x.titolo}</Text>
@@ -1845,8 +1851,8 @@ function SezioneBlocco({ blocco, foto, C, styles, moduloLocale = false, fotoTecn
         <View key={r} wrap={false} style={{ flexDirection: "row", marginBottom: colonne === 2 ? 16 : 11 }}>
           {riga.map((x, i) => (
             <View key={i} style={{ width: larghezza, marginLeft: i === 0 ? 0 : spazio, flexDirection: "row" }}>
-              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.primaryLight, alignItems: "center", justifyContent: "center", marginRight: 9 }}>
-                {x.icona ? <IconaPdf nome={x.icona} colore={C.ink} lato={13} /> : null}
+              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: C.secondarioLight, alignItems: "center", justifyContent: "center", marginRight: 9 }}>
+                {x.icona ? <IconaPdf nome={x.icona} colore={C.inkSecondario} lato={13} /> : null}
               </View>
               <View style={{ flex: 1, paddingTop: x.testo ? 1 : 7 }}>
                 <Text style={{ fontSize: 10.5, fontWeight: 700, color: C.gray900, lineHeight: 1.3 }}>{schema ? `${String(r * colonne + i + 1).padStart(2, "0")} · ` : ""}{x.titolo}</Text>
@@ -2073,6 +2079,8 @@ export interface SerramentoPDFProps {
     brand_logo_dark_url?: string | null;
     /** Colore del marchio (Brand & Azienda): vale finché il modello resta al verde di fabbrica. */
     brand_primary_color?: string | null;
+    /** Il secondo colore (bottoni ed evidenze): vuoto = come il marchio. */
+    brand_secondary_color?: string | null;
     website?: string | null;
     /** Il voto su Google, Trustpilot… (companies.recensioni_online). */
     recensioni_online?: unknown;
@@ -2188,7 +2196,8 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     logoAzienda: company?.logo_url,
   });
   const primaryColor = coloreDelDocumento(template?.colore_primario, company?.brand_primary_color, DEFAULT_PRIMARY) ?? DEFAULT_PRIMARY;
-  const C = makePalette(primaryColor);
+  const coloreSecondario = secondarioDelMarchio(template?.colore_primario, company?.brand_primary_color, company?.brand_secondary_color, DEFAULT_PRIMARY);
+  const C = makePalette(primaryColor, coloreSecondario);
   // Local intervention models have a compact, neutral layout. Existing company
   // templates keep their current typography and commercial presentation.
   const isLocalModule = template?.id?.startsWith("local-serramenti-") === true;
@@ -2293,6 +2302,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
     ? Math.max(10, Math.min(15, tpl.pdf_cover_subtitle_size))
     : 13;
   const coverTextColor = normalizeHexColor(tpl.pdf_cover_text_color, "#FFFFFF") ?? "#FFFFFF";
+  // (Vale per il secondario dell'azienda, quando c'è.)
   // L'occhiello senza un colore scelto prendeva il primario così com'è: con un
   // marchio nero (Ser Style) usciva nero sul fondo scuro, cioè non usciva. Ora il
   // primario si schiarisce finché si legge sul fondo della copertina.
@@ -2301,8 +2311,8 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   const fondoSottoIlTesto = coverImageUrl ? "#1F2937" : (coverBgColor ?? C.coverBg);
   const coverEyebrowColor = normalizeHexColor(tpl.pdf_cover_eyebrow_color, null)
     ?? (testoSopra(fondoSottoIlTesto) === "#FFFFFF"
-      ? testoSuScuro(C.primary, fondoSottoIlTesto, 4.5)
-      : testoSuChiaro(C.primary, fondoSottoIlTesto, 4.5));
+      ? testoSuScuro(C.secondario, fondoSottoIlTesto, 4.5)
+      : testoSuChiaro(C.secondario, fondoSottoIlTesto, 4.5));
   // Il cartellino «Preparato per» riprende l'occhiello: un accento solo in
   // copertina, quello dell'azienda. Prima, senza un colore scelto, era ambra.
   const coverAccento = coverEyebrowColor;
@@ -2599,7 +2609,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
   const paginaRecensioniAccesa = normalizePdfPagesOrder((tpl.pdf_pages_order ?? null) as SrPdfPageOrderItem[] | null)
     .some((pg) => pg.id === "recensioni" && pg.visible);
   const recensioniInPagina = paginaRecensioniAccesa && (votiOnline.length > 0 || paroleClienti.length > 0);
-  const temaProve = creaTema({ primario: primaryColor, tipografia: "lineare" });
+  const temaProve = creaTema({ primario: primaryColor, secondario: coloreSecondario, tipografia: "lineare" });
   const piani = pianiFinanziamentoPdf(Boolean(schemaCfg?.hasFinanziamento), p.fin_piani);
   const finanziamentoCompatto = mostraRataMensile && piani.length === 1;
   // Prima & Dopo: situazione (foto attuale del cliente) vs render (AI)
@@ -2784,7 +2794,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                   {garanzie.slice(0, 6).map((g, i) => (
                     <View key={i} style={styles.garanziaCard} wrap={false}>
                       <View style={styles.garanziaIcon}>
-                        <GaranziaIconSvg kind={g.icona} color={C.onPrimary} />
+                        <GaranziaIconSvg kind={g.icona} color={C.onSecondario} />
                       </View>
                       <Text style={styles.garanziaTitolo}>{g.titolo}</Text>
                       <Text style={styles.garanziaDesc}>{g.descrizione}</Text>
@@ -4109,11 +4119,11 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                     Trattino ASCII e non il segno meno U+2212, che in Helvetica
                     sparisce. */}
                 {mostraRigaSconto && (
-                  <Text style={{ fontSize: 9, color: C.ink, marginTop: 4 }}>
+                  <Text style={{ fontSize: 9, color: C.inkSecondario, marginTop: 4 }}>
                     Prezzo € {fmtEuro(prezzoPienoPdf, 2)} · Sconto{scontoSoloPct ? ` ${fmtScontoPct(scontoPctPdf)}%` : ""} - € {fmtEuro(scontoPdf, 2)}
                   </Text>
                 )}
-                <Text style={{ fontSize: 9, color: C.ink, marginTop: mostraRigaSconto ? 2 : 4 }}>
+                <Text style={{ fontSize: 9, color: C.inkSecondario, marginTop: mostraRigaSconto ? 2 : 4 }}>
                   Imponibile € {fmtEuro(totaleImponibile, 2)} · IVA € {fmtEuro(totaleIva, 2)}
                 </Text>
                 {/* Nota IVA: spiega l'aliquota applicata. Per IVA mista
@@ -4419,7 +4429,7 @@ export function SerramentoPDF(propsGrezze: SerramentoPDFProps) {
                             <Text style={[styles.finCardTitle, { color: positivo ? C.successText : C.gray500 }]}>
                               Saldo teorico / mese
                             </Text>
-                            <Text style={[styles.finCardValue, { color: positivo ? C.successText : C.ink, fontSize: 17 }]}>
+                            <Text style={[styles.finCardValue, { color: positivo ? C.successText : C.inkSecondario, fontSize: 17 }]}>
                               {`${positivo ? "+" : "-"}€ ${fmtEuro(Math.abs(costoNetto), 2)}`}
                             </Text>
                             <Text style={[styles.finCardSub, { color: positivo ? C.successText : C.gray500 }]}>
