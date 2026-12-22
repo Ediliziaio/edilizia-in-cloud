@@ -114,8 +114,8 @@ const creaStili = (C: typeof BASE & TavolozzaPdf) => StyleSheet.create({
   trasportoLabel: { fontSize: 7, color: C.gray500, textTransform: "uppercase" as const, marginBottom: 1 },
   trasportoValue: { fontSize: 9, color: C.gray900, fontFamily: "Helvetica-Bold" },
   vettoreBox: {
-    backgroundColor: "#fff7ed",
-    border: `0.5pt solid #fed7aa`,
+    backgroundColor: C.orangeChiaro,
+    border: `0.5pt solid ${C.orangeBordo}`,
     borderRadius: 4,
     padding: 10,
     marginBottom: 14,

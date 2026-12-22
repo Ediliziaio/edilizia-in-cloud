@@ -961,11 +961,11 @@ export default function SettingsBranding() {
                   dove non serve). In alto e non in basso: da telefono la barra di navigazione galleggia sul fondo. */}
               <div
                 className={cn(
-                  "settings-save-bar sticky top-2 z-20 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border px-3 py-2 transition-colors",
-                  barraInUso ? "bg-card/95 shadow-sm backdrop-blur" : "border-transparent bg-transparent px-0 max-sm:hidden",
+                  "flex flex-wrap items-center justify-end gap-3 px-4 py-3",
+                  barraInUso ? "settings-save-bar" : "border border-transparent max-sm:hidden",
                 )}
               >
-                <p role="status" className="mr-auto min-w-0 text-xs">
+                <p role="status" className="mr-auto min-w-0 text-xs max-sm:basis-full">
                   {isDirty ? (
                     <span className="text-amber-700">{t("Modifiche non salvate")}</span>
                   ) : syncNeeded ? (
@@ -991,7 +991,7 @@ export default function SettingsBranding() {
                     <div className="space-y-1.5">
                       <TitoloRiquadro className="text-base">{t("Colori")}</TitoloRiquadro>
                       <CardDescription>{t("Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.")}</CardDescription>
-                      {!canChangeColors && (
+                      {!canChangeColors && !wlGate.isLoading && (
                         <CardDescription className="text-amber-600">{t("Il tuo piano ({name}) non include i colori personalizzati.", { name: String(wlGate.name ?? "") })}</CardDescription>
                       )}
                     </div>
@@ -1005,7 +1005,7 @@ export default function SettingsBranding() {
                       {([["standard", "Colori standard"], ["personalizzati", "Colori personalizzati"]] as const).map(([valore, nome]) => (
                         <label key={valore} htmlFor={`bnd-colori-${valore}`}
                           className="relative flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-center text-xs font-medium text-muted-foreground transition-colors focus-within:ring-2 focus-within:ring-ring has-[[data-state=checked]]:bg-background has-[[data-state=checked]]:text-foreground has-[[data-state=checked]]:shadow-sm has-[:disabled]:cursor-not-allowed">
-                          <RadioGroupItem id={`bnd-colori-${valore}`} value={valore} className="absolute inset-0 h-full w-full cursor-[inherit] opacity-0" />
+                          <RadioGroupItem id={`bnd-colori-${valore}`} value={valore} className="absolute inset-0 h-full w-full cursor-[inherit] opacity-0 disabled:opacity-0" />
                           {t(nome)}
                         </label>
                       ))}
@@ -1202,7 +1202,7 @@ export default function SettingsBranding() {
                           disabled={!canEdit || !canLoginPage}
                         />
                         {brand.brand_login_bg_url && <Button variant="ghost" size="sm" disabled={!canEdit || !canLoginPage} onClick={() => handleRemoveImage("brand_login_bg_url")} aria-label={t("Rimuovi lo sfondo della pagina di accesso")}>{t("Rimuovi")}</Button>}
-                        {!canLoginPage && <p className="text-[10px] text-amber-600">{t("Non incluso nel tuo piano")}</p>}
+                        {!canLoginPage && !wlGate.isLoading && <p className="text-[10px] text-amber-600">{t("Non incluso nel tuo piano")}</p>}
                       </div>
                     </div>
 
@@ -1210,7 +1210,7 @@ export default function SettingsBranding() {
                       <div className="min-w-0">
                         <Label htmlFor="bnd-hide-pby">{t("Nascondi «Powered by EdiliziaInCloud»")}</Label>
                         <p className="text-xs text-muted-foreground">{t("Toglie la scritta «Powered by EdiliziaInCloud» dalla piattaforma e dalle email.")}</p>
-                        {!canHidePoweredBy && <p className="text-[10px] text-amber-600 mt-1">{t("Non incluso nel tuo piano")}</p>}
+                        {!canHidePoweredBy && !wlGate.isLoading && <p className="text-[10px] text-amber-600 mt-1">{t("Non incluso nel tuo piano")}</p>}
                       </div>
                       <Switch
                         id="bnd-hide-pby"

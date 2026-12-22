@@ -18,10 +18,14 @@ export interface TavolozzaPdf {
   orange: string;
   /** Le evidenze scritte sopra una fascia piena. */
   orangeSuFascia: string;
+  /** Sfondo e bordo tenui di un riquadro in evidenza. */
+  orangeChiaro: string;
+  orangeBordo: string;
 }
 
 export const TAVOLOZZA_DI_SERIE: TavolozzaPdf = Object.freeze({
   navy: "#1E3A5F", navyChiaro: "#dbe4ef", orange: "#F97316", orangeSuFascia: "#F97316",
+  orangeChiaro: "#fff7ed", orangeBordo: "#fed7aa",
 });
 
 export function tavolozzaPdf(azienda?: ColoriAziendaPdf | null): TavolozzaPdf {
@@ -32,7 +36,10 @@ export function tavolozzaPdf(azienda?: ColoriAziendaPdf | null): TavolozzaPdf {
   let orange = testoSuChiaro(secondario);
   // Due colori quasi uguali: nei grafici le due serie non si distinguerebbero.
   if (contrasto(navy, orange) < 1.25) orange = schiarisci(orange, 0.45);
-  return { navy, navyChiaro: schiarisci(navy, 0.85), orange, orangeSuFascia: testoSuScuro(secondario, navy) };
+  return {
+    navy, navyChiaro: schiarisci(navy, 0.85), orange, orangeSuFascia: testoSuScuro(secondario, navy),
+    orangeChiaro: schiarisci(orange, 0.93), orangeBordo: schiarisci(orange, 0.65),
+  };
 }
 
 /** I pezzi condivisi (grafici, tabelle) prendono i colori dal documento che li contiene. */

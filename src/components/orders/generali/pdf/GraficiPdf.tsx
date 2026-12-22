@@ -8,7 +8,7 @@ import { Circle, Line, Path, Polygon, Polyline, Rect, Svg, Text as SvgText, Text
 import {
   cifraCompatta, fetteTorta, passiCascata, passoEtichette, percorsoSpicchio, scalaAsse,
 } from "@/lib/orders/generali/graficiPdf";
-import { useColoriPdf } from "@/components/orders/generali/pdf/tavolozza";
+import { TAVOLOZZA_DI_SERIE, useColoriPdf } from "@/components/orders/generali/pdf/tavolozza";
 
 const COLORI_GRAFICI = {
   green: "#047857",
@@ -64,7 +64,9 @@ export function Torta({ voci, diametro = 104, centro, massimo = 7, compatta = fa
   compatta?: boolean;
 }) {
   const C = useC();
-  const fette = fetteTorta(voci, massimo);
+  // Le prime due fette prendono i due colori del documento, le altre la serie fissa.
+  const delDocumento: Record<string, string> = { [TAVOLOZZA_DI_SERIE.navy]: C.navy, [TAVOLOZZA_DI_SERIE.orange]: C.orange };
+  const fette = fetteTorta(voci, massimo).map((f) => ({ ...f, colore: delDocumento[f.colore] ?? f.colore }));
   if (fette.length === 0) return null;
   const r = diametro / 2;
   return (
