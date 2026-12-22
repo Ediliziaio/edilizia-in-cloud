@@ -482,7 +482,7 @@ describe("Uscite piccole e ripetute", () => {
 
   it("l'elenco è uno solo: una riga per uscita, nome intero al passaggio, data per prima", async () => {
     await apriElenco();
-    for (const u of stato.uscite) expect(screen.getByText(String(u.name))).toBeVisible();
+    for (const u of stato.uscite as Array<{ name: string }>) expect(screen.getByText(u.name)).toBeVisible();
     const nome = screen.getByText("Commissioni bonifico rif. A1");
     expect(nome).toHaveAttribute("title", "Commissioni bonifico rif. A1");
     const riga = nome.closest("button")!;
