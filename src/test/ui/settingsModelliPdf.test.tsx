@@ -17,7 +17,10 @@ const m = vi.hoisted(() => ({
   data: [] as unknown[],
   applicaATutti: vi.fn(),
   condizioni: [] as { nome: string; predefinito: boolean }[],
+  elenca: vi.fn(),
+  leggiVero: vi.fn(),
 }));
+vi.mock("@/lib/modelliPdf/documentiVeri", () => ({ elencaDocumentiVeri: m.elenca, leggiDocumentoVero: m.leggiVero }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ effectiveCompany: { id: "azienda-a", name: "Azienda A" } }),
 }));
@@ -46,6 +49,8 @@ beforeEach(() => {
   m.edit = true;
   m.data = [];
   m.condizioni = [];
+  m.elenca.mockReset().mockResolvedValue([{ id: "d1", nome: "ODA-9 · Fornitore Vero" }, { id: "d2", nome: "ODA-8 · Altro" }]);
+  m.leggiVero.mockReset().mockResolvedValue({ genere: "operativo", documento: {} });
   m.applicaATutti.mockReset().mockResolvedValue({ aggiornati: ["richiesta"], falliti: [] });
   m.refetch.mockReset().mockResolvedValue({ isError: false });
   m.save.mockReset().mockImplementation(async (tipo, config) => ({
@@ -392,4 +397,34 @@ it("l'esempio senza prezzi e su più pagine rigenera l'anteprima", () => {
   expect(screen.getByTestId("anteprima")).toHaveTextContent("senza_prezzi");
   fireEvent.click(screen.getByRole("button", { name: "Più pagine" }));
   expect(screen.getByTestId("anteprima")).toHaveTextContent("lungo");
+});
+describe("Un tuo documento", () => {
+  it("prova la bozza su un documento vero, letto solo quando lo si chiede", async () => {
+    open();
+    expect(m.elenca).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Un tuo documento" }));
+    await waitFor(() => expect(m.leggiVero).toHaveBeenCalledWith(expect.objectContaining({ id: "azienda-a" }), "materiali", "d1", "giorno"));
+    await waitFor(() => expect(screen.getByTestId("anteprima")).toHaveTextContent("d1"));
+    changeFormControl(screen.getByLabelText("Scegli il documento"), { target: { value: "d2" } });
+    await waitFor(() => expect(screen.getByTestId("anteprima")).toHaveTextContent("d2"));
+    // La bozza cambia l'anteprima senza rileggere il documento, e niente si salva.
+    changeFormControl(screen.getByLabelText("Titolo nel PDF"), { target: { value: "PROVA" } });
+    expect(screen.getByTestId("anteprima")).toHaveTextContent("PROVA");
+    expect(m.leggiVero).toHaveBeenCalledTimes(2);
+    expect(m.save).not.toHaveBeenCalled();
+  });
+  it("senza documenti lo dice, e se la lettura fallisce si può riprovare", async () => {
+    m.elenca.mockResolvedValue([]);
+    const { unmount } = open();
+    fireEvent.click(screen.getByRole("button", { name: "Un tuo documento" }));
+    expect(await screen.findByText("Non ci sono ancora documenti di questo tipo da mostrare.")).toBeInTheDocument();
+    unmount();
+    m.elenca.mockResolvedValue([{ id: "d1", nome: "ODA-9" }]);
+    m.leggiVero.mockRejectedValueOnce(new Error("Documento non disponibile. Scegline un altro."));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Un tuo documento" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Documento non disponibile");
+    fireEvent.click(screen.getByRole("button", { name: "Riprova" }));
+    expect(await screen.findByTestId("anteprima")).toHaveTextContent("d1");
+  });
 });

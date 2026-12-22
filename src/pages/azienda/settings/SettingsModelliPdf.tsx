@@ -40,6 +40,7 @@ import {
 } from "@/lib/documentiOperativi/modello";
 import type { ModelloPdfSalvato } from "@/lib/modelliPdf/repository";
 import { anteprimaModello, type EsempioAnteprima } from "@/lib/modelliPdf/anteprima";
+import { elencaDocumentiVeri, leggiDocumentoVero } from "@/lib/modelliPdf/documentiVeri";
 import { coloreNelPdf, sfondoLeggibile } from "@/lib/modelliPdf/colori";
 import { leggiModelliPerDocumento } from "@/lib/condizioni/perDocumento";
 import { PAGINA_CONDIZIONI } from "@/lib/condizioni/indirizzi";
@@ -150,7 +151,7 @@ function Libreria() {
           ))}
         </UniformSelect>
       </div>
-      <section aria-label={t("Libreria modelli PDF")} className="hidden gap-x-4 gap-y-3 rounded-xl border bg-card p-3 sm:grid sm:grid-cols-2 lg:grid-cols-3">
+      <section aria-label={t("Libreria modelli PDF")} className="hidden gap-x-4 gap-y-3 rounded-xl border bg-card p-3 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(max(14rem,30%),1fr))]">
         {GRUPPI.map((gruppo) => (
           <div key={gruppo.titolo} className="min-w-0">
             <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(gruppo.titolo)}</h2>
@@ -263,7 +264,8 @@ function EditorModello({
   const [error, setError] = useState("");
   const [version, setVersion] = useState(record?.updated_at ?? null);
   const [sezione, setSezione] = useState("aspetto");
-  const [esempio, setEsempio] = useState<EsempioAnteprima>("prezzi");
+  const [esempio, setEsempio] = useState<EsempioAnteprima | "vero">("prezzi");
+  const [documentoScelto, setDocumentoScelto] = useState("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(base);
   // La versione nuova arriva dal server (ricarica, aspetto applicato a tutti) e l'editor la prende senza rimontarsi:
   // prima si rimontava a ogni salvataggio e riportava alla prima scheda. Una bozza aperta non si tocca mai; se nel
@@ -349,8 +351,29 @@ function EditorModello({
       onSaving(false);
     }
   };
+  // «Un tuo documento»: si leggono solo quando servono, l'ultimo per primo.
+  const veri = useQuery({
+    queryKey: ["modelli-pdf-documenti-veri", effectiveCompany?.id, tipo],
+    queryFn: () => elencaDocumentiVeri(effectiveCompany!.id, tipo),
+    enabled: esempio === "vero" && !!effectiveCompany,
+    staleTime: 60_000,
+  });
+  const idVero = veri.data?.some((d) => d.id === documentoScelto) ? documentoScelto : veri.data?.[0]?.id ?? "";
+  // Il raggruppamento in prova cambia le righe del rendiconto di periodo: gli altri campi solo l'aspetto.
+  const raggruppamento = tipo === "rendiconto_periodo" ? draft.raggruppamentoPeriodo : "giorno";
+  const contenuto = useQuery({
+    queryKey: ["modelli-pdf-documento-vero", effectiveCompany?.id, tipo, idVero, raggruppamento],
+    queryFn: () => leggiDocumentoVero(effectiveCompany!, tipo, idVero, raggruppamento),
+    enabled: esempio === "vero" && !!effectiveCompany && !!idVero,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const erroreVero = veri.error ?? contenuto.error;
+  const pronto = esempio !== "vero" || !!contenuto.data;
   const render = async () =>
-    createPdfPreviewUrl(await anteprimaModello(tipo, draft, effectiveCompany!, esempio));
+    createPdfPreviewUrl(await (esempio === "vero"
+      ? anteprimaModello(tipo, draft, effectiveCompany!, "prezzi", contenuto.data)
+      : anteprimaModello(tipo, draft, effectiveCompany!, esempio)));
   const isRapporto = tipo === "rapportino" || tipo === "fine_lavori";
   // Il rendiconto d'appalto ha un suo generatore e non stampa le clausole standard: solo le condizioni.
   const clausole = isRapporto || tipo === "rendiconto_appalto"
@@ -376,7 +399,8 @@ function EditorModello({
       {/* Resta in vista mentre si scorrono i campi: nome del documento, stato e salvataggio. */}
       <div className="sticky top-0 z-20 space-y-2 rounded-xl border bg-card px-4 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="min-w-0 flex-1">
+          {/* Sotto i 14rem i pulsanti vanno a capo: con le due colonne di menu il nome finiva sotto «Ricarica». */}
+          <div className="min-w-0 flex-[1_1_14rem]">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold">{t(NOMI_MODELLI_PDF[tipo])}</h2>
               <Badge aria-live="polite" variant={dirty ? "outline" : "secondary"}>
@@ -857,19 +881,34 @@ function EditorModello({
           </Tabs>
         </CardContent>
       </Card>}
-        anteprima={<section aria-label={t("Anteprima con dati di esempio")} className="space-y-2">
-        <div role="group" aria-label={t("Documento di esempio")} className="flex flex-wrap gap-1">
+        anteprima={<section aria-label={t("Anteprima del modello")} className="space-y-2">
+        <div role="group" aria-label={t("Documento nell’anteprima")} className="flex flex-wrap gap-1">
           {([
             ["prezzi", haSenzaPrezzi ? "Con prezzi" : "Una pagina"],
             ...(haSenzaPrezzi ? [["senza_prezzi", "Senza prezzi"]] : []),
             ["lungo", "Più pagine"],
-          ] as [EsempioAnteprima, string][]).map(([valore, nome]) => (
+            ["vero", "Un tuo documento"],
+          ] as [EsempioAnteprima | "vero", string][]).map(([valore, nome]) => (
             <Button key={valore} type="button" size="sm" variant={esempio === valore ? "secondary" : "ghost"}
               aria-pressed={esempio === valore} onClick={() => setEsempio(valore)}>{t(nome)}</Button>
           ))}
         </div>
+        {esempio === "vero" && !!veri.data?.length && (
+          <div className="space-y-1">
+            <Label htmlFor="pdf-documento-vero" className="sr-only">{t("Scegli il documento")}</Label>
+            <UniformSelect id="pdf-documento-vero" value={idVero} onChange={(e) => setDocumentoScelto(e.target.value)}
+              className="h-9 w-full rounded-md border bg-background px-3 text-sm">
+              {veri.data.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}
+            </UniformSelect>
+            <p className="text-xs text-muted-foreground">
+              {tipo === "trasporti"
+                ? t("I rendiconti dei viaggi prendono solo l’aspetto: titolo e testi valgono per i rapporti compilati a mano.")
+                : t("È una prova: il documento originale non cambia e non parte niente.")}
+            </p>
+          </div>
+        )}
         <div className="h-[72dvh] min-h-[380px] overflow-hidden rounded-xl border bg-card">
-          <PdfBlobLivePreviewPanel
+          {pronto ? <PdfBlobLivePreviewPanel
             renderBlobUrl={render}
             depsKey={JSON.stringify([
               effectiveCompany?.id,
@@ -878,12 +917,22 @@ function EditorModello({
               // Il nome non si stampa: da solo non deve rigenerare il PDF.
               { ...draft, nome: "" },
               esempio,
+              ...(esempio === "vero" ? [idVero, contenuto.dataUpdatedAt] : []),
             ])}
             downloadFileName={`anteprima-${tipo}.pdf`}
             showDownloadOnMobile
-            headerLabel={t("PDF con dati di esempio")}
+            headerLabel={esempio === "vero" ? t("PDF di prova con un tuo documento") : t("PDF con dati di esempio")}
             debounceMs={650}
-          />
+          /> : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
+              {erroreVero ? <>
+                <p role="alert">{t(erroreVero.message)}</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => void (veri.isError ? veri : contenuto).refetch()}>{t("Riprova")}</Button>
+              </> : veri.data?.length === 0
+                ? <p role="status">{t("Non ci sono ancora documenti di questo tipo da mostrare.")}</p>
+                : <p role="status">{t("Lettura del documento…")}</p>}
+            </div>
+          )}
         </div>
       </section>}
       />

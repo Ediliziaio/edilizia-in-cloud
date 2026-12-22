@@ -8,7 +8,7 @@
  * ogni opzione cambiata e lo si confronta con quello standard.
  */
 Object.defineProperty(globalThis, "fetch", { value: async (u: string) => ({ ok: true, arrayBuffer: async () => Uint8Array.from(atob(String(u).split(",")[1] ?? ""), (c) => c.charCodeAt(0)).buffer }) });
-import { describe, it, vi, expect } from "vitest";
+import { afterAll, beforeAll, describe, it, vi, expect } from "vitest";
 import { coloreNelPdf, sfondoLeggibile } from "@/lib/modelliPdf/colori";
 import { testoDocumento, testiDocumento } from "../../../supabase/functions/_shared/testoDocumento";
 vi.mock("@/integrations/supabase/client", () => {
@@ -48,6 +48,9 @@ const NON_PREVISTE: Record<TipoModelloPdf, string[]> = {
   rendiconto_giorno: ["mostraDaIndicare", "raggruppamentoPeriodo"], rendiconto_periodo: ["mostraDaIndicare"],
   rendiconto_appalto: ["mostraDaIndicare", "raggruppamentoPeriodo"],
 };
+// L'ora entra nel PDF (anche dentro i blocchi compressi): con l'orologio che corre ogni opzione «cambiava» il documento.
+beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-06T12:00:00Z") }); });
+afterAll(() => { vi.useRealTimers(); });
 describe("ogni opzione cambia il PDF", () => {
   it.each(TIPI_MODELLI_PDF)("%s", async (tipo) => {
     const std = modelloPdfStandard(tipo);

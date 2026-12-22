@@ -265,6 +265,8 @@ export function RendicontoAppaltoPDF(props: RendicontoAppaltoPDFProps) {
   const carattere = CARATTERI[m.carattere] ?? CARATTERI.helvetica;
   const G = { fontFamily: carattere.grassetto };
   const corpoLibero = m.dimensioneTesto || pagina.corpo;
+  // «Dimensione testi liberi» vale anche per le note e il giornale, come negli altri documenti; le righe restano fisse.
+  const D = m.dimensioneTesto ? { fontSize: m.dimensioneTesto } : {};
   const fondo = m.coloreRiquadri || undefined;
   const lato = m.margine ? m.margine * PUNTI_PER_MM : pagina.margineLaterale;
   const stilePagina = { fontFamily: carattere.normale, paddingHorizontal: lato };
@@ -463,7 +465,7 @@ export function RendicontoAppaltoPDF(props: RendicontoAppaltoPDFProps) {
           {note ? (
             <View style={[styles.note, fondo ? { backgroundColor: fondo } : {}]}>
               <Text style={st.rEtichetta}>Note</Text>
-              <Text style={styles.noteTesto}>{note}</Text>
+              <Text style={[styles.noteTesto, D]}>{note}</Text>
             </View>
           ) : null}
           {m.conclusione ? (
@@ -488,8 +490,8 @@ export function RendicontoAppaltoPDF(props: RendicontoAppaltoPDFProps) {
                   <Text style={{ fontFamily: carattere.grassetto, fontSize: riquadro.valoreCorpo - 1, color: colore.inchiostro, marginBottom: 2 }}>
                     {giornoIT(g.data)}{g.meteo ? ` · ${g.meteo}` : ""}{g.personale != null ? ` · ${g.personale} persone` : ""}
                   </Text>
-                  <Text style={styles.noteTesto}>{g.lavorazioni}</Text>
-                  {g.materiali ? <Text style={styles.noteTesto}>Materiali: {g.materiali}</Text> : null}
+                  <Text style={[styles.noteTesto, D]}>{g.lavorazioni}</Text>
+                  {g.materiali ? <Text style={[styles.noteTesto, D]}>Materiali: {g.materiali}</Text> : null}
                   {g.firmatoDa ? <Text style={[styles.infoTenue, { marginTop: 2 }]}>Firmata da {g.firmatoDa}{g.firmatoIl ? ` il ${giornoIT(g.firmatoIl.slice(0, 10))}` : ""}</Text> : null}
                 </View>
               ))}
