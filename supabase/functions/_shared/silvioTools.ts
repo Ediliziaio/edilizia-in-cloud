@@ -8186,7 +8186,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   // ═════════════════════════════════════════════════════════════════════════
 
   genera_lipe_trimestrale: {
-    schema: { type: "function", function: { name: "genera_lipe_trimestrale", description: "Stato della LIPE (liquidazione periodica IVA) di un trimestre: periodi confermati con gli importi, cosa manca, scadenza, protocollo se già inviata. SOLO LETTURA: non genera, non conferma e non invia niente. Riporta user_message; gli importi si confermano dall'app, al link indicato.", parameters: { type: "object", properties: { year: { type: "integer" }, quarter: { type: "integer", minimum: 1, maximum: 4 } }, required: ["year", "quarter"] } } },
+    schema: { type: "function", function: { name: "genera_lipe_trimestrale", description: "Stato della LIPE di un trimestre: periodi confermati, mancanti, scadenza, protocollo. Non la genera né la trasmette (l'XML si scarica dall'app). Riporta user_message.", parameters: { type: "object", properties: { year: { type: "integer" }, quarter: { type: "integer", minimum: 1, maximum: 4 } }, required: ["year", "quarter"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_genera_lipe_trimestrale", { p_company_id: ctx.companyId, p_year: args?.year, p_quarter: args?.quarter }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
     // Dal 22/12/2026 legge: prima creava una riga vuota e la chiamava «LIPE generata».
@@ -8196,7 +8196,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   },
 
   genera_f24_mese: {
-    schema: { type: "function", function: { name: "genera_f24_mese", description: "F24 a registro per un mese: righe da pagare (arretrate comprese) con scadenza e importo, e quelle pagate nel mese. SOLO LETTURA: non compone e non genera un F24, che lo prepara il consulente. Riporta user_message.", parameters: { type: "object", properties: { year: { type: "integer" }, month: { type: "integer", minimum: 1, maximum: 12 } }, required: ["year", "month"] } } },
+    schema: { type: "function", function: { name: "genera_f24_mese", description: "F24 a registro per un mese: da pagare, arretrati e pagati. Non ne crea. Riporta user_message.", parameters: { type: "object", properties: { year: { type: "integer" }, month: { type: "integer", minimum: 1, maximum: 12 } }, required: ["year", "month"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_genera_f24_mese", { p_company_id: ctx.companyId, p_year: args?.year, p_month: args?.month }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
     // Dal 22/12/2026 legge il registro: la composizione automatica era già stata tolta e questo strumento dava solo errore.
@@ -8216,19 +8216,14 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   },
 
   verifica_quadrature_contabili: {
-    schema: { type: "function", function: { name: "verifica_quadrature_contabili", description: "Verifica le scritture contabili di un periodo (fino a un anno): Dare e Avere, scritture che non quadrano, documenti rimasti fuori dal giornale, liquidazioni IVA non registrate, differenza fra banca in contabilità e conti. Riporta user_message e TUTTI i warnings; se ok è false di' il motivo, non che è tutto a posto.", parameters: { type: "object", properties: { period_start: { type: "string", format: "date" }, period_end: { type: "string", format: "date" } }, required: ["period_start", "period_end"] } } },
+    schema: { type: "function", function: { name: "verifica_quadrature_contabili", description: "Controlla le scritture di un periodo (max un anno): Dare/Avere, documenti fuori dal giornale, IVA non registrata, banca diversa dai conti. Riporta user_message e warnings.", parameters: { type: "object", properties: { period_start: { type: "string", format: "date" }, period_end: { type: "string", format: "date" } }, required: ["period_start", "period_end"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_verifica_quadrature_contabili", { p_company_id: ctx.companyId, p_period_start: args?.period_start, p_period_end: args?.period_end }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
     allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "safe", domain: "fattura",
   },
 
-  // Non ha mai trasmesso niente: scriveva «inviata» sul periodo, che poi non si riapriva più (22/12/2026).
-  invia_lipe_ade: {
-    schema: { type: "function", function: { name: "invia_lipe_ade", description: "NON DISPONIBILE: la piattaforma non trasmette la LIPE all'Agenzia delle Entrate. Non proporre l'invio e non dire mai che è stata inviata: il file XML si scarica dall'app, lo presenta il titolare o il commercialista, poi si registra il protocollo.", parameters: { type: "object", properties: { report_id: { type: "string" } }, required: ["report_id"] } } },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_invia_lipe_ade", { p_company_id: ctx.companyId, p_report_id: args?.report_id }),
-    allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista"], riskLevel: "safe", domain: "fattura",
-  },
+  // `invia_lipe_ade` è uscito dal catalogo il 22/12/2026: non trasmetteva niente e scriveva «inviata» sul periodo, che poi
+  // non si riapriva più. Che da qui la LIPE non parte lo dice genera_lipe_trimestrale.
 
   // ═════════════════════════════════════════════════════════════════════════
   // MP-HR-03 — tolti il 2/11/2026: leggevano employee_skills, sempre vuota, o rimandavano a una funzione mai scritta. Il carico vero è get_employees_workload.
