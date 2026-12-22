@@ -106,7 +106,9 @@ grant execute on function private.contabilita_tfr_da_accantonare(uuid,int) to au
 -- ── Modifiche puntuali alle funzioni esistenti ─────────────────────────────────────────────────
 -- Le copie dei guardiani hanno nomi numerici diversi in ogni ambiente: si cercano dal contenuto. Ogni
 -- sostituzione deve trovare il suo testo una volta, oppure essere già applicata; altrimenti si ferma tutto.
-create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int) returns void
+-- Con p_facoltativa, se il testo di partenza non c'è in nessuna funzione si prosegue con un avviso: sono le modifiche
+-- di 20290901190000, 20290901220000 e 20291214173501, che su un database nuovo non si applicano (vedi lì).
+create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int, p_facoltativa boolean default false) returns void
 language plpgsql as $$
 declare f record; def text; n int := 0;
 begin
@@ -117,6 +119,7 @@ begin
   if (length(def)-length(replace(def,p_da,'')))/length(p_da)<>1 then raise exception 'Testo atteso non trovato in %', f.nome; end if;
   execute replace(def,p_da,p_a);
  end loop;
+ if n=0 and p_facoltativa then raise notice 'Niente da correggere per «%»', left(p_marca,60); return; end if;
  if n<p_attese then raise exception 'Trovate % funzioni su % per «%»', n, p_attese, left(p_marca,60); end if;
 end $$;
 
@@ -125,7 +128,7 @@ select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo'
  $q$CASE WHEN l.codice IN ('1701', '1704') THEN '1001'
                                   WHEN$q$,
  $q$CASE WHEN l.codice IN ('1701', '1704') AND NOT private.paghe_credito_su_0512(p_company, v.anno, v.mese, r.id) THEN '1001'
-                                  WHEN$q$, 2);
+                                  WHEN$q$, 2, true);
 
 -- Cassa Edile: solo dove il conto non l'ha scelto una persona (ramo generale della prima nota).
 select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
@@ -135,11 +138,11 @@ select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo'
  $q$          v_righe := coalesce(CASE WHEN r.direction = 'uscita' THEN private.paghe_righe_cassa_edile(p_company, k, r.scadenza_id, tot, v_contro) END,
                     public.contabilita_riga(k->>v_conto, 'dare', tot, v_contro))
                   || public.contabilita_riga(k->>v_banca, 'avere', tot, NULL);
-          -- Il movimento paga un F24 registrato$q$, 2);
+          -- Il movimento paga un F24 registrato$q$, 2, true);
 
 -- F24 registrati a mano: si ricalcolano.
 select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
- $q$'sparita', 'prima_nota', 'pagamento_banca') AND$q$, $q$'sparita', 'prima_nota', 'pagamento_banca', 'f24') AND$q$, 2);
+ $q$'sparita', 'prima_nota', 'pagamento_banca') AND$q$, $q$'sparita', 'prima_nota', 'pagamento_banca', 'f24') AND$q$, 2, true);
 select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
  $q$                || public.contabilita_riga(k->>'06.01', 'avere', r.importo, NULL);
 $q$,
@@ -157,9 +160,11 @@ $q$,
           PERFORM private.contabilita_storna_viva(p_company, v_origine, e.id, 'F24 ricalcolato: è cambiato il conto del tributo');
           n_rif := n_rif + 1;
         END IF;
-$q$, 2);
+$q$, 2, true);
 
--- TFR di fine anno.
+-- TFR di fine anno. Su un database nuovo il testo è ancora la sola stima (20290901220000 non si applica): si parte da lì.
+select pg_temp.paghe_applica('v_tfr := round(v_lordo / 13.5, 2);', 'v_tfr := round(v_lordo / 13.5, 2);',
+ 'v_tfr := private.contabilita_tfr_da_accantonare(p_company, p_anno);', 2, true);
 select pg_temp.paghe_applica('Il TFR registrato e quello di oggi',
  $q$v_tfr := coalesce(nullif((SELECT sum(m.importo) FROM public.hr_paghe_movimenti m WHERE m.company_id = p_company AND m.tipo = 'tfr_quota' AND m.storno_di IS NULL AND extract(year FROM m.data) = p_anno AND NOT EXISTS (SELECT 1 FROM public.hr_paghe_movimenti s WHERE s.storno_di = m.id)), 0), round(v_lordo / 13.5, 2));$q$,
  $q$v_tfr := private.contabilita_tfr_da_accantonare(p_company, p_anno);$q$, 2);

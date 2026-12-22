@@ -56,7 +56,7 @@ returns table(mese int, importo numeric) language sql stable set search_path='' 
   where b.m is not null or n.sostituisce
 $$;
 
-create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int) returns void
+create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int, p_facoltativa boolean default false) returns void
 language plpgsql as $$
 declare f record; def text; n int := 0;
 begin
@@ -67,6 +67,7 @@ begin
   if (length(def)-length(replace(def,p_da,'')))/length(p_da)<>1 then raise exception 'Testo atteso non trovato in %', f.nome; end if;
   execute replace(def,p_da,p_a);
  end loop;
+ if n=0 and p_facoltativa then raise notice 'Niente da correggere per «%»', left(p_marca,60); return; end if;
  if n<p_attese then raise exception 'Trovate % funzioni su % per «%»', n, p_attese, left(p_marca,60); end if;
 end $$;
 
