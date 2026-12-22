@@ -144,14 +144,11 @@ export interface RendicontoAppaltoPDFProps {
 }
 
 /**
- * Cosa conta il totale (11/11/2026), scritto sotto i totali in 8 pt. Le righe vengono da
- * appalto_rendiconto_righe: manodopera e straordinari (appalto_rendiconto_crea_righe, con la
- * maggiorazione) e le voci extra del rapportino (rapportino_voce_applica). Materiali e mezzi
- * del rapportino non diventano righe. I lavori in economia sullo stesso periodo contano altro
- * (NOTA_TOTALE_ECONOMIA): finché il titolare non decide se unirli, ciascuno lo dice.
+ * Cosa conta il totale, scritto sotto i totali in 8 pt: le righe stampate, e basta. Fino al 22/12/2026 diceva
+ * «materiali e mezzi non sono compresi», falso dal 27/11/2026: da allora (`rendiconto_prende_tutto`) anche materiali,
+ * mezzi e trasporti diventano righe di appalto_rendiconto_righe. Frase decisa dal titolare: non elencare le categorie.
  */
-export const NOTA_TOTALE_RENDICONTO =
-  "Comprende manodopera, straordinari e voci extra dei rapportini; materiali e mezzi non sono compresi.";
+export const NOTA_TOTALE_RENDICONTO = "Comprende le voci elencate in questo rendiconto.";
 
 /* ── Formattazione ──────────────────────────────────────────────────── */
 
