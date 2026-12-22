@@ -76373,5 +76373,10 @@ const dizionario: Dizionario = {
   "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "Kjo kërkesë nuk është e lidhur me një skedë personeli. Zgjidh e kujt është, pastaj mund ta miratosh ose refuzosh.",
   "Nessun documento trovato.": "Nuk u gjet asnjë dokument.",
   "{n} senza dato": "{n} pa të dhëna",
+  "Legge 104": "Ligji 104",
+  "Sciopero": "Grevë",
+  "Congedo studio": "Leje studimi",
+  "L. 104": "L. 104",
+  "Sciop.": "Grevë",
 };
 export default dizionario;

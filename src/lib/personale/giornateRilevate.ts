@@ -1,5 +1,5 @@
 import type { GiornataWithProfilo } from "@/hooks/useGiornate";
-import type { RigaMensile } from "./hrMensile";
+import { causaleGiornata, type RigaMensile } from "./hrMensile";
 
 /**
  * Le giornate che il sistema ha RILEVATO, non solo quelle consolidate in `hr_giornate`.
@@ -9,6 +9,8 @@ import type { RigaMensile } from "./hrMensile";
 export interface GiornataRilevata extends GiornataWithProfilo {
   /** true se esiste la riga in `hr_giornate`. Altrimenti la giornata è solo rilevata. */
   consolidata: boolean;
+  /** Il nome da mostrare: di solito lo stato, oppure il tipo della richiesta (Legge 104, sciopero, studio). */
+  causale?: string;
   /** Ore di cantiere approvate attribuite alla persona in quel giorno. */
   oreCantiere: number;
   /** Ore di cantiere ancora da approvare. */
@@ -35,7 +37,7 @@ export function giornateRilevate(righe: readonly RigaMensile[]): GiornataRilevat
       const rapportini = new Set(cella.oreCantiere.map(r => r.reportId)).size;
       const comune = { consolidata: !!cella.giornata, oreCantiere: approvate, oreCantiereAttesa: attesa, rapportini };
       if (cella.giornata) {
-        fuori.push({ ...cella.giornata, ...comune });
+        fuori.push({ ...cella.giornata, ...comune, causale: causaleGiornata(cella) });
         continue;
       }
       if (!cella.oreCantiere.length) continue;

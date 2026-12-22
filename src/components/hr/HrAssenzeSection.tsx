@@ -76,6 +76,7 @@ export function HrAssenzeSection({ profiloId, companyId, userId }: Props) {
   const nomiRichieste: Record<TipoRichiestaAssenza, string> = {
     ferie: tr("Ferie"), permesso: tr("Permesso"), rol: tr("ROL"), malattia: tr("Malattia"),
     infortunio: tr("Infortunio"), maternita: tr("Maternità"), paternita: tr("Paternità"), lutto: tr("Lutto"),
+    legge_104: tr("Legge 104"), sciopero: tr("Sciopero"), congedo_studio: tr("Congedo studio"),
   };
   const nomiStati: Record<RichiestaStato, string> = {
     in_attesa: tr("In attesa"), approvata: tr("Approvata"), rifiutata: tr("Rifiutata"),

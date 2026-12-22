@@ -76096,5 +76096,10 @@ const dizionario: Dizionario = {
   "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "هاد الطلب ما مربوطش ببطاقة ديال شي مستخدم. ختار ديال من هو، ومن بعد تقدر تقبلو ولا ترفضو.",
   "Nessun documento trovato.": "ما تلقات حتى وثيقة.",
   "{n} senza dato": "{n} بلا معلومة",
+  "Legge 104": "قانون 104",
+  "Sciopero": "إضراب",
+  "Congedo studio": "عطلة ديال القراية",
+  "L. 104": "ق. 104",
+  "Sciop.": "إضراب",
 };
 export default dizionario;

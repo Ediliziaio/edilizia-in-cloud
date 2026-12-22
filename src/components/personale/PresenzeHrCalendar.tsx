@@ -231,7 +231,7 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
                   </thead>
                   <tbody className="divide-y">
                     {page.map(row => {
-                      const info = statoPresenzaHr(row.stato);
+                      const info = statoPresenzaHr(row.causale ?? row.stato);
                       const verifica = giornataDaVerificare(row, oggi);
                       return (
                         <tr key={row.id} className="hover:bg-slate-50">
@@ -314,7 +314,7 @@ function DettaglioGiornata({ row, oggi, cella, puoRettificare }: {
   row: Giornata; oggi: string; cella?: CellaMensile; puoRettificare?: boolean;
 }) {
   const t = useT();
-  const info = statoPresenzaHr(row.stato);
+  const info = statoPresenzaHr(row.causale ?? row.stato);
   const orari = row.consolidata ? [
     [t("Prima entrata"), row.prima_entrata?.slice(0, 5) || "—"],
     [t("Ultima uscita"), row.ultima_uscita?.slice(0, 5) || "—"],

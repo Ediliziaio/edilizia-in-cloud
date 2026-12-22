@@ -1,3 +1,4 @@
+import { ASSENZE_SENZA_SALDO } from "./assenzePresenze";
 import type { GiornataWithProfilo } from "@/hooks/useGiornate";
 import type { DailyHoursLine } from "@/lib/orders/dailyHours";
 import type { HrRichiesta } from "@/types/hr";
@@ -43,7 +44,21 @@ export interface RigaMensile {
 
 const CAUSALI_ASSENZA = new Set([
   "ferie", "permesso", "rol", "malattia", "infortunio", "maternita", "paternita", "lutto",
+  "legge_104", "sciopero", "congedo_studio",
 ]);
+
+/** Assenze senza uno stato proprio in Presenze: giornata intera «assente», poche ore «permesso». Il nome sta nella richiesta. */
+const SOLO_NELLA_RICHIESTA = new Set(ASSENZE_SENZA_SALDO);
+
+function statoDellaRichiesta(tipo: string, stato?: string | null) {
+  return tipo === stato || (SOLO_NELLA_RICHIESTA.has(tipo) && (stato === "assente" || stato === "permesso"));
+}
+
+/** La causale da mostrare: «Legge 104» invece del generico «Assente» quando c'è la richiesta approvata. */
+export function causaleGiornata(cella: Pick<CellaMensile, "giornata" | "richieste">) {
+  const stato = cella.giornata?.stato;
+  return cella.richieste.find((r) => r.stato === "approvata" && r.tipo !== stato && statoDellaRichiesta(r.tipo, stato))?.tipo ?? stato;
+}
 
 export function periodoMensile(mese: string) {
   const giorni = giorniMese(mese).filter((giorno): giorno is string => giorno !== null);
@@ -105,7 +120,7 @@ export function creaGrigliaMensile({
       // Una richiesta approvata per più giorni può comprendere sabati, festività
       // e giorni cui non è stata allocata alcuna ora. Vale la causale consolidata.
       if (richiesta.stato === "approvata" && richiesta.data_inizio !== richiesta.data_fine &&
-        righe.get(richiesta.profilo_id)?.celle.get(giorno)?.giornata?.stato !== richiesta.tipo) continue;
+        !statoDellaRichiesta(richiesta.tipo, righe.get(richiesta.profilo_id)?.celle.get(giorno)?.giornata?.stato)) continue;
       cella(richiesta.profilo_id, giorno)?.richieste.push(richiesta);
     }
   }
@@ -143,7 +158,7 @@ export function permessoParzialeCompatibile({ giornata: g, richieste }: CellaMen
   if (!g || !["permesso", "rol"].includes(g.stato) ||
     g.anomalia_motivo !== "Timbrature presenti su giornata con richiesta HR approvata" ||
     (g.prima_entrata && !g.ultima_uscita) || !(g.ore_lavorate > 0) || !(g.ore_previste > 0)) return false;
-  const approvata = richieste.filter(r => r.tipo === g.stato && r.stato === "approvata" &&
+  const approvata = richieste.filter(r => statoDellaRichiesta(r.tipo, g.stato) && r.stato === "approvata" &&
     r.data_inizio === g.data && r.data_fine === g.data && Number(r.ore_richieste) > 0);
   return approvata.length === 1 && Number(g.ore_lavorate) + Number(approvata[0].ore_richieste) <= Number(g.ore_previste);
 }
@@ -151,7 +166,7 @@ export function permessoParzialeCompatibile({ giornata: g, richieste }: CellaMen
 /** Una rettifica manuale non può cancellare un conflitto matematico con assenze approvate. */
 export function conflittoPermessoParziale({giornata: g, richieste}: CellaMensile) {
   if (!g || !["ferie","permesso","rol"].includes(g.stato) || !(Number(g.ore_previste)>0)) return false;
-  const ore = richieste.filter(r=>["ferie","permesso","rol"].includes(r.tipo) && r.stato==="approvata" &&
+  const ore = richieste.filter(r=>(["ferie","permesso","rol"].includes(r.tipo) || SOLO_NELLA_RICHIESTA.has(r.tipo)) && r.stato==="approvata" &&
     r.data_inizio===g.data && r.data_fine===g.data && Number(r.ore_richieste)>0)
     .reduce((sum,r)=>sum+Number(r.ore_richieste),0);
   return Number(g.ore_lavorate)-Number(g.ore_straordinario ?? 0)+ore>Number(g.ore_previste);

@@ -76393,5 +76393,10 @@ const dizionario: Dizionario = {
   "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "Această cerere nu este legată de o fișă de personal. Alege a cui este, apoi o poți aproba sau respinge.",
   "Nessun documento trovato.": "Niciun document găsit.",
   "{n} senza dato": "{n} fără date",
+  "Legge 104": "Legea 104",
+  "Sciopero": "Grevă",
+  "Congedo studio": "Concediu de studii",
+  "L. 104": "L. 104",
+  "Sciop.": "Grevă",
 };
 export default dizionario;

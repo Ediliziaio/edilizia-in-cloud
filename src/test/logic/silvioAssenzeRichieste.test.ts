@@ -29,7 +29,7 @@ it("un'assenza dettata a Silvio diventa una richiesta in attesa della persona gi
     expect((await db.query("select tipo,ore_richieste::float ore,motivo,stato,profilo_id from hr_richieste order by data_inizio")).rows).toEqual([
       { tipo: "malattia", ore: null, motivo: null, stato: "in_attesa", profilo_id: profile },
       { tipo: "permesso", ore: 3, motivo: null, stato: "in_attesa", profilo_id: profile },
-      { tipo: "altro", ore: null, motivo: "Permesso legge 104 · madre", stato: "in_attesa", profilo_id: profile },
+      { tipo: "legge_104", ore: null, motivo: "madre", stato: "in_attesa", profilo_id: profile },
     ]);
     // Sovrapposta, altra azienda, ore su più giorni, date invertite: niente viene scritto.
     expect((await detta(company, profile, "2026-05-06", "2026-05-07", "ferie")).success).toBe(false);

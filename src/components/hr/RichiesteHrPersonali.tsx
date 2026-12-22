@@ -44,7 +44,7 @@ const TIPO_LABEL: Partial<Record<RichiestaTipo, string>> = {
   ferie: "Ferie", permesso: "Permesso", rol: "ROL", malattia: "Malattia",
   straordinario: "Straordinario", cambio_turno: "Cambio turno", rimborso: "Rimborso spese",
   smart_working: "Smart working", trasferta: "Trasferta", formazione: "Formazione",
-  infortunio: "Infortunio", maternita: "Maternità", paternita: "Paternità", lutto: "Lutto",
+  infortunio: "Infortunio", maternita: "Maternità", paternita: "Paternità", lutto: "Lutto", legge_104: "Legge 104", sciopero: "Sciopero", congedo_studio: "Congedo studio",
   rettifica_timbratura: "Rettifica timbratura", segnalazione: "Segnalazione", altro: "Altro",
 };
 

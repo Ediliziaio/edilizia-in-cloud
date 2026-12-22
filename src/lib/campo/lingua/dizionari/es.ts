@@ -76096,5 +76096,10 @@ const dizionario: Dizionario = {
   "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "Esta solicitud no está vinculada a ninguna ficha de personal. Elige de quién es y podrás aprobarla o rechazarla.",
   "Nessun documento trovato.": "Ningún documento encontrado.",
   "{n} senza dato": "{n} sin dato",
+  "Legge 104": "Ley 104",
+  "Sciopero": "Huelga",
+  "Congedo studio": "Permiso de estudios",
+  "L. 104": "L. 104",
+  "Sciop.": "Huelga",
 };
 export default dizionario;

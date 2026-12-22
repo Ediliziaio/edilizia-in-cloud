@@ -9,6 +9,7 @@ import type { HrRichiesta, RichiestaTipo } from "@/types/hr";
 /** Le richieste che sono un'assenza. Straordinari, trasferte, rimborsi ecc. restano fuori. */
 export const TIPI_RICHIESTA_ASSENZA = [
   "ferie", "permesso", "rol", "malattia", "infortunio", "maternita", "paternita", "lutto",
+  "legge_104", "sciopero", "congedo_studio",
 ] as const satisfies readonly RichiestaTipo[];
 
 export type TipoRichiestaAssenza = (typeof TIPI_RICHIESTA_ASSENZA)[number];

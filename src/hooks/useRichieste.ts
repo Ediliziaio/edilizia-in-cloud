@@ -30,6 +30,9 @@ const BLOCKING_ABSENCE_TYPES = new Set<RichiestaTipo>([
   "maternita",
   "paternita",
   "lutto",
+  "legge_104",
+  "sciopero",
+  "congedo_studio",
   "smart_working",
   "trasferta",
 ]);

@@ -1,5 +1,6 @@
 -- Le assenze dettate a Silvio diventano richieste «in attesa» (hr_richieste), come quelle fatte dall'app:
 -- compaiono in Personale > Richieste, avvisano chi approva e, una volta approvate, aggiornano saldo e Presenze.
+-- Serve prima 20291228100000 (tipi Legge 104, sciopero, congedo studio).
 -- Prima finivano in hr_assenze, che nessuna pagina legge (0 righe al 22/12/2026: niente da spostare).
 CREATE OR REPLACE FUNCTION public.silvio_tool_registra_assenza(
   p_company_id uuid, p_user_id uuid, p_employee_id uuid, p_data_inizio date, p_data_fine date,
@@ -11,7 +12,7 @@ SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_id uuid; v_quanti integer; p public.hr_profili%rowtype; v_tipo text; v_nome text; v_ore numeric; v_motivo text;
+  v_id uuid; v_quanti integer; p public.hr_profili%rowtype; v_tipo text; v_ore numeric; v_motivo text;
 begin
   if p_data_inizio is null or p_data_fine is null or p_data_fine < p_data_inizio then
     return jsonb_build_object('success', false, 'error', 'Il periodo non è valido: controlla le date.');
@@ -33,12 +34,9 @@ begin
     when 'permesso_retribuito' then 'permesso'
     when 'ferie' then 'ferie' when 'malattia' then 'malattia' when 'infortunio' then 'infortunio'
     when 'maternita' then 'maternita' when 'rol' then 'rol'
+    when 'permesso_legge_104' then 'legge_104' when 'congedo_studio' then 'congedo_studio' when 'sciopero' then 'sciopero'
     else 'altro' end;
-  -- Legge 104, studio e sciopero non scalano ferie o permessi: restano «Altro» con il nome scritto nel motivo.
-  v_nome := case p_tipo_assenza
-    when 'permesso_legge_104' then 'Permesso legge 104' when 'congedo_studio' then 'Congedo per studio'
-    when 'sciopero' then 'Sciopero' end;
-  v_motivo := nullif(concat_ws(' · ', v_nome, nullif(btrim(p_note), '')), '');
+  v_motivo := nullif(btrim(p_note), '');
 
   if p_ore_giorno > 0 and p_ore_giorno < coalesce(p.ore_giornaliere, 8) then
     if p_data_inizio <> p_data_fine then
@@ -50,7 +48,7 @@ begin
   if v_tipo <> 'altro' and exists (
     select 1 from public.hr_richieste r where r.company_id = p_company_id and r.profilo_id = p.id
       and r.stato in ('in_attesa', 'approvata') and r.data_inizio <= p_data_fine and r.data_fine >= p_data_inizio
-      and r.tipo in ('ferie', 'permesso', 'malattia', 'rol', 'infortunio', 'maternita', 'paternita', 'lutto', 'smart_working', 'trasferta')
+      and r.tipo in ('ferie', 'permesso', 'malattia', 'rol', 'infortunio', 'maternita', 'paternita', 'lutto', 'legge_104', 'sciopero', 'congedo_studio', 'smart_working', 'trasferta')
   ) then
     return jsonb_build_object('success', false, 'error', 'In quei giorni c''è già una richiesta per questa persona.');
   end if;

@@ -76096,5 +76096,10 @@ const dizionario: Dizionario = {
   "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "Cette demande n'est liée à aucune fiche du personnel. Choisissez la personne, puis vous pourrez l'approuver ou la refuser.",
   "Nessun documento trovato.": "Aucun document trouvé.",
   "{n} senza dato": "{n} sans donnée",
+  "Legge 104": "Loi 104",
+  "Sciopero": "Grève",
+  "Congedo studio": "Congé d'études",
+  "L. 104": "L. 104",
+  "Sciop.": "Grève",
 };
 export default dizionario;

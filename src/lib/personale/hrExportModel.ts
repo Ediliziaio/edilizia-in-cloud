@@ -1,4 +1,4 @@
-import { anomalieCella, periodoMensile, type RigaMensile } from "./hrMensile";
+import { anomalieCella, causaleGiornata, periodoMensile, type RigaMensile } from "./hrMensile";
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import type { OstacoloHrMensile } from "@/hooks/useHrMensile";
 import type { HrExportPackage, HrExportColumn, HrExportTable } from "./hrExportDocuments";
@@ -114,7 +114,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     const cantiereAttesa = arrotonda(cella.oreCantiere.filter(x => x.pending).reduce((n, x) => n + x.hours, 0));
     giornate.push({ profiloId: r.persona.id, cognome: r.persona.cognome, nome: r.persona.nome,
       data, ordinarie: valido ? Math.round((totale - extra) * 100) / 100 : null,
-      straordinarie: extra, totale, causale: g ? statoPresenzaHr(g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
+      straordinarie: extra, totale, causale: g ? statoPresenzaHr(causaleGiornata(cella) ?? g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
       oreCausale: richiestaSingola.length === 1 ? numero(richiestaSingola[0].ore_richieste) : null,
       cantiere: cella.oreCantiere.length ? cantiereApprovate : null,
       cantiereAttesa: cella.oreCantiere.length ? cantiereAttesa : null,

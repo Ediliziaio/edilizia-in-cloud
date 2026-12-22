@@ -76096,5 +76096,10 @@ const dizionario: Dizionario = {
   "Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.": "الطلب ده مش مربوط ببطاقة موظف. اختار بتاع مين، وبعدها تقدر توافق أو ترفض.",
   "Nessun documento trovato.": "مفيش مستندات.",
   "{n} senza dato": "{n} من غير بيانات",
+  "Legge 104": "قانون 104",
+  "Sciopero": "إضراب",
+  "Congedo studio": "إجازة دراسية",
+  "L. 104": "ق. 104",
+  "Sciop.": "إضراب",
 };
 export default dizionario;

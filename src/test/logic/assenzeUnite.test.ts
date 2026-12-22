@@ -17,7 +17,7 @@ describe("unisciAssenze", () => {
 
   it("tiene solo le richieste che sono un'assenza", () => {
     const fuori = ["straordinario", "cambio_turno", "rimborso", "altro", "formazione", "trasferta", "smart_working", "rettifica_timbratura", "segnalazione"];
-    const dentro = ["ferie", "permesso", "rol", "malattia", "infortunio", "maternita", "paternita", "lutto"];
+    const dentro = ["ferie", "permesso", "rol", "malattia", "infortunio", "maternita", "paternita", "lutto", "legge_104", "sciopero", "congedo_studio"];
     const voci = unisciAssenze([], [...fuori, ...dentro].map((tipo) => richiesta(tipo, tipo, "2026-01-01")));
     expect(voci.map((v) => v.chiave).sort()).toEqual(dentro.map((t) => `richiesta-${t}`).sort());
   });
