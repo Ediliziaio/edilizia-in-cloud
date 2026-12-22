@@ -151,7 +151,7 @@ export function DettaglioUscitaSenzaFattura({ costo, companyId, puoModificare, p
 
       {modifica && suggerimento && (piano === null || (piano && risolviConto(piano, suggerimento.conto))) && daClassificare(costo.category) && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
-          <span>{t("Le uscite come questa vanno di solito su «{conto}» ({n} volte).", { conto: suggerimento.conto, n: suggerimento.volte })}</span>
+          <span>{suggerimento.volte > 0 ? t("Le uscite come questa vanno di solito su «{conto}» ({n} volte).", { conto: suggerimento.conto, n: suggerimento.volte }) : t("Proposto dalla descrizione: puoi cambiarlo.")}</span>
           <Button size="sm" className="h-7" disabled={salva.isPending} onClick={() => cambiaConto(suggerimento.conto)}>{t("Usa «{conto}»", { conto: suggerimento.conto })}</Button>
         </div>
       )}
