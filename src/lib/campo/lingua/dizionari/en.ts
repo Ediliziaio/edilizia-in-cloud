@@ -76208,5 +76208,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "The quote is signed or has already become a job: it can't be reopened from here.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "Changing the status sends nothing to the customer: also record hand or WhatsApp deliveries.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "It goes back to «In progress»: you can mark it as won or lost again.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "The current window, the comparison in the PDF and the installation work.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "Proposed solution, why choose you, what's included and next steps.",
+  "Coordinate": "Coordinates",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "I couldn't find the location of this address. Check the coordinates: they're used to estimate how much sun the roof gets.",
+  "Altri dati facoltativi": "Other optional details",
+  "{n} abitanti": "{n} inhabitants",
+  "superficie e abitanti del comune": "floor area and town population",
+  "Resta nella scheda del preventivo: non cambia i conti.": "Stays in the quote details: it doesn't change the figures.",
+  "Abitanti del comune": "Town population",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "Only used for the notice on energy communities, below 50,000 inhabitants.",
 };
 export default dizionario;

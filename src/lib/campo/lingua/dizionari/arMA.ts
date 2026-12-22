@@ -76208,5 +76208,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "العرض موقّع ولا ولّى خدمة: ما كيتعاودش يتحل من هنا.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "تبديل الحالة ما كيصيفط والو للكليان: سجّل حتى التسليم باليد ولا فواتساب.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "كيرجع «فالطريق»: تقدر تعلّمو عاوتاني رابح ولا خاسر.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "كيفاش هو الشباك ديال دابا، المقارنة فـ PDF وخدمات التركيب.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "الحل المقترح، علاش يختاروكم، شنو داخل فالثمن والخطوات الجاية.",
+  "Coordinate": "الإحداثيات",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "ما لقيتش الموقع ديال هاد العنوان. راجع الإحداثيات: كنستعملوهم باش نقدرو شحال من الشمس كيشد السطح.",
+  "Altri dati facoltativi": "معلومات أخرى اختيارية",
+  "{n} abitanti": "{n} نسمة",
+  "superficie e abitanti del comune": "المساحة وعدد سكان البلدية",
+  "Resta nella scheda del preventivo: non cambia i conti.": "كتبقى فالورقة ديال الدوفي: ما كتبدلش الحسابات.",
+  "Abitanti del comune": "عدد سكان البلدية",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "كتنفع غير للتنبيه على الجماعات الطاقية، تحت 50.000 نسمة.",
 };
 export default dizionario;

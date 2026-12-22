@@ -76505,5 +76505,15 @@ const dizionario: Dizionario = {
   "Il preventivo è firmato o è già diventato una commessa: non si riapre da qui.": "Oferta este semnată sau a devenit deja o comandă: nu se redeschide de aici.",
   "Cambiare lo stato non invia nulla al cliente: registra anche le consegne a mano o via WhatsApp.": "Schimbarea stării nu trimite nimic clientului: înregistrează și predările de mână sau pe WhatsApp.",
   "Torna «In corso»: lo potrai segnare di nuovo come vinto o perso.": "Revine «În curs»: o vei putea marca din nou ca câștigată sau pierdută.",
+  "Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.": "Cum este tâmplăria de acum, comparația din PDF și lucrările de montaj.",
+  "Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.": "Soluția propusă, de ce să vă aleagă pe voi, ce este inclus și pașii următori.",
+  "Coordinate": "Coordonate",
+  "Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.": "Nu am găsit poziția acestei adrese. Verifică coordonatele: servesc la estimarea soarelui pe care îl primește acoperișul.",
+  "Altri dati facoltativi": "Alte date opționale",
+  "{n} abitanti": "{n} locuitori",
+  "superficie e abitanti del comune": "suprafața și locuitorii localității",
+  "Resta nella scheda del preventivo: non cambia i conti.": "Rămâne în fișa ofertei: nu schimbă calculele.",
+  "Abitanti del comune": "Locuitorii localității",
+  "Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.": "Servește doar pentru avizul despre comunitățile energetice, sub 50.000 de locuitori.",
 };
 export default dizionario;

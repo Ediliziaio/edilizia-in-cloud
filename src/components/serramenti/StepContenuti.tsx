@@ -12,7 +12,7 @@
  *    voce custom", "Seleziona tutto / nessuna"
  *  - Le voci spuntate diventano l'array salvato nel progetto
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { useTemplatePdf } from "@/lib/serramenti/queries";
 import { SrCallout } from "@/lib/serramenti/wizardUI";
+import { ExtraRichiudibile } from "@/components/serramenti/ExtraRichiudibile";
 import type {
   SrProgettoRow, SrEsigenza, SrSoluzioneItem, SrTemplatePdfRow,
 } from "@/types/serramenti";
@@ -379,6 +380,8 @@ function StringItemsPicker({
 
 export function StepContenuti({ form, onChange, senzaEsigenze = false }: Props) {
   const t = useT();
+  // Di serie chiusi: quasi sempre arrivano già compilati dal modello. Quante voci ci sono lo dice la targhetta.
+  const [aperto, setAperto] = useState(false);
   const { data: template } = useTemplatePdf();
   const tpl: Partial<SrTemplatePdfRow> = (template ?? {}) as Partial<SrTemplatePdfRow>;
 
@@ -516,38 +519,37 @@ export function StepContenuti({ form, onChange, senzaEsigenze = false }: Props) 
   const sezioniVisibili = senzaEsigenze ? sezioni.filter((s) => s.key !== "esigenze") : sezioni;
   const hasAnyTemplate = sezioni.some((s) => s.total > 0);
 
+  const vociScelte = sezioniVisibili.reduce((n, s) => n + s.count, 0);
+
   return (
-    <div className="space-y-3">
-      {/* Box intro: design neutro con accent blu navy (brand secondary)
-          sul border-left. Le card di selezione sottostanti usano blu
-          tenue per il selected state -> palette coerente. */}
-      <Card className="border-l-4 border-l-eic-navy-deep border-slate-200">
-        {/* Telefono: titolo e «Applica tutto» su una riga, senza spiegazioni. */}
-        <CardContent className="p-4 flex items-start gap-3 flex-wrap max-md:flex-nowrap max-md:items-center max-md:p-3">
-          <div className="flex-1 min-w-[220px] max-md:min-w-0">
-            <div className="flex items-center gap-2 mb-1 max-md:mb-0">
-              <MessageCircle className="h-4 w-4 text-eic-navy-deep" />
-              <span className="text-sm font-semibold text-slate-900">{t("Contenuti del preventivo")}</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground mb-1.5 leading-snug max-md:hidden">
-              {t("Scegli quali voci della tua libreria dei modelli includere per questo cliente. Puoi anche aggiungerne di personalizzate solo per questo preventivo.")}
-            </p>
-            <p className="text-[11px] text-slate-700 leading-snug max-md:hidden">
-              <strong>{t("Suggerimento:")}</strong> {t("applica tutti i contenuti e poi rifinisci. Più veloce per il commerciale, più completo per il cliente.")}
-            </p>
-          </div>
-          {hasAnyTemplate && (
-            <Button
-              size="sm"
-              onClick={preselezionaTutto}
-              className="tap-compact bg-orange-500 hover:bg-orange-600 gap-1 shrink-0 max-md:h-8"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-              {hasAnySelection ? t("Riapplica tutto") : t("Applica tutto")}
-            </Button>
-          )}
-        </CardContent>
-      </Card>
+    <ExtraRichiudibile
+      titolo={t("Contenuti del preventivo")}
+      icona={<ListChecks className="h-4 w-4" />}
+      descrizione={t("Soluzione proposta, perché scegliere voi, cosa è incluso e prossimi passi.")}
+      stato={vociScelte > 0 ? t(vociScelte === 1 ? "{n} voce scelta" : "{n} voci scelte", { n: vociScelte }) : null}
+      aperto={aperto}
+      onApertoChange={setAperto}
+    >
+      <div className="flex flex-wrap items-center gap-3 max-md:justify-end">
+        <div className="min-w-[220px] flex-1 max-md:hidden">
+          <p className="mb-1.5 text-[11px] leading-snug text-muted-foreground">
+            {t("Scegli quali voci della tua libreria dei modelli includere per questo cliente. Puoi anche aggiungerne di personalizzate solo per questo preventivo.")}
+          </p>
+          <p className="text-[11px] leading-snug text-slate-700">
+            <strong>{t("Suggerimento:")}</strong> {t("applica tutti i contenuti e poi rifinisci. Più veloce per il commerciale, più completo per il cliente.")}
+          </p>
+        </div>
+        {hasAnyTemplate && (
+          <Button
+            size="sm"
+            onClick={preselezionaTutto}
+            className="tap-compact bg-orange-500 hover:bg-orange-600 gap-1 shrink-0 max-md:h-8"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+            {hasAnySelection ? t("Riapplica tutto") : t("Applica tutto")}
+          </Button>
+        )}
+      </div>
 
       {!hasAnyTemplate && (
         <SrCallout variant="warning" className="max-md:hidden">
@@ -557,7 +559,7 @@ export function StepContenuti({ form, onChange, senzaEsigenze = false }: Props) 
 
       <Card>
         <CardContent className="p-0">
-          <Accordion type="multiple" defaultValue={senzaEsigenze ? ["soluzione"] : ["esigenze"]} className="w-full">
+          <Accordion type="multiple" className="w-full">
             {sezioniVisibili.map((s) => (
               <AccordionItem key={s.key} value={s.key} className="border-b last:border-b-0">
                 <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-orange-50/40 max-md:px-3 max-md:py-2.5">
@@ -589,6 +591,6 @@ export function StepContenuti({ form, onChange, senzaEsigenze = false }: Props) 
           <li><strong>{t("Perché noi + Prossimi passi")}</strong> {t("→ fine PDF (chiusura)")}</li>
         </ul>
       </SrCallout>
-    </div>
+    </ExtraRichiudibile>
   );
 }
