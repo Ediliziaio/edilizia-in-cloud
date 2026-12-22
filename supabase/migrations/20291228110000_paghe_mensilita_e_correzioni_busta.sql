@@ -138,7 +138,9 @@ begin
 end;
 $function$;
 
-create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int) returns void
+-- Con p_facoltativa, se il testo di partenza non c'è in nessuna funzione si prosegue con un avviso: sono le modifiche
+-- di 20290901190000, 20290901220000 e 20291214173501, che su un database nuovo non si applicano (vedi lì).
+create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int, p_facoltativa boolean default false) returns void
 language plpgsql as $$
 declare f record; def text; n int := 0;
 begin
@@ -149,6 +151,7 @@ begin
   if (length(def)-length(replace(def,p_da,'')))/length(p_da)<>1 then raise exception 'Testo atteso non trovato in %', f.nome; end if;
   execute replace(def,p_da,p_a);
  end loop;
+ if n=0 and p_facoltativa then raise notice 'Niente da correggere per «%»', left(p_marca,60); return; end if;
  if n<p_attese then raise exception 'Trovate % funzioni su % per «%»', n, p_attese, left(p_marca,60); end if;
 end $$;
 
@@ -169,7 +172,7 @@ select pg_temp.paghe_applica('Stipendio già saldato, importo eccedente o scaden
 
 select pg_temp.paghe_applica('AND x.anno = p_anno AND x.mese = p_mese AND x.stato <> ''bozza''',
  'x.stato <> ''bozza'' LIMIT 1) c ON true',
- 'x.stato <> ''bozza'' ORDER BY (x.stato = ''emesso'') DESC, (x.mensilita = ''ordinaria'') DESC LIMIT 1) c ON true', 2);
+ 'x.stato <> ''bozza'' ORDER BY (x.stato = ''emesso'') DESC, (x.mensilita = ''ordinaria'') DESC LIMIT 1) c ON true', 2, true);
 
 select pg_temp.paghe_applica('Esiste già una busta per questa persona nel mese.',
  'h.anno=d.anno and h.mese=d.mese)', 'h.anno=d.anno and h.mese=d.mese and h.mensilita=d.mensilita)', 1);

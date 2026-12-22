@@ -5,6 +5,7 @@ import { leggiRispostaAI } from "../../../supabase/functions/planimetria-genera/
 import { costruisciPiani } from "../../../supabase/functions/planimetria-genera/costruisci";
 import { applicaCateneQuote, confrontaCateneTotali } from "../../../supabase/functions/planimetria-genera/riscontroQuoteVani";
 import { generaPlanimetria } from "../../../supabase/functions/planimetria-genera/genera";
+import { prospettiDelLocale } from "@/lib/planimetrie/prospettoInterno";
 import { controllaPlanimetria } from "../../../shared/planimetrie/controllo";
 
 type P = [number, number];
@@ -41,6 +42,19 @@ describe("le misure scritte non cambiano", () => {
     expect(g.generazione.avvisi.join()).toContain("fuori squadra");
     expect(g.planimetria.livelli[0].fatto.muri.map((m) => m.spessore)).toEqual([30, 30, 30, 30]);
     expect(costruita(locale("Bagno", [[0, 0], [200, 0], [200, 300], [0, 300]])).generazione.avvisi.join()).not.toContain("fuori squadra");
+  });
+});
+
+describe("porta e finestra attorno a uno spigolo sporgente", () => {
+  it("una spalletta di 5 cm non fa perdere né la porta né la finestra, e le distanze restano quelle", () => {
+    const g = costruisciPiani(leggiRispostaAI(grezza([locale("Bagno", [[0, 0], [250, 0], [250, 242], [158, 242], [158, 365], [0, 365]])], { aperture: [
+      { tipo: "finestra", da: [2.35, 2.42], a: [1.63, 2.42], altezza_m: 1, davanzale_m: 1 }, { tipo: "porta", da: [1.58, 2.47], a: [1.58, 3.27], altezza_m: 2.1 },
+    ] }), "metri"), { ingresso: "schizzo" });
+    const { locali, aperture, ...fatto } = g.planimetria.livelli[0].fatto;
+    const viste = prospettiDelLocale(locali[0], { ...fatto, locali, aperture }).flatMap((p) => p.aperture.map((x) => [x.tipo, Math.round(x.u2 - x.u1), Math.round(Math.min(x.u1, p.parete.lunghezza - x.u2))]));
+    expect(viste.sort()).toEqual([["finestra", 72, 5], ["porta", 80, 5]]);
+    expect(g.generazione.avvisi.join()).not.toContain("chiaramente su un muro");
+    expect(controllaPlanimetria(g.planimetria)).toEqual([]);
   });
 });
 
