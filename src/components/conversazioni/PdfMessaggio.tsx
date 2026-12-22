@@ -19,7 +19,7 @@ export async function leggiPdf(url: string, nome: string, signal: AbortSignal) {
       parts.push(new Uint8Array(value).buffer);
     }
   } finally {
-    await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch((): void => undefined);
   }
   const file = new File(parts, nome, { type: "application/pdf" });
   if (!new TextDecoder().decode(await leggiByte(file.slice(0, 1024))).includes("%PDF-")) throw Error("PDF");
