@@ -51,7 +51,7 @@ function PlanOptionCard({
         </div>
         <div className="flex items-baseline shrink-0">
           <span className="text-2xl font-bold tabular-nums">{formatCurrency(price)}</span>
-          <span className="ml-1 text-xs text-muted-foreground">/{yearly ? t("anno") : t("mese")}</span>
+          <span className="ml-1 text-xs text-muted-foreground">+ {t("IVA")} /{yearly ? t("anno") : t("mese")}</span>
         </div>
       </div>
       {plan.features.length > 0 && (

@@ -1009,7 +1009,9 @@ async function handleInvoicePaid(
   // remarketing. Subscribe SOLO sul primo abbonamento (billing_reason
   // subscription_create); Purchase su ogni fattura pagata (valore reale).
   // Best-effort + no-op se EIC_CAPI_PIXEL_TOKEN non è configurato.
-  const valueEur = typeof invoice.amount_paid === "number" ? invoice.amount_paid / 100 : undefined;
+  // Senza IVA: è il ricavo, e resta confrontabile con le campagne di prima.
+  const pagato = typeof invoice.amount_paid === "number" ? invoice.amount_paid : null;
+  const valueEur = pagato === null ? undefined : Math.min(pagato, invoice.total_excluding_tax ?? pagato) / 100;
   const capiUser = {
     email: typeof invoice.customer_email === "string" ? invoice.customer_email : undefined,
     external_id: cPaid.id,

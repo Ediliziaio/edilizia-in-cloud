@@ -133,8 +133,8 @@ function AttivaPiano({ billing, inColonna = false }: { billing: BillingInfo; inC
     ? format(new Date(billing.trialEndsAt), "d MMMM yyyy", { locale: dateFnsCampo() })
     : null;
   const scelte = [
-    { valore: "monthly" as const, titolo: t("Mensile"), prezzo: t("{prezzo} al mese", { prezzo: formatCurrency(billing.planPriceMonthly) }), nota: "" },
-    ...(risparmio > 0 ? [{ valore: "yearly" as const, titolo: t("Annuale"), prezzo: t("{prezzo} all'anno", { prezzo: formatCurrency(billing.planPriceYearly) }), nota: t("Risparmi {importo}", { importo: formatCurrency(risparmio) }) }] : []),
+    { valore: "monthly" as const, titolo: t("Mensile"), prezzo: t("{prezzo} + IVA al mese", { prezzo: formatCurrency(billing.planPriceMonthly) }), nota: "" },
+    ...(risparmio > 0 ? [{ valore: "yearly" as const, titolo: t("Annuale"), prezzo: t("{prezzo} + IVA all'anno", { prezzo: formatCurrency(billing.planPriceYearly) }), nota: t("Risparmi {importo}", { importo: formatCurrency(risparmio) }) }] : []),
   ];
   return (
     <div className={inColonna ? "space-y-3" : "mt-5 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"}>
@@ -250,7 +250,7 @@ function TabAbbonamenti() {
             <div className="text-right">
               <div className="flex items-baseline gap-1 justify-end">
                 <span className="text-4xl font-bold tabular-nums">{priceLabel}</span>
-                {!offerto && prezzo > 0 && <span className="text-sm text-muted-foreground">/ {isYearly ? t("anno") : t("mese")}</span>}
+                {!offerto && prezzo > 0 && <span className="text-sm text-muted-foreground">+ {t("IVA")} / {isYearly ? t("anno") : t("mese")}</span>}
               </div>
             </div>
           </div>
@@ -286,7 +286,7 @@ function TabAbbonamenti() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">{t("Con l'annuale risparmi {importo} l'anno", { importo: formatCurrency(risparmio) })}</p>
                   <p className="text-xs text-muted-foreground">
-                    {t("{annuale} una volta l'anno invece di {dodici} in dodici mesi. Vedi l'importo esatto e confermi su Stripe.", { annuale: formatCurrency(billing.planPriceYearly), dodici: formatCurrency(billing.planPriceMonthly * 12) })}
+                    {t("{annuale} + IVA una volta l'anno invece di {dodici} + IVA in dodici mesi. Vedi l'importo esatto e confermi su Stripe.", { annuale: formatCurrency(billing.planPriceYearly), dodici: formatCurrency(billing.planPriceMonthly * 12) })}
                   </p>
                 </div>
               </div>
@@ -448,7 +448,7 @@ function TabAbbonamenti() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">{t("Passa a un piano superiore")}</p>
-                <p className="text-xs text-muted-foreground">{isYearly ? t("Più funzioni da subito. Ora paghi {prezzo} / anno.", { prezzo: priceLabel }) : t("Più funzioni da subito. Ora paghi {prezzo} / mese.", { prezzo: priceLabel })}</p>
+                <p className="text-xs text-muted-foreground">{isYearly ? t("Più funzioni da subito. Ora paghi {prezzo} / anno.", { prezzo: `${priceLabel} + ${t("IVA")}` }) : t("Più funzioni da subito. Ora paghi {prezzo} / mese.", { prezzo: `${priceLabel} + ${t("IVA")}` })}</p>
               </div>
               <Button size="sm" className="shrink-0" onClick={() => { setModifyOpen(false); setPlanDialog("upgrade"); }}>
                 {t("Scegli il piano")}
@@ -533,7 +533,7 @@ function TabPagamenti() {
             </span>
           ) : (
             <span>
-              {t("Prossimo addebito:")} <strong>{formatCurrency(billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly)}</strong> {t("il")}{" "}
+              {t("Prossimo addebito:")} <strong>{formatCurrency(billing.billingCycle === "yearly" ? billing.planPriceYearly : billing.planPriceMonthly)} + {t("IVA")}</strong> {t("il")}{" "}
               <strong>{format(new Date(billing.currentPeriodEnd), "d MMMM yyyy", { locale: dateFnsCampo() })}</strong>
               {pm?.hasMethod && pm.last4 ? <>{" "}{pm.type === "sepa_debit" ? t("sul conto •••• {last4}", { last4: pm.last4 }) : t("su {label} •••• {last4}", { label: String(brandLabel(pm.brand).label ?? ""), last4: String(pm.last4 ?? "") })}</> : null}
             </span>

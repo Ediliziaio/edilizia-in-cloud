@@ -226,7 +226,7 @@ export async function changeCompanyPlan(supabaseAdmin: any, userId: string, body
           props: {
             recipientName: contact.firstName || "Admin",
             planName: newPlan.name,
-            amountFormatted: priceMonthly > 0 ? `${formatEur(priceMonthly)}/mese` : "—",
+            amountFormatted: priceMonthly > 0 ? `${formatEur(priceMonthly)} + IVA/mese` : "—",
             renewalDate: subRow?.current_period_end
               ? formatDateIt(new Date(subRow.current_period_end as string))
               : "—",

@@ -55,7 +55,7 @@ describe("Piano", () => {
   });
   it("annuale: mostra il prezzo dell'anno, non quello del mese", () => {
     apri({ billingCycle: "yearly" });
-    expect(testo()).toContain("1.188,00 €/ anno");
+    expect(testo()).toContain("1.188,00 €+ IVA / anno");
     expect(screen.queryByRole("button", { name: "Passa all'annuale" })).toBeNull();
     expect(cambia()).toBeInTheDocument();
   });
@@ -64,6 +64,16 @@ describe("Piano", () => {
     expect(testo()).toContain("Con l'annuale risparmi 336,00 € l'anno");
     fireEvent.click(screen.getByRole("button", { name: "Passa all'annuale" }));
     expect(stato.portale).toHaveBeenCalledWith({ flow: "change_plan", planId: "p1", billingPeriod: "yearly" });
+  });
+  it("i prezzi dicono sempre «+ IVA», anche nel prossimo addebito", () => {
+    apri();
+    expect(testo()).toContain("127,00 €+ IVA / mese");
+    fireEvent.click(cambia()!);
+    expect(testo()).toContain("Ora paghi 127,00 € + IVA / mese.");
+    expect(testo()).toContain("1.188,00 € + IVA una volta l'anno invece di 1.524,00 € + IVA");
+    cleanup();
+    apri({}, "?tab=pagamenti");
+    expect(testo()).toContain("Prossimo addebito: 127,00 € + IVA il 1 gennaio 2027");
   });
   it("in prova: si sceglie il ciclo e si sa quando parte l'addebito", () => {
     apri({ status: "trial", trialEndsAt: new Date(Date.now() + 10 * 86400000).toISOString(), stripeCustomerId: null, stripeSubscriptionStatus: null, paymentMethod: "none" });
