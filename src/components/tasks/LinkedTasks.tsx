@@ -240,7 +240,7 @@ export function LinkedTasks({
       else if (ticketId) {
         if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ticketId)) return [];
         const secondary = await supabase.from("tasks").select(SELECT_TASK).eq("company_id",companyId)
-          .contains("linked_documents",[{kind:"tickets",id:ticketId}]);
+          .contains("linked_documents",JSON.stringify([{kind:"tickets",id:ticketId}]));
         if (secondary.error && !["42703","PGRST204"].includes(secondary.error.code)) throw secondary.error;
         const direct = await query.or("ticket_id.eq." + ticketId + ",and(source_kind.eq.tickets,source_id.eq." + ticketId + ")");
         if (direct.error) throw direct.error;
