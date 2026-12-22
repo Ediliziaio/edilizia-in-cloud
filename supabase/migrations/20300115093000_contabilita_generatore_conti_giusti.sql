@@ -327,6 +327,11 @@ BEGIN
 END
 $f$;
 
+-- Gli importi negli avvisi li legge una persona: 5.000,00 e non 5000.00.
+CREATE OR REPLACE FUNCTION private.contabilita_euro(p_importo numeric)
+ RETURNS text LANGUAGE sql IMMUTABLE SET search_path TO ''
+AS $f$ SELECT translate(to_char(coalesce(p_importo, 0), 'FM999,999,999,990.00'), ',.', '.,') $f$;
+
 -- I movimenti da classificare: uno per uno se sono pochi, altrimenti un avviso per le uscite e uno per le entrate.
 CREATE OR REPLACE FUNCTION private.contabilita_avvisi_da_classificare(p_movimenti jsonb)
  RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path TO ''
@@ -334,7 +339,7 @@ AS $f$
   SELECT coalesce(CASE WHEN jsonb_array_length(p_movimenti) <= 5
     THEN (SELECT jsonb_agg(m->>'t') FROM jsonb_array_elements(p_movimenti) m)
     ELSE (SELECT jsonb_agg(format('%s %s di prima nota da classificare, %s € in tutto: %s. Indica cosa sono in Prima nota (o in Banca) e si spostano da soli.',
-                   n, CASE WHEN u THEN 'uscite' ELSE 'entrate' END, translate(to_char(tot, 'FM999,999,999,990.00'), ',.', '.,'), dove) ORDER BY u DESC)
+                   n, CASE WHEN u THEN 'uscite' ELSE 'entrate' END, private.contabilita_euro(tot), dove) ORDER BY u DESC)
             FROM (SELECT (m->>'u')::boolean AS u, m->>'dove' AS dove, count(*) AS n, sum((m->>'i')::numeric) AS tot
                     FROM jsonb_array_elements(p_movimenti) m GROUP BY 1, 2) x) END, '[]'::jsonb)
 $f$;
@@ -342,7 +347,7 @@ $f$;
 DO $permessi$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['contabilita_ponti_senza_documento(uuid)', 'contabilita_e_cassa(text)', 'contabilita_categoria_movimento(text,text,boolean)',
+  FOREACH f IN ARRAY ARRAY['contabilita_euro(numeric)', 'contabilita_ponti_senza_documento(uuid)', 'contabilita_e_cassa(text)', 'contabilita_categoria_movimento(text,text,boolean)',
     'contabilita_paghe_del_mese(uuid,date)', 'contabilita_mese_paga(text,date)', 'contabilita_e_stipendio(text,text)', 'contabilita_e_contributo(text,text)', 'contabilita_mese_cedolini(uuid,uuid,integer)',
     'contabilita_ruolo_tributo_segno(jsonb,text,numeric,boolean)', 'contabilita_f24_movimenti(uuid)', 'contabilita_ricevuta_storica(uuid,uuid)',
     'contabilita_rc_iva(uuid,numeric,jsonb,jsonb,numeric)', 'contabilita_conto_del_movimento(uuid,jsonb,uuid,text)', 'contabilita_giroconto_conto(uuid,jsonb,uuid)', 'contabilita_deciso_a_mano(uuid,text,uuid)',
@@ -403,11 +408,26 @@ $a$,
 
   -- Tutti i fatti dell'esercizio, in ordine di data: così anche i numeri seguono il calendario.
 $b$),
+      ($a$  FOR e IN SELECT * FROM (
+$a$,
+       $b$  -- Gemelle e movimenti chiusi senza documento servono due volte: si calcolano una volta sola.
+  FOR e IN WITH gemelle AS MATERIALIZED (SELECT gm.id FROM public.contabilita_prima_nota_gemelle(p_company) gm),
+    ponti AS MATERIALIZED (SELECT q.movimento FROM private.contabilita_ponti_senza_documento(p_company) q)
+  SELECT * FROM (
+$b$),
+      ($a$     AND pn.id NOT IN (SELECT gm.id FROM public.contabilita_prima_nota_gemelle(p_company) gm)
+$a$,
+       $b$     AND pn.id NOT IN (SELECT gm.id FROM gemelle gm)
+$b$),
+      ($a$              AND s.origine_id NOT IN (SELECT gm.id FROM public.contabilita_prima_nota_gemelle(p_company) gm)
+$a$,
+       $b$              AND s.origine_id NOT IN (SELECT gm.id FROM gemelle gm)
+$b$),
       ($a$     AND pn.documento_fiscale_id IS NULL AND pn.invoice_id IS NULL AND pn.auto_source IS DISTINCT FROM 'bank_alignment'
 $a$,
        $b$     AND pn.documento_fiscale_id IS NULL AND pn.invoice_id IS NULL
      -- Il riflesso di un movimento di banca lo racconta il suo documento. Senza documento, entra lui.
-     AND (pn.auto_source IS DISTINCT FROM 'bank_alignment' OR pn.id IN (SELECT q.movimento FROM private.contabilita_ponti_senza_documento(p_company) q))
+     AND (pn.auto_source IS DISTINCT FROM 'bank_alignment' OR pn.id IN (SELECT q.movimento FROM ponti q))
 $b$),
       ($a$  SELECT 'cedolini', s.origine_id, s.data_registrazione, 5 FROM public.contabilita_scritture s
 $a$,
@@ -443,7 +463,7 @@ $a$,
        $b$EXISTS (SELECT 1 FROM public.prima_nota_entries pn WHERE pn.id = s.origine_id AND pn.company_id = p_company AND pn.amount <> 0
               -- Collegato dopo a una fattura: i soldi li racconta il documento.
               AND pn.documento_fiscale_id IS NULL AND pn.invoice_id IS NULL
-              AND (pn.auto_source IS DISTINCT FROM 'bank_alignment' OR pn.id IN (SELECT q.movimento FROM private.contabilita_ponti_senza_documento(p_company) q)))
+              AND (pn.auto_source IS DISTINCT FROM 'bank_alignment' OR pn.id IN (SELECT q.movimento FROM ponti q)))
 $b$),
       ($a$    -- Fatture, incassi di fatture importate, cedolini e prima nota si ricalcolano a ogni giro e si
     -- rifanno se il documento è cambiato; il resto, una volta registrato, resta.
@@ -734,15 +754,16 @@ $a$,
               v_conto := '13.11';
               IF abs(tot - v_banca_f24) >= 0.01 AND NOT private.contabilita_deciso_a_mano(p_company, v_origine, e.id) THEN
                 v_avvisi := v_avvisi || to_jsonb(format('Pagamento del %s (%s €): il suo F24 è di %s €. La differenza è su «Partite da verificare».',
-                  to_char(r.entry_date, 'DD/MM/YYYY'), abs(r.amount), v_banca_f24));
+                  to_char(r.entry_date, 'DD/MM/YYYY'), private.contabilita_euro(abs(r.amount)), private.contabilita_euro(v_banca_f24)));
               END IF;
             END IF;
           END IF;
-          IF v_f24 IS NULL AND NOT private.contabilita_deciso_a_mano(p_company, v_origine, e.id) AND (v_conto = v_da_verificare OR (v_da_verificare IS NULL AND r.direction = 'entrata' AND v_conto = v_ricavo_altro AND r.cost_id IS NULL
-               AND lower(coalesce(r.category, '')) !~ '(ricav|vendit|rimbors|interess|contribut)')) THEN
+          IF v_f24 IS NULL AND (v_conto = v_da_verificare OR (v_da_verificare IS NULL AND r.direction = 'entrata' AND v_conto = v_ricavo_altro AND r.cost_id IS NULL
+               AND lower(coalesce(r.category, '')) !~ '(ricav|vendit|rimbors|interess|contribut)'))
+             AND NOT private.contabilita_deciso_a_mano(p_company, v_origine, e.id) THEN
             v_dv := v_dv || jsonb_build_array(jsonb_build_object('u', r.direction = 'uscita', 'i', abs(r.amount),
               'dove', CASE WHEN v_conto = v_da_verificare THEN 'su «Partite da verificare»' ELSE 'fra gli altri ricavi (manca il conto «Partite da verificare», 13.90)' END,
-              't', format('Movimento di prima nota del %s (%s €, «%s»): %s, va classificato.', to_char(r.entry_date, 'DD/MM/YYYY'), abs(r.amount), coalesce(r.description, r.category, ''),
+              't', format('Movimento di prima nota del %s (%s €, «%s»): %s, va classificato.', to_char(r.entry_date, 'DD/MM/YYYY'), private.contabilita_euro(abs(r.amount)), coalesce(r.description, r.category, ''),
                 CASE WHEN v_conto = v_da_verificare THEN 'su «Partite da verificare»' ELSE 'messo fra gli altri ricavi (manca il conto «Partite da verificare», 13.90)' END)));
           END IF;
 $b$),
@@ -851,6 +872,50 @@ $a$,
 $b$),
       ($a$EXISTS(SELECT 1 FROM public.contabilita_scritture legacy WHERE legacy.company_id=p_company AND legacy.origine='fattura_ricevuta' AND legacy.origine_id=r.id AND legacy.storno_di IS NULL AND NOT EXISTS(SELECT 1 FROM public.contabilita_scritture reverse_entry WHERE reverse_entry.storno_di=legacy.id))$a$,
        $b$private.contabilita_ricevuta_storica(p_company,r.id)$b$),
+      ($a$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: c''è solo il totale (%s €), senza imponibile né IVA. Non è nel giornale.',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), tot));
+$a$,
+       $b$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: c''è solo il totale (%s €), senza imponibile né IVA. Non è nel giornale.',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), private.contabilita_euro(tot)));
+$b$),
+      ($a$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: %s € fra totale e imponibile più IVA, su «Partite da verificare».',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), dif));
+$a$,
+       $b$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: %s € fra totale e imponibile più IVA, su «Partite da verificare».',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), private.contabilita_euro(dif)));
+$b$),
+      ($a$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: %s € fra totale e imponibile più IVA, messi fra gli altri ricavi (manca il conto «Partite da verificare», 13.90).',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), dif));
+$a$,
+       $b$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: %s € fra totale e imponibile più IVA, messi fra gli altri ricavi (manca il conto «Partite da verificare», 13.90).',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), private.contabilita_euro(dif)));
+$b$),
+      ($a$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: sconto in fattura di %s € lasciato a riduzione del ricavo (manca il conto dei crediti d''imposta).',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), v_sconto));
+$a$,
+       $b$          v_avvisi := v_avvisi || to_jsonb(format('Fattura emessa %s del %s: sconto in fattura di %s € lasciato a riduzione del ricavo (manca il conto dei crediti d''imposta).',
+            r.numero, to_char(r.data_emissione, 'DD/MM/YYYY'), private.contabilita_euro(v_sconto)));
+$b$),
+      ($a$            v_avvisi := v_avvisi || to_jsonb(format('Fattura ricevuta %s del %s: c''è solo il totale (%s €), senza imponibile né IVA. Non è nel giornale.',
+              r.numero_fattura, to_char(r.data_fattura, 'DD/MM/YYYY'), tot));
+$a$,
+       $b$            v_avvisi := v_avvisi || to_jsonb(format('Fattura ricevuta %s del %s: c''è solo il totale (%s €), senza imponibile né IVA. Non è nel giornale.',
+              r.numero_fattura, to_char(r.data_fattura, 'DD/MM/YYYY'), private.contabilita_euro(tot)));
+$b$),
+      ($a$                v_avvisi := v_avvisi || to_jsonb(format('Fattura ricevuta %s del %s: %s € fra totale e imponibile più IVA, su «Partite da verificare».',
+                  r.numero_fattura, to_char(r.data_fattura, 'DD/MM/YYYY'), dif));
+$a$,
+       $b$                v_avvisi := v_avvisi || to_jsonb(format('Fattura ricevuta %s del %s: %s € fra totale e imponibile più IVA, su «Partite da verificare».',
+                  r.numero_fattura, to_char(r.data_fattura, 'DD/MM/YYYY'), private.contabilita_euro(dif)));
+$b$),
+      ($a$                v_avvisi := v_avvisi || to_jsonb(format('Fattura ricevuta %s del %s: %s € fra totale e imponibile più IVA, messi fra gli oneri diversi (manca il conto «Partite da verificare», 13.90).',
+                  r.numero_fattura, to_char(r.data_fattura, 'DD/MM/YYYY'), dif));
+$a$,
+       $b$                v_avvisi := v_avvisi || to_jsonb(format('Fattura ricevuta %s del %s: %s € fra totale e imponibile più IVA, messi fra gli oneri diversi (manca il conto «Partite da verificare», 13.90).',
+                  r.numero_fattura, to_char(r.data_fattura, 'DD/MM/YYYY'), private.contabilita_euro(dif)));
+$b$),
+      ($a$to_char(r.entry_date, 'DD/MM/YYYY'), abs(r.amount), v_conto, coalesce(v_da_verificare,$a$,
+       $b$to_char(r.entry_date, 'DD/MM/YYYY'), private.contabilita_euro(abs(r.amount)), v_conto, coalesce(v_da_verificare,$b$),
       ($a$    'avvisi', v_avvisi);$a$,
        $b$    'avvisi', v_avvisi || private.contabilita_avvisi_da_classificare(v_dv));$b$)
     ) t(prima, dopo)

@@ -113,13 +113,13 @@ describe("contabilità: il giornale dai documenti", () => {
     });
 
     it("quello che non si sa cosa sia si guarda; le spese della banca si riconoscono", async () => {
-      await movimento({ n: 10, importo: 500, testo: "PAGAM.DIVERSI" });
+      await movimento({ n: 10, importo: 5000, testo: "PAGAM.DIVERSI" });
       await movimento({ n: 11, importo: 12, testo: "COMMISSIONI SU BONIFICO" });
       await movimento({ n: 12, importo: 30, testo: "Canone mensile conto corrente", categoria: null });
       await movimento({ n: 13, importo: 100, categoria: "utenze", testo: "Bolletta luce" });
       const { avvisi } = await genera();
-      expect(await saldi()).toEqual({ "13.90": 500, "30.04": 100, "40.02": 42 });
-      expect(avvisi).toHaveLength(1);
+      expect(await saldi()).toEqual({ "13.90": 5000, "30.04": 100, "40.02": 42 });
+      expect(avvisi).toEqual([expect.stringContaining("(5.000,00 €, «PAGAM.DIVERSI»)")]);
     });
     it("quando sono tanti l'avviso è uno solo, con il totale", async () => {
       for (let n = 10; n < 18; n++) await movimento({ n, importo: 1000 });
