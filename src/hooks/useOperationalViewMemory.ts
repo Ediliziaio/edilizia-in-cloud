@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
 /**
- * Remember this user's list choices within this tab and company; explicit URLs win.
+ * Remember this user's list choices across sessions in this company; explicit URLs win.
  *
  * `nonRipristinare` (26/11/2026): valori che si ricordano ma non si rimettono. Il cestino è il
  * caso: chi apre i documenti eliminati ci resta dentro, e da quel momento l'elenco si riapre
@@ -32,11 +32,11 @@ export function useOperationalViewMemory(
     nonRicordare?: readonly string[];
   } = {},
 ) {
-  const { user, effectiveCompany } = useAuth();
+  const { user, effectiveCompany, viewAsUserId } = useAuth();
   const [params, setParams] = useSearchParams();
   const restored = useRef<string | null>(null);
   const key =
-    user?.id && effectiveCompany?.id
+    user?.id && effectiveCompany?.id && !viewAsUserId
       ? `operational-view:${user.id}:${effectiveCompany.id}:${namespace}`
       : null;
   const restoreView = options.restoreView !== false;
@@ -44,13 +44,14 @@ export function useOperationalViewMemory(
   const vietati = JSON.stringify(options.nonRipristinare ?? {});
   const maiRicordati = (options.nonRicordare ?? []).join("|");
   useEffect(() => {
-    if (!key) return;
+    if (!key) { restored.current = null; return; }
     const mai = new Set(maiRicordati ? maiRicordati.split("|") : []);
     const names = fieldNames.split("|");
     try {
       if (restored.current !== key) {
         restored.current = key;
-        const saved = sessionStorage.getItem(key);
+        let saved = sessionStorage.getItem(key);
+        if (saved === null) saved = localStorage.getItem(key);
         if (saved && !names.some((name) => params.has(name))) {
           const stored = new URLSearchParams(saved);
           const fuoriRipristino = JSON.parse(vietati) as Record<string, string[]>;
@@ -63,6 +64,7 @@ export function useOperationalViewMemory(
               (before) => {
                 const next = new URLSearchParams(before);
                 for (const name of names) {
+                  if (mai.has(name)) continue;
                   if (!restoreView && (name === "vista" || name === "raggruppa" || name.endsWith("_vista"))) continue;
                   const value = stored.get(name);
                   if (value !== null) next.set(name, value);
@@ -82,6 +84,13 @@ export function useOperationalViewMemory(
         if (value !== null) selected.set(name, value);
       }
       sessionStorage.setItem(key, selected.toString());
+      // Solo preferenze di vista. Ricerche, record e intervalli restano nella scheda.
+      const durable = new URLSearchParams();
+      for (const [name, value] of selected) {
+        if (!/(^|_)(vista|view|vistaPersonale|vistaRegia|visualizzazione|tab|sezione|gruppo|raggruppa|ordina|dir|per_pagina|stato|status|priorita|ambito|qualita|nascondi_completati)$/i.test(name)) continue;
+        if (value.length <= 128) durable.set(name, value);
+      }
+      localStorage.setItem(key, durable.toString());
     } catch {
       /* List controls remain usable when browser storage is unavailable. */
     }

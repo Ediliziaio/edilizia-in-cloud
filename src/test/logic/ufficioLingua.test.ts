@@ -154,6 +154,11 @@ it("esporta i dati: elenchi, gruppi e periodi arrivano a t() da variabile e sono
   }
 });
 
+it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tradotti", () => {
+  expect(frasiSenzaTraduzione(["StrisciaMesi", "RiepilogoPeriodo", "NavigatoreMese", "QuadraturaScadenzario"]
+    .map((f) => `src/components/scadenzario/${f}.tsx`))).toEqual([]);
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
@@ -2024,6 +2029,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/scadenzario/NewScadenzaDialog.tsx",
     "src/components/scadenzario/PagaRataDialog.tsx",
     "src/components/scadenzario/DaPagare.tsx",
+    "src/components/scadenzario/DaPagareDettaglio.tsx",
+    "src/components/scadenzario/DaPagareElenco.tsx",
     "src/components/scadenzario/MovimentoInBanca.tsx",
     "src/components/scadenzario/ScadenzaDettaglio.tsx",
     "src/components/scadenzario/ScadenzarioTable.tsx",
