@@ -85,7 +85,9 @@ export function Squadra({
   const log = events.isError ? null : events.data;
   const actors = new Map(log?.map((a) => [a.user_id, a]));
   const ids = new Set(groups.map((g) => g.id));
-  const extra = log?.filter((a) => !ids.has(a.user_id)) ?? [];
+  const [query, setQuery] = useState("");
+  const matches = (name: string) => name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+  const extra = log?.filter((a) => !ids.has(a.user_id) && matches(a.persona ?? "")) ?? [];
   const stats = [
     ["open", t("Aperte"), "text-blue-700"],
     ["overdue", t("Scadute"), "text-red-600"],
@@ -93,7 +95,8 @@ export function Squadra({
     ["completed", t("Completate") + " · " + t("Oggi"), "text-emerald-700"],
   ] as const;
   const [focus, setFocus] = useState<(typeof stats)[number][0] | null>(null);
-  const filtered = focus ? groups.filter((g) => g[focus].length) : groups;
+  const filtered = groups.filter(g => (!focus || g[focus].length) &&
+    matches(g.id === "none" ? t("Da assegnare") : person(g.open[0] ?? g.completed[0])));
   const operations = (id: string) =>
     id === "none" || !actors.has(id) ? (
       id === "none" ? (
@@ -154,6 +157,9 @@ export function Squadra({
           userId,
         }}
       />
+      <input type="search" className="h-10 w-full rounded-lg border bg-background px-3 text-sm sm:max-w-sm"
+        aria-label={t("Cerca una persona")} placeholder={t("Cerca una persona")} value={query}
+        onChange={event => { setQuery(event.target.value); setExpanded(""); }}/>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>
           Carico a 7 giorni · ore residue stimate sulle scadenze da oggi al{" "}

@@ -1,3 +1,4 @@
+import RegistroOverview from "./RegistroOverview";
 import Giornata from "./Giornata";
 import {useRoster} from "@/hooks/useRegistroRoster";
 import { RegistryDocument } from "./TaskDocuments";
@@ -9,7 +10,7 @@ import ReportRegistro from "./ReportRegistro";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
   ChevronLeft,
   ChevronRight,
@@ -119,6 +120,7 @@ export default function RegistroGiornata({
   const [text, setText] = useState("");
   const perPersona = params.get("riepilogo") === "persone";
   function setPerPersona(byPerson: boolean) {
+    setPage(0);
     const next = new URLSearchParams(params);
     if (byPerson) next.set("riepilogo", "persone");
     else next.delete("riepilogo");
@@ -127,15 +129,24 @@ export default function RegistroGiornata({
   const [page, setPage] = useState(0);
   const search = useDebounce(text.trim(), 250);
   const today = oggiRoma();
-  const period =
-    params.get("periodo") === "7" ? 7 : params.get("periodo") === "30" ? 30 : 1;
-  function setPeriod(n: number) {
-    const next = new URLSearchParams(params);
-    next.set("periodo", String(n));
-    setParams(next, { replace: true });
-  }
-  const from = format(addDays(parseISO(day), 1 - period), "yyyy-MM-dd");
+  const preset = params.get("periodo") ?? "1";
+  const custom = preset === "custom";
+  const requestedStart = params.get("inizioRegistro") ?? "";
+  const earliest = format(addDays(parseISO(day), -365), "yyyy-MM-dd");
+  const validStart = /^\d{4}-\d{2}-\d{2}$/.test(requestedStart) &&
+    !isNaN(parseISO(requestedStart).getTime()) && requestedStart >= earliest && requestedStart <= day;
+  const days = ["7", "30", "90"].includes(preset) ? Number(preset) : 1;
+  const from = custom && validStart ? requestedStart : format(addDays(parseISO(day), 1 - days), "yyyy-MM-dd");
+  const period = differenceInCalendarDays(parseISO(day), parseISO(from)) + 1;
   const range = period === 1 ? day : from + " – " + day;
+  function setPeriod(value: string, start = from) {
+    const next = new URLSearchParams(params);
+    next.set("periodo", value);
+    if (value === "custom") next.set("inizioRegistro", start);
+    else next.delete("inizioRegistro");
+    setParams(next, { replace: true });
+    setPage(0);
+  }
   const areas: Record<string, string> = {
     attivita: t("Attività"),
     commerciale: t("Commerciale"),
@@ -207,6 +218,24 @@ export default function RegistroGiornata({
         offset === 0 ? Promise.resolve(first) : load(offset),
       );
       return { ...first, eventi };
+    },
+  });
+  const [compare, setCompare] = useState(false);
+  const previousStart = format(addDays(parseISO(from), -period), "yyyy-MM-dd");
+  const previousEnd = format(addDays(parseISO(from), -1), "yyyy-MM-dd");
+  const previous = useQuery({
+    queryKey: ["registro-confronto", companyId, user?.id, role, previousStart, previousEnd, person, area, search],
+    enabled: allowed && compare && !!data && !isError && !singleDay,
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const { data: result, error } = await supabase.rpc("attivita_registro_periodo" as never, {
+        p_company: companyId, p_day: previousStart, p_end: previousEnd,
+        p_person: person || null, p_area: area, p_search: search, p_offset: 0,
+      } as never).abortSignal(signal);
+      if (error) throw error;
+      const { totale, creazioni, modifiche, eliminazioni } = giornoSchema.parse(result);
+      return { totale, creazioni, modifiche, eliminazioni };
     },
   });
   const [exporting, setExporting] = useState("");
@@ -319,6 +348,10 @@ export default function RegistroGiornata({
     if (value && value <= today && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       const next = new URLSearchParams(params);
       next.set("giorno", value);
+      if (custom) {
+        const min = format(addDays(parseISO(value), -365), "yyyy-MM-dd");
+        next.set("inizioRegistro", from > value ? value : from < min ? min : from);
+      }
       setParams(next, { replace: true });
       setPage(0);
     }
@@ -340,7 +373,6 @@ export default function RegistroGiornata({
   const dayLabel = format(date, "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
   return (
     <section aria-label={t("Registro operativo")} className="space-y-4 pb-12">
-      {role === "company_admin" && <ReportRegistro companyId={companyId} />}
       <Card className="space-y-2.5 p-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -351,7 +383,17 @@ export default function RegistroGiornata({
               {period === 1 ? dayLabel : range}
             </h2>
           </div>
-          <div className="flex w-full items-center gap-1 sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto">
+            {custom && <>
+              <label className="flex items-center gap-2 text-sm">{t("Dal")}
+                <Input type="date" min={earliest} max={day} value={from} className="w-40"
+                  onChange={e => {
+                    const value = e.currentTarget.value;
+                    if (value && e.currentTarget.validity.valid) setPeriod("custom", value);
+                  }} />
+              </label>
+              <span className="text-sm">{t("Al")}</span>
+            </>}
             <Button
               size="icon"
               variant="outline"
@@ -362,7 +404,7 @@ export default function RegistroGiornata({
             </Button>
             <Input
               type="date"
-              aria-label={t("Data")}
+              aria-label={custom ? t("Al") : t("Data")}
               max={today}
               value={day}
               onChange={(e) => chooseDay(e.target.value)}
@@ -379,16 +421,15 @@ export default function RegistroGiornata({
             </Button>
             <select
               className="h-10 rounded-md border bg-background px-2 text-sm"
-              aria-label="Periodo"
-              value={period}
-              onChange={(e) => {
-                setPeriod(+e.target.value);
-                setPage(0);
-              }}
+              aria-label={t("Periodo")}
+              value={custom ? "custom" : String(days)}
+              onChange={e => setPeriod(e.target.value)}
             >
-              <option value="1">Giorno</option>
-              <option value="7">7 giorni</option>
-              <option value="30">30 giorni</option>
+              <option value="1">{t("Giorno")}</option>
+              <option value="7">{t("7 giorni")}</option>
+              <option value="30">{t("30 giorni")}</option>
+              <option value="90">{t("90 giorni")}</option>
+              <option value="custom">{t("Personalizzato")}</option>
             </select>
             <Button variant="outline" onClick={() => chooseDay(today)}>
               {t("Oggi")}
@@ -537,6 +578,30 @@ export default function RegistroGiornata({
               ))}
             </div>
           </div>
+          {!singleDay && <div className="border-b px-4 py-2 text-sm">
+            <button type="button" className="font-medium text-primary hover:underline" aria-expanded={compare}
+              onClick={() => setCompare(value => !value)}>{t("Confronta")} · {t("Periodo precedente")}</button>
+            {compare && <div aria-live="polite" className="mt-2">
+              <p className="text-xs text-muted-foreground">{format(parseISO(previousStart),"dd/MM/yyyy")} – {format(parseISO(previousEnd),"dd/MM/yyyy")}</p>
+              {previous.isError ? <p role="alert">{t("Dati non disponibili")}</p> : !previous.data ? "…" :
+                <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
+                  {([["totale","Operazioni registrate"],["creazioni","Creazioni"],["modifiche","Modifiche"],["eliminazioni","Eliminazioni"]] as const).map(([field,label]) => {
+                    const before = previous.data[field];
+                    const delta = data[field] - before;
+                    return <div key={field} className="rounded-lg bg-muted/50 p-3">
+                      <p className="text-xs text-muted-foreground">{t(label)}</p>
+                      <p className="tabular-nums">{before} → <strong>{data[field]}</strong> ({delta > 0 ? "+" : ""}{delta})</p>
+                    </div>;
+                  })}
+                </div>}
+            </div>}
+          </div>}
+          {!!data.totale && !perPersona && (
+            <RegistroOverview summary={data.riepilogo} areas={areas} from={from} day={day}
+              area={area} person={person}
+              onArea={id => { setArea(id); setPage(0); }}
+              onPerson={(id, name) => { setPerson(id); setPersonName(name); setPage(0); }} />
+          )}
           {!data.totale && (
             <p className="p-8 text-center text-sm text-muted-foreground">
               {t("Nessuna operazione registrata per questa selezione.")}
@@ -629,17 +694,18 @@ export default function RegistroGiornata({
                         : data.eventi
                       ).map((e) => {
                         const { icon: Icon, style } = azioni[e.azione];
+                        const projectView = canOpenTeam ? "/azienda/attivita?tab=regia&vista=progetti" : "/azienda/attivita?vista=progetti";
                         const href =
                           e.record_id &&
                           (e.tabella === "task_projects"
-                            ? "/azienda/attivita?vista=progetti&progetto=internal:" +
+                            ? projectView + "&progetto=internal:" +
                               e.record_id
                             : [
                                   "task_comments",
                                   "task_checklist_items",
                                   "task_attachments",
                                 ].includes(e.tabella)
-                              ? "/azienda/attivita?vista=progetti&commenti=" +
+                              ? projectView + "&commenti=" +
                                 e.record_id
                               : e.tabella === "tasks" && canOpenTeam
                                 ? "/azienda/attivita?tab=regia&attivita=" +
@@ -748,6 +814,7 @@ export default function RegistroGiornata({
           "Orari di Roma. Il registro mostra le operazioni salvate nei moduli collegati. Il lavoro svolto fuori dal gestionale può non comparire.",
         )}
       </p>
+      {role === "company_admin" && <ReportRegistro companyId={companyId} />}
     </section>
   );
 }

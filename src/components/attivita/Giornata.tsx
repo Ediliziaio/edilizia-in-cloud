@@ -367,7 +367,7 @@ function Scadenze({ person, day, company }: Props) {
             <Link
               className="mt-2 flex justify-between gap-2 border-t pt-2 hover:underline"
               key={r.id}
-              to={"/azienda/attivita?vista=progetti&commenti=" + r.id}
+              to={"/azienda/attivita?tab=regia&vista=progetti&commenti=" + r.id}
             >
               {r.title}
               <span>

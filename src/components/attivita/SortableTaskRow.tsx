@@ -192,7 +192,7 @@ export function SortableTaskRow({
       className={cn(
         "cursor-pointer transition-colors group",
         isDragging && "opacity-50 bg-muted z-50",
-        isOverdue && "bg-destructive/5",
+        isOverdue && "shadow-[inset_3px_0_0_hsl(var(--destructive)/0.55)]",
         isExpiring && "bg-warning/5",
         isCompleted && "opacity-60",
         isSelected && "bg-primary/5",

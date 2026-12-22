@@ -69,3 +69,14 @@
 @media (min-width:1024px) {
  .task-workspace-dialog .task-workspace-body > section {border-inline-start:1px solid hsl(var(--border));padding-inline-start:1rem;}
 }
+
+.task-direct-edit > div > .divide-y > section {
+  border-radius: 0;
+  border-width: 0 0 1px;
+  padding: 1rem 0;
+  box-shadow: none;
+  border-color: hsl(var(--border));
+}
+@media (max-width: 1023px) {
+  .task-direct-edit.show-collaboration > div { display: none; }
+}
