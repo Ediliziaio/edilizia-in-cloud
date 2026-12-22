@@ -27731,6 +27731,7 @@ const dizionario: Dizionario = {
   "Fissi e personale d'ufficio maturati fino a oggi. I giorni senza cantieri restano in azienda. Un mese aperto si ricalcola quando cambiano commesse o costi; un mese congelato no.": "التكاليف الثابتة وموظفين المكتب المتراكمة لحد النهارده. الأيام من غير مواقع بتفضل على الشركة. الشهر المفتوح بيتحسب من جديد لما الشغلانات أو التكاليف تتغيّر؛ الشهر المجمّد لأ.",
   "Giorni senza cantieri": "أيام من غير مواقع",
   "Congelato il {data}": "اتجمّد يوم {data}",
+  "Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.": "مرتبات الفترة بالنسب الحالية. الشهور المقفولة بتفضل مجمّدة.",
   "Aperto, ricalcolato": "مفتوح، بيتحسب من جديد",
   "Anno fiscale": "السنة الضريبية",
   "Tipo periodo fiscale": "نوع الفترة الضريبية",

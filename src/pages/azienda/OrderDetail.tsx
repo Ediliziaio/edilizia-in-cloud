@@ -1261,9 +1261,11 @@ function OrderDetailInner() {
     // Conto per voce, fasi e pagamenti con gli stessi calcoli di Economia: solo a chi vede i costi.
     // Se non si legge il PDF esce lo stesso, senza quelle sezioni.
     const dossier = permissions.canViewCosts && !perCliente
-      ? await import("@/lib/orders/dossierEconomico")
+      ? await Promise.all([import("@/lib/orders/dossierEconomico"), import("@/lib/orders/contoEconomicoCommessa"),
+        // Gli ordini nella loro voce, come nella scheda Economia: lo stesso conto in ogni documento.
+        import("@/hooks/useImpegniAcquisti").then((m) => m.leggiImpegniAcquisti(effectiveCompany!.id, id!))])
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .then((m) => m.caricaDossierEconomico(supabase as any, id!))
+        .then(([m, c, ordini]) => m.caricaDossierEconomico(supabase as any, id!, { acquistiPerVoce: c.acquistiPerVoce(ordini.dettaglio) }))
         .catch((e): null => { console.error("[OrderDetail] dossier economico non letto:", e); return null; })
       : null;
     const dati = await import("@/lib/orders/riepilogoCommessaDati")

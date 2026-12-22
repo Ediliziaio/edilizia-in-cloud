@@ -5,14 +5,10 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { formatCurrency as euro } from "@/lib/formatters";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** I mesi della struttura: quanto è maturato, a chi è andato, quali sono congelati e cosa resta fuori. */
-export function MesiStruttura({ dati }: { dati: CompanyStructureResult }) {
+/** Costi generali che il riparto non comprende: detti qui e nella scheda della commessa. */
+export function AvvisiStruttura({ dati }: { dati: Pick<CompanyStructureResult, "fuoriRiparto" | "storni"> }) {
   const t = useT();
-  const { isAdmin, solaLettura } = usePermissions();
-  const puoChiudere = isAdmin && !solaLettura;
-  const [scelto, scegli] = useState<string | null>(null);
   const { fuoriRiparto, storni } = dati;
-  const mesi = [...(dati.storico?.quadrature ?? [])].reverse();
   return (
     <>
       {fuoriRiparto?.righe > 0 && (
@@ -29,6 +25,20 @@ export function MesiStruttura({ dati }: { dati: CompanyStructureResult }) {
           })}
         </p>
       )}
+    </>
+  );
+}
+
+/** I mesi della struttura: quanto è maturato, a chi è andato, quali sono congelati e cosa resta fuori. */
+export function MesiStruttura({ dati }: { dati: CompanyStructureResult }) {
+  const t = useT();
+  const { isAdmin, solaLettura } = usePermissions();
+  const puoChiudere = isAdmin && !solaLettura;
+  const [scelto, scegli] = useState<string | null>(null);
+  const mesi = [...(dati.storico?.quadrature ?? [])].reverse();
+  return (
+    <>
+      <AvvisiStruttura dati={dati} />
       {mesi.length > 0 && (
         <details className="rounded-xl border p-3 text-sm">
           <summary className="cursor-pointer font-medium">{t("Struttura mese per mese")}</summary>

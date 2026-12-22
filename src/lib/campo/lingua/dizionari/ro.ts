@@ -27823,6 +27823,7 @@ const dizionario: Dizionario = {
   "Fissi e personale d'ufficio maturati fino a oggi. I giorni senza cantieri restano in azienda. Un mese aperto si ricalcola quando cambiano commesse o costi; un mese congelato no.": "Costuri fixe și personal de birou acumulate până azi. Zilele fără șantiere rămân la firmă. O lună deschisă se recalculează când se schimbă lucrările sau costurile; una înghețată nu.",
   "Giorni senza cantieri": "Zile fără șantiere",
   "Congelato il {data}": "Înghețată la {data}",
+  "Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.": "Salariile perioadei, cotele actuale. Lunile închise rămân înghețate.",
   "Aperto, ricalcolato": "Deschisă, recalculată",
   "Anno fiscale": "An fiscal",
   "Tipo periodo fiscale": "Tip perioadă fiscală",

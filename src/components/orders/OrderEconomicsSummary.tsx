@@ -38,7 +38,8 @@ import { OrdiniTardivi } from "./OrdiniTardivi";
 import { verificheMargine } from "@/lib/orders/verificheMargine";
 import { formatCurrency, percentualeSincera } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisiStruttura } from "@/components/costi/MesiStruttura";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -708,11 +709,12 @@ export function OrderEconomicsSummary({
                 )}
                 {quality.canShowMargin && structure.data?.storico && (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Stima sulle date lavori. Retribuzioni e aliquote attuali, spese fisse dalla data documento o scadenza.
+                    Stima sulle date lavori. {t("Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.")} Spese fisse dalla data documento o scadenza.
                     In assenza di data iniziale il costo copre tutto il periodo.
                     {structure.data.storico.esclusi > 0 && <strong className="text-amber-800"> Riparto parziale · {structure.data.storico.esclusi} commesse escluse per date mancanti o incoerenti.</strong>}
                   </p>
                 )}
+                {quality.canShowMargin && structure.data && <AvvisiStruttura dati={structure.data} />}
                 {quality.canShowMargin && !structure.isLoading && (!storico || storico.totale == null) && (
                   <p className="mt-2 text-sm">{structure.isError ? t("Struttura non disponibile") : !storico ? t("Verifica le date di inizio e fine lavori.") : t("Nessun costo di struttura disponibile per il periodo.")}</p>
                 )}
@@ -723,7 +725,7 @@ export function OrderEconomicsSummary({
                     <table className="w-full text-right tabular-nums">
                       <thead><tr><th className="text-left">Mese</th><th>Giorni</th><th>Cantieri</th><th>Quota</th></tr></thead>
                       <tbody>{storico.righe.map(r => <tr key={r.mese} className="border-t">
-                        <td className="py-1 text-left">{r.mese}</td><td>{r.giorni}</td><td>{r.min === r.max ? r.min : r.min + "–" + r.max}</td><td>{formatCurrency(r.quota)}</td>
+                        <td className="py-1 text-left">{r.mese}{r.calcolataIl && <span className="block text-xs text-muted-foreground">{t("Congelato il {data}", { data: new Date(r.calcolataIl).toLocaleDateString(intlCampo()) })}</span>}</td><td>{r.giorni}</td><td>{r.min === r.max ? r.min : r.min + "–" + r.max}</td><td>{formatCurrency(r.quota)}</td>
                       </tr>)}</tbody>
                     </table>
                   </details>

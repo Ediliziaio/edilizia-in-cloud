@@ -27731,6 +27731,7 @@ const dizionario: Dizionario = {
   "Fissi e personale d'ufficio maturati fino a oggi. I giorni senza cantieri restano in azienda. Un mese aperto si ricalcola quando cambiano commesse o costi; un mese congelato no.": "Costes fijos y personal de oficina acumulados hasta hoy. Los días sin obras quedan en la empresa. Un mes abierto se recalcula cuando cambian los encargos o los costes; un mes congelado, no.",
   "Giorni senza cantieri": "Días sin obras",
   "Congelato il {data}": "Congelado el {data}",
+  "Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.": "Salarios del periodo, tipos actuales. Los meses cerrados quedan congelados.",
   "Aperto, ricalcolato": "Abierto, se recalcula",
   "Anno fiscale": "Año fiscal",
   "Tipo periodo fiscale": "Tipo de período fiscal",

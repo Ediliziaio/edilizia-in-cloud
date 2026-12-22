@@ -27731,6 +27731,7 @@ const dizionario: Dizionario = {
   "Fissi e personale d'ufficio maturati fino a oggi. I giorni senza cantieri restano in azienda. Un mese aperto si ricalcola quando cambiano commesse o costi; un mese congelato no.": "Fixed costs and office staff accrued to date. Days without sites stay with the company. An open month is recalculated when jobs or costs change; a frozen month is not.",
   "Giorni senza cantieri": "Days without sites",
   "Congelato il {data}": "Frozen on {data}",
+  "Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.": "Salaries for the period, current rates. Closed months stay frozen.",
   "Aperto, ricalcolato": "Open, recalculated",
   "Anno fiscale": "Tax year",
   "Tipo periodo fiscale": "Tax period type",

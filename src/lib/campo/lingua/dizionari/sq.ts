@@ -27823,6 +27823,7 @@ const dizionario: Dizionario = {
   "Fissi e personale d'ufficio maturati fino a oggi. I giorni senza cantieri restano in azienda. Un mese aperto si ricalcola quando cambiano commesse o costi; un mese congelato no.": "Kosto fikse dhe personel zyre të grumbulluara deri sot. Ditët pa kantiere mbeten te kompania. Një muaj i hapur rillogaritet kur ndryshojnë porositë ose kostot; një muaj i ngrirë jo.",
   "Giorni senza cantieri": "Ditë pa kantiere",
   "Congelato il {data}": "Ngrirë më {data}",
+  "Retribuzioni del periodo, aliquote attuali. I mesi chiusi restano congelati.": "Pagat e periudhës, normat aktuale. Muajt e mbyllur mbeten të ngrirë.",
   "Aperto, ricalcolato": "I hapur, rillogaritet",
   "Anno fiscale": "Viti fiskal",
   "Tipo periodo fiscale": "Lloji i periudhës fiskale",
