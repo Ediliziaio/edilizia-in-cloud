@@ -138,7 +138,7 @@ begin
 end;
 $function$;
 
-create or replace function pg_temp.sostituisci(p_marca text, p_da text, p_a text, p_attese int) returns void
+create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int) returns void
 language plpgsql as $$
 declare f record; def text; n int := 0;
 begin
@@ -153,34 +153,34 @@ begin
 end $$;
 
 -- Il prospetto calcolato dalle timbrature è sempre quello ordinario.
-select pg_temp.sostituisci('Un cedolino già emesso o pagato non si riscrive di nascosto',
+select pg_temp.paghe_applica('Un cedolino già emesso o pagato non si riscrive di nascosto',
  'WHERE employee_id = p_employee_id AND anno = p_anno AND mese = p_mese;',
  'WHERE employee_id = p_employee_id AND anno = p_anno AND mese = p_mese AND mensilita = ''ordinaria'';', 2);
-select pg_temp.sostituisci('Un cedolino già emesso o pagato non si riscrive di nascosto',
+select pg_temp.paghe_applica('Un cedolino già emesso o pagato non si riscrive di nascosto',
  'ON CONFLICT (employee_id, anno, mese) DO UPDATE', 'ON CONFLICT (employee_id, anno, mese, mensilita) DO UPDATE', 2);
 
-select pg_temp.sostituisci('Il prospetto non può diventare emesso o pagato senza il PDF originale',
+select pg_temp.paghe_applica('Il prospetto non può diventare emesso o pagato senza il PDF originale',
  'd.mese=c.mese and d.tipo=''cedolino''', 'd.mese=c.mese and d.mensilita=c.mensilita and d.tipo=''cedolino''', 1);
 
 -- Due buste nello stesso mese: il pagamento va su quella ancora aperta, meglio se del suo importo.
-select pg_temp.sostituisci('Stipendio già saldato, importo eccedente o scadenza non disponibile',
+select pg_temp.paghe_applica('Stipendio già saldato, importo eccedente o scadenza non disponibile',
  'AND c.stato <> ''bozza'' LIMIT 1;',
  'AND c.stato <> ''bozza'' ORDER BY (c.stato = ''emesso'') DESC, (c.netto = v_imp) DESC NULLS LAST, (c.mensilita = ''ordinaria'') DESC LIMIT 1;', 1);
 
-select pg_temp.sostituisci('AND x.anno = p_anno AND x.mese = p_mese AND x.stato <> ''bozza''',
+select pg_temp.paghe_applica('AND x.anno = p_anno AND x.mese = p_mese AND x.stato <> ''bozza''',
  'x.stato <> ''bozza'' LIMIT 1) c ON true',
  'x.stato <> ''bozza'' ORDER BY (x.stato = ''emesso'') DESC, (x.mensilita = ''ordinaria'') DESC LIMIT 1) c ON true', 2);
 
-select pg_temp.sostituisci('Esiste già una busta per questa persona nel mese.',
+select pg_temp.paghe_applica('Esiste già una busta per questa persona nel mese.',
  'h.anno=d.anno and h.mese=d.mese)', 'h.anno=d.anno and h.mese=d.mese and h.mensilita=d.mensilita)', 1);
-select pg_temp.sostituisci('Esiste già una busta per questa persona nel mese.',
+select pg_temp.paghe_applica('Esiste già una busta per questa persona nel mese.',
  'a.mese=d.mese and a.tipo=''cedolino''', 'a.mese=d.mese and a.mensilita=d.mensilita and a.tipo=''cedolino''', 1);
 
-select pg_temp.sostituisci('Netto del cedolino. La data è quella solita di paga',
+select pg_temp.paghe_applica('Netto del cedolino. La data è quella solita di paga',
  'format(''Stipendio %s %s — %s'', v_mesi[new.mese]',
  'format(case new.mensilita when ''tredicesima'' then ''Tredicesima %s %s — %s'' when ''quattordicesima'' then ''Quattordicesima %s %s — %s'' when ''aggiuntiva'' then ''Mensilità aggiuntiva %s %s — %s'' else ''Stipendio %s %s — %s'' end, v_mesi[new.mese]', 1);
 -- La tredicesima si paga prima di Natale, non col giorno di paga di gennaio.
-select pg_temp.sostituisci('Netto del cedolino. La data è quella solita di paga',
+select pg_temp.paghe_applica('Netto del cedolino. La data è quella solita di paga',
  'new.netto, private.stipendio_giorno_paga(new.company_id, new.anno, new.mese),',
  'new.netto, case when new.mensilita=''tredicesima'' then make_date(new.anno,new.mese,20) else private.stipendio_giorno_paga(new.company_id, new.anno, new.mese) end,', 1);
 

@@ -106,7 +106,7 @@ grant execute on function private.contabilita_tfr_da_accantonare(uuid,int) to au
 -- ── Modifiche puntuali alle funzioni esistenti ─────────────────────────────────────────────────
 -- Le copie dei guardiani hanno nomi numerici diversi in ogni ambiente: si cercano dal contenuto. Ogni
 -- sostituzione deve trovare il suo testo una volta, oppure essere già applicata; altrimenti si ferma tutto.
-create or replace function pg_temp.sostituisci(p_marca text, p_da text, p_a text, p_attese int) returns void
+create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int) returns void
 language plpgsql as $$
 declare f record; def text; n int := 0;
 begin
@@ -121,14 +121,14 @@ begin
 end $$;
 
 -- Difetto 1.
-select pg_temp.sostituisci('F24 caricato dal PDF: una riga per codice tributo',
+select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
  $q$CASE WHEN l.codice IN ('1701', '1704') THEN '1001'
                                   WHEN$q$,
  $q$CASE WHEN l.codice IN ('1701', '1704') AND NOT private.paghe_credito_su_0512(p_company, v.anno, v.mese, r.id) THEN '1001'
                                   WHEN$q$, 2);
 
 -- Cassa Edile: solo dove il conto non l'ha scelto una persona (ramo generale della prima nota).
-select pg_temp.sostituisci('F24 caricato dal PDF: una riga per codice tributo',
+select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
  $q$          v_righe := public.contabilita_riga(k->>v_conto, 'dare', tot, v_contro)
                   || public.contabilita_riga(k->>v_banca, 'avere', tot, NULL);
           -- Il movimento paga un F24 registrato$q$,
@@ -138,9 +138,9 @@ select pg_temp.sostituisci('F24 caricato dal PDF: una riga per codice tributo',
           -- Il movimento paga un F24 registrato$q$, 2);
 
 -- F24 registrati a mano: si ricalcolano.
-select pg_temp.sostituisci('F24 caricato dal PDF: una riga per codice tributo',
+select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
  $q$'sparita', 'prima_nota', 'pagamento_banca') AND$q$, $q$'sparita', 'prima_nota', 'pagamento_banca', 'f24') AND$q$, 2);
-select pg_temp.sostituisci('F24 caricato dal PDF: una riga per codice tributo',
+select pg_temp.paghe_applica('F24 caricato dal PDF: una riga per codice tributo',
  $q$                || public.contabilita_riga(k->>'06.01', 'avere', r.importo, NULL);
 $q$,
  $q$                || public.contabilita_riga(k->>'06.01', 'avere', r.importo, NULL);
@@ -160,10 +160,10 @@ $q$,
 $q$, 2);
 
 -- TFR di fine anno.
-select pg_temp.sostituisci('Il TFR registrato e quello di oggi',
+select pg_temp.paghe_applica('Il TFR registrato e quello di oggi',
  $q$v_tfr := coalesce(nullif((SELECT sum(m.importo) FROM public.hr_paghe_movimenti m WHERE m.company_id = p_company AND m.tipo = 'tfr_quota' AND m.storno_di IS NULL AND extract(year FROM m.data) = p_anno AND NOT EXISTS (SELECT 1 FROM public.hr_paghe_movimenti s WHERE s.storno_di = m.id)), 0), round(v_lordo / 13.5, 2));$q$,
  $q$v_tfr := private.contabilita_tfr_da_accantonare(p_company, p_anno);$q$, 2);
-select pg_temp.sostituisci('Il TFR registrato e quello di oggi',
+select pg_temp.paghe_applica('Il TFR registrato e quello di oggi',
  $q$'retribuzioni', v_lordo, 'tfr', v_tfr,$q$,
  $q$'retribuzioni', v_lordo, 'tfr', v_tfr, 'tfr_mensile', private.contabilita_tfr_mensile(p_company, p_anno),$q$, 2);
 

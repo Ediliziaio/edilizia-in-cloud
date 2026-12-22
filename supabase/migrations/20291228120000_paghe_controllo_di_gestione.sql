@@ -56,7 +56,7 @@ returns table(mese int, importo numeric) language sql stable set search_path='' 
   where b.m is not null or n.sostituisce
 $$;
 
-create or replace function pg_temp.sostituisci(p_marca text, p_da text, p_a text, p_attese int) returns void
+create or replace function pg_temp.paghe_applica(p_marca text, p_da text, p_a text, p_attese int) returns void
 language plpgsql as $$
 declare f record; def text; n int := 0;
 begin
@@ -71,7 +71,7 @@ begin
 end $$;
 
 -- Il dettaglio della voce quadra col conto economico: la differenza fra cedolini e prima nota ha la sua riga.
-select pg_temp.sostituisci('''etichetta'', ''Rivalutazione del fondo TFR'', ''totale'', v_riv_tfr',
+select pg_temp.paghe_applica('''etichetta'', ''Rivalutazione del fondo TFR'', ''totale'', v_riv_tfr',
 $da$          'etichetta', 'Rivalutazione del fondo TFR', 'totale', v_riv_tfr, 'count', 1));
       END IF;
 $da$,
