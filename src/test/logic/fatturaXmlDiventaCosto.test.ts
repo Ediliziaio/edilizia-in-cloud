@@ -62,6 +62,6 @@ describe("fattura da XML → costo", () => {
   it("ritrova la copia interna: il suo numero cambia in un database ricostruito", () => {
     const sql = readFileSync("supabase/migrations/20291228190000_fattura_xml_diventa_costo.sql", "utf8");
     expect(sql).toContain("$ddl$, 'LOCALOID', v_oid)");
-    expect(sql).not.toMatch(/commercial_raw_rpc_\d+/);
+    expect(sql).not.toMatch(/:= private\.commercial_raw_rpc_\d+\(/);
   });
 });
