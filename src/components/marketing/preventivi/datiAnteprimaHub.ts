@@ -142,7 +142,11 @@ export function useCollegamentiComputo(company: string, id: string, abilitato: b
 export type Collegamenti = {
   contatto: { id: string; nome: string; telefono: string | null; email: string | null } | null;
   cliente: { id: string; nome: string; telefono: string | null; email: string | null } | null;
-  opportunita: { id: string; nome: string; fase: string | null; valore: number | null; prossima: string | null } | null;
+  opportunita: {
+    id: string; nome: string; fase: string | null; valore: number | null; prossima: string | null;
+    /** Il contatto dell'opportunità: gli appunti vanno su questo, non su quello del preventivo. */
+    contattoId: string | null; pipelineId: string | null;
+  } | null;
   sopralluoghi: { id: string; codice: string | null }[];
 };
 
@@ -173,7 +177,7 @@ export function useSchedeCollegate(company: string, ids: { chi: string[]; opport
         const { data } = await db.from("surveys").select("id,code").eq("company_id", company).or(filtri.join(",")).order("updated_at", { ascending: false }).limit(3);
         return ((data ?? []) as Array<{ id: string; code: string | null }>).map((x) => ({ id: x.id, codice: x.code }));
       };
-      const o = await riga("marketing_opportunities", "id,name,value,contact_id,next_action,stage:marketing_pipeline_stages(name)", ids.opportunita ? [ids.opportunita] : []);
+      const o = await riga("marketing_opportunities", "id,name,value,contact_id,pipeline_id,next_action,stage:marketing_pipeline_stages(name)", ids.opportunita ? [ids.opportunita] : []);
       // Senza un contatto scelto nel preventivo vale quello dell'opportunità.
       const chi = ids.chi.length ? ids.chi : o?.contact_id ? [String(o.contact_id)] : [];
       const [c, p, s] = await Promise.all([
@@ -190,6 +194,7 @@ export function useSchedeCollegate(company: string, ids: { chi: string[]; opport
         opportunita: o && {
           id: String(o.id), nome: String(o.name ?? ""), fase: (o.stage as { name?: string } | null)?.name ?? null,
           valore: o.value == null ? null : Number(o.value), prossima: (o.next_action as string) || null,
+          contattoId: (o.contact_id as string) || null, pipelineId: (o.pipeline_id as string) || null,
         },
         sopralluoghi: s,
       };

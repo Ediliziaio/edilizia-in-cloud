@@ -1526,7 +1526,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                         {ordine ? <button type="button" onClick={() => ordinaPer(...ordine)}>{tr(col.etichetta)}{freccia(...ordine)}</button> : tr(col.etichetta)}
                       </TableHead>;
                     })}
-                    <TableHead className="w-10"><span className="sr-only">{tr("Azioni")}</span></TableHead>
+                    <TableHead className="sticky right-0 w-10 bg-slate-50 dark:bg-card"><span className="sr-only">{tr("Azioni")}</span></TableHead>
                   </TableRow></TableHeader>
                   <TableBody>{pageRows.map(r => {
                     const tipo = TIPO_LABEL[r.tipo];
@@ -1555,7 +1555,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
                         };
                         return <TableCell key={col.chiave} className={cn("whitespace-nowrap", col.chiave === "totale" && "text-right font-medium tabular-nums")} title={col.chiave === "aggiornato" ? formatDateSafe(r.data) : undefined}>{values[col.chiave]}</TableCell>;
                       })}
-                      <TableCell onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+                      <TableCell className="sticky right-0 bg-card" onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => navigate(r.href)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
                         <DropdownMenuItem onClick={() => window.open(r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
                         {nCorrelati > 1 && <DropdownMenuItem onClick={() => setClienteCorrelato(r)}>{tr("Altri preventivi con questo nome")}</DropdownMenuItem>}

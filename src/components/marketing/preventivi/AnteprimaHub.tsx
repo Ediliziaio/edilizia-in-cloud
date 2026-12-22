@@ -1,6 +1,6 @@
 import { moduleSourceTag } from "@/lib/moduli/quoteBridge";
 import { parseQuoteVersionSnapshot } from "@/lib/quotes/versionSnapshot";
-import { useState, useEffect, type ReactNode } from "react";
+import { useCallback, useState, useEffect, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -21,6 +21,8 @@ import type { ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
 import { Button } from "@/components/ui/button";
 import { CronologiaInvii } from "./CronologiaInvii";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
+import { AppuntiPreventivo } from "./AppuntiPreventivo";
+import { useAccessoAppunti } from "./useAccessoAppunti";
 import { useAuth } from "@/contexts/AuthContext";
 import { ContrattoFirmatoCard, FirmatoSuCartaDialog } from "./FirmatoSuCarta";
 import { StampaPdf, type DocumentoFirmato } from "./StampaPdf";
@@ -322,7 +324,7 @@ export function AnteprimaHub({
   const [mossa, scegliMossa] = useState<UnifiedStato | null>(null);
   const [spostando, avviaSpostamento] = useState(false);
   const modifica = perm.canEditPreventivi && !perm.solaLettura;
-  const { data: q, isError, isLoading: caricaQuote } = useQuery({
+  const { data: q, isError, isLoading: caricaQuote, refetch: rileggiQuote } = useQuery({
     queryKey: ["hub-documento", company, r.tipo, r.id, user?.id],
     enabled: !!company && !!(r.tipo === "classico" || moduli[r.tipo]),
     queryFn: async () => {
@@ -440,7 +442,7 @@ export function AnteprimaHub({
   const menuStato = modifica && (puoiCambiareFase || puoiVincere || cartaDopoVinto || mosse.length > 0);
   const mossaScelta = mosse.find((m) => m.d === mossa);
   const esegui = async (d: UnifiedStato) => {
-    if (!sposta) return;
+    if (!sposta || !possoUscire()) return;
     avviaSpostamento(true);
     try {
       await sposta(riga, d, pianoPer(d) ?? undefined);
@@ -470,6 +472,32 @@ export function AnteprimaHub({
   const [salvaNota, salvataggioNota] = useState(false);
   const notaCambiata = nota != null && nota !== notaSalvata;
 
+  // Appunti condivisi con l'opportunità (o col contatto). Il testo sta qui per la conferma di chiusura.
+  const [appunto, scriviAppunto] = useState("");
+  const contattoAppunti = trattativa ? trattativa.contattoId : (contatto?.id ?? null);
+  const caricaSchede = caricaIds || schede.isLoading;
+  const erroreSchede = isError || progetto.isError || computo.isError || schede.isError;
+  const mostraAppunti =
+    !!(perm.isAdmin || perm.canViewMarketingContacts) && (caricaSchede || erroreSchede || !!trattativa || !!contattoAppunti);
+  // Un campo vuoto solo: dove si scrivono gli appunti, la nota interna resta se c'è già scritto qualcosa.
+  const accessoAppunti = useAccessoAppunti({
+    company, opportunitaId: trattativa?.id ?? null, pipelineId: trattativa?.pipelineId ?? null, contattoId: contattoAppunti,
+    pronto: !caricaSchede && !erroreSchede,
+  });
+  const scriveAppunti = mostraAppunti && !erroreSchede && (accessoAppunti.puoAnnotare || accessoAppunti.inVerifica);
+  const mostraCampoNota = !scriveAppunti || !!notaSalvata.trim() || notaCambiata;
+
+  // Tutto quello che chiude il popup passa da qui: un testo non salvato non si perde senza chiederlo.
+  const correzioni = useRef(new Set<string>());
+  const segnaCorrezione = useCallback((id: string, daSalvare: boolean) => {
+    if (daSalvare) correzioni.current.add(id);
+    else correzioni.current.delete(id);
+  }, []);
+  function possoUscire() {
+    const daSalvare = notaCambiata || !!appunto.trim() || correzioni.current.size > 0;
+    return !daSalvare || window.confirm(t("Hai una nota non salvata. Chiudere senza salvarla?"));
+  }
+
   const cliente = [r.referente, r.clienteTipo && r.clienteTipo !== "privato" ? r.fiscale : null].filter(Boolean).join(" · ");
   const creato = q?.created_at ?? p?.creato ?? null;
   const andamento = [
@@ -485,13 +513,26 @@ export function AnteprimaHub({
       <Dialog
         open
         onOpenChange={(v) => {
-          if (v) return;
-          if (notaCambiata && !window.confirm(t("Hai una nota non salvata. Chiudere senza salvarla?"))) return;
-          chiudi();
+          if (!v && possoUscire()) chiudi();
         }}
       >
-        <DialogContent struttura="scorrevole" className="sm:w-[94vw] sm:max-w-6xl">
-          <DialogHeader className="pr-8 text-left">
+        <DialogContent
+          struttura="scorrevole"
+          className="sm:w-[94vw] sm:max-w-6xl"
+          // Esc mentre si corregge un appunto annulla la correzione, non chiude il popup.
+          onEscapeKeyDown={(e) => {
+            if (e.target instanceof Element && e.target.closest("[data-nota-in-modifica]")) e.preventDefault();
+          }}
+          onClickCapture={(e) => {
+            const link = e.target instanceof Element ? e.target.closest("a[href]") : null;
+            const restaQui = !link || link.getAttribute("target") === "_blank" || /^(tel|mailto):/.test(link.getAttribute("href") ?? "") || e.metaKey || e.ctrlKey;
+            if (!restaQui && !possoUscire()) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+        >
+          <DialogHeader className="pr-8 text-left [overflow-wrap:anywhere]">
             <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -519,7 +560,7 @@ export function AnteprimaHub({
                       nota={r.tipo === "computo" && !chiuso && !q ? t("Per segnarlo vinto o perso apri il preventivo.") : undefined}
                       altre={[
                         ...(cartaDopoVinto
-                          ? [{ chiave: "carta", nome: t("Registra il contratto firmato su carta…"), icona: <FileSignature className="size-4 text-primary" />, onSelect: () => apriCarta(true) }]
+                          ? [{ chiave: "carta", nome: t("Registra il contratto firmato su carta…"), icona: <FileSignature className="size-4 text-primary" />, onSelect: () => possoUscire() && apriCarta(true) }]
                           : []),
                         ...altreMosse.map(({ d, piano }) => ({ chiave: d, nome: t(piano.descrizione), onSelect: () => scegliMossa(d) })),
                       ]}
@@ -546,7 +587,7 @@ export function AnteprimaHub({
             </div>
           </DialogHeader>
 
-          <div className="space-y-6 break-words text-sm">
+          <div className="space-y-6 text-sm [overflow-wrap:anywhere]">
             {mossaScelta && (
               <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg border bg-muted/30 px-3 py-2">
                 <span className="mr-auto">{t("Confermi «{azione}»?", { azione: t(mossaScelta.piano.descrizione) })}</span>
@@ -653,7 +694,26 @@ export function AnteprimaHub({
                   </Sezione>
                 </div>
 
-                {(doveNota || notaSalvata || notaOmbra) && (
+                {mostraAppunti && (
+                  <AppuntiPreventivo
+                    opportunitaId={trattativa?.id ?? null}
+                    accesso={accessoAppunti}
+                    onBozza={segnaCorrezione}
+                    contattoId={contattoAppunti}
+                    inCaricamento={caricaSchede}
+                    errore={erroreSchede}
+                    riprova={() => {
+                      if (isError) void rileggiQuote();
+                      if (progetto.isError) void progetto.refetch();
+                      if (computo.isError) void computo.refetch();
+                      if (schede.isError) void schede.refetch();
+                    }}
+                    testo={appunto}
+                    scriviTesto={scriviAppunto}
+                  />
+                )}
+
+                {((mostraCampoNota && (doveNota || notaSalvata)) || notaOmbra) && (
                   <Sezione
                     titolo={t("Note interne")}
                     azione={
@@ -685,7 +745,7 @@ export function AnteprimaHub({
                       ) : undefined
                     }
                   >
-                    {doveNota && modifica ? (
+                    {!mostraCampoNota ? null : doveNota && modifica ? (
                       <Textarea
                         aria-label={t("Note interne")}
                         rows={3}
@@ -711,7 +771,7 @@ export function AnteprimaHub({
                     {cartaDopoVinto && !contratto && (
                       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
                         <p className="min-w-0 flex-1 text-muted-foreground">{t("Se hai il contratto firmato su carta puoi caricarlo: resta salvato qui. Non è obbligatorio.")}</p>
-                        <Button size="sm" variant="outline" onClick={() => apriCarta(true)}>
+                        <Button size="sm" variant="outline" onClick={() => possoUscire() && apriCarta(true)}>
                           <FileSignature className="mr-1.5 size-4" />{t("Carica il contratto firmato")}
                         </Button>
                       </div>
@@ -737,15 +797,27 @@ export function AnteprimaHub({
               </div>
 
               <aside className="min-w-0 space-y-6 lg:border-l lg:pl-6">
-                <Sezione titolo={t("Attività")}>
-                  {opportunita ? (
-                    <LinkedTasks embedded compatta editable={modifica} opportunityId={opportunita} category="opportunita" companyId={company} />
-                  ) : (
-                    <p className="text-muted-foreground">
-                      {t("Le attività si seguono sull'opportunità: collegane una al preventivo per vederle e crearle qui.")}
-                    </p>
-                  )}
-                </Sezione>
+                {/* Il titolo «Attività» lo scrive già l'elenco. */}
+                {opportunita ? (
+                  <LinkedTasks embedded compatta editable={modifica} opportunityId={opportunita} category="opportunita" companyId={company} />
+                ) : !caricaSchede && contatto ? (
+                  <LinkedTasks embedded compatta editable={modifica} contactId={contatto.id} category="contatti" companyId={company} />
+                ) : (
+                  <Sezione titolo={t("Attività")}>
+                    {caricaSchede ? (
+                      <p className="text-muted-foreground">{t("Caricamento…")}</p>
+                    ) : (
+                      <>
+                        <p className="text-muted-foreground">{t("Per seguire le attività serve un contatto o un'opportunità.")}</p>
+                        {modifica && (
+                          <Link className="inline-block text-xs text-muted-foreground underline hover:text-foreground" to={r.href}>
+                            {t("Collega quello che manca dal preventivo")}
+                          </Link>
+                        )}
+                      </>
+                    )}
+                  </Sezione>
+                )}
                 <Sezione titolo={t("Andamento")}>
                   <ol className="space-y-1.5">
                     {andamento.map(([k, v]) => (
@@ -770,21 +842,21 @@ export function AnteprimaHub({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-between">
-            <div className="flex flex-wrap gap-2">
+          <DialogFooter className="gap-2 max-sm:!flex max-sm:!flex-col-reverse sm:justify-between">
+            <div className="flex flex-wrap gap-2 max-sm:w-full [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto">
               <StampaPdf r={r} firmati={firmati} />
               {duplica && (
-                <Button variant="outline" onClick={duplica}>
+                <Button variant="outline" onClick={() => possoUscire() && duplica()}>
                   {t("Duplica")}
                 </Button>
               )}
               {correlati && (
-                <Button variant="outline" onClick={correlati}>
+                <Button variant="outline" onClick={() => possoUscire() && correlati()}>
                   {t("Altri preventivi del cliente")}
                 </Button>
               )}
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-sm:w-full [&>*]:max-sm:min-h-11 [&>*]:max-sm:flex-auto">
               {perm.canEditPreventivi && r.tipo === "classico" && q && ["bozza", "inviata"].includes(q.status ?? "") && (
                 <Button asChild variant="outline">
                   <Link to={r.href} state={{ apriInvioFirma: true }}>
@@ -807,6 +879,7 @@ export function AnteprimaHub({
         conCarta={cartaPossibile}
         conferma={async (modo) => {
           if (modo === "carta") {
+            if (!possoUscire()) return;
             apriVinto(false);
             apriCarta(true);
             return;

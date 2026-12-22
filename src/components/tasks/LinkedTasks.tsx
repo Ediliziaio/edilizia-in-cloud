@@ -12,6 +12,7 @@ import {
   Building2,
   Wallet,
   ChevronDown,
+  User,
 } from "lucide-react";
 import { format, isPast, parseISO } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,6 +88,8 @@ const PRIORITY_COLORS: Record<string, string> = {
   alta: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
   urgente: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
 };
+
+const PRIORITY_LABELS: Record<string, string> = { bassa: "Bassa", normale: "Normale", alta: "Alta", urgente: "Urgente" };
 
 export function LinkedTasks({
   orderId,
@@ -393,12 +396,12 @@ export function LinkedTasks({
     </div>
   ) : tasks.length === 0 ? (
     <p
-      className={`text-muted-foreground text-center ${embedded ? "text-[11px] py-2" : "text-sm py-3"}`}
+      className={`text-muted-foreground ${embedded ? "text-sm" : "py-3 text-center text-sm"}`}
     >
       {tr("Nessuna attività collegata")}
     </p>
   ) : (
-    <div className={embedded ? "space-y-1" : "space-y-2"}>
+    <div className="space-y-2">
       {tasksOrdinate
         .filter(
           (task) => !compatta || showCompleted || task.status !== "completata",
@@ -410,13 +413,16 @@ export function LinkedTasks({
           // quindi qui la spunta va disattivata: chiuderla a mano salterebbe
           // il passaggio di consegne.
           const isBlocked = task.status === "in_attesa";
+          // Con la sola data è in ritardo dal giorno dopo: quella che scade oggi non lo è ancora.
           const isOverdue =
-            task.due_date && !isCompleted && isPast(parseISO(task.callback_at || task.due_date));
+            task.due_date && !isCompleted &&
+            (task.callback_at ? isPast(parseISO(task.callback_at)) : String(task.due_date).slice(0, 10) < format(new Date(), "yyyy-MM-dd"));
+          const persona = [task.assigned?.first_name, task.assigned?.last_name].filter(Boolean).join(" ");
 
           return (
             <div
               key={task.id}
-              className={`flex items-start gap-2 rounded-md hover:bg-muted/50 cursor-pointer group ${embedded ? "p-1.5" : "p-2"} ${isBlocked ? "opacity-70" : ""}`}
+              className={`group flex min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors [overflow-wrap:anywhere] hover:bg-muted/50 ${isOverdue ? "border-destructive/30 bg-destructive/5" : "bg-background"} ${isBlocked ? "opacity-70" : ""}`}
               onClick={() => handleEditTask(task)}
             >
               {isBlocked ? (
@@ -455,16 +461,20 @@ export function LinkedTasks({
                     handleEditTask(task);
                   }}
                   dir="auto"
-                  className={`block w-full break-words text-left font-medium ${embedded ? "text-xs" : "text-sm"} ${isCompleted ? "line-through text-muted-foreground" : ""}`}
+                  className={`block w-full text-left font-medium leading-snug ${embedded && !compatta ? "text-xs" : "text-sm"} ${isCompleted ? "line-through text-muted-foreground" : ""}`}
                 >
                   {task.title}
                 </button>
-                <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                  <Badge
-                    className={`text-[10px] px-1.5 py-0 ${PRIORITY_COLORS[task.priority] || ""}`}
-                  >
-                    {task.priority}
-                  </Badge>
+                {task.notes && !isCompleted && (
+                  <p dir="auto" className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-muted-foreground">{task.notes}</p>
+                )}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {/* «Normale» non dice niente: si segnala solo quello che è diverso. */}
+                  {task.priority && task.priority !== "normale" && (
+                    <Badge className={`shrink-0 px-1.5 py-0 text-[11px] ${PRIORITY_COLORS[task.priority] || ""}`}>
+                      {tr(PRIORITY_LABELS[task.priority] ?? task.priority)}
+                    </Badge>
+                  )}
                   {/* L'ufficio viene prima della persona: e' lui a rispondere
                       del passo, la persona e' chi ci sta mettendo le mani. */}
                   {task.ufficio?.nome && (
@@ -475,9 +485,13 @@ export function LinkedTasks({
                       <Building2 className="h-2.5 w-2.5" /> {task.ufficio.nome}
                     </Badge>
                   )}
-                  {task.assigned?.first_name && (
-                    <span className="text-[11px] text-muted-foreground">
-                      {task.assigned.first_name} {task.assigned.last_name?.[0]}.
+                  {persona ? (
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <User className="h-3 w-3 shrink-0" aria-hidden="true" /> <span className="min-w-0">{persona}</span>
+                    </span>
+                  ) : !task.ufficio?.nome && !isCompleted && (
+                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                      <User className="h-3 w-3 shrink-0" aria-hidden="true" /> {tr("Da assegnare")}
                     </span>
                   )}
                   {/* Nessuno deve chiedersi perché questa non la fa nessuno:
@@ -500,10 +514,10 @@ export function LinkedTasks({
                   )}
                   {task.due_date && (
                     <span
-                      className={`text-[11px] flex items-center gap-0.5 ${isOverdue ? "text-destructive font-medium" : "text-muted-foreground"}`}
+                      className={`inline-flex items-center gap-1 tabular-nums ${isOverdue ? "font-medium text-destructive" : ""}`}
                     >
-                      {isOverdue && <AlertTriangle className="h-3 w-3" />}
-                      <CalendarDays className="h-3 w-3" />
+                      {isOverdue ? <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" /> : <CalendarDays className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                      {isOverdue && `${tr("In ritardo")} · `}
                       {format(parseISO(task.due_date), "dd/MM")}
                       {task.callback_at && " · " + new Date(task.callback_at).toLocaleTimeString("it-IT", {timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit"})}
                     </span>
@@ -522,25 +536,34 @@ export function LinkedTasks({
         // Nessuna Card/header propri: il pannello contenitore ha già il titolo.
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-              <CheckSquare className="h-3.5 w-3.5" /> {title}
+            {/* `compatta` dentro un popup: il titolo è una sezione come le altre. */}
+            <span className={compatta ? "flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" : "text-[11px] font-medium text-muted-foreground flex items-center gap-1"}>
+              {!compatta && <CheckSquare className="h-3.5 w-3.5" />} {title}
               {activeTasks.length > 0 && (
                 <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
                   {activeTasks.length}
                 </Badge>
               )}
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleAddTask}
-              className="h-6 text-[10px] text-primary px-1.5"
-            >
-              <Plus className="h-3 w-3 mr-0.5" /> {tr("Nuova")}
-            </Button>
+            {editable && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleAddTask}
+                className={compatta ? "h-7 px-2 text-xs text-primary max-sm:min-h-11" : "h-6 text-[10px] text-primary px-1.5"}
+              >
+                <Plus className="h-3 w-3 mr-0.5" /> {tr("Nuova")}
+              </Button>
+            )}
           </div>
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
           {taskList}
+          {compatta && !isError && !isLoading && tasks.length > activeTasks.length && (
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs max-sm:min-h-11" aria-expanded={showCompleted}
+              onClick={() => setShowCompleted((value) => !value)}>
+              {showCompleted ? tr("Nascondi completate") : tr("Mostra completate ({n})", { n: tasks.length - activeTasks.length })}
+            </Button>
+          )}
         </div>
       ) : compatta &&
         isMobile &&
@@ -625,7 +648,7 @@ export function LinkedTasks({
         </Card>
       ) : (
         <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4 pb-3">
             <CardTitle className="text-base flex items-center gap-2 min-w-0">
               <CheckSquare className="h-4 w-4 shrink-0" />
               <span>{title}</span>
@@ -645,7 +668,7 @@ export function LinkedTasks({
               <span className="ml-1">{tr("Aggiungi")}</span>
             </Button>
           </CardHeader>
-          <CardContent className="pt-0">{description && <p className="mb-2 text-xs text-muted-foreground">{description}</p>}{taskList}</CardContent>
+          <CardContent className="p-4 pt-0">{description && <p className="mb-2 text-xs text-muted-foreground">{description}</p>}{taskList}</CardContent>
         </Card>
       )}
 
