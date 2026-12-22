@@ -24,6 +24,7 @@ export function FornitoreCombobox({
   isLoading = false,
   isError = false,
   onRetry,
+  etichetta,
 }: {
   fornitori: FornitoreDocumento[];
   value: string;
@@ -31,6 +32,8 @@ export function FornitoreCombobox({
   isLoading?: boolean;
   isError?: boolean;
   onRetry?: () => void;
+  /** Per chi usa il lettore di schermo, quando in pagina ce n'è più di uno. */
+  etichetta?: string;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -58,7 +61,7 @@ export function FornitoreCombobox({
           type="button"
           variant="outline"
           role="combobox"
-          aria-label={t("Fornitore")}
+          aria-label={etichetta ?? t("Fornitore")}
           aria-expanded={open}
           className="w-full justify-between font-normal"
         >

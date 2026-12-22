@@ -1,3 +1,4 @@
+import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { riepilogoIvaVendite } from "@/lib/orders/generali/pianoIva";
 import { Rendimenti, Scomposizione } from "./QuadroScenari";
 import { IvaVendite } from "./IvaVendite";
@@ -613,7 +614,7 @@ function ContenutoPianoEconomico({ riepilogo, puoModificare }: PropsScheda) {
               {f.budget!=null && f.prezzo!=null && <span>{tr("Piano meno unità")} {euro((f.budget-f.prezzo)/100)}</span>}
             </div>)}
           </details>}
-          {g.modello !== "appalto" && completi && (
+          {eImmobiliare(g.modello) && completi && (
             <div className="rounded-lg border bg-card px-3 py-2 text-sm tabular-nums">
               {!incompleto && <Rendimenti piano={piano} base={pref?.scelte.base} capitale={!!finoAlPicco.length} />}
               <p className="mt-0.5 text-[11px] text-muted-foreground">Stime sull’intera operazione, IVA esclusa. Il capitale massimo include anche le somme finanziate. Non misura il rendimento annuo dei mezzi propri.</p>

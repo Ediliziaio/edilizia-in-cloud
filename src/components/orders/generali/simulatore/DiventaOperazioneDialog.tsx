@@ -63,7 +63,7 @@ export function DiventaOperazioneDialog({ open, onOpenChange, salvata, modelliAt
         {!acceso ? (
           <div className="space-y-3 text-sm">
             <p>{t("Le commesse generali «{modello}» non sono accese per la tua azienda. Accendile e torna qui: l'ipotesi resta salvata.", { modello: t(def.nome) })}</p>
-            <Button asChild><Link to="/azienda/impostazioni/commesse-generali">{t("Vai a Impostazioni → Commesse generali")}</Link></Button>
+            <Button asChild><Link to="/azienda/impostazioni/commesse-generali">{t("Vai a Impostazioni → Tipi di commessa")}</Link></Button>
           </div>
         ) : (
           <div className="space-y-4">

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bozzaVuota, voceVuota } from "@/lib/computo/editorNativo";
-import { rataVuota } from "@/lib/computo/economiaComputo";
+import { pianiPredefiniti, rataVuota } from "@/lib/computo/economiaComputo";
 import ComputoEconomia from "@/components/computo/ComputoEconomia";
 
 vi.mock("@/hooks/useAnalisiCostiPreventivo", () => ({ useAnalisiCostiPreventivo: vi.fn() }));
@@ -34,9 +34,9 @@ describe("Economia essenziale", () => {
     const analisi = vi.fn();
     const view = render(<ComputoEconomia bozza={bozza(["100"])} totale={100} onChange={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Apri analisi costi" })).not.toBeInTheDocument();
-    for (const nome of ["Riepilogo per capitolo", "Ritenuta e altre condizioni"]) {
-      expect(screen.getByText(nome, { selector: "summary" }).closest("details")).not.toHaveAttribute("open");
-    }
+    expect(screen.getByText("Riepilogo per capitolo", { selector: "summary" }).closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByRole("textbox", { name: "Ritenuta a garanzia" })).toHaveValue("");
+    expect(screen.queryByRole("combobox", { name: "Si svincola" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Sconto e IVA" })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Tipo di sconto" })).toBeVisible();
     expect(screen.getByRole("combobox", { name: "Trattamento IVA" })).toBeVisible();
@@ -50,15 +50,47 @@ describe("Economia essenziale", () => {
     expect(riepilogo().getByRole("status")).toHaveTextContent(/Importo da completare/);
     expect(screen.getByRole("region", { name: "Sconto e IVA" })).toBeVisible();
   });
-  it("mantiene la conferma prima di sostituire rate personalizzate", () => {
+  it("mantiene la conferma prima di sostituire rate personalizzate", async () => {
     const b = bozza(["100"]); b.pianoPagamenti.rate = [{ ...rataVuota("Pagamento concordato"), percentuale: "60" }];
     const cambia = vi.fn();
     render(<ComputoEconomia bozza={b} totale={100} onChange={cambia} />);
     expect(screen.getByText("Da distribuire: 40%")).toBeInTheDocument();
-    const piano = screen.getByRole("region", { name: "Piano dei pagamenti" });
-    fireEvent.click(within(piano).getAllByRole("button")[0]);
+    const menu = screen.getByRole("button", { name: "Cambia piano" }); fireEvent.keyDown(menu, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "30 · 40 · 30" }));
     expect(cambia).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Sostituisci" }));
     expect(cambia).toHaveBeenCalledOnce();
+  });
+  it("senza rate si parte da un piano pronto o a mano, e le rate scritte si tolgono solo dopo conferma", async () => {
+    const cambia = vi.fn();
+    const view = render(<ComputoEconomia bozza={bozza(["100"])} totale={100} onChange={cambia} />);
+    expect(screen.queryByRole("button", { name: "Cambia piano" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tutto a fine lavori" }));
+    expect(cambia.mock.lastCall![0].pianoPagamenti.rate).toMatchObject([{ descrizione: "Saldo", percentuale: "100" }]);
+    fireEvent.click(screen.getByRole("button", { name: /Scrivi le rate a mano/ }));
+    expect(cambia.mock.lastCall![0].pianoPagamenti.rate).toHaveLength(1);
+    const b = bozza(["100"]); b.pianoPagamenti.rate = [{ ...rataVuota("Pagamento concordato"), percentuale: "60" }];
+    cambia.mockClear(); view.rerender(<ComputoEconomia bozza={b} totale={100} onChange={cambia} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Cambia piano" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Togli tutte le rate" }));
+    expect(cambia).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Togli" }));
+    expect(cambia.mock.lastCall![0].pianoPagamenti.rate).toEqual([]);
+    // Un piano pronto ritoccato anche solo nel termine di pagamento è già scritto dall'utente: si chiede.
+    const pronto = pianiPredefiniti(0)[0].rate(); pronto[2] = { ...pronto[2], termineGiorni: 30 }; b.pianoPagamenti.rate = pronto;
+    cambia.mockClear(); view.rerender(<ComputoEconomia bozza={{ ...b }} totale={100} onChange={cambia} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Cambia piano" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Togli tutte le rate" }));
+    expect(cambia).not.toHaveBeenCalled(); expect(screen.getByRole("button", { name: "Togli" })).toBeVisible();
+  });
+  it("la nota IVA si apre a richiesta, ma resta visibile se è scritta o se l'IVA non si applica", () => {
+    const b = bozza(["100"]);
+    const view = render(<ComputoEconomia bozza={b} totale={100} onChange={vi.fn()} />);
+    expect(screen.queryByRole("textbox", { name: "Nota IVA" })).not.toBeInTheDocument();
+    view.rerender(<ComputoEconomia bozza={{ ...b, ivaModalita: "non-applicabile" }} totale={100} onChange={vi.fn()} />);
+    expect(screen.getByRole("textbox", { name: "Nota IVA" })).toBeVisible();
+    view.rerender(<ComputoEconomia bozza={b} totale={100} onChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Nota IVA" }));
+    expect(screen.getByRole("textbox", { name: "Nota IVA" })).toBeVisible();
   });
 });

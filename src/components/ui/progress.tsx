@@ -7,6 +7,7 @@ interface ProgressProps extends React.ComponentPropsWithoutRef<typeof ProgressPr
   indicatorClassName?: string;
 }
 
+// Il fondo è un grigio neutro: con il colore secondario (il blu dell'azienda) una barra allo 0% sembrava piena.
 const Progress = React.forwardRef<
   React.ElementRef<typeof ProgressPrimitive.Root>,
   ProgressProps
@@ -14,7 +15,7 @@ const Progress = React.forwardRef<
   <ProgressPrimitive.Root
     ref={ref}
     value={value}
-    className={cn("relative h-4 w-full overflow-hidden rounded-full bg-secondary", className)}
+    className={cn("relative h-4 w-full overflow-hidden rounded-full bg-muted-foreground/20", className)}
     {...props}
   >
     <ProgressPrimitive.Indicator

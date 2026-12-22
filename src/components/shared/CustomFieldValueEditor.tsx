@@ -24,7 +24,9 @@ export function CustomFieldValueEditor({ fieldId, label, type, options, value, r
   if (editing.observed !== storedValue) {
     const clean = serializeFieldValue(editing.draft) === (editing.confirmed ?? editing.observed);
     setEditing({ draft: clean ? value ?? "" : editing.draft, observed: storedValue, confirmed: null });
-    if (saved) setSaved(false);
+    // Il primo valore che torna dopo il salvataggio è il nostro, anche se il database l'ha riscritto (1,5 → 1.5):
+    // la conferma resta. Sparisce se intanto si sta scrivendo o se il valore cambia da un'altra parte.
+    if (saved && !(clean && editing.confirmed !== null)) setSaved(false);
   }
   const draft = editing.draft;
   const dirty = serializeFieldValue(draft) !== (editing.confirmed ?? storedValue);

@@ -14,6 +14,7 @@ import { geocodeBestEffort } from "@/lib/geo/geocodeBestEffort";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { eInterna } from "@/lib/orders/commessaInterna";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarIcon, Plus, Trash2, AlertTriangle, ClipboardList, HardHat, MapPin, Package, FileText } from "lucide-react";
 import { useOrderDraft } from "@/hooks/useOrderDraft";
@@ -1043,6 +1044,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   }
 
   if (order.workflow_kind === "generale") return <Navigate replace to={`/azienda/ordini/${id}?modifica-generale=1`} />;
+  if (eInterna(order)) return <Navigate replace to={`/azienda/ordini/${id}?modifica-interna=1`} />;
   if (order.workflow_kind === "intervento") return <section className="space-y-3 p-6"><h1 className="text-xl font-semibold">{t("Intervento operativo")}</h1><p>{t("Modifica lavorazioni, date, squadra e mezzi dal cantiere. I dati economici si gestiscono sul contratto di origine.")}</p><Button onClick={()=>navigate(`/azienda/ordini/${id}?tab=cantiere`)}>{t("Apri il cantiere dell’intervento")}</Button></section>;
 
   return (

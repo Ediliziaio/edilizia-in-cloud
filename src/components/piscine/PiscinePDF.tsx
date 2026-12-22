@@ -20,7 +20,8 @@ export function PiscinePDF(props: PisPdfEnriched) {
   const { progetto: p, template, company, capitoli, totali, media, computoOptions } = props;
   const dati = costruisciDatiEdile({
     modulo: MODULO,
-    progetto: p,
+    // Nelle piscine `immobile_piani` è la profondità media in cm: nella scheda comune uscirebbe «Piani: 150».
+    progetto: { ...p, immobile_piani: null },
     template: template as unknown as Record<string, unknown>,
     azienda: company,
     capitoli,
@@ -32,6 +33,7 @@ export function PiscinePDF(props: PisPdfEnriched) {
     schedaModulo: [
       { etichetta: "Tipo di piscina", valore: parolaDelCodice(p.tipo_piscina, TIPI_PISCINA) },
       { etichetta: "Costruzione", valore: parolaDelCodice(p.tipo_costruzione, COSTRUZIONI_PISCINA) },
+      { etichetta: "Profondità media", valore: p.immobile_piani ? `${p.immobile_piani} cm` : null },
     ],
   });
   return <DocumentoEdilePDF dati={dati} />;

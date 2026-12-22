@@ -17,7 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
-import { leggiIdGenerali } from "@/hooks/useCommesseGenerali";
+import { leggiIdFuoriDalVenduto } from "@/hooks/useCommesseGenerali";
 import { cassaLiberaAzienda, type CassaLiberaAzienda, type ScadenzaCassa } from "@/lib/tesoreria/cassaLiberaAzienda";
 
 export function useCassaLiberaAzienda() {
@@ -62,7 +62,7 @@ export function useCassaLiberaAzienda() {
         // Una commessa generale non è un cantiere: i suoi costi comuni non sono
         // un anticipo. Stessa esclusione della fascia «Cantieri che stai
         // finanziando tu», così i due numeri si somigliano.
-        leggiIdGenerali(companyId!),
+        leggiIdFuoriDalVenduto(companyId!),
       ]);
       if (conti.error) throw conti.error;
       const fuori = new Set(generali);

@@ -28,6 +28,8 @@ export interface WhitelabelTierCapabilities {
 export interface WhitelabelGate extends WhitelabelTierCapabilities {
   tier: string;
   isLoading: boolean;
+  /** Il piano non si è potuto leggere: non vuol dire «non incluso». */
+  isError: boolean;
   isWhiteLabel: boolean;
   isIncludedInPlan: boolean;
 }
@@ -56,16 +58,17 @@ export function useWhitelabelGate(): WhitelabelGate {
   const included = useIncludedWhitelabel(effectiveCompany?.subscription_plan_id);
 
   // 1. Legge il tier della company corrente da company_branding
-  const { data: brandingTier, isLoading: loadingBranding } = useQuery({
+  const { data: brandingTier, isLoading: loadingBranding, isLoadingError: errorBranding } = useQuery({
     queryKey: ["wl-branding-tier", companyId, effectiveCompany?.subscription_plan_id],
     queryFn: async ({ signal }) => {
       if (!companyId) return "none";
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("company_branding")
         .select("whitelabel_tier")
         .eq("company_id", companyId)
         .abortSignal(signal)
         .maybeSingle();
+      if (error) throw error;
       return (data?.whitelabel_tier as string) ?? "none";
     },
     enabled: !!companyId,
@@ -74,10 +77,10 @@ export function useWhitelabelGate(): WhitelabelGate {
 
   // 2. Legge le capabilities del tier
   const tier = brandingTier ?? "none";
-  const { data: capabilities, isLoading: loadingTiers } = useQuery({
+  const { data: capabilities, isLoading: loadingTiers, isLoadingError: errorTiers } = useQuery({
     queryKey: ["wl-tier-capabilities", tier],
     queryFn: async ({ signal }) => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("whitelabel_tiers")
         .select(`
           slug,
@@ -99,6 +102,7 @@ export function useWhitelabelGate(): WhitelabelGate {
         .eq("slug", tier)
         .abortSignal(signal)
         .maybeSingle();
+      if (error) throw error;
       if (!data) return NO_CAPABILITIES;
       return {
         slug: data.slug,
@@ -128,6 +132,7 @@ export function useWhitelabelGate(): WhitelabelGate {
   return {
     tier,
     isLoading,
+    isError: errorBranding || errorTiers,
     isWhiteLabel: tier !== "none",
     isIncludedInPlan: included.isIncluded,
     ...resolved,

@@ -23,6 +23,7 @@ import { moduliDelModello, type ModuloGenerale } from "@/lib/orders/generali/mod
 import type { PianoCalcolato, RigaConfronto, TotaliColonne } from "@/lib/orders/generali/pianoConti";
 import { nomeVersionePiano, type FotografiaPiano, type VersionePiano } from "@/lib/orders/generali/pianoLettura";
 import { NOMI_STATO, isStatoVendita, prezzoCorrente, unitaVive, type ElencoUnita, type StatoVendita } from "@/lib/orders/generali/unita";
+import { nomeStatoUnita } from "@/lib/orders/generali/affitti";
 import { pagamentiUnita, riepilogoVendite } from "@/lib/orders/generali/unitaConti";
 
 // ── Sezioni e modelli ───────────────────────────────────────────────────────
@@ -273,6 +274,8 @@ export interface DatiDossier {
   unita: {
     totale: number;
     conteggi: Record<StatoVendita, number>;
+    /** Unità in affitto: compaiono solo se ce ne sono. */
+    affittate?: number; canoni?: number | null;
     venduto: number | null; prenotato: number | null; inVendita: number | null; incassato: number | null; daIncassare: number | null;
     elenco: { sigla: string; tipologia: string | null; mq: number | null; stato: string; prezzo: number | null; incassato: number | null; residuo: number | null }[];
   } | null;
@@ -459,12 +462,12 @@ export function componiDossier(i: InputDossier): DatiDossier {
         const rv = riepilogoVendite(eu);
         const importi = eu.permessi.importi;
         return {
-          totale: rv.unita, conteggi: rv.conteggi, venduto: rv.venduto, prenotato: rv.prenotato, inVendita: rv.inVendita,
+          totale: rv.unita, conteggi: rv.conteggi, ...(rv.affittate ? { affittate: rv.affittate, canoni: rv.canoni } : {}), venduto: rv.venduto, prenotato: rv.prenotato, inVendita: rv.inVendita,
           incassato: rv.incassato, daIncassare: rv.daIncassare,
           elenco: unitaVive(eu.unita).map((u) => {
             const pag = pagamentiUnita(u);
             return {
-              sigla: u.sigla, tipologia: u.tipologia, mq: u.mq, stato: NOMI_STATO[u.stato].una,
+              sigla: u.sigla, tipologia: u.tipologia, mq: u.mq, stato: nomeStatoUnita(u),
               prezzo: importi ? prezzoCorrente(u) : null, incassato: importi ? pag.incassato : null, residuo: importi ? pag.residuo : null,
             };
           }),

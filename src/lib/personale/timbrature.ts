@@ -94,6 +94,8 @@ export interface RigaRiepilogoGiorno {
   data: string;
   entrata: string | null;
   uscita: string | null;
+  /** L'uscita è del mattino dopo. */
+  notte: boolean;
   /** Minuti di pausa. */
   pausaMin: number;
   /** Minuti lavorati al netto della pausa; null se la giornata è incompleta. */
@@ -108,7 +110,35 @@ function minuti(ora: string | null | undefined): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-const hhmm = (ora: string | null | undefined) => (t(ora) ? t(ora).slice(0, 5) : null);
+/** «29:30» è l'uscita di un turno di notte: le 05:30 del giorno dopo. */
+export const hhmm = (ora: string | null | undefined): string | null => {
+  const m = minuti(ora);
+  return m === null ? null : `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+export const spostaGiorno = (giorno: string, n: number) => new Date(Date.parse(`${giorno}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+const NOTTE_MASSIMA = 16 * 60;
+/**
+ * L'uscita della mattina dopo torna nella giornata in cui il turno è cominciato, con l'ora oltre le 24.
+ * Senza, un turno di notte dava «Uscita mancante» un giorno e «Uscita senza entrata» il giorno dopo.
+ */
+export function unisciNotti<T extends RigaTimbratura>(righe: readonly T[]): T[] {
+  const giorni = new Map<string, T[]>();
+  for (const r of righe) { const k = `${r.profilo_id}|${r.data_evento}`; const g = giorni.get(k); if (g) g.push(r); else giorni.set(k, [r]); }
+  for (const g of giorni.values()) g.sort((a, b) => (minuti(a.ora_evento) ?? 0) - (minuti(b.ora_evento) ?? 0) || t(a.timestamp).localeCompare(t(b.timestamp)));
+  const spostate = new Map<string, T>();
+  // In ordine di data: la mattina già data alla notte prima non fa da inizio al turno della sera.
+  for (const [, tutte] of [...giorni].sort(([a], [b]) => a.localeCompare(b))) {
+    const g = tutte.filter((r) => !spostate.has(r.id));
+    if (!g.length) continue;
+    const ultima = g[g.length - 1], prima = giorni.get(`${ultima.profilo_id}|${spostaGiorno(ultima.data_evento, 1)}`)?.[0];
+    if (ultima.tipo === "uscita" || prima?.tipo !== "uscita") continue;
+    const dal = minuti(g[0].ora_evento), al = minuti(prima.ora_evento);
+    if (dal === null || al === null || al + 1440 - dal > NOTTE_MASSIMA) continue;
+    spostate.set(prima.id, { ...prima, data_evento: ultima.data_evento, ora_evento: `${Math.floor(al / 60) + 24}:${String(al % 60).padStart(2, "0")}:00` });
+  }
+  return righe.map((r) => spostate.get(r.id) ?? r);
+}
 
 /** Ore lavorate per persona e per giorno: entrata → pausa → ripresa → uscita. */
 export function riepilogoGiornaliero(righe: RigaTimbratura[]): RigaRiepilogoGiorno[] {
@@ -126,6 +156,7 @@ export function riepilogoGiornaliero(righe: RigaTimbratura[]): RigaRiepilogoGior
     let pausa = 0;
     let prima: string | null = null;
     let ultimaUscita: string | null = null;
+    let notte = false;
     const anomalie: string[] = [];
     for (const e of eventi) {
       const ora = minuti(e.ora_evento);
@@ -147,6 +178,7 @@ export function riepilogoGiornaliero(righe: RigaTimbratura[]): RigaRiepilogoGior
         else if (inizioLavoro !== null) { lavoro += Math.max(0, ora - inizioLavoro); inizioLavoro = null; }
         else anomalie.push("Uscita senza entrata");
         ultimaUscita = hhmm(e.ora_evento);
+        notte = ora >= 1440;
       }
     }
     const aperta = inizioLavoro !== null || inizioPausa !== null;
@@ -161,6 +193,7 @@ export function riepilogoGiornaliero(righe: RigaTimbratura[]): RigaRiepilogoGior
       data: primo.data_evento,
       entrata: prima,
       uscita: ultimaUscita,
+      notte,
       pausaMin: pausa,
       lavoratiMin: anomalie.length === 0 ? lavoro : null,
       timbrature: eventi.length,

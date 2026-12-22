@@ -3,6 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrFestivita } from "@/types/hr";
 import { toast } from "sonner";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import type { cambiaChiusura } from "@/lib/personale/calendarioAziendale";
 import { isoDay, missingItalianHolidays } from "@/lib/personale/calendarioLavorativo";
 
 export function useImportHrFestivita() {
@@ -16,8 +18,8 @@ export function useImportHrFestivita() {
       if (error) throw error;
       return Number(data);
     },
-    onSuccess: (count) => { void qc.invalidateQueries({ queryKey: ["hr-festivita", companyId] }); void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] }); toast.success(count ? `${count} festività aggiunte` : "Calendario già aggiornato"); },
-    onError: () => toast.error("Importazione non riuscita: nessuna festività del lotto è stata salvata. Riprova."),
+    onSuccess: (count) => { void qc.invalidateQueries({ queryKey: ["hr-festivita", companyId] }); void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] }); toast.success(count === 1 ? "1 festa aggiunta" : count ? `${count} feste aggiunte` : "Calendario già aggiornato"); },
+    onError: () => toast.error("Feste non aggiunte. Riprova."),
   });
 }
 
@@ -41,81 +43,53 @@ export function useHrFestivita() {
   });
 }
 
-export function useCreateHrFestivita() {
+/** Una festa cambia chi è atteso, le ferie da scalare e il controllo del mese. */
+function useCambiaFestivita<T>(azione: string, fatto: string, mutationFn: (companyId: string, dati: T) => Promise<void>) {
   const companyId = useEffectiveCompanyId();
   const qc = useQueryClient();
-
   return useMutation({
-    mutationKey: ["hr-festivita", companyId, "create"],
-    mutationFn: async (data: Partial<HrFestivita>) => {
-      if (!companyId) throw new Error("companyId required");
-      isoDay(data.data || "");
-      if (!data.descrizione?.trim()) throw new Error("Descrizione obbligatoria");
-      const { error } = await supabase.from("hr_festivita").insert({
-        company_id: companyId,
-        data: data.data!,
-        descrizione: data.descrizione || "",
-        ricorrente: data.ricorrente ?? false,
-      } as any);
-      if (error) throw error;
+    mutationKey: ["hr-festivita", companyId, azione],
+    mutationFn: async (dati: T) => {
+      if (!companyId) throw new Error("Azienda non disponibile");
+      await mutationFn(companyId, dati);
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr-festivita"] });
+    onSuccess: () => { toast.success(fatto); },
+    onError: (e) => toast.error(messaggioErrore(e, "Calendario non salvato. Riprova.")),
+    // Anche dopo un errore: una chiusura può essere stata salvata in parte, e a schermo deve esserci lo stato vero.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["hr-festivita", companyId] });
       void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] });
-      toast.success("Festività aggiunta");
     },
-    onError: (e: any) => toast.error("Errore: " + e.message),
   });
 }
 
-export function useUpdateHrFestivita() {
-  const companyId = useEffectiveCompanyId();
-  const qc = useQueryClient();
+export type DatiFesta = Pick<HrFestivita, "data" | "descrizione" | "ricorrente">;
 
-  return useMutation({
-    mutationKey: ["hr-festivita", companyId, "update"],
-    mutationFn: async ({ id, ...data }: Partial<HrFestivita> & { id: string }) => {
-      if (!companyId) throw new Error("companyId required");
-      const { error } = await supabase
-        .from("hr_festivita")
-        .update({
-          data: data.data,
-          descrizione: data.descrizione,
-          ricorrente: data.ricorrente,
-        } as any)
-        .eq("id", id)
-        .eq("company_id", companyId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr-festivita"] });
-      void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] });
-      toast.success("Festività aggiornata");
-    },
-    onError: (e: any) => toast.error("Errore: " + e.message),
-  });
-}
+export const useSalvaFesta = () => useCambiaFestivita("salva", "Calendario aggiornato", async (companyId, { id, ...dati }: DatiFesta & { id?: string }) => {
+  isoDay(dati.data);
+  const { error } = id
+    ? await supabase.from("hr_festivita").update(dati).eq("id", id).eq("company_id", companyId)
+    : await supabase.from("hr_festivita").insert({ company_id: companyId, ...dati });
+  if (error) throw error;
+});
 
-export function useDeleteHrFestivita() {
-  const companyId = useEffectiveCompanyId();
-  const qc = useQueryClient();
+export const useTogliFeste = () => useCambiaFestivita("togli", "Tolta dal calendario", async (companyId, ids: string[]) => {
+  const { error } = await supabase.from("hr_festivita").delete().in("id", ids).eq("company_id", companyId);
+  if (error) throw error;
+});
 
-  return useMutation({
-    mutationKey: ["hr-festivita", companyId, "delete"],
-    mutationFn: async (id: string) => {
-      if (!companyId) throw new Error("companyId required");
-      const { error } = await supabase
-        .from("hr_festivita")
-        .delete()
-        .eq("id", id)
-        .eq("company_id", companyId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr-festivita"] });
-      void qc.invalidateQueries({ queryKey: ["hr-month-closure", companyId] });
-      toast.success("Festività eliminata");
-    },
-    onError: (e: any) => toast.error("Errore: " + e.message),
-  });
-}
+/** Prima si aggiunge, poi si toglie: se si ferma a metà c'è qualche giorno chiuso in più, mai un giorno chiuso che sparisce. */
+export const useSalvaChiusura = () => useCambiaFestivita("chiusura", "Chiusura salvata", async (companyId, { descrizione, aggiungi, rinomina, togli }: ReturnType<typeof cambiaChiusura> & { descrizione: string }) => {
+  if (aggiungi.length) {
+    const { error } = await supabase.from("hr_festivita").insert(aggiungi.map((data) => ({ company_id: companyId, data, descrizione, ricorrente: false })));
+    if (error) throw error;
+  }
+  if (rinomina.length) {
+    const { error } = await supabase.from("hr_festivita").update({ descrizione }).in("id", rinomina).eq("company_id", companyId);
+    if (error) throw error;
+  }
+  if (togli.length) {
+    const { error } = await supabase.from("hr_festivita").delete().in("id", togli).eq("company_id", companyId);
+    if (error) throw error;
+  }
+});

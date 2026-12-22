@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePuoApprovareRapportini } from "@/hooks/usePuoApprovareRapportini";
 import { notifyRapportinoPdf } from "@/lib/campo/rapportinoPdf";
 import { messaggioApprovazione } from "@/lib/campo/erroreApprovazione";
 import { messaggioAnnullamento } from "@/lib/campo/erroreAnnullamento";
@@ -26,13 +27,10 @@ const chiaveAnteprima = (id?: string, updatedAt?: string) => ["rapportino-antepr
 export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?: () => void; onRifiutato?: () => void; onAnnullato?: () => void } = {}) {
   const t = useT();
   const qc = useQueryClient();
-  const { role, effectiveCompany, user } = useAuth();
+  const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { canEditOrders, canViewCosts } = usePermissions();
-  const canApprove = canEditOrders && (role === "company_admin" || role === "company_staff" || role === "super_admin");
-  // Il proprio rapportino lo decide un altro dell'ufficio (salvo il titolare): come nel database.
-  const puoDecidereSu = (autore: string | null | undefined) =>
-    canApprove && (role === "company_admin" || role === "super_admin" || !autore || autore !== user?.id);
+  const { canViewCosts } = usePermissions();
+  const { canApprove, puoDecidereSu } = usePuoApprovareRapportini();
 
   const approvaMutation = useMutation({
     mutationFn: async ({rapportinoId, fingerprint, acknowledged}: {rapportinoId: string; fingerprint: string; acknowledged: boolean}) => {

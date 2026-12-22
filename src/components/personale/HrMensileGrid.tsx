@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Clock3, HardHat, TriangleAlert } from "lucid
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { useHrMensile } from "@/hooks/useHrMensile";
-import { anomalieCella, creaGrigliaMensile, type CellaMensile, type RigaMensile } from "@/lib/personale/hrMensile";
+import { anomalieCella, causaleGiornata, creaGrigliaMensile, type CellaMensile, type RigaMensile } from "@/lib/personale/hrMensile";
 import { orePresenze, statoPresenzaHr } from "@/lib/personale/presenze";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,9 @@ const CAUSALI_COMPATTE: Record<string, string> = {
   paternita: "Pat.",
   non_lavorativo: "Riposo",
   missione: "Miss.",
+  legge_104: "L. 104",
+  sciopero: "Sciop.",
+  congedo_studio: "Studio",
 };
 
 type GiornoGriglia = { data: string; numero: string; breve: string; esteso: string; fineSettimana: boolean; oggi: boolean };
@@ -182,7 +185,7 @@ function BottoneCella({ riga, giorno, oggi, onApri }: {
 }) {
   const t = useT();
   const cella: CellaMensile | undefined = riga.celle.get(giorno);
-  const causale = cella?.giornata?.stato ?? cella?.richieste[0]?.tipo;
+  const causale = cella ? causaleGiornata(cella) ?? cella.richieste[0]?.tipo : undefined;
   const ore = cella?.giornata?.ore_lavorate;
   const oreCantiere = cella?.oreCantiere.reduce((totale, riga) => totale + riga.hours, 0) ?? 0;
   const anomalia = cella ? anomalieCella(cella, oggi).length > 0 : false;

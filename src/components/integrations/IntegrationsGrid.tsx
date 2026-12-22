@@ -10,8 +10,8 @@
  * solo, piccolo e contornato; prima ogni scheda scollegata aveva un pulsante
  * blu largo quanto lei, e la griglia gridava tutta allo stesso modo. Niente più ricerca interna: con una dozzina
  * di schede bastano le categorie, e la pagina ha già la ricerca delle
- * Impostazioni. Il popup aperto si può comandare da fuori (riquadro «Da
- * sistemare», ritorno dalla banca o da Stripe).
+ * Impostazioni. Il popup aperto si può comandare da fuori (avvisi delle
+ * schede, ritorno dalla banca o da Stripe).
  *
  * Riceve come props lo stato di connessione (calcolato a monte da
  * SettingsIntegrations.tsx con le query esistenti) — la grid non fa nessun
@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
@@ -52,6 +53,10 @@ export type IntegrationStatusMap = Record<
     status: IntegrationConnectionStatus;
     /** Dettaglio compatto sotto lo stato (es: "Numero: +39 ...", "3 caselle · 1 da ricollegare") */
     detail?: string | null;
+    /** Al posto di «Collegato» / «Non collegato», per i servizi che si usano caricando un file. */
+    label?: string;
+    /** Il testo del pulsante, quando «Collega» prometterebbe qualcosa che ancora non si può fare. */
+    azione?: string;
     /**
      * Il collegamento è stato chiuso dal fornitore (es. Meta: token scaduto o revocato):
      * la scheda dice «Scollegato» e il pulsante è «Ricollega», che apre subito il collegamento.
@@ -60,12 +65,26 @@ export type IntegrationStatusMap = Record<
   }
 >;
 
+/** Un problema da dire dentro la scheda, con il pulsante che lo risolve. */
+export type AvvisoScheda = {
+  /** `IntegrationItem.id` della scheda a cui appartiene. */
+  scheda: string;
+  /** Di chi si parla, se non basta il nome della scheda: «Qonto». */
+  titolo?: string;
+  /** Cosa succede e cosa comporta, in una frase. */
+  messaggio: string;
+  /** Il pulsante: «Ricollega», «Vedi», «Risolvi». */
+  azione: string;
+  onAzione: () => void;
+};
+
 /** Il popup aperto: quale scheda e, se il popup ne ha, quale sua sezione. */
 export type PopupAperto = { id: string; scheda?: string } | null;
 
 export type IntegrationsGridProps = {
   items: IntegrationItem[];
   statuses: IntegrationStatusMap;
+  avvisi?: AvvisoScheda[];
   canManage: boolean;
   /**
    * Registry di componenti popup. La key è `IntegrationItem.id`.
@@ -107,6 +126,8 @@ function haProblemi(status: IntegrationConnectionStatus): boolean {
   return status === "warning" || status === "pending" || status === "error";
 }
 
+const NESSUN_AVVISO: AvvisoScheda[] = [];
+
 export default function IntegrationsGrid({
   items,
   statuses,
@@ -117,6 +138,7 @@ export default function IntegrationsGrid({
   onTroubleshoot,
   onManageForms,
   onRicollega,
+  avvisi = NESSUN_AVVISO,
   popup: popupDaFuori,
   onPopupChange,
 }: IntegrationsGridProps) {
@@ -127,6 +149,8 @@ export default function IntegrationsGrid({
   const [popupInterno, setPopupInterno] = useState<PopupAperto>(null);
   const popup = onPopupChange ? popupDaFuori ?? null : popupInterno;
   const apriPopup = (p: PopupAperto) => (onPopupChange ? onPopupChange(p) : setPopupInterno(p));
+  // Chiuso il popup, la tastiera riparte dal pulsante che l'aveva aperto.
+  const ritornoFuoco = useDialogFocusReturn();
   // External wizard state (es. Meta)
   const [externalWizardId, setExternalWizardId] = useState<string | null>(null);
 
@@ -134,6 +158,16 @@ export default function IntegrationsGrid({
     () => (activeCategory === "tutte" ? items : items.filter((i) => i.category === activeCategory)),
     [items, activeCategory],
   );
+
+  // Prima quelle in uso (con davanti chi ha un problema), poi quelle da collegare.
+  const gruppi = useMemo(() => {
+    const spenta = (i: IntegrationItem) => (statuses[i.id]?.status ?? "disconnected") === "disconnected" && !statuses[i.id]?.daRicollegare;
+    const problema = (i: IntegrationItem) => (haProblemi(statuses[i.id]?.status ?? "disconnected") || !!statuses[i.id]?.daRicollegare || avvisi.some((a) => a.scheda === i.id) ? 0 : 1);
+    return [
+      { titolo: "In uso", inUso: true, voci: filteredItems.filter((i) => !spenta(i)).sort((a, b) => problema(a) - problema(b)) },
+      { titolo: "Da collegare", inUso: false, voci: filteredItems.filter(spenta) },
+    ].filter((g) => g.voci.length > 0);
+  }, [filteredItems, statuses, avvisi]);
 
   // Counter per pillole (basato sull'intero catalogo, non sul filtro corrente)
   const categoryCounts = useMemo(() => {
@@ -145,11 +179,15 @@ export default function IntegrationsGrid({
     return counts;
   }, [items]);
 
-  const collegate = items.filter((i) => eCollegata(statuses[i.id]?.status)).length;
-
   const handleAction = (item: IntegrationItem) => {
-    if (!canManage) {
+    if (!canManage && !item.apribileInLettura) {
       toast.error(t("Solo un amministratore aziendale può gestire le integrazioni."));
+      return;
+    }
+    // Se la scheda dice cosa non va, il pulsante porta dritto lì.
+    const avviso = avvisi.find((a) => a.scheda === item.id);
+    if (avviso) {
+      avviso.onAzione();
       return;
     }
     // Un collegamento chiuso dal fornitore si ricollega con un clic.
@@ -197,7 +235,7 @@ export default function IntegrationsGrid({
 
   return (
     <div className="space-y-4">
-      {/* Pillole filtro + quante sono collegate */}
+      {/* Pillole filtro */}
       <div className="flex flex-wrap items-center gap-2">
         {CATEGORY_ORDER.map((cat) => {
           const active = activeCategory === cat;
@@ -228,9 +266,6 @@ export default function IntegrationsGrid({
             </button>
           );
         })}
-        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-          <span className="font-medium text-foreground">{collegate}</span> {t("di")} {items.length} {t("collegate")}
-        </span>
       </div>
 
       {/* Grid */}
@@ -240,21 +275,31 @@ export default function IntegrationsGrid({
           {t("Nessuna integrazione in questa categoria.")}
         </div>
       ) : (
-        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredItems.map((item) => {
+        gruppi.map((gruppo) => (
+        <section key={gruppo.titolo} className="space-y-2">
+          <h2 className="text-sm font-semibold">
+            {t(gruppo.titolo)} <span className="font-normal text-muted-foreground tabular-nums">{gruppo.voci.length}</span>
+          </h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {gruppo.voci.map((item) => {
             const status = statuses[item.id]?.status ?? "disconnected";
             const detail = statuses[item.id]?.detail;
             const daRicollegare = !!statuses[item.id]?.daRicollegare && !!onRicollega;
             const stato = daRicollegare ? { tono: "errore" as Tono, label: "Scollegato" } : STATO[status];
             const connected = eCollegata(status);
             const problemi = haProblemi(status);
-            const ctaLabel = daRicollegare
+            const suoiAvvisi = avvisi.filter((a) => a.scheda === item.id);
+            const ctaLabel = !canManage && item.apribileInLettura
+              ? "Vedi"
+              : suoiAvvisi[0]
+              ? suoiAvvisi[0].azione
+              : daRicollegare
               ? "Ricollega"
               : problemi
               ? "Risolvi"
               : connected
                 ? item.manageCtaLabel ?? "Gestisci"
-                : item.connectCtaLabel ?? "Collega";
+                : statuses[item.id]?.azione ?? item.connectCtaLabel ?? "Collega";
             const conDisconnetti = connected && !!onDisconnect && !item.senzaDisconnetti;
             const conMenu = !!item.pageHref || (connected && !!item.leadFormsMenu && !!onManageForms)
               || (!!item.troubleshoot && !!onTroubleshoot) || conDisconnetti;
@@ -263,8 +308,8 @@ export default function IntegrationsGrid({
               <Card
                 key={item.id}
                 className={cn(
-                  "relative flex flex-col p-4 transition-colors hover:border-primary/40",
-                  stato.tono === "attenzione" && "border-amber-300 dark:border-amber-800",
+                  "relative flex flex-col p-3 transition-colors hover:border-primary/40",
+                  (stato.tono === "attenzione" || suoiAvvisi.length > 0) && "border-amber-300 dark:border-amber-800",
                   stato.tono === "errore" && "border-rose-300 dark:border-rose-900",
                 )}
               >
@@ -318,24 +363,33 @@ export default function IntegrationsGrid({
                   </div>
                 )}
 
-                {/* Header: icona + nome + categoria */}
-                <div className="flex items-start gap-3 pr-6">
+                {/* Header: icona + nome */}
+                <div className="flex items-center gap-2.5 pr-6">
                   {renderLogo(item.Logo)}
-                  <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-semibold leading-snug line-clamp-2">{item.name}</h3>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{t(CATEGORY_LABELS[item.category])}</p>
                   </div>
                 </div>
 
-                {/* Descrizione */}
-                <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
-                  {t(item.description)}
-                </p>
+                {/* Cosa non va; a cosa serve solo a chi non la usa ancora */}
+                {suoiAvvisi.length > 0 ? (
+                  <div className="mt-2 space-y-1">
+                    {suoiAvvisi.map((a) => (
+                      <p key={`${a.titolo ?? ""}${a.messaggio}`} className="text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+                        {a.titolo && <span className="font-medium">{a.titolo}: </span>}{a.messaggio}
+                      </p>
+                    ))}
+                  </div>
+                ) : gruppo.inUso ? null : (
+                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                    {t(item.description)}
+                  </p>
+                )}
 
                 {/* Stato + azione in basso */}
-                <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+                <div className="mt-auto flex items-end justify-between gap-3 pt-2.5">
                   <div className="min-w-0">
-                    <PallinoStato tono={stato.tono}>{t(stato.label)}</PallinoStato>
+                    <PallinoStato tono={stato.tono}>{t(statuses[item.id]?.label ?? stato.label)}</PallinoStato>
                     {detail && (
                       <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={detail}>
                         {detail}
@@ -343,22 +397,24 @@ export default function IntegrationsGrid({
                     )}
                   </div>
                   {/* Pulsante sempre contornato: chi ha problemi lo dice già il
-                      bordo della scheda, e il riquadro «Da sistemare» in cima. */}
+                      bordo della scheda e l'avviso qui sopra. */}
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     className="h-8 shrink-0"
                     onClick={() => handleAction(item)}
-                    disabled={!canManage}
+                    disabled={!canManage && !item.apribileInLettura}
                   >
-                    {t(ctaLabel)}
+                    {suoiAvvisi[0] && canManage ? ctaLabel : t(ctaLabel)}
                   </Button>
                 </div>
               </Card>
             );
           })}
         </div>
+        </section>
+        ))
       )}
 
       {/* Popup wrapper (per gestisciMode="popup") */}
@@ -369,6 +425,7 @@ export default function IntegrationsGrid({
         }}
       >
         <DialogContent
+          {...ritornoFuoco}
           className={cn(
             "max-h-[90vh] overflow-y-auto",
             activePopupItem?.popupLargo ? "sm:max-w-3xl" : "sm:max-w-2xl",

@@ -1,3 +1,4 @@
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { specializzazione } from "@/lib/moduli-vendita/settori";
 import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
@@ -5,7 +6,7 @@ import { isSport } from "@/lib/moduli-vendita/sportCatalog";
  * L'indirizzo dei lavori (via, città, CAP, provincia) sta nel passo Cliente.
  *
  * Campi: tipo immobile, superficie mq,
- * anno e piani, tipo intervento (select) e vincoli/note. Tutti controllati,
+ * anno e piani dove servono (`passoDati.ts`), tipo intervento (select) e vincoli/note. Tutti controllati,
  * salvano sul progetto via `onChange`.
  *
  * NB: la tabella `rst_progetti` non ha una colonna dedicata "vincoli": usiamo
@@ -20,19 +21,27 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Home, Calculator } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Home, Calculator, ClipboardList, RefreshCw } from "lucide-react";
 import { stimaSuperficiVani } from "@/lib/ristrutturazione/calcoli";
 import type { RstProgetto } from "@/types/ristrutturazione";
 import type { RstFormPatch } from "./types";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { InterventoScelto } from "@/components/moduli/InterventoScelto";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { CampiAnnoPiani, useCampoVisibile } from "@/components/moduli/CampiAnnoPiani";
+import { ETICHETTE_SUPERFICIE, domandeRistrutturazione } from "@/lib/moduli/passoDati";
+import { differenzeRst } from "@/lib/ristrutturazione/catenaSopralluogo";
+import type { RilievoDellaRistrutturazione } from "@/lib/ristrutturazione/collegamentoSopralluogo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
   form: Partial<RstProgetto>;
   onChange: <K extends keyof RstFormPatch>(key: K, value: RstFormPatch[K]) => void;
   /** L'intervento della libreria, se il preventivo nasce da un modello. */
   model?: SalesIntervention;
+  /** Il sopralluogo da cui nasce il preventivo, se c'è. */
+  rilievo?: RilievoDellaRistrutturazione;
 }
 
 /** Tipi di intervento tipici per una ristrutturazione. */
@@ -72,15 +81,45 @@ const toInt = (raw: string): number | null => {
   return v == null ? null : Math.trunc(v);
 };
 
-export default function StepImmobile({ form, onChange, model }: Props) {
+export default function StepImmobile({ form, onChange, model, rilievo }: Props) {
   const tr = useT();
+  const diversi = rilievo ? differenzeRst(form, rilievo.dati) : [];
+  const nomiMisure = { immobile_superficie_mq: tr("Superficie"), numero_vani: tr("N. vani"), altezza_media_m: tr("Altezza media (m)") };
+  const num = (v: number | null) => (v === null ? "—" : Number(v).toLocaleString(intlCampo(), { maximumFractionDigits: 2 }));
   const isMobile = useIsMobile();
   // Stima superfici da vani (puro, nessuno stato): pavimenti/soffitti/pareti/tinteggiature.
   const spec = specializzazione(model?.id);
   const sport = isSport(model?.id);
+  // Una tenda o una carta da parati non hanno vani né piani: ogni lavoro chiede solo i suoi dati.
+  const domande = domandeRistrutturazione(model?.id);
+  const vediSuperficie = useCampoVisibile(domande.superficie !== null, form.immobile_superficie_mq);
+  const vediVani = useCampoVisibile(domande.vani, form.numero_vani);
+  const vediAltezza = useCampoVisibile(domande.altezza, form.altezza_media_m);
   const superfici = form.immobile_superficie_mq != null && form.immobile_superficie_mq > 0
     ? stimaSuperficiVani(form.immobile_superficie_mq, form.altezza_media_m ?? 2.7, form.numero_vani ?? 1)
     : null;
+  const campoVani = (
+    <div className="col-span-6 sm:col-span-3">
+      <Label htmlFor="rst-vani" className="text-xs">{tr("N. vani")}</Label>
+      <Input
+        id="rst-vani" type="number" step={1} inputMode="numeric" min={1}
+        value={form.numero_vani ?? ""}
+        onChange={(e) => onChange("numero_vani", toInt(e.target.value))}
+        placeholder="4" className="h-9 tabular-nums"
+      />
+    </div>
+  );
+  const campoAltezza = (
+    <div className="col-span-6 sm:col-span-3">
+      <Label htmlFor="rst-altezza" className="text-xs">{tr("Altezza media (m)")}</Label>
+      <CampoDecimale
+        id="rst-altezza"
+        value={form.altezza_media_m}
+        onCommit={(v) => onChange("altezza_media_m", v == null ? null : Math.max(0, v))}
+        placeholder="2,7" className="h-9 tabular-nums"
+      />
+    </div>
+  );
   return (
     <Card>
       {/* Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima. */}
@@ -97,6 +136,23 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </p>
           </div>
         </div>
+
+        <PassoFacoltativo />
+
+        {rilievo && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-950">
+            <p className="flex min-w-0 items-center gap-1.5">
+              <ClipboardList className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+              <span>{tr("Dati dal sopralluogo")}{rilievo.codice && <> · <Link className="underline" to={`/azienda/sopralluoghi/${rilievo.surveyId}`}>{rilievo.codice}</Link></>}</span>
+            </p>
+            {diversi.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="tabular-nums">{diversi.map((d) => `${nomiMisure[d.campo]}: ${num(d.nelPreventivo)} → ${num(d.nelRilievo)}`).join(" · ")}</span>
+                <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => diversi.forEach((d) => onChange(d.campo, d.nelRilievo))}><RefreshCw className="h-3 w-3" />{tr("Riallinea al sopralluogo")}</Button>
+              </span>
+            ) : <span className="text-emerald-700">{tr("Allineato al sopralluogo")}</span>}
+          </div>
+        )}
 
         {/* Tipo intervento */}
         <div>
@@ -120,9 +176,9 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           <p className="font-semibold">{spec.focus}</p>
           <p>{spec.area.survey}.</p>
           <p>{spec.area.start} · {spec.area.end}</p>
-        </div> : <>
-        <div className="grid grid-cols-12 gap-3">
-          {sport ? <div className="col-span-7 sm:col-span-6"><Label>{tr("Destinazione")}</Label><p>{tr("Impianto sportivo")}</p></div> : <div className="col-span-7 sm:col-span-6">
+        </div> : null}
+        <div className="grid grid-cols-12 gap-3 empty:hidden">
+          {sport ? <div className="col-span-12 sm:col-span-6"><Label>{tr("Destinazione")}</Label><p>{tr("Impianto sportivo")}</p></div> : domande.immobile && <div className="col-span-12 sm:col-span-6">
             <Label className="text-xs">{tr("Tipo immobile")}</Label>
             <Select
               value={form.immobile_tipo ?? ""}
@@ -138,75 +194,42 @@ export default function StepImmobile({ form, onChange, model }: Props) {
               </SelectContent>
             </Select>
           </div>}
-          <div className="col-span-5 sm:col-span-6">
-            <Label className="text-xs">{tr("Superficie (mq)")}</Label>
+          {vediSuperficie && <div className="col-span-12 sm:col-span-6">
+            <Label htmlFor="rst-superficie" className="text-xs">{tr(ETICHETTE_SUPERFICIE[domande.superficie ?? "immobile"])}</Label>
             <CampoDecimale
+              id="rst-superficie"
               value={form.immobile_superficie_mq}
               onCommit={(v) => onChange("immobile_superficie_mq", v == null ? null : Math.max(0, v))}
               placeholder="85"
               className="h-9 tabular-nums"
             />
-          </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Anno")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              value={form.immobile_anno ?? ""}
-              onChange={(e) => onChange("immobile_anno", toInt(e.target.value))}
-              placeholder="1975"
-              className="h-9 tabular-nums"
-            />
-          </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Piani")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              min={0}
-              value={form.immobile_piani ?? ""}
-              onChange={(e) => onChange("immobile_piani", toInt(e.target.value))}
-              placeholder="1"
-              className="h-9 tabular-nums"
-            />
-          </div>
+          </div>}
+          {!domande.vani && vediVani && campoVani}
+          {!domande.vani && vediAltezza && campoAltezza}
+          <CampiAnnoPiani
+            chiede={domande}
+            anno={form.immobile_anno} onAnno={(v) => onChange("immobile_anno", v)}
+            piani={form.immobile_piani} onPiani={(v) => onChange("immobile_piani", v)}
+          />
         </div>
 
         {/* ─── Calcolatore superfici da vani ──────────────────────────────────── */}
         {/* Telefono: niente riquadro né titolo, i campi stanno col resto del modulo. */}
-        {!sport && <div className="rounded-xl border border-orange-100 bg-orange-50/40 p-3 space-y-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+        {domande.vani && <div className="rounded-xl border border-orange-100 bg-orange-50/40 p-3 space-y-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
           <div className="flex flex-wrap items-center gap-1.5 max-sm:hidden">
             <Calculator className="h-3.5 w-3.5 text-orange-600" />
             <span className="text-xs font-semibold text-slate-800">{tr("Calcolatore superfici")}</span>
             <span className="text-[10px] text-muted-foreground max-sm:hidden">{tr("— stima da superficie + n. vani + altezza")}</span>
           </div>
           <div className="grid grid-cols-12 gap-3 items-end">
-            <div className="col-span-6 sm:col-span-3">
-              <Label className="text-xs">{tr("N. vani")}</Label>
-              <Input
-                type="number" step={1} inputMode="numeric" min={1}
-                value={form.numero_vani ?? ""}
-                onChange={(e) => onChange("numero_vani", toInt(e.target.value))}
-                placeholder="4" className="h-9 tabular-nums"
-              />
-            </div>
-            <div className="col-span-6 sm:col-span-3">
-              <Label className="text-xs">{tr("Altezza media (m)")}</Label>
-              <CampoDecimale
-                value={form.altezza_media_m}
-                onCommit={(v) => onChange("altezza_media_m", v == null ? null : Math.max(0, v))}
-                placeholder="2,7"
-                className="h-9 tabular-nums"
-              />
-            </div>
+            {campoVani}
+            {campoAltezza}
             <div className="col-span-12 sm:col-span-6">
               {superfici ? (
                 <p className="text-[11px] text-slate-700">
                   <span className="max-sm:hidden">{tr("Stima:")} </span><span className="font-semibold tabular-nums">{superfici.pavimenti} m²</span> {tr("pavimenti/soffitti")} ·{" "}
                   <span className="font-semibold tabular-nums">≈ {superfici.pareti} m²</span> {tr("pareti")} ·{" "}
-                  <span className="font-semibold tabular-nums">≈ {superfici.tinteggiature} m²</span> {tr("tinteggiature")}<span className="max-sm:hidden">. {tr("Da usare nel computo.")}</span>
+                  <span className="font-semibold tabular-nums">≈ {superfici.tinteggiature} m²</span> {tr("tinteggiature")}
                 </p>
               ) : (
                 <p className="text-[10px] text-muted-foreground max-sm:hidden">
@@ -217,7 +240,6 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           </div>
         </div>}
 
-        </>}
         {/* Vincoli / note */}
         <div>
           <Label className="text-xs">{tr("Vincoli e note")}</Label>

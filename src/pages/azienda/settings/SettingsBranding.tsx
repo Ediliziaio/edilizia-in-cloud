@@ -40,11 +40,9 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,8 +52,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Loader2, Upload, Lock, HeadphonesIcon, Globe, Copy,
-  CheckCircle2, RefreshCw, FileText, Image as ImageIcon, Wand2, Monitor, LogIn, Save,
+  Loader2, Upload, Lock, HeadphonesIcon, Copy,
+  CheckCircle2, RefreshCw, FileText, Wand2, Monitor, LogIn, Save,
 } from "lucide-react";
 import { LogoUploader } from "@/components/settings/LogoUploader";
 import { ModelliDelMarchio } from "@/components/settings/ModelliDelMarchio";
@@ -64,6 +62,8 @@ import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { cn } from "@/lib/utils";
 import { campiMarginiModificati } from "@/lib/impostazioni/salvataggioMargini";
 import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
+import { SOTTODOMINI_RISERVATI } from "@/lib/marchio/indirizzi";
+import { RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -101,11 +101,6 @@ async function copyText(value: string, t: (testo: string) => string) {
 /* ═══════════════════════════════════════════════════════════════════════════
    COMPONENTS
 ═══════════════════════════════════════════════════════════════════════════ */
-/** Titolo di un riquadro: di secondo livello (il primo lo mette il layout), con lo stile di prima. */
-function TitoloRiquadro({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <h2 className={cn("font-semibold leading-none tracking-tight", className)}>{children}</h2>;
-}
-
 function FileUploadButton({
   label, onUpload, isUploading, accept, disabled, nome,
 }: {
@@ -119,7 +114,7 @@ function FileUploadButton({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
-    <div>
+    <>
       <input
         ref={ref}
         type="file"
@@ -127,10 +122,29 @@ function FileUploadButton({
         className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; if (f) { onUpload(f); e.target.value = ""; } }}
       />
-      <Button variant="outline" size="sm" onClick={() => ref.current?.click()} disabled={isUploading || disabled} aria-label={`${label} ${nome}`}>
+      <Button variant="outline" size="sm" onClick={() => ref.current?.click()} disabled={isUploading || disabled} aria-label={`${label} ${nome}`} className="max-md:h-11">
         {isUploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
         {label}
       </Button>
+    </>
+  );
+}
+
+/** Un'immagine del marchio: anteprima piccola, a cosa serve, «Carica» o «Cambia» e «Rimuovi». */
+function RigaImmagine({ titolo, descrizione, url, scura = false, vuota, nota, children }: {
+  titolo: string; descrizione: string; url: string | null; scura?: boolean; vuota: string; nota?: string; children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <div className={cn("flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded border p-1", scura ? "bg-slate-900 text-slate-300" : "bg-muted/30 text-muted-foreground")}>
+        {url ? <img loading="lazy" src={url} alt="" className="h-full w-full object-contain" /> : <span className="text-center text-[10px] leading-tight">{vuota}</span>}
+      </div>
+      <div className="min-w-0 flex-1 basis-40">
+        <h3 className="text-sm font-medium leading-snug">{titolo}</h3>
+        <p className="mt-0.5 text-xs text-muted-foreground">{descrizione}</p>
+        {nota && <p className="mt-0.5 text-xs text-amber-700">{nota}</p>}
+      </div>
+      <div className="flex items-center gap-1">{children}</div>
     </div>
   );
 }
@@ -172,8 +186,8 @@ function HexColorInput({
           className={`font-mono text-xs uppercase ${vuoto ? "max-w-36 placeholder:normal-case placeholder:font-sans" : "max-w-28"} ${!valid ? "border-destructive" : ""}`}
         />
       </div>
-      {!valid && <p className="text-[10px] text-destructive">{t("Scrivi il colore così: #1E40AF")}</p>}
-      {hint && valid && <p className="text-[10px] text-muted-foreground">{hint}</p>}
+      {!valid && <p className="text-xs text-destructive">{t("Scrivi il colore così: #1E40AF")}</p>}
+      {hint && valid && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -191,7 +205,7 @@ function PallinoColore({ nome, titolo, colori, scelto, disabled, onClick }: {
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "h-7 w-7 rounded-full ring-offset-2 ring-offset-background transition-shadow hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "h-7 w-7 max-md:h-11 max-md:w-11 rounded-full ring-offset-2 ring-offset-background transition-shadow hover:ring-2 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         scelto && "ring-2 ring-foreground hover:ring-foreground",
       )}
       style={{ background: colori.length > 1 ? `linear-gradient(90deg, ${colori[0]} 50%, ${colori[1]} 50%)` : colori[0] }}
@@ -258,7 +272,7 @@ function AnteprimaPiattaforma({
             role="tab"
             aria-selected={vista === k}
             onClick={() => setVista(k)}
-            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 font-medium transition-colors max-md:min-h-11 ${
               vista === k ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -400,9 +414,13 @@ export default function SettingsBranding() {
   const t = useT();
   const { effectiveCompany, user, refreshAuth } = useAuth();
   const permissions = usePermissions();
-  const { brand, saveBrand, uploadBrandFile, isLoading, isError, refetch } = useBrandSettings();
-  const { branding: companyBranding } = useBranding();
+  const { brand, saveBrand, uploadBrandFile, isLoading: caricaMarchio, isError: erroreMarchio, refetch } = useBrandSettings();
+  const { branding: companyBranding, isLoading: caricaIndirizzi, isError: erroreIndirizzi, refetch: rileggiIndirizzi } = useBranding();
   const wlGate = useWhitelabelGate();
+  // Finché non si sa cosa include il piano non si mostra né la proposta a pagamento né «non incluso».
+  const isLoading = caricaMarchio || wlGate.isLoading || !!caricaIndirizzi;
+  // Indirizzi e sfondo di accesso compresi: letti male sembravano vuoti, e salvare i colori cancellava lo sfondo salvato.
+  const isError = erroreMarchio || wlGate.isError || !!erroreIndirizzi;
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   // La scheda sta nell'indirizzo (?tab=indirizzo): si può mandare il link, e il tasto «indietro» la rispetta.
@@ -433,6 +451,7 @@ export default function SettingsBranding() {
   const canEdit = permissions.isAdmin && !isLoading && !isError && !saving && !resetting && !uploading;
   const [leggendoLogo, setLeggendoLogo] = useState(false);
   const [apriAttivazione, setApriAttivazione] = useState(false);
+  const [personalizzaAperto, setPersonalizzaAperto] = useState<string | null>(null);
 
   const saveSubdomainMut = useSaveSubdomain(companyId);
   const requestVerifMut = useRequestDomainVerification(companyId);
@@ -494,6 +513,7 @@ export default function SettingsBranding() {
   }, [brand, companyId]);
 
   const resetForm = () => {
+    setPersonalizzaAperto(null);
     if (brand) {
       const incoming = buildFormFromBrand(brand);
       setBaseline(incoming);
@@ -523,7 +543,9 @@ export default function SettingsBranding() {
     try {
       // white_label_enabled è il flag runtime letto dai layout: va acceso
       // quando l'azienda ha un tier white-label attivo.
-      const modificati = campiMarginiModificati(form, baseline ?? {});
+      const nome = form.brand_platform_name.trim();
+      const modificati = campiMarginiModificati({ ...form, brand_platform_name: nome }, baseline ?? {});
+      if ("brand_platform_name" in modificati) (modificati as Record<string, unknown>).brand_platform_name = nome || null;
       if ("brand_secondary_color" in modificati) {
         (modificati as Record<string, unknown>).brand_secondary_color = form.brand_secondary_color || null;
       }
@@ -644,6 +666,7 @@ export default function SettingsBranding() {
       setBaseline(savedForm);
       dirtyRef.current = false;
       setForm(savedForm);
+      setPersonalizzaAperto(null);
       setSyncNeeded(syncFailed);
       queryClient.invalidateQueries({ queryKey: ["company-branding"] });
       queryClient.invalidateQueries({ queryKey: ["branding-by-domain"] });
@@ -666,6 +689,7 @@ export default function SettingsBranding() {
   });
 
   const changeColorMode = (value: string) => {
+    setPersonalizzaAperto(value === "standard" ? null : companyId ?? null);
     if (value === "standard") {
       customColorsDraft.current = { companyId, colors: {
         brand_primary_color: form.brand_primary_color, brand_secondary_color: form.brand_secondary_color,
@@ -815,7 +839,7 @@ export default function SettingsBranding() {
     try {
       await requestVerifMut.mutateAsync(normalizedCustomDomain);
       setCustomDomain(normalizedCustomDomain);
-      toast.success(t("Configurazione avviata: aggiungi il record CNAME qui sotto al tuo DNS."));
+      toast.success(t("Dominio salvato: ora serve l'ultimo passaggio, qui sotto."));
     } catch (err) {
       toast.error(t("Dominio non configurato"), { description: await motivoDelServer(err, t("Riprova tra poco.")) });
     }
@@ -827,7 +851,8 @@ export default function SettingsBranding() {
       if (result.verified) {
         toast.success(t("Dominio verificato"));
       } else {
-        toast.error(result.error || t("Il record CNAME non risulta ancora attivo: può servire fino a 48 ore. Riprova più tardi."));
+        // `result.error` è per i tecnici («CNAME trovato: nessuno — atteso: …»).
+        toast.warning(t("Il collegamento non risulta ancora attivo: possono servire fino a 48 ore. Riprova più tardi."));
       }
     } catch (err) {
       toast.error(t("Verifica non riuscita"), { description: await motivoDelServer(err, t("Riprova tra poco.")) });
@@ -843,7 +868,12 @@ export default function SettingsBranding() {
   }
 
   if (isError || !brand || !companyId) {
-    return <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-3">{t("Non riesco a leggere il branding aziendale. Nessuna modifica verrà salvata.")}<Button size="sm" variant="outline" onClick={() => refetch()}>{t("Riprova")}</Button></AlertDescription></Alert>;
+    return <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-3">{t("Non riesco a leggere il marchio dell'azienda. Nessuna modifica verrà salvata.")}<Button size="sm" variant="outline" className="max-md:h-11" onClick={() => {
+      refetch();
+      void rileggiIndirizzi();
+      queryClient.invalidateQueries({ queryKey: ["wl-branding-tier"] });
+      queryClient.invalidateQueries({ queryKey: ["wl-tier-capabilities"] });
+    }}>{t("Riprova")}</Button></AlertDescription></Alert>;
   }
 
   const isWhiteLabel = wlGate.isWhiteLabel || (brand?.white_label_enabled ?? false);
@@ -854,12 +884,15 @@ export default function SettingsBranding() {
   const canLoginPage = !wlGate.isWhiteLabel || wlGate.canChangeLoginPage !== false;
   const canCustomDomain = !wlGate.isWhiteLabel || wlGate.canCustomDomain !== false;
   const canHidePoweredBy = !wlGate.isWhiteLabel || wlGate.canHidePoweredBy !== false;
-  const standardColors = !form.brand_secondary_color && usesPlatformColors({ primaryColor: form.brand_primary_color, accentColor: form.brand_accent_color, textOnPrimary: form.brand_text_on_primary });
-  // La barra «Salva marchio» da telefono compare solo quando c'è qualcosa da salvare: occupa uno schermo piccolo.
+  // Scelti i colori personalizzati, i comandi restano aperti anche se per un momento i valori tornano quelli di serie.
+  const standardColors = personalizzaAperto !== companyId && !form.brand_secondary_color && usesPlatformColors({ primaryColor: form.brand_primary_color, accentColor: form.brand_accent_color, textOnPrimary: form.brand_text_on_primary });
+  const nomeRiservato = SOTTODOMINI_RISERVATI.has(subdomain);
+  const sottodominioNonValido = subdomain.length > 0 && (!isValidSubdomain(subdomain) || nomeRiservato);
+  // La barra «Salva marchio» si accende solo quando c'è qualcosa da salvare (sul telefono prima non si vede).
   const barraInUso = isDirty || syncNeeded || saving;
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-4">
       {!permissions.isAdmin && (
         <Alert>
           <Lock className="h-4 w-4" />
@@ -872,37 +905,19 @@ export default function SettingsBranding() {
       {/* Logo — gestito dal componente condiviso (stesso usato in Profilo aziendale).
           Il logo è UNIVOCO: companies.logo_url → mostrato in sidebar, navbar,
           email, PDF preventivi, portale clienti, branding white-label, login page. */}
-      <Card>
-        <CardHeader>
-          <TitoloRiquadro className="flex items-center gap-2 text-base">
-            <ImageIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {t("Logo aziendale")}
-          </TitoloRiquadro>
-          <CardDescription>
-            {t("Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in")}{" "}
-            <Link to="/azienda/impostazioni/profilo#logo" className="underline">{t("Profilo aziendale")}</Link>.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <SezioneImpostazione
+        id="logo"
+        titolo={t("Logo aziendale")}
+        descrizione={<>
+          {t("Vale ovunque: piattaforma, email, PDF e portale clienti. Lo cambi qui o in")}{" "}
+          <Link to="/azienda/impostazioni/profilo#logo" className="underline">{t("Profilo aziendale")}</Link>.
+        </>}
+      >
+        <div className="px-4 py-3">
           <LogoUploader
             company={effectiveCompany}
             disabled={!canEdit}
-            onLogoUpdated={async (logoUrl) => {
-              if (companyId) {
-                await supabase
-                  .from("company_branding" as never)
-                  .upsert(
-                    {
-                      company_id: companyId,
-                      logo_url: logoUrl ?? null,
-                      is_active: true,
-                      updated_at: new Date().toISOString(),
-                    } as never,
-                    { onConflict: "company_id" } as never,
-                  )
-                  .then((r) => {
-                    if (r.error) console.warn("Sync company_branding logo skipped:", r.error.message);
-                  });
-              }
+            onLogoUpdated={async () => {
               // Invalida tutte le query che leggono il logo per propagazione istantanea
               queryClient.invalidateQueries({ queryKey: ["effective-company"] });
               queryClient.invalidateQueries({ queryKey: ["company-branding"] });
@@ -912,31 +927,27 @@ export default function SettingsBranding() {
               await refreshAuth();
             }}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </SezioneImpostazione>
 
       {/* Funzione a pagamento: «Chiedi l'attivazione» apre la richiesta al consulente (prima apriva /cliente/assistenza,
           l'area dei clienti finali, e l'amministratore finiva sulla sua home). */}
       {!isWhiteLabel && (
-        <Card className="border-dashed">
-          <CardContent className="py-8 text-center space-y-4">
-            <Lock className="h-10 w-10 text-muted-foreground mx-auto" aria-hidden="true" />
-            <div>
-              <h2 className="text-lg font-semibold">{t("Personalizzazione completa: White-Label")}</h2>
-              <p className="text-muted-foreground mt-1 max-w-md mx-auto">
-                {t("Colori, nome della piattaforma, icona del browser, sfondo della pagina di accesso e un indirizzo web tuo, per esempio crm.tuaazienda.it. È una funzione a pagamento.")}
-              </p>
-            </div>
-            {permissions.isAdmin ? (
-              <Button variant="outline" onClick={() => setApriAttivazione(true)}>
-                <HeadphonesIcon className="h-4 w-4 mr-2" aria-hidden="true" />
-                {t("Chiedi l'attivazione")}
-              </Button>
-            ) : (
-              <p className="text-sm text-muted-foreground">{t("Per attivarla parlane con l'amministratore dell'azienda.")}</p>
-            )}
-          </CardContent>
-        </Card>
+        <SezioneImpostazione
+          id="white-label"
+          titolo={t("Personalizzazione completa: White-Label")}
+          azione={permissions.isAdmin && (
+            <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => setApriAttivazione(true)}>
+              <HeadphonesIcon className="h-4 w-4 mr-2" aria-hidden="true" />
+              {t("Chiedi l'attivazione")}
+            </Button>
+          )}
+        >
+          <div className="space-y-1 px-4 py-3 text-sm text-muted-foreground">
+            <p>{t("Colori, nome della piattaforma, icona del browser, sfondo della pagina di accesso e un indirizzo web tuo, per esempio crm.tuaazienda.it. È una funzione a pagamento.")}</p>
+            {!permissions.isAdmin && <p>{t("Per attivarla parlane con l'amministratore dell'azienda.")}</p>}
+          </div>
+        </SezioneImpostazione>
       )}
 
       {/* Full branding config — only if white-label enabled */}
@@ -945,11 +956,11 @@ export default function SettingsBranding() {
           <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-4">
             {imageSyncPatch && <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">
               <span>{t("Immagini salvate nell'azienda. La pagina di accesso deve ancora essere aggiornata.")}</span>
-              <Button size="sm" variant="outline" disabled={!canEdit} onClick={retryImageSync}>{t("Riprova sincronizzazione immagini")}</Button>
+              <Button size="sm" variant="outline" className="max-md:h-11" disabled={!canEdit} onClick={retryImageSync}>{t("Riprova sincronizzazione immagini")}</Button>
             </AlertDescription></Alert>}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
               <div className="mr-auto flex items-center gap-2">
-                <h2 className="text-lg font-semibold">{t("Marchio personalizzato")}</h2>
+                <h2 className="text-base font-semibold">{t("Marchio personalizzato")}</h2>
                 <Badge variant="outline" className="font-normal text-muted-foreground">{wlGate.isIncludedInPlan ? t("Incluso nel piano") : t("Attivo")}</Badge>
               </div>
               <TabsList>
@@ -964,6 +975,7 @@ export default function SettingsBranding() {
               <div
                 className={cn(
                   "flex flex-wrap items-center justify-end gap-3 px-4 py-3",
+                  // Da computer il posto resta: comparendo, la barra spostava tutta la pagina sotto il mouse.
                   barraInUso ? "settings-save-bar" : "border border-transparent max-sm:hidden",
                 )}
               >
@@ -976,27 +988,24 @@ export default function SettingsBranding() {
                     <span className="text-muted-foreground">{t("Nessuna modifica da salvare")}</span>
                   )}
                 </p>
-                <Button size="sm" variant="outline" onClick={resetForm} disabled={!canEdit || !isDirty || saving}>
+                <Button size="sm" variant="outline" onClick={resetForm} className="max-md:h-11" disabled={!canEdit || !isDirty || saving}>
                   {t("Annulla modifiche")}
                 </Button>
-                <Button onClick={handleSave} disabled={!canEdit || (!isDirty && !syncNeeded) || saving} size="sm">
+                <Button onClick={handleSave} disabled={!canEdit || (!isDirty && !syncNeeded) || saving} size="sm" className="max-md:h-11">
                   {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" aria-hidden="true" />}
                   {syncNeeded && !isDirty ? t("Riprova sincronizzazione") : t("Salva marchio")}
                 </Button>
               </div>
 
-              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-              <div className="space-y-6">
+              <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
                 {/* 1 · COLORI — si sceglie UN colore (o si prende dal logo) e il resto si ricava da solo. */}
-                <Card>
-                  <CardHeader className="gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="space-y-1.5">
-                      <TitoloRiquadro className="text-base">{t("Colori")}</TitoloRiquadro>
-                      <CardDescription>{t("Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.")}</CardDescription>
-                      {!canChangeColors && !wlGate.isLoading && (
-                        <CardDescription className="text-amber-600">{t("Il tuo piano ({name}) non include i colori personalizzati.", { name: String(wlGate.name ?? "") })}</CardDescription>
-                      )}
-                    </div>
+                <SezioneImpostazione
+                  id="colori"
+                  titolo={t("Colori")}
+                  descrizione={!canChangeColors
+                    ? t("Il tuo piano ({name}) non include i colori personalizzati.", { name: String(wlGate.name ?? "") })
+                    : t("Due colori, per la piattaforma e per i documenti: le tinte si adattano da sole.")}
+                  azione={
                     <RadioGroup
                       aria-label={t("Modalità colori")}
                       value={standardColors ? "standard" : "personalizzati"}
@@ -1006,16 +1015,16 @@ export default function SettingsBranding() {
                     >
                       {([["standard", "Colori standard"], ["personalizzati", "Colori personalizzati"]] as const).map(([valore, nome]) => (
                         <label key={valore} htmlFor={`bnd-colori-${valore}`}
-                          className="relative flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-center text-xs font-medium text-muted-foreground transition-colors focus-within:ring-2 focus-within:ring-ring has-[[data-state=checked]]:bg-background has-[[data-state=checked]]:text-foreground has-[[data-state=checked]]:shadow-sm has-[:disabled]:cursor-not-allowed">
+                          className="relative flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 max-md:min-h-11 text-center text-xs font-medium text-muted-foreground transition-colors focus-within:ring-2 focus-within:ring-ring has-[[data-state=checked]]:bg-background has-[[data-state=checked]]:text-foreground has-[[data-state=checked]]:shadow-sm has-[:disabled]:cursor-not-allowed">
                           <RadioGroupItem id={`bnd-colori-${valore}`} value={valore} className="absolute inset-0 h-full w-full cursor-[inherit] opacity-0 disabled:opacity-0" />
                           {t(nome)}
                         </label>
                       ))}
                     </RadioGroup>
-                  </CardHeader>
-                  <CardContent>
-                    {/* Anche con «Colori standard» i colori si toccano: il primo scelto fa passare da sé a «Colori personalizzati». */}
-                    <fieldset disabled={!canEdit || !canChangeColors} className="space-y-6 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
+                  }
+                >
+                  {/* Anche con «Colori standard» i colori si toccano: il primo scelto fa passare da sé a «Colori personalizzati». */}
+                  <fieldset disabled={!canEdit || !canChangeColors} className="space-y-4 px-4 py-3 disabled:opacity-60" aria-label={t("Personalizzazione colori")}>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <HexColorInput
                         id="bnd-colore-marchio"
@@ -1045,7 +1054,7 @@ export default function SettingsBranding() {
                           <Button
                             variant="link"
                             size="sm"
-                            className="h-auto p-0 text-xs"
+                            className="h-auto p-0 text-xs max-md:min-h-11"
                             disabled={!canEdit || !canChangeColors}
                             onClick={() => setForm((f) => ({ ...f, brand_secondary_color: "" }))}
                           >
@@ -1061,7 +1070,7 @@ export default function SettingsBranding() {
                           variant="outline"
                           size="sm"
                           disabled={!canEdit || !canChangeColors || !effectiveCompany?.logo_url || leggendoLogo}
-                          onClick={usaColoriDelLogo}
+                          onClick={usaColoriDelLogo} className="max-md:h-11"
                         >
                           {leggendoLogo ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Wand2 className="h-4 w-4 mr-2" aria-hidden="true" />}
                           {t("Usa i colori del logo")}
@@ -1099,7 +1108,7 @@ export default function SettingsBranding() {
                     </div>
 
                     <details className="border-t pt-4 text-sm">
-                      <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground">{t("Regola i dettagli")}</summary>
+                      <summary className="cursor-pointer select-none text-muted-foreground hover:text-foreground max-md:py-3">{t("Regola i dettagli")}</summary>
                       <div className="mt-4 grid gap-4 sm:grid-cols-2">
                         <HexColorInput
                           id="bnd-sfondo-voci"
@@ -1107,7 +1116,7 @@ export default function SettingsBranding() {
                           value={form.brand_accent_color}
                           onChange={(v) => setForm((f) => ({ ...f, brand_accent_color: v }))}
                           disabled={!canEdit || !canChangeColors}
-                          hint={t("Barra laterale e hover: un tono molto chiaro")}
+                          hint={t("Barra laterale e voci sotto il puntatore: un tono molto chiaro")}
                         />
                         <HexColorInput
                           id="bnd-testo-bottoni"
@@ -1119,9 +1128,25 @@ export default function SettingsBranding() {
                         />
                       </div>
                     </details>
-                    </fieldset>
-                  </CardContent>
-                </Card>
+                  </fieldset>
+                </SezioneImpostazione>
+
+                {/* Accanto ai colori e sempre in vista; dal telefono subito sotto i colori, dove serve. */}
+                <div className="lg:sticky lg:top-20 lg:col-start-2 lg:row-span-3 lg:row-start-1">
+                  <SezioneImpostazione id="anteprima" titolo={t("Anteprima")}>
+                    <div className="px-4 py-3">
+                      <AnteprimaPiattaforma
+                        primary={form.brand_primary_color}
+                        secondary={form.brand_secondary_color}
+                        accent={form.brand_accent_color}
+                        textOnPrimary={form.brand_text_on_primary}
+                        logoUrl={effectiveCompany?.logo_url}
+                        nome={form.brand_platform_name || effectiveCompany?.name || ""}
+                        sfondoLogin={brand.brand_login_bg_url}
+                      />
+                    </div>
+                  </SezioneImpostazione>
+                </div>
 
                 {/* Quali preventivi prendono questi colori, e quali ne hanno uno loro */}
                 <ModelliDelMarchio
@@ -1133,164 +1158,91 @@ export default function SettingsBranding() {
                 />
 
                 {/* 2 · NOME E IMMAGINI */}
-                <Card>
-                  <CardHeader>
-                    <TitoloRiquadro className="text-base">{t("Nome e immagini")}</TitoloRiquadro>
-                    <CardDescription>
-                      {t("Le immagini si salvano appena le carichi, il resto con «Salva marchio».")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="bnd-name">{t("Nome della piattaforma")}</Label>
-                      <Input
-                        id="bnd-name"
-                        value={form.brand_platform_name}
-                        onChange={(e) => setForm((f) => ({ ...f, brand_platform_name: e.target.value }))}
-                        placeholder="EdiliziaInCloud"
-                        maxLength={50}
-                        disabled={!canEdit}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {t("Sostituisce «EdiliziaInCloud» nella barra e nel titolo del browser. Vuoto = nome standard.")}
-                      </p>
-                    </div>
-
-                    <div className="grid gap-6 md:grid-cols-3">
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-medium leading-none">{t("Logo chiaro")}</h3>
-                        <p className="text-xs text-muted-foreground">{t("Versione bianca, per le copertine scure dei preventivi.")}</p>
-                        <div className="h-16 w-full rounded border bg-slate-900 flex items-center justify-center p-2">
-                          {brand?.brand_logo_dark_url ? (
-                            <img loading="lazy" src={brand.brand_logo_dark_url} alt={t("Logo versione chiara")} className="h-full w-full object-contain" />
-                          ) : (
-                            <span className="text-[10px] text-slate-400 text-center leading-tight px-1">{t("Si usa il logo principale")}</span>
-                          )}
-                        </div>
-                        <FileUploadButton
-                          label={brand?.brand_logo_dark_url ? t("Cambia") : t("Carica")}
-                          nome={t("il logo chiaro")}
-                          isUploading={uploading === "brand_logo_dark_url"}
-                          onUpload={(f) => handleFileUpload(f, "brand_logo_dark_url", "logo-dark")}
-                          accept="image/png,image/svg+xml,image/webp"
-                          disabled={!canEdit}
-                        />
-                        {brand.brand_logo_dark_url && <Button variant="ghost" size="sm" disabled={!canEdit} onClick={() => handleRemoveImage("brand_logo_dark_url")} aria-label={t("Rimuovi il logo chiaro")}>{t("Rimuovi")}</Button>}
-                      </div>
-
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-medium leading-none">{t("Icona del browser")}</h3>
-                        <p className="text-xs text-muted-foreground">{t("Quadrata, 64×64 px (PNG, ICO o SVG).")}</p>
-                        <div className="h-16 w-16 rounded border bg-muted/30 flex items-center justify-center p-1.5">
-                          {brand?.brand_favicon_url ? (
-                            <img loading="lazy" src={brand.brand_favicon_url} alt={t("Icona del browser")} className="h-full w-full object-contain" />
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">{t("Vuota")}</span>
-                          )}
-                        </div>
-                        <FileUploadButton
-                          label={brand?.brand_favicon_url ? t("Cambia") : t("Carica")}
-                          nome={t("l'icona del browser")}
-                          isUploading={uploading === "brand_favicon_url"}
-                          onUpload={(f) => handleFileUpload(f, "brand_favicon_url", "favicon")}
-                          accept="image/png,image/x-icon,image/svg+xml"
-                          disabled={!canEdit}
-                        />
-                        {brand.brand_favicon_url && <Button variant="ghost" size="sm" disabled={!canEdit} onClick={() => handleRemoveImage("brand_favicon_url")} aria-label={t("Rimuovi l'icona del browser")}>{t("Rimuovi")}</Button>}
-                      </div>
-
-                      <div className="space-y-2">
-                        <h3 className="text-sm font-medium leading-none">{t("Sfondo della pagina di accesso")}</h3>
-                        <p className="text-xs text-muted-foreground">{t("Facoltativo, 1920×1080 px.")}</p>
-                        <div className="h-16 w-full rounded border bg-muted/30 overflow-hidden flex items-center justify-center">
-                          {brand?.brand_login_bg_url ? (
-                            <img loading="lazy" src={brand.brand_login_bg_url} alt="" className="h-full w-full object-cover" />
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">{t("Nessuno sfondo")}</span>
-                          )}
-                        </div>
-                        <FileUploadButton
-                          label={brand?.brand_login_bg_url ? t("Cambia") : t("Carica")}
-                          nome={t("lo sfondo della pagina di accesso")}
-                          isUploading={uploading === "brand_login_bg_url"}
-                          onUpload={(f) => handleFileUpload(f, "brand_login_bg_url", "login-bg")}
-                          disabled={!canEdit || !canLoginPage}
-                        />
-                        {brand.brand_login_bg_url && <Button variant="ghost" size="sm" disabled={!canEdit || !canLoginPage} onClick={() => handleRemoveImage("brand_login_bg_url")} aria-label={t("Rimuovi lo sfondo della pagina di accesso")}>{t("Rimuovi")}</Button>}
-                        {!canLoginPage && !wlGate.isLoading && <p className="text-[10px] text-amber-600">{t("Non incluso nel tuo piano")}</p>}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-4 border-t pt-4">
-                      <div className="min-w-0">
-                        <Label htmlFor="bnd-hide-pby">{t("Nascondi «Powered by EdiliziaInCloud»")}</Label>
-                        <p className="text-xs text-muted-foreground">{t("Toglie la scritta «Powered by EdiliziaInCloud» dalla piattaforma e dalle email.")}</p>
-                        {!canHidePoweredBy && !wlGate.isLoading && <p className="text-[10px] text-amber-600 mt-1">{t("Non incluso nel tuo piano")}</p>}
-                      </div>
-                      <Switch
-                        id="bnd-hide-pby"
-                        checked={form.brand_hide_powered_by}
-                        onCheckedChange={(v) => setForm((f) => ({ ...f, brand_hide_powered_by: v }))}
-                        disabled={!canEdit || !canHidePoweredBy}
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Ripristino */}
-                <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-                  <p className="text-sm text-muted-foreground">
-                    {t("Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.")}
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={!canEdit || resetting || saving}
-                    onClick={() => setConfirmResetSystem(true)}
-                  >
-                    {resetting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />}
-                    {t("Ripristina aspetto standard")}
-                  </Button>
-                </div>
-              </div>
-
-              {/* Anteprima sempre in vista mentre si scorre (sotto la barra «Salva marchio») */}
-              <div className="lg:sticky lg:top-20">
-                <Card>
-                  <CardHeader className="pb-3">
-                    <TitoloRiquadro className="text-base">{t("Anteprima")}</TitoloRiquadro>
-                    <CardDescription>{t("Si aggiorna mentre scegli.")}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <AnteprimaPiattaforma
-                      primary={form.brand_primary_color}
-                      secondary={form.brand_secondary_color}
-                      accent={form.brand_accent_color}
-                      textOnPrimary={form.brand_text_on_primary}
-                      logoUrl={effectiveCompany?.logo_url}
-                      nome={form.brand_platform_name || effectiveCompany?.name || ""}
-                      sfondoLogin={brand?.brand_login_bg_url}
+                <SezioneImpostazione
+                  id="nome-immagini"
+                  titolo={t("Nome e immagini")}
+                  descrizione={t("Le immagini si salvano appena le carichi, il resto con «Salva marchio».")}
+                >
+                  <div className="space-y-1.5 px-4 py-3">
+                    <Label htmlFor="bnd-name">{t("Nome della piattaforma")}</Label>
+                    <Input
+                      id="bnd-name"
+                      value={form.brand_platform_name}
+                      onChange={(e) => setForm((f) => ({ ...f, brand_platform_name: e.target.value }))}
+                      placeholder="EdiliziaInCloud"
+                      maxLength={50}
+                      disabled={!canEdit}
+                      className="max-w-md"
                     />
-                  </CardContent>
-                </Card>
-              </div>
+                    <p className="text-xs text-muted-foreground">
+                      {t("Sostituisce «EdiliziaInCloud» nella barra e nel titolo del browser. Vuoto = nome standard.")}
+                    </p>
+                  </div>
+                  <RigaImmagine titolo={t("Logo chiaro")} descrizione={t("Versione bianca, per le copertine scure dei preventivi.")} vuota={t("Si usa il logo principale")} url={brand.brand_logo_dark_url} scura>
+                    <FileUploadButton
+                      label={brand.brand_logo_dark_url ? t("Cambia") : t("Carica")}
+                      nome={t("il logo chiaro")}
+                      isUploading={uploading === "brand_logo_dark_url"}
+                      onUpload={(f) => handleFileUpload(f, "brand_logo_dark_url", "logo-dark")}
+                      accept="image/png,image/svg+xml,image/webp"
+                      disabled={!canEdit}
+                    />
+                    {brand.brand_logo_dark_url && <Button variant="ghost" size="sm" className="max-md:h-11" disabled={!canEdit} onClick={() => handleRemoveImage("brand_logo_dark_url")} aria-label={t("Rimuovi il logo chiaro")}>{t("Rimuovi")}</Button>}
+                  </RigaImmagine>
+                  <RigaImmagine titolo={t("Icona del browser")} descrizione={t("Quadrata, 64×64 px (PNG, ICO o SVG).")} vuota={t("Vuota")} url={brand.brand_favicon_url}>
+                    <FileUploadButton
+                      label={brand.brand_favicon_url ? t("Cambia") : t("Carica")}
+                      nome={t("l'icona del browser")}
+                      isUploading={uploading === "brand_favicon_url"}
+                      onUpload={(f) => handleFileUpload(f, "brand_favicon_url", "favicon")}
+                      accept="image/png,image/x-icon,image/svg+xml"
+                      disabled={!canEdit}
+                    />
+                    {brand.brand_favicon_url && <Button variant="ghost" size="sm" className="max-md:h-11" disabled={!canEdit} onClick={() => handleRemoveImage("brand_favicon_url")} aria-label={t("Rimuovi l'icona del browser")}>{t("Rimuovi")}</Button>}
+                  </RigaImmagine>
+                  <RigaImmagine titolo={t("Sfondo della pagina di accesso")} descrizione={t("Facoltativo, 1920×1080 px.")} vuota={t("Nessuno sfondo")} url={brand.brand_login_bg_url} nota={canLoginPage ? undefined : t("Non incluso nel tuo piano")}>
+                    <FileUploadButton
+                      label={brand.brand_login_bg_url ? t("Cambia") : t("Carica")}
+                      nome={t("lo sfondo della pagina di accesso")}
+                      isUploading={uploading === "brand_login_bg_url"}
+                      onUpload={(f) => handleFileUpload(f, "brand_login_bg_url", "login-bg")}
+                      disabled={!canEdit || !canLoginPage}
+                    />
+                    {brand.brand_login_bg_url && <Button variant="ghost" size="sm" className="max-md:h-11" disabled={!canEdit || !canLoginPage} onClick={() => handleRemoveImage("brand_login_bg_url")} aria-label={t("Rimuovi lo sfondo della pagina di accesso")}>{t("Rimuovi")}</Button>}
+                  </RigaImmagine>
+                  <RigaInterruttore
+                    id="bnd-hide-pby"
+                    titolo={t("Nascondi «Powered by EdiliziaInCloud»")}
+                    descrizione={canHidePoweredBy ? t("Toglie la scritta dalla piattaforma e dalle email.") : t("Non incluso nel tuo piano")}
+                    checked={form.brand_hide_powered_by}
+                    onCheckedChange={(v) => setForm((f) => ({ ...f, brand_hide_powered_by: v }))}
+                    disabled={!canEdit || !canHidePoweredBy}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2">
+                    <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+                      {t("Riporta colori, nome e «Powered by» all'originale. Logo, icona e indirizzi restano.")}
+                    </p>
+                    <Button variant="ghost" size="sm" className="max-md:h-11" disabled={!canEdit || resetting || saving} onClick={() => setConfirmResetSystem(true)}>
+                      {resetting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />}
+                      {t("Ripristina aspetto standard")}
+                    </Button>
+                  </div>
+                </SezioneImpostazione>
               </div>
             </TabsContent>
 
-            <TabsContent value="indirizzo" className="mt-0 space-y-6">
+            <TabsContent value="indirizzo" className="mt-0 space-y-4">
               {addressesDirty && <Alert><AlertDescription className="flex flex-wrap items-center justify-between gap-3">
                 <span>{t("Indirizzi modificati e non salvati. Usa il pulsante del singolo indirizzo per confermare.")}</span>
-                <Button size="sm" variant="outline" disabled={!canEdit || saveSubdomainMut.isPending || requestVerifMut.isPending} onClick={() => setAddressDraft({})}>{t("Annulla modifiche agli indirizzi")}</Button>
+                <Button size="sm" variant="outline" className="max-md:h-11" disabled={!canEdit || saveSubdomainMut.isPending || requestVerifMut.isPending} onClick={() => setAddressDraft({})}>{t("Annulla modifiche agli indirizzi")}</Button>
               </AlertDescription></Alert>}
               {/* Sottodominio */}
-              <Card>
-                <CardHeader>
-                  <TitoloRiquadro className="text-base flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {t("Sottodominio")}
-                  </TitoloRiquadro>
-                  <CardDescription>{t("Accedi alla piattaforma da un indirizzo personalizzato gratuito.")}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
+              <SezioneImpostazione
+                id="sottodominio"
+                titolo={t("Sottodominio")}
+                descrizione={t("Un indirizzo col nome della tua azienda, gratuito. Lo attiviamo noi: dopo averlo salvato, chiedilo all'assistenza. Fino ad allora si entra dall'indirizzo solito.")}
+              >
+                <div className="space-y-3 px-4 py-3">
                   <div className="space-y-2">
                     <Label htmlFor="bnd-subdomain">{t("Il tuo sottodominio")}</Label>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -1300,8 +1252,8 @@ export default function SettingsBranding() {
                         onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
                         placeholder="la-mia-azienda"
                         maxLength={63}
-                        aria-invalid={subdomain.length > 0 && !isValidSubdomain(subdomain)}
-                        className={`max-w-48 ${subdomain.length > 0 && !isValidSubdomain(subdomain) ? "border-destructive" : ""}`}
+                        aria-invalid={sottodominioNonValido}
+                        className={`max-w-48 ${sottodominioNonValido ? "border-destructive" : ""}`}
                         disabled={!canEdit || saveSubdomainMut.isPending}
                       />
                       <span className="text-sm text-muted-foreground">.ediliziaincloud.com</span>
@@ -1309,16 +1261,19 @@ export default function SettingsBranding() {
                     <p className="text-xs text-muted-foreground">
                       {t("Da 3 a 63 caratteri: lettere minuscole, numeri e trattini; non può cominciare né finire con un trattino.")}
                     </p>
-                    {subdomain.length > 0 && !isValidSubdomain(subdomain) && (
-                      <p className="text-xs text-destructive">{t("Il sottodominio non è valido: guarda le regole qui sopra.")}</p>
+                    {sottodominioNonValido && (
+                      <p className="text-xs text-destructive">
+                        {nomeRiservato ? t("Questo nome lo usa già la piattaforma: provane un altro.") : t("Il sottodominio non è valido: guarda le regole qui sopra.")}
+                      </p>
                     )}
                   </div>
                   <Button
                     size="sm"
+                    className="max-md:h-11"
                     disabled={
                       !canEdit ||
                       saveSubdomainMut.isPending ||
-                      (subdomain.length > 0 && !isValidSubdomain(subdomain)) ||
+                      sottodominioNonValido ||
                       subdomain === (companyBranding?.subdomain || "")
                     }
                     onClick={handleSaveSubdomain}
@@ -1326,35 +1281,30 @@ export default function SettingsBranding() {
                     {saveSubdomainMut.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
                     {!subdomain && companyBranding?.subdomain ? t("Rimuovi sottodominio") : t("Salva sottodominio")}
                   </Button>
-                </CardContent>
-              </Card>
+                </div>
+              </SezioneImpostazione>
 
               {/* Custom Domain */}
-              <Card>
-                <CardHeader>
-                  <TitoloRiquadro className="text-base flex items-center gap-2">
-                    <Globe className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {t("Dominio personalizzato")}
-                  </TitoloRiquadro>
-                  <CardDescription>
-                    {t("Usa un dominio tuo, per esempio crm.tuaazienda.it. Richiede una modifica al DNS del dominio e potrebbe servirti l'aiuto di chi lo gestisce.")}
-                  </CardDescription>
-                  {!canCustomDomain && (
-                    <CardDescription className="text-amber-600">{t("Il tuo piano ({name}) non include i domini personalizzati.", { name: String(wlGate.name ?? "") })}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="space-y-4">
+              <SezioneImpostazione
+                id="dominio"
+                titolo={t("Dominio personalizzato")}
+                descrizione={canCustomDomain
+                  ? t("Usa un dominio tuo, per esempio crm.tuaazienda.it. Serve una modifica che può fare chi gestisce il tuo dominio.")
+                  : t("Il tuo piano ({name}) non include i domini personalizzati.", { name: String(wlGate.name ?? "") })}
+              >
+                <div className="space-y-3 px-4 py-3">
                   {(companyBranding as { custom_domain_verified?: boolean } | null)?.custom_domain_verified ? (
                     <Alert>
                       <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                       <AlertDescription className="flex items-center justify-between gap-2 flex-wrap">
                         <span>{t("{dominio} è verificato e attivo.", { dominio: savedCustomDomain ?? "" })}</span>
                         <span className="flex items-center gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => window.open(`https://${savedCustomDomain}`, "_blank", "noopener,noreferrer")}>
+                          <Button variant="ghost" size="sm" className="max-md:h-11" onClick={() => window.open(`https://${savedCustomDomain}`, "_blank", "noopener,noreferrer")}>
                             {t("Apri ↗")}
                           </Button>
                           <Button
                             variant="ghost" size="sm"
-                            className="text-destructive hover:text-destructive"
+                            className="text-destructive hover:text-destructive max-md:h-11"
                             disabled={!canEdit || removeDomainMut.isPending}
                             aria-label={t("Rimuovi il dominio")}
                             onClick={() => setConfirmRemoveDomain(true)}
@@ -1380,6 +1330,7 @@ export default function SettingsBranding() {
                           />
                           <Button
                             size="sm"
+                            className="max-md:h-11"
                             aria-label={t("Configura il dominio")}
                             disabled={requestVerifMut.isPending || !customDomain || customDomainInvalid || !canEdit || !canCustomDomain}
                             onClick={handleConfigureDomain}
@@ -1402,7 +1353,7 @@ export default function SettingsBranding() {
                        !(companyBranding as { custom_domain_verified?: boolean } | null)?.custom_domain_verified && (
                         <Alert>
                           <AlertDescription className="space-y-3">
-                            <p className="font-medium">{t("Aggiungi questo record CNAME al DNS del tuo dominio:")}</p>
+                            <p className="font-medium">{t("Manda questi dati a chi gestisce il tuo dominio: deve aggiungerli così.")}</p>
                             <div className="space-y-2 text-sm">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-muted-foreground w-16 shrink-0">{t("Tipo:")}</span>
@@ -1412,7 +1363,7 @@ export default function SettingsBranding() {
                                 <span className="text-muted-foreground w-16 shrink-0">{t("Nome:")}</span>
                                 <code className="bg-muted px-2 py-0.5 rounded text-xs break-all">{savedCustomDomain}</code>
                                 <Button
-                                  variant="ghost" size="icon" aria-label={t("Copia nome CNAME")} className="h-9 w-9 md:h-6 md:w-6"
+                                  variant="ghost" size="icon" aria-label={t("Copia nome CNAME")} className="h-11 w-11 md:h-7 md:w-7"
                                   onClick={() => copyText(savedCustomDomain, t)}
                                 >
                                   <Copy className="h-3 w-3" />
@@ -1424,7 +1375,7 @@ export default function SettingsBranding() {
                                   {(companyBranding as { custom_domain_cname?: string }).custom_domain_cname}
                                 </code>
                                 <Button
-                                  variant="ghost" size="icon" aria-label={t("Copia valore CNAME")} className="h-9 w-9 md:h-6 md:w-6"
+                                  variant="ghost" size="icon" aria-label={t("Copia valore CNAME")} className="h-11 w-11 md:h-7 md:w-7"
                                   onClick={() => {
                                     const v = (companyBranding as { custom_domain_cname?: string }).custom_domain_cname || "";
                                     copyText(v, t);
@@ -1435,11 +1386,11 @@ export default function SettingsBranding() {
                               </div>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                              {t("La propagazione DNS può richiedere da 5 minuti a 48 ore.")}
+                              {t("Dopo, possono servire da 5 minuti a 48 ore.")}
                             </p>
                             <div className="flex items-center gap-2 flex-wrap">
                               <Button
-                                size="sm" variant="outline"
+                                size="sm" variant="outline" className="max-md:h-11"
                                 disabled={!canEdit || verifyMut.isPending}
                                 onClick={handleVerifyDomain}
                               >
@@ -1452,7 +1403,7 @@ export default function SettingsBranding() {
                               </Button>
                               <Button
                                 size="sm" variant="ghost"
-                                className="text-destructive hover:text-destructive"
+                                className="text-destructive hover:text-destructive max-md:h-11"
                                 disabled={!canEdit || removeDomainMut.isPending}
                                 onClick={() => setConfirmRemoveDomain(true)}
                               >
@@ -1464,8 +1415,8 @@ export default function SettingsBranding() {
                       )}
                     </>
                   )}
-                </CardContent>
-              </Card>
+                </div>
+              </SezioneImpostazione>
             </TabsContent>
           </Tabs>
         </>
@@ -1527,7 +1478,7 @@ export default function SettingsBranding() {
         onOpenChange={setApriAttivazione}
         featureKey="white_label"
         featureLabel="White-Label"
-        actionLabel="Personalizzare il marchio"
+        actionLabel={t("Personalizzare il marchio")}
         description={t("Colori, nome della piattaforma, icona, pagina di accesso e indirizzo web con il tuo marchio, al posto di quelli di EdiliziaInCloud.")}
         benefits={COSA_SI_OTTIENE.map((b) => t(b))}
         chiudiLabel={t("Non ora")}

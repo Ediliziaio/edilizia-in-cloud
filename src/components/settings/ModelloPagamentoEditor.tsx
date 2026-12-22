@@ -47,6 +47,7 @@ import { GRUPPI_EVENTO, eventiDelGruppo } from "@/lib/orders/rateEventi";
 import AnteprimaModelloPagamento from "./AnteprimaModelloPagamento";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { traduciMessaggio } from "@/lib/campo/lingua/traduciMessaggio";
 
 interface Props {
   aperto: boolean;
@@ -144,7 +145,7 @@ function EditorAperto({
     const esito = validaBozzaPagamento(bozza);
     // Con strictNullChecks spento `!esito.ok` non restringe il tipo: si confronta con false.
     if (esito.ok === false) {
-      toast.error(esito.errore);
+      toast.error(traduciMessaggio(esito.errore, t));
       return;
     }
     onSalva(esito.payload);
@@ -163,7 +164,7 @@ function EditorAperto({
             {bozza.id ? t("Modifica il modello") : t("Nuovo modello di pagamento")}
           </DialogTitle>
           <DialogDescription>
-            {t("Ogni rata dice quanto (una percentuale del totale con IVA, un importo fisso o a misura sul SAL) e quando si incassa. L'ultima rata è il saldo.")}
+            {t("Ogni rata dice quanto e quando si incassa. L'ultima è il saldo.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -382,7 +383,7 @@ function EditorAperto({
               })}
             </ol>
             <p className="text-xs text-muted-foreground">
-              {t("Ogni rata è una percentuale del totale, un importo fisso o a misura sul SAL. Il preavviso indica quanti giorni prima della scadenza segnalare la rata; per le rate a data fissa, la data si sceglie nella commessa.")}
+              {t("Il preavviso dice quanti giorni prima della scadenza ti avvisiamo. Le percentuali sono sul totale con IVA; le date fisse si scelgono nella commessa.")}
             </p>
 
             {righe.some((r) => r.evento === "sal_numero") && (
@@ -424,7 +425,7 @@ function EditorAperto({
                       ].join(" · ")}
                     </span>
                     <span className={errorePiano ? "font-medium text-amber-700" : "font-medium text-emerald-700"}>
-                      {errorePiano ? t(errorePiano) : t("Piano completo")}
+                      {errorePiano ? traduciMessaggio(errorePiano, t) : t("Piano completo")}
                     </span>
                   </>
                 )}

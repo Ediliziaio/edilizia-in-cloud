@@ -7,7 +7,7 @@
 // calcolano dalle figlie che arrivano da `commessa_generale_riepilogo`.
 
 import { giorniA, leggiDatiSezioni, type DatiSezioni } from "./generali/datiOperazione.ts";
-export const MODELLI_GENERALE = ["appalto", "sviluppo", "compravendita"] as const;
+export const MODELLI_GENERALE = ["appalto", "sviluppo", "compravendita", "manutenzione", "condominio"] as const;
 export type ModelloGenerale = typeof MODELLI_GENERALE[number];
 
 export interface DefinizioneModello {
@@ -22,8 +22,11 @@ export interface DefinizioneModello {
   /** Come si chiama chi sta sopra: il committente o nessuno (l'operazione è dell'azienda). */
   cliente: { etichetta: string; facoltativo: boolean };
   esempio: string;
-  /** Cosa si accende con questo tipo, detto in una riga in Impostazioni. */
-  comprende: string;
+  /**
+   * Si comprano e si vendono immobili: unità, vendite, società, soci, rendimenti. Le pagine
+   * leggono questo e non «non è un appalto», altrimenti un tipo nuovo nascerebbe immobiliare.
+   */
+  immobiliare: boolean;
 }
 
 export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = {
@@ -35,7 +38,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     valore: { etichetta: "Valore del contratto", aiuto: "L'importo del contratto con il committente. Le commesse dentro lo «scalano»." },
     cliente: { etichetta: "Committente", facoltativo: false },
     esempio: "Appalto manutenzione scuole 2027",
-    comprende: "Contratto e SAL · Budget · Documenti",
+    immobiliare: false,
   },
   sviluppo: {
     id: "sviluppo",
@@ -45,7 +48,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     valore: { etichetta: "Incassi stimati", aiuto: "Quanto pensi di incassare vendendo tutte le unità." },
     cliente: { etichetta: "Società dell'operazione", facoltativo: true },
     esempio: "Residenza Via Roma — 6 appartamenti",
-    comprende: "Unità e vendite · Business plan · Investitori e banca · Documenti",
+    immobiliare: true,
   },
   compravendita: {
     id: "compravendita",
@@ -55,12 +58,41 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     valore: { etichetta: "Incassi stimati", aiuto: "Quanto pensi di incassare rivendendo." },
     cliente: { etichetta: "Società dell'operazione", facoltativo: true },
     esempio: "Appartamento Corso Italia — diviso in due",
-    comprende: "Unità e vendite · Piano dell'operazione · Investitori e banca · Documenti",
+    immobiliare: true,
+  },
+  manutenzione: {
+    id: "manutenzione",
+    nome: "Manutenzioni",
+    perChi: "Una commessa per cliente con dentro tutto quello che gli segui: caldaie, cancelli, impianti, con scadenze e costi.",
+    figlia: { una: "manutenzione", tante: "Manutenzioni", nuova: "Nuova manutenzione" },
+    valore: { etichetta: "Canoni all'anno", aiuto: "La somma dei canoni dei contratti attivi." },
+    cliente: { etichetta: "Cliente", facoltativo: true },
+    esempio: "Manutenzioni — Condominio Verdi",
+    immobiliare: false,
+  },
+  condominio: {
+    id: "condominio",
+    nome: "Condominio",
+    perChi: "Un palazzo con dentro le parti comuni e i lavori nei singoli appartamenti. Divide la spesa tra i proprietari.",
+    figlia: { una: "lavoro", tante: "Lavori", nuova: "Nuovo lavoro" },
+    valore: { etichetta: "Valore dei lavori", aiuto: "La somma dei lavori sulle parti comuni." },
+    cliente: { etichetta: "Condominio", facoltativo: false },
+    esempio: "Condominio Verdi — Via Roma 12",
+    immobiliare: false,
   },
 };
 
+/**
+ * I tipi che nascono dalla finestra «Nuova commessa generale» e tra cui si può cambiare. Le manutenzioni no:
+ * la loro commessa si fa da sola registrando una manutenzione (manutenzione_porta_in_commesse). Il condominio
+ * ha la sua finestra: chiede amministratore e cliente, non piano e valore.
+ */
+export const modelliAMano = (modelli: readonly ModelloGenerale[]): ModelloGenerale[] => modelli.filter((m) => m !== "manutenzione" && m !== "condominio");
+
 export const isModelloGenerale = (v: unknown): v is ModelloGenerale =>
   typeof v === "string" && (MODELLI_GENERALE as readonly string[]).includes(v);
+
+export const eImmobiliare = (modello: ModelloGenerale): boolean => DEFINIZIONI_MODELLI[modello].immobiliare;
 
 /** I modelli accesi, sempre nell'ordine di lettura e senza doppioni né valori sconosciuti. */
 export function modelliValidi(v: unknown): ModelloGenerale[] {

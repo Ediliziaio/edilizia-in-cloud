@@ -5,6 +5,7 @@ import { stageCommercialUpload } from "@/lib/commercial/storage";
  * Tutte le query rispettano il pattern Supabase con check `error` esplicito.
  * Errori user-friendly in italiano, log a console.error.
  */
+import { righeToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { supabase } from "@/integrations/supabase/client";
 import { withSurveyDoorProducts } from "@/lib/surveys/doorSurvey";
 import { normalizzaMimeFile } from "@/lib/documenti/filePersonale";
@@ -744,12 +745,14 @@ export async function updateTemplate(
   },
 ): Promise<void> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any)
-    .from("survey_templates").update(patch).eq("id", templateId);
+  const { data, error } = await (supabase as any)
+    .from("survey_templates").update(patch).eq("id", templateId).select("id");
   if (error) {
     console.error("[surveys] updateTemplate failed", error);
     throw new Error("Aggiornamento template fallito: " + error.message);
   }
+  // Le regole di accesso non danno errore: lasciano toccare zero righe. Non è un salvataggio.
+  if (righeToccate(data) === 0) throw new Error("Aggiornamento template fallito: row-level security, nessuna riga toccata");
 }
 
 export async function createBlankTemplate(opts: {
@@ -815,9 +818,10 @@ export async function deleteTemplate(templateId: string): Promise<void> {
     throw new Error(`Il template è usato da ${n} riliev${n === 1 ? "o" : "i"}: finché esistono non si può eliminare.`);
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase as any)
-    .from("survey_templates").delete().eq("id", templateId);
+  const { data, error } = await (supabase as any)
+    .from("survey_templates").delete().eq("id", templateId).select("id");
   if (error) throw new Error(`Eliminazione template fallita: ${error.message}`);
+  if (righeToccate(data) === 0) throw new Error("Eliminazione template fallita: row-level security, nessuna riga toccata");
 }
 
 export async function listAssignees(surveyId: string) {

@@ -7,7 +7,7 @@ vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({effectiveCompany:{id:"azien
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from:(table:string)=>{
  let start=0,end=999,columns="*";
  const builder:Record<string,unknown>={};
- for(const method of ["select","eq","is","or","order","range"]){builder[method]=(...args:unknown[])=>{
+ for(const method of ["select","eq","neq","is","or","order","range"]){builder[method]=(...args:unknown[])=>{
   m.calls.push({table,method,args});
   if(method==="select") columns=String(args[0]);
   if(method==="range"){start=Number(args[0]);end=Number(args[1]);}return builder;

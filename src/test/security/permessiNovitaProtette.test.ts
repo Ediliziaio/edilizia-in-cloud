@@ -67,6 +67,7 @@ const TABELLE_VERIFICATE: Record<string, string> = {
   materiali_proposti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
   pos_ocr_letture: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
   pos_letture_documenti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  esportazioni_azienda: "nessun GRANT ad authenticated né ad anon (provato sul database 22/12/2026): ci passano solo le funzioni esporta_tutto_*, riservate a chi amministra l'azienda",
   // Leggibili dallo staff della propria azienda, mai dai clienti esterni (07/12/2026).
   ai_debiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: il debito AI dell'azienda",
   lavori_ai_esiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: esiti dei lavori AI",
@@ -171,7 +172,9 @@ describe("le novità nascono con un permesso", () => {
         // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
         const tabellaInterna = "public." + m[1].toLowerCase();
         if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
-             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit"].includes(m[1])) {
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit",
+             "ordine_margine_storico","pedaggi_movimenti","pedaggi_apparati","gps_connessioni","gps_soste",
+             "google_drive_connessioni","google_drive_elementi","unita_affitti"].includes(m[1])) {
           const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
             .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
           const revoca = istruzioni.some(sql=>{
@@ -182,7 +185,8 @@ describe("le novità nascono con un permesso", () => {
           expect(istruzioni.some(sql=>sql.startsWith("create policy ") && sql.includes(" on "+tabellaInterna+" "))).toBe(false);
           expect(istruzioni).toContain("alter table "+tabellaInterna+" enable row level security");
           for (const sql of istruzioni) {
-            if (!sql.startsWith("grant ") || !sql.includes(tabellaInterna)) continue;
+            // Una funzione può chiamarsi come la tabella (unita_affitti_leggi): dare la funzione non apre la tabella.
+            if (!sql.startsWith("grant ") || sql.startsWith("grant execute on function ") || !sql.includes(tabellaInterna)) continue;
             expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
           }
           continue;

@@ -365,7 +365,7 @@ export function PlatformEntityCustomFieldsPanel() {
                         <TableCell className="text-muted-foreground">{f.field_type}</TableCell>
                         <TableCell>
                           <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-                            {customFieldKey(f)}
+                            {customFieldKey(f) || "—"}
                           </code>
                         </TableCell>
                         <TableCell className="text-right text-sm text-muted-foreground">

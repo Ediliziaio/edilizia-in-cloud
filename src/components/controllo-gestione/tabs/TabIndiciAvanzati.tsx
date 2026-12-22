@@ -81,6 +81,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
         .from("orders")
         .select("work_start_date, work_end_date")
         .eq("company_id", effectiveCompany!.id)
+        .neq("order_type", "interna")
         .eq("status", "completato")
         .not("work_start_date", "is", null)
         .not("work_end_date", "is", null)

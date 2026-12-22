@@ -11,6 +11,7 @@ import {
   leggiRiepilogo, totaliGenerale, isModelloGenerale,
   type ModelloGenerale, type RiepilogoGenerale, type TotaliGenerale,
 } from "@/lib/orders/commesseGenerali";
+import { conAffitti, type AffittoUnita } from "@/lib/orders/generali/affitti";
 import { leggiElencoUnita } from "@/lib/orders/generali/unita";
 import { riepilogoVendite, type RiepilogoVendite } from "@/lib/orders/generali/unitaConti";
 
@@ -165,7 +166,7 @@ function rigaOperazione(r: RiepilogoGenerale, v: RiepilogoVendite | null, piano:
 }
 
 /** Legge la risposta di `cruscotto_commesse_generali` senza fidarsi della forma. Solo le generali in corso. */
-export function leggiCruscottoGenerali(data: unknown): CruscottoGenerali | null {
+export function leggiCruscottoGenerali(data: unknown, affitti?: ReadonlyMap<string, AffittoUnita> | null): CruscottoGenerali | null {
   const d = data as Record<string, unknown> | null;
   if (!d || typeof d !== "object" || !Array.isArray(d.generali)) return null;
   const p = (d.permessi ?? {}) as Record<string, unknown>;
@@ -176,6 +177,8 @@ export function leggiCruscottoGenerali(data: unknown): CruscottoGenerali | null 
 
   for (const e of d.generali as Record<string, unknown>[]) {
     if (!e || typeof e !== "object" || e.in_corso === false) continue;
+    // Manutenzioni e condomìni non sono né appalti né operazioni: si seguono dalla loro pagina.
+    if (e.modello === "manutenzione" || e.modello === "condominio") continue;
     const r = leggiRiepilogo(e.riepilogo);
     if (!r || typeof e.errore === "string") {
       nonLette += 1;
@@ -188,7 +191,7 @@ export function leggiCruscottoGenerali(data: unknown): CruscottoGenerali | null 
       appalti.push(rigaAppalto(r, totaliGenerale(r), piano));
     } else {
       const elenco = leggiElencoUnita(e.unita);
-      operazioni.push(rigaOperazione(r, elenco ? riepilogoVendite(elenco) : null, piano));
+      operazioni.push(rigaOperazione(r, elenco ? riepilogoVendite(affitti ? { ...elenco, unita: conAffitti(elenco.unita, affitti) } : elenco) : null, piano));
     }
   }
 

@@ -18,6 +18,7 @@ const db = vi.hoisted(() => ({
   chiamate: [] as Array<{ tabella: string; metodo: string; argomenti: unknown[] }>,
 }));
 const sessione = vi.hoisted(() => ({ gestisce: true }));
+const locale = vi.hoisted(() => ({ stato: null as unknown }));
 
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): unknown => {
@@ -41,7 +42,9 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: (tabella: string) => catena(tabella),
-      functions: { invoke: async (): Promise<Risposta> => ({ data: null, error: null }) },
+      functions: {
+        invoke: async (nome: string): Promise<Risposta> => ({ data: nome === "company-openwa" ? locale.stato : null, error: null }),
+      },
       auth: { getSession: async () => ({ data: { session: null as unknown } }) },
     },
   };
@@ -117,6 +120,7 @@ beforeEach(() => {
   db.tabelle = {};
   db.chiamate.length = 0;
   sessione.gestisce = true;
+  locale.stato = null;
 });
 
 afterEach(() => cleanup());
@@ -130,6 +134,7 @@ describe("scheda «WhatsApp Business»", () => {
     };
     montaPagina();
 
+    await screen.findByRole("heading", { level: 3, name: "WhatsApp Business" });
     const whatsapp = scheda("WhatsApp Business");
     await waitFor(() => expect(within(whatsapp).getByText("Collegato")).toBeTruthy());
     expect(within(whatsapp).getByText("Numero: +39 352 296 3510")).toBeTruthy();
@@ -153,6 +158,7 @@ describe("scheda «WhatsApp Business»", () => {
   it("senza numeri resta «Non collegato» con «Configura»", async () => {
     db.tabelle.ai_whatsapp_numbers = { data: [], error: null };
     montaPagina();
+    await screen.findByRole("heading", { level: 3, name: "WhatsApp Business" });
     const whatsapp = scheda("WhatsApp Business");
     await waitFor(() => expect(within(whatsapp).getByRole("button", { name: "Configura" })).toBeTruthy());
     expect(within(whatsapp).getByText("Non collegato")).toBeTruthy();
@@ -161,9 +167,73 @@ describe("scheda «WhatsApp Business»", () => {
   it("se la lettura dei numeri non riesce NON dice «Non collegato»", async () => {
     db.tabelle.ai_whatsapp_numbers = { data: null, error: { message: "boom" } };
     montaPagina();
+    await screen.findByRole("heading", { level: 3, name: "WhatsApp Business" });
     const whatsapp = scheda("WhatsApp Business");
     await waitFor(() => expect(within(whatsapp).getByText("Stato non verificabile · riprova")).toBeTruthy());
     expect(within(whatsapp).queryByText("Non collegato")).toBeNull();
+  });
+});
+
+describe("scheda «WhatsApp Locale»", () => {
+  const numero = (state: string) => ({
+    id: "s1", purpose: "operativo", state, phone: "393510000000", profile_name: null as string | null,
+    last_connected_at: null as string | null, last_seen_at: null as string | null, last_error: null as string | null,
+  });
+
+  it("senza il servizio la scheda non c'è", async () => {
+    locale.stato = { enabled: false, suspended: false, sessions: [] };
+    montaPagina();
+    await waitFor(() => expect(scheda("WhatsApp Business")).toBeTruthy());
+    expect(screen.queryByRole("heading", { name: "WhatsApp Locale" })).toBeNull();
+  });
+
+  it("è una scheda come le altre: numeri e scelta del canale compaiono solo nel popup", async () => {
+    locale.stato = { enabled: true, suspended: false, max_sessions: 3, preferred_provider: "meta", sessions: [numero("connected")] };
+    montaPagina();
+    await screen.findByRole("heading", { level: 3, name: "WhatsApp Locale" });
+    expect(within(scheda("WhatsApp Locale")).getByText("Collegato")).toBeTruthy();
+    expect(within(scheda("WhatsApp Locale")).getByText("Numero: +393510000000")).toBeTruthy();
+    expect(screen.queryByText("Operativo / Cantieri")).toBeNull();
+    expect(screen.queryByLabelText(/da quale WhatsApp partono/)).toBeNull();
+
+    fireEvent.click(within(scheda("WhatsApp Locale")).getByRole("button", { name: "Apri" }));
+    const popup = within(await screen.findByRole("dialog"));
+    expect(popup.getByText("Operativo / Cantieri")).toBeTruthy();
+    expect(popup.getByLabelText(/da quale WhatsApp partono/)).toBeTruthy();
+    expect(popup.getByRole("button", { name: "Collega nuovo numero Assistenza" })).toBeTruthy();
+  });
+
+  it("un numero staccato lo dice nella sua scheda, senza riquadro in cima, e il pulsante apre il popup", async () => {
+    locale.stato = { enabled: true, suspended: false, max_sessions: 3, sessions: [numero("disconnected")] };
+    montaPagina();
+    await screen.findByText(/Un numero si è scollegato dal telefono/);
+    const card = within(scheda("WhatsApp Locale"));
+    expect(card.getByText(/Un numero si è scollegato dal telefono/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Da sistemare" })).toBeNull();
+    fireEvent.click(card.getByRole("button", { name: "Ricollega" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("ordine delle schede", () => {
+  const griglia = (statuses: IntegrationStatusMap) => render(
+    <MemoryRouter><IntegrationsGrid items={INTEGRATIONS_CATALOG} statuses={statuses} canManage /></MemoryRouter>,
+  );
+  const nomi = (titolo: RegExp) => within(screen.getByRole("heading", { level: 2, name: titolo }).closest("section") as HTMLElement)
+    .getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+
+  it("quelle in uso stanno sopra, con davanti chi ha un problema; la spiegazione solo a chi non le usa", () => {
+    griglia({ claude: { status: "connected" }, meta: { status: "error" } });
+    expect(nomi(/^In uso/)).toEqual(["Facebook e Instagram", "Claude"]);
+    expect(nomi(/^Da collegare/)).not.toContain("Claude");
+    expect(screen.queryByText(/Chiedi a Claude/)).toBeNull();
+    expect(screen.getByText(/Chiedi a ChatGPT/)).toBeTruthy();
+  });
+
+  it("senza niente di collegato il gruppo «In uso» non c'è, e il pulsante può dire «Vedi»", () => {
+    griglia({ "google-drive": { status: "disconnected", label: "In arrivo", azione: "Vedi" } });
+    expect(screen.queryByRole("heading", { level: 2, name: /^In uso/ })).toBeNull();
+    expect(within(scheda("Google Drive")).getByRole("button", { name: "Vedi" })).toBeTruthy();
   });
 });
 

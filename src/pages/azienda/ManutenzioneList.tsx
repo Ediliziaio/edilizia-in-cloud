@@ -6,7 +6,7 @@ import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -25,6 +25,12 @@ import { addDays, format } from "date-fns";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { NuovoImpiantoWizard } from "@/components/manutenzione/NuovoImpiantoWizard";
+import { PortaNelleCommesse } from "@/components/manutenzione/PortaNelleCommesse";
+import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
+import { useAggiornaManutenzioniCommesse } from "@/hooks/useManutenzioniNelleCommesse";
+import { CanoniDaFatturare } from "@/components/manutenzione/CanoniDaFatturare";
+import { useCanoniDaFatturare } from "@/hooks/useContrattoManutenzione";
+import { canoneAllAnno, dataIt, FATTURAZIONE, statoRinnovo, type ContrattoManutenzione } from "@/lib/manutenzione/contratto";
 import { ExportButton } from "@/components/shared/ExportButton";
 import { ManutenzionePipeline, type ImpiantoStato } from "@/components/manutenzione/ManutenzionePipeline";
 import { ImpiantiTable } from "@/components/manutenzione/ImpiantiTable";
@@ -44,12 +50,7 @@ type ImpiantoCliente = {
   customer: ProfileSummary | null;
 };
 
-type ContrattoManutenzione = {
-  id: string;
-  nome_contratto: string;
-  stato: string | null;
-  importo_canone: number;
-  tipo_fatturazione: string | null;
+type ContrattoConCliente = ContrattoManutenzione & {
   customer: ProfileSummary | null;
   impianto: { tipo_impianto: string | null; marca: string | null; modello: string | null } | null;
 };
@@ -77,6 +78,9 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [wizardOpen, setWizardOpen] = useState(false);
+  const { modelli } = useImpostazioniCommesseGenerali();
+  const nelleCommesse = modelli.includes("manutenzione");
+  const aggiornaCommesse = useAggiornaManutenzioniCommesse();
   const operazioniCompletamento = useRef(new Map<string, string>());
   const [search, setSearch] = useState("");
   // Pillola attiva (per STATO, non per tipo): "all" · "urgenti" (scadenza
@@ -130,10 +134,13 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         .order("created_at", { ascending: false });
       if (soloMie) query = query.eq("piani.tecnico_preferito", user!.id);
       query.order("id");
-      return await leggiPagine((da,a)=>query.range(da,a)) as unknown as ContrattoManutenzione[];
+      return await leggiPagine((da,a)=>query.range(da,a)) as unknown as ContrattoConCliente[];
     },
     enabled: !!effectiveCompany?.id,
   });
+
+  // I canoni maturati ci sono solo dove il database li conosce: la colonna del contratto lo dice.
+  const { data: canoni = [] } = useCanoniDaFatturare(null, !!permissions.canViewBilling && !soloMie && contratti.some((c) => "visite_comprese" in c));
 
   // Tutti i piani attivi: servono a dare a ogni impianto la sua prossima
   // manutenzione (e quindi lo stato del kanban), non solo quelli in scadenza.
@@ -316,13 +323,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
     return c;
   }, [impiantiConStato]);
   const nScaduteInScadenza = contaStato.scaduta + contaStato.in_scadenza;
-  const mrr = contratti.filter((c) => c.stato === "attivo").reduce((sum, c) => {
-    const mensile = c.tipo_fatturazione === "mensile" ? c.importo_canone
-      : c.tipo_fatturazione === "trimestrale" ? c.importo_canone / 3
-      : c.tipo_fatturazione === "semestrale" ? c.importo_canone / 6
-      : c.importo_canone / 12;
-    return sum + mensile;
-  }, 0);
+  const mrr = contratti.reduce((somma, c) => somma + canoneAllAnno(c) / 12, 0);
 
   // Selezione "tutti": sugli impianti visibili (filtrati).
   const tutteSelezionate = impiantiFiltrati.length > 0 && impiantiFiltrati.every((im) => selezionati.has(im.id));
@@ -358,7 +359,7 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
     if (permissions.solaLettura) return;
     const piano = pianoPerImpianto.get(impiantoId);
     if (!piano || erroreVisite) return;
-    if (visite.some(v=>v.piano_visita_id===piano.id)) return prepara(piano);
+    if (puoPianificare && visite.some(v=>v.piano_visita_id===piano.id)) return prepara(piano);
     if (window.confirm(t("Confermi che la visita è stata eseguita? La prossima scadenza verrà aggiornata."))) completaMutation.mutate(piano);
   };
   const busy = pianificaMutation.isPending || completaMutation.isPending;
@@ -476,6 +477,8 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         </Alert>
       )}
 
+      <PortaNelleCommesse attivo={nelleCommesse && !permissions.solaLettura && !!permissions.canEditOrders} />
+
       {/* Toolbar: ricerca + (per gli impianti) filtro stato e toggle vista */}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
@@ -563,25 +566,37 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
           </div>
         ) : (
           <div className="space-y-2">
-            {contrattiFiltrati.map((c) => (
-              <div key={c.id} className="rounded-lg border bg-white p-4 max-sm:px-3 max-sm:py-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold max-sm:truncate max-sm:text-[13px]">{c.nome_contratto}</span>
-                      <Badge className={cn("text-xs capitalize", c.stato === "attivo" ? "bg-emerald-100 text-emerald-700" : c.stato === "sospeso" ? "bg-yellow-100 text-yellow-800" : "bg-slate-100 text-slate-600")}>{c.stato}</Badge>
-                    </div>
-                    <div className="mt-1 truncate text-sm text-muted-foreground max-sm:text-[11px]">
-                      {[c.customer?.first_name, c.customer?.last_name].filter(Boolean).join(" ") || "—"} · {c.impianto?.tipo_impianto?.replace("_", " ")} {c.impianto?.marca}
-                    </div>
-                  </div>
-                  {permissions.canViewCosts && <div className="shrink-0 text-right">
-                    <div className="font-bold text-blue-900 max-sm:text-[13px]">{Number(c.importo_canone).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} €</div>
-                    <div className="text-xs text-muted-foreground">{c.tipo_fatturazione}</div>
-                  </div>}
-                </div>
-              </div>
-            ))}
+            {!q && canoni.length > 0 && (
+              <section aria-label={t("Canoni da fatturare")} className="overflow-hidden rounded-lg border bg-white">
+                <h2 className="border-b px-4 py-2 text-sm font-semibold max-sm:px-3">{t("Canoni da fatturare")}</h2>
+                <CanoniDaFatturare canoni={canoni} conCliente primi={5} />
+              </section>
+            )}
+            {contrattiFiltrati.map((c) => {
+              const rinnovo = statoRinnovo(c, oggi);
+              const dove = c.commessa_generale_id ? `/azienda/ordini/${c.commessa_generale_id}` : c.impianto_id ? `/azienda/manutenzione/impianto/${c.impianto_id}` : null;
+              const riga = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate font-semibold max-sm:text-[13px]">{c.nome_contratto}</span>
+                      {c.stato !== "attivo" && <Badge className={cn("text-xs", c.stato === "sospeso" ? "bg-yellow-100 text-yellow-800" : "bg-slate-100 text-slate-600")}>{t(c.stato === "sospeso" ? "Sospeso" : "Cessato")}</Badge>}
+                      {rinnovo && <span className={cn("shrink-0 text-xs font-medium", rinnovo === "scaduto" ? "text-red-700" : "text-amber-700")}>{rinnovo === "scaduto" ? t("Scaduto il {data}", { data: dataIt(c.data_scadenza!) }) : t("Scade il {data}", { data: dataIt(c.data_scadenza!) })}</span>}
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm text-muted-foreground max-sm:text-[11px]">
+                      {[[c.customer?.first_name, c.customer?.last_name].filter(Boolean).join(" "),
+                        c.commessa_generale_id ? t("Tutta la commessa") : [c.impianto?.tipo_impianto?.replace(/_/g, " "), c.impianto?.marca].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || "—"}
+                    </span>
+                  </span>
+                  {permissions.canViewCosts && <span className="shrink-0 text-right">
+                    <span className="block font-bold text-blue-900 max-sm:text-[13px]">{Number(c.importo_canone).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true })} €</span>
+                    <span className="block text-xs text-muted-foreground">{t(FATTURAZIONE[c.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno")}</span>
+                  </span>}
+                </>
+              );
+              const classe = "flex items-start gap-3 rounded-lg border bg-white px-4 py-3 max-sm:px-3 max-sm:py-2.5";
+              return dove ? <Link key={c.id} to={dove} className={cn(classe, "hover:bg-muted/50")}>{riga}</Link> : <div key={c.id} className={classe}>{riga}</div>;
+            })}
           </div>
         )
       ) : loadingImpianti ? (
@@ -628,7 +643,9 @@ export default function ManutenzioneList({ incorporata = false, actionsSlot = nu
         open={wizardOpen && !permissions.solaLettura}
         onClose={() => setWizardOpen(false)}
         companyId={effectiveCompany?.id ?? ""}
+        nelleCommesse={nelleCommesse}
         onSuccess={() => {
+          if (nelleCommesse) aggiornaCommesse();
           queryClient.invalidateQueries({ queryKey: ["impianti", effectiveCompany?.id] });
           queryClient.invalidateQueries({ queryKey: ["contratti-manutenzione", effectiveCompany?.id] });
           queryClient.invalidateQueries({ queryKey: ["piani-attivi", effectiveCompany?.id] });

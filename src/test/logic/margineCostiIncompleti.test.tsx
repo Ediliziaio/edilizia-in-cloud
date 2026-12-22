@@ -20,9 +20,11 @@ vi.mock("@/hooks/useTabelleFinanziamento", () => ({
 vi.mock("@/hooks/usePrezzoFinaleAMano", () => ({
   usePrezzoFinaleAMano: () => ({ data: false, isLoading: false, isError: false }),
 }));
+vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false, bloccaPrezzo: true }) }));
 vi.mock("@/hooks/useDiscountRules", () => ({ useDiscountRules: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canApproveDiscounts: true }) }));
 vi.mock("@/components/bagni/ComputoEditor/AddVocePicker", () => ({ default: (): null => null }));
+vi.mock("@/components/bagni/ComputoEditor/AbbinaPrezziBagni", () => ({ default: (): null => null }));
 vi.mock("@/components/bagni/ComputoEditor/CapitoloSection", () => ({ default: (): null => null }));
 
 import StepEconomia from "@/pages/azienda/bagni/BagniWizard/StepEconomia";
@@ -80,7 +82,7 @@ describe("il margine non ha una seconda copia", () => {
     expect(screen.queryByText("Totale preventivo")).toBeNull();
     expect(screen.queryByText(/Costi incompleti/)).toBeNull();
     // il resto dell'editor c'è: conteggio e pulsanti
-    expect(screen.getByText("2 voci · 1 capitolo")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Cerca voce/ })).toBeInTheDocument();
+    expect(screen.getByText(/^2 voci · Totale lavori/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Aggiungi lavorazione/ })).toBeInTheDocument();
   });
 });

@@ -42,6 +42,18 @@ describe("editor custom tipizzato", () => {
     fireEvent.change(screen.getByLabelText("Percentuale"), { target: { value: "101" } }); fireEvent.click(screen.getByRole("button", { name: "Salva campo" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("tra 0 e 100")); expect(save).not.toHaveBeenCalled();
   });
+  it("la conferma resta quando torna il valore appena salvato, e sparisce se poi cambia da un'altra parte", async () => {
+    const save = vi.fn(async () => undefined);
+    const view = render(<CustomFieldValueEditor fieldId="n" label="Metri" type="number" value="" onSave={save} />);
+    fireEvent.change(screen.getByLabelText("Metri"), { target: { value: "15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva campo" }));
+    await screen.findByText("Campo salvato");
+    view.rerender(<CustomFieldValueEditor fieldId="n" label="Metri" type="number" value="15" onSave={save} />);
+    expect(screen.getByText("Campo salvato")).toBeTruthy();
+    view.rerender(<CustomFieldValueEditor fieldId="n" label="Metri" type="number" value="20" onSave={save} />);
+    expect(screen.queryByText("Campo salvato")).toBeNull();
+    expect((screen.getByLabelText("Metri") as HTMLInputElement).value).toBe("20");
+  });
   it("un aggiornamento del server aggiorna un campo pulito senza cicli di rendering", () => {
     const save = vi.fn();
     const view = render(<CustomFieldValueEditor fieldId="t" label="Dato" type="text" value="prima" onSave={save} />);

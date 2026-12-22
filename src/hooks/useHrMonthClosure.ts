@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { toast } from "sonner";
 type Closure = { company_id: string; mese: string; stato: "aperto" | "chiuso"; revisione: number; chiuso_il: string | null; riaperto_il: string | null };
 type Event = { id: string; revisione: number; stato: string; registrato_il: string; motivo: string; attore: string };
@@ -32,11 +33,11 @@ export function useHrMonthClosure(month: string) {
       if(query.isError || query.isPending)throw new Error("Aggiorna prima lo stato del mese");
       if(reason.trim().length<5)throw new Error("Inserisci un motivo di almeno 5 caratteri");
       const {data,error}=await supabase.rpc("hr_transizione_mese" as never,{p_company:companyId,p_mese:`${month}-01`,p_revisione:query.data?.revisione || 0,p_stato:state,p_motivo:reason.trim()} as never);
-      if(error)throw new Error(error.message);
+      if(error)throw error;
       if(!data)throw new Error("Transizione non confermata dal server");
     },
     onSuccess:(_,input)=>toast.success(input.state==="chiuso"?"Mese HR chiuso: modifiche bloccate":"Mese HR riaperto: motivo registrato nello storico"),
-    onError:(error)=>toast.error(error instanceof Error?error.message:"Transizione non riuscita"),
+    onError:(error)=>toast.error(messaggioErrore(error,"Transizione non riuscita")),
     onSettled:()=>{
       for(const key of ["hr-month-closure","hr-month-history","hr-giornate","hr-richieste","daily-hours","campo-mie-ore"])void qc.invalidateQueries({queryKey:[key]});
     },

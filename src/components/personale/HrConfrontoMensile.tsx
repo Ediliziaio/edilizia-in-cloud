@@ -11,7 +11,8 @@ function Metrica({ label, valore }: { label: string; valore: string }) {
   return <div><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-semibold tabular-nums">{valore}</dd></div>;
 }
 
-function TabellaDifferenze({ differenze }: { differenze: readonly DifferenzaOreMensili[] }) {
+type Apri = (personaId: string, giorno: string, origine: HTMLElement) => void;
+function TabellaDifferenze({ differenze, onApri }: { differenze: readonly DifferenzaOreMensili[]; onApri?: Apri }) {
   const t = useT();
   const [limite, setLimite] = useState(12);
   const righe = useMemo(() => [...differenze].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) ||
@@ -23,7 +24,8 @@ function TabellaDifferenze({ differenze }: { differenze: readonly DifferenzaOreM
         <thead className="bg-slate-50 text-left"><tr>{["Persona", "Giorno", "Ore HR", "Ore cantiere", "Differenza"].map(label =>
           <th key={label} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">{t(label)}</th>)}</tr></thead>
         <tbody className="divide-y">{righe.slice(0, limite).map(r => <tr key={`${r.personaId}:${r.data}`}>
-          <th scope="row" className="px-3 py-2 text-left font-medium">{r.nome}</th>
+          <th scope="row" className="px-3 py-2 text-left font-medium">{onApri ? <button type="button" title={t("Apri giornata")}
+            className="min-h-6 text-left text-primary underline underline-offset-4" onClick={event => onApri(r.personaId, r.data, event.currentTarget)}>{r.nome}</button> : r.nome}</th>
           <td className="whitespace-nowrap px-3 py-2">{r.data.split("-").reverse().join("/")}</td>
           <td className="whitespace-nowrap px-3 py-2 tabular-nums">{misura(r.hr)}</td>
           <td className="whitespace-nowrap px-3 py-2 tabular-nums">{misura(r.cantiere)}</td>
@@ -35,7 +37,9 @@ function TabellaDifferenze({ differenze }: { differenze: readonly DifferenzaOreM
   </>;
 }
 
-export function HrConfrontoMensile({ confronto, caricamento, errore, cantieriAutorizzati, cantieriDisponibili, filtriCantiere, oreNonAttribuite }: {
+export function HrConfrontoMensile({ confronto, caricamento, errore, cantieriAutorizzati, cantieriDisponibili, filtriCantiere, oreNonAttribuite, onApri }: {
+  /** Apre la giornata, dove le ore si correggono. */
+  onApri?: Apri;
   confronto: ConfrontoOreMensili | null;
   caricamento: boolean;
   errore: boolean;
@@ -60,7 +64,7 @@ export function HrConfrontoMensile({ confronto, caricamento, errore, cantieriAut
           <Metrica label={t("Ore di cantiere")} valore={misura(confronto.oreCantiereConfrontabili)} />
           <Metrica label={t("Differenza")} valore={differenza(confronto.delta)} />
         </dl>
-        {confronto.differenze.length > 0 ? <TabellaDifferenze differenze={confronto.differenze} /> :
+        {confronto.differenze.length > 0 ? <TabellaDifferenze differenze={confronto.differenze} onApri={onApri} /> :
           <p className="text-xs text-muted-foreground">{confronto.confrontabili ? t("Nessuna differenza sulle giornate abbinate.") : t("Nessuna giornata confrontabile.")}</p>}
       </> : <p role="status" className="text-xs text-muted-foreground">{cantieriAutorizzati ? t("Ore dei cantieri non disponibili o in aggiornamento.") : t("Le ore dei cantieri non sono disponibili con i permessi attuali.")}</p>}
       <details className="text-xs text-muted-foreground">

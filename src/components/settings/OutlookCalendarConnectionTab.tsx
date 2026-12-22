@@ -13,15 +13,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { AvvisoDaSistemare, EtichettaStato, SchedaCollegamento } from "./SchedaCollegamento";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CheckCircle2, AlertTriangle, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
+import { MessaggioPerUtente, motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type OutlookConnection = {
@@ -67,7 +67,7 @@ export default function OutlookCalendarConnectionTab() {
     return session.access_token;
   }, [t]);
 
-  const { data: connection, refetch: refetchConnection } = useQuery({
+  const { data: connection, refetch: refetchConnection, isLoading: caricamentoStato, isError: statoNonLetto } = useQuery({
     queryKey: ["outlook-calendar-connection", companyId, userId],
     queryFn: async () => {
       if (!userId) return null;
@@ -126,14 +126,14 @@ export default function OutlookCalendarConnectionTab() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data) => {
-      toast.success(t("Sincronizzazione completata: {n} eventi", { n: data?.synced ?? 0 }));
+    onSuccess: () => {
+      toast.success(t("Calendario aggiornato"));
       void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
       setSyncing(false);
     },
     onError: (e: Error) => {
-      toast.error(t("Errore sync: {message}", { message: String(e.message ?? "") }));
+      toast.error(t("Calendario non aggiornato"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) });
       setSyncing(false);
     },
   });
@@ -157,7 +157,7 @@ export default function OutlookCalendarConnectionTab() {
         // vuoto finche' qualcuno non premeva "Sincronizza".
         syncAfterConnect();
       } else {
-        toast.error(t("Errore OAuth: {message}", { message: data.message ?? t("sconosciuto") }));
+        toast.error(t("Collegamento non completato"), { description: t("Riprova tra qualche secondo.") });
       }
       cleanupPopup();
     };
@@ -183,14 +183,14 @@ export default function OutlookCalendarConnectionTab() {
       const left = window.screenX + (window.outerWidth - w) / 2;
       const top = window.screenY + (window.outerHeight - h) / 2;
       popupRef.current = window.open(json.url, "outlook_oauth", `width=${w},height=${h},left=${left},top=${top}`);
-      if (!popupRef.current) throw new Error(t("Popup bloccato dal browser"));
+      if (!popupRef.current) throw new MessaggioPerUtente(t("Abilita i popup per questo sito nelle impostazioni del browser e riprova."));
 
       pollRef.current = window.setInterval(() => {
         if (popupRef.current?.closed) { cleanupPopup(); refetchConnection(); }
       }, POPUP_POLL_INTERVAL_MS);
       maxWaitRef.current = window.setTimeout(cleanupPopup, POPUP_MAX_WAIT_MS);
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(t("Collegamento non completato"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) });
       setConnecting(false);
     }
   }, [userId, companyId, getAccessToken, cleanupPopup, refetchConnection, t]);
@@ -212,7 +212,7 @@ export default function OutlookCalendarConnectionTab() {
       void queryClient.invalidateQueries({ queryKey: ["team-calendars"] });
       queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(t("Preferenze non salvate"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) }),
   });
 
   // ── Disconnect ────────────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ export default function OutlookCalendarConnectionTab() {
       queryClient.invalidateQueries({ queryKey: ["outlook-calendar-connection"] });
       setDisconnectOpen(false);
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => toast.error(t("Scollegamento non riuscito"), { description: motivoDelRifiuto(e, t("Riprova tra qualche secondo.")) }),
   });
 
   const lastSyncText = useMemo(() => {
@@ -245,120 +245,84 @@ export default function OutlookCalendarConnectionTab() {
 
   if (!userId || !companyId) return null;
 
+  const daRicollegare = !!connection && !isConnected;
+  const pulsanteCollega = (
+    <Button onClick={handleConnect} disabled={connecting}>
+      {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      {connecting ? t("Connessione in corso...") : daRicollegare ? t("Ricollega") : t("Collega")}
+    </Button>
+  );
+
   return (
     <>
-      <Card>
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50">
-                <CalendarBrand provider="outlook" />
-              </div>
-              <div>
-                <CardTitle className="text-base">{t("Outlook Calendar (Microsoft 365)")}</CardTitle>
-                <CardDescription>
-                  {t("Sincronizza appuntamenti Outlook con il tuo calendario commerciale EiC")}
-                </CardDescription>
-              </div>
-            </div>
-            {isConnected ? (
-              <Badge className="bg-emerald-600 hover:bg-emerald-600">
-                <CheckCircle2 className="mr-1 h-3 w-3" /> {t("Collegato")}
-              </Badge>
-            ) : (
-              <Badge variant="outline">{t("Non collegato")}</Badge>
+      <SchedaCollegamento
+        icona={<CalendarBrand provider="outlook" />}
+        titolo="Outlook Calendar"
+        descrizione={connection?.microsoft_account_email || t("Per chi usa Outlook o Microsoft 365.")}
+        caricamento={caricamentoStato}
+        stato={statoNonLetto
+          ? <EtichettaStato tono="attenzione">{t("Stato non disponibile")}</EtichettaStato>
+          : isConnected
+            ? <EtichettaStato tono="attivo">{t("Collegato")}</EtichettaStato>
+            : daRicollegare
+              ? <EtichettaStato tono="attenzione">{t("Da ricollegare")}</EtichettaStato>
+              : <EtichettaStato tono="spento">{t("Non collegato")}</EtichettaStato>}
+        azione={statoNonLetto
+          ? <Button variant="outline" onClick={() => refetchConnection()}>{t("Riprova")}</Button>
+          : isConnected
+            ? (
+              <>
+                <Button variant="outline" onClick={() => syncMutation.mutate()} disabled={syncing || syncedIds.size === 0}>
+                  <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+                  {t("Aggiorna ora")}
+                </Button>
+                <Button variant="ghost" className="text-muted-foreground" onClick={() => setDisconnectOpen(true)}>{t("Scollega")}</Button>
+              </>
+            )
+            : pulsanteCollega}
+      >
+        {isConnected && (
+          <>
+            {connection?.last_error && (
+              <AvvisoDaSistemare titolo={t("L'ultimo aggiornamento non è riuscito.")} azione={<Button variant="outline" onClick={handleConnect} disabled={connecting}>{t("Ricollega")}</Button>}>
+                {t("Premi «Aggiorna ora»; se succede ancora, ricollega il calendario.")}
+              </AvvisoDaSistemare>
             )}
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {!isConnected && (
-            <>
-              <p className="text-sm text-muted-foreground">
-                {t("Collega l'account Microsoft 365 per importare appuntamenti, disponibilità e programmare lo stesso evento su entrambe le piattaforme.")}
-              </p>
-              <Button onClick={handleConnect} disabled={connecting} className="w-full bg-[#0078D4] hover:bg-[#005a9e]">
-                {connecting ? t("Connessione in corso...") : t("Collega Outlook Calendar")}
-              </Button>
-            </>
-          )}
-
-          {isConnected && (
-            <div className="space-y-4">
-              <div className="rounded-lg bg-blue-50 p-3 text-sm">
-                <p className="font-medium text-blue-900">{t("Account Microsoft")}</p>
-                <p className="text-blue-700 text-xs mt-1">{connection?.microsoft_account_email}</p>
-              </div>
-
-              {calendars.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">{t("Calendari da sincronizzare")}</p>
-                  <div className="space-y-2 rounded-lg border p-3">
-                    {calendars.map((cal) => (
-                      <label
-                        key={cal.outlook_calendar_id}
-                        className="flex items-center gap-3 cursor-pointer hover:bg-slate-50 -mx-2 px-2 py-1 rounded"
-                      >
-                        <Checkbox
-                          checked={syncedIds.has(cal.outlook_calendar_id)}
-                          onCheckedChange={() => toggleSyncedMutation.mutate(cal.outlook_calendar_id)}
-                          disabled={toggleSyncedMutation.isPending}
-                        />
-                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                          {cal.color && (
-                            <span
-                              className="h-3 w-3 rounded-full shrink-0"
-                              style={{ backgroundColor: cal.color.startsWith("#") ? cal.color : undefined }}
-                            />
-                          )}
-                          <span className="text-sm truncate">{cal.name ?? t("Senza nome")}</span>
-                          {cal.is_default_calendar && (
-                            <Badge variant="secondary" className="text-xs">{t("Principale")}</Badge>
-                          )}
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {lastSyncText && (
-                <p className="text-xs text-muted-foreground">
-                  {t("Ultima sincronizzazione: {quando} · {n} eventi", { quando: String(lastSyncText ?? ""), n: connection?.last_sync_event_count ?? 0 })}
-                </p>
-              )}
-              {connection?.last_error && (
-                <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
-                  <AlertTriangle className="inline h-3 w-3 mr-1" />
-                  {connection.last_error}
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                <Button
-                  variant="default"
-                  onClick={() => syncMutation.mutate()}
-                  disabled={syncing || syncedIds.size === 0}
-                  className="flex-1"
-                >
-                  <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />
-                  {t("Sincronizza ora")}
-                </Button>
-                <Button variant="outline" onClick={() => setDisconnectOpen(true)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            {calendars.length > 0 && (
+              <fieldset className="space-y-1">
+                <legend className="mb-1 text-sm font-medium">{t("Calendari da sincronizzare")}</legend>
+                {calendars.map((cal) => (
+                  <label
+                    key={cal.outlook_calendar_id}
+                    className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-muted/50"
+                  >
+                    <Checkbox
+                      checked={syncedIds.has(cal.outlook_calendar_id)}
+                      onCheckedChange={() => toggleSyncedMutation.mutate(cal.outlook_calendar_id)}
+                      disabled={toggleSyncedMutation.isPending}
+                    />
+                    {cal.color?.startsWith("#") && (
+                      <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: cal.color }} />
+                    )}
+                    <span className="min-w-0 truncate text-sm">{cal.name ?? t("Senza nome")}</span>
+                    {cal.is_default_calendar && <span className="text-xs text-muted-foreground">{t("Principale")}</span>}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {lastSyncText && (
+              <p className="text-sm text-muted-foreground">{t("Ultimo aggiornamento: {data}", { data: lastSyncText })}</p>
+            )}
+          </>
+        )}
+      </SchedaCollegamento>
 
       <AlertDialog open={disconnectOpen} onOpenChange={setDisconnectOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Scollegare Outlook Calendar?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Gli eventi già importati restano in EiC ma non riceverai più aggiornamenti da Outlook. Puoi ricollegare in qualsiasi momento.")}
+              {t("Gli impegni di Outlook non si aggiorneranno più. Quelli nel tuo Outlook restano dove sono e puoi ricollegarlo quando vuoi.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

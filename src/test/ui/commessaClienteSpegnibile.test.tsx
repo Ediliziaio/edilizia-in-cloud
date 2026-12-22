@@ -34,7 +34,7 @@ vi.mock("@/hooks/useCommesseGenerali", () => ({
     configurata: true,
     isLoading: m.isLoading,
     salva: { mutate: vi.fn(), isPending: false },
-    salvaCommessaCliente: { mutate: vi.fn(), isPending: false },
+    commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: vi.fn(), isPending: false },
   }),
 }));
 
@@ -67,7 +67,7 @@ describe("La finestra «Nuova Commessa»", () => {
     m.modelli = ["sviluppo"];
     render(bivio());
     expect(screen.getByText("Commessa cliente")).toBeInTheDocument();
-    expect(screen.getByText("Commessa generale · Sviluppo immobiliare")).toBeInTheDocument();
+    expect(screen.getByText("Sviluppo immobiliare")).toBeInTheDocument();
   });
 
   it("con la commessa cliente spenta lascia solo l'operazione immobiliare", () => {
@@ -75,7 +75,7 @@ describe("La finestra «Nuova Commessa»", () => {
     m.modelli = ["sviluppo"];
     render(bivio());
     expect(screen.queryByText("Commessa cliente")).not.toBeInTheDocument();
-    expect(screen.getByText("Commessa generale · Sviluppo immobiliare")).toBeInTheDocument();
+    expect(screen.getByText("Sviluppo immobiliare")).toBeInTheDocument();
   });
 
   it("non spegne anche gli altri tipi accesi", () => {
@@ -83,8 +83,8 @@ describe("La finestra «Nuova Commessa»", () => {
     m.modelli = ["appalto", "sviluppo"];
     render(bivio());
     expect(screen.queryByText("Commessa cliente")).not.toBeInTheDocument();
-    expect(screen.getByText("Commessa generale · Appalto a contratto")).toBeInTheDocument();
-    expect(screen.getByText("Commessa generale · Sviluppo immobiliare")).toBeInTheDocument();
+    expect(screen.getByText("Appalto a contratto")).toBeInTheDocument();
+    expect(screen.getByText("Sviluppo immobiliare")).toBeInTheDocument();
   });
 });
 

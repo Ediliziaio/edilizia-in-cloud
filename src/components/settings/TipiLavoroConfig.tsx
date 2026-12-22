@@ -2,11 +2,15 @@
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
 import { AmbitoImpostazione, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { useImpostazioniAvvio } from "@/hooks/useImpostazioniAvvio";
 import { useProfiloLavori } from "@/hooks/useProfiloLavori";
 import { ETICHETTE_TIPI, regolaDiPartenzaMisure, TIPI_CON_MISURE, TIPI_LAVORO, type TipoLavoro } from "@/lib/orders/tipiLavoro";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const GRIGLIA = "-mx-2 grid grid-cols-2 gap-x-2 md:grid-cols-3 xl:grid-cols-4";
+const CASELLA = "flex min-w-0 items-center gap-2.5 rounded-md px-2 transition-colors hover:bg-muted/50";
 
 interface Props {
   puoModificare: boolean;
@@ -45,33 +49,34 @@ export default function TipiLavoroConfig({ puoModificare, evidenziata = false }:
     <SezioneImpostazione
       id="lavori"
       titolo={tr("I lavori che facciamo")}
-      descrizione={tr("Quando apri una commessa ti proponiamo solo i modelli standard di questi lavori. I modelli già nella lista della tua azienda restano tutti.")}
+      descrizione={tr("Quando apri una commessa ti proponiamo solo i modelli standard di questi lavori.")}
       ambito={<AmbitoImpostazione>{tr("Commesse nuove")}</AmbitoImpostazione>}
       azione={erroreLettura
-        ? <button type="button" className="underline" onClick={() => void riprovaLettura()}>{tr("Riprova")}</button>
+        ? undefined
         : <span role="status" aria-live="polite">{salva.isPending ? tr("Salvataggio…") : inLettura ? tr("Caricamento…") : tr("Si salva subito")}</span>}
       evidenziata={evidenziata}
     >
-      <div className="px-4 py-4">
+      {erroreLettura ? <ScelteNonLette onRiprova={() => void riprovaLettura()} /> : (
+      <div className="px-4 py-3">
         <fieldset className="m-0 min-w-0 space-y-2 border-0 p-0" disabled={bloccato}>
           <legend className="sr-only">{tr("I lavori che facciamo")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className={GRIGLIA}>
             {TIPI_LAVORO.map((t) => (
-              <div key={t} className="flex min-h-11 items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted/50">
+              <div key={t} className={CASELLA}>
                 <Checkbox id={`tipo-lavoro-${t}`} checked={attivi.has(t)} onCheckedChange={(v) => cambia(t, v === true)} disabled={bloccato} />
-                <Label htmlFor={`tipo-lavoro-${t}`} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-normal">{tr(ETICHETTE_TIPI[t])}</Label>
+                <Label htmlFor={`tipo-lavoro-${t}`} className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center text-sm font-normal leading-tight">{tr(ETICHETTE_TIPI[t])}</Label>
               </div>
             ))}
           </div>
           {profilo.tipi.some((t) => TIPI_CON_MISURE.includes(t)) && (
-            <div className="space-y-2 pt-2">
+            <div className="space-y-1 border-t pt-3">
               <p className="text-sm font-medium">{tr("Si ordina dopo il sopralluogo")}</p>
-              <p className="text-xs text-muted-foreground">{tr("Spunta se le misure definitive le prende un tecnico dopo il contratto: l'ordine aspetta la conferma. Senza spunta valgono quelle del preventivo.")}</p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <p className="text-xs text-muted-foreground">{tr("Con la spunta le misure le prende un tecnico dopo il contratto. Senza, valgono quelle del preventivo.")}</p>
+              <div className={GRIGLIA}>
                 {profilo.tipi.filter((t) => TIPI_CON_MISURE.includes(t)).map((t) => (
-                  <div key={t} className="flex min-h-11 items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted/50">
+                  <div key={t} className={CASELLA}>
                     <Checkbox id={`misure-regola-${t}`} aria-label={tr("Sopralluogo per {valore}", { valore: tr(ETICHETTE_TIPI[t]) })} checked={regolaDi(t) === "sopralluogo"} onCheckedChange={(v) => cambiaRegola(t, v === true)} disabled={bloccato} />
-                    <Label htmlFor={`misure-regola-${t}`} className="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-normal">{tr(ETICHETTE_TIPI[t])}</Label>
+                    <Label htmlFor={`misure-regola-${t}`} className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center text-sm font-normal leading-tight">{tr(ETICHETTE_TIPI[t])}</Label>
                   </div>
                 ))}
               </div>
@@ -87,6 +92,7 @@ export default function TipiLavoroConfig({ puoModificare, evidenziata = false }:
           </div>
         </fieldset>
       </div>
+      )}
     </SezioneImpostazione>
   );
 }

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { useTipiImpianto, useTipiIntervento } from "@/lib/manutenzione/tipiManutenzione";
 import { usePrezzoIntervento } from "@/lib/manutenzione/prezzoIntervento";
+import { useCopertura } from "@/hooks/useContrattoManutenzione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -74,6 +75,10 @@ export function NuovoInterventoDialog({
   const [durataOre, setDurataOre] = useState("");
   const [impiantoId, setImpiantoId] = useState(defaultImpiantoId ?? "");
   const [note, setNote] = useState("");
+  // Il contratto propone, chi apre l'intervento decide: null = vale la proposta.
+  const [compresoScelto, setCompresoScelto] = useState<boolean | null>(null);
+  const { data: copertura } = useCopertura(impiantoId && impiantoId !== "none" ? impiantoId : null, open, dataOra.slice(0, 10) || null);
+  const compreso = compresoScelto ?? copertura?.compreso ?? false;
   // #56 — Collegamento opzionale al listino di manutenzione: tipi a catalogo
   // (popolano tickets.tipo_impianto_id/tipo_intervento_id) + prezzo calcolato.
   const [tipoImpiantoListinoId, setTipoImpiantoListinoId] = useState("");
@@ -151,6 +156,7 @@ export function NuovoInterventoDialog({
           // #56 — chiavi listino: abilitano il pricing da get_prezzo_intervento.
           tipo_impianto_id: tipoImpiantoListinoId || null,
           tipo_intervento_id: tipoInterventoListinoId || null,
+          ...(copertura && { a_pagamento: !compreso, motivo_gratuito: compreso ? "contratto_manutenzione" : null }),
         })
         .select("id")
         .single();
@@ -193,6 +199,7 @@ export function NuovoInterventoDialog({
     setDurataOre("");
     setImpiantoId(defaultImpiantoId ?? "");
     setNote("");
+    setCompresoScelto(null);
     setTipoImpiantoListinoId("");
     setTipoInterventoListinoId("");
     onClose();
@@ -357,6 +364,18 @@ export function NuovoInterventoDialog({
                 </SelectContent>
               </Select>
             </div>
+          )}
+
+          {copertura && (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-border" checked={compreso} onChange={(e) => setCompresoScelto(e.target.checked)} />
+              <span>
+                {tr("Compreso nel contratto «{nome}»", { nome: copertura.nome })}
+                <span className="block text-xs text-muted-foreground">
+                  {[copertura.comprese !== null && tr("Visite comprese: {usate} usate su {comprese}", { usate: copertura.usate, comprese: copertura.comprese }), !compreso && tr("Sarà a pagamento")].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </label>
           )}
 
           {/* #56 — Tariffa di manutenzione (opzionale): collega tipo impianto +

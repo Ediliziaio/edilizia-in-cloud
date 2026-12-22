@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { HrConfrontoMensile } from "@/components/personale/HrConfrontoMensile";
 import type { ConfrontoOreMensili } from "@/lib/personale/hrMensileConfronto";
 
@@ -70,4 +70,12 @@ it("distingue ore mancanti e zero, e sostituisce le metriche durante caricamento
   view.rerender(<HrConfrontoMensile {...props} errore />);
   expect(screen.getByRole("status")).toHaveTextContent(/fonti HR/);
   expect(screen.queryByLabelText("Ore sulle giornate abbinate")).not.toBeInTheDocument();
+});
+
+it("dal confronto si apre la giornata da correggere", () => {
+  const onApri = vi.fn();
+  render(<HrConfrontoMensile {...props} onApri={onApri} />);
+  fireEvent.click(screen.getByText("Confronto ore"));
+  fireEvent.click(screen.getByRole("button", { name: "Bruno" }));
+  expect(onApri).toHaveBeenCalledWith("p2", "2026-09-11", expect.any(HTMLElement));
 });

@@ -174,6 +174,8 @@ export const VOCI_DI_PARTENZA: Record<ModelloGenerale, readonly VoceCatalogo[]> 
     { ...V.accatastamento, obbligatoria: false, aiuto: "Se l'immobile viene diviso o cambia la planimetria." },
     V.planimetria, V.capitolato_unita, V.foto_render,
   ],
+  manutenzione: [],
+  condominio: [],
 };
 
 // ── Le scelte dell'azienda ────────────────────────────────────────────────────
