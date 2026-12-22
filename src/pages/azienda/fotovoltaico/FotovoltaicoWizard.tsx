@@ -2809,10 +2809,12 @@ export function Step2Immobile({
           {data.latitudine != null &&
             data.longitudine != null &&
             !isCoordinataItalia(data.latitudine, data.longitudine) && (
-              <FvCallout variant="error" title={t("Coordinate fuori Italia")}>
-                {t("Range valido: lat")} <strong>{ITALIA_LAT_MIN}–{ITALIA_LAT_MAX}</strong>{t(", lng")}{" "}
-                <strong>{ITALIA_LNG_MIN}–{ITALIA_LNG_MAX}</strong>{t(". Solar API e PVGIS sono ottimizzati per il territorio italiano.")}
-              </FvCallout>
+              <div className="mt-3">
+                <FvCallout variant="error" title={t("Coordinate fuori Italia")}>
+                  {t("Range valido: lat")} <strong>{ITALIA_LAT_MIN}–{ITALIA_LAT_MAX}</strong>{t(", lng")}{" "}
+                  <strong>{ITALIA_LNG_MIN}–{ITALIA_LNG_MAX}</strong>{t(". Solar API e PVGIS sono ottimizzati per il territorio italiano.")}
+                </FvCallout>
+              </div>
             )}
         </FvCard>
 
@@ -2877,9 +2879,11 @@ export function Step2Immobile({
                   {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}
                 </p>
               </div>
-              <FvCallout variant="tip" title={t("IVA del preventivo: {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
-                <span className="max-md:hidden">{t("Per le abitazioni si applica di norma il 10%. L'aliquota si cambia nella Fase 5, accanto al prezzo di vendita.")}</span>
-              </FvCallout>
+              <div className="mt-3">
+                <FvCallout variant="tip" title={t("IVA del preventivo: {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
+                  <span className="max-md:hidden">{t("Per le abitazioni si applica di norma il 10%. L'aliquota si cambia nella Fase 5, accanto al prezzo di vendita.")}</span>
+                </FvCallout>
+              </div>
             </>
           ) : (
             <FvCallout variant="tip" title={t("Detrazione abitativa non applicabile · IVA {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
@@ -2889,7 +2893,7 @@ export function Step2Immobile({
           {/* Non entrano nei conti: chiusi, ma quello che c'è già scritto si legge dalla riga. */}
           <details className="group mt-3 border-t border-slate-200 pt-1">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-600 md:min-h-9">
-              <span className="font-medium">{t("Altri dati facoltativi")}</span>
+              <span className="shrink-0 font-medium">{t("Altri dati facoltativi")}</span>
               <span className="min-w-0 truncate text-xs text-muted-foreground">
                 {[
                   data.superficie_immobile_mq != null && `${data.superficie_immobile_mq.toLocaleString(intlCampo())} m²`,

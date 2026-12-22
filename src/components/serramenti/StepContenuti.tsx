@@ -565,9 +565,9 @@ export function StepContenuti({ form, onChange, senzaEsigenze = false }: Props) 
                 <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-orange-50/40 max-md:px-3 max-md:py-2.5">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     {s.icon}
-                    <span className="text-sm font-semibold text-slate-900">{s.title}</span>
+                    <span className="min-w-0 text-left text-sm font-semibold text-slate-900">{s.title}</span>
                     <span className={
-                      "text-[10px] px-2 py-0.5 rounded-full font-semibold ml-auto mr-2 " +
+                      "text-[10px] px-2 py-0.5 rounded-full font-semibold ml-auto mr-2 shrink-0 whitespace-nowrap " +
                       (s.count > 0
                         ? "bg-orange-100 text-orange-600"
                         : "bg-slate-100 text-slate-500")
