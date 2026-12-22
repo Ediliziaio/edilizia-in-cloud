@@ -389,6 +389,8 @@ BEGIN
   END IF;
   IF v_def IS NULL OR strpos(v_def, 'contabilita_generatore_2212') > 0 THEN CONTINUE; END IF;
   -- La copia «rls» chiama le stesse sei funzioni dallo schema private: si confronta con un nome solo, poi si rimette.
+  -- Dopo 20300115091000 nessuno passa più dalla copia «rls»: si tiene allineata solo perché un involucro rifatto
+  -- potrebbe tornare a usarla. Le funzioni nuove restano senza EXECUTE per authenticated, di proposito.
   v_ristretta := strpos(v_dove, 'commercial_rls_rpc') > 0;
   FOREACH v_nome IN ARRAY v_nomi LOOP
     v_def := replace(v_def, 'private.contabilita_' || v_nome || '(', 'public.contabilita_' || v_nome || '(');
