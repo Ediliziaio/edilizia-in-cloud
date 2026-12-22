@@ -76609,5 +76609,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} din {tutti}…",
   "{n} persone registrate": "{n} persoane înregistrate",
   "{n} scelti su {tutti}": "{n} aleși din {tutti}",
+  "Il rapportino approvato segna la presenza": "Raportul aprobat marchează prezența",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "Dacă persoana a și pontat, contează pontajele. Concediile și zilele scrise manual nu se schimbă.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "Cum se completează prezențele când lipsesc pontajele.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "Oprit: contează doar pontajele și ce scrii manual.",
+  "Rapportino · approvato": "Raport · aprobat",
+  "Rapportini da approvare: ore non ancora in Presenze": "Rapoarte de aprobat: ore care nu sunt încă în Prezențe",
+  "Rapportini senza le ore delle persone": "Rapoarte fără orele persoanelor",
 };
 export default dizionario;

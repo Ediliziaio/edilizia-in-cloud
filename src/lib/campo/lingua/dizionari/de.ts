@@ -76312,5 +76312,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} von {tutti}…",
   "{n} persone registrate": "{n} Personen erfasst",
   "{n} scelti su {tutti}": "{n} von {tutti} ausgewählt",
+  "Il rapportino approvato segna la presenza": "Der genehmigte Tagesbericht trägt die Anwesenheit ein",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "Hat die Person auch gestempelt, gelten die Stempelzeiten. Urlaub und von Hand eingetragene Tage bleiben unverändert.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "So werden Anwesenheiten ausgefüllt, wenn Stempelzeiten fehlen.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "Aus: Es zählen nur Stempelzeiten und was du von Hand einträgst.",
+  "Rapportino · approvato": "Tagesbericht · genehmigt",
+  "Rapportini da approvare: ore non ancora in Presenze": "Zu genehmigende Tagesberichte: Stunden noch nicht in den Anwesenheiten",
+  "Rapportini senza le ore delle persone": "Tagesberichte ohne Stunden der Personen",
 };
 export default dizionario;

@@ -76312,5 +76312,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} sur {tutti}…",
   "{n} persone registrate": "{n} personnes enregistrées",
   "{n} scelti su {tutti}": "{n} choisis sur {tutti}",
+  "Il rapportino approvato segna la presenza": "Le rapport approuvé enregistre la présence",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "Si la personne a aussi pointé, les pointages priment. Les congés et les journées saisies à la main ne changent pas.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "Comment les présences se remplissent quand les pointages manquent.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "Désactivé : seuls comptent les pointages et ce que vous saisissez à la main.",
+  "Rapportino · approvato": "Rapport · approuvé",
+  "Rapportini da approvare: ore non ancora in Presenze": "Rapports à approuver : heures pas encore dans les présences",
+  "Rapportini senza le ore delle persone": "Rapports sans les heures des personnes",
 };
 export default dizionario;

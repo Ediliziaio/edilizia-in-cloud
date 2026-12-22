@@ -118,7 +118,7 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
       oreCausale: richiestaSingola.length === 1 ? numero(richiestaSingola[0].ore_richieste) : null,
       cantiere: cella.oreCantiere.length ? cantiereApprovate : null,
       cantiereAttesa: cella.oreCantiere.length ? cantiereAttesa : null,
-      fonte: g ? "Giornata HR consolidata" : cella.oreCantiere.length ? "Rilevata dai rapportini di cantiere" : "Da consolidare",
+      fonte: g ? g.source === "campo" ? "Rapportino approvato" : "Giornata HR consolidata" : cella.oreCantiere.length ? "Rilevata dai rapportini di cantiere" : "Da consolidare",
       verifica: [...new Set(motivi)].join(" · "),
       registrata: g ? 1 : 0, rilevata: 1, segnalata: motivi.length ? 1 : 0 });
   }

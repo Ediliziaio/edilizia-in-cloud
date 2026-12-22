@@ -7,8 +7,8 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
  * Presenze automatiche e preavviso dei contratti, scelti dall'azienda. Finché la tabella non è nel database (migrazione
  * 20300101090000) `disponibile` è falso: il preavviso vale 30 giorni e le scelte non si mostrano.
  */
-export interface RegolePersonale { presenze_da_orario_dal: string | null; presenze_esclusi: string[]; contratti_giorni_preavviso: number }
-const DI_PARTENZA: RegolePersonale = { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30 };
+export interface RegolePersonale { presenze_da_orario_dal: string | null; presenze_esclusi: string[]; contratti_giorni_preavviso: number; /** Il rapportino approvato segna la presenza di chi non ha timbrato. */ presenze_da_rapportini: boolean }
+const DI_PARTENZA: RegolePersonale = { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30, presenze_da_rapportini: true };
 
 export function useRegolePersonale(companyId: string | null | undefined) {
   const qc = useQueryClient();
@@ -19,7 +19,7 @@ export function useRegolePersonale(companyId: string | null | undefined) {
     retry: false,
     queryFn: async (): Promise<{ disponibile: boolean; regole: RegolePersonale }> => {
       const { data: riga, error } = await supabase.from("hr_personale_regole" as never)
-        .select("presenze_da_orario_dal, presenze_esclusi, contratti_giorni_preavviso").eq("company_id", companyId!).maybeSingle();
+        .select("presenze_da_orario_dal, presenze_esclusi, contratti_giorni_preavviso, presenze_da_rapportini").eq("company_id", companyId!).maybeSingle();
       if (error && ["42P01", "PGRST205"].includes(error.code)) return { disponibile: false, regole: DI_PARTENZA };
       if (error) throw error;
       return { disponibile: true, regole: (riga as RegolePersonale | null) ?? DI_PARTENZA };

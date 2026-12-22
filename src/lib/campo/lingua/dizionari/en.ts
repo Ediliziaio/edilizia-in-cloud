@@ -76312,5 +76312,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} of {tutti}…",
   "{n} persone registrate": "{n} people recorded",
   "{n} scelti su {tutti}": "{n} of {tutti} chosen",
+  "Il rapportino approvato segna la presenza": "The approved daily report records attendance",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "If the person also clocked in, the clock-ins count. Leave and days entered by hand do not change.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "How attendance is filled in when clock-ins are missing.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "Off: only clock-ins and what you enter by hand count.",
+  "Rapportino · approvato": "Daily report · approved",
+  "Rapportini da approvare: ore non ancora in Presenze": "Daily reports to approve: hours not yet in attendance",
+  "Rapportini senza le ore delle persone": "Daily reports without people's hours",
 };
 export default dizionario;

@@ -76589,5 +76589,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} nga {tutti}…",
   "{n} persone registrate": "{n} persona të regjistruar",
   "{n} scelti su {tutti}": "{n} të zgjedhur nga {tutti}",
+  "Il rapportino approvato segna la presenza": "Raporti i miratuar shënon praninë",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "Nëse personi ka regjistruar edhe orarin, vlejnë regjistrimet. Pushimet dhe ditët e shkruara me dorë nuk ndryshojnë.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "Si plotësohen prezencat kur mungojnë regjistrimet.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "Fikur: vlejnë vetëm regjistrimet dhe ajo që shkruan me dorë.",
+  "Rapportino · approvato": "Raport · i miratuar",
+  "Rapportini da approvare: ore non ancora in Presenze": "Raporte për t'u miratuar: orë ende jo te Prezencat",
+  "Rapportini senza le ore delle persone": "Raporte pa orët e personave",
 };
 export default dizionario;

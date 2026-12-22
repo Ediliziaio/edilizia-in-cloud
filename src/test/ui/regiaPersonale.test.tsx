@@ -1,15 +1,17 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { TabRegiaHr } from "@/pages/azienda/personale/tabs/TabRegiaHr";
 import { UsciteDimenticate } from "@/components/personale/UsciteDimenticate";
+import { rapportiniSenzaPresenza } from "@/lib/personale/rapportiniSenzaPresenza";
 import { istanteRoma, usciteDimenticate } from "@/lib/personale/usciteDimenticate";
 import { easterSunday } from "@/lib/personale/calendarioLavorativo";
 
 const m = vi.hoisted(() => ({
   profili: [] as Record<string, unknown>[], uscite: [] as unknown[], documenti: [] as unknown[], richieste: [] as unknown[],
-  regole: { presenze_da_orario_dal: null as string | null, presenze_esclusi: [] as string[], contratti_giorni_preavviso: 30 },
+  regole: { presenze_da_orario_dal: null as string | null, presenze_esclusi: [] as string[], contratti_giorni_preavviso: 30, presenze_da_rapportini: true },
+  fermi: undefined as unknown,
   attesi: [] as unknown[], disponibile: true, salva: vi.fn(), aggiungi: vi.fn(), sola: false,
 }));
 const q = (data: unknown) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
@@ -23,6 +25,7 @@ vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeAzienda: () => q(m.docum
 vi.mock("@/hooks/useDatiRichiesti", () => ({ useDatiRichiesti: () => ({ richiesti: [] as string[] }) }));
 vi.mock("@/hooks/useUsciteDimenticate", () => ({ useUsciteDimenticate: () => ({ uscite: m.uscite, isLoading: false, isError: false, refetch: vi.fn() }), useAggiungiUscita: () => ({ mutate: m.aggiungi, isPending: false }) }));
 vi.mock("@/hooks/useAttesiOggi", () => ({ useAttesiOggi: () => ({ persone: m.attesi, isLoading: false, isError: false, refetch: vi.fn() }), useGiornateDiOggi: () => q([]) }));
+vi.mock("@/hooks/useRapportiniSenzaPresenza", () => ({ useRapportiniSenzaPresenza: () => q(m.fermi) }));
 vi.mock("@/hooks/useRegolePersonale", () => ({ useRegolePersonale: () => ({ disponibile: m.disponibile, regole: m.regole, salva: { mutate: m.salva, isPending: false } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const b: Record<string, unknown> = {};
@@ -36,7 +39,7 @@ const vai = vi.fn();
 const mostra = (el: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{el}</MemoryRouter></QueryClientProvider>);
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(m, { profili: [persona("A")], uscite: [], attesi: [], documenti: [], richieste: [], disponibile: true, sola: false, regole: { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30 } });
+  Object.assign(m, { profili: [persona("A")], uscite: [], attesi: [], documenti: [], richieste: [], disponibile: true, sola: false, regole: { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30, presenze_da_rapportini: true }, fermi: undefined });
 });
 afterEach(cleanup);
 
@@ -76,12 +79,12 @@ it("accende le presenze di chi non timbra, lasciando fuori chi si toglie", async
   mostra(<TabRegiaHr />);
   fireEvent.click(await screen.findByRole("button", { name: "Accendi" }));
   const d = await screen.findByRole("dialog");
-  fireEvent.click(within(d).getByRole("switch"));
+  fireEvent.click(within(d).getByRole("switch", { name: "Segna le presenze da solo" }));
   expect(within(d).getByText(/1 persona non ha l'orario scritto/)).toBeTruthy();
   expect(within(d).queryByText("Persona C")).toBeNull();
   fireEvent.click(within(d).getByRole("checkbox", { name: "Persona A" }));
   fireEvent.click(within(d).getByRole("button", { name: "Salva" }));
-  expect(m.salva.mock.calls[0][0]).toEqual({ presenze_da_orario_dal: "2026-12-22", presenze_esclusi: ["A"] });
+  expect(m.salva.mock.calls[0][0]).toEqual({ presenze_da_orario_dal: "2026-12-22", presenze_esclusi: ["A"], presenze_da_rapportini: true });
 });
 
 it("l'uscita dimenticata si corregge sulla riga, mai prima dell'ultima timbratura", async () => {
@@ -114,4 +117,23 @@ it("riconosce le uscite dimenticate: secondo turno sì; oggi, notte, corrette e 
   expect(istanteRoma("2026-12-21", "17:30")).toBe("2026-12-21T16:30:00.000Z");
   expect(istanteRoma("2026-07-21", "17:30")).toBe("2026-07-21T15:30:00.000Z");
   expect(easterSunday(2026)).toBe("2026-04-05");
+});
+
+it("mostra i rapportini che tengono ferme le ore, con le persone, e li apre", async () => {
+  const r = (id: string, extra = {}) => ({ id, data_lavoro: "2026-12-10", stato: "inviato", role_type: "employee", presenze: null as unknown, ore_lavorate: 0, ore_straordinario: 0, ...extra });
+  const fermi = rapportiniSenzaPresenza([
+    r("tre", { presenze: [{ nome: "Mario", ore: 8 }, { nome: "Luca", ore: "8,5" }, { nome: "Ditta", ore: 8, subappaltatore_id: "s" }] }), r("solo", { ore_lavorate: 8 }),
+    r("vuoto"), r("approvatoVuoto", { stato: "approvato", presenze: [] }), r("approvato", { stato: "approvato", ore_lavorate: 8 }), r("ditta", { role_type: "subcontractor" })]);
+  expect(fermi.daApprovare.map((x) => x.id)).toEqual(["tre", "solo"]); expect(fermi.nomi).toEqual(["Mario", "Luca"]);
+  expect(fermi.senzaOre.map((x) => x.id)).toEqual(["vuoto", "approvatoVuoto"]);
+  m.fermi = fermi;
+  const Dove = () => { const l = useLocation(); return <output>{l.pathname + l.search}</output>; };
+  mostra(<><TabRegiaHr onNavigate={vai} /><Dove /></>);
+  const riga = (await screen.findByText("Rapportini da approvare: ore non ancora in Presenze")).closest("li")!;
+  expect(within(riga).getByText("2")).toBeTruthy(); expect(within(riga).getByText("Mario, Luca")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Apri: Rapportini da approvare: ore non ancora in Presenze" }));
+  expect(screen.getByRole("status").textContent).toBe("/azienda/ordini?tab=rapportini&rap_periodo=personalizzato&rap_da=2026-12-10&rap_a=2026-12-22&rap_stato=inviato");
+  fireEvent.click(screen.getByRole("button", { name: "Apri: Rapportini senza le ore delle persone" }));
+  expect(screen.getByRole("status").textContent).toContain("rap_mese=2026-12&rap_id=vuoto");
+  expect(vai).not.toHaveBeenCalled();
 });

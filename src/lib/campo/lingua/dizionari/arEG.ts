@@ -76312,5 +76312,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} من {tutti}…",
   "{n} persone registrate": "اتسجل {n} أشخاص",
   "{n} scelti su {tutti}": "{n} مختارين من {tutti}",
+  "Il rapportino approvato segna la presenza": "التقرير المعتمد بيسجل الحضور",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "لو الشخص سجل دخول وخروج كمان، التسجيلات هي اللي تتحسب. الإجازات والأيام المكتوبة يدوي مش بتتغير.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "إزاي بيتملي الحضور لما التسجيلات تكون ناقصة.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "مقفول: بتتحسب بس التسجيلات واللي بتكتبه يدوي.",
+  "Rapportino · approvato": "تقرير · معتمد",
+  "Rapportini da approvare: ore non ancora in Presenze": "تقارير محتاجة موافقة: ساعات لسه مش في الحضور",
+  "Rapportini senza le ore delle persone": "تقارير من غير ساعات الأشخاص",
 };
 export default dizionario;

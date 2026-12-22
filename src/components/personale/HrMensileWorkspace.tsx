@@ -321,7 +321,7 @@ function DettaglioGiorno({ persona, giorno, cella, ordini, mese, oggi, mostraCos
         <h4 className="font-medium">{t("Giornata HR")}</h4>
         <p>{t(statoPresenzaHr(g.stato ?? "").label)} · {g.ore_lavorate != null ? orePresenze(Number(g.ore_lavorate)) : t("Ore da verificare")}</p>
         {!!g.ore_straordinario && <p>{t("Straordinario incluso")} · {orePresenze(Number(g.ore_straordinario))}</p>}
-        {g.source && <p>{t("Fonte")} · {g.source === "hr_richiesta" ? t("Richiesta HR") : g.source}</p>}
+        {g.source && <p>{t("Fonte")} · {g.source === "hr_richiesta" ? t("Richiesta HR") : g.source === "campo" ? t("Rapportino approvato") : g.source}</p>}
       </section>}
       {cella?.richieste.map(r => <p key={r.id}><Link to={percorsoRichiesta(r.id)} className="text-primary underline">{t(statoPresenzaHr(r.tipo).label)}</Link> · {r.stato === "approvata" ? t("Approvata") : t("In attesa")}
         {r.ore_richieste != null && ` · ${orePresenze(Number(r.ore_richieste))}`}{r.data_inizio !== r.data_fine && ` (${t("totale richiesta")})`}</p>)}

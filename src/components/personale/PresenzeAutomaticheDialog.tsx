@@ -19,6 +19,7 @@ export function PresenzeAutomaticheDialog({ regola, profili, onClose }: { regola
   const [accesa, setAccesa] = useState(!!regole.presenze_da_orario_dal);
   const [dal, setDal] = useState(regole.presenze_da_orario_dal ?? oggiRoma());
   const [esclusi, setEsclusi] = useState<Set<string>>(() => new Set(regole.presenze_esclusi));
+  const [daRapportini, setDaRapportini] = useState(regole.presenze_da_rapportini);
   const [cerca, setCerca] = useState("");
   const persone = useMemo(() => profili.filter(presenzaDaOrarioPossibile).sort((a, b) => `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, "it")), [profili]);
   const mancaOrario = persone.filter((p) => senzaOrario(p) && !esclusi.has(p.id)).length;
@@ -30,11 +31,17 @@ export function PresenzeAutomaticheDialog({ regola, profili, onClose }: { regola
       <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>{t("Presenze di chi non timbra")}</DialogTitle>
-          <DialogDescription>{t("Ogni giorno lavorativo chi non timbra risulta presente per le ore del suo orario. Ferie, permessi, malattia e festività restano come sono.")}</DialogDescription>
+          <DialogDescription>{t("Come si riempiono le presenze quando mancano le timbrature.")}</DialogDescription>
         </DialogHeader>
         <div className="-mx-1 min-h-0 space-y-3 overflow-y-auto px-1">
           <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
-            <span className="text-sm font-medium">{t("Segna le presenze da solo")}</span>
+            <span><span className="block text-sm font-medium">{t("Il rapportino approvato segna la presenza")}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t("Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.")}</span></span>
+            <Switch aria-label={t("Il rapportino approvato segna la presenza")} checked={daRapportini} onCheckedChange={setDaRapportini} />
+          </label>
+          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-3">
+            <span><span className="block text-sm font-medium">{t("Segna le presenze da solo")}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t("Ogni giorno lavorativo chi non timbra risulta presente per le ore del suo orario. Ferie, permessi, malattia e festività restano come sono.")}</span></span>
             <Switch aria-label={t("Segna le presenze da solo")} checked={accesa} onCheckedChange={setAccesa} />
           </label>
           {accesa ? <>
@@ -62,11 +69,11 @@ export function PresenzeAutomaticheDialog({ regola, profili, onClose }: { regola
               </ul>
               <p className="text-xs text-muted-foreground">{t("Chi timbra di solito continua con le sue timbrature: se se ne dimentica, lo vedi. Partite IVA e collaboratori restano fuori.")}</p>
             </div>
-          </> : <p className="text-sm text-muted-foreground">{t("Spento: contano solo le timbrature, i rapportini e quello che scrivi a mano.")}</p>}
+          </> : <p className="text-sm text-muted-foreground">{daRapportini ? t("Spento: contano solo le timbrature, i rapportini e quello che scrivi a mano.") : t("Spento: contano solo le timbrature e quello che scrivi a mano.")}</p>}
         </div>
         <DialogFooter className="gap-2 sm:space-x-0">
           <Button variant="outline" onClick={onClose}>{t("Annulla")}</Button>
-          <Button disabled={salva.isPending || (accesa && !dal)} onClick={() => salva.mutate({ presenze_da_orario_dal: accesa ? dal : null, presenze_esclusi: [...esclusi] }, { onSuccess: onClose })}>{t("Salva")}</Button>
+          <Button disabled={salva.isPending || (accesa && !dal)} onClick={() => salva.mutate({ presenze_da_orario_dal: accesa ? dal : null, presenze_esclusi: [...esclusi], presenze_da_rapportini: daRapportini }, { onSuccess: onClose })}>{t("Salva")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

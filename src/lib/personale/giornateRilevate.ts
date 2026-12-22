@@ -80,6 +80,7 @@ export function fonteGiornata(row: GiornataRilevata, source?: string | null): st
     return row.oreCantiere > 0 && row.oreCantiereAttesa > 0 ? "Rapportino · in parte da approvare"
       : row.oreCantiereAttesa > 0 ? "Rapportino · da approvare" : "Rapportino · approvato";
   }
+  if (source === "campo") return "Rapportino · approvato";
   const base = source === "orario" ? "Orario contrattuale"
     : source === "hr_richiesta" ? "Richiesta HR"
     : source === "manual" ? "Registrazione manuale"

@@ -4,7 +4,8 @@
  */
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlarmClock, Building2, CalendarClock, CalendarCheck, CheckCircle2, ClipboardList, Clock, FileWarning, FileClock, History, Network, Scale, UserRoundCheck, UserRoundX, Users, type LucideIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlarmClock, Building2, CalendarClock, CalendarCheck, CheckCircle2, ClipboardCheck, ClipboardList, ClipboardX, Clock, FileWarning, FileClock, History, Network, Scale, UserRoundCheck, UserRoundX, Users, type LucideIcon } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,6 +19,7 @@ import { useHrScadenzeAzienda } from "@/hooks/useHrDocumenti";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRapportiniSenzaPresenza } from "@/hooks/useRapportiniSenzaPresenza";
 import { useRegolePersonale } from "@/hooks/useRegolePersonale";
 import { useRichieste } from "@/hooks/useRichieste";
 import { useLiveStatus } from "@/hooks/useTimbratura";
@@ -36,7 +38,7 @@ const PresenzeAutomaticheDialog = lazy(() => import("@/components/personale/Pres
 
 type Vai = (tab: string, parametri?: Record<string, string>) => void;
 type Registro = Pick<Tables<"company_activity_log">, "id" | "created_at" | "event_type" | "action" | "description" | "actor_name" | "target_label">;
-interface Cosa { chiave: string; titolo: string; nomi: string[]; quante: number; icona: LucideIcon; tab: string; parametri?: Record<string, string> }
+interface Cosa { chiave: string; titolo: string; nomi: string[]; quante: number; icona: LucideIcon; tab: string; parametri?: Record<string, string>; /** Pagina fuori dal personale. */ percorso?: string }
 const PREAVVISI = [15, 30, 45, 60, 90, 120];
 const PRESENTE = new Set(["presente", "smart_working", "trasferta", "missione"]);
 const ASSENTE = new Set(["assente", "ferie", "malattia", "infortunio", "maternita", "paternita", "lutto"]);
@@ -58,6 +60,8 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
   const [presenzeAperte, setPresenzeAperte] = useState(false);
   const [registroAperto, setRegistroAperto] = useState(false);
 
+  const naviga = useNavigate();
+  const rapportiniQ = useRapportiniSenzaPresenza(!permessi.isLoading && !!permessi.canViewOrders);
   const giornateQ = useGiornateDiOggi();
   const attesiQ = useAttesiOggi();
   // Il mese scorso ancora aperto si ricorda solo a chi usa le presenze: se non ce n'è nessuna, non c'è niente da chiudere.
@@ -102,6 +106,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
   });
 
   const profili = profiliQ.data, richieste = richiesteQ.data, documenti = documentiQ.data;
+  const fermi = rapportiniQ.data;
   const preavviso = regola.regole.contratti_giorni_preavviso;
   const daOrario = !!regola.regole.presenze_da_orario_dal;
   const attivi = useMemo(() => (profili ?? []).filter((p) => p.attivo), [profili]);
@@ -123,10 +128,17 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       ({ chiave, titolo, nomi: elenco.map(nomeDi), quante: elenco.length, icona, tab: "profili", parametri: { filtro: chiave } });
     const docs = (documenti ?? []).filter((d) => d.attivo !== false);
     const conSedi = (sediQ.data ?? []).some((s) => s.attiva !== false);
+    const ultimo = fermi?.daApprovare.at(-1)?.data_lavoro;
     const pieni = (elenco: Cosa[]) => elenco.filter((x) => x.quante > 0);
     return [pieni([
       { ...persone("mancano", t("Attesi, non hanno ancora timbrato"), UserRoundX, attesiQ.persone.filter((p) => p.gruppo === "manca")), tab: "timbrature", parametri: undefined },
       cosa("richieste", t("Richieste da decidere"), (richieste ?? []).map((r) => nomeDi(r.profilo ?? {})), CalendarCheck, "richieste"),
+      // Finché non sono approvati, quelle ore non entrano in Presenze né nel file per il consulente.
+      { ...cosa("rapportini", t("Rapportini da approvare: ore non ancora in Presenze"), fermi?.nomi ?? [], ClipboardCheck, "presenze"), quante: fermi?.daApprovare.length ?? 0,
+        // Solo il periodo che serve: «tutti» rilegge anni di rapportini.
+        percorso: `/azienda/ordini?tab=rapportini&rap_periodo=personalizzato&rap_da=${fermi?.daApprovare[0]?.data_lavoro ?? oggi}&rap_a=${ultimo && ultimo > oggi ? ultimo : oggi}&rap_stato=inviato` },
+      { ...cosa("rapportiniVuoti", t("Rapportini senza le ore delle persone"), (fermi?.senzaOre ?? []).map((r) => formatDateShort(r.data_lavoro)), ClipboardX, "presenze"), quante: fermi?.senzaOre.length ?? 0,
+        percorso: `/azienda/ordini?tab=rapportini&rap_periodo=mese&rap_mese=${(fermi?.senzaOre[0]?.data_lavoro ?? oggi).slice(0, 7)}&rap_id=${encodeURIComponent(fermi?.senzaOre[0]?.id ?? "")}` },
       cosa("uscite", t("Uscite non timbrate"), usciteQ.uscite.map((u) => u.nome), AlarmClock, "timbrature", { filtro: "uscite" }),
       ...(daChiudereQ.data ? [{ chiave: "mese", titolo: t("Mese da chiudere"), quante: 1, icona: CalendarCheck, tab: "presenze", parametri: { chiudi_mese: meseScorso },
         nomi: [new Date(`${meseScorso}-15T12:00:00`).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" })] }] : []),
@@ -142,9 +154,9 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       ...(conSedi ? [persone("senzaSede", t("Senza sede"), Building2, attivi.filter((p) => !p.sede_id))] : []),
       cosa("organigramma", t("Collegamenti dell'organigramma da correggere"), orgLinksToReview(attivi, buildOrgTree(attivi)).map(() => ""), Network, "organigramma"),
     ])];
-  }, [t, richieste, attesiQ.persone, daChiudereQ.data, meseScorso, usciteQ.uscite, documenti, attivi, oggi, preavviso, richiesti, daOrario, sediQ.data]);
+  }, [t, richieste, attesiQ.persone, daChiudereQ.data, meseScorso, usciteQ.uscite, documenti, attivi, oggi, preavviso, richiesti, daOrario, sediQ.data, fermi]);
 
-  const letture = [profiliQ, richiesteQ, liveQ, documentiQ, usciteQ, giornateQ, sediQ, attesiQ, daChiudereQ];
+  const letture = [profiliQ, richiesteQ, liveQ, documentiQ, usciteQ, giornateQ, sediQ, attesiQ, daChiudereQ, rapportiniQ];
   const errore = letture.some((q) => q.isError);
   const carica = !companyId || letture.some((q) => q.isLoading);
   const num = (n: number, q: { isLoading: boolean; isError: boolean }[]) => !companyId || q.some((x) => x.isLoading || x.isError) ? "—" : n;
@@ -166,7 +178,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />{t("Niente da fare oggi.")}
           </p>
         )}
-        <Elenco titolo={t("Da fare")} cose={daFare} vai={onNavigate} />
+        <Elenco titolo={t("Da fare")} cose={daFare} vai={onNavigate} naviga={naviga} />
         <Elenco titolo={t("Dati da completare")} cose={daCompletare} vai={onNavigate} />
       </>}
 
@@ -213,14 +225,14 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
   );
 }
 
-function Elenco({ titolo, cose, vai }: { titolo: string; cose: Cosa[]; vai?: Vai }) {
+function Elenco({ titolo, cose, vai, naviga }: { titolo: string; cose: Cosa[]; vai?: Vai; naviga?: (percorso: string) => void }) {
   const t = useT();
   if (!cose.length) return null;
   return (
     <section className="space-y-2">
       <h2 className="text-sm font-semibold">{titolo}</h2>
       <ul className="divide-y rounded-lg border bg-card">
-        {cose.map(({ chiave, titolo: nome, nomi, quante, icona: Icona, tab, parametri }) => {
+        {cose.map(({ chiave, titolo: nome, nomi, quante, icona: Icona, tab, parametri, percorso }) => {
           const primi = nomi.filter(Boolean).slice(0, 3), altri = nomi.filter(Boolean).length - primi.length;
           return (
             <li key={chiave} className="flex items-center gap-3 px-3 py-2.5">
@@ -230,7 +242,7 @@ function Elenco({ titolo, cose, vai }: { titolo: string; cose: Cosa[]; vai?: Vai
                 <p className="text-sm font-medium">{nome}</p>
                 {primi.length > 0 && <p className="truncate text-xs text-muted-foreground">{primi.join(", ")}{altri > 0 ? ` ${t("e altri {n}", { n: altri })}` : ""}</p>}
               </div>
-              <Button variant="outline" size="sm" aria-label={`${t("Apri")}: ${nome}`} onClick={() => vai?.(tab, parametri)}>{t("Apri")}</Button>
+              <Button variant="outline" size="sm" aria-label={`${t("Apri")}: ${nome}`} onClick={() => percorso ? naviga?.(percorso) : vai?.(tab, parametri)}>{t("Apri")}</Button>
             </li>
           );
         })}

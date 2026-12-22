@@ -76312,5 +76312,12 @@ const dizionario: Dizionario = {
   "{n} di {tutti}…": "{n} de {tutti}…",
   "{n} persone registrate": "{n} personas registradas",
   "{n} scelti su {tutti}": "{n} elegidos de {tutti}",
+  "Il rapportino approvato segna la presenza": "El parte aprobado registra la asistencia",
+  "Se la persona ha anche timbrato, valgono le timbrature. Ferie e giornate scritte a mano non cambiano.": "Si la persona también ha fichado, valen los fichajes. Las vacaciones y las jornadas escritas a mano no cambian.",
+  "Come si riempiono le presenze quando mancano le timbrature.": "Cómo se rellenan las asistencias cuando faltan fichajes.",
+  "Spento: contano solo le timbrature e quello che scrivi a mano.": "Apagado: solo cuentan los fichajes y lo que escribes a mano.",
+  "Rapportino · approvato": "Parte · aprobado",
+  "Rapportini da approvare: ore non ancora in Presenze": "Partes por aprobar: horas aún no incluidas en asistencias",
+  "Rapportini senza le ore delle persone": "Partes sin las horas de las personas",
 };
 export default dizionario;
