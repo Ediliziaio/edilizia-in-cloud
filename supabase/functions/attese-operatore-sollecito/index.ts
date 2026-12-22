@@ -73,6 +73,7 @@ Deno.serve(async (req) => {
       const esitoEmail = await sendEmailUnified({
         companyId: riga.company_id,
         stream: "transactional",
+        viaMarketingProvider: true, // avviso dell'azienda ai suoi: Elastic, non Resend (22/12/2026)
         to: riga.email,
         subject: `${quante} di essere richiamate`,
         html: `<p>Ciao,</p><p>${quante} di essere richiamate: hanno scritto su WhatsApp chiedendo di parlare con una persona, `
