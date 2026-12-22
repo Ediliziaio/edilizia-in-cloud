@@ -15,6 +15,7 @@
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth } from "../_shared/auth.ts";
 import { resolveEffectiveCompanyId, canAccessCompany } from "../_shared/effectiveCompany.ts";
+import { detrazioneCasaFv, immobileResidenzialeFv } from "../_shared/fvDetrazione.ts";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
 
 interface FvSolarLeadInput {
@@ -94,9 +95,11 @@ function preQualificaIncentivi(p: FvSolarLeadInput): string[] {
     p.archetipo === "privato_seconda" ||
     p.archetipo === "privato_isee"
   ) {
-    codici.push("IVA_10");
+    if (immobileResidenzialeFv(p)) codici.push("IVA_10");
     codici.push("RID");
-    if (p.prima_casa === true) {
+    if (!detrazioneCasaFv(p)) {
+      // Capannone, ufficio o altro: niente detrazione sulla casa né Reddito Energetico.
+    } else if (p.prima_casa === true) {
       const sogliaIsee = (p.numero_figli ?? 0) >= 4 ? 30000 : 15000;
       if (p.isee !== undefined && p.isee !== null && p.isee <= sogliaIsee) {
         codici.push("REDDITO_ENERGETICO");

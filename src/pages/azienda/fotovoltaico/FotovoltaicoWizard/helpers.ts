@@ -61,7 +61,7 @@ export function calcolaCapienzaWarning(
 ): string | null {
   if (archetipo !== "privato_prima" && archetipo !== "privato_seconda") return null;
   if (reddito != null && reddito < 8500) {
-    return "Reddito sotto la No Tax Area (8.500 €). La detrazione 50% IRPEF non sarà recuperabile in 10 anni — valuta cessione del credito o sconto in fattura con il commercialista.";
+    return "Reddito sotto la No Tax Area (8.500 €). La detrazione IRPEF non sarà recuperabile in 10 anni: verificalo con il commercialista.";
   }
   return null;
 }

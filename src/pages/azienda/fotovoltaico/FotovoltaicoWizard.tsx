@@ -1,4 +1,5 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { clientePrivatoFv } from "../../../../supabase/functions/_shared/fvDetrazione";
 import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
 import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
@@ -2839,7 +2840,11 @@ export function Step2Immobile({
               </SelectContent>
             </Select>
           </div>
-          {data.tipologia_immobile === "residenziale" ? (
+          {data.tipologia_immobile === "residenziale" && !clientePrivatoFv(data) ? (
+            <FvCallout variant="tip" title={t("Detrazione casa solo per i privati · IVA {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
+              <span className="max-md:hidden">{t("Il cliente è un'azienda, un ente o una partita IVA: nel calcolo la detrazione IRPEF 50%/36% non c'è. L'aliquota IVA si cambia nella Fase 5.")}</span>
+            </FvCallout>
+          ) : data.tipologia_immobile === "residenziale" ? (
             <>
               <div className="mt-3">
                 <Label className="mb-2 block font-medium">{t("Tipo di abitazione")}</Label>
@@ -2876,7 +2881,8 @@ export function Step2Immobile({
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground max-md:hidden">
-                  {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}
+                  {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}{" "}
+                  {t("Il 50% spetta a chi è proprietario, o usufruttuario, della casa dove abita.")}
                 </p>
               </div>
               <div className="mt-3">
@@ -5936,17 +5942,19 @@ function Step6FinanziarioPrivato({
                 {tr("Investimento:")}{" "}
                 <strong className="text-orange-200">{formatEur(investimento)}</strong>
               </div>
-              <div>
-                {tr("Detrazione IRPEF:")}{" "}
-                <strong className="text-orange-200">
-                  {formatEur(detrazione10anni)}
-                </strong>{" "}
-                {tr("in 10 anni")}
-              </div>
-              <div>
-                {tr("Costo netto effettivo:")}{" "}
-                <strong className="text-orange-200">{formatEur(costoNettoReale)}</strong>
-              </div>
+              {detrazione10anni > 0 && <>
+                <div>
+                  {tr("Detrazione IRPEF:")}{" "}
+                  <strong className="text-orange-200">
+                    {formatEur(detrazione10anni)}
+                  </strong>{" "}
+                  {tr("in 10 anni")}
+                </div>
+                <div>
+                  {tr("Costo netto effettivo:")}{" "}
+                  <strong className="text-orange-200">{formatEur(costoNettoReale)}</strong>
+                </div>
+              </>}
             </div>
           </div>
         </div>

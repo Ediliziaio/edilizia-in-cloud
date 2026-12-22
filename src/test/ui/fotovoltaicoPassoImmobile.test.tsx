@@ -78,4 +78,12 @@ describe("prima o seconda casa", () => {
     expect(ultimo()).toMatchObject({ prima_casa: false, archetipo: "privato_isee" });
     expect(profiloPrivato(true)).toBe("privato_prima");
   });
+  it("la schermata promette la detrazione solo a chi il calcolo la dà: privato e abitazione", () => {
+    const { unmount } = render(<Prova iniziale={{ ...MILANO, cliente_tipo: "privato" }} />);
+    expect(screen.getByText("Detrazione 50%")).toBeInTheDocument();
+    unmount();
+    render(<Prova iniziale={{ ...MILANO, cliente_tipo: "azienda", archetipo: "pmi" }} />);
+    expect(screen.queryByText("Detrazione 50%")).not.toBeInTheDocument();
+    expect(screen.getByText(/Detrazione casa solo per i privati/)).toBeInTheDocument();
+  });
 });
