@@ -239,6 +239,29 @@ function isAbortLikeError(error: unknown): boolean {
   );
 }
 
+async function leggiSessioneConScadenza() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("getSession timeout")), 10_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Solo l'esito del rinnovo della sessione corrente è definitivo.
+// Un JWT scaduto, un 403 di una risorsa o una rete lenta non bastano.
+function rinnovoRifiutato(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "session_expired" || code === "session_not_found" ||
+    code === "refresh_token_not_found" || code === "refresh_token_already_used" ||
+    isInvalidRefreshTokenError(error);
+}
+
 function isInvalidRefreshTokenError(error: unknown): boolean {
   const text = errorText(error).toLowerCase();
   return (
@@ -662,19 +685,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Claim a generation slot so we can detect if SIGNED_IN fires while we wait.
     const myGen = ++authGenRef.current;
     try {
-      // Race getSession against a 10s timeout to avoid infinite spinner
-      // when the auto-refresh network request hangs (e.g. expired token + flaky network).
-      // Memory-leak fix: cancella il timer se getSession vince il race, altrimenti il
-      // timer continua a girare per 10s e a rilanciare reject su una Promise.race già
-      // settled — handle leakato fino al firing.
-      let getSessionTimerId: ReturnType<typeof setTimeout> | undefined;
-      const sessionResult = await Promise.race([
-        supabase.auth.getSession()
-          .finally(() => { if (getSessionTimerId) clearTimeout(getSessionTimerId); }),
-        new Promise<never>((_, reject) => {
-          getSessionTimerId = setTimeout(() => reject(new Error("getSession timeout")), 10_000);
-        }),
-      ]);
+      const sessionResult = await leggiSessioneConScadenza();
 
       // If a SIGNED_IN / TOKEN_REFRESHED event fired while we were waiting,
       // that handler already set the correct state — do not override it.
@@ -755,7 +766,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       // Anche un errore può arrivare dopo un evento auth più recente.
       if (myGen !== authGenRef.current) return;
-      if (isInvalidRefreshTokenError(err)) {
+      if (rinnovoRifiutato(err)) {
         recoverInvalidAuthSession("refreshAuth", err);
         return;
       }
@@ -859,6 +870,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Al rientro del mattino il token breve può essere scaduto: Supabase
         // rinnova l'accesso prima di INITIAL_SESSION, e la rete può impiegare
         // più di 8 s. Si resta in verifica, senza invalidare l'evento atteso.
+        verificaIniziale();
         logger.warn("[auth] INITIAL_SESSION in ritardo: sessione ancora in verifica");
         captureVelocityError("auth.bootstrap_session_pending", new Error("Initial session verification timeout"), {
           timeoutMs: AUTH_INITIAL_SESSION_WATCHDOG_MS,
@@ -890,13 +902,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // ritorno della rete. refreshAuth rilegge la sessione corrente e
     // non programma altri cicli se il problema persiste.
     let annullaRipresa = () => {};
-    const programmaRipresa = (generazione: number) => {
+    const programmaRipresa = (generazione: number, verifica = refreshAuth) => {
       if (generazione !== authGenRef.current) return;
       annullaRipresa();
       const riprendi = () => {
         if (navigator.onLine === false) return;
         annullaRipresa();
-        if (generazione === authGenRef.current) void refreshAuth();
+        if (generazione === authGenRef.current) void verifica();
       };
       const timer = window.setTimeout(riprendi, 5_000);
       annullaRipresa = () => {
@@ -904,6 +916,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.removeEventListener("online", riprendi);
       };
       window.addEventListener("online", riprendi);
+    };
+
+    // Se il browser conserva una sessione ma il bootstrap non conclude,
+    // prova una volta sola fuori dal lock. Un evento più recente prevale.
+    let tentativoIniziale = false;
+    const verificaIniziale = () => {
+      if (tentativoIniziale || authSettled || hasValidCrossSubdomainHandoff) return;
+      tentativoIniziale = true;
+      const generazione = authGenRef.current;
+      programmaRipresa(generazione, async () => {
+        if (authSettled) return;
+        try {
+          const { data, error } = await leggiSessioneConScadenza();
+          if (generazione !== authGenRef.current || authSettled) return;
+          if (error) throw error;
+          // Riusa lo stesso percorso di inizializzazione di identità, cache e ruoli.
+          if (data.session?.user) gestisciEventoAuth("INITIAL_SESSION", data.session);
+          else if (!sessioneSalvataPresente()) gestisciEventoAuth("SIGNED_OUT", null);
+        } catch (error) {
+          if (generazione !== authGenRef.current || authSettled) return;
+          if (rinnovoRifiutato(error)) {
+            settleAuthBootstrap();
+            recoverInvalidAuthSession("initialSession", error);
+          }
+          // Per gli errori temporanei restano disponibili il rinnovo SDK e Riprova.
+        }
+      });
     };
 
     // Corpo dell'evento auth, eseguito FUORI dal lock interno di supabase-js.
@@ -1179,6 +1218,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // Supabase può emettere INITIAL_SESSION:null dopo un errore di
             // rete senza rimuovere la sessione salvata. Si attende il rinnovo
             // o un SIGNED_OUT esplicito; lo storage non concede l'accesso.
+            verificaIniziale();
             logger.info("INITIAL_SESSION null con sessione da ripristinare — accesso ancora in verifica");
             return;
           }
@@ -1187,6 +1227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // stop the spinner immediately instead of waiting for refreshAuth().
           // SIGNED_OUT invalidates any in-flight SIGNED_IN fetch.
           authGenRef.current++;
+          resolvedRoleRef.current = null;
 
           setState({
             user: null,
@@ -1221,6 +1262,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === "SIGNED_OUT" || (nextIdentity && nextIdentity !== queryIdentityRef.current)) {
         try { pulisciAltriAttori(event === "SIGNED_OUT" ? null : nextIdentity); } catch { /* Il deposito non deve impedire logout o cambio identità. */ }
         const previousIdentity = queryIdentityRef.current;
+        resolvedRoleRef.current = null;
+        annullaRipresa();
+        invalidaCaricamentiAuth();
+        if (previousIdentity && nextIdentity && previousIdentity !== nextIdentity) {
+          setState({ user: null, profile: null, role: null, userRoles: [], company: null, isLoading: true });
+          setIsImpersonationReady(false);
+          setImpersonatedCompanyId(null);
+          setImpersonationToken(null);
+          setImpersonatedCompany(null);
+        }
         if (isNative && previousIdentity) {
           void import("@/lib/mobile/fileCache").then(({ svuotaCacheDocumenti }) => svuotaCacheDocumenti()).catch(() => {});
         }
@@ -1228,8 +1279,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         bindQueryCacheIdentity(nextIdentity);
         queryIdentityRef.current = nextIdentity;
         if (event === "SIGNED_OUT") {
-          annullaRipresa();
-          invalidaCaricamentiAuth();
           void removeIdentityQueryCache(previousIdentity).catch(() => {});
         }
       }
@@ -1240,7 +1289,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         _cachedAccessToken = null;
         _cachedRefreshToken = null;
       }
-      setTimeout(() => { void processAuthEvent(event, session); }, 0);
+      setTimeout(() => {
+        if (nextIdentity && nextIdentity !== queryIdentityRef.current) return;
+        void processAuthEvent(event, session);
+      }, 0);
     };
     const { data: { subscription } } = supabase.auth.onAuthStateChange(gestisciEventoAuth);
 

@@ -208,6 +208,7 @@ export function aggiungiMesi(mese: string, n: number): string {
 }
 
 export interface VoceNuova {
+  aliquotaIva?: number;
   tipo: TipoVoce;
   categoria: CategoriaPiano;
   descrizione: string;

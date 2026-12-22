@@ -6,6 +6,7 @@
 import { areaPoligono, contornoIncrociato, interniSovrapposti, puntoInterno, puntoNelPoligono, ricostruisciLocali, segmentiSiIncrociano } from "../../../../shared/planimetrie/geometria.ts";
 import {
   ALTEZZA_PIANO,
+  elementoDaModello,
   capovolgi,
   contornoInterno,
   SPESSORE_TRAMEZZO,
@@ -25,7 +26,8 @@ import {
   type TestoLavoro,
   type TipoApertura,
 } from "./adattatore";
-import { funzionePareteDaVerificare, type TipoArea, type TipoZanzariera } from "../../../../shared/planimetrie/modello.ts";
+import { funzionePareteDaVerificare, type Elemento, type TipoArea, type TipoZanzariera } from "../../../../shared/planimetrie/modello.ts";
+import { tipoPuntoDi } from "@/lib/planimetrie/prospettoInterno";
 import { misureCambioModello } from "../../../../shared/planimetrie/modelliArredo.ts";
 import { eAvvolgibile, oscuranteAmmessi, sistemiAmmessi, zanzarieraAmmessa } from "../../../../shared/planimetrie/serramenti.ts";
 import { diff, direzione, dist, lunghezzaMuro, muroPiuVicino, proiettaSuMuro, puntoSulMuro, sulSegmento, uguali } from "./geometria";
@@ -696,6 +698,27 @@ export function aggiungiElemento(
     ...(voce.fonteIngombro ? { fonteIngombro: voce.fonteIngombro } : {}),
   };
   return { pianta: { ...pianta, elementi: [...(pianta.elementi ?? []), elemento] }, id };
+}
+
+/** Una sola operazione di annulla per tutto il foglio. La conversione
+ * conserva coordinate decimali, modello e provenienza di ogni misura. */
+export function aggiungiDalProspetto(pianta: Pianta, vista: Vista, selezione: readonly Elemento[]): Pianta {
+  if (!selezione.length) return pianta;
+  const nuovi = selezione.map(e => elementoDaModello({ ...e, id: nuovoId("arredo") }, statoNuovo(vista)));
+  return { ...pianta, elementi: [...(pianta.elementi ?? []), ...nuovi] };
+}
+
+/** Confermare una coordinata non conferma le altre, né l'altezza del mobile. */
+export function correggiDalProspetto(pianta: Pianta, id: string, campi: { posizione?: Punto; quotaDaPavimento?: number }): Pianta {
+  return { ...pianta, elementi: (pianta.elementi ?? []).map(e => {
+    if (e.id !== id) return e;
+    const origineMisure = { ...e.origineMisure };
+    if (campi.posizione) origineMisure.posizione = "rilevata";
+    if (campi.quotaDaPavimento !== undefined && tipoPuntoDi(e)) origineMisure.altezza = "rilevata";
+    return { ...e, origineMisure,
+      ...(campi.posizione ? { centro: capovolgi(campi.posizione) } : {}),
+      ...(campi.quotaDaPavimento !== undefined ? { quotaDaPavimento: campi.quotaDaPavimento } : {}) };
+  }) };
 }
 
 /** Orienta il fronte del mobile verso il compagno più vicino nella stessa stanza. */

@@ -1,4 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
+import { ListiniModuliDaPortare } from "@/components/listino/ListiniModuliDaPortare";
 import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { CampoCapitolo } from "@/components/listino/CampoCapitolo";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent } from "@/components/ui/card";
@@ -78,7 +80,7 @@ import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
 import { parametroDaScheda, schedaDaParametro } from "./SettingsTariffe/schede";
 import { NotaMargine } from "./SettingsTariffe/NotaMargine";
-import { categoriaPrezzarioTariffa } from "@/lib/prezzario/catalogo";
+import { campiConCapitoloListino, capitoloDellaTariffa, LISTINI_MODULO, listinoModuloDellaTariffa, moduloDiArea } from "@/lib/tariffe/listinoModulo";
 import { costoTariffaConosciuto, formatPrezzoUnitario, prezzoMinimoPerMargine, semaforoMargineTariffa as margineSemaforo } from "@/lib/tariffe/economiaTariffa";
 import { dipendentePerCostoLavorazione } from "@/lib/tariffe/costoDipendente";
 import { leggiParametriCosto } from "@/hooks/useParametriCostoPersonale";
@@ -244,18 +246,19 @@ const SpeseGeneraliContext = createContext(0);
 const useSpeseGenerali = () => useContext(SpeseGeneraliContext);
 
 /** «dal costo +30%» sotto il prezzo, o il ricarico di fatto di un prezzo libero. */
-function RicaricoVoce({ t, pv, pc, sg }: { t: Tariffa; pv: number; pc: number | null; sg: number }) {
+function RicaricoVoce({ t, pv, pc, sg, inRiga = false }: { t: Tariffa; pv: number; pc: number | null; sg: number; inRiga?: boolean }) {
   const tr = useT();
+  const forma = inRiga ? "block truncate text-xs" : "block text-[10px]";
   if (t.prezzo_modo === "dal_costo" && t.ricarico_pct != null) {
     const daAggiornare = prezzoDaRiallineare(t, pc, sg);
     return (
-      <span className={`block text-[10px] ${daAggiornare ? "font-semibold text-amber-700" : "text-blue-700"}`} title={daAggiornare ? tr("Il costo è cambiato: il prezzo non segue più il ricarico. Usa «Ricalcola dai costi».") : tr("Prezzo calcolato dal costo")}>
+      <span className={`${forma} ${daAggiornare ? "font-semibold text-amber-700" : "text-blue-700"}`} title={daAggiornare ? tr("Il costo è cambiato: il prezzo non segue più il ricarico. Usa «Ricalcola dai costi».") : tr("Prezzo calcolato dal costo")}>
         {tr("dal costo")} {formatRicarico(Number(t.ricarico_pct))}{daAggiornare ? ` ${tr("· da aggiornare")}` : ""}
       </span>
     );
   }
   const r = pc != null && pc > 0 && pv > 0 ? ricaricoDaPrezzo(pv, costoPieno(pc, sg)) : null;
-  return r != null ? <span className="block text-[10px] text-muted-foreground">{tr("ricarico {r}", { r: formatRicarico(r) })}</span> : null;
+  return r != null ? <span className={`${forma} text-muted-foreground`}>{inRiga ? formatRicarico(r) : tr("ricarico {r}", { r: formatRicarico(r) })}</span> : null;
 }
 
 /**
@@ -330,9 +333,9 @@ function RigaNumeri({
   // spazio. Il "tipo più usato" (vanity) è uscito; il conteggio per tipo vive
   // già nei tab gruppo. I bottoni (sotto soglia, completa le basi) sono i soli KPI azionabili.
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-4 py-2.5 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border bg-card px-3 py-1.5 text-sm">
       <div className="flex items-baseline gap-1.5">
-        <span className="text-lg font-bold leading-none tabular-nums">{kpi.totali}</span>
+        <span className="text-base font-bold leading-none tabular-nums">{kpi.totali}</span>
         <span className="text-muted-foreground">{tr("voci")}</span>
         <span className="text-xs text-muted-foreground">
           · {kpi.attive} {tr("attive")}{kpi.archiviate > 0 ? tr(" · {archiviate} archiviate", { archiviate: String(kpi.archiviate ?? "") }) : ""}
@@ -343,7 +346,7 @@ function RigaNumeri({
           <div className="hidden h-4 w-px bg-border sm:block" aria-hidden />
           <div className="flex items-baseline gap-1.5">
             <span className="text-muted-foreground">{tr("Margine medio")}</span>
-            <span className={`text-lg font-bold leading-none tabular-nums ${kpi.countMarg > 0 ? margineSemaforo(kpi.margineMedio, soglia).text : "text-muted-foreground"}`}>
+            <span className={`text-base font-bold leading-none tabular-nums ${kpi.countMarg > 0 ? margineSemaforo(kpi.margineMedio, soglia).text : "text-muted-foreground"}`}>
               {kpi.countMarg > 0 ? `${kpi.margineMedio.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
             </span>
             {kpi.countMarg > 0 && (
@@ -357,7 +360,7 @@ function RigaNumeri({
           type="button"
           onClick={onShowSottoSoglia}
           title={tr("Filtra le voci con margine sotto la soglia minima del {soglia}%", { soglia: String(soglia ?? "") })}
-          className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-950/70"
+          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-950/70"
         >
           <AlertTriangle className="h-3 w-3" aria-hidden />
           {kpi.sottoSoglia} {tr("sotto soglia (")}{soglia}%)
@@ -368,23 +371,27 @@ function RigaNumeri({
           type="button"
           onClick={onRicalcola}
           title={tr("Voci «dal costo» il cui costo è cambiato: il prezzo non segue più il ricarico")}
-          className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-200"
+          className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-200"
         >
           {kpi.daAggiornare} {kpi.daAggiornare === 1 ? tr("prezzo da ricalcolare") : tr("prezzi da ricalcolare")} {tr("dal costo")}
         </button>
       )}
-      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
-      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
+      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
+      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
+      {/* Le basi da completare: un bottone come gli altri (prima una frase con un pulsante dentro, che andava a capo). */}
       {kpi.basi > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-blue-200 bg-blue-50/60 py-1 pl-2.5 pr-1 dark:border-blue-900/50 dark:bg-blue-950/30" title={spiegazioneBasi}>
-          <span className="text-xs">
-            {tr("Hai")} {kpi.basi} {kpi.basi === 1 ? tr("lavorazione standard") : tr("lavorazioni standard")} {tr("da personalizzare")}
-          </span>
+        <>
           <span id={idSpiegazioneBasi} className="sr-only">{spiegazioneBasi}</span>
-          <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" aria-describedby={idSpiegazioneBasi} onClick={onCompletaBasi}>
-            {tr("Completa le basi")}
-          </Button>
-        </div>
+          <button
+            type="button"
+            onClick={onCompletaBasi}
+            title={spiegazioneBasi}
+            aria-describedby={idSpiegazioneBasi}
+            className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800 hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200"
+          >
+            {kpi.basi === 1 ? tr("Completa 1 lavorazione standard") : tr("Completa {n} lavorazioni standard", { n: kpi.basi })}
+          </button>
+        </>
       )}
     </div>
   );
@@ -477,6 +484,27 @@ export function TariffaDialog({
   const [verticalAssociato, setVerticalAssociato] = useState<string>(
     editing ? (editing.vertical_associato ?? "") : (currentVertical ?? ""),
   );
+  // Il capitolo del listino lavorazioni del modulo (Ristrutturazione, Bagni…): solo per le aree di modulo.
+  const [capitoloListino, setCapitoloListino] = useState(editing ? listinoModuloDellaTariffa(editing)?.capitolo ?? "" : "");
+  const moduloDellArea = moduloDiArea(verticalAssociato);
+  // I capitoli già usati nel listino del modulo, da suggerire (senza la cache delle query: la
+  // finestra si apre anche fuori dalla pagina).
+  const [capitoliModulo, setCapitoliModulo] = useState<string[]>([]);
+  useEffect(() => {
+    if (!open || !moduloDellArea || !companyId) return;
+    let annullato = false;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      void Promise.resolve((supabase as any)
+        .from(`${moduloDellArea}_listino_capitoli`).select("nome").eq("company_id", companyId).order("ordine"))
+        .then(({ data }: { data: { nome: string }[] | null }): void => {
+          if (!annullato) setCapitoliModulo([...new Set((data ?? []).map((c) => c.nome))]);
+        }, (): void => undefined);
+    } catch {
+      // I suggerimenti sono un aiuto: senza, il capitolo si scrive a mano.
+    }
+    return () => { annullato = true; };
+  }, [open, moduloDellArea, companyId]);
   const [pianoBase, setPianoBase] = useState(String(editing?.piano_base ?? "1"));
   const [prezzoPianoAgg, setPrezzoPianoAgg] = useState(String(editing?.prezzo_piano_aggiuntivo ?? ""));
   const [fonte, setFonte] = useState(editing?.fonte ?? "");
@@ -503,11 +531,10 @@ export function TariffaDialog({
   const [altriAperti, setAltriAperti] = useState(false);
   const squadraConSquadraInterna = isAdmin && configCosto.modalita === "interna" && !!externalTeamId;
   const mostraAltri = altriAperti || squadraConSquadraInterna;
-  const areaDellaVoce = areaDiVerticale(verticalAssociato);
   const riepilogoAltri = [
-    areaDellaVoce ? tr("Area: {area}", { area: tr(nomeArea(areaDellaVoce)) }) : tr("Area: comune"),
-    tr("Gruppo: {gruppo}", { gruppo: tr(GRUPPI_LAVORAZIONE.find((g) => g.id === gruppo)?.nome ?? gruppo) }),
-    ...(attivo ? [] : [tr("archiviata")]),
+    externalTeamId ? tr("Listino di una squadra") : tr("Listino aziendale"),
+    ...(incidenzaMdoPct.trim() ? [tr("manodopera {n}%", { n: incidenzaMdoPct.trim() })] : []),
+    ...(fonte.trim() ? [fonte.trim()] : []),
   ].join(" · ");
 
   // Costo → costo pieno (con le spese generali) → prezzo. Ricarico e margine
@@ -524,7 +551,10 @@ export function TariffaDialog({
   const guadagnoUnit = pvNum - cpNum;
   const ricaricoDiFatto = costoNoto ? ricaricoDaPrezzo(pvNum, cpNum) : null;
   const semMargine = margineSemaforo(costoNoto && pvNum > 0 ? marginePerc : null, sogliaMinima);
-  const prezzoMinimo = costoNoto ? prezzoMinimoPerMargine(cpNum, sogliaMinima) : null;
+  // Per eccesso, per restare sopra la soglia: al centesimo da 1 € in su; sotto, a quattro decimali (0,0125 €/kg).
+  const prezzoMinimoEsatto = costoNoto ? prezzoMinimoPerMargine(cpNum, sogliaMinima) : null;
+  const passoMinimo = prezzoMinimoEsatto != null && prezzoMinimoEsatto >= 1 ? 100 : 10_000;
+  const prezzoMinimo = prezzoMinimoEsatto != null && Number.isFinite(prezzoMinimoEsatto) ? Math.ceil(prezzoMinimoEsatto * passoMinimo - 1e-6) / passoMinimo : prezzoMinimoEsatto;
   const ricaricoMinimo = ricaricoDaMargine(sogliaMinima);
   const importiInvariati = !!editing && pvNum === (editing.prezzo_vendita ?? 0) && ciNum === (costoTariffa(editing) ?? 0)
     && prezzoModo === (editing.prezzo_modo === "dal_costo" ? "dal_costo" : "libero");
@@ -652,6 +682,12 @@ export function TariffaDialog({
         prezzo_piano_aggiuntivo: tipo === "tiro_piano" ? prezzoPianoAggValue : null,
         custom_field_values: { ...oggettoCampi(editing?.custom_field_values), _gruppo_lavorazione: gruppo },
       };
+      const opzioniCapitolo = {
+        area: verticalAssociato.trim() || null,
+        nuova: !editing,
+        areaCambiata: !!editing && (editing.vertical_associato ?? "") !== verticalAssociato.trim(),
+        capitolo: capitoloListino,
+      };
       // costo_interno only visible/writable by admins
       if (isAdmin) {
         payload.prezzo_modo = prezzoModo;
@@ -663,6 +699,7 @@ export function TariffaDialog({
         payload.prezzo_costo = costoInternoValue;
         payload.custom_field_values = campiConCostoLavorazione(editing?.custom_field_values, { ...configCosto, ...(configCosto.modalita === "manuale" ? { costo_diretto_impostato: costoInterno.trim() !== "" } : {}) }, costoInternoValue, gruppo);
       }
+      payload.custom_field_values = campiConCapitoloListino(oggettoCampi(payload.custom_field_values), opzioniCapitolo);
 
       const tbl = supabase.from("tariffe_aziendali");
       if (editing) {
@@ -689,7 +726,14 @@ export function TariffaDialog({
 
   return (
     <Dialog open={open} onOpenChange={v => { if (!v && !saving) onClose(); }}>
-      <DialogContent className="flex max-w-3xl max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        className="flex max-w-3xl lg:max-w-6xl max-h-[92vh] flex-col gap-0 overflow-hidden p-0"
+        // Escape con la tendina del capitolo aperta chiude la tendina, non la finestra (e le modifiche fatte).
+        onEscapeKeyDown={(e) => {
+          const el = document.activeElement;
+          if (el?.getAttribute("role") === "combobox" && el.getAttribute("aria-expanded") === "true") e.preventDefault();
+        }}
+      >
         <DialogHeader className="shrink-0 border-b px-6 py-5 pr-12">
           <DialogTitle>{editing ? tr("Modifica voce") : tr("Nuova voce")}</DialogTitle>
           <DialogDescription>
@@ -700,6 +744,8 @@ export function TariffaDialog({
         </DialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-5">
+          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="min-w-0 space-y-4">
           {/* Le due scelte che decidono: tipo di lavoro e unità. Partono da «Posa» e «pz». */}
           <div className="grid items-start gap-3 sm:grid-cols-2">
             <div>
@@ -764,6 +810,93 @@ export function TariffaDialog({
             />
           </div>
 
+          {/* Dove sta la voce: sempre in vista, è quello che si cerca e si corregge più spesso. */}
+          <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor={idDi("codice")}>{tr("Codice")}</Label>
+                <Input
+                  id={idDi("codice")}
+                  value={codice}
+                  onChange={(e) => setCodice(e.target.value)}
+                  placeholder={tr("Es. LOM241.1C.00.010")}
+                  aria-describedby={idDi("codice-aiuto")}
+                  className={`mt-1.5 font-mono ${CAMPO_DA_DITO}`}
+                />
+                <p id={idDi("codice-aiuto")} className="mt-1 text-xs text-muted-foreground">
+                  {tr("Codice articolo/voce. Opzionale.")}
+                </p>
+              </div>
+              <div>
+                <Label htmlFor={idDi("area")}>{tr("Area di lavoro")}</Label>
+                <Select
+                  value={verticalAssociato || "__none__"}
+                  onValueChange={(v) => setVerticalAssociato(v === "__none__" ? "" : v)}
+                >
+                  <SelectTrigger id={idDi("area")} aria-describedby={idDi("area-aiuto")} className={`mt-1.5 ${CAMPO_DA_DITO}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">{tr("Comune / nessuna area")}</SelectItem>
+                    {AREE_STANDARD.map((area) => <SelectItem key={area.chiave} value={area.verticale}>{area.nome}</SelectItem>)}
+                    {[...new Set(["generico", "edile", "impiantistica", verticalAssociato])]
+                      .filter((v) => v && !AREE_STANDARD.some((a) => a.verticale === v))
+                      .map((v) => <SelectItem key={v} value={v}>{tr(nomeArea(areaDiVerticale(v) ?? "generale"))} ({v})</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p id={idDi("area-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("Organizza la voce nel listino. Le voci comuni restano senza un'area specifica.")}</p>
+              </div>
+              {moduloDellArea && (
+                <div>
+                  <Label htmlFor={idDi("capitolo")}>{tr("Capitolo")}</Label>
+                  <div className="mt-1.5">
+                    <CampoCapitolo
+                      id={idDi("capitolo")}
+                      value={capitoloListino}
+                      onChange={setCapitoloListino}
+                      capitoli={capitoliModulo}
+                      placeholder={tr("Altre lavorazioni")}
+                      aria-describedby={idDi("capitolo-aiuto")}
+                      className={CAMPO_DA_DITO}
+                    />
+                  </div>
+                  <p id={idDi("capitolo-aiuto")} className="mt-1 text-xs text-muted-foreground">
+                    {tr("Nel preventivo {area} la voce compare in questo capitolo.", { area: tr(LISTINI_MODULO[moduloDellArea].nome) })}
+                  </p>
+                </div>
+              )}
+              <div>
+                <Label htmlFor={idDi("gruppo")}>{tr("Gruppo di lavorazioni")}</Label>
+                <UniformSelect
+                  id={idDi("gruppo")}
+                  aria-describedby={idDi("gruppo-aiuto")}
+                  value={gruppo}
+                  onChange={e => setGruppo(e.target.value as GruppoLavorazione)}
+                  className={`mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm ${CAMPO_DA_DITO}`}
+                >
+                  {GRUPPI_LAVORAZIONE.map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
+                </UniformSelect>
+                <p id={idDi("gruppo-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("All'interno dell'area, organizza la voce per fase o tipo di lavoro.")}</p>
+              </div>
+              <div>
+                <Label htmlFor={idDi("stato")}>{tr("Stato")}</Label>
+                <div className="mt-1.5 flex items-center gap-2 rounded-md border px-3 py-2">
+                  <Switch id={idDi("stato")} aria-describedby={idDi("stato-testo")} checked={attivo} onCheckedChange={setAttivo} />
+                  <span id={idDi("stato-testo")} className="text-sm">
+                    {attivo ? tr("Attiva (selezionabile in preventivo)") : tr("Archiviata")}
+                  </span>
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <Label htmlFor={idDi("descrizione")}>{tr("Descrizione")}</Label>
+                <Input
+                  id={idDi("descrizione")}
+                  value={descrizione}
+                  onChange={(e) => setDescrizione(e.target.value)}
+                  placeholder={tr("Dettagli visibili ai colleghi (es. include smontaggio)")}
+                  className={`mt-1.5 ${CAMPO_DA_DITO}`}
+                />
+              </div>
+          </div>
+            </div>
+            <div className="min-w-0 space-y-4">
           {/* Prima il costo: il prezzo, di solito, nasce da lì */}
           {isAdmin && <CostoLavorazioneEditor value={configCosto} onChange={setConfigCosto} costoManuale={costoInterno} onCostoManuale={setCostoInterno} unita={umLabel} dipendenti={dipendenti} erroreDipendenti={erroreDipendenti} costoModificato={costoModificato} />}
 
@@ -973,7 +1106,10 @@ export function TariffaDialog({
             </div>
           )}
 
-          {/* Tutto il resto, chiuso: codice, descrizione, listino, area, gruppo, stato, incidenza, fonte. */}
+            </div>
+          </div>
+
+          {/* Quello che serve di rado, chiuso: di chi è il listino, incidenza della manodopera, fonte. */}
           <details
             open={mostraAltri}
             onToggle={(e) => setAltriAperti(e.currentTarget.open)}
@@ -987,34 +1123,6 @@ export function TariffaDialog({
               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
             </summary>
             <div className="grid gap-3 border-t p-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor={idDi("codice")}>{tr("Codice")}</Label>
-                <Input
-                  id={idDi("codice")}
-                  value={codice}
-                  onChange={(e) => setCodice(e.target.value)}
-                  placeholder={tr("Es. LOM241.1C.00.010")}
-                  aria-describedby={idDi("codice-aiuto")}
-                  className={`mt-1.5 font-mono ${CAMPO_DA_DITO}`}
-                />
-                <p id={idDi("codice-aiuto")} className="mt-1 text-xs text-muted-foreground">
-                  {tr("Codice articolo/voce. Opzionale.")}
-                </p>
-              </div>
-              <div>
-                <Label htmlFor={idDi("descrizione")}>{tr("Descrizione")}</Label>
-                <Input
-                  id={idDi("descrizione")}
-                  value={descrizione}
-                  onChange={(e) => setDescrizione(e.target.value)}
-                  placeholder={tr("Dettagli visibili ai colleghi (es. include smontaggio)")}
-                  className={`mt-1.5 ${CAMPO_DA_DITO}`}
-                />
-              </div>
-
-              {/* Di chi e' questo listino: aziendale (generico) o di una squadra.
-                  La voce di una squadra compare nel dialog manodopera SOLO quando
-                  si sceglie quella squadra. */}
               {squadre.length > 0 && (
                 <div className="sm:col-span-2">
                   <Label htmlFor={idDi("listino-di")}>{tr("Listino di")}</Label>
@@ -1034,47 +1142,6 @@ export function TariffaDialog({
                   </p>
                 </div>
               )}
-
-              <div>
-                <Label htmlFor={idDi("area")}>{tr("Area di lavoro")}</Label>
-                <Select
-                  value={verticalAssociato || "__none__"}
-                  onValueChange={(v) => setVerticalAssociato(v === "__none__" ? "" : v)}
-                >
-                  <SelectTrigger id={idDi("area")} aria-describedby={idDi("area-aiuto")} className={`mt-1.5 ${CAMPO_DA_DITO}`}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">{tr("Comune / nessuna area")}</SelectItem>
-                    {AREE_STANDARD.map((area) => <SelectItem key={area.chiave} value={area.verticale}>{area.nome}</SelectItem>)}
-                    {[...new Set(["generico", "edile", "impiantistica", verticalAssociato])]
-                      .filter((v) => v && !AREE_STANDARD.some((a) => a.verticale === v))
-                      .map((v) => <SelectItem key={v} value={v}>{tr(nomeArea(areaDiVerticale(v) ?? "generale"))} ({v})</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <p id={idDi("area-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("Organizza la voce nel listino. Le voci comuni restano senza un'area specifica.")}</p>
-              </div>
-              <div>
-                <Label htmlFor={idDi("gruppo")}>{tr("Gruppo di lavorazioni")}</Label>
-                <UniformSelect
-                  id={idDi("gruppo")}
-                  aria-describedby={idDi("gruppo-aiuto")}
-                  value={gruppo}
-                  onChange={e => setGruppo(e.target.value as GruppoLavorazione)}
-                  className={`mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm ${CAMPO_DA_DITO}`}
-                >
-                  {GRUPPI_LAVORAZIONE.map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
-                </UniformSelect>
-                <p id={idDi("gruppo-aiuto")} className="mt-1 text-xs text-muted-foreground">{tr("All'interno dell'area, organizza la voce per fase o tipo di lavoro.")}</p>
-              </div>
-
-              <div>
-                <Label htmlFor={idDi("stato")}>{tr("Stato")}</Label>
-                <div className="mt-1.5 flex items-center gap-2 rounded-md border px-3 py-2">
-                  <Switch id={idDi("stato")} aria-describedby={idDi("stato-testo")} checked={attivo} onCheckedChange={setAttivo} />
-                  <span id={idDi("stato-testo")} className="text-sm">
-                    {attivo ? tr("Attiva (selezionabile in preventivo)") : tr("Archiviata")}
-                  </span>
-                </div>
-              </div>
               <div>
                 <Label htmlFor={idDi("incidenza")}>{tr("Incidenza manodopera %")}</Label>
                 <Input
@@ -1093,7 +1160,6 @@ export function TariffaDialog({
                   {tr("Quota di manodopera sul prezzo (obbligo base d'asta nei lavori pubblici). Opzionale.")}
                 </p>
               </div>
-
               <div className="sm:col-span-2">
                 <Label htmlFor={idDi("fonte")}>{tr("Fonte")}</Label>
                 <Input
@@ -1138,6 +1204,25 @@ export function TariffaDialog({
           )}
         </div>
         <DialogFooter className="shrink-0 border-t bg-background px-6 py-4">
+          {/* Il risultato resta sempre in vista, mentre si scrive in qualunque punto della finestra. */}
+          {!blockReason && isAdmin && (pvNum > 0 || costoNoto) && (
+            <dl aria-label={tr("Riepilogo della voce")} className="mr-auto flex flex-wrap items-baseline gap-x-4 gap-y-1 self-center text-sm">
+              <div className="flex items-baseline gap-1">
+                <dt className="text-xs text-muted-foreground">{speseGenerali > 0 ? tr("Costo pieno") : tr("Costo")}</dt>
+                <dd className="font-medium tabular-nums">{costoNoto ? formatPrezzoUnitario(cpNum) : "—"}</dd>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <dt className="text-xs text-muted-foreground">{tr("Vendita")}</dt>
+                <dd className="font-medium tabular-nums">{pvNum > 0 ? formatPrezzoUnitario(pvNum) : "—"}<span className="text-xs font-normal text-muted-foreground"> / {umLabel}</span></dd>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <dt className="text-xs text-muted-foreground">{tr("Margine")}</dt>
+                <dd className={`font-semibold tabular-nums ${costoNoto && pvNum > 0 ? semMargine.text : ""}`}>
+                  {costoNoto && pvNum > 0 ? `${marginePerc.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}
+                </dd>
+              </div>
+            </dl>
+          )}
           {blockReason && (
             <div id={idDi("blocco")} className="mr-auto flex items-start gap-1.5 self-center text-xs text-rose-600">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -1599,7 +1684,17 @@ function NomeVoce({
           </Badge>
         )}
         <Badge variant="outline" className="h-4 shrink-0 px-1.5 text-[10px] font-normal">{tr(GRUPPI_LAVORAZIONE.find(g => g.id === gruppoLavorazione(t))?.nome ?? "")}</Badge>
-        {categoriaPrezzarioTariffa(t) && <Badge variant="outline" title={`${t.fonte ?? tr("Prezziario")} · ${categoriaPrezzarioTariffa(t)}`} className="h-4 max-w-52 shrink-0 truncate px-1.5 text-[10px] font-normal">{categoriaPrezzarioTariffa(t)}</Badge>}
+        {capitoloDellaTariffa(t) && (
+          <Badge
+            variant="outline"
+            title={listinoModuloDellaTariffa(t)
+              ? `${tr("Compare nel preventivo {area}", { area: tr(LISTINI_MODULO[listinoModuloDellaTariffa(t)!.modulo].nome) })} · ${capitoloDellaTariffa(t)}`
+              : `${t.fonte ?? tr("Prezziario")} · ${capitoloDellaTariffa(t)}`}
+            className="h-4 max-w-52 shrink-0 truncate px-1.5 text-[10px] font-normal"
+          >
+            {capitoloDellaTariffa(t)}
+          </Badge>
+        )}
         {t.tipo === "tiro_piano" && t.prezzo_piano_aggiuntivo != null && (
           <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
             +{formatCurrency(t.prezzo_piano_aggiuntivo)}{tr("/piano oltre il")} {t.piano_base ?? 1}°
@@ -1617,9 +1712,31 @@ function NomeVoce({
 
 /** L'unità di una voce come si legge nella scheda da telefono, dove c'è posto: «a corpo», non «a_corpo». */
 function unitaDellaVoce(t: Tariffa): string {
+  // Voce portata da un listino lavorazioni: l'unità scritta lì («m²», «100 kg»), finché non la si cambia.
+  const daListino = listinoModuloDellaTariffa(t)?.unita;
+  if (daListino) return daListino;
   const unita = unitaTariffa(t, "");
   if (!unita) return "—";
   return UM_FATTURAZIONE.find((u) => u.value === unita)?.label ?? unita;
+}
+
+/** L'area di lavoro di una voce, col nome che si legge nel filtro («Ristrutturazioni»), o null se è di tutte. */
+function areaDellaVoce(t: Tariffa): string | null {
+  const chiave = areaDiVerticale(t.vertical_associato);
+  return chiave ? nomeArea(chiave) : null;
+}
+
+/** Chi esegue la voce, quando non è l'azienda: la squadra esterna o il subappaltatore. */
+function esecutoreDellaVoce(t: Tariffa, squadraName: Record<string, string> | undefined, tr: (s: string) => string): string | null {
+  if (t.external_team_id) return squadraName?.[t.external_team_id] ?? tr("Squadra");
+  if (t.subappaltatore_id) return tr("Subappaltatore");
+  return null;
+}
+
+/** Una cella di testo su una riga sola: quello che non ci sta si legge passandoci sopra. */
+function CellaTesto({ testo, className = "" }: { testo: string | null | undefined; className?: string }) {
+  if (!testo) return <span className="text-muted-foreground/60">—</span>;
+  return <span className={`block truncate ${className}`} title={testo}>{testo}</span>;
 }
 
 /** Come è stato calcolato il costo di una voce («Costo diretto», «Squadra interna», «Subappalto»). */
@@ -1698,12 +1815,21 @@ function TariffeTable({
       return pv > 0 && pc != null ? calcMargine(pv, pc, sg) : -Infinity;
     },
     attivo: (t: Tariffa) => (t.attivo !== false ? 1 : 0),
-  }), [sg]);
+    codice: (t: Tariffa) => (t.codice ?? "").toLowerCase(),
+    tipo: (t: Tariffa) => tipoLabel(t.tipo).toLowerCase(),
+    area: (t: Tariffa) => (areaDellaVoce(t) ?? "").toLowerCase(),
+    gruppo: (t: Tariffa) => (GRUPPI_LAVORAZIONE.find(g => g.id === gruppoLavorazione(t))?.nome ?? "").toLowerCase(),
+    capitolo: (t: Tariffa) => (capitoloDellaTariffa(t) ?? "").toLowerCase(),
+    esecutore: (t: Tariffa) => (esecutoreDellaVoce(t, squadraName, (x) => x) ?? "").toLowerCase(),
+  }), [sg, squadraName]);
 
   const { sortConfig, toggleSort, sortedItems } = useTableSort(items, accessors);
 
-  // Selezione: +1 colonna per il checkbox.
-  const colCount = (isAdmin ? 7 : 5) + 1;
+  // Le colonne che nessuna voce usa non si mostrano: niente colonne di soli trattini.
+  const conCodice = items.some((t) => !!t.codice);
+  const conEsecutore = items.some((t) => !!t.external_team_id || !!t.subappaltatore_id);
+  const conCapitolo = items.some((t) => !!capitoloDellaTariffa(t));
+  const colCount = 9 + (isAdmin ? 3 : 0) + (conCodice ? 1 : 0) + (conEsecutore ? 1 : 0) + (conCapitolo ? 1 : 0);
   const visibleIds = sortedItems.map((t) => t.id);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSelected = visibleIds.some((id) => selectedIds.has(id));
@@ -1800,15 +1926,22 @@ function TariffeTable({
     );
   }
 
+  // Una voce, una riga: ogni informazione nella sua colonna, come in un foglio di calcolo.
+  // Il nome ha la larghezza che resta (almeno 260 px); quello che non ci sta si legge passandoci sopra.
+  const larghezzaMinima = 36 + 52 + 260 + 96 + 112 + 140 + 56 + 92 + 44 + (isAdmin ? 92 + 84 + 104 : 0)
+    + (conCodice ? 104 : 0) + (conEsecutore ? 124 : 0) + (conCapitolo ? 168 : 0);
+  const testa = (column: string, label: string, className: string) => (
+    <SortableTableHead column={column} label={label} sortConfig={sortConfig} onSort={toggleSort} className={className} />
+  );
   return (
     <div className="rounded-md border overflow-x-auto">
-      {/* table-fixed: i numeri hanno larghezze fisse e TUTTO il resto va al Nome.
-          Prima era il contrario (7 colonne fisse, il nome strozzato a ~190px e
-          righe alte fino a 133px perché i nomi andavano a capo su 3-4 righe). */}
-      <Table className="table-fixed min-w-[820px] [&_thead_th]:h-10 [&_thead_th]:px-3 [&_tbody_td]:px-3 [&_tbody_td]:py-2">
-        <TableHeader>
+      <Table
+        className="table-fixed text-[13px] [&_thead_th]:h-9 [&_thead_th]:px-2 [&_thead_th]:text-xs [&_thead_th]:whitespace-nowrap [&_tbody_td]:px-2 [&_tbody_td]:py-1.5"
+        style={{ minWidth: larghezzaMinima }}
+      >
+        <TableHeader className="sticky top-0 z-10 bg-background">
           <TableRow>
-            <TableHead className="w-[40px]">
+            <TableHead className="w-[36px]">
               {isAdmin && (
                 <Checkbox
                   checked={headerChecked}
@@ -1817,13 +1950,20 @@ function TariffeTable({
                 />
               )}
             </TableHead>
-            <SortableTableHead column="attivo" label={tr("Stato")} sortConfig={sortConfig} onSort={toggleSort} className="w-[64px]" />
-            <SortableTableHead column="nome" label={tr("Nome")} sortConfig={sortConfig} onSort={toggleSort} />
-            <SortableTableHead column="unita" label="UM" sortConfig={sortConfig} onSort={toggleSort} className="w-[56px]" />
-            <SortableTableHead column="prezzo_vendita" label={tr("Vendita")} sortConfig={sortConfig} onSort={toggleSort} className="text-right w-[104px]" />
-            {isAdmin && <SortableTableHead column="costo" label={tr("Costo")} sortConfig={sortConfig} onSort={toggleSort} className="text-right w-[104px]" />}
-            {isAdmin && <SortableTableHead column="margine" label={tr("Margine")} sortConfig={sortConfig} onSort={toggleSort} className="text-right w-[112px]" />}
-            <TableHead className="w-[48px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>
+            {testa("attivo", tr("Stato"), "w-[52px]")}
+            {conCodice && testa("codice", tr("Codice"), "w-[104px]")}
+            {testa("nome", tr("Nome"), "")}
+            {testa("tipo", tr("Tipo"), "w-[96px]")}
+            {testa("area", tr("Area"), "w-[112px]")}
+            {testa("gruppo", tr("Gruppo"), "w-[140px]")}
+            {conCapitolo && testa("capitolo", tr("Capitolo"), "w-[168px]")}
+            {conEsecutore && testa("esecutore", tr("Chi la esegue"), "w-[124px]")}
+            {testa("unita", "UM", "w-[56px]")}
+            {testa("prezzo_vendita", tr("Vendita"), "text-right w-[92px]")}
+            {isAdmin && testa("costo", tr("Costo"), "text-right w-[92px]")}
+            {isAdmin && testa("margine", tr("Margine"), "text-right w-[84px]")}
+            {isAdmin && <TableHead className="w-[104px] text-right">{tr("Ricarico")}</TableHead>}
+            <TableHead className="w-[44px]"><span className="sr-only">{tr("Azioni")}</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -1842,6 +1982,12 @@ function TariffeTable({
             const sem = margineSemaforo(hasBoth ? margine : null, soglia);
             const isAttivo = t.attivo !== false;
             const isSelected = selectedIds.has(t.id);
+            const modulo = listinoModuloDellaTariffa(t);
+            const capitolo = capitoloDellaTariffa(t);
+            const titoloNome = [t.nome, t.descrizione,
+              t.tipo === "tiro_piano" && t.prezzo_piano_aggiuntivo != null
+                ? `+${formatCurrency(t.prezzo_piano_aggiuntivo)}${tr("/piano oltre il")} ${t.piano_base ?? 1}°` : null,
+            ].filter(Boolean).join("\n");
             return (
               <TableRow
                 key={t.id}
@@ -1861,32 +2007,57 @@ function TariffeTable({
                 <TableCell>
                   <InterruttoreStato t={t} isAdmin={isAdmin} onToggleAttivo={onToggleAttivo} />
                 </TableCell>
-                {/* Nome: riga 1 = codice + nome (una riga, troncato); riga 2 =
-                    tipo, squadra, vertical e descrizione. Il tipo era una
-                    colonna da 130px: qui dice lo stesso senza rubare spazio. */}
+                {conCodice && (
+                  <TableCell><CellaTesto testo={t.codice} className="font-mono text-xs text-muted-foreground" /></TableCell>
+                )}
                 <TableCell>
-                  <NomeVoce t={t} squadraName={squadraName} />
+                  <div className="flex min-w-0 items-center gap-1.5" title={titoloNome}>
+                    <span className="truncate font-medium">{t.nome}</span>
+                    {lavorazioneStandardDaCompletare(t) && (
+                      <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">{tr("Da completare")}</Badge>
+                    )}
+                    {t.descrizione && <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{t.descrizione}</span>}
+                  </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                  {unitaDellaVoce(t)}
+                <TableCell>
+                  <span className={`inline-flex max-w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${tipoBadgeClass(t.tipo)}`}>{tr(tipoLabel(t.tipo))}</span>
+                </TableCell>
+                <TableCell><CellaTesto testo={areaDellaVoce(t) ?? tr("Tutte")} className={areaDellaVoce(t) ? "" : "text-muted-foreground"} /></TableCell>
+                <TableCell><CellaTesto testo={tr(GRUPPI_LAVORAZIONE.find(g => g.id === gruppoLavorazione(t))?.nome ?? "")} /></TableCell>
+                {conCapitolo && (
+                  <TableCell>
+                    {capitolo ? (
+                      <span
+                        className="block truncate"
+                        title={modulo
+                          ? `${tr("Compare nel preventivo {area}", { area: tr(LISTINI_MODULO[modulo.modulo].nome) })} · ${capitolo}`
+                          : `${t.fonte ?? tr("Prezziario")} · ${capitolo}`}
+                      >
+                        {capitolo}
+                      </span>
+                    ) : <span className="text-muted-foreground/60">—</span>}
+                  </TableCell>
+                )}
+                {conEsecutore && <TableCell><CellaTesto testo={esecutoreDellaVoce(t, squadraName, tr)} /></TableCell>}
+                <TableCell className="whitespace-nowrap text-muted-foreground">
+                  <CellaTesto testo={unitaDellaVoce(t)} />
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right font-medium tabular-nums">
-                  {pv ? formatPrezzoUnitario(pv) : <span className="text-muted-foreground">—</span>}
+                  {pv ? formatPrezzoUnitario(pv) : <span className="text-muted-foreground/60">—</span>}
                 </TableCell>
                 {isAdmin && (
-                  <TableCell className="whitespace-nowrap text-right tabular-nums">
-                    {costoNoto != null ? formatPrezzoUnitario(pc) : <span className="text-muted-foreground">—</span>}
-                    <span className="block text-[10px] text-muted-foreground">{modalitaCostoVoce(t, pc)}</span>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums" title={costoNoto != null ? modalitaCostoVoce(t, pc) : undefined}>
+                    {costoNoto != null ? formatPrezzoUnitario(pc) : <span className="text-muted-foreground/60">—</span>}
                   </TableCell>
                 )}
                 {isAdmin && (
                   <TableCell className="whitespace-nowrap text-right">
-                    {hasBoth ? (
-                      <MargineConSemaforo margine={margine} sem={sem} />
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                    <RicaricoVoce t={t} pv={pv} pc={costoNoto} sg={sg} />
+                    {hasBoth ? <MargineConSemaforo margine={margine} sem={sem} /> : <span className="text-muted-foreground/60">—</span>}
+                  </TableCell>
+                )}
+                {isAdmin && (
+                  <TableCell className="text-right">
+                    <RicaricoVoce t={t} pv={pv} pc={costoNoto} sg={sg} inRiga />
                   </TableCell>
                 )}
                 <TableCell className="text-right">
@@ -1939,7 +2110,11 @@ export default function SettingsTariffe() {
   const [importOpen, setImportOpen] = useState(false);
   const [importRegionaleOpen, setImportRegionaleOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [verticalFilter, setVerticalFilter] = useState<VerticalFilter>("all");
+  // ?area=ristrutturazione arriva dal listino lavorazioni del modulo («Apri in Manodopera e servizi»).
+  const [verticalFilter, setVerticalFilter] = useState<VerticalFilter>(() => {
+    const area = new URLSearchParams(window.location.search).get("area");
+    return area ? (`area:${area}` as VerticalFilter) : "all";
+  });
   const [statoFilter, setStatoFilter] = useState<StatoFilter>("attive");
   /** Filtro listino: "tutte" | "generico" | id squadra. */
   const [squadraFilter, setSquadraFilter] = useState<string>("tutte");
@@ -1959,6 +2134,7 @@ export default function SettingsTariffe() {
   // Una sola fila di schede (Manodopera e servizi | Impianti | Interventi | Prezzi di manutenzione), sincronizzata su ?tab.
   // La pagina "Listino Manutenzione" è stata accorpata qui: ?tab=manutenzione (l'indirizzo di prima) apre gli impianti.
   const [urlParams, setUrlParams] = useSearchParams();
+  const [slotAzioni, setSlotAzioni] = useState<HTMLDivElement | null>(null);
   const scheda = schedaDaParametro(urlParams.get("tab"));
   const setScheda = (v: string) => {
     const nuova = schedaDaParametro(v);
@@ -2226,10 +2402,10 @@ export default function SettingsTariffe() {
       // vertical
       if (!tariffaNellArea(t.vertical_associato, verticalFilter, currentVertical)) return false;
       if (lavorazioneFilter !== "all" && gruppoLavorazione(t) !== lavorazioneFilter) return false;
-      if (categoriaRegionaleFilter !== "all" && categoriaPrezzarioTariffa(t) !== categoriaRegionaleFilter) return false;
+      if (categoriaRegionaleFilter !== "all" && capitoloDellaTariffa(t) !== categoriaRegionaleFilter) return false;
       // search — nome, descrizione, tipo, unità di fatturazione e vertical
       if (q) {
-        const haystack = `${t.nome} ${t.descrizione ?? ""} ${t.codice ?? ""} ${t.fonte ?? ""} ${categoriaPrezzarioTariffa(t) ?? ""} ${tipoLabel(t.tipo)} ${unitaTariffa(t, "")} ${unitaDellaVoce(t)} ${t.vertical_associato ?? ""}`.toLowerCase();
+        const haystack = `${t.nome} ${t.descrizione ?? ""} ${t.codice ?? ""} ${t.fonte ?? ""} ${capitoloDellaTariffa(t) ?? ""} ${tipoLabel(t.tipo)} ${unitaTariffa(t, "")} ${unitaDellaVoce(t)} ${t.vertical_associato ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       // margine (redditività) — solo per voci con margine calcolabile
@@ -2330,7 +2506,7 @@ export default function SettingsTariffe() {
   const activeFilterChips = useMemo(() => {
     const chips: { key: string; label: string; onRemove: () => void }[] = [];
     const q = search.trim();
-    if (categoriaRegionaleFilter !== "all") chips.push({ key: "categoria-regionale", label: tr("Categoria regionale: {categoria}", { categoria: categoriaRegionaleFilter }), onRemove: () => setCategoriaRegionaleFilter("all") });
+    if (categoriaRegionaleFilter !== "all") chips.push({ key: "categoria-regionale", label: tr("Capitolo: {categoria}", { categoria: categoriaRegionaleFilter }), onRemove: () => setCategoriaRegionaleFilter("all") });
     if (lavorazioneFilter !== "all") chips.push({ key: "lavorazione", label: tr("Lavorazioni: {gruppo}", { gruppo: tr(GRUPPI_LAVORAZIONE.find(g => g.id === lavorazioneFilter)?.nome ?? "") }), onRemove: () => setLavorazioneFilter("all") });
     if (q) chips.push({ key: "search", label: tr("Cerca: \"{q}\"", { q }), onRemove: () => setSearch("") });
     if (statoFilter !== "attive")
@@ -2392,14 +2568,11 @@ export default function SettingsTariffe() {
       <Tabs value={scheda} onValueChange={setScheda}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <TabsList
-            aria-label={tr("Manodopera e servizi, impianti, interventi e prezzi di manutenzione")}
+            aria-label={tr("Manodopera e servizi, manutenzione impianti")}
             className="h-auto w-full justify-start gap-1 overflow-x-auto sm:w-auto"
           >
             <TabsTrigger value="manodopera" className="shrink-0">{tr("Manodopera e servizi")}</TabsTrigger>
-            <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
-            <TabsTrigger value="impianti" className="shrink-0">{tr("Impianti")}</TabsTrigger>
-            <TabsTrigger value="interventi" className="shrink-0">{tr("Interventi")}</TabsTrigger>
-            <TabsTrigger value="prezzi" className="shrink-0">{tr("Prezzi di manutenzione")}</TabsTrigger>
+            <TabsTrigger value="manutenzione" className="shrink-0">{tr("Manutenzione impianti")}</TabsTrigger>
           </TabsList>
           {scheda === "manodopera" && (
             <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto [&>*]:max-sm:flex-1">
@@ -2469,6 +2642,10 @@ export default function SettingsTariffe() {
               )}
             </div>
           )}
+          {/* Le parti di Manutenzione mettono qui i loro pulsanti (createPortal): stesso posto di quelli della manodopera. */}
+          {scheda !== "manodopera" && (
+            <div ref={setSlotAzioni} className="flex w-full shrink-0 items-center gap-2 sm:w-auto [&>*]:max-sm:flex-1" />
+          )}
         </div>
 
         <TabsContent value="manodopera" className="mt-4 space-y-4">
@@ -2495,6 +2672,9 @@ export default function SettingsTariffe() {
         </Alert>
       )}
 
+      {/* Voci rimaste nei vecchi listini lavorazioni dei moduli: un clic le porta qui. */}
+      <ListiniModuliDaPortare companyId={companyId} puoModificare={isAdmin} />
+
       {/* I numeri e l'avviso delle basi da completare, in una riga sola. */}
       <RigaNumeri
         tariffe={tariffe}
@@ -2520,7 +2700,7 @@ export default function SettingsTariffe() {
           che cambiava lo stesso filtro). */}
       <div className="space-y-2">
         <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
-          <div className="relative flex-1 min-w-[180px]">
+          <div className="relative min-w-[120px] flex-1 md:!w-auto md:!flex-[1_1_140px]">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden />
             <Input
               value={search}
@@ -2535,7 +2715,7 @@ export default function SettingsTariffe() {
             attivi={[statoFilter !== "attive", verticalFilter !== "all", lavorazioneFilter !== "all", categoriaRegionaleFilter !== "all", squadraFilter !== "tutte", margineFilter !== "all"].filter(Boolean).length}
           >
           <Select value={statoFilter} onValueChange={(v) => setStatoFilter(v as StatoFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full md:w-[180px] max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2546,7 +2726,7 @@ export default function SettingsTariffe() {
             </SelectContent>
           </Select>
           <Select value={verticalFilter} onValueChange={(v) => setVerticalFilter(v as VerticalFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full md:w-[220px] max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
               <SelectValue placeholder={tr("Filtra per area")} />
             </SelectTrigger>
             <SelectContent>
@@ -2557,18 +2737,18 @@ export default function SettingsTariffe() {
               ))}
             </SelectContent>
           </Select>
-          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[230px] max-md:h-11">
+          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[162px] max-md:h-11">
             <option value="all">{tr("Tutte le lavorazioni")}</option>
             {/* Solo i gruppi che l'azienda usa: a un serramentista non servono le strutture. */}
             {GRUPPI_LAVORAZIONE.filter(g => g.id === lavorazioneFilter || tariffe.some(t => gruppoLavorazione(t) === g.id)).map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
           </UniformSelect>
-          {tariffe.some(t => categoriaPrezzarioTariffa(t)) && <UniformSelect aria-label={tr("Filtra per categoria regionale")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[250px] max-md:h-11">
-            <option value="all">{tr("Tutte le categorie regionali")}</option>
-            {[...new Set(tariffe.flatMap(t => categoriaPrezzarioTariffa(t) ? [categoriaPrezzarioTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
+          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[140px] max-md:h-11">
+            <option value="all">{tr("Tutti i capitoli")}</option>
+            {[...new Set(tariffe.flatMap(t => capitoloDellaTariffa(t) ? [capitoloDellaTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
           </UniformSelect>}
           {squadre.length > 0 && (
             <Select value={squadraFilter} onValueChange={setSquadraFilter}>
-              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full md:w-[180px] max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
                 <SelectValue placeholder={tr("Listino")} />
               </SelectTrigger>
               <SelectContent>
@@ -2582,7 +2762,7 @@ export default function SettingsTariffe() {
           )}
           {isAdmin && (
             <Select value={margineFilter} onValueChange={(v) => setMargineFilter(v as MargineFilter)}>
-              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full md:w-[160px] max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
                 <SelectValue placeholder={tr("Redditività")} />
               </SelectTrigger>
               <SelectContent>
@@ -2815,7 +2995,7 @@ export default function SettingsTariffe() {
 
         {scheda !== "manodopera" && (
           <TabsContent value={scheda} className="mt-4">
-            <ListinoManutenzione scheda={scheda} />
+            <ListinoManutenzione slotAzioni={slotAzioni} />
           </TabsContent>
         )}
       </Tabs>

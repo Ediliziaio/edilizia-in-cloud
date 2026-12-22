@@ -65,23 +65,35 @@ describe("Nuova voce: l'ordine dei campi", () => {
     expect(screen.getByLabelText(/^Prezzo di vendita/)).toHaveAccessibleName("Prezzo di vendita (€ per pz)");
   });
 
-  it("tutto il resto sta in «Altri dati», chiuso: codice, descrizione, listino di, area, gruppo, stato, incidenza, fonte", () => {
+  it("codice, area, capitolo, gruppo, stato e descrizione stanno sempre in vista; in «Altri dati», chiuso, solo listino di, incidenza e fonte", () => {
     render(<TariffaDialog {...props} />);
     const dettagli = altriDati();
     expect(dettagli.open).toBe(false);
-    expect(within(dettagli).getByText("Altri dati")).toBeInTheDocument();
-    for (const etichetta of ["Codice", "Descrizione", "Listino di", "Area di lavoro", "Gruppo di lavorazioni", "Stato", "Incidenza manodopera %", "Fonte"]) {
+    for (const etichetta of ["Codice", "Descrizione", "Area di lavoro", "Gruppo di lavorazioni", "Stato"]) {
+      expect(dettagli.contains(screen.getByLabelText(etichetta)), etichetta).toBe(false);
+    }
+    for (const etichetta of ["Listino di", "Incidenza manodopera %", "Fonte"]) {
       expect(within(dettagli).getByLabelText(etichetta), etichetta).toBeInTheDocument();
     }
-    // le due scelte e il prezzo NON sono lì dentro
     for (const campo of [screen.getByLabelText("Tipo"), screen.getByLabelText(/^Nome/), screen.getByLabelText(/^Prezzo di vendita/)]) {
       expect(dettagli.contains(campo)).toBe(false);
     }
   });
 
-  it("«Altri dati» dice area e gruppo con cui nasce la voce, senza aprirlo", () => {
+  it("«Altri dati» dice di chi è il listino senza aprirlo, e l'area si vede già fuori", () => {
     render(<TariffaDialog {...props} currentVertical="serramentista" gruppoIniziale="finiture" />);
-    expect(altriDati().querySelector("summary")).toHaveTextContent("Area: Serramenti · Gruppo: Finiture e ripristini");
+    expect(altriDati().querySelector("summary")).toHaveTextContent("Listino aziendale");
+    expect(screen.getByLabelText("Area di lavoro")).toHaveTextContent("Serramenti");
+  });
+
+  it("in fondo, accanto a Salva, restano in vista costo, vendita e margine", () => {
+    render(<TariffaDialog {...props} />);
+    changeFormControl(screen.getByLabelText("Costo diretto"), { target: { value: "60" } });
+    prezzoLibero();
+    changeFormControl(screen.getByLabelText(/^Prezzo di vendita/), { target: { value: "100" } });
+    const riepilogo = document.querySelector('dl[aria-label="Riepilogo della voce"]');
+    expect(riepilogo).not.toBeNull();
+    expect(riepilogo).toHaveTextContent(/Costo.*60.*Vendita.*100.*Margine.*40,0%/);
   });
 
   it("si apre con un clic", () => {

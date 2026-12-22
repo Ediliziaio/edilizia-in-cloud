@@ -14,6 +14,8 @@ import {
   type ConversazionePosta,
   daRispondere,
   filtraPosta,
+  quandoBreve,
+  separaCitazione,
   type MessaggioPosta,
   SENZA_BRAND,
   tintaBrand,
@@ -133,6 +135,7 @@ describe("filtraPosta", () => {
     expect(f({ filtro: "da_leggere" })).toHaveLength(2);
     expect(f({ filtro: "da_rispondere" })).toHaveLength(2);
     expect(f({ filtro: "interessati" })).toHaveLength(1);
+    expect(f({ filtro: "rifiuti" })).toHaveLength(1);
     expect(f({ filtro: "posticipate" })).toHaveLength(1);
   });
 
@@ -147,17 +150,17 @@ describe("contatori", () => {
   it("i numeri delle viste e dei filtri, dentro il brand", () => {
     expect(contaPosta(POSTA, null)).toEqual({
       risposte: 4, automatiche: 1, inviate: 2, archiviate: 1,
-      daLeggere: 2, daRispondere: 2, interessati: 1, posticipate: 1,
+      daLeggere: 2, daRispondere: 2, interessati: 1, rifiuti: 1, posticipate: 1,
     });
     expect(contaPosta(POSTA, "thermo")).toMatchObject({ risposte: 1, automatiche: 1, daLeggere: 1 });
   });
 
   it("le linguette dei brand contano solo le risposte vere", () => {
     const m = contaPerBrand(POSTA);
-    expect(m.get("me")).toEqual({ daLeggere: 1, risposte: 2 });
-    expect(m.get("thermo")).toEqual({ daLeggere: 1, risposte: 1 });
+    expect(m.get("me")).toEqual({ daLeggere: 1, daRispondere: 1, risposte: 2 });
+    expect(m.get("thermo")).toEqual({ daLeggere: 1, daRispondere: 1, risposte: 1 });
     expect(m.get("eic")).toBeUndefined();
-    expect(m.get(SENZA_BRAND)).toEqual({ daLeggere: 0, risposte: 1 });
+    expect(m.get(SENZA_BRAND)).toEqual({ daLeggere: 0, daRispondere: 0, risposte: 1 });
   });
 });
 
@@ -177,7 +180,7 @@ describe("la Posta usa le regole", () => {
   const hook = leggi("src/components/admin/outreach/useOutreachConversations.tsx");
 
   it("la conversazione aperta sta nella cronologia, con un «Indietro» sempre visibile", () => {
-    expect(client).toContain("const selectedKey = typeof stato.postaConv === \"string\" ? stato.postaConv : null;");
+    expect(client).toContain("typeof stato.postaConv === \"string\" ? stato.postaConv : null;");
     expect(client).toContain("if (stato.postaDaLista === true) navigate(-1);");
     expect(client).toContain("<ChevronLeft className=\"h-4 w-4\" /> Indietro");
     // Il vecchio «indietro» esisteva solo su telefono (md:hidden).
@@ -200,7 +203,7 @@ describe("la Posta usa le regole", () => {
   });
 
   it("il numero sulla linguetta Posta non conta le risposte automatiche", () => {
-    expect(client).toContain('.or("intent.is.null,intent.neq.auto_reply")');
+    expect(client).toContain('.or("intent.is.null,intent.not.in.(auto_reply,not_interested,unsubscribe)")');
   });
 
   it("si risponde dalla casella della conversazione, cioè dal suo brand", () => {
@@ -209,5 +212,45 @@ describe("la Posta usa le regole", () => {
     // Oggetto «Re: …» dall'ultima email di quella casella, aggancio alle risposte del suo brand.
     expect(funzione).toContain('if (soloCasella) q = q.eq("sender_account_id", soloCasella);');
     expect(funzione).toContain('if (explicitSenderId && sender.brand_id) lastReplyQ = lastReplyQ.eq("brand_id", sender.brand_id);');
+  });
+});
+
+describe("separaCitazione: prima le parole della persona", () => {
+  it.each([
+    ["Non ci interessa\r\n\r\nIl 29/09/2026 14:58, Filippo Mancini ha scritto:\r\n>\r\n> Buongiorno,", "Non ci interessa"],
+    ["Ciao, chiamami\r\n\r\nIl giorno mar 29 set 2026 alle ore 13:18 Francesco\r\n<a@b.it> ha scritto:\r\n\r\n> Buongiorno", "Ciao, chiamami"],
+    ["Salve\r\n\r\nIl Mar 22 Set 2026, 10:28 Francesco <a@b.it> ha\r\nscritto:\r\n\r\n> Buongiorno", "Salve"],
+    ["in english please\r\n\r\n> On Oct 3, 2026, at 3:08 AM, Francesco <a@b.it> wrote:\r\n> \r\n> Buongiorno", "in english please"],
+    ["Saluti\r\n\r\nDa: Francesco <a@b.it> \r\nInviato: sabato 10 ottobre 2026 07:38\r\nA: c@d.it\r\nOggetto: Fornitura", "Saluti"],
+    ["NOIl 3 ott 2026 12:18, Filippo &lt;a@b.it&gt; ha scritto: Buongiorno,oggi l&#39;offerta", "NO"],
+  ])("%#", (email, atteso) => {
+    const r = separaCitazione(email);
+    expect(r.testo).toBe(atteso);
+    expect(r.citazione).not.toBe("");
+  });
+
+  it("non taglia una frase normale, né una risposta scritta sotto la citazione", () => {
+    expect(separaCitazione("Il 12 ottobre siamo in cantiere, chiamatemi dopo. Da: lunedì").citazione).toBe("");
+    expect(separaCitazione("Il 12 ottobre siamo in cantiere.\n\nIl 10/10/2026 07:28, Tizio ha scritto:\n> Ciao").testo).toBe("Il 12 ottobre siamo in cantiere.");
+    const sotto = "> Buongiorno\n\nSì, mi interessa";
+    expect(separaCitazione(sotto)).toEqual({ testo: sotto, citazione: "" });
+    expect(separaCitazione(null)).toEqual({ testo: "", citazione: "" });
+  });
+});
+
+describe("quandoBreve", () => {
+  it("l'ora di oggi, il giorno, l'anno solo se è un altro", () => {
+    const ora = new Date(2026, 11, 16, 18, 0);
+    expect(quandoBreve(new Date(2026, 11, 16, 9, 5).toISOString(), ora)).toBe("09:05");
+    expect(quandoBreve(new Date(2026, 10, 7).toISOString(), ora)).toBe("7 nov");
+    expect(quandoBreve(new Date(2025, 10, 7).toISOString(), ora)).toBe("7 nov 2025");
+    expect(quandoBreve(null, ora)).toBe("");
+  });
+});
+
+describe("separaCitazione: testo codificato due volte", () => {
+  it("scioglie «&amp;nbsp;» e «&amp;lt;» come se fossero codificati una volta", () => {
+    const r = separaCitazione("Ok 351 7881465&amp;nbsp;&amp;nbsp;grazie &amp;lt;info&amp;gt;");
+    expect(r.testo).toBe("Ok 351 7881465  grazie <info>");
   });
 });

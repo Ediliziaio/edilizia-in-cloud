@@ -116,3 +116,10 @@ describe("Recupero leggero: eventi, ritorno all'app e rete", () => {
     expect(read).not.toHaveBeenCalled();
   });
 });
+
+it("aggiorna il calendario condiviso solo nella commessa e azienda corrette",()=>{
+  const key = ["crono-impostazioni","ordine","azienda"];
+  expect(isCommessaCampoQueryKey(key,"ordine","azienda")).toBe(true);
+  expect(isCommessaCampoQueryKey(key,"altro","azienda")).toBe(false);
+  expect(isCommessaCampoQueryKey(key,"ordine","altra")).toBe(false);
+});

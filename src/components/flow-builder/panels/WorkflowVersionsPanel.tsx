@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -72,7 +73,7 @@ export function WorkflowVersionsPanel({ flowId, onRestored, isSaving }: Props) {
       setRestoreTarget(null);
     },
     onError: (error: any) => {
-      toast.error(t("Versione non ripristinata"), { description: error.message });
+      toast.error(t("Versione non ripristinata"), { description: messaggioErrore(error) });
       setRestoreTarget(null);
     },
   });

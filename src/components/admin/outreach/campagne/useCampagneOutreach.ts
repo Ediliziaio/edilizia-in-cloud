@@ -247,6 +247,28 @@ export function useUltimoFreno(sequenceId: string | null, abilitato: boolean) {
   });
 }
 
+/** Le campagne in pausa con email in attesa e, per quelle fermate dal freno dei rimbalzi, l'ultima fermata. */
+export function useCampagneFerme(companyId: string) {
+  const riepilogo = useCampagneRiepilogo(companyId);
+  const ferme = (riepilogo.data ?? []).filter((c) => c.stato === "paused" && c.messaggi_programmati > 0);
+  const ids = ferme.map((c) => c.sequence_id);
+  const freni = useQuery({
+    queryKey: ["outreach-campagne", "freni", companyId, ids],
+    enabled: ids.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("outreach_freni_rimbalzi")
+        .select("sequence_id, fermato_at, prime_email, rimbalzi")
+        .in("sequence_id", ids).order("fermato_at", { ascending: false });
+      if (error) throw error;
+      const ultimo: Record<string, FrenoRimbalzi> = {};
+      for (const f of data ?? []) ultimo[f.sequence_id] ??= f as FrenoRimbalzi;
+      return ultimo;
+    },
+  });
+  return { riepilogo, ferme, freni };
+}
+
 /** Il ritmo di ogni brand: caselle con tetto e warm-up, nuovi al giorno, giorni d'invio. */
 export function useCampagneRitmo(companyId: string) {
   return useQuery({
@@ -322,12 +344,16 @@ function scriviMemoria(v: string) {
 /**
  * La campagna scelta, condivisa da Pipeline e Statistiche e ricordata alla
  * riapertura ("tutte" = panoramica). Se quella ricordata non c'è più si riparte
- * dalla prima: la lista arriva già ordinata con le attive in testa.
+ * dalla prima, cioè quella con più contatti raggiunti.
  */
 export function useCampagnaScelta(companyId: string) {
   const riepilogo = useCampagneRiepilogo(companyId);
   const campagne = useMemo(
-    () => (riepilogo.data ?? []).filter((c) => c.stato !== "archived" || c.iscritti > 0),
+    () => (riepilogo.data ?? [])
+      .filter((c) => c.stato !== "archived" || c.iscritti > 0)
+      // Le campagne con più contatti davanti. Dal database arrivano prima le
+      // attive: con le principali in pausa, in testa finivano le riprese vuote.
+      .sort((a, b) => b.contattati - a.contattati || b.iscritti - a.iscritti),
     [riepilogo.data],
   );
   const [scelta, setScelta] = useState<string | null>(() => leggiMemoria());

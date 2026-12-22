@@ -18,7 +18,29 @@
  * fin qui): per questo c'è anche la STIMA A FINE LAVORI, in cui i costi sono
  * il più alto tra sostenuti e previsti. Finché si spende meno del previsto si
  * conta il previsto (il resto arriverà); quando lo si supera, il reale.
+ *
+ * 18/12/2026: la stima ignorava i CONTRATTI DI SUBAPPALTO non ancora maturati.
+ * Su ORD-2026-001 (Demo 2) diceva +4.699,80 € con un subappalto da 28.000 € a
+ * contratto e maturato zero: quei soldi sono già firmati, a fine lavori il
+ * costo non può stare sotto «costi reali + impegni non maturati». Gli ordini
+ * d'acquisto aperti NON vanno passati qui: sono già dentro i costi reali.
  */
+
+/**
+ * La parte dei contratti di subappalto non ancora maturata, senza IVA.
+ * commessa_quadro_pagamenti restituisce contratto e maturato già con l'IVA
+ * (tranne in reverse charge): qui si torna all'imponibile, la base dei costi.
+ */
+export function subappaltiNonMaturati(
+  uscite: ReadonlyArray<{ origine_tipo: string; contratto: number | null; maturato_lordo: number | null; iva_pct?: number | null; reverse_charge?: boolean | null }>,
+): number {
+  const totale = uscite.reduce((somma, u) => {
+    if (u.origine_tipo !== "subappalto" || !u.contratto || u.contratto <= 0) return somma;
+    const fattoreIva = u.reverse_charge ? 1 : 1 + Math.max(0, Number(u.iva_pct) || 0) / 100;
+    return somma + Math.max(0, u.contratto - (Number(u.maturato_lordo) || 0)) / fattoreIva;
+  }, 0);
+  return Math.round(totale * 100) / 100;
+}
 
 export interface PrevistoCommessa {
   costo: number;
@@ -34,15 +56,24 @@ export interface NumeriCommessa {
   reale: { costi: number; margine: number; marginePct: number | null };
   /** Costi reali meno costo previsto: sopra zero si spende più del previsto. */
   scostamento: number | null;
-  /** null senza previsto. */
+  /** null senza previsto e senza impegni non maturati. */
   aFinire: {
     costo: number;
     margine: number;
     marginePct: number | null;
     /** Previsto ancora da spendere (mai sotto zero). */
     residuo: number;
-    /** Quanto del previsto è già speso, in % (può superare 100). */
-    spesoPct: number;
+    /** Quanto del previsto è già speso, in % (può superare 100). null senza previsto. */
+    spesoPct: number | null;
+    /** Contratti firmati non ancora maturati, già dentro `costo`. */
+    impegniNonMaturati: number;
+    /** I costi certi (reali + impegni non maturati) superano il previsto: il budget è già sforato. */
+    oltrePrevisto: boolean;
+    /**
+     * Manca il previsto di tutte o di alcune lavorazioni: `costo` è un minimo
+     * e `margine` il massimo possibile, non una stima.
+     */
+    incompleta: boolean;
   } | null;
 }
 
@@ -59,6 +90,11 @@ export function numeriCommessa(input: {
   provvigioni: number;
   costiReali: number;
   margineReale: number;
+  /**
+   * Impegni firmati e non ancora maturati (subappaltiNonMaturati). Mai gli
+   * ordini d'acquisto aperti: quelli sono già nei costi reali.
+   */
+  impegniNonMaturati?: number;
 }): NumeriCommessa {
   const ricavo = Math.max(0, input.ricavo || 0);
   const lavori = Math.max(0, input.costoPrevistoLavorazioni || 0);
@@ -71,14 +107,20 @@ export function numeriCommessa(input: {
     : null;
   const costi = centesimi(input.costiReali || 0);
   const margine = centesimi(input.margineReale || 0);
-  const aFinire = previsto
+  const impegni = centesimi(Math.max(0, input.impegniNonMaturati || 0));
+  // Quello che a fine lavori si sarà speso di sicuro: il già registrato più il già firmato.
+  const certi = centesimi(costi + impegni);
+  const aFinire = previsto || impegni > 0
     ? (() => {
-      const costo = Math.max(costi, previsto.costo);
+      const costo = Math.max(certi, previsto?.costo ?? 0);
       const m = centesimi(ricavo - costo);
       return {
         costo, margine: m, marginePct: pct(m, ricavo),
-        residuo: centesimi(Math.max(0, previsto.costo - costi)),
-        spesoPct: Math.round((costi / previsto.costo) * 100),
+        residuo: previsto ? centesimi(Math.max(0, previsto.costo - costi)) : 0,
+        spesoPct: previsto ? Math.round((costi / previsto.costo) * 100) : null,
+        impegniNonMaturati: impegni,
+        oltrePrevisto: !!previsto && certi > previsto.costo,
+        incompleta: !previsto || (input.lavorazioniSenzaPrevisto || 0) > 0,
       };
     })()
     : null;

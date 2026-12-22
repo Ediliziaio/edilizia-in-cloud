@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkAssignmentRow } from "@/components/orders/WorkAssignmentRow";
@@ -7,6 +8,8 @@ setupRadixMenus();
 
 const permissions = vi.hoisted(() => ({ canEditOrders: true, canViewCosts: true, canManagePayments: true, canViewEmployees: true, canViewPersone: true, canManagePurchasing: false }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permissions }));
+const contratti = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: contratti } }));
 const update = vi.fn();
 const remove = vi.fn();
 const props = () => ({ assignment: assignment(), employees: [{ id: "e1", label: "Mario Rossi" }], externalTeams: [{ id: "s1", label: "Edil Alfa" }],
@@ -17,6 +20,30 @@ afterEach(cleanup);
 beforeEach(() => { vi.clearAllMocks(); Object.assign(permissions, { canEditOrders: true, canViewCosts: true, canManagePayments: true, canViewEmployees: true, canViewPersone: true, canManagePurchasing: false }); update.mockResolvedValue(undefined); remove.mockResolvedValue(undefined); });
 
 describe("Assegnazione manodopera", () => {
+  it("collega esplicitamente la ditta senza riscrivere importi né scegliere il primo contratto", async () => {
+    const client = new QueryClient();
+    const ditta = assignment({ executor_type: "esterno", source: "team", employee_id: null, external_team_id: "s1",
+      commessaDitta: { azienda: "a", ordine: "o", ditta: "d" } });
+    const q = { select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), neq: vi.fn().mockReturnThis(),
+      order: vi.fn().mockResolvedValue({ data: [{ id: "c", numero_contratto: "C1", descrizione_lavori: "Posa", stato: "attivo" }] }) };
+    contratti.mockReturnValue(q);
+    Object.assign(permissions, { canViewSubappaltatori: true, canViewSubappaltatoriAmministrazione: true });
+    try {
+      render(<QueryClientProvider client={client}><WorkAssignmentRow {...props()} assignment={ditta} /></QueryClientProvider>);
+      expect(contratti).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /Gestisci Edil Alfa/ }));
+      await screen.findByText("Nessun collegamento manuale");
+      expect(q.eq).toHaveBeenCalledWith("company_id", "a");
+      expect(q.eq).toHaveBeenCalledWith("order_id", "o");
+      expect(q.eq).toHaveBeenCalledWith("scheda.campo_subappaltatore_id", "d");
+      await scegliNelMenu("Contratto di subappalto", "C1 · Posa · attivo");
+      save();
+      await waitFor(() => expect(update).toHaveBeenCalledWith({ ce_contratto_id: "c" }));
+    } finally {
+      Object.assign(permissions, { canViewSubappaltatori: false, canViewSubappaltatoriAmministrazione: false });
+      client.clear();
+    }
+  });
   it("ditta senza costo previsto: propone in un clic quanto valgono le voci della lavorazione", async () => {
     const ditta = assignment({ executor_type: "esterno", source: "team", employee_id: null, external_team_id: "s1", cost_preventivo: 0 } as never);
     const { rerender } = render(<WorkAssignmentRow {...props()} assignment={ditta} previstoVoci={750} />);

@@ -23,11 +23,18 @@ type TurnoCantiere = {
   mezzi?: string[];
   esterni?: string[];
 };
+type GiornoPiano = {
+  giorno: string;
+  interventi: TurnoCantiere[];
+  parziale: boolean;
+};
+type VerificaPiano = { tipo: string; personaId?: string };
 async function programmaTurno(
   ctx: KeyCtx,
   a: Record<string, unknown>,
   pubblica: boolean,
   scrivi: boolean,
+  prepara?: (g: GiornoPiano, problemi: VerificaPiano[]) => void,
 ) {
   const db = clienteUtente(ctx),
     cid = ctx.company_id!,
@@ -186,6 +193,9 @@ async function programmaTurno(
         t.inizio && t.fine && u.inizio && u.fine &&
         (t.fine <= u.inizio || u.fine <= t.inizio)
       ) continue;
+      if (t.persone.some((id) => u.persone.includes(id))) {
+        problemi.push("sovrapposizione");
+      }
       if (
         t.mezzi?.some((m) => u.mezzi?.includes(m)) ||
         t.esterni?.some((e) => u.esterni?.includes(e))
@@ -224,6 +234,7 @@ async function programmaTurno(
       }),
   };
   const revisione = await firmaAcq(ctx, [pubblica, info, prima, interventi]);
+  prepara?.(giornate[0], v.problemi);
   if (!scrivi) return { ...info, revisione };
   if (!ctx.requestId || a.revisione !== revisione || problemi.length) {
     throw stop();
@@ -342,5 +353,161 @@ for (const scrivi of [false, true]) {
         : {}),
     }),
     handler: (_, ctx, a) => programmaTurno(ctx, a, true, scrivi),
+  });
+}
+
+const campiPiano = {
+  giorni: { type: "array", items: giornoTurno, minItems: 1, maxItems: 7 },
+  commessa_id: idAcq,
+  inizio: oraTurno,
+  fine: oraTurno,
+  profili: { ...profiliTurno, minItems: 1 },
+};
+function datePiano(a: Record<string, unknown>) {
+  const giorni = [...a.giorni as string[]].sort();
+  if (
+    !giorni.length || giorni.length > 7 ||
+    new Set(giorni).size !== giorni.length
+  ) {
+    throw new ToolError("Indica da una a sette date distinte.");
+  }
+  return giorni;
+}
+
+TURNI_MCP.push({
+  name: "disponibilita_squadra",
+  scope: "appointments:read",
+  description:
+    "Verifica fino a 50 profili su 1–7 date in bozza senza interventi già inseriti per la commessa. Mostra chi non ha conflitti registrati nella fascia e su tutte le date. Verifica a parte qualifiche e impegni esterni.",
+  inputSchema: schemaAcq(campiPiano),
+  handler: async (_, ctx, a) => {
+    const profili = a.profili as string[];
+    const giornate = [];
+    let comuni = [...profili];
+    for (const giorno of datePiano(a)) {
+      const occupati = new Set<string>();
+      let incerto = false;
+      const ante = await programmaTurno(
+        ctx,
+        { ...a, giorno, aggiungi: profili },
+        false,
+        false,
+        (g, problemi) => {
+          const nuovo = g.interventi.at(-1)!;
+          for (const t of g.interventi.slice(0, -1)) {
+            if (
+              t.inizio && t.fine &&
+              (t.fine <= nuovo.inizio! || nuovo.fine! <= t.inizio)
+            ) continue;
+            for (const id of t.persone) occupati.add(id);
+          }
+          for (const p of problemi) {
+            if (p.personaId) occupati.add(p.personaId);
+            else if (p.tipo !== "sovrapposizione") incerto = true;
+          }
+        },
+      );
+      if (!("dopo" in ante) || !ante.dopo) {
+        throw new ToolError("Verifica incompleta.");
+      }
+      if (
+        ante.problemi.includes("sovrapposizione") &&
+        !profili.some((id) => occupati.has(id))
+      ) incerto = true;
+      const liberi = ante.dopo.addetti.filter((p) =>
+        !incerto && !occupati.has(p.profilo_id)
+      ).map((p) => p.profilo_id);
+      comuni = comuni.filter((id) => liberi.includes(id));
+      giornate.push({
+        giorno,
+        senza_conflitti: liberi,
+        da_verificare: profili.filter((id) => !liberi.includes(id)),
+        verifica_incompleta: incerto,
+      });
+    }
+    return {
+      giornate,
+      senza_conflitti_su_tutte_le_date: comuni,
+      limite:
+        "Solo turni e indisponibilità registrati. Ripeti il controllo in anteprima prima di salvare.",
+    };
+  },
+});
+for (const scrivi of [false, true]) {
+  TURNI_MCP.push({
+    name: scrivi ? "salva_piano_squadra" : "anteprima_piano_squadra",
+    scope: scrivi ? "appointments:write" : "appointments:read",
+    ...(scrivi ? { conferma: true } : {}),
+    description:
+      "Aggiunge la stessa squadra e fascia oraria a una commessa su 1–7 date in bozza senza interventi per questa commessa. Un unico salvataggio senza pubblicazione né avvisi. " +
+      (scrivi
+        ? "Richiedi conferma del piano completo e riusa la revisione dell’anteprima."
+        : "Mostra tutte le date, il responsabile e i conflitti."),
+    inputSchema: {
+      ...schemaAcq({
+        ...campiPiano,
+        capo_id: idAcq,
+        ...(scrivi ? { revisione: revAcq } : {}),
+      }),
+      required: [...Object.keys(campiPiano), ...(scrivi ? ["revisione"] : [])],
+    },
+    handler: async (_, ctx, a) => {
+      const giornate: GiornoPiano[] = [], anteprime = [];
+      const versioni: Record<string, number> = {};
+      for (const giorno of datePiano(a)) {
+        const ante = await programmaTurno(
+          ctx,
+          { ...a, giorno, aggiungi: a.profili },
+          false,
+          false,
+          (g) => giornate.push(g),
+        );
+        if (!("revisione" in ante)) {
+          throw new ToolError("Anteprima incompleta.");
+        }
+        versioni[giorno] = ante.versione;
+        anteprime.push(ante);
+      }
+      const revisione = await firmaAcq(ctx, [
+        "piano_squadra",
+        anteprime.map((x) => x.revisione),
+      ]);
+      const confermabile = anteprime.every((x) => x.confermabile);
+      if (!scrivi) return { giornate: anteprime, confermabile, revisione };
+      if (!ctx.requestId || !confermabile || a.revisione !== revisione) {
+        throw new ToolError(
+          "Piano cambiato o in conflitto. Ripeti l’anteprima completa.",
+        );
+      }
+      const cid = ctx.company_id!;
+      const { data, error } = await clienteUtente(ctx).rpc(
+        "programmazione_salva_giorni",
+        {
+          p_company_id: cid,
+          p_giornate: giornate,
+          p_versioni: versioni,
+          p_richiesta: ctx.requestId,
+        },
+      ).setHeader("x-azienda-scheda", cid);
+      if (
+        error ||
+        giornate.some((g) =>
+          data?.versioni?.[g.giorno] !== versioni[g.giorno] + 1
+        )
+      ) {
+        throw new ToolError(
+          "Esito non verificato. Rileggi tutte le date prima di riprovare.",
+        );
+      }
+      return {
+        pubblicata: false,
+        commessa_id: a.commessa_id,
+        giornate: giornate.map((g) => ({
+          giorno: g.giorno,
+          versione: data.versioni[g.giorno],
+          intervento_id: g.interventi.at(-1)!.id,
+        })),
+      };
+    },
   });
 }

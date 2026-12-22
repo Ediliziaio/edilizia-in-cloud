@@ -1,3 +1,4 @@
+import { moduloDaSlug } from "@/lib/tariffe/listinoModulo";
 /**
  * Preventivi dei moduli: la copia di firma non è un preventivo, i moduli seguono
  * il piano, i preventivi fatti coi modelli nuovi si firmano online (25/09/2026).
@@ -63,8 +64,8 @@ describe("la copia di firma di un preventivo di modulo", () => {
   it("dal dettaglio non si modifica, duplica o converte: si apre il preventivo del modulo", () => {
     const dettaglio = leggi("src/pages/azienda/marketing/QuoteDetail.tsx");
     expect(dettaglio).toContain("const rigaDiModulo = eRigaDiModulo(quote.source);");
-    expect(dettaglio).toContain('const puoModificareBozza = quote.status === "bozza" && !rigaDiModulo;');
-    expect(dettaglio).toContain("{puoModificareBozza && (");
+    expect(dettaglio).toContain('const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;');
+    expect(dettaglio).toContain("{puoModificare && (");
     // Converti in Cantiere e Crea commessa: niente per le righe di modulo, e
     // solo per chi può creare commesse (il venditore di serie no, 25/09/2026),
     // e niente se il preventivo ha già la sua commessa (6/10/2026: una commessa sola per preventivo).
@@ -97,9 +98,17 @@ describe("i moduli seguono il piano, come il Fotovoltaico", () => {
   });
 
   it.each(edili)("$slug: ogni rotta passa dal permesso del modulo", (modulo) => {
-    const rotte = [...ROTTE.matchAll(new RegExp(`<Route path="${modulo.slug}(?:/[^"]*)?" element=\\{([\\s\\S]*?)\\} />`, "g"))];
+    const rotte = [...ROTTE.matchAll(new RegExp(`<Route path="(${modulo.slug}(?:/[^"]*)?)" element=\\{([\\s\\S]*?)\\} />`, "g"))];
     expect(rotte.length).toBeGreaterThanOrEqual(3);
-    for (const [, elemento] of rotte) expect(elemento).toContain(`<FeatureRoute featureKey="${modulo.flag}">`);
+    const codice = moduloDaSlug(modulo.slug);
+    for (const [, percorso, elemento] of rotte) {
+      if (codice && percorso === modulo.slug + "/listino") {
+        // Il vecchio URL è solo un rinvio alla pagina condivisa Manodopera e servizi.
+        expect(elemento).toBe(`<Navigate to={percorsoManodoperaDelModulo("${codice}")} replace />`);
+      } else {
+        expect(elemento).toContain(`<FeatureRoute featureKey="${modulo.flag}">`);
+      }
+    }
   });
 
   it("il permesso di Ristrutturazione esiste, uguale a quello di Bagni", () => {

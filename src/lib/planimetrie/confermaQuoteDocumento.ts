@@ -60,8 +60,24 @@ export function applicaQuotaDocumento(doc: Planimetria, id: string, cm: number, 
       const lungoAsse = r.campo === "larghezza" ? Math.abs(b.y - a.y) < 0.5 : Math.abs(b.x - a.x) < 0.5;
       return lungoAsse && Math.abs(q.lati[i] - attuale) < 0.1 ? [i] : [];
     });
-    if (!candidati.length) throw new Error("La misura totale attraversa più lati: correggila selezionando le pareti del disegno.");
-    nuova = aPlanimetria(impostaLatoStanza(p, c.id, candidati[0], cm), doc, livello.id);
+    const fmt = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 1 });
+    const lati = c.contorno.flatMap((a, i) => {
+      const b = c.contorno[(i + 1) % c.contorno.length];
+      return (r.campo === "larghezza" ? Math.abs(b.y - a.y) < 0.5 : Math.abs(b.x - a.x) < 0.5) ? [q.lati[i]] : [];
+    });
+    // Il disegno ha già la misura verificata: niente da spostare, anche se attraversa più lati.
+    if (Math.abs(attuale - cm) <= 0.05) nuova = doc;
+    // La misura del foglio è un tratto che il disegno ha già (fino a una rientranza): il disegno è giusto,
+    // si conferma con la nota. Prima si accorciava il lato intero e la rientranza spariva.
+    else if (lati.some((l) => Math.abs(l - cm) <= 0.5 && Math.abs(l - attuale) > 0.5)) {
+      return confermaVerifica(doc, id, { valoreCm: attuale, nota: [`Sul foglio ${fmt(cm)} cm: è un tratto, la misura totale sul disegno è ${fmt(attuale)} cm.`, nota].filter(Boolean).join(" ") });
+    } else {
+      if (!candidati.length) {
+        const tratti = [...new Set(lati.map((l) => Math.round(l * 10) / 10))].filter((l) => Math.abs(l - attuale) > 0.5);
+        throw new Error(`Sul disegno la misura totale è ${fmt(attuale)} cm${tratti.length ? `, con tratti da ${tratti.map(fmt).join(", ")} cm` : ""}: ${fmt(cm)} non corrisponde a nessuno. Correggi il lato nell'editor.`);
+      }
+      nuova = aPlanimetria(impostaLatoStanza(p, c.id, candidati[0], cm), doc, livello.id);
+    }
   } else throw new Error("Correggi questo dettaglio direttamente sul disegno.");
   const attuale = valoreSulDisegno(nuova, v);
   if (attuale === null || Math.abs(attuale - cm) > 0.05) throw new Error("La modifica non coincide con la quota richiesta: controlla le pareti nell'editor.");

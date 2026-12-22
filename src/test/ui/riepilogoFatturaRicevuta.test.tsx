@@ -345,7 +345,7 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(await screen.findByText(/viene contabilizzata/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Segna pagata la rata 1" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Segna pagata/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Pagamenti e residuo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Contabilizza e apri il pannello" }));
     const sezione = within(screen.getByLabelText("Pagamenti della fattura"));
     expect(await sezione.findByRole("button", { name: "Registra pagamento" })).toBeVisible();
     expect(finto.rpc).toHaveBeenCalledWith("contabilizza_fattura_ricevuta", { p_fattura_id: "f1" });

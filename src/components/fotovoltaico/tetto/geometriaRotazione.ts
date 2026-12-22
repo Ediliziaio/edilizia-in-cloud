@@ -1,3 +1,4 @@
+import { posaCasa } from "./posaCasa";
 import { dimensioniModulo, normalizzaRotazioneModulo, posizioneModuloValida, type DisegnoCommercialeFv, type FaldaFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 
 export function angoloBordo(f: FaldaFv) {
@@ -49,4 +50,16 @@ export function ingombroFalde(falde: FaldaFv[]) {
       migliore = {larghezza, profondita};
   }
   return {larghezza: +migliore.larghezza.toFixed(2), profondita: +migliore.profondita.toFixed(2)};
+}
+
+import { disponiModuliOttimizzati } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
+export function posaRapidaMappa(piano:DisegnoCommercialeFv,n:number) {
+ const angoli=[...new Set([...piano.falde.map(angoloBordo),0])];
+ let migliore=posaCasa(piano,n)??piano; if(migliore.pannelli.length===n)return migliore;
+ for(const gradi of angoli){
+  const prova=disponiModuliOttimizzati(piano,n,"auto",undefined,gradi);
+  if(prova.pannelli.length>migliore.pannelli.length)migliore=prova;
+  if(migliore.pannelli.length>=n)break;
+ }
+ return migliore;
 }

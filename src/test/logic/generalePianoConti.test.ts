@@ -1,3 +1,4 @@
+import { consuntivoSviluppo } from "@/lib/orders/generali/consuntivoSviluppo";
 import { describe, expect, it } from "vitest";
 import {
   aFinireVoce, calcolaPianoEconomico, capitaleInvestitoOggi, capitaleMassimo, confrontoVoci, distanzaMesi,
@@ -472,5 +473,36 @@ describe("operazione chiusa (20290402110000)", () => {
     expect(p.confronto.totali.costi.stima).toBe(2_597);
     expect(p.confronto.totali.margine.stima).toBe(1_780_000 - 2_597);
     expect(p.budgetCompleto).toBe(true);
+  });
+});
+
+describe("Chiusura sviluppo Magnolia", () => {
+  it("assorbe lo sconto al rogito solo per la vendita univoca senza residuo manuale", () => {
+    const v = voce({id:"A",tipo:"ricavo",categoria:"vendite",figliaId:"f1",importo:330000});
+    const r = riga({id:"r",voceId:"A",fonte:"rogito",tipo:"ricavo",importo:325000});
+    const stima = (voci: VocePiano[], statoVendita="rogitata", righe=[r]) =>
+      confrontoVoci(voci,righe,null,{unita:new Map([["f1",{mq:100,millesimi:null,statoVendita}]])}).totali.ricavi.stima;
+    expect(stima([v])).toBe(325000);
+    expect(stima([v],"compromesso")).toBe(330000);
+    expect(stima([v],"rogitata",[])).toBe(330000);
+    expect(stima([{...v,aFinire:1000}])).toBe(326000);
+    expect(stima([v,{...v,id:"B",importo:1000}])).toBe(331000);
+  });
+
+  it("conta gli oneri una volta e separa capitale, previsioni e rettifiche", () => {
+    const righe = [
+      riga({id:"c",importo:860000,data:"2026-03-01"}),
+      riga({id:"i",importo:18000,fonte:"debito",data:"2026-12-13"}),
+      riga({id:"v",importo:1195000,tipo:"ricavo",data:"2026-12-15"}),
+    ];
+    const m = {id:"1",fonteId:"b",nota:null as string | null,data:"2026-12-13",importo:18000};
+    const c = consuntivoSviluppo(righe,[
+      {...m,tipo:"interessi"}, {...m,tipo:"versamento",importo:500000},
+      {...m,tipo:"rimborso",importo:500000}, {...m,tipo:"interessi",data:"2027-01-01"},
+    ],"2026-12-20");
+    expect(c).toMatchObject({margine:317000,oneri:18000,differenza:0,capitale:0,
+      serie:[{mese:"2026-03",valore:-860000},{mese:"2026-12",valore:317000}]});
+    expect(consuntivoSviluppo([...righe,riga({id:"reso",importo:-12.25})],[],"2026-12-20"))
+      .toMatchObject({margine:317012.25,senzaData:12.25,differenza:-18000});
   });
 });

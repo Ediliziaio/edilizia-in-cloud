@@ -11,6 +11,7 @@ vi.mock("@/lib/dashboardBuilder/hooks", () => ({
  useSaveDashboard: () => ({ mutateAsync: state.save, isPending: false }),
 }));
 vi.mock("@/lib/dashboardBuilder/useResolveLayoutLive", () => ({ useResolveLayoutLive: () => ({ widgets: {}, isFetching: false }) }));
+vi.mock("@/lib/dashboardBuilder/useWidgetArricchiti", () => ({ useWidgetArricchiti: () => ({ widgets: {}, isFetching: false }) }));
 vi.mock("@/components/dashboardBuilder/builder/WidgetPalette", () => ({ WidgetPalette: () => <div>Strumenti widget</div> }));
 vi.mock("@/components/dashboardBuilder/builder/ConfigPanel", () => ({ ConfigPanel: (): null => null }));
 vi.mock("@/components/dashboardBuilder/builder/BuilderGrid", () => ({ BuilderGrid: (): null => null }));

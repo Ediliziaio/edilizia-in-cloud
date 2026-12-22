@@ -39,7 +39,7 @@ export function useVariationWorkflow(order: string, company: string) {
     refreshFinancialQueries(queryClient);
     if (lavori) refreshWorkQueries(queryClient, order, company);
     await Promise.all([
-      ["ordini-variazione", order], ["generale-varianti"], ["order-attachments", order], ["marginalita-cantieri"], ["marginalita-widget"], ["order-marginality", order],
+      ["ordini-variazione", order], ["varianti-fasi", order], ["generale-varianti"], ["order-attachments", order], ["marginalita-cantieri"], ["marginalita-widget"], ["order-marginality", order],
     ].map(queryKey => queryClient.invalidateQueries({ queryKey })));
   }, [queryClient, order, company]);
   const request = async (id: string, action: string, payload: Record<string, unknown> = {}) => {

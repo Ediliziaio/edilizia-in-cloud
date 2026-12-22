@@ -22,7 +22,7 @@ export function fatturePerSalSub(sal: readonly SalCtrl[], fatture: readonly Fatt
 
 export const valoriPivaSub = (chiave: string) => /^\d{11}$/.test(chiave) ? [chiave, `IT${chiave}`] : chiave ? [chiave] : [];
 
-export type FatturaContrattoSub = FatturaCtrl & { cedente_ragione_sociale?: string | null };
+export type FatturaContrattoSub = FatturaCtrl & { costo?: { is_paid: boolean | null } | null; cedente_ragione_sociale?: string | null };
 export type ContestoFattureSalSub = {
   contratto: ContrattoCtrl;
   altriContratti?: ContrattoCtrl[];

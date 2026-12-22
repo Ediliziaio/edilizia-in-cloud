@@ -81,16 +81,29 @@ describe("Manodopera e servizi: voci da prezziario regionale", () => {
     changeFormControl(screen.getByRole("textbox", { name: "Cerca tra le voci" }), { target: { value: "Molise 2026" } });
     expect(screen.getByText("Posa finestra")).toBeInTheDocument();
     changeFormControl(screen.getByRole("textbox", { name: "Cerca tra le voci" }), { target: { value: "" } });
-    changeFormControl(screen.getByRole("combobox", { name: "Filtra per categoria regionale" }), { target: { value: "A · Demolizioni" } });
+    changeFormControl(screen.getByRole("combobox", { name: "Filtra per capitolo" }), { target: { value: "A · Demolizioni" } });
     expect(screen.queryByText("Trasporto cantiere")).toBeNull();
-    expect(screen.getByText("Categoria regionale: A · Demolizioni")).toBeInTheDocument();
+    expect(screen.getByText("Capitolo: A · Demolizioni")).toBeInTheDocument();
+  });
+  it("una voce sta su una riga sola, con codice, area, gruppo e capitolo ciascuno nella sua colonna", async () => {
+    state.tabelle.tariffe_aziendali = VOCI.map(v => v.id === "t1" ? { ...v, codice: "REG.001", custom_field_values: { _prezzario: { capitolo_nome: "A · Demolizioni" } } } : v);
+    apri(); await caricata();
+    for (const colonna of ["Codice", "Nome", "Tipo", "Area", "Gruppo", "Capitolo", "UM", "Vendita", "Costo", "Margine", "Ricarico"]) {
+      expect(screen.getByRole("columnheader", { name: new RegExp(`^${colonna}`) })).toBeInTheDocument();
+    }
+    const riga = screen.getByText("Posa finestra").closest("tr")!;
+    const celle = within(riga).getAllByRole("cell").map((c) => c.textContent);
+    expect(celle).toContain("REG.001");
+    expect(celle).toContain("A · Demolizioni");
+    // Nessuna voce ha una squadra o un subappaltatore: la colonna non c'è.
+    expect(screen.queryByRole("columnheader", { name: /Chi la esegue/ })).toBeNull();
   });
   it("una selezione per azioni in blocco si azzera al cambio di categoria", async () => {
     state.tabelle.tariffe_aziendali = VOCI.map(v => v.id === "t1" ? { ...v, custom_field_values: { _prezzario: { capitolo_nome: "A · Demolizioni" } } } : v);
     apri(); await caricata();
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona Posa finestra" }));
     expect(screen.getByText("1 voce selezionata")).toBeInTheDocument();
-    changeFormControl(screen.getByRole("combobox", { name: "Filtra per categoria regionale" }), { target: { value: "A · Demolizioni" } });
+    changeFormControl(screen.getByRole("combobox", { name: "Filtra per capitolo" }), { target: { value: "A · Demolizioni" } });
     expect(screen.queryByText("1 voce selezionata")).toBeNull();
   });
 });
@@ -139,16 +152,16 @@ describe("Manodopera e servizi: una sola testata", () => {
     expect(testoPagina()).not.toContain("Scegli l'area e la lavorazione");
   });
 
-  it("una fila di schede: Manodopera e servizi, Impianti, Interventi, Prezzi di manutenzione", async () => {
+  it("una fila di schede: Manodopera e servizi, Manutenzione impianti", async () => {
     apri(); await caricata();
-    const schede = screen.getAllByRole("tab").slice(0, 4);
-    expect(schede.map((s) => s.textContent)).toEqual(["Manodopera e servizi", "Impianti", "Interventi", "Prezzi di manutenzione"]);
+    const schede = screen.getAllByRole("tab").slice(0, 2);
+    expect(schede.map((s) => s.textContent)).toEqual(["Manodopera e servizi", "Manutenzione impianti"]);
     expect(schede[0]).toHaveAttribute("aria-selected", "true");
   });
 
   it("«Importa / Esporta» e «Nuova voce» stanno sulla riga delle schede, a destra", async () => {
     apri(); await caricata();
-    const schede = screen.getByRole("tablist", { name: /Manodopera e servizi, impianti/ });
+    const schede = screen.getByRole("tablist", { name: /Manodopera e servizi, manutenzione/ });
     const riga = schede.parentElement as HTMLElement;
     expect(within(riga).getByRole("button", { name: "Importa / Esporta" })).toBeInTheDocument();
     expect(within(riga).getByRole("button", { name: "Nuova voce" })).toBeInTheDocument();
@@ -214,10 +227,10 @@ describe("Manodopera e servizi: i numeri e l'avviso delle basi in una riga", () 
   });
   it("quante voci, margine medio, sotto soglia e basi da completare stanno nello stesso riquadro", async () => {
     apri(); await caricata();
-    const completa = screen.getByRole("button", { name: "Completa le basi" });
+    const completa = screen.getByRole("button", { name: /^Completa \d+ lavorazion/ });
     const riquadro = contenitoreComune(screen.getByText("voci"), completa)!;
     expect(within(riquadro).getByText("Margine medio")).toBeInTheDocument();
-    expect(within(riquadro).getByText(/Hai 1 lavorazione standard da personalizzare/)).toBeInTheDocument();
+    expect(completa).toHaveTextContent("Completa 1 lavorazione standard");
     expect(within(riquadro).getByRole("button", { name: /sotto soglia/ })).toBeInTheDocument();
     // è solo la riga dei numeri: niente filtri né tabella dentro
     expect(riquadro.querySelector("table, input")).toBeNull();
@@ -225,14 +238,14 @@ describe("Manodopera e servizi: i numeri e l'avviso delle basi in una riga", () 
 
   it("la spiegazione delle basi resta, collegata al pulsante", async () => {
     apri(); await caricata();
-    expect(screen.getByRole("button", { name: "Completa le basi" })).toHaveAccessibleDescription(
+    expect(screen.getByRole("button", { name: /^Completa \d+ lavorazion/ })).toHaveAccessibleDescription(
       "Apri una voce, controlla cosa comprende e imposta i tuoi prezzi. Le basi non sono attive nei preventivi.",
     );
   });
 
   it("«Completa le basi» mostra solo le basi da completare", async () => {
     apri(); await caricata();
-    fireEvent.click(screen.getByRole("button", { name: "Completa le basi" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Completa \d+ lavorazion/ }));
     await waitFor(() => expect(screen.getByText("Base di posa")).toBeInTheDocument());
     expect(screen.queryByText("Posa finestra")).toBeNull();
     expect(screen.getByText("Stato: basi da completare")).toBeInTheDocument();
@@ -241,8 +254,8 @@ describe("Manodopera e servizi: i numeri e l'avviso delle basi in una riga", () 
   it("senza basi da completare non c'è nessun avviso", async () => {
     state.tabelle.tariffe_aziendali = VOCI.filter((v) => v.id !== "t4");
     apri(); await caricata();
-    expect(screen.queryByRole("button", { name: "Completa le basi" })).toBeNull();
-    expect(screen.queryByText(/lavorazion[ei] standard da personalizzare/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Completa \d+ lavorazion/ })).toBeNull();
+    expect(screen.queryByText(/lavorazion[ei] standard/)).toBeNull();
   });
 
   it("«N sotto soglia» filtra le voci sotto il margine minimo", async () => {
@@ -278,7 +291,7 @@ describe("Manodopera e servizi: l'area di lavoro si sceglie una volta sola", () 
     const tabella = screen.getByRole("table");
     const comandi = Array.from(document.querySelectorAll("button, a[href], input, select:not([aria-hidden=true]), [role='tab'], [role='combobox'], summary"));
     const davanti = comandi.filter((c) => Boolean(c.compareDocumentPosition(tabella) & Node.DOCUMENT_POSITION_FOLLOWING));
-    // 4 schede + «Importa / Esporta» + «Nuova voce» + «2 sotto soglia» + «Completa le basi» + la ricerca + 5 filtri
+    // 2 schede + «Importa / Esporta» + «Nuova voce» + «2 sotto soglia» + «Completa le basi» + la ricerca + 5 filtri
     // + 3 schede di gruppo = 17. Con gli stessi dati la pagina di prima ne aveva 29: due schede, i quattro pulsanti
     // e le due scorciatoie, il titolo «Aree di lavoro» con i suoi 13 pulsanti, la ricerca, i filtri, i gruppi.
     expect(davanti.length).toBeLessThanOrEqual(17);
@@ -387,7 +400,7 @@ describe("Manodopera e servizi: nomi per chi usa il lettore di schermo e parole 
 
   it("anche per le voci archiviate: «Riattiva …»", async () => {
     apri(); await caricata();
-    fireEvent.click(screen.getByRole("button", { name: "Completa le basi" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Completa \d+ lavorazion/ }));
     await waitFor(() => expect(screen.getByText("Base di posa")).toBeInTheDocument());
     expect(screen.getByRole("switch", { name: "Riattiva Base di posa" })).not.toBeChecked();
   });
@@ -551,7 +564,7 @@ describe("Manodopera e servizi: da telefono", () => {
     larghezza(375);
     apri(); await caricata();
     expect(screen.getByText("Filtri")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Completa le basi" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Completa \d+ lavorazion/ }));
     await waitFor(() => expect(screen.getByText("Filtri (1)")).toBeInTheDocument());
   });
 

@@ -373,7 +373,7 @@ export default function AdminRoutesContainer() {
         <Route path="marketing/clienti-servizio" element={<RequireAdminPermission permission="can_manage_marketing"><AdminServiceClients /></RequireAdminPermission>} />
         <Route path="marketing/contatti" element={<RequireAdminPermission permission="crm_operatore"><AdminMarketingContacts /></RequireAdminPermission>} />
         <Route path="marketing/contatti/:id" element={<RequireAdminPermission permission="crm_operatore"><AdminMarketingContactDetail /></RequireAdminPermission>} />
-        <Route path="marketing/lead-scraper" element={<RequireAdminPermission permission="can_manage_marketing"><AdminLeadScraper /></RequireAdminPermission>} />
+        <Route path="marketing/lead-scraper" element={<RequireAdminPermission permission="super_admin"><AdminLeadScraper /></RequireAdminPermission>} />
         <Route path="marketing/opportunita" element={<RequireAdminPermission permission="crm_operatore"><AdminMarketingOpportunities /></RequireAdminPermission>} />
         <Route path="marketing/calendario" element={<RequireAdminPermission permission="crm_operatore"><AdminMarketingCalendar /></RequireAdminPermission>} />
         <Route path="marketing/email" element={<RequireAdminPermission permission="can_manage_marketing"><AdminEmailMarketing /></RequireAdminPermission>} />

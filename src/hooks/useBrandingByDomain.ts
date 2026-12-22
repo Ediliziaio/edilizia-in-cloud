@@ -7,6 +7,9 @@ export interface DomainBranding {
   company_id: string;
   platform_name: string | null;
   primary_color: string | null;
+  /** «Colore dei bottoni e delle evidenze». Vuoto = come il marchio. */
+  secondary_color: string | null;
+  accent_color: string | null;
   login_bg_color: string | null;
   login_logo_url: string | null;
   login_title: string | null;
@@ -96,7 +99,7 @@ export function useBrandingByDomain() {
       // Try custom_domain match first
       const { data: byDomain } = await supabase
         .from("company_branding" as never)
-        .select("id, company_id, platform_name, primary_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
+        .select("id, company_id, platform_name, primary_color, secondary_color, accent_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
         .eq("custom_domain", hostname)
         .eq("custom_domain_verified", true)
         .eq("is_active", true)
@@ -109,7 +112,7 @@ export function useBrandingByDomain() {
       if (sub) {
         const { data: bySub } = await supabase
           .from("company_branding" as never)
-          .select("id, company_id, platform_name, primary_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
+          .select("id, company_id, platform_name, primary_color, secondary_color, accent_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
           .eq("subdomain", sub)
           .eq("is_active", true)
           .maybeSingle();

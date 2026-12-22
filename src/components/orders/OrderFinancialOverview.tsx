@@ -22,6 +22,11 @@ interface Props {
   fatture?: { fatturato: number | null; residuo: number | null; incassato: number | null } | null;
   rateSal?: {incassato:number; residuo:number} | null;
   salConfermato?: number | null;
+  /**
+   * Contratti di subappalto firmati e non ancora maturati, senza IVA (subappaltiNonMaturati sul
+   * quadro dei pagamenti che la pagina ha già caricato). null = non ancora noto.
+   */
+  subappaltiNonMaturati?: number | null;
   onOpenOrders?: () => void;
   onOpenCosts?: () => void;
   onOpenSal?: () => void;
@@ -82,6 +87,7 @@ export function OrderFinancialOverview(props: Props) {
     provvigioni: actual.commissions,
     costiReali: actual.costs,
     margineReale: actual.margin,
+    impegniNonMaturati: canViewCosts ? props.subappaltiNonMaturati ?? 0 : 0,
   });
   const grossAmount = props.totalePattuitoConIvaMista ?? calculateGrossFromNet(totalAmount, vatRate).grossAmount;
   const etichettaIva = props.totalePattuitoConIvaMista == null
@@ -97,7 +103,13 @@ export function OrderFinancialOverview(props: Props) {
       : quality.status === "ready" ? t("Sui costi registrati") : quality.issues[0]?.label ?? quality.label;
   const budgetCompleto = previstoReady && !!numeri.previsto && !previsto.senzaFaseIncompleto && previsto.lavorazioniSenzaPrevisto === 0;
   const fine = budgetCompleto && realeReady ? numeri.aFinire : null;
+  const spesoPct = fine?.spesoPct ?? 0;
   const scarto = budgetCompleto ? numeri.scostamento : null;
+  // 18/12/2026: un subappalto firmato è costo certo anche a maturato zero. Se porta i costi oltre
+  // il previsto, o se il previsto è incompleto, il margine previsto da solo promette troppo: sotto
+  // si scrive dove si arriva a fine lavori («al massimo» quando manca il budget di qualche lavorazione).
+  const fineConSubappalti = costiReady && previstoReady && ricavo > 0 && numeri.aFinire && numeri.aFinire.impegniNonMaturati > 0.005 ? numeri.aFinire : null;
+  const avvisoFine = fineConSubappalti && (!budgetCompleto || fineConSubappalti.oltrePrevisto) ? fineConSubappalti : null;
   const scartoFatture = canViewAmounts ? scartoDocumenti(props.fatture) : null;
   const saldo = !scartoFatture && quadro && paymentReady && canViewAmounts ? saldoCassa(props.collectedGross, quadro.pagato) : null;
   const confronto = realeReady && canViewAmounts && canViewCosts && distinzioneDisponibile
@@ -112,7 +124,7 @@ export function OrderFinancialOverview(props: Props) {
       ? t("Sui costi registrati")
     : scarto > 0.5
       ? t("Oltre il previsto di {importo}", { importo: formatCurrency(scarto) })
-      : t(conImpegni ? "Coperto da costi e impegni il {percentuale}% del previsto · restano {importo}" : "Speso il {percentuale}% del previsto · restano {importo}", { percentuale: fine.spesoPct, importo: formatCurrency(fine.residuo) });
+      : t(conImpegni ? "Coperto da costi e impegni il {percentuale}% del previsto · restano {importo}" : "Speso il {percentuale}% del previsto · restano {importo}", { percentuale: spesoPct, importo: formatCurrency(fine.residuo) });
   const previstoHint = !previstoReady
     ? previsto.isError ? t("Lavorazioni non disponibili") : t("Caricamento lavorazioni…")
     : !numeri.previsto
@@ -162,9 +174,16 @@ export function OrderFinancialOverview(props: Props) {
               label={t("Margine previsto")}
               value={previstoReady && numeri.previsto && !margineIgnoto ? formatCurrency(numeri.previsto.margine) : "—"}
               aside={previstoReady && numeri.previsto && !margineIgnoto ? pctTesto(numeri.previsto.marginePct) : undefined}
-              hint={previstoReady && numeri.previsto && !margineIgnoto ? t("Se i costi restano quelli previsti") : budgetCompleto ? t("Verifica i dati economici") : t("Completa il budget nelle lavorazioni")}
-              tone={previstoReady && numeri.previsto && !margineIgnoto ? toneMargine(numeri.previsto.margine, numeri.previsto.lavorazioniSenzaPrevisto > 0) : "text-white"}
-              onClick={!budgetCompleto && props.onOpenBudget ? props.onOpenBudget : props.onOpenEconomics}
+              hint={avvisoFine
+                ? `${t("Contati {importo} di subappalti a contratto non ancora maturati", { importo: formatCurrency(avvisoFine.impegniNonMaturati) })}${budgetCompleto ? "" : ` · ${t("Completa il budget nelle lavorazioni")}`}`
+                : previstoReady && numeri.previsto && !margineIgnoto ? t("Se i costi restano quelli previsti") : budgetCompleto ? t("Verifica i dati economici") : t("Completa il budget nelle lavorazioni")}
+              evidenza={avvisoFine
+                ? t(budgetCompleto ? "A fine lavori ≈ {importo} · {percentuale}" : "A fine lavori al massimo {importo} · {percentuale}", { importo: formatCurrency(avvisoFine.margine), percentuale: pctTesto(avvisoFine.marginePct) })
+                : undefined}
+              evidenzaTono={avvisoFine && avvisoFine.margine < 0 ? "text-red-200" : "text-amber-200"}
+              evidenzaSempre
+              tone={previstoReady && numeri.previsto && !margineIgnoto ? toneMargine(numeri.previsto.margine, numeri.previsto.lavorazioniSenzaPrevisto > 0 || !!avvisoFine) : "text-white"}
+              onClick={avvisoFine ? props.onOpenEconomics : !budgetCompleto && props.onOpenBudget ? props.onOpenBudget : props.onOpenEconomics}
             />
           </>}
         </div>
@@ -177,9 +196,9 @@ export function OrderFinancialOverview(props: Props) {
               label={distinzioneDisponibile ? t("Costi registrati") : t("Costi e impegni")}
               value={costiReady && (!distinzioneDisponibile || impegno <= actual.costs || !conImpegni) ? formatCurrency(distinzioneDisponibile ? actual.costs - impegno : actual.costs) : "—"}
               hint={distinzioneDisponibile && conImpegni && impegno > actual.costs ? t("Impegni da riconciliare") : costiHint}
-              progresso={fine ? Math.min(100, fine.spesoPct) : undefined}
+              progresso={fine ? Math.min(100, spesoPct) : undefined}
               progressoNome={conImpegni ? t("Previsto coperto da costi e impegni") : t("Previsto già speso")}
-              progressoColore={fine ? (fine.spesoPct > 100 ? "bg-red-400" : fine.spesoPct > 90 ? "bg-amber-400" : "bg-sky-400") : undefined}
+              progressoColore={fine ? (spesoPct > 100 ? "bg-red-400" : spesoPct > 90 ? "bg-amber-400" : "bg-sky-400") : undefined}
               onClick={props.onOpenEconomics}
             />
             <Cella label={props.chiusa ? t("Margine finale") : t("Margine su SAL")} value={confronto && (!props.chiusa || finaleVerificabile) ? formatCurrency(confronto.margine) : "—"}
@@ -244,9 +263,11 @@ function Etichetta({ titolo, sotto }: { titolo: string; sotto: string }) {
   );
 }
 
-function Cella({ label, value, aside, hint, dettaglio, tone = "text-white", evidenza, evidenzaTitolo, evidenzaTono = "text-orange-200", progresso, progressoNome, progressoColore = "bg-emerald-400", onClick, apri }: {
+function Cella({ label, value, aside, hint, dettaglio, tone = "text-white", evidenza, evidenzaTitolo, evidenzaTono = "text-orange-200", evidenzaSempre, progresso, progressoNome, progressoColore = "bg-emerald-400", onClick, apri }: {
   label: string; value: string; aside?: string; hint: string; dettaglio?: string; tone?: string;
   evidenza?: string; evidenzaTitolo?: string; evidenzaTono?: string;
+  /** L'evidenza resta anche su telefono: è un avviso, non un dettaglio. */
+  evidenzaSempre?: boolean;
   progresso?: number; progressoNome?: string; progressoColore?: string;
   onClick: () => void; apri?: boolean;
 }) {
@@ -261,7 +282,7 @@ function Cella({ label, value, aside, hint, dettaglio, tone = "text-white", evid
         <span className={`commessa-summary-value text-base font-bold leading-tight tabular-nums max-sm:text-[14px] break-words ${tone}`}>{value}</span>
         {aside && <span className={`text-xs font-semibold tabular-nums max-sm:text-[11px] ${tone}`}>{aside}</span>}
       </span>
-      {evidenza && <span title={evidenzaTitolo} className={`mt-1 block text-xs font-semibold tabular-nums ${evidenzaTono} max-sm:hidden`}>{evidenza}</span>}
+      {evidenza && <span title={evidenzaTitolo} className={`mt-1 block text-xs font-semibold tabular-nums ${evidenzaTono} ${evidenzaSempre ? "" : "max-sm:hidden"}`}>{evidenza}</span>}
       {progresso !== undefined && (
         <span role="progressbar" aria-label={progressoNome} aria-valuenow={Math.round(progresso)} aria-valuemin={0} aria-valuemax={100}
           className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/15">

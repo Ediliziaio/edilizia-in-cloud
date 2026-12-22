@@ -2,7 +2,8 @@ import {ZoneFoto,useRenderHistory} from "@/components/render/ZoneFoto";
 import type {RenderBox} from "../../../shared/render-quality/regions";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -669,6 +670,7 @@ export default function RenderBagnoNew() {
         currentStep={step}
         accent="blue"
       />
+      {step === 1 && <p className="text-xs text-muted-foreground">{t("Hai una pianta del bagno? Il render dal progetto rispetta le misure.")} <Link className="font-medium underline" to={percorsiPlanimetrie.elenco}>{t("Apri le planimetrie")}</Link></p>}
       {/* Telefono: il saldo non occupa una riga (se finisce, avvisa il RenderCreditGate). */}
       <div className="flex justify-end max-md:hidden">
         <RenderCreditsWidget />

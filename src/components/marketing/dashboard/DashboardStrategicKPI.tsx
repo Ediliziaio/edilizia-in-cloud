@@ -7,6 +7,7 @@ import { TrendingUp, TrendingDown, Minus, Euro, Trophy, Target, CalendarCheck, B
 import { cn } from "@/lib/utils";
 import type { KpiData, KpiPrevData } from "@/hooks/useMarketingDashboard";
 import { formatValue, calcDelta } from "./utils";
+import { tassiDashboard } from "./tassiDashboard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -32,8 +33,8 @@ const STRATEGIC_CARDS: StrategicCard[] = [
   { key: "contracts_won", label: "Vendite", tooltip: "Preventivi firmati più opportunità vinte senza preventivo", icon: Trophy, format: "number", target: 10, accentClass: "text-amber-600 dark:text-amber-400", borderClass: "border-l-amber-500", progressClass: "[&>div]:bg-amber-500" },
   { key: "pipeline_active_value", label: "Pipeline Attiva", tooltip: "Valore delle opportunità aperte oggi", icon: BarChart3, format: "currency", accentClass: "text-blue-600 dark:text-blue-400", borderClass: "border-l-blue-500", progressClass: "[&>div]:bg-blue-500" },
   { key: "forecast_30d", label: "Forecast 30gg", tooltip: "Stima: tasso chiusura × ticket medio × opportunità in fasi avanzate", icon: Zap, format: "currency", accentClass: "text-violet-600 dark:text-violet-400", borderClass: "border-l-violet-500", progressClass: "[&>div]:bg-violet-500" },
-  { key: "close_rate", label: "Tasso Chiusura", tooltip: "Vinte ÷ (vinte + perse) × 100, solo opportunità — le scartate non contano", icon: Target, format: "percent", target: 30, accentClass: "text-rose-600 dark:text-rose-400", borderClass: "border-l-rose-500", progressClass: "[&>div]:bg-rose-500" },
-  { key: "show_rate", label: "Show Rate", tooltip: "Effettuati ÷ (effettuati + no-show) × 100 — gli appuntamenti da esitare non contano", icon: CalendarCheck, format: "percent", target: 75, accentClass: "text-cyan-600 dark:text-cyan-400", borderClass: "border-l-cyan-500", progressClass: "[&>div]:bg-cyan-500" },
+  { key: "close_rate", label: "Vinte su chiuse", tooltip: "Vinte ÷ (vinte + perse) × 100, solo opportunità — le scartate non contano", icon: Target, format: "percent", target: 30, accentClass: "text-rose-600 dark:text-rose-400", borderClass: "border-l-rose-500", progressClass: "[&>div]:bg-rose-500" },
+  { key: "show_rate", label: "Show rate (esitati)", tooltip: "Effettuati ÷ (effettuati + no-show) × 100 — gli appuntamenti da esitare non contano", icon: CalendarCheck, format: "percent", target: 75, accentClass: "text-cyan-600 dark:text-cyan-400", borderClass: "border-l-cyan-500", progressClass: "[&>div]:bg-cyan-500" },
 ];
 
 export const DashboardStrategicKPI = memo(function DashboardStrategicKPI({ kpi, kpiPrev, isLoading }: Props) {
@@ -56,14 +57,21 @@ export const DashboardStrategicKPI = memo(function DashboardStrategicKPI({ kpi, 
     <TooltipProvider delayDuration={200}>
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
         {STRATEGIC_CARDS.map(c => {
-          const value = Number(kpi?.[c.key] ?? 0);
+          // un tasso senza base (nessuna opportunità chiusa, nessun appuntamento con
+          // l'esito) non è 0%: è «nessun dato», senza confronto e senza barra
+          const tassi = tassiDashboard(kpi);
+          const tassiPrima = tassiDashboard(kpiPrev);
+          const valoreTasso = c.key === "close_rate" ? tassi.vinteSuChiuse : c.key === "show_rate" ? tassi.showRateEsitati : undefined;
+          const primaTasso = c.key === "close_rate" ? tassiPrima.vinteSuChiuse : c.key === "show_rate" ? tassiPrima.showRateEsitati : undefined;
+          const value: number | null = valoreTasso !== undefined ? valoreTasso : Number(kpi?.[c.key] ?? 0);
           // senza un valore del periodo precedente (forecast) niente confronto:
           // contro zero dava sempre «100% vs prec.»
           // la pipeline e il forecast sono una foto di oggi: niente confronto col periodo prima
-          const prevRaw = c.key === "pipeline_active_value" || c.key === "forecast_30d" ? null : kpiPrev?.[c.key];
-          const delta = prevRaw == null ? null : calcDelta(value, Number(prevRaw));
+          const prevRaw = c.key === "pipeline_active_value" || c.key === "forecast_30d" ? null : primaTasso !== undefined ? primaTasso : kpiPrev?.[c.key];
+          // base 0 nel periodo prima: nessuna variazione (era «100% vs prec.»)
+          const delta = prevRaw == null || value === null ? null : calcDelta(value, Number(prevRaw));
           const Icon = c.icon;
-          const targetPct = c.target ? Math.min((value / c.target) * 100, 100) : null;
+          const targetPct = c.target && value !== null ? Math.min((value / c.target) * 100, 100) : null;
 
           return (
             <Tooltip key={c.key}>

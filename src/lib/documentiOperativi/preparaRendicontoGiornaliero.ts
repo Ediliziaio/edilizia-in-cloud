@@ -62,6 +62,7 @@ export function documentoDaRendiconto(
       prezzo: r.prezzo_unitario,
       importo: importoRiga(r),
       gruppo: c.titolo,
+      categoriaRendiconto: r.categoria,
       data: testata.data,
       // Il viaggio è il contenuto della riga di trasporto: senza, al committente resta «Trasporto».
       nota: [viaggioInParole(r.viaggio), r.note].filter(Boolean).join(" · ") || null,
@@ -108,12 +109,13 @@ export function documentoDaRendiconto(
  *   prezzi la comprendono già;
  * - niente di tutto questo → come prima: importi IVA esclusa.
  */
-export async function ivaDellaCommessa(orderId: string): Promise<Pick<DocumentoOperativo, "inversioneContabile" | "ivaRendiconto">> {
+export async function ivaDellaCommessa(orderId: string, rigorosa = false): Promise<Pick<DocumentoOperativo, "inversioneContabile" | "ivaRendiconto">> {
   try {
     const iva = await leggiIvaRendiconto(orderId);
     if (iva.inversione) return { inversioneContabile: true };
     return iva.iva_pct != null ? { ivaRendiconto: { pct: Number(iva.iva_pct), compresa: !!iva.iva_compresa } } : {};
-  } catch {
+  } catch (error) {
+    if (rigorosa) throw error;
     return {}; // Il PDF esce lo stesso: senza la scelta si stampa il totale IVA esclusa di sempre.
   }
 }

@@ -10,7 +10,6 @@ import {
   fetchMetricCatalog,
   getDashboard,
   getMyCruscottoDashboard,
-  getMetric,
   listCompanyMembers,
   listCompanyRoleDashboards,
   listDashboardTemplates,
@@ -24,6 +23,15 @@ import {
   unsetDashboardUserAccess,
   updateDashboardScope,
 } from "./api";
+import {
+  minutoCorrente,
+  opzioniRichiesta,
+  perIlBatch,
+  pianiDelLayout,
+  richiesteInPiu,
+  seminaDalBatch,
+  STALE_DATI_DASHBOARD,
+} from "./richiesteCondivise";
 import type {
   Aggregation,
   AppRole,
@@ -39,20 +47,6 @@ const KEYS = {
   one: (id: string) => ["dashboard-builder", "one", id] as const,
   resolve: (id: string, override?: WidgetFilter | null) =>
     ["dashboard-builder", "resolve", id, override ?? {}] as const,
-  metric: (
-    id: string,
-    filters?: WidgetFilter,
-    agg?: Aggregation | null,
-    bd?: BreakdownDim,
-  ) =>
-    [
-      "dashboard-builder",
-      "metric",
-      id,
-      filters ?? {},
-      agg ?? "default",
-      bd ?? "none",
-    ] as const,
 } as const;
 
 export function useMetricCatalog() {
@@ -80,24 +74,45 @@ export function useDashboard(dashboardId: string | null | undefined) {
   });
 }
 
+/**
+ * Il batch di una dashboard salvata: tutti i widget in una chiamata.
+ *
+ * Tappa 8: nella stessa chiamata viaggiano anche le letture che il valore dei widget non dà
+ * (confronti, operandi delle formule, valori sul periodo bloccato). Per sapere quali sono
+ * serve il layout, quindi il batch parte appena `get_dashboard` ha risposto (la stessa
+ * lettura di `useDashboard`, condivisa: non è una richiesta in più). I risultati in più
+ * finiscono nella cache delle richieste singole, dove `useWidgetArricchiti` li trova già.
+ * Se il database non li restituisce (funzione di prima) le letture singole partono da sole.
+ */
 export function useResolveDashboard(
   dashboardId: string | null | undefined,
   overrideFilters?: WidgetFilter | null,
 ) {
+  const qc = useQueryClient();
+  const dash = useDashboard(dashboardId);
+  const layout = dash.data?.version?.layout;
   return useQuery({
     queryKey: dashboardId
       ? KEYS.resolve(dashboardId, overrideFilters)
       : ["dashboard-builder", "resolve", "none"],
-    queryFn: () =>
-      resolveDashboard({
+    queryFn: async () => {
+      const inPiu = richiesteInPiu(pianiDelLayout(layout, overrideFilters));
+      const adesso = minutoCorrente();
+      const esito = await resolveDashboard({
         dashboardId: dashboardId as string,
         overrideFilters,
-      }),
-    enabled: !!dashboardId,
-    staleTime: 15 * 1000,
+        richieste: perIlBatch(inPiu, adesso),
+      });
+      seminaDalBatch(qc, inPiu, esito.extra, adesso);
+      return esito;
+    },
+    // Se il layout non si legge il batch parte lo stesso, senza letture in più.
+    enabled: !!dashboardId && !dash.isPending,
+    staleTime: STALE_DATI_DASHBOARD,
   });
 }
 
+/** Una metrica sola. Stessa chiave delle altre letture della dashboard: se è già a schermo non riparte. */
 export function useMetric(args: {
   metricId: string | null;
   filters?: WidgetFilter;
@@ -106,20 +121,12 @@ export function useMetric(args: {
   enabled?: boolean;
 }) {
   const enabled = args.enabled !== false && !!args.metricId;
-  return useQuery({
-    queryKey: args.metricId
-      ? KEYS.metric(args.metricId, args.filters, args.aggregation, args.breakdown)
-      : ["dashboard-builder", "metric", "none"],
-    queryFn: () =>
-      getMetric({
-        metricId: args.metricId as string,
-        filters: args.filters,
-        aggregation: args.aggregation,
-        breakdown: args.breakdown,
-      }),
-    enabled,
-    staleTime: 30 * 1000,
-  });
+  return useQuery(opzioniRichiesta({
+    metric: args.metricId ?? "",
+    filters: args.filters ?? {},
+    aggregation: args.aggregation ?? null,
+    breakdown: args.breakdown ?? "none",
+  }, enabled));
 }
 
 export function useSaveDashboard() {

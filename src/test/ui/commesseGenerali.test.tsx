@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   riepilogo: null as RiepilogoGenerale | null,
   unita: undefined as undefined | { unita: { mq: number | null; divisaIl?: string }[] },
   piano: null as ReturnType<typeof calcolaPianoEconomico> | null,
+  fotografie: [] as { mese: string; ricaviPrevisti: number; costiPrevisti: number; ricaviStima: number; costiStima: number }[],
   mobile: false,
   contratto: undefined as undefined | { contratto: { importoBase: number; ribassoPct: number; oneriSicurezza: number }; atti: never[]; sal: { diContratto: boolean; stato: string; numero: number; cumulativo: number; netto: number; al: string | null }[] },
   canEditOrders: true,
@@ -32,8 +33,16 @@ vi.mock("@/hooks/useQuoteCostiComuni", () => ({
 }));
 
 vi.mock("@/hooks/useUnitaDalPiano", () => ({ useUnitaDalPiano: (): null => null }));
+// La vista «Con IVA» resta spenta qui: la provano generaleIvaScheda.test.tsx e generalePianoIva.test.ts.
+vi.mock("@/hooks/useIvaPiano", () => ({
+  chiaveIvaPiano: (id: string | undefined) => ["generale-piano-iva", id],
+  useConIvaRicordato: (): [boolean, (v: boolean) => void] => [false, () => undefined],
+  usePianoInVista: (piano: unknown) => ({ piano, conIva: null as unknown, caricamento: false, errore: false, riprova: (): void => undefined }),
+}));
 vi.mock("@/hooks/useGeneralePiano", () => ({
   useGeneralePianoNumeri: () => ({ piano: m.piano, voci: [] as never[], inVista: m.piano ? { stato: "bozza" } : null }),
+  // Le fotografie di fine mese, per il grafico dell'utile in Panoramica.
+  useFotografieGenerale: () => ({ data: m.fotografie, isLoading: false, isError: false }),
   // Il confronto computo / business plan della scheda Progetto: qui nessuna versione del piano.
   useVersioniPiano: (): { data: [] } => ({ data: [] }),
   useVociPiano: (): { data: [] } => ({ data: [] }),
@@ -46,7 +55,7 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => m.mobile }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: m.canEditOrders, isLoading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: {} }) }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: () => ({ data: {} }) }));
 vi.mock("@/components/orders/generali/CollegaCommesseDialog", () => ({ CollegaCommesseDialog: (): null => null }));
 vi.mock("@/components/orders/generali/ModificaGeneraleDialog", () => ({ ModificaGeneraleDialog: (): null => null }));
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -112,6 +121,7 @@ const IndirizzoAttuale = () => <output aria-label="Indirizzo attuale">{useLocati
 
 beforeEach(() => {
   m.piano = null;
+  m.fotografie = [];
   m.riepilogo = riepilogo();
   m.mobile = false;
   m.contratto = undefined;
@@ -190,6 +200,28 @@ describe("la pagina della commessa generale", () => {
     expect(screen.queryByText("Valore del contratto")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Dettaglio dei numeri|Importi per lavoro/ })).not.toBeInTheDocument();
     expect(screen.getAllByText("Avanzamento").length).toBeGreaterThan(0);
+  });
+
+  it("l'utile mese per mese sta in Panoramica, con la prima fotografia e la nota che cresce a fine mese", () => {
+    m.fotografie = [{ mese: "2026-11", ricaviPrevisti: 1000, costiPrevisti: 700, ricaviStima: 1000, costiStima: 760 }];
+    disegna();
+    const grafico = screen.getByRole("region", { name: "Utile mese per mese" });
+    expect(within(grafico).getByText("Stimato a nov 2026")).toBeVisible();
+    expect(within(grafico).getByText("240 €")).toBeVisible();
+    expect(within(grafico).getByText("−60 € sul previsto")).toBeVisible();
+    expect(within(grafico).getByText(/Aggiornamento automatico il 30, a febbraio l’ultimo giorno/)).toBeVisible();
+    // In questa prova la scheda del piano è spenta: niente collegamento verso Andamento.
+    expect(within(grafico).queryByRole("button", { name: /Dettaglio in Andamento/ })).not.toBeInTheDocument();
+  });
+
+  it("chi non vede i margini non vede il grafico dell'utile, e senza storico non c'è un riquadro vuoto", () => {
+    disegna();
+    expect(screen.queryByRole("region", { name: "Utile mese per mese" })).not.toBeInTheDocument();
+    cleanup();
+    m.fotografie = [{ mese: "2026-11", ricaviPrevisti: 1000, costiPrevisti: 700, ricaviStima: 1000, costiStima: 760 }];
+    m.riepilogo = riepilogo({ importi: true, costi: true, margini: false });
+    disegna();
+    expect(screen.queryByRole("region", { name: "Utile mese per mese" })).not.toBeInTheDocument();
   });
 
   it("da telefono si legge soltanto: niente bottoni per creare, collegare o modificare", () => {
@@ -357,6 +389,7 @@ describe("le schede dei moduli", () => {
       righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
     });
     disegna();
+    expect(screen.queryByRole("region", { name: "Quadro imprenditore" })).not.toBeInTheDocument();
     const confronto = screen.queryByText("Margine a fine operazione · Bozza");
     if (!margini) expect(confronto).not.toBeInTheDocument();
     else {
@@ -366,6 +399,29 @@ describe("le schede dei moduli", () => {
     }
   });
 
+  it("la sintesi conserva quadro, confronto e pulsante per tornare alla vista completa", () => {
+    const base = riepilogo();
+    m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo" } };
+    m.piano = calcolaPianoEconomico({
+      oggi: "2026-01-01", generaleId: "g", voci: vociPiano(ipotesiDiPartenza("sviluppo", "2026-01")),
+      righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
+    });
+    disegna();
+    const quadro = within(screen.getByRole("region", { name: "La commessa in numeri" }));
+    const tabella = quadro.getByRole("table", { name: "Previsionale e reale" });
+    const cambio = quadro.getByRole("button", { name: "Vista sintetica" });
+    cambio.focus();
+    fireEvent.click(cambio);
+    expect(quadro.getByRole("button", { name: "Vista completa" })).toBe(cambio);
+    expect(cambio).toHaveFocus();
+    expect(tabella).toBeVisible();
+    expect(quadro.queryByText(/Costi registrati/)).toBeNull();
+    fireEvent.click(cambio);
+    expect(cambio).toHaveAccessibleName("Vista sintetica");
+    expect(tabella).toBeVisible();
+    expect(quadro.getByText(/Costi registrati/)).toBeVisible();
+  });
+
   it("mostra come provvisoria la stima a finire separandola dal budget originario",()=>{
     const base=riepilogo();
     m.riepilogo={...base,generale:{...base.generale,modello:"sviluppo"}};
@@ -373,6 +429,7 @@ describe("le schede dei moduli", () => {
       voci:vociPiano(ipotesiDiPartenza("sviluppo","2026-01")),righe:[],incassi:[],immobiliare:true,figlie:[],unita:null});
     m.piano.budgetCompleto=false;
     disegna();
+    expect(screen.getByRole("heading", { name: "La commessa in numeri" })).toBeVisible();
     const area=screen.getByText("Margine a fine operazione · Bozza").closest("a")!;
     expect(area).toHaveTextContent("Stima provvisoria");
     expect(area).toHaveTextContent("Margine a budget");

@@ -251,11 +251,11 @@ describe("DDT: il carico di magazzino si conferma dall'elenco e chiude la bozza"
     expect(lettura.ops).toContainEqual(["eq", "documento_estratto_id", "b"]);
   });
 
-  it("«Conferma carico» carica il magazzino e poi segna confermata la bozza del DDT", async () => {
+  it("«Registra la bolla» conferma la bozza del DDT dopo la registrazione", async () => {
     db.carichi = [carico];
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore b/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Conferma carico/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Registra la bolla/ }));
     await waitFor(() => expect(screen.queryByText("Fornitore b")).not.toBeInTheDocument());
     expect(db.rpc).toHaveBeenCalledWith("conferma_carico_ddt", { p_carico_id: "c1" });
     const s = db.scritture.find((x) => x.tabella === "email_documento_estratto")!;
@@ -264,24 +264,24 @@ describe("DDT: il carico di magazzino si conferma dall'elenco e chiude la bozza"
     expect(s.filtri).toContainEqual(["eq", "stato", "da_confermare"]);
   });
 
-  it("se il carico non riesce, la bozza resta da confermare", async () => {
+  it("se la registrazione non riesce, la bozza resta da confermare", async () => {
     db.carichi = [carico];
     db.rpc.mockResolvedValue({ data: { ok: false, errore: "Ordine già chiuso" }, error: null });
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore b/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Conferma carico/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Registra la bolla/ }));
     await waitFor(() => expect(db.rpc).toHaveBeenCalled());
     expect(db.scritture.filter((x) => x.tabella === "email_documento_estratto")).toHaveLength(0);
     expect(screen.getByRole("button", { name: /Fornitore b/ })).toBeInTheDocument();
   });
 
-  it("chi non può modificare il magazzino non vede «Conferma carico»", async () => {
+  it("chi non può modificare il magazzino non vede «Registra la bolla»", async () => {
     db.carichi = [carico];
     db.permessi = { ...db.permessi, canEditWarehouse: false };
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore b/ }));
     await screen.findByText(/Carico da DDT n\. 88/);
-    expect(screen.queryByRole("button", { name: /Conferma carico/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Registra la bolla/ })).not.toBeInTheDocument();
   });
 });
 

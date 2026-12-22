@@ -58,8 +58,9 @@ export interface VocePayload {
   codice?: string | null;
   descrizione: string;
   unita_misura: RstUnitaMisura;
-  costo_materiali: number;
-  costo_manodopera: number;
+  /** null = costo non indicato: la voce ha solo il prezzo, scritto a mano. */
+  costo_materiali: number | null;
+  costo_manodopera: number | null;
   ricarico_pct: number;
   /** Prezzo indipendente già definito, da preservare finché i costi sono aperti. */
   prezzo_unitario?: number | null;

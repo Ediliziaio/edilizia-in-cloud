@@ -292,7 +292,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     { label: "importo", done: total > 0 && !overAllocatedPayments },
     { label: "stato iniziale", done: !!statusId },
     { label: "righe da correggere", done: invalidOrderItems.length === 0 },
-    ...(contrattoImportato ? [{ label: "IVA", done: !!vatRate?.trim() }, { label: "pagamenti", done: !!salPayment || !contractInstallmentWarning(conSaldoFinale(installments, balance, i => !!i.amount_from_contract), totalWithVat) }] : []),
+    ...(contrattoImportato ? [{ label: "IVA", done: !!vatRate?.trim() }, { label: "pagamenti", done: !!salPayment || (installments.length > 0 && !contractInstallmentWarning(conSaldoFinale(installments, balance, i => !!i.amount_from_contract), totalWithVat)) }] : []),
   ];
 
   // Payment type change handler
@@ -1521,11 +1521,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
       // Il computo caricato in «Carica contratto» diventa il computo della commessa, con fasi, sottofasi e voci
       // con gli importi (17/11/2026): non si ricarica nella scheda Computo, e «Genera dal computo» lo trova già.
-      if (contrattoImportato?.origine_lettura === "computo" && result.id) {
+      if (contrattoImportato?.origine_lettura === "computo" && contrattoImportato.voci.length && result.id) {
         const sorgente = originaleInCommessa ?? contractSource;
         if (sorgente) {
           try {
-            const esito = await computoInCommessa(result.id, effectiveCompany!.id, user?.id, sorgente);
+            const esito = await computoInCommessa(result.id, effectiveCompany!.id, user?.id, sorgente, contrattoImportato);
             toast.success(t("Computo salvato nella commessa: {lavorazioni} lavorazioni in {fasi} fasi", { lavorazioni: esito.lavorazioni, fasi: esito.fasi }), {
               description: t("Con gli importi del computo. I materiali si generano dalla scheda Materiali con «Genera dal computo», senza ricaricarlo."),
               duration: 10000,

@@ -211,15 +211,28 @@ export function PurchaseOrderItemRow({
     <tr className="border-b align-top" aria-label={tr("Articolo {nome}", { nome: desc })}>
       <td className="min-w-[260px] p-1 pl-2">
         {isEditable && !(item.quantity_received > 0) ? (
-          <ArticleCombobox
+          <><ArticleCombobox
             value={desc}
             modalita="acquisto"
             preferredSupplierId={supplierId}
             onValueChange={scegliArticolo}
             placeholder={tr("Cerca articolo o scrivi una nuova voce…")}
           />
+          <details className="mt-1 px-2 text-xs">
+            <summary className="cursor-pointer text-primary">Modifica testo su più righe</summary>
+            <textarea className="mt-2 w-full rounded-md border p-2 text-sm" rows={4} value={desc}
+              aria-label="Descrizione completa" disabled={saving}
+              onChange={e => setDesc(e.currentTarget.value)}
+              onKeyDown={e => { e.stopPropagation(); if (e.key === "Escape") setDesc(item.description); }}
+              onBlur={e => {
+                const description = e.currentTarget.value.trim();
+                setDesc(description || item.description);
+                if (description && description !== item.description)
+                  void save({description}, () => setDesc(item.description));
+              }} />
+          </details></>
         ) : (
-          <span className="block p-2">{item.description}</span>
+          <span className="block whitespace-pre-line p-2">{item.description}</span>
         )}
         {item.misure_testo && (
           <span className="block whitespace-pre-line px-2 pb-1 text-xs text-slate-600">{item.misure_testo}</span>

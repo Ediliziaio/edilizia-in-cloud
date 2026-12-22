@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({ read: vi.fn(), retryEmployees: vi.fn(), retryT
 vi.mock("@/hooks/useCostoDaCedolini", () => ({ useCostoDaCedolini: mocks.cedolini }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => mocks.admin }));
 vi.mock("@/hooks/useOrderLaborEconomics", () => ({ useOrderLaborEconomics: mocks.read }));
+// La tabella ricorda le colonne scelte per persona e azienda.
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "co" }, user: { id: "u" } }) }));
 vi.mock("@/hooks/useParametriCostoPersonale", () => ({ useParametriCostoPersonale: () => ({ data: {} }) }));
 const employee = { id: "e1", user_id: "u1", first_name: "Mario", last_name: "Rossi", costo_orario: 30 };
 const ledger = { id: "r1", employee_id: "e1", employee, hours_worked: 4, total_cost: 100, cost_preventivo: 120, hourly_rate: 25 };
@@ -85,6 +87,26 @@ describe("Manodopera in Fatture e costi", () => {
     expect(screen.getByText(/Il margine della commessa usa ancora il costo registrato/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Mese per mese di Mario Rossi" }));
     expect(within(screen.getByRole("table", { name: "Costo mese per mese" })).getByText("03/2026")).toBeInTheDocument();
+  });
+  it("il clic sulla persona apre le sue ore in una finestra, senza cambiare pagina (18/12/2026)", () => {
+    view();
+    const riga = within(screen.getByRole("table", { name: "Costi dei dipendenti" })).getByText("Mario Rossi").closest("tr")!;
+    fireEvent.click(riga);
+    const finestra = screen.getByRole("dialog");
+    expect(within(finestra).getByText("Mario Rossi")).toBeInTheDocument();
+    expect(within(finestra).getByText("Le ore giorno per giorno sono in Cantiere → Squadra.")).toBeInTheDocument();
+  });
+  it("spiega la media senza sostituire una tariffa storica mancante con quella corrente", () => {
+    const s = state();
+    s.employees.data = [{ ...ledger, hours_worked: 140, total_cost: 3400, hourly_rate: 0 }];
+    mocks.read.mockReturnValue(s);
+    view();
+    const riga = within(screen.getByRole("table", { name: "Costi dei dipendenti" })).getByText("Mario Rossi").closest("tr")!;
+    fireEvent.click(riga);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("Tariffa storica mancante");
+    expect(dialog).toHaveTextContent("24,29");
+    expect(dialog).toHaveTextContent("3.400,00");
   });
   it("senza ditte non mostra un riquadro a zero", () => {
     const { container } = render(<MemoryRouter><OrderDitteEconomics orderId="order" /></MemoryRouter>);

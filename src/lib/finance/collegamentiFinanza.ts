@@ -115,15 +115,21 @@ export function punteggioCandidato(m: MovimentoPerPunteggio, c: CandidatoPerPunt
   let p = 0;
   const importo = Math.abs(Number(m.importo));
   const residuo = Number(c.residuo);
-  if (Math.abs(residuo - importo) < 0.01) { p += 50; motivi.push("Stesso importo"); }
+  if (Math.round(residuo*100) === Math.round(importo*100)) { p += 50; motivi.push("Stesso importo"); }
   else if (importo > 0 && Math.abs(residuo - importo) / importo <= 0.02) { p += 30; motivi.push("Importo quasi uguale"); }
   else if (residuo > importo) { p += 5; motivi.push("Il movimento ne copre una parte"); }
   if (m.controparte && (stessaControparte(m.controparte, c.sottotitolo) || stessaControparte(m.controparte, c.titolo))) {
     p += 30; motivi.push("Stessa controparte");
   }
-  const causale = cifreRiferimento(m.causale ?? "");
-  const numero = cifreRiferimento(c.titolo);
-  if (numero.length >= 3 && causale.includes(numero)) { p += 20; motivi.push("Numero citato nella causale"); }
+  // Non unire importi, date e numeri diversi in un solo riferimento.
+  const riferimento = c.titolo.match(/\d+(?:[/-]\d+)*/)?.[0] ?? "";
+  const numero = cifreRiferimento(riferimento);
+  const occorrenze = (m.causale ?? "").match(/\d+(?:[/-]\d+)*/g) ?? [];
+  const esplicito = /\b(?:fatt(?:ura)?|ft|fat)\.?\s*(?:n[.°]?\s*)?0*(\d+)\b/i.exec(m.causale ?? "");
+  if (numero && !/^(?:19|20)\d{2}$/.test(numero) && (
+    (numero.length>=3 && occorrenze.some(r=>cifreRiferimento(r)===numero)) ||
+    (esplicito && esplicito[1]===numero && motivi.includes("Stessa controparte"))
+  )) { p += 20; motivi.push("Numero citato nella causale"); }
   if (c.affine) { p += 10; motivi.push("Già proposta dal sistema"); }
   return { punteggio: Math.min(100, p), motivi };
 }

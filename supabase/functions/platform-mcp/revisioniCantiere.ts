@@ -1,3 +1,4 @@
+import { arrotondaDecimale, calcolaVoce } from "./modelliVendita.mjs";
 import { clienteUtente } from "./aziendaTools.ts";
 import { firmaAcq, idAcq, qAcq, revAcq, schemaAcq } from "./acquisti.ts";
 import { type KeyCtx, type ToolDef, ToolError } from "./lib.ts";
@@ -350,7 +351,111 @@ function voceComputoRev(scrivi: boolean): ToolDef {
     },
   };
 }
+type MisuraSuperficie = {
+  descrizione: string;
+  parti: number;
+  lunghezza_m: number;
+  altezza_m: number;
+  segno: "aggiungi" | "sottrai";
+};
+const prezzoSuperficie = { type: "number", minimum: 0, maximum: 99999999.9999 };
+const dimensioneSuperficie = {
+  type: "number",
+  minimum: 0.0001,
+  maximum: 100000,
+};
+const simulaSuperficie: ToolDef = {
+  name: "simula_superficie_computo",
+  scope: "orders:read",
+  description:
+    "Calcola una superficie in m² con le misure fornite e confronta due prezzi unitari netti. Chiedi quali aperture sottrarre. Non legge né modifica computi, non crea varianti.",
+  inputSchema: {
+    ...schemaAcq({
+      descrizione: testoRev(500),
+      prezzo_mq: prezzoSuperficie,
+      alternativa_mq: prezzoSuperficie,
+      misure: {
+        type: "array",
+        minItems: 1,
+        maxItems: 500,
+        items: schemaAcq({
+          descrizione: testoRev(160),
+          parti: { type: "integer", minimum: 1, maximum: 100000 },
+          lunghezza_m: dimensioneSuperficie,
+          altezza_m: dimensioneSuperficie,
+          segno: {
+            type: "string",
+            enum: ["aggiungi", "sottrai"],
+            description:
+              "Sottrai solo le superfici da detrarre esplicitamente indicate.",
+          },
+        }),
+      },
+    }),
+    required: ["descrizione", "prezzo_mq", "misure"],
+  },
+  handler: async (_, ctx, a) => {
+    if (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id) {
+      throw new ToolError("Serve un collegamento personale aziendale.");
+    }
+    const misure = a.misure as MisuraSuperficie[];
+    const voce = {
+      descrizione: stringaRev(a.descrizione),
+      unita: "mq",
+      quantita: "",
+      detrazione: false,
+      misure: misure.map((m, i) => ({
+        id: String(i),
+        descrizione: m.descrizione.trim(),
+        parti: String(m.segno === "sottrai" ? -m.parti : m.parti),
+        lunghezza: String(m.lunghezza_m),
+        larghezza: "",
+        altezza: String(m.altezza_m),
+        formula: "",
+      })),
+    };
+    const valuta = (prezzo: number) => {
+      if (Math.abs(arrotondaDecimale(prezzo, 4) - prezzo) > 1e-9) {
+        throw new ToolError("Usa al massimo quattro decimali per il prezzo.");
+      }
+      const r = calcolaVoce({ ...voce, prezzo: String(prezzo) });
+      if (
+        r.errori.length || r.quantita == null || r.quantita <= 0 ||
+        r.importo == null || r.misure.includes(0)
+      ) {
+        throw new ToolError(
+          "Verifica prezzi, misure e aperture. La superficie netta e ogni parziale in valore assoluto devono essere positivi dopo l’arrotondamento.",
+        );
+      }
+      return { ...r, importo: r.importo };
+    };
+    const base = valuta(Number(a.prezzo_mq));
+    const confronto = a.alternativa_mq === undefined
+      ? null
+      : valuta(Number(a.alternativa_mq));
+    return {
+      descrizione: voce.descrizione,
+      misure,
+      parziali_mq: base.misure,
+      quantita_mq: base.quantita,
+      prezzo_mq: base.prezzo,
+      importo: base.importo,
+      alternativa: confronto
+        ? {
+          prezzo_mq: confronto.prezzo,
+          importo: confronto.importo,
+          differenza: arrotondaDecimale(confronto.importo - base.importo),
+        }
+        : null,
+      nota:
+        "Importi in euro al netto dell’IVA. Ogni misura è arrotondata a due decimali prima della somma. Nessuna variante creata.",
+      salvata: false,
+    };
+  },
+};
+
 export const REVISIONI_CANTIERE_MCP: ToolDef[] = [
+  simulaSuperficie,
   voceComputoRev(false),
   voceComputoRev(true),
   {

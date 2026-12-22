@@ -7,10 +7,10 @@ import { costruisciCsv } from "@/lib/csv";
 
 export const SENZA_COMMESSA = "__senza_commessa__";
 
-export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome";
+export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome" | "protocollo";
 
 export interface FiltriUscite {
-  fornitore?: string; mezzo?: string; doppioni?: boolean;
+  fornitore?: string; mezzo?: string; doppioni?: boolean; verifica?: boolean;
   cerca: string;
   /** «2026» oppure vuoto = tutti gli anni. */
   anno: string;
@@ -28,6 +28,8 @@ export interface FiltriUscite {
 export const FILTRI_VUOTI: FiltriUscite = { cerca: "", anno: "", mese: "", conto: "", commessa: "", origine: "", pagamento: "", soloDaClassificare: false, ordine: "data_desc" };
 
 export interface RigaUscitaFiltrabile {
+  riscontro?: ReturnType<typeof import("./riscontroUscite").verificaUscita>;
+  payment_method?: string | null; vat_rate?: number | null; paid_date?: string | null; mese_competenza?: string | null;
   name: string; amount: number; category: string | null; documento_data: string | null; due_date: string; is_paid: boolean; notes: string | null;
   order_id: string | null; allocations: Array<{ order_id: string }> | null; documento_riferimento: string | null;
   suppliers?: { name: string } | null; orders?: { order_code: string | null } | null; mezzi?: { nome: string } | null;
@@ -37,7 +39,7 @@ const giorno = (r: RigaUscitaFiltrabile) => r.documento_data ?? r.due_date;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtriAttivi(f: FiltriUscite): number {
-  return [f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
+  return [f.verifica, f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
 }
 
 export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
@@ -63,14 +65,16 @@ export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[]
     if (f.origine === "mano" && daBanca) return false;
     if (f.pagamento === "pagate" && !r.is_paid) return false;
     if (f.pagamento === "da_pagare" && r.is_paid) return false;
+    if (f.verifica && !r.riscontro?.verifica) return false;
     if (f.soloDaClassificare && !daClassificare(r.category)) return false;
     if (parole.length) {
-      const testo = norm([r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));
+      const testo = norm([r.riscontro?.protocollo, r.riscontro?.cantiere, r.payment_method, r.riscontro?.scritture, r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));
       if (!parole.every((p) => testo.includes(p))) return false;
     }
     return true;
   });
   const cmp: Record<OrdineUscite, (a: T, b: T) => number> = {
+    protocollo: (a, b) => (b.riscontro?.protocollo ?? "").localeCompare(a.riscontro?.protocollo ?? "", "it", { numeric: true }),
     data_desc: (a, b) => giorno(b).localeCompare(giorno(a)),
     data_asc: (a, b) => giorno(a).localeCompare(giorno(b)),
     importo_desc: (a, b) => b.amount - a.amount,
@@ -107,6 +111,24 @@ export function csvUscite(righe: readonly RigaUscitaFiltrabile[], nomeCommessa: 
     { label: "Riferimento", valore: (r) => r.documento_riferimento },
     { label: "Origine", valore: (r) => (leggiNoteUscita(r.notes).movimentoBancaId ? "Banca" : "A mano") },
     { label: "Pagamento", valore: (r) => (r.is_paid ? "Pagata" : "Da pagare") },
+    { label: "Protocollo interno", valore: r => r.riscontro?.protocollo },
+    { label: "IVA", valore: r => euro(totaleConIva(r.amount, r.vat_rate).iva) },
+    { label: "Totale", valore: r => euro(totaleConIva(r.amount, r.vat_rate).totale) },
+    { label: "Scadenza", valore: r => r.due_date },
+    { label: "Pagata il", valore: r => r.paid_date },
+    { label: "Competenza", valore: r => r.mese_competenza },
+    { label: "Prima nota", valore: r => r.riscontro?.prima },
+    { label: "Saldo prima nota", valore: r => r.riscontro?.netto == null ? "" : euro(Number(r.riscontro.netto)) },
+    { label: "Contabilità generale", valore: r => r.riscontro?.contabile },
+    { label: "Prot. cantiere", valore: r => r.riscontro?.cantiere },
+    { label: "Pagato", valore: r => r.riscontro?.pagato == null ? "" : euro(Number(r.riscontro.pagato)) },
+    { label: "Residuo", valore: r => r.riscontro?.residuo == null ? "" : euro(Number(r.riscontro.residuo)) },
+    { label: "Modalità", valore: r => r.payment_method },
+    { label: "Stato", valore: r => r.riscontro?.stato },
+    { label: "Lettura", valore: r => r.riscontro?.letta == null ? "" : r.riscontro.letta ? "Letta" : "Non letta" },
+    { label: "Verifica", valore: r => r.riscontro?.esito },
+    { label: "Allegati", valore: r => r.riscontro?.allegati?.toString() },
+    { label: "Scritture", valore: r => r.riscontro?.scritture },
   ]);
 }
 

@@ -34,6 +34,9 @@ export interface RichiestaAI {
   mime?: string;
   larghezza?: number;
   altezza?: number;
+  /** Il foglio dentro il quadrato coi margini, per l'avviso «foto piccola». */
+  foglio_larghezza?: number;
+  foglio_altezza?: number;
   /** Solo «rilievo»: foto delle stanze in JPEG, base64 senza intestazione. */
   foto_base64?: string[];
   /** Le superfici dettate stanza per stanza: il controllore le confronta con la pianta disegnata. */

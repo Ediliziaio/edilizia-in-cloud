@@ -37,3 +37,31 @@ it("Vulcano, senza costi non inventa un margine e segnala le date mancanti", () 
   expect(ipotesi.perOrdine.get("d")?.totale).toBe(350);
   expect(x.perOrdine.get("a")?.totale).toBeNull();
 });
+
+it("quadra per categoria anche con mesi parziali, costi scaduti e cantieri sovrapposti", () => {
+  const x = strutturaStorica([ordine("a","2026-03-01"),ordine("b","2026-03-15"),ordine("c","2026-03-19")],
+    [{ importo: 100, categoria: "Affitto" }, { importo: 60, categoria: "Utenze", al: "2026-03-15" },
+     { importo: 100, categoria: "Affitto" }], "2026-03-31", stati);
+  for (const q of x.perOrdine.values()) {
+    expect([...q.voci!.values()].reduce((s,v)=>s+Math.round(v*100),0)).toEqual(Math.round(q.totale!*100));
+  }
+  expect(x.perOrdine.get("c")!.voci!.has("Utenze")).toBe(false);
+});
+
+it("usa il periodo effettivo anche per un cantiere chiuso per data", () => {
+  const x = strutturaStorica([ordine("a","2025-10-02","2025-12-03")],
+    [{ importo: 900, dal:"2026-01-01" }], "2026-12-21", stati);
+  expect(x.perOrdine.get("a")?.periodo).toEqual({dal:"2025-10-02",al:"2025-12-03"});
+  expect(x.perOrdine.get("a")?.totale).toBeNull();
+});
+
+it("quadra aprile per conto e lascia in azienda i dieci giorni senza commesse",()=>{
+ const spese=[{categoria:"Sede",importo:3000,dal:"2026-04-01"},{categoria:"Ufficio",importo:6000,dal:"2026-04-01"}];
+ const lavori=[ordine("A","2026-04-01"),ordine("B","2026-04-11"),ordine("C","2026-04-21")];
+ const leggi=(n:number)=>strutturaStorica(lavori.slice(n),spese,"2026-04-30",stati);
+ const abc=leggi(0);
+ expect([...abc.perOrdine.values()].map(q=>q.totale)).toEqual([5500,2500,1000]);
+ for(const s of spese)expect([...abc.perOrdine.values()].reduce((v,q)=>v+Math.round(q.voci!.get(s.categoria)!*100),0)).toBe(s.importo*100);
+ expect(leggi(1).quadrature.at(-1)).toMatchObject({origine:9000,attribuito:6000,azienda:3000,scarto:0,giorniScoperti:10});
+ expect(leggi(3).quadrature.at(-1)).toMatchObject({origine:9000,attribuito:0,azienda:9000,scarto:0,giorniScoperti:30});
+});

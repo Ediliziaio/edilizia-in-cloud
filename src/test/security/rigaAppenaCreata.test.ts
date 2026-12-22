@@ -141,7 +141,8 @@ describe("la riga appena creata non è «inesistente, quindi vietata»", () => {
   });
 
   it("il guardiano vive nel database, e ogni regola classificata ha il suo motivo", () => {
-    const { sql } = ultimoFileCon("v_regole_che_pretendono_la_riga");
+    // La definizione, non una citazione: una migrazione che nomina il guardiano in un commento non lo ridefinisce.
+    const { sql } = ultimoFileCon("CREATE OR REPLACE VIEW public.v_regole_che_pretendono_la_riga");
     expect(sql).toContain("regole_riga_appena_creata_consentite");
     const righe = [...sql.matchAll(/\n \('([a-z0-9_]+)','([a-z0-9_]+)','((?:[^']|'')+)'\)/g)];
     expect(righe.length).toBeGreaterThanOrEqual(14);

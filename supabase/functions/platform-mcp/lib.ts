@@ -16,6 +16,9 @@ export interface KeyCtx {
   /** Token OAuth dell'utente (solo collegamenti OAuth): per le funzioni che
    *  devono applicare le sue regole sulle righe. Mai registrato né restituito. */
   tokenUtente?: string;
+  /** Azienda su cui sta lavorando questa chiamata (la mette resolveCompany). Serve al
+   *  super admin che lavora su un'azienda non sua: vedi clienteUtente. */
+  aziendaScheda?: string;
   /** request_id della chiamata in corso: chiave contro i doppioni per gli invii verso l'esterno. */
   requestId?: string;
   /** Chi ha collegato e cosa può fare nell'app (caricato a ogni richiesta). */
@@ -155,13 +158,58 @@ export async function resolveCompany(
   ctx: KeyCtx,
   args: Record<string, unknown>,
 ): Promise<{ id: string; name: string }> {
+  const azienda = await aziendaRichiesta(admin, ctx, args);
+  ctx.aziendaScheda = azienda.id;
+  return azienda;
+}
+
+/** Errori del database e delle funzioni interne, in parole che l'assistente può riferire
+ *  all'utente. Prima arrivavano così com'erano: inglese, nomi di funzioni, codici. */
+export function erroreLeggibile(testo: string): string {
+  const t = testo.trim();
+  const noti: [RegExp, string][] = [
+    [/authenticated resource-aware reader required|privileged operation requires a resource-aware adapter/i,
+      "Operazione non riuscita per una regola di accesso del gestionale: non è stato salvato niente. Segnalalo all'assistenza."],
+    [/quote not found or access denied/i, "Preventivo non trovato, oppure non hai il permesso di modificarlo."],
+    [/^quote permission denied$/i, "Non hai il permesso di lavorare sui preventivi."],
+    [/company access denied|^accesso negato$/i, "Non hai accesso a questa azienda o a questo dato."],
+    [/actor unavailable/i, "Utente del collegamento non riconosciuto: ricollega l'assistente dalle Impostazioni."],
+    [/permission denied for|new row violates row-level security|violates row-level security/i,
+      "Non hai il permesso per questa operazione: non è stato salvato niente."],
+    [/duplicate key value/i, "Esiste già un elemento uguale: non è stato creato un doppione."],
+    [/violates foreign key constraint/i, "Uno degli elementi indicati non esiste più o non appartiene a questa azienda."],
+    [/violates check constraint|violates not-null constraint|invalid input (syntax|value)/i,
+      "Uno dei valori indicati non è ammesso: controlla i dati e riprova."],
+    [/statement timeout|canceling statement/i, "Il gestionale ha impiegato troppo: riprova tra poco."],
+    [/^errore \d+ da [a-z0-9-]+$/i, "Il gestionale non ha completato l'operazione: riprova tra poco."],
+  ];
+  for (const [forma, messaggio] of noti) if (forma.test(t)) return messaggio;
+  return t;
+}
+
+async function aziendaRichiesta(
+  admin: SupabaseClient,
+  ctx: KeyCtx,
+  args: Record<string, unknown>,
+): Promise<{ id: string; name: string }> {
   if (ctx.company_id) {
     const { data } = await admin.from("companies").select("id, name").eq("id", ctx.company_id).maybeSingle();
     if (!data) throw new ToolError("Azienda della chiave non trovata");
+    if (args.company !== undefined) {
+      const richiesta = str(args.company)?.normalize("NFC").toLowerCase();
+      if (!richiesta || /^(piattaforma|platform|superadmin)$/.test(richiesta) ||
+          (richiesta !== data.id.toLowerCase() && richiesta !== data.name?.trim().normalize("NFC").toLowerCase())) {
+        throw new ToolError("Destinazione diversa dal collegamento attivo. Verifica guida_piattaforma, poi seleziona l’impresa corretta in EIC e autorizza il collegamento per quella impresa.");
+      }
+    }
     return data as { id: string; name: string };
   }
   const raw = str(args.company);
-  if (!raw) throw new ToolError('Parametro "company" obbligatorio per le chiavi piattaforma (nome o UUID azienda, oppure "piattaforma" per il CRM del superadmin). Usa lista_aziende per scoprirle.');
+  if (!raw) {
+    const elenco = hasScope(ctx,"platform:read") ? "aziende_piattaforma" :
+      hasScope(ctx,"companies:read") ? "lista_aziende" : "guida_piattaforma";
+    throw new ToolError(`Indica company (nome o UUID, oppure piattaforma per il CRM EIC). Consulta ${elenco}.`);
+  }
   if (/^(piattaforma|platform|superadmin)$/i.test(raw)) {
     const { data } = await admin.from("companies").select("id, name").eq("id", PLATFORM_COMPANY_ID).maybeSingle();
     if (!data) throw new ToolError("Azienda della piattaforma non trovata");
@@ -178,4 +226,29 @@ export async function resolveCompany(
     throw new ToolError(`Più aziende corrispondono a "${raw}": ${matches.map((m) => m.name).join(", ")}. Specifica meglio o usa l'UUID.`);
   }
   return matches[0] as { id: string; name: string };
+}
+
+export const cursoreSchema = {
+  type: "integer", minimum: 0, maximum: 2147483000,
+  description: "Posizione restituita in prossimo_cursore. Mantieni gli stessi filtri fino a null.",
+};
+
+export function pagina(args: Record<string, unknown>, limite: number) {
+  const inizio = typeof args.cursore === "number" ? args.cursore : 0;
+  if (!Number.isSafeInteger(inizio) || inizio < 0 || inizio > cursoreSchema.maximum) throw new ToolError("Cursore non valido");
+  return {
+    inizio, fine: inizio + limite,
+    estrai<T>(righe: T[]) {
+      return {
+        righe: righe.slice(0, limite),
+        prossimo_cursore: righe.length > limite ? inizio + limite : null,
+      };
+    },
+  };
+}
+
+export function dataReale(data: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+  const d = new Date(data + "T00:00:00Z");
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === data;
 }

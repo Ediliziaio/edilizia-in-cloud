@@ -6,7 +6,7 @@ import { calendarioCantiere, type GiornoLavorativo } from "@/lib/orders/sottofas
 
 export interface CalendarioCantiere {
   lavorativo: GiornoLavorativo;
-  /** I giorni di chiusura (feste dell'azienda o nazionali), per chi ha un suo sabato. */
+  /** I giorni di chiusura (feste aziendali e nazionali), per chi ha un suo sabato. */
   chiusure: ReadonlySet<string>;
   sabato: boolean;
   setSabato: (sabato: boolean) => void;
@@ -18,7 +18,7 @@ const CHIAVE_SABATO = "eic.cantiere.sabato";
  * I giorni di lavoro per pianificare le sottofasi (31/10/2026): dal lunedì al
  * venerdì, il sabato se chi pianifica lo sceglie (resta ricordato su questo
  * dispositivo), mai la domenica né le chiusure dell'azienda (Personale →
- * festività) o, se l'azienda non ne ha, le feste nazionali.
+ * festività) e le feste nazionali.
  */
 export function useCalendarioCantiere(anno = new Date().getFullYear()): CalendarioCantiere {
   const { data: festivita } = useHrFestivita();
@@ -28,7 +28,7 @@ export function useCalendarioCantiere(anno = new Date().getFullYear()): Calendar
   const chiusure = useMemo(() => {
     const chiusure = new Set<string>();
     for (let y = anno - 1; y <= anno + 2; y++) {
-      const elenco = festivita?.length ? festivita : italianHolidays(y);
+      const elenco = [...italianHolidays(y), ...(festivita ?? [])];
       for (const h of elenco) {
         const p = projectHoliday(h, y);
         if (p) chiusure.add(p.projectedDate);

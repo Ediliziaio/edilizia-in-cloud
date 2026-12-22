@@ -51,7 +51,9 @@ const scegli = (r: ReturnType<typeof within>, voce: string) => {
   fireEvent.click(screen.getByRole("menuitem", { name: voce }));
 };
 const riga = async (testo: RegExp) => (await screen.findByText(testo)).closest("tr")!;
-beforeEach(() => { vi.clearAllMocks(); stato.fatture = []; stato.costi = []; stato.dettagli = {}; stato.ordini = []; stato.bolle = []; vi.spyOn(window, "confirm").mockReturnValue(true); });
+// Un monitor largo: sotto i 1536 px le colonne di dettaglio partono spente (vedi il test a 1280).
+const larghezza = (px: number) => Object.defineProperty(window, "innerWidth", { value: px, configurable: true, writable: true });
+beforeEach(() => { larghezza(1600); vi.clearAllMocks(); stato.fatture = []; stato.costi = []; stato.dettagli = {}; stato.ordini = []; stato.bolle = []; vi.spyOn(window, "confirm").mockReturnValue(true); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("Fatture della commessa in tabella", () => {
@@ -207,5 +209,35 @@ describe("il costo sulla commessa torna con le bolle?", () => {
   it("righe senza prezzo o nessuna bolla: non si giudica", () => {
     expect(ripartizioneDalleBolle(100, b(2, 2, 0, 1))).toBe("incompleta");
     expect(ripartizioneDalleBolle(100, { citate: 0, caricate: 0, qui: 0, valoreQui: 0, senzaPrezzo: 0 })).toBeNull();
+  });
+});
+
+describe("Fornitori a 1280 px (18/12/2026)", () => {
+  it("una riga per fattura: le colonne di dettaglio partono spente, filtri e ricerca stanno sulla riga di «Colonne»", async () => {
+    larghezza(1280);
+    stato.fatture = [{ ...base, id: "f1", company_cost_id: "c1", imponibile_totale: 82, stato: "contabilizzata" }, { ...base, id: "f2", numero_fattura: "F2", company_cost_id: "c2", cedente_ragione_sociale: "Edilmateriali" }];
+    stato.costi = [{ id: "c1", is_paid: false, paid_date: null }, { id: "c2", is_paid: false, paid_date: null }];
+    mostra();
+    const tabella = await screen.findByRole("table", { name: "Fatture dei fornitori" });
+    expect(within(tabella).queryByRole("columnheader", { name: /Collegata a/ })).toBeNull();
+    expect(within(tabella).queryByRole("columnheader", { name: /Imponibile/ })).toBeNull();
+    expect(within(tabella).getByRole("columnheader", { name: /Conto di costo/ })).toBeInTheDocument();
+    // L'imponibile spento non sparisce: resta al passaggio del mouse sul totale.
+    expect(within(tabella).getByTitle(/imp\. 82,00/)).toBeInTheDocument();
+    // La ricerca filtra le righe.
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Edilmat" } });
+    expect(await within(tabella).findByText("N. F2")).toBeInTheDocument();
+    expect(within(tabella).queryByText("N. F1")).toBeNull();
+    expect(within(tabella).getByText("N. F2")).toBeInTheDocument();
+  });
+
+  it("i numeri in cima: costo sulla commessa, totale, pagato e da pagare", async () => {
+    stato.fatture = [{ ...base, id: "f1", company_cost_id: "c1", imponibile_totale: 82, stato: "contabilizzata" }];
+    stato.costi = [{ id: "c1", is_paid: false, paid_date: null }];
+    mostra();
+    const numeri = await screen.findByLabelText("Totali delle fatture dei fornitori");
+    expect(within(numeri).getByText("Costo sulla commessa").parentElement).toHaveTextContent("82,00");
+    expect(within(numeri).getByText("Totale fatture").parentElement).toHaveTextContent("100,00");
+    expect(within(numeri).getByText("Da pagare").parentElement).toHaveTextContent("100,00");
   });
 });

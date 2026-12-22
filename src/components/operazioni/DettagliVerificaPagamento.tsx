@@ -71,7 +71,7 @@ export function DettagliVerificaPagamento({ esito }: { esito: ControlloPagamento
             </ul>
           </details>
         </li>
-      ) : daCollegare.map((r, i) => <li key={`c${i}`}>{t("{r} · da collegare", { r: bolla(r) })}</li>)}
+      ) : daCollegare.map((r, i) => <li key={`c${i}`}>{t(r.candidati === 0 ? "{r} · da reperire" : "{r} · da collegare", { r: bolla(r) })}</li>)}
       {voci.map((v, i) => v.gruppo ? <li key={`g${i}`}>
         <details>
           <summary className="cursor-pointer">

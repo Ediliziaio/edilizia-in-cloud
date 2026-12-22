@@ -71,7 +71,7 @@ serveConMetriche("billing-connect", async (req) => {
   if (!companyId) return json({ error: "Nessuna azienda associata all'utente" }, 404);
 
   if (action !== "disconnect" && action !== "itala_platform_status") {
-    const blocked = await planBlock(supabase, companyId, "sdi_live");
+    const blocked = await planBlock(supabase, companyId, "billing_external");
     if (blocked) return json(blocked, 403);
   }
   const preferDirect = async (provider: string) => {

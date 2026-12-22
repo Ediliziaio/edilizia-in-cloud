@@ -3,6 +3,7 @@ import {
   isMetaAttributedContact,
   type MetaAttributedContactLike,
 } from "@/lib/ads/crmAttribution";
+import { percentuale, rapporto, tassiCommerciali } from "@/lib/kpi/definizioniComuni";
 
 export type AdsCallCenterPlatform = "meta" | "google";
 export type AdsCallCenterProviderFilter = AdsCallCenterPlatform | "all";
@@ -26,20 +27,28 @@ export interface AdsCallCenterAppointmentRow {
   status?: string | null;
 }
 
+/**
+ * I tassi e le medie sono `null` quando manca il divisore (nessun lead, nessuna
+ * chiamata con orario, nessuna risposta con durata): «nessun dato», non 0.
+ */
 export interface AdsCallCenterMetrics {
   leads: number;
   calledLeads: number;
   answeredLeads: number;
   totalCalls: number;
+  /** Appuntamenti non annullati dei lead della campagna. */
   appointments: number;
-  calledRatePct: number;
-  contactRatePct: number;
-  attemptsPerLead: number;
-  avgSpeedToLeadMin: number;
+  /** Lead chiamati almeno una volta ogni 100 lead. */
+  calledRatePct: number | null;
+  /** Tasso di contatto comune: lead che hanno risposto ogni 100 lead. */
+  contactRatePct: number | null;
+  attemptsPerLead: number | null;
+  avgSpeedToLeadMin: number | null;
   speedSamples: number;
-  avgAnsweredDurationMin: number;
+  avgAnsweredDurationMin: number | null;
   answeredDurationSamples: number;
-  appointmentRatePct: number;
+  /** Tasso di fissaggio comune: appuntamenti ogni 100 lead. */
+  appointmentRatePct: number | null;
 }
 
 export interface AdsCallCenterReportRow {
@@ -152,10 +161,11 @@ export function summarizeAdsCallCenterReportRows(
         answeredLeads: acc.answeredLeads + row.metrics.answeredLeads,
         totalCalls: acc.totalCalls + row.metrics.totalCalls,
         appointments: acc.appointments + row.metrics.appointments,
-        speedSumMin: acc.speedSumMin + row.metrics.avgSpeedToLeadMin * row.metrics.speedSamples,
+        // Media pesata sui campioni: si ricostruisce la somma, non si fa la media delle medie.
+        speedSumMin: acc.speedSumMin + (row.metrics.avgSpeedToLeadMin ?? 0) * row.metrics.speedSamples,
         speedSamples: acc.speedSamples + row.metrics.speedSamples,
         answeredDurationSumMin:
-          acc.answeredDurationSumMin + row.metrics.avgAnsweredDurationMin * row.metrics.answeredDurationSamples,
+          acc.answeredDurationSumMin + (row.metrics.avgAnsweredDurationMin ?? 0) * row.metrics.answeredDurationSamples,
         answeredDurationSamples: acc.answeredDurationSamples + row.metrics.answeredDurationSamples,
       }),
       {
@@ -184,6 +194,12 @@ function buildMetrics(input: {
   answeredDurationSumMin: number;
   answeredDurationSamples: number;
 }): AdsCallCenterMetrics {
+  // Contatto e fissaggio dalle definizioni comuni: tutti e due sui lead.
+  const tassi = tassiCommerciali({
+    lead: input.leads,
+    contattati: input.answeredLeads,
+    appuntamentiFissati: input.appointments,
+  });
   return {
     leads: input.leads,
     calledLeads: input.calledLeads,
@@ -191,17 +207,19 @@ function buildMetrics(input: {
     totalCalls: input.totalCalls,
     appointments: input.appointments,
     calledRatePct: pct(input.calledLeads, input.leads),
-    contactRatePct: pct(input.answeredLeads, input.leads),
-    attemptsPerLead: round(input.leads > 0 ? input.totalCalls / input.leads : 0, 2),
-    avgSpeedToLeadMin: round(input.speedSamples > 0 ? input.speedSumMin / input.speedSamples : 0, 1),
+    contactRatePct: round(tassi.tassoContatto, 1),
+    attemptsPerLead: round(rapporto(input.totalCalls, input.leads), 2),
+    avgSpeedToLeadMin: round(rapporto(input.speedSumMin, input.speedSamples), 1),
     speedSamples: input.speedSamples,
-    avgAnsweredDurationMin: round(
-      input.answeredDurationSamples > 0 ? input.answeredDurationSumMin / input.answeredDurationSamples : 0,
-      1,
-    ),
+    avgAnsweredDurationMin: round(rapporto(input.answeredDurationSumMin, input.answeredDurationSamples), 1),
     answeredDurationSamples: input.answeredDurationSamples,
-    appointmentRatePct: pct(input.appointments, input.leads),
+    appointmentRatePct: round(tassi.tassoFissaggio, 1),
   };
+}
+
+/** Vero se il contatto arriva da un annuncio (Meta o Google): solo di questi servono chiamate e appuntamenti. */
+export function contattoDaAnnuncio(contact: AdsCallCenterContactRow): boolean {
+  return inferContactPlatform(contact) !== null;
 }
 
 function inferContactPlatform(contact: AdsCallCenterContactRow): AdsCallCenterPlatform | null {
@@ -315,11 +333,15 @@ function normalizeLookup(value: unknown) {
     .replace(/\s+/g, " ");
 }
 
-function pct(value: number, total: number) {
-  return round(total > 0 ? (value / total) * 100 : 0, 1);
+/** Percentuale a un decimale dalle definizioni comuni: `null` se il totale è zero. */
+function pct(value: number, total: number): number | null {
+  return round(percentuale(value, total), 1);
 }
 
-function round(value: number, decimals: number) {
+function round(value: number, decimals: number): number;
+function round(value: number | null, decimals: number): number | null;
+function round(value: number | null, decimals: number): number | null {
+  if (value === null) return null;
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
 }

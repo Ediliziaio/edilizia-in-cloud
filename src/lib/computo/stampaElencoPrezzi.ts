@@ -53,7 +53,7 @@ export function prezzoInLettere(prezzo: number): string {
 export function disegnaElencoPrezzi(doc: jsPDF, voci: VoceComputo[], i: IntestazioneComputo): jsPDF {
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const m = 36, destra = W - m, larghezza = W - m * 2, fondo = H - 46;
-  const t = creaTema({ primario: i.colore });
+  const t = creaTema({ primario: i.colore, secondario: i.veste?.coloreSecondario || i.coloreSecondario });
   const { nodi } = alberoComputo(voci);
   const font = (size: number, bold = false, colore = t.inchiostro) => { doc.setFont(nomeFontModello(i.veste, size >= 11), bold ? "bold" : "normal"); doc.setFontSize(size); doc.setTextColor(colore); };
   const avvolgi = (s: string, w: number) => doc.splitTextToSize(s, w) as string[];
@@ -82,7 +82,7 @@ export function disegnaElencoPrezzi(doc: jsPDF, voci: VoceComputo[], i: Intestaz
     if (i.dettagliAzienda) { font(7, false, t.bianco); doc.text(i.dettagliAzienda.slice(0, 160), m, 42); }
   }
   y = 90;
-  font(7, true, t.inchiostroMarca); doc.text("E L E N C O   P R E Z Z I   U N I T A R I", m, y); y += 18;
+  font(7, true, t.inchiostroSecondario); doc.text("E L E N C O   P R E Z Z I   U N I T A R I", m, y); y += 18;
   font(17, true); for (const r of avvolgi(i.titolo, larghezza).slice(0, 3)) { doc.text(r, m, y); y += 20; }
   const dati = [["Committente", i.nascondiCliente ? "" : i.committente ?? ""], ["Luogo dei lavori", i.nascondiCliente ? "" : i.indirizzoIntervento ?? ""], ["Data", i.dataDocumento ?? ""], ["Riferimenti dei prezzi", i.riferimentoPrezzi ?? ""]].filter(([, v]) => v.trim());
   for (const [k, v] of dati) { font(6.5, true, t.grigioChiaro); doc.text(k.toUpperCase(), m, y); font(8.5); avvolgi(v, larghezza).slice(0, 2).forEach((r, n) => doc.text(r, m, y + 11 + n * 10)); y += 28; }

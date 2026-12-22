@@ -111,7 +111,8 @@ function DocumentoDalRilievoDialog({ detail, modo, onClose }: { detail: SurveyDe
         queryClient.invalidateQueries({ queryKey: ["sopralluogo", survey.id] });
         toast.success("Preventivo creato dal rilievo", { description: `${items.length} righe${imponibile ? `, ${euro(imponibile)} + IVA` : ""}.` });
         onClose();
-        navigate(`/azienda/marketing/preventivi/${q.id}`);
+        // «modifica» lo apre nel preventivatore nuovo, mai nel classico.
+        navigate(`/azienda/marketing/preventivi/${q.id}/modifica`);
       } else {
         const indirizzo = [survey.address, survey.address_number].filter(Boolean).join(" ");
         const bozza = {

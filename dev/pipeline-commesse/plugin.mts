@@ -7,7 +7,7 @@ import { PipelineError, pipelineStore, uuid } from "./store.mts";
 
 export function pipelineCommesseDev(): Plugin {
   return {name:"pipeline-commesse-db-locale", apply:"serve", async configureServer(server) {
-    const env = loadEnv(server.config.mode,server.config.root,"VITE_SUPABASE_");
+    const env = loadEnv(server.config.mode,server.config.envDir ?? server.config.root,"VITE_SUPABASE_");
     const url = env.VITE_SUPABASE_URL;
     if (!url || !env.VITE_SUPABASE_PUBLISHABLE_KEY) return;
     const { DatabaseSync } = await import("node:sqlite");

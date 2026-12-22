@@ -1,3 +1,4 @@
+import {campoWorkDay,shiftWorkDay} from "@/lib/campo/workDay";
 import { useSearchParams } from "react-router-dom";
 import {
   DndContext,
@@ -24,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
-import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
+import { matchesTaskSearch, type DashboardTask } from "@/lib/attivita/dashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import {
   getTaskStatusDefinition,
@@ -48,6 +49,9 @@ import { NewProject, useInternalProjects } from "./ProgettiInterni";
 
 import { Squadra } from "./Squadra";
 type Props = {
+  search?: string;
+  setSearch?: (value:string) => void;
+  suspendedScope?: boolean;
   mode: "progetti" | "pipeline" | "gantt" | "squadra";
   companyId: string;
   userId: string;
@@ -57,8 +61,10 @@ type Props = {
   busy: boolean;
   canOpenOffice: boolean;
   canLink: boolean;
+  planDrop?:(row:DashboardTask,target:string,value:string)=>void;
+  substitute?:(row:DashboardTask,owner:string)=>void;
   open: (row: DashboardTask) => void;
-  create: (project: string, who?: string) => void;
+  create: (project: string, who?: string,title?:string,date?:string,notes?:string) => void;
   move: (
     row: DashboardTask,
     status: string,
@@ -82,6 +88,10 @@ const colors = [
   "bg-teal-100 text-teal-800",
   "bg-amber-100 text-amber-800",
 ];
+function PlanTarget({id,label}:{id:string;label:string}){
+ const {setNodeRef,isOver}=useDroppable({id});
+ return <div ref={setNodeRef} className={"shrink-0 rounded-lg border border-dashed px-3 py-2 text-xs "+(isOver?"border-primary bg-primary/10 text-primary":"bg-card")}>{label}</div>
+}
 function Column({
   id,
   disabled,
@@ -154,6 +164,7 @@ const Office = lazy(() =>
   })),
 );
 export function VisteLavoro({
+  search: queryText, setSearch: changeSearch, suspendedScope,
   mode,
   companyId,
   userId,
@@ -163,17 +174,20 @@ export function VisteLavoro({
   busy,
   canLink,
   canOpenOffice,
-  open,
+  open,substitute,planDrop,
   create,
   move,
 }: Props) {
   const t = useT();
   const [params, setParams] = useSearchParams();
   const [project, setProject] = useState(params.get("progetto") || "");
+  const [localSearch, setLocalSearch] = useState("");
+  const search = queryText ?? localSearch;
+  const setSearch = changeSearch ?? setLocalSearch;
   const [who, setWho] = useState("");
-  const [search, setSearch] = useState("");
   const [office, setOffice] = useState("");
   const [thread, setThread] = useState(params.get("commenti") || "");
+  const [target,setTarget]=useState("day");
   const [drag, setDrag] = useState("");
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -216,16 +230,21 @@ export function VisteLavoro({
   const people = new Map(
     rows.filter((r) => r.assigned_to).map((r) => [r.assigned_to!, person(r)]),
   );
+  const targets=target==="day"?Array.from({length:7},(_,i)=>{const date=shiftWorkDay(campoWorkDay(),i);return [date,format(parseISO(date),"EEE d MMM",{locale:dateFnsCampo()})]}):target==="person"?[...people]:[...projects].filter(([key])=>key!=="none"&&!key.startsWith("internal:"));
   const needle = search.trim().toLowerCase();
   const visible = rows.filter(
     (r) =>
       (!project || projectId(r) === project) &&
       (!who || r.assigned_to === who) &&
-      (!needle || [r.title, r.notes, person(r), projects.get(projectId(r))]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle)),
+      matchesTaskSearch(r, needle, projects.get(projectId(r))),
   );
+  if (mode === "progetti") {
+    visible.sort((a,b) =>
+      Number(isTaskDoneStatus(a.status, statuses)) - Number(isTaskDoneStatus(b.status, statuses)) ||
+      Number(isTaskBlockedStatus(a.status, statuses)) - Number(isTaskBlockedStatus(b.status, statuses)) ||
+      (a.sort_order ?? Infinity) - (b.sort_order ?? Infinity) ||
+      (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.id.localeCompare(b.id));
+  }
   const byProject = mode === "progetti" ? groupRows(rows, projectId) : null;
   const filtered = mode === "progetti" ? groupRows(visible, projectId)
     : mode === "pipeline" ? groupRows(visible, row => row.status) : null;
@@ -307,6 +326,11 @@ export function VisteLavoro({
   if (query.isLoading) return <p role="status">{t("Caricamento attività…")}</p>;
   return (
     <div className="min-w-0 space-y-4">
+      <p className="text-sm text-muted-foreground" role="status">
+        <strong>{team ? t("Ambito squadra") : t("Mie e delle mie aree")}</strong>
+        {mode !== "squadra" && <> · {t("{n} risultati su {totale}", {n:visible.length, totale:rows.length})}</>}
+        {suspendedScope && <> · {t("Filtro personale sospeso in questa vista")}</>}
+      </p>
       {catalog.isError && (
         <Button variant="outline" onClick={() => catalog.refetch()}>
           {t("Progetti")} · {t("Riprova")}
@@ -314,6 +338,7 @@ export function VisteLavoro({
       )}
       {mode === "squadra" ? (
         <Squadra
+          substitute={substitute} create={!busy&&!readOnly?create:undefined} canLink={canLink}
           {...{
             companyId,
             userId,
@@ -552,9 +577,20 @@ export function VisteLavoro({
               onDragEnd={({ active, over }) => {
                 setDrag("");
                 const row = visible.find((r) => r.id === active.id);
-                if (row && over) destination(row, String(over.id));
+                if(!row||!over||!canMove(row))return;
+                const id=String(over.id);
+                if(id.startsWith("plan:")){
+                  const value=id.slice(5);
+                  if(targets.some(([key])=>key===value)&&(target==="day"||admin&&(target==="order"?canLink:!row.ufficio_id)))planDrop?.(row,target,value);
+                }else destination(row,id);
               }}
             >
+              {planDrop&&!readOnly&&<div className="mb-3 rounded-xl border bg-muted/30 p-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs"><select aria-label="Pianifica trascinando" className="rounded border bg-background p-2" value={target} onChange={e=>setTarget(e.target.value)}>
+                <option value="day">Scadenza</option>{admin&&<option value="person">Responsabile</option>}{admin&&canLink&&<option value="order">Commessa</option>}</select>
+                <span className="text-muted-foreground">Trascina su una destinazione e conferma nella scheda.</span></div>
+                <div className="mt-2 flex gap-2 overflow-auto">{targets.map(([id,label])=><PlanTarget key={id} id={"plan:"+id} label={label}/>)}</div>
+              </div>}
               <div className="flex items-stretch gap-3 overflow-x-auto pb-5">
                 {statuses.map((s) => {
                   const items = filtered?.get(s.value) ?? [];

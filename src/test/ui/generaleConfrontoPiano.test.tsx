@@ -75,7 +75,7 @@ it("spiega lo sforamento e apre le due righe nette senza aggiungere fatture o pa
   expect(within(confronto).getAllByText(euroTest(150))).toHaveLength(2);
   expect(screen.getByText(`${euroTest(50)} di costi in più`)).toBeVisible();
   fireEvent.click(
-    screen.getByRole("button", { name: "Vedi costi registrati" }),
+    screen.getByRole("button", { name: "Vedi costi fatturati" }),
   );
   expect(apri.mock.calls[0][1].map((r: RigaReale) => r.id)).toEqual([
     "fattura-ordine",
@@ -88,7 +88,7 @@ it("spiega lo sforamento e apre le due righe nette senza aggiungere fatture o pa
     screen.getByLabelText("Confronto margine in euro netti"),
   ).toHaveTextContent(euroTest(-150));
   expect(
-    screen.queryByRole("button", { name: "Vedi margine registrati" }),
+    screen.queryByRole("button", { name: "Vedi margine fatturati" }),
   ).not.toBeInTheDocument();
 });
 
@@ -107,7 +107,7 @@ it("conserva il segno delle rettifiche e distingue reale e stima", () => {
   expect(
     screen.getByLabelText("Confronto costi in euro netti"),
   ).toHaveTextContent(euroTest(100));
-  expect(screen.getByText("Nessuno scostamento sfavorevole")).toBeVisible();
+  expect(screen.getByText("Nessuna differenza sfavorevole")).toBeVisible();
 });
 
 it("con una stima mancante mostra budget e previsione come provvisori", () => {

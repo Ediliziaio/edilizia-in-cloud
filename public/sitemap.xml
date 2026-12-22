@@ -1665,6 +1665,14 @@
 
   <!-- ── Pagine legali (indicizzabili per trasparenza GDPR) ───────────── -->
   <url>
+    <loc>https://www.ediliziaincloud.com/firma-elettronica-avanzata/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+    <xhtml:link rel="alternate" hreflang="it-IT" href="https://www.ediliziaincloud.com/firma-elettronica-avanzata/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ediliziaincloud.com/firma-elettronica-avanzata/"/>
+  </url>
+  <url>
     <loc>https://www.ediliziaincloud.com/privacy-policy/</loc>
     <lastmod>2026-06-13</lastmod>
     <changefreq>yearly</changefreq>
@@ -2131,4 +2139,11 @@
   <url><loc>https://www.ediliziaincloud.com/blog/riconciliare-ordine-ddt-fattura-fornitore/</loc><lastmod>2026-12-12</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.ediliziaincloud.com/blog/esportare-dati-gestionale-edile-test-commessa/</loc><lastmod>2026-12-13</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.ediliziaincloud.com/blog/permessi-gestionale-edile-prova-ruoli-commesse/</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/cambio-costo-orario-manodopera-gestionale-edile/</loc><lastmod>2026-12-17</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/chiudere-commessa-edile-costi-tardivi-gestionale/</loc><lastmod>2026-12-18</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/rapportino-offline-gestionale-edile-test-sincronizzazione/</loc><lastmod>2026-12-18</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/reso-materiale-fornitore-commessa-gestionale-edile/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/importare-listino-fornitori-gestionale-edile-unita-misura/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/capacita-squadre-nuove-commesse-budget-pubblicita/</loc><lastmod>2026-12-20</lastmod></url>
+  <url><loc>https://www.ediliziaincloud.com/blog/fatture-rate-scadenze-importazione-xml-gestionale-edile/</loc><lastmod>2026-12-20</lastmod></url>
 </urlset>

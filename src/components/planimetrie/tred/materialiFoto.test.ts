@@ -14,7 +14,10 @@ describe("materiali del render nel browser", () => {
     expect(foto.transmission).toBe(.98);
     expect(foto.ior).toBe(1.5);
     expect(foto.opacity).toBe(1);
-    expect(foto.attenuationColor.equals(vetro.color)).toBe(true);
+    // Lastra sottile per il path tracer: niente spessore né attenuazione, una leggera tinta nel colore.
+    expect(foto.thickness).toBe(0);
+    expect(foto.attenuationDistance).toBe(Infinity);
+    expect(foto.color.b).toBeGreaterThan(foto.color.r);
     expect(a.geometry).toBe(g);
     expect(b.material[0]).toBe(foto);
     expect(b.material[1]).toBe(tenda);

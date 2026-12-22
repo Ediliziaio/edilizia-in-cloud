@@ -1,3 +1,4 @@
+import { useAnimazioneVisibile } from "@/hooks/useAnimazioneVisibile";
 import { useRef } from "react";
 import { marketingVisuals, type MarketingVisualTheme } from "@/lib/marketing/visuals";
 import HeroRete from "@/components/landing/HeroRete";
@@ -29,6 +30,7 @@ export default function MarketingVisual({ theme, image, className = "", priority
   const visual = image ?? marketingVisuals[theme ?? "operations"];
   const cardRef = useRef<HTMLDivElement>(null);
 
+  useAnimazioneVisibile(cardRef);
   const inclina = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse") return;
     const el = cardRef.current;
@@ -47,7 +49,11 @@ export default function MarketingVisual({ theme, image, className = "", priority
   return <figure className={`min-w-0 ${className}`}>
     <style>{CSS}</style>
     <div ref={cardRef} onPointerMove={inclina} onPointerLeave={raddrizza} className="mv-card relative overflow-hidden rounded-3xl bg-[#e8e2d9] border border-black/5 shadow-xl">
-      <img src={`${visual.base}-960.webp`} srcSet={`${visual.base}-640.webp 640w, ${visual.base}-960.webp 960w, ${visual.base}-1536.webp 1536w`} sizes="(min-width: 1024px) 48vw, 100vw" width={1536} height={1024} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" alt={visual.alt} className="mv-img w-full h-auto" />
+      <picture>
+        <source media="(min-width: 641px)" sizes="(min-width: 1024px) 48vw, 100vw"
+          srcSet={`${visual.base}-640.webp 640w, ${visual.base}-960.webp 960w, ${visual.base}-1536.webp 1536w`} />
+        <img sizes="100vw" srcSet={`${visual.base}-640.webp 640w, ${visual.base}-960.webp 960w`} src={`${visual.base}-960.webp`} width={1536} height={1024} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" alt={visual.alt} className="mv-img w-full h-auto" />
+      </picture>
       {/* velo leggero, così la rete si legge sull'immagine */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1220]/45 via-[#0b1220]/10 to-transparent" />
       <HeroRete />

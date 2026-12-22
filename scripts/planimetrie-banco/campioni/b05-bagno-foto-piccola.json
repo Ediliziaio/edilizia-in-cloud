@@ -1,0 +1,108 @@
+{
+ "id": "b05-bagno-foto-piccola",
+ "ingresso": "schizzo",
+ "stile": "bagno",
+ "file": "b05-bagno-foto-piccola.png",
+ "mime": "image/png",
+ "larghezza_px": 578,
+ "altezza_px": 730,
+ "foto_piccola": true,
+ "altezza_cm": 270,
+ "locali": [
+  {
+   "nome": "Bagno",
+   "destinazione": "bagno",
+   "area_mq": 3.52,
+   "contorno_cm": [
+    [
+     0,
+     0
+    ],
+    [
+     160,
+     0
+    ],
+    [
+     160,
+     220
+    ],
+    [
+     0,
+     220
+    ]
+   ],
+   "lati_cm": [
+    160,
+    220,
+    160,
+    220
+   ],
+   "misure_scritte": true,
+   "rivestimento_cm": 200
+  }
+ ],
+ "aperture": [
+  {
+   "tipo": "porta",
+   "da_cm": [
+    50,
+    220
+   ],
+   "a_cm": [
+    130,
+    220
+   ],
+   "parete": "basso",
+   "larghezza_cm": 80
+  },
+  {
+   "tipo": "finestra",
+   "da_cm": [
+    50,
+    0
+   ],
+   "a_cm": [
+    110,
+    0
+   ],
+   "parete": "alto",
+   "larghezza_cm": 60,
+   "davanzale_cm": 120
+  }
+ ],
+ "catene": [
+  {
+   "parete": "basso",
+   "valori_cm": [
+    50,
+    80,
+    30
+   ],
+   "apertura_indice": 1
+  }
+ ],
+ "punti": [],
+ "sanitari": [
+  {
+   "tipo": "wc",
+   "riquadro_cm": [
+    105,
+    90,
+    160,
+    128
+   ],
+   "lato_muro": "destra"
+  },
+  {
+   "tipo": "lavabo",
+   "riquadro_cm": [
+    0,
+    70,
+    45,
+    130
+   ],
+   "lato_muro": "sinistra"
+  }
+ ],
+ "misura_utente": null
+}

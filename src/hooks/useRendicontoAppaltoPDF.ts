@@ -24,7 +24,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { logger } from "@/utils/logger";
-import { raggruppaPerCantiere, type RigaDaStampare } from "@/lib/appalto/fattura";
+import { raggruppaPerCantiere } from "@/lib/appalto/fattura";
+import { leggiCantieriSal, leggiRigheSal } from "@/lib/appalto/righeSal";
 import { STATI_SAL } from "@/lib/appalto/rendiconto";
 import { giornaleDaAllegare, type RigaGiornaleDb } from "@/lib/appalto/giornaleAllegato";
 import { caricaDatiSocietari, righeSocietarie } from "../../supabase/functions/_shared/datiSocietari";
@@ -59,6 +60,7 @@ interface SalRecord {
   periodo_dal: string;
   periodo_al: string;
   totale: number;
+  righe_contate: number;
   ritenuta_pct: number;
   ritenuta: number;
   netto: number;
@@ -93,7 +95,7 @@ export function useRendicontoAppaltoPDF() {
         const { data: salRaw, error: salErr } = await (supabase as any)
           .from("appalto_sal")
           .select(
-            "id, numero, stato, periodo_dal, periodo_al, totale, ritenuta_pct, ritenuta, netto, note, company_id, committente_id, contratto_id",
+            "id, numero, stato, periodo_dal, periodo_al, righe_contate, totale, ritenuta_pct, ritenuta, netto, note, company_id, committente_id, contratto_id",
           )
           .eq("id", salId)
           .eq("company_id", companyId)
@@ -102,22 +104,11 @@ export function useRendicontoAppaltoPDF() {
         if (!salRaw) throw new Error("Rendiconto non trovato");
         const sal = salRaw as SalRecord;
 
-        const { data: righeRaw, error: righeErr } = await (supabase as any)
-          .from("appalto_rendiconto_righe")
-          .select(
-            "id, order_id, data, descrizione, unita_misura, prezzo_unitario, quantita, maggiorazione_pct, importo, extra_contratto, note",
-          )
-          .eq("sal_id", salId)
-          .order("data", { ascending: true });
-        if (righeErr) throw righeErr;
-        const righe = (righeRaw ?? []) as RigaDaStampare[];
-        if (righe.length === 0) {
-          throw new Error("Questo rendiconto non ha righe: non c'è niente da stampare");
-        }
+        const righe = await leggiRigheSal(sal);
 
         const orderIds = [...new Set(righe.map((r) => r.order_id))];
-        const [cantieriRes, committenteRes, contrattoRes, societari, logoRes, logoAnagrafica] = await Promise.all([
-          supabase.from("orders").select("id, order_code, description").in("id", orderIds),
+        const [ordiniSal, committenteRes, contrattoRes, societari, logoRes, logoAnagrafica] = await Promise.all([
+          leggiCantieriSal(orderIds),
           supabase
             .from("profiles")
             .select("business_name, first_name, last_name, vat_number, fiscal_code, address, city, postal_code, province")
@@ -136,7 +127,7 @@ export function useRendicontoAppaltoPDF() {
           caricaDatiSocietari(supabase, companyId),
           // Il logo in testata (10/11/2026): il rendiconto usciva senza, e senza nome dell'impresa.
           // Col colore principale: l'accento dello stile unico dei documenti (10/11/2026).
-          supabase.from("companies").select("logo_url, brand_primary_color").eq("id", companyId).maybeSingle(),
+          supabase.from("companies").select("logo_url, brand_primary_color, brand_secondary_color").eq("id", companyId).maybeSingle(),
           // Come gli altri documenti (15/11/2026): prima il logo dell'anagrafica, poi quello dell'azienda.
           supabase.from("anagrafica_azienda").select("logo_url").eq("company_id", companyId).maybeSingle(),
         ]);
@@ -146,11 +137,7 @@ export function useRendicontoAppaltoPDF() {
         const modello: ModelloPdf = await leggiModelloPdf(companyId, "rendiconto_appalto")
           .catch(() => modelloPdfStandard("rendiconto_appalto"));
 
-        const cantieri = raggruppaPerCantiere(righe, (cantieriRes.data ?? []) as Array<{
-          id: string;
-          order_code: string | null;
-          description: string | null;
-        }>);
+        const cantieri = raggruppaPerCantiere(righe, ordiniSal);
 
         const comm = (committenteRes.data ?? {}) as Record<string, string | null>;
         const contratto = (contrattoRes.data ?? {}) as { nome?: string | null; riferimento_committente?: string | null };
@@ -163,7 +150,7 @@ export function useRendicontoAppaltoPDF() {
           .eq("stato", "firmata")
           .gte("data_lavori", sal.periodo_dal)
           .lte("data_lavori", sal.periodo_al);
-        const nomiCantieri = new Map(((cantieriRes.data ?? []) as Array<{ id: string; order_code: string | null; description: string | null }>)
+        const nomiCantieri = new Map(ordiniSal
           .map((o) => [o.id, [o.order_code, o.description].filter(Boolean).join(" · ") || "Cantiere"]));
         const giornale = giornaleDaAllegare(righe as unknown as Array<{ order_id: string; data: string }>, (pagineGiornale ?? []) as RigaGiornaleDb[], nomiCantieri);
 
@@ -179,6 +166,7 @@ export function useRendicontoAppaltoPDF() {
               logo_url: (logoAnagrafica.data as { logo_url?: string | null } | null)?.logo_url
                 || (logoRes.data as { logo_url?: string | null } | null)?.logo_url || null,
               colore: (logoRes.data as { brand_primary_color?: string | null } | null)?.brand_primary_color ?? null,
+              coloreSecondario: (logoRes.data as { brand_secondary_color?: string | null } | null)?.brand_secondary_color ?? null,
             },
             societarie: righeSocietarie(societari),
             companyId: companyId,

@@ -463,3 +463,8 @@ describe("accantonamenti in busta: TFR del mese, ratei e fondo", () => {
     expect(doc?.accantonamenti?.ratei.ferie?.residui).toBe(7.96);
   });
 });
+
+it("riconosce il nome del collaboratore sulla riga prima del codice fiscale",()=>{
+ const cf="TSTNNA90A41H501"+carattereControlloCF("TSTNNA90A41H501");
+ expect(leggiPagina(["PERCIPIENTE | PERIODO | COMPENSO","CODICE | 2 | Collaboratore | 01/09/2026","COGNOME | E | NOME | TEST ANNA | 30/09/2026","CF / P.IVA | "+cf],0).nome).toBe("TEST ANNA");
+});

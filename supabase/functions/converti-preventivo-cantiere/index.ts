@@ -1,5 +1,6 @@
 // Allinea il bundle condiviso alle misure in millimetri del preventivo.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { installmentsToLegacyColumns } from "../_shared/calcoloCommessa.mjs";
 import { separaVoci, contrattoPreventivo } from "../_shared/destinazioneVocePreventivo.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
@@ -96,7 +97,7 @@ Deno.serve(async (req) => {
       total_amount:   imponibile,
       vat_rate:       aliquotaMedia,
       deposit_amount: 0,
-      balance_amount: imponibile,
+      balance_amount: totaleIvato,
       client_name:    quote.client_name    ?? null,
       client_email:   quote.client_email   ?? null,
       client_phone:   quote.client_phone   ?? null,
@@ -159,6 +160,15 @@ Deno.serve(async (req) => {
       return {position:idx,label:String(p.label ?? "").trim() || (ultima ? "Saldo" : `Acconto ${idx+1}`),
         type:["deposit","balance","financing"].includes(String(p.type)) ? p.type : ultima ? "balance" : "deposit",amount,is_paid:false};
     });
+    // Gli importi della testata seguono lo stesso piano rate di CreateOrder.
+    // Senza rate l’intero corrispettivo IVA inclusa resta da incassare.
+    if (rate.length) {
+      if (rate.some((r: {amount:number}) => !Number.isFinite(r.amount) || r.amount < 0) ||
+          assegnato !== totaleIvato) {
+        return errorResponse("Il piano delle rate non coincide con il totale IVA inclusa. Verifica gli acconti.", 409);
+      }
+      Object.assign(orderData, installmentsToLegacyColumns(rate));
+    }
     // La RPC conserva il JWT del chiamante: gli stessi permessi della creazione ordinaria.
     const utente = createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_ANON_KEY")!, {
       global:{headers:{Authorization:req.headers.get("Authorization")!}},auth:{persistSession:false,autoRefreshToken:false}

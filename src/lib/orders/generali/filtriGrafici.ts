@@ -15,6 +15,8 @@ export function totaliRigheFiltrate(
   return {
     previsto: somma("previsto"),
     reale: somma("reale"),
+    pagato: somma("pagato"),
+    daPagare: somma("daPagare"),
     aFinire: somma("aFinire"),
     stima: somma("stima"),
     scostamento: somma("scostamento"),

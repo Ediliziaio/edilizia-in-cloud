@@ -380,7 +380,8 @@ describe("Fase 5: la potenza dell'impianto alla riapertura del progetto", () => 
     monta();
     fireEvent.click(await screen.findByRole("button",{name:"3. Posa sul tetto"}));
     fireEvent.click(await screen.findByRole("button", { name: "Modifica disposizione pannelli" }));
-    expect(await screen.findByText("450 Wp · 1,13 × 2,28 m")).toBeInTheDocument();
+    // Alla prima apertura React carica anche il motore 3D con lazy().
+    expect(await screen.findByText("450 Wp · 1,13 × 2,28 m", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("Dimensioni dalla scheda del pannello.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
     fireEvent.click(screen.getByRole("button", { name: "Modifica disposizione pannelli" }));

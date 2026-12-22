@@ -115,6 +115,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
     },
   });
   const voci = useMemo(() => vociFattura(data?.righe), [data?.righe]);
+  const rigaUnica = voci.length === 1 && !data?.soloNoteCollegate && Math.abs(voci[0].imponibile) === baseQuote;
   const salvate = useMemo(() => quoteDelCosto(data?.costo), [data?.costo]);
   // Voce per voce, che fine ha fatto la merce: di quale bolla è e se la bolla l'ha messa in
   // magazzino o in cantiere. Per la merce comanda la bolla (FR4): qui lo si dice, non lo si decide.
@@ -183,7 +184,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
       }
       setRighe(giaSalvate.length ? giaSalvate : [{ chiave: 0, order_id: "", importo: "" }]);
       if (salvate.length === 1 && salvate[0].pct < 99.99) setSoloUnaParte(true);
-      if (!data.soloNoteCollegate && (salvate.some((q) => q.righe?.length) || righeInMagazzino.length > 0)) {
+      if (!(rigaUnica && salvate.length > 1) && !data.soloNoteCollegate && (salvate.some((q) => q.righe?.length) || righeInMagazzino.length > 0)) {
         setPerVoci(true);
         setScelte({
           ...Object.fromEntries(salvate.flatMap((q) => (q.righe ?? []).map((n) => [n, q.order_id]))),
@@ -201,7 +202,9 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
   // importi è la casella «A magazzino», che si scrive col lordo come tutte le altre.
   const magazzinoNetto = perVoci ? magazzinoDaVoci(voci, scelte) : magazzinoInNetto(magazzinoLordo, totale, baseQuote);
   const lorde: QuotaCommessa[] = righe.map((r) => ({ order_id: r.order_id, importo: leggiImporto(r.importo) }));
-  const dasalvare = perVoci ? quoteDaVoci(voci, scelte) : quoteLordeInNette(lorde, totale, baseQuote, magazzinoLordo);
+  const nette = quoteLordeInNette(lorde, totale, baseQuote, magazzinoLordo);
+  const dasalvare = perVoci ? quoteDaVoci(voci, scelte)
+    : rigaUnica && nette.length > 1 ? nette.map(q => ({...q, righe:[voci[0].numero]})) : nette;
   const problema = perVoci
     ? problemaRipartizione(dasalvare, baseQuote, magazzinoNetto)
     : problemaRipartizione(lorde, totale, magazzinoLordo);
@@ -506,6 +509,7 @@ export function CollegaFatturaCommesseDialog({ fattura, companyId, onChiudi, spe
           </div>
         ) : (
           <div className="space-y-2">
+            {rigaUnica && righe.length > 1 && <p className="text-sm text-muted-foreground">{t("La stessa voce sarà ripartita tra le commesse secondo gli importi indicati.")}</p>}
             {suImponibile && <div className="flex items-center gap-1" role="group" aria-label={t("Unità delle quote")}>
               {(["Importi", "Percentuali"] as const).map((label) => <Button key={label} type="button" size="sm"
                 variant={percentuali === (label === "Percentuali") ? "secondary" : "ghost"}

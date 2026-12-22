@@ -16,6 +16,8 @@ import {
 } from "date-fns";
 import { it } from "date-fns/locale";
 
+import { mediaPesata, variazionePercentuale } from "@/lib/kpi/definizioniComuni";
+
 import {
   isDraftOnlyQuote,
   type CommercialContactRow,
@@ -96,8 +98,10 @@ export function buildCommercialTrend(
     fatturatoCents: 0,
     marginePct: null as null,
   }));
-  const marginSum = bucketStarts.map(() => 0);
-  const marginCount = bucketStarts.map(() => 0);
+  // margine % e valore di ogni preventivo del periodo: la media si pesa sul
+  // valore (un preventivo da 100.000 € non conta quanto uno da 1.000 €), come il
+  // «margine medio» in cima al report. Prima era la media semplice delle percentuali.
+  const margini: Array<Array<{ pct: number; valore: number }>> = bucketStarts.map((): Array<{ pct: number; valore: number }> => []);
 
   const edges = bucketStarts.map((d) => d.getTime());
   const findBucket = (date: Date | null): number => {
@@ -124,10 +128,7 @@ export function buildCommercialTrend(
     if (i >= 0) {
       points[i].preventivi += 1;
       const m = toNum(q.margine_totale_percentuale);
-      if (m !== null) {
-        marginSum[i] += m;
-        marginCount[i] += 1;
-      }
+      if (m !== null) margini[i].push({ pct: m, valore: toNum(q.total) ?? toNum(q.subtotal) ?? 0 });
     }
   }
   for (const o of rows.orders) {
@@ -139,7 +140,8 @@ export function buildCommercialTrend(
   }
 
   points.forEach((p, i) => {
-    p.marginePct = marginCount[i] > 0 ? roundOne(marginSum[i] / marginCount[i]) : null;
+    const m = mediaPesata(margini[i], (r) => r.pct, (r) => r.valore);
+    p.marginePct = m === null ? null : roundOne(m);
   });
 
   return points;
@@ -174,7 +176,11 @@ export function buildPeriodComparison(
 ): PeriodComparisonMetric[] {
   const cur = aggregatePeriod(current);
   const prev = aggregatePeriod(baseline);
-  const delta = (c: number, p: number) => (p === 0 ? null : roundOne(((c - p) / p) * 100));
+  // regola comune: base 0 = nessuna variazione (null), non +100%
+  const delta = (c: number, p: number) => {
+    const v = variazionePercentuale(c, p);
+    return v === null ? null : roundOne(v);
+  };
   return [
     { key: "fatturatoCents", label: "Fatturato", money: true, current: cur.fatturatoCents, previous: prev.fatturatoCents, deltaPct: delta(cur.fatturatoCents, prev.fatturatoCents) },
     { key: "preventivi", label: "Preventivi", current: cur.preventivi, previous: prev.preventivi, deltaPct: delta(cur.preventivi, prev.preventivi) },

@@ -9,13 +9,15 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Building2, Trophy, Bell, Loader2, Flame, Hourglass, CalendarX, UserX, ShieldCheck } from "lucide-react";
+import { Building2, Trophy, Bell, ChevronRight, Loader2, PauseCircle, Flame, Hourglass, CalendarX, UserX, ShieldCheck } from "lucide-react";
+import { Link } from "react-router-dom";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
+import { eSegnaposto } from "@/lib/admin/dashboardCrm";
 import { useCrmSegmenti } from "./useCrmSegmenti";
 
 const eur = (n: number) => {
   const v = Math.round(n || 0);
-  if (Math.abs(v) >= 1000) return `€${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k`;
-  return `€${v}`;
+  return `${v.toLocaleString("it-IT", { useGrouping: "always" })} €`;
 };
 
 function Shell({
@@ -63,7 +65,7 @@ export function CrmAccountsCard({ companyId }: { companyId: string }) {
   const q = useCrmSegmenti(companyId);
   const rows = useMemo(
     () =>
-      (q.data?.aziende ?? []).map((a) => ({
+      (q.data?.aziende ?? []).filter((a) => !eSegnaposto(a.azienda)).map((a) => ({
         company: a.azienda,
         contacts: a.contatti,
         dm: a.decision_maker,
@@ -131,37 +133,14 @@ export function CrmTeamCard({ companyId, days }: { companyId: string; days: numb
     staleTime: 60_000,
     queryFn: async () => {
       // Tutto nel periodo scelto: attività fatte, vinte (won_at) e perse (lost_at).
-      const [acts, won, lost] = await Promise.all([
-        supabase
-          .from("marketing_contact_activities")
-          .select("created_by")
-          .eq("company_id", companyId)
-          .gte("created_at", sinceIso)
-          .limit(5000),
-        supabase
-          .from("marketing_opportunities")
-          .select("assigned_to,status,value")
-          .eq("company_id", companyId)
-          .eq("status", "won")
-          .is("deleted_at", null)
-          .gte("won_at", sinceIso)
-          .limit(5000),
-        supabase
-          .from("marketing_opportunities")
-          .select("assigned_to,status,value")
-          .eq("company_id", companyId)
-          .eq("status", "lost")
-          .is("deleted_at", null)
-          .gte("lost_at", sinceIso)
-          .limit(5000),
+      const [a, o] = await Promise.all([
+        leggiTutteLeRighe<{ created_by: string | null }>((da, fino) =>
+          supabase.from("marketing_contact_activities").select("created_by").eq("company_id", companyId).gte("created_at", sinceIso).order("id").range(da, fino)),
+        // Le aperte di oggi, più le vinte e le perse nel periodo.
+        leggiTutteLeRighe<{ assigned_to: string | null; status: string | null; value: number | null; next_action_date: string | null }>((da, fino) =>
+          supabase.from("marketing_opportunities").select("assigned_to,status,value,next_action_date").eq("company_id", companyId).is("deleted_at", null)
+            .or(`status.eq.open,and(status.eq.won,won_at.gte.${sinceIso}),and(status.eq.lost,lost_at.gte.${sinceIso})`).order("id").range(da, fino)),
       ]);
-      if (acts.error) throw acts.error;
-      const a = (acts.data ?? []) as { created_by: string | null }[];
-      const o = [...(won.data ?? []), ...(lost.data ?? [])] as {
-        assigned_to: string | null;
-        status: string | null;
-        value: number | null;
-      }[];
       const ids = [
         ...new Set([...a.map((x) => x.created_by), ...o.map((x) => x.assigned_to)].filter(Boolean)),
       ] as string[];
@@ -179,16 +158,19 @@ export function CrmTeamCard({ companyId, days }: { companyId: string; days: numb
   const rows = useMemo(() => {
     const d = q.data;
     if (!d) return [];
-    const agg = new Map<string, { activities: number; won: number; closed: number; wonValue: number }>();
+    const agg = new Map<string, { activities: number; aperte: number; scadute: number; won: number; closed: number; wonValue: number }>();
     const ensure = (id: string) => {
-      if (!agg.has(id)) agg.set(id, { activities: 0, won: 0, closed: 0, wonValue: 0 });
+      if (!agg.has(id)) agg.set(id, { activities: 0, aperte: 0, scadute: 0, won: 0, closed: 0, wonValue: 0 });
       return agg.get(id)!;
     };
     for (const a of d.acts) if (a.created_by) ensure(a.created_by).activities += 1;
     for (const o of d.opps) {
       if (!o.assigned_to) continue;
       const r = ensure(o.assigned_to);
-      if (o.status === "won") {
+      if ((o.status ?? "open") === "open") {
+        r.aperte += 1;
+        if (o.next_action_date && new Date(o.next_action_date).getTime() <= nowMs) r.scadute += 1;
+      } else if (o.status === "won") {
         r.won += 1;
         r.closed += 1;
         r.wonValue += o.value ?? 0;
@@ -198,26 +180,34 @@ export function CrmTeamCard({ companyId, days }: { companyId: string; days: numb
     }
     return [...agg.entries()]
       .map(([id, v]) => ({ id, name: d.names[id] ?? "Agente", ...v, winRate: v.closed ? (v.won / v.closed) * 100 : 0 }))
-      .filter((r) => r.activities > 0 || r.closed > 0 || r.won > 0)
-      .sort((a, b) => b.winRate - a.winRate || b.wonValue - a.wonValue)
-      .slice(0, 6);
-  }, [q.data]);
+      .sort((a, b) => b.won - a.won || b.aperte - a.aperte || b.activities - a.activities);
+  }, [q.data, nowMs]);
+  const aperte = (q.data?.opps ?? []).filter((o) => (o.status ?? "open") === "open");
+  const senzaNessuno = aperte.filter((o) => !o.assigned_to).length;
 
   return (
     <Shell
-      title="Classifica agenti (per conversione)"
+      title="Chi segue le trattative"
       note={`ultimi ${days} giorni`}
       icon={Trophy}
       isLoading={q.isLoading}
-      isEmpty={rows.length === 0}
-      emptyText="Nessuna attività o trattativa assegnata."
+      isEmpty={rows.length === 0 && aperte.length === 0}
+      emptyText="Nessuna attività o trattativa nel periodo."
     >
+      {senzaNessuno > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
+          <span><strong>{senzaNessuno === aperte.length ? `Tutte le ${aperte.length}` : `${senzaNessuno} su ${aperte.length}`}</strong> trattative aperte sono senza un responsabile.</span>
+          <Link to="/admin/marketing/opportunita?status=open" className="font-semibold underline underline-offset-2">Assegnale</Link>
+        </div>
+      )}
       <table className="w-full text-[13px]">
         <thead>
           <tr className="text-left text-muted-foreground">
-            <th className="py-1.5 pr-2 font-normal">Agente</th>
+            <th className="py-1.5 pr-2 font-normal">Persona</th>
+            <th className="py-1.5 px-2 font-normal text-right">Aperte</th>
+            <th className="py-1.5 px-2 font-normal text-right">Scadute</th>
             <th className="py-1.5 px-2 font-normal text-right">Attività</th>
-            <th className="py-1.5 px-2 font-normal text-right">Vinti</th>
+            <th className="py-1.5 px-2 font-normal text-right">Vinte</th>
             <th className="py-1.5 pl-2 font-normal text-right">Win rate</th>
           </tr>
         </thead>
@@ -225,10 +215,12 @@ export function CrmTeamCard({ companyId, days }: { companyId: string; days: numb
           {rows.map((r) => (
             <tr key={r.id} className="border-t">
               <td className="py-2 pr-2 font-medium">{r.name}</td>
+              <td className="py-2 px-2 text-right">{r.aperte}</td>
+              <td className={"py-2 px-2 text-right" + (r.scadute ? " font-medium text-amber-700 dark:text-amber-400" : "")}>{r.scadute}</td>
               <td className="py-2 px-2 text-right">{r.activities}</td>
               <td className="py-2 px-2 text-right">{r.wonValue > 0 ? `${eur(r.wonValue)} · ${r.won}` : r.won}</td>
-              <td className={"py-2 pl-2 text-right font-medium " + (r.winRate >= 25 ? "text-emerald-600" : "text-amber-600")}>
-                {Math.round(r.winRate)}%
+              <td className={"py-2 pl-2 text-right font-medium " + (!r.closed ? "text-muted-foreground" : r.winRate >= 25 ? "text-emerald-600" : "text-amber-600")}>
+                {r.closed ? `${Math.round(r.winRate)}%` : "—"}
               </td>
             </tr>
           ))}
@@ -255,24 +247,29 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
     queryFn: async () => {
       // I contatti caldi li conta il database (useCrmSegmenti): qui servono
       // solo le opportunità aperte e le soglie di stallo.
-      const [opps, stages] = await Promise.all([
-        supabase
-          .from("marketing_opportunities")
-          .select("status,stage_changed_at,next_action_date,stage_id")
-          .eq("company_id", companyId)
-          .eq("status", "open")
-          .is("deleted_at", null)
-          .limit(5000),
-        supabase.from("marketing_pipeline_stages").select("id,stalled_threshold_days").eq("company_id", companyId),
-      ]);
-      if (opps.error) throw opps.error;
-      return {
-        opps: (opps.data ?? []) as {
+      const [opps, stages, pausa] = await Promise.all([
+        leggiTutteLeRighe<{
           status: string | null;
           stage_changed_at: string | null;
           next_action_date: string | null;
           stage_id: string | null;
-        }[],
+        }>((da, a) =>
+          supabase
+            .from("marketing_opportunities")
+            .select("status,stage_changed_at,next_action_date,stage_id")
+            .eq("company_id", companyId)
+            .eq("status", "open")
+            .is("deleted_at", null)
+            .order("id")
+            .range(da, a),
+        ),
+        supabase.from("marketing_pipeline_stages").select("id,stalled_threshold_days").eq("company_id", companyId),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (supabase as any).from("outreach_sequences").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "paused"),
+      ]);
+      return {
+        opps,
+        sequenzeInPausa: (pausa.count ?? 0) as number,
         stages: (stages.data ?? []) as { id: string; stalled_threshold_days: number | null }[],
       };
     },
@@ -281,15 +278,17 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
   const alerts = useMemo(() => {
     const d = q.data;
     if (!d) return [];
-    const out: { tone: AlertTone; icon: typeof Flame; text: string }[] = [];
+    const out: { tone: AlertTone; icon: typeof Flame; text: string; to: string }[] = [];
+    const CONTATTI = "/admin/marketing/contatti";
+    const TRATTATIVE = "/admin/marketing/opportunita?status=open";
 
     const hotCold = seg.data?.caldi_senza_followup ?? 0;
     if (hotCold > 0)
-      out.push({ tone: "warn", icon: Flame, text: `${hotCold} lead caldi senza follow-up da 5+ giorni` });
+      out.push({ tone: "warn", icon: Flame, text: `${hotCold} lead caldi senza follow-up da 5+ giorni`, to: CONTATTI });
 
     const hotCompaniesNoDm = seg.data?.aziende_calde_senza_dm ?? 0;
     if (hotCompaniesNoDm > 0)
-      out.push({ tone: "info", icon: UserX, text: `${hotCompaniesNoDm} aziende calde senza decision maker identificato` });
+      out.push({ tone: "info", icon: UserX, text: `${hotCompaniesNoDm} aziende calde senza decision maker identificato`, to: CONTATTI });
 
     const stalledMap = new Map(d.stages.map((s) => [s.id, s.stalled_threshold_days ?? 14]));
     const stalled = d.opps.filter((o) => {
@@ -298,27 +297,41 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
       return nowMs - new Date(o.stage_changed_at).getTime() > thr * 86_400_000;
     }).length;
     if (stalled > 0)
-      out.push({ tone: "danger", icon: Hourglass, text: `${stalled} trattative ferme oltre la soglia dello stadio` });
+      out.push({ tone: "danger", icon: Hourglass, text: `${stalled} trattative ferme oltre la soglia dello stadio`, to: TRATTATIVE });
 
     const overdue = d.opps.filter(
       (o) => (o.status ?? "open") === "open" && o.next_action_date && new Date(o.next_action_date).getTime() <= nowMs,
     ).length;
     if (overdue > 0)
-      out.push({ tone: "warn", icon: CalendarX, text: `${overdue} prossime azioni in scadenza o scadute` });
+      out.push({ tone: "warn", icon: CalendarX, text: `${overdue} trattative con la prossima azione scaduta`, to: TRATTATIVE });
+
+    const senzaAzione = d.opps.filter((o) => !o.next_action_date).length;
+    if (senzaAzione > 0)
+      out.push({ tone: "warn", icon: CalendarX, text: `${senzaAzione} trattative aperte senza una prossima azione`, to: TRATTATIVE });
+
+    if (d.sequenzeInPausa > 0)
+      out.push({
+        tone: "info",
+        icon: PauseCircle,
+        text: d.sequenzeInPausa === 1 ? "1 sequenza email in pausa: i suoi messaggi in coda non partono" : `${d.sequenzeInPausa} sequenze email in pausa: i loro messaggi in coda non partono`,
+        to: "/admin/marketing",
+      });
 
     return out;
   }, [q.data, seg.data, nowMs]);
 
   return (
     <Shell
-      title="Alert intelligenti"
+      title="Da sistemare"
       note="oggi, indipendente dal periodo"
       icon={Bell}
       isLoading={q.isLoading || seg.isLoading}
       isEmpty={false}
       emptyText=""
     >
-      {alerts.length === 0 ? (
+      {q.isError ? (
+        <p role="alert" className="py-3 text-sm text-muted-foreground">Avvisi non disponibili. Usa «Aggiorna» in alto.</p>
+      ) : alerts.length === 0 ? (
         <p className="flex items-center gap-2 py-3 text-sm text-emerald-700">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Tutto sotto controllo: nessun alert.
         </p>
@@ -327,9 +340,10 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
           {alerts.map((a, i) => {
             const Icon = a.icon;
             return (
-              <div key={i} className={"flex items-center gap-2.5 rounded-md border px-3 py-2 " + TONE[a.tone]}>
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> <span>{a.text}</span>
-              </div>
+              <Link key={i} to={a.to} className={"flex items-center gap-2.5 rounded-md border px-3 py-2 hover:underline " + TONE[a.tone]}>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="min-w-0 flex-1">{a.text}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+              </Link>
             );
           })}
         </div>

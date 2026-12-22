@@ -69,7 +69,7 @@ export default function HrSedeMap({
         aria-label={t("Mappa area timbratura")}
       />
       {tileError && (
-        <p role="status" className="text-xs text-orange-700">
+        <p role="status" className="text-xs text-amber-700">
           {t("Cartografia non disponibile. Coordinate e raggio restano consultabili nello schema.")}
         </p>
       )}

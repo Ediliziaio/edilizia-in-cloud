@@ -877,10 +877,14 @@ function usePermessiGrezzi(): Permissions {
     });
   }, [user?.id, effectiveCompanyId, needsStaffPermsFetch, queryClient]);
 
-  const permissionsLoadError = permissionsIsError
+  // Solo se non c'è niente di già letto (18/12/2026): la rilettura ogni 30 secondi che fallisce per un attimo
+  // di rete sostituiva tutta la pagina con «Permessi non verificati», e si portava via i pop-up aperti.
+  // Con permessi già letti si resta su quelli; i cambi veri arrivano dal canale in tempo reale e dalla
+  // rilettura successiva, e il database controlla comunque ogni scrittura.
+  const permissionsLoadError = permissionsIsError && !permissions
     ? (permissionsError instanceof Error ? permissionsError.message : "Errore nella verifica permessi")
     : null;
-  const viewAsLoadError = viewAsIsError
+  const viewAsLoadError = viewAsIsError && !viewAsPermsRow
     ? (viewAsError instanceof Error ? viewAsError.message : "Errore nella verifica permessi simulati")
     : null;
 

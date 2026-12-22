@@ -1,3 +1,6 @@
+import type { ScheduleRow } from "@/lib/attivita/piano";
+import { BulkSchedule } from "./BulkSchedule";
+import { canReceiveTask } from "@/lib/attivita/recipients";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,20 +16,24 @@ import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/Confe
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface BulkActionsBarProps {
+  canAssign: boolean;
   selectedIds: Set<string>;
   onClear: () => void;
   statusOptions?: TaskStatusDefinition[];
   /** Le attività caricate: servono per ricordare gli stati precedenti e offrire "Annulla". */
-  tasks?: Array<{ id: string; status?: string | null; completed_at?: string | null }>;
+  tasks?: Array<ScheduleRow & { status?: string | null; completed_at?: string | null }>;
   /** Serve per popolare "Assegna a" con lo staff dell'azienda. */
   companyId?: string | null;
 }
 
-export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks = [], companyId = null }: BulkActionsBarProps) {
+export function BulkActionsBar({ canAssign, selectedIds, onClear, statusOptions = [], tasks = [], companyId = null }: BulkActionsBarProps) {
   const tr = useT();
-  const { data: staff = [] } = useCompanyStaffUsers(companyId);
+  const { data: staff = [] } = useCompanyStaffUsers(canAssign ? companyId : null);
   const queryClient = useQueryClient();
   const count = selectedIds.size;
+  const selection = tasks.filter(task => selectedIds.has(task.id));
+  const [assigning, setAssigning] = useState(false);
+  const eligible = canAssign && selection.length === count && selection.every(t => !t.ufficio_id && t.updated_at);
   const [dialogoAperto, setDialogoAperto] = useState(false);
   const conferma = useConfermaQuantita(count, dialogoAperto);
 
@@ -39,7 +46,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
       gruppi.get(k)!.ids.push(p.id);
     }
     for (const g of gruppi.values()) {
-      const { error } = await supabase.from("tasks").update({ status: g.status ?? "da_fare", completed_at: g.completed_at } as any).in("id", g.ids);
+      const { error } = await supabase.from("tasks").update({ status: g.status ?? "da_fare", completed_at: g.completed_at } as any).eq("company_id", companyId!).in("id", g.ids);
       if (error) { toast.error(tr("Annullamento non riuscito"), { description: error.message }); return; }
     }
     queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
@@ -56,7 +63,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
     const { error } = await supabase
       .from("tasks")
       .update(buildTaskStatusUpdate(doneStatus, statusOptions) as any)
-      .in("id", ids);
+      .eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -71,7 +78,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
 
   const handleBulkDelete = async () => {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from("tasks").delete().in("id", ids);
+    const { error } = await supabase.from("tasks").delete().eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -83,7 +90,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
 
   const handleBulkPriority = async (priority: string) => {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from("tasks").update({ priority }).in("id", ids);
+    const { error } = await supabase.from("tasks").update({ priority }).eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -95,7 +102,7 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
 
   const handleBulkStatus = async (status: string) => {
     const ids = Array.from(selectedIds);
-    const { error } = await supabase.from("tasks").update(buildTaskStatusUpdate(status, statusOptions) as any).in("id", ids);
+    const { error } = await supabase.from("tasks").update(buildTaskStatusUpdate(status, statusOptions) as any).eq("company_id", companyId!).in("id", ids);
     if (error) {
       toast.error(tr("Errore"), { description: error.message });
     } else {
@@ -109,9 +116,18 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
   const handleBulkAssign = async (userId: string) => {
     const ids = Array.from(selectedIds);
     const assegnatario = userId === "none" ? null : userId;
-    const { error } = await supabase.from("tasks").update({ assigned_to: assegnatario }).in("id", ids);
-    if (error) {
-      toast.error(tr("Assegnazione non riuscita"), { description: error.message });
+    if (!eligible || assigning || (assegnatario && !staff.some(p => p.id === assegnatario && canReceiveTask(p)))) return;
+    setAssigning(true);
+    const versions = selection.map(row => `and(id.eq.${row.id},updated_at.eq.${row.updated_at})`).join(",");
+    const { data, error } = await supabase.from("tasks").update({ assigned_to: assegnatario })
+      .eq("company_id", companyId!).is("ufficio_id", null).in("id", ids).or(versions).select("id");
+    setAssigning(false);
+    void queryClient.invalidateQueries({queryKey:["task-mail",companyId]});
+    void queryClient.invalidateQueries({queryKey:["task-children"]});
+    if (error || data?.length !== count) {
+      toast.error(tr("Assegnazione non riuscita"), { description: error?.message ?? `${data?.length ?? 0} di ${count} aggiornate. Ricontrolla le attività cambiate.` });
+      void queryClient.invalidateQueries({queryKey:queryKeys.tasks.all});
+      onClear();
       return;
     }
     const chi = staff.find((u) => u.id === assegnatario);
@@ -122,10 +138,10 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
     onClear();
   };
 
-  if (count === 0) return null;
+  if (!companyId || count === 0) return null;
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border bg-muted/50 px-4 py-2.5">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5">
       <span className="text-sm font-medium">{tr(count === 1 ? "{n} selezionata" : "{n} selezionate", { n: count })}</span>
 
       <Button variant="outline" size="sm" onClick={handleBulkComplete}>
@@ -152,25 +168,27 @@ export function BulkActionsBar({ selectedIds, onClear, statusOptions = [], tasks
           <SelectValue placeholder={tr("Stato")} />
         </SelectTrigger>
         <SelectContent>
-          {statusOptions.map((status) => (
+          {statusOptions.filter(s => s.stage !== "blocked").map((status) => (
             <SelectItem key={status.value} value={status.value}>{tr(status.label)}</SelectItem>
           ))}
         </SelectContent>
       </Select>
 
-      <Select onValueChange={handleBulkAssign}>
+      {canAssign && selection.length === count && <BulkSchedule company={companyId} rows={selection} clear={onClear}/>}
+      {canAssign && <Select disabled={!eligible || assigning} onValueChange={handleBulkAssign}>
         <SelectTrigger className="w-[190px] h-8 text-sm" aria-label={tr("Assegna le attività selezionate")}>
           <UserPlus className="h-3.5 w-3.5 mr-1.5" />
           <SelectValue placeholder={tr("Assegna a")} />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="none">{tr("Nessuno (togli assegnatario)")}</SelectItem>
-          {staff.map((u) => (
+          {staff.filter(canReceiveTask).map((u) => (
             <SelectItem key={u.id} value={u.id}>{`${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() || tr("Utente")}</SelectItem>
           ))}
         </SelectContent>
-      </Select>
+      </Select>}
 
+      {canAssign && !eligible && <span className="text-xs text-muted-foreground">Per riassegnare seleziona attività individuali aggiornate.</span>}
       <AlertDialog open={dialogoAperto} onOpenChange={setDialogoAperto}>
         <AlertDialogTrigger asChild>
           <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">

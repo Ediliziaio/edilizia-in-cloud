@@ -1,4 +1,4 @@
-import {conDescrizioniFv, descrizioneClienteFv} from "../_shared/fvListino.ts";
+import {voceExtraKitFv, conDescrizioniFv, descrizioneClienteFv} from "../_shared/fvListino.ts";
 // 10/11/2026: ripubblicata per _shared/quoteTemplateComposer, contrattoStandard e punteggiatura (niente doppio punto).
 // 10/11/2026: il piè di Impresa Vulcano con le righe dell'esempio del titolare (fvHtmlTemplate). Rimpicciolito lo stesso giorno. Questo commento fa ripubblicare la funzione.
 import {riferimentoClienteEconomia} from "../_shared/fvEconomiaAzienda.ts";
@@ -57,7 +57,7 @@ import {
   FOTO_DI_SERIE_FV,
   fotoDeiBlocchiFv,
   fotoDellePagineFv,
-  renderFvPdfHtml,
+  renderFvPdfHtml, contestoCondizioniFv,
   type FvPdfTemplateData,
 } from "../_shared/fvHtmlTemplate.ts";
 import { eFotoDiSerie } from "../_shared/blocchiPreventivo.ts";
@@ -327,7 +327,9 @@ Deno.serve(async (req: Request) => {
     const senzaMappa = preventivoSenzaMappa(prog.layout_overlay) || !!disegnoCommerciale;
     const googleMapsKey = senzaMappa ? "" : (await getPlatformSetting("google_maps_api_key", "GOOGLE_MAPS_API_KEY")) || "";
     let satelliteTetto: SatelliteDocumentoFv | null = null;
-    if (disegnoCommerciale && vistePdfTetto(disegnoCommerciale).satellite) {
+    const visteSelezionate = disegnoCommerciale && vistePdfTetto(disegnoCommerciale);
+    // Anche la sola pagina 3D usa l'ortofoto del progetto quando è disponibile.
+    if (disegnoCommerciale && (visteSelezionate?.satellite || (visteSelezionate?.treD && disegnoCommerciale.mappa?.fotoSolar))) {
       const vista = inquadraturaSatellitePdf(disegnoCommerciale);
       // La mappa viene caricata dall'SDK JavaScript ufficiale nell'app prima
       // dell'anteprima e della stampa. Non scarica né conserva tile o chiavi.
@@ -877,7 +879,9 @@ Deno.serve(async (req: Request) => {
             quantita: Number(v.quantita) || 1,
             foto: u ? (bundleVociImgB64.get(u) ?? u) : null,
           };
-        }), ...(bundleVoci.length ? componentRows.filter(c=>c.categoria==="altro"&&Number(c.ordinamento)>=10).map(c=>({descrizione:"Extra · "+String(c.descrizione),unita:firstString(c.unita_misura),quantita:Number(c.quantita)})) : [])],
+        }), ...(bundleVoci.length ? componentRows.filter(c=>c.categoria==="altro"&&Number(c.ordinamento)>=10).map(c =>
+          voceExtraKitFv(c, articoliById.get(String(c.articolo_id)), componentImgB64)
+        ) : [])],
       } : null,
       costi: {
         prezzo_vendita_iva_inclusa: Number(prog.prezzo_vendita_iva_inclusa) || 0,
@@ -1006,7 +1010,7 @@ Deno.serve(async (req: Request) => {
           // sue, scritte per questo cliente, o uscire senza la parte contrattuale (la scelta dell'ultima fase):
           // senza testo la pagina non esce. Chi prepara il documento da firmare chiede `con_condizioni`.
           testoCondizioni,
-          buildMergeContext({
+          contestoCondizioniFv(buildMergeContext({
               quote: {
                 quote_number: (prog as { numero?: string | number | null }).numero != null ? String((prog as { numero?: string | number | null }).numero) : "",
                 // Il nome dal progetto, altrimenti dal titolo (la procedura guidata ci scrive il cliente).
@@ -1044,7 +1048,7 @@ Deno.serve(async (req: Request) => {
               },
               cantiere: { indirizzo: prog.indirizzo ?? "" },
               template: { payment_terms_text: (template as { condizioni_pagamento_testo?: string | null }).condizioni_pagamento_testo ?? "" },
-          }),
+          }), aliquotaIva(prog.iva_aliquota)),
         ),
         urgenza_attiva: template.urgenza_attiva ?? false,
         urgenza_titolo: template.urgenza_titolo ?? null,

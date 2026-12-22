@@ -1,3 +1,4 @@
+import {PiantaUnita} from "./PiantaUnita";
 import { FvMaps3D } from "./FvMaps3D";
 import { useOrtoSolarFv } from "./useFotoSolar";
 import { aspettoTettoFv, copertureFv, coperturaValidaFv } from "../../../../supabase/functions/_shared/fvAspettoTetto";
@@ -102,6 +103,7 @@ function EditorBase(props: FvDisegnoPreventivoProps) {
             <FvMisureFaldeMappa piano={piano}/>
         </div>}
         contorniBloccati={!!piano.rilievo||!!piano.mappa} vistaIniziale={piano.mappa?"google":piano.rilievo ? (runtime?.orto ? "confronto" : "3d") : undefined} visteAggiuntive={[
+            ...(piano.mappa && piano.falde.length>1 ? [{id:"unita",nome:"Pianta unita",contenuto:()=> <PiantaUnita piano={piano}/>}] : []),
             ...(piano.mappa?[{id:"google",nome: t("Pannelli sulla mappa"),contenuto:(salva:(p:DisegnoCommercialeFv)=>void)=>renderVista(salva,"foto")}]:[]),
             ...(!piano.industriale && runtime?.orto ? [{ id: "area-posa", secondaria: !!piano.mappa, nome: t("Perimetro sulla foto"), contenuto: (salva: (p: DisegnoCommercialeFv) => void) => { const fid = piano.falde.some(f => f.id === areaFalda) ? areaFalda : piano.falde[0].id; return runtime ? <><label className="block mb-3 text-sm">{t("Falda da delimitare")} <UniformSelect className="ml-2 rounded-lg border p-2" aria-label={t("Falda da delimitare sulla foto")} value={fid} onChange={e => setAreaFalda(e.target.value)}>{piano.falde.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}</UniformSelect></label><TracciaAreaPosa key={`${piano.rilievo?.id ?? "campione"}-${fid}`} piano={piano} runtime={runtime} faldaId={fid} modificabile={props.modificabile} onChange={next => { setProvvisorio(null); setSelezione(null); salva(next); }}/></> : <p>{t("Carica un rilievo per tracciare il perimetro.")}</p>; } }] : []), ...(!piano.industriale ? [{ id: "scelta-posa", nome: t("Confronta pose"), contenuto: (salva: (p: DisegnoCommercialeFv) => void) => visualRuntime ? <SceltaPosaLocale piano={piano} runtime={visualRuntime} potenzaModuloW={props.potenzaModuloW} modificabile={props.modificabile} riepilogoProposta={props.riepilogoProposta} onChange={next => { setProvvisorio(null); setSelezione(null); inquadra(null); salva(next); }}/> : <p>{t("Carica un rilievo per confrontare le pose.")}</p> }] : []),
             ...(piano.mappa || runtime?.orto ? [{ id: "confronto", secondaria: !!piano.mappa, nome: t("Foto + 3D"), contenuto: (salva: (p: DisegnoCommercialeFv) => void) => renderVista(salva, "confronto") },

@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { computoFileType } from "./uploadFileType";
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { riconosciFile } from "@/lib/storage/fileRiservati";
 import type { ComputoExtractionStatus, ComputoVoceEstratta } from "@/types/computo";
 
@@ -60,7 +61,16 @@ async function estraiDallaRiga(rigaId: string, o: OpzioniServer): Promise<Comput
   return (voci ?? []) as ComputoVoceEstratta[];
 }
 
-export async function estraiSulServer(file: File, o: OpzioniServer): Promise<ComputoVoceEstratta[]> {
+const eHeic = (f: Pick<File, "name" | "type">) => /hei[cf]$/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
+
+export async function estraiSulServer(scelto: File, o: OpzioniServer): Promise<ComputoVoceEstratta[]> {
+  // Il bucket `computi` non accetta HEIC: la foto dell'iPhone diventa JPEG qui
+  // (Safari la sa aprire); dove il browser non ci riesce, lo si dice subito.
+  let file = scelto;
+  if (eHeic(scelto)) {
+    file = (await riduciFoto(scelto)).file;
+    if (eHeic(file)) throw new Error("Questa foto dell'iPhone non si apre in questo browser: condividila come JPG (o fai uno screenshot) e ricaricala.");
+  }
   const fileType = computoFileType(file);
   o.onStato({ stato: "uploading" });
   const percorso = `${o.companyId}/${Date.now()}-${file.name.replace(/[^\w.\- ]+/g, "_")}`;

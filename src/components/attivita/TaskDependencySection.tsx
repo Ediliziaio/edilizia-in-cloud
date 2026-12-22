@@ -18,7 +18,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const PRIORITY_DOT: Record<string, string> = {
   bassa:   "bg-slate-400",
   normale: "bg-blue-500",
-  alta:    "bg-orange-500",
+  alta:    "bg-amber-500",
   urgente: "bg-red-500",
 };
 

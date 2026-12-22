@@ -22,12 +22,13 @@ interface Overdue { id: string; name: string; next_action: string | null; next_a
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n));
 
 export function OutreachOverdueFollowups({ companyId }: { companyId: string }) {
+  const [tutti, setTutti] = useState(false);
   const [todayMs] = useState(() => Date.now());
   const today = new Date(todayMs).toISOString().slice(0, 10);
 
   const LIST_CAP = 50;
   const q = useQuery({
-    queryKey: ["overdue-followups", companyId, today],
+    queryKey: ["overdue-followups", "outreach", companyId, today],
     staleTime: 60_000,
     queryFn: async () => {
       // `count: exact` col limit: `data` sono le prime 50 righe da mostrare, ma
@@ -35,7 +36,9 @@ export function OutreachOverdueFollowups({ companyId }: { companyId: string }) {
       const { data, error, count } = await supabase
         .from("marketing_opportunities")
         .select("id,name,next_action,next_action_date,value", { count: "exact" })
-        .eq("company_id", companyId).eq("status", "open").is("deleted_at", null)
+        // Solo le opportunità nate dall'outreach: in questa scheda le 160 dei
+        // moduli Facebook o delle demo erano rumore («27 scaduti», 3 nostri).
+        .eq("company_id", companyId).eq("status", "open").is("deleted_at", null).like("source", "outreach%")
         .not("next_action_date", "is", null).lt("next_action_date", today)
         .order("next_action_date", { ascending: true }).limit(LIST_CAP);
       if (error) throw error;
@@ -62,6 +65,7 @@ export function OutreachOverdueFollowups({ companyId }: { companyId: string }) {
             <AlarmClock className={`h-4 w-4 ${has ? "text-amber-600" : "text-primary"}`} />
           </span>
           Follow-up scaduti
+          <span className="text-xs font-normal text-muted-foreground">dall'outreach</span>
           {has && <Badge className="border-transparent bg-amber-500 text-white hover:bg-amber-500">{total}</Badge>}
         </CardTitle>
         {has && totalValue > 0 && (
@@ -86,7 +90,7 @@ export function OutreachOverdueFollowups({ companyId }: { companyId: string }) {
           </div>
         ) : (
           <div className="space-y-2">
-            {rows.map((o) => {
+            {(tutti ? rows : rows.slice(0, 6)).map((o) => {
               const days = daysOverdue(o.next_action_date);
               const s = sev(days);
               const dot = s === "high" ? "bg-red-500" : s === "mid" ? "bg-amber-500" : "bg-muted-foreground/40";
@@ -116,6 +120,11 @@ export function OutreachOverdueFollowups({ companyId }: { companyId: string }) {
                 </Link>
               );
             })}
+            {rows.length > 6 && (
+              <Button size="sm" variant="ghost" className="w-full" aria-expanded={tutti} onClick={() => setTutti(!tutti)}>
+                {tutti ? "Mostra meno" : `Mostra altri ${rows.length - 6}`}
+              </Button>
+            )}
           </div>
         )}
       </CardContent>

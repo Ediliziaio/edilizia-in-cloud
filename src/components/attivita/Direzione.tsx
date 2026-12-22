@@ -1,3 +1,5 @@
+import { TeamCapacity } from "./TeamCapacity";
+import { procedures, procedureRules } from "@/lib/attivita/procedure";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -18,6 +20,8 @@ function Regole({ company, user }: { company: string; user: string }) {
     refetchInterval: 30000,
     retry: false,
   });
+  const [model, choose] = useState<keyof typeof procedures>("Ristrutturazione");
+  const [interval, space] = useState(1);
   const [draft, set] = useState<Rule[] | null>(null);
   const current = draft ?? config.data?.steps ?? [];
   const save = useMutation({
@@ -65,6 +69,46 @@ function Regole({ company, user }: { company: string; user: string }) {
               Elabora coda
             </button>
           )}
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-2">
+            <select
+              className="rounded-md border bg-background p-2"
+              aria-label="Procedura"
+              value={model}
+              onChange={(e) =>
+                choose(e.target.value as keyof typeof procedures)
+              }
+            >
+              {Object.keys(procedures).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <label>
+              Intervallo in giorni{" "}
+              <input
+                type="number"
+                min={0}
+                max={90}
+                value={interval}
+                className="w-20"
+                onChange={(e) => space(Number(e.target.value))}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={
+                current.length + procedures[model].length > 12 ||
+                !Number.isInteger(interval) ||
+                interval < 0 ||
+                interval > 90
+              }
+              onClick={() =>
+                set([...current, ...procedureRules(model, user, interval)])
+              }
+            >
+              Aggiungi alla bozza
+            </button>
+            <span className="text-xs">{current.length} / 12 passaggi</span>
+          </div>
           {current.map((r, i) => (
             <div
               key={i}
@@ -143,6 +187,7 @@ function Regole({ company, user }: { company: string; user: string }) {
                 disabled={current.some(
                   (r) =>
                     !r.title.trim() ||
+                    r.title.length > 150 ||
                     !Number.isInteger(r.days) ||
                     r.days < 0 ||
                     r.days > 365,
@@ -239,6 +284,9 @@ export function Direzione({
           Priorità della squadra · attività visibili
         </h3>
         <p className="my-2 text-muted-foreground">{recap}</p>
+        <TeamCapacity
+          {...{ groups, hours, today, until, recap, person, open }}
+        />
         {excess.length > 0 && (
           <p className="text-red-700">{excess.join(" · ")}</p>
         )}
@@ -261,22 +309,6 @@ export function Direzione({
               ))}
             </details>
           ))}
-        <button
-          className="mt-2 rounded-lg border px-3 py-2 font-semibold text-orange-700"
-          onClick={() =>
-            window.dispatchEvent(
-              new CustomEvent("silvio:open-chat", {
-                detail: {
-                  draft:
-                    "Scrivi il riepilogo di oggi e proponi tre priorità usando solo questi dati aggregati, indicando le informazioni mancanti. " +
-                    recap,
-                },
-              }),
-            )
-          }
-        >
-          Prepara riepilogo con Silvio
-        </button>
       </section>
       {admin && !p.isLoading && !p.solaLettura && (
         <Regole key={companyId + userId} company={companyId} user={userId} />

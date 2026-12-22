@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Check, CheckCircle2, Rocket, ArrowRight } from "lucide-react";
+import { Check, Rocket, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,6 +27,8 @@ export function OutreachSetupChecklist({ companyId }: { companyId: string }) {
         supabase.from("outreach_sequences").select("id", { count: "exact", head: true }).eq("company_id", companyId),
         supabase.from("outreach_enrollments").select("id", { count: "exact", head: true }).eq("company_id", companyId),
       ]);
+      const errore = [brands, domains, senders, sequences, enrollments].find((r) => r.error)?.error;
+      if (errore) throw errore;
       return {
         brands: brands.count ?? 0,
         domains: domains.count ?? 0,
@@ -38,6 +40,8 @@ export function OutreachSetupChecklist({ companyId }: { companyId: string }) {
   });
 
   if (setup.isLoading) return <div className="h-44 animate-pulse rounded-xl border border-border bg-card" />;
+  // Conteggi non letti: meglio tacere che dire «configura tutto» a motore avviato.
+  if (setup.isError) return null;
   const d = setup.data ?? { brands: 0, domains: 0, senders: 0, sequences: 0, enrollments: 0 };
 
   const steps = [
@@ -52,40 +56,14 @@ export function OutreachSetupChecklist({ companyId }: { companyId: string }) {
   // Indice del primo step non completato → "step corrente" del wizard.
   const currentIdx = steps.findIndex((s) => !s.done);
 
-  // Motore OPERATIVO = c'è almeno un contatto in cadenza: il cold sta già
-  // partendo, quindi lo stepper gigante di setup non deve più dominare la tab
-  // Oggi. Collassa a banner slim: verde se tutto fatto, ambra se resta uno
-  // step non essenziale (es. brand) ma gli invii sono comunque avviati.
-  const operational = d.enrollments > 0;
-  if (done === total || operational) {
-    const allDone = done === total;
+  // Già avviato: lo stepper non serve più. Se gli invii sono partiti o fermi lo
+  // dice OutreachInviiFermi; qui resta solo, in una riga, quello che manca.
+  if (d.enrollments > 0) {
+    if (done === total) return null;
     return (
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm",
-          allDone
-            ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"
-            : "border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200",
-        )}
-      >
-        <span
-          className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-            allDone ? "bg-emerald-100 dark:bg-emerald-900/40" : "bg-amber-100 dark:bg-amber-900/40",
-          )}
-        >
-          <CheckCircle2 className={cn("h-5 w-5", allDone ? "text-emerald-600" : "text-amber-600")} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <strong>Motore in funzione.</strong>{" "}
-          {allDone
-            ? "Sei operativo: arruola altre liste o crea nuove sequenze per scalare il volume."
-            : `Gli invii sono avviati (${done}/${total} configurato). Resta consigliato: ${steps[currentIdx]?.label.toLowerCase()}.`}
-        </span>
-        {!allDone && (
-          <span className="shrink-0 text-xs font-semibold tabular-nums opacity-70">{done}/{total}</span>
-        )}
-      </div>
+      <p className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+        <strong>Configurazione da completare ({done}/{total}):</strong> {steps[currentIdx]?.label.toLowerCase()} ({steps[currentIdx]?.hint}).
+      </p>
     );
   }
 

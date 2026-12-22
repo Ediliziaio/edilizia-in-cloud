@@ -1,8 +1,13 @@
+import { unitaStandard } from "@/lib/computo/unitaStandard";
+import { CostoDaListino } from "./CostoDaListino";
 // src/components/orders/SchedaVoce.tsx
 // Tutto di una voce in una finestra grande: si apre dalla riga e si scorre alla voce dopo senza chiuderla.
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { numeroEditor, arrotondaDecimale } from "@/lib/computo/editorNativo";
+import { fineDaDurata, durataDaDate } from "@/lib/orders/durataGantt";
+import { userErrorMessage } from "@/lib/userErrorMessage";
+import { useState, useRef, useImperativeHandle, type Ref, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
+import { ChevronDown, ArrowDown, ArrowUp, Check, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, MoreHorizontal, Pencil, Trash2, Users } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -112,7 +117,7 @@ function Avanzamento({ riga: r, puoModificare, onAvanza, onSegna }: { riga: Riga
   const pctValida = pct !== "" && Number.isInteger(nPct) && nPct >= 0 && nPct <= 100;
   const quantitaValida = nQuantita !== null && Number.isFinite(nQuantita) && nQuantita >= 0;
   const cambiata = misurabile && quantita !== (eseguita === null ? "" : String(eseguita));
-  const cambiataPct = !misurabile && pct !== String(r.percentuale);
+  const cambiataPct = pct !== String(r.percentuale);
   const scegli = (p: number) => onAvanza(r.sottofaseId!, { percentuale: p, quantita_fatta: misurabile ? Math.round((r.quantita! * p) / 100 * 1000) / 1000 : null });
   const salva = () => {
     if (cambiata && quantitaValida) onAvanza(r.sottofaseId!, { percentuale: percentualeDaQuantita(nQuantita!, r.quantita)!, quantita_fatta: nQuantita });
@@ -144,16 +149,15 @@ function Avanzamento({ riga: r, puoModificare, onAvanza, onSegna }: { riga: Riga
             <Button type="button" size="sm" variant="outline" className="h-7 flex-1 gap-1 px-0 text-xs text-emerald-700" onClick={() => onSegna(r.sottofaseId!, true)}><Check className="h-3.5 w-3.5" aria-hidden="true" />{t("Fatta")}</Button>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {misurabile ? (
+            {misurabile && (
               <label className="flex min-w-0 flex-1 items-center gap-1.5">{t("Fatti")}
-                <Input type="number" min={0} step="any" value={quantita} onChange={(e) => setQuantita(e.target.value)} aria-label={t("Fatti, su {n}", { n: r.quantita! })} className="h-7 w-24 px-1.5 text-xs" />
+                <Input type="number" min={0} step="any" value={quantita} onChange={(e) => {setQuantita(e.target.value); setPct(String(r.percentuale));}} aria-label={t("Fatti, su {n}", { n: r.quantita! })} className="h-7 w-24 px-1.5 text-xs" />
                 <span className="truncate">{t("su {n}", { n: r.quantita!.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) })}{r.unita ? ` ${r.unita}` : ""}</span>
               </label>
-            ) : (
-              <label className="flex min-w-0 flex-1 items-center gap-1.5">{t("Percentuale")}
-                <Input type="number" min={0} max={100} value={pct} onChange={(e) => setPct(e.target.value)} className="h-7 w-20 px-1.5 text-xs" />%
-              </label>
             )}
+              <label className="flex min-w-0 flex-1 items-center gap-1.5">{t("Percentuale")}
+                <Input type="number" min={0} max={100} value={pct} onChange={(e) => {setPct(e.target.value); setQuantita(eseguita===null?"":String(eseguita));}} className="h-7 w-20 px-1.5 text-xs" />%
+              </label>
             {valido && <Button type="button" size="sm" className="h-7 text-xs" onClick={salva}>{t("Salva")}</Button>}
           </div>
           {cambiata && quantitaValida && nQuantita! > r.quantita! && <p className="text-xs text-amber-700">{t("Più del previsto: la voce risulterà finita.")}</p>}
@@ -163,53 +167,135 @@ function Avanzamento({ riga: r, puoModificare, onAvanza, onSegna }: { riga: Riga
   );
 }
 
-const numero = (t: string) => {
-  const n = Number(t.replace(",", "."));
-  return t.trim() === "" ? 0 : Number.isFinite(n) && n >= 0 ? n : null;
-};
-const testoDi = (n: number | null | undefined) => (n ? String(n) : "");
-
-/** Quantità e prezzi: una sottofase scritta a mano parte vuota, e con questi campi nasce la sua voce. */
-function DatiLavorazione({ riga: r, vedeVenduto, puoModificare, onSalva }: { riga: RigaDistinta; vedeVenduto: boolean; puoModificare: boolean; onSalva?: Props["onSalvaVoce"] }) {
-  const tr = useT();
-  const inizio = { q: testoDi(r.quantita), u: r.unita ?? "", i: testoDi(r.venduto), l: testoDi(r.costoManodopera), m: testoDi(r.costoMateriali) };
-  const [c, setC] = useState(inizio);
-  // Su una commessa grande il dato torna dopo qualche secondo: il secondo clic creerebbe una voce doppia.
-  const [inviato, setInviato] = useState(false);
-  // Se il salvataggio non va, il pulsante torna disponibile dopo qualche secondo.
-  useEffect(() => { if (!inviato) return undefined; const t = window.setTimeout(() => setInviato(false), 8000); return () => window.clearTimeout(t); }, [inviato]);
-  const cambia = (k: keyof typeof c) => (e: { target: { value: string } }) => { setInviato(false); setC((x) => ({ ...x, [k]: e.target.value })); };
-  const q = numero(c.q), i = numero(c.i), l = numero(c.l), m = numero(c.m);
-  const valido = q !== null && i !== null && l !== null && m !== null;
-  const cambiato = (Object.keys(c) as Array<keyof typeof c>).some((k) => c[k] !== inizio[k]);
-  const previsto = valido ? (q ?? 0) * ((l ?? 0) + (m ?? 0)) : 0;
-  const campo = (k: keyof typeof c, etichetta: string, tipo: "number" | "text" = "number") => (
-    <label className="min-w-0 space-y-0.5 text-xs text-muted-foreground">{etichetta}
-      <Input type={tipo} min={tipo === "number" ? 0 : undefined} step="any" value={c[k]} disabled={!puoModificare} onChange={cambia(k)} maxLength={tipo === "text" ? 15 : undefined} className="h-8 px-1.5 text-xs" />
-    </label>
-  );
-  return (
-    <div className="space-y-1.5">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {campo("q", tr("Quantità"))}
-        {campo("u", tr("Unità"), "text")}
-        {vedeVenduto && campo("i", tr("Imponibile totale €"))}
-        {campo("l", tr("Lavoro €/unità"))}
-        {campo("m", tr("Materiali €/unità"))}
-      </div>
-      {previsto > 0 && <p className="text-xs text-muted-foreground">{tr("Costo previsto: {importo}", { importo: formatCurrency(previsto) })}</p>}
-      {!valido && <p role="alert" className="text-xs text-rose-700">{tr("Scrivi numeri non negativi.")}</p>}
-      {puoModificare && cambiato && onSalva && (
-        <Button type="button" size="sm" className="h-7 text-xs" disabled={!valido || inviato}
-          onClick={() => { setInviato(true); onSalva(r, { quantita: q ?? 0, unita: c.u.trim() || null, costoManodopera: l ?? 0, costoMateriali: m ?? 0, ...(vedeVenduto ? { importo: i || null } : {}) }); }}>
-          {inviato ? tr("Salvataggio…") : tr("Salva quantità e prezzi")}
-        </Button>
-      )}
-    </div>
-  );
+function positivo(valore: string) {
+  const n = numeroEditor(valore);
+  return n !== null && n >= 0 ? n : null;
 }
 
+type Bozza = { valida:boolean; dati?:DatiVoce };
+export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onChiudi, bozza }: {
+  bozza?: Ref<Bozza>;
+  riga: RigaDistinta; vedeVenduto: boolean; vedeCosti: boolean;
+  onSalva: NonNullable<Props["onSalvaVoce"]>; onChiudi?: () => void;
+}) {
+  const tr = useT();
+  const base = vedeVenduto && r.quantita && r.venduto != null ? r.venduto / r.quantita : null;
+  const numero = (n: number | null | undefined) => String(n ?? "").replace(".", (1.1).toLocaleString(intlCampo()).includes(",") ? "," : ".");
+  const iniziale = {
+    q: numero(r.quantita), u: r.unita ?? "", i: numero(r.venduto),
+    p: base == null ? "" : numero(arrotondaDecimale(base, 6)),
+    l: numero(r.costoManodopera ?? 0), m: numero(r.costoMateriali ?? 0),
+  };
+  const [c, setC] = useState(iniziale);
+  const [fisso, setFisso] = useState(base === null);
+  const [inviato, setInviato] = useState(false);
+  const [errore, setErrore] = useState(false);
+  const q = positivo(c.q);
+  // Conserva il rapporto originale anche se il valore visualizzato è arrotondato.
+  const prezzo = c.p === iniziale.p ? base : positivo(c.p);
+  const totale = fisso ? positivo(c.i) : q != null && prezzo != null ? arrotondaDecimale(q * prezzo) : null;
+  const l = positivo(c.l), m = positivo(c.m);
+  const fatto = r.quantitaFatta ?? 0;
+  const nuovoAvanzamento = fatto > 0 && q !== null && percentualeDaQuantita(fatto, r.quantita) === r.percentuale
+    ? percentualeDaQuantita(fatto, q) : null;
+  const sottoMinimo = q != null && q < fatto;
+  const senzaPrezzo = fisso && !c.i.trim() && r.venduto == null;
+  const valido = q != null && !sottoMinimo && (!vedeCosti || (l != null && m != null)) &&
+    (!vedeVenduto || senzaPrezzo || (totale != null && totale <= 1e12));
+  const cambiato = (Object.keys(c) as Array<keyof typeof c>).some(k => c[k] !== iniziale[k]);
+  const campo = (k: Exclude<keyof typeof c,"u">, etichetta: string) => (
+    <label className="min-w-0 space-y-1 text-xs text-muted-foreground">{etichetta}
+      <Input inputMode="decimal" value={c[k]} disabled={inviato}
+        onChange={e => setC({ ...c, [k]: e.target.value })} maxLength={24}
+        className="h-9 text-sm text-foreground tabular-nums" />
+    </label>
+  );
+  const valori = q == null ? undefined : {
+        quantita: q, unita: c.u.trim() || null,
+        ...(vedeCosti && l != null && m != null && (!r.voceId || c.l !== iniziale.l || c.m !== iniziale.m) ? { costoManodopera: l, costoMateriali: m } : {}),
+        ...(vedeVenduto && totale !== r.venduto ? { importo: totale } : {}),
+      };
+  useImperativeHandle(bozza,()=>({valida: !cambiato || valido, dati:cambiato ? valori : undefined}));
+  async function salva() {
+    if (!valido || inviato || q == null) return;
+    setInviato(true);
+    setErrore(false);
+    try {
+      await onSalva(r, valori!);
+      onChiudi?.();
+    } catch {
+      setErrore(true);
+    } finally {
+      setInviato(false);
+    }
+  }
+  return <div className="space-y-3">
+    <div className="grid grid-cols-2 gap-2">
+      {campo("q", tr("Quantità"))}
+      <div className="min-w-0 space-y-1">
+        <span className="block text-xs text-muted-foreground">{tr("Unità di misura")}</span>
+        <div className="flex h-9 items-center rounded-md border bg-background focus-within:ring-2 focus-within:ring-primary/40">
+          <Input aria-label={tr("Unità di misura")} value={c.u} onChange={e=>setC({...c,u:e.target.value})}
+            disabled={inviato || fatto>0} maxLength={15} placeholder={tr("Scrivi o scegli")}
+            className="h-8 min-w-0 flex-1 border-0 shadow-none focus-visible:ring-0" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" disabled={inviato || fatto>0} variant="ghost" size="icon" className="h-8 w-9 shrink-0 border-l" aria-label={tr("Scegli unità standard")}>
+                <ChevronDown className="size-4"/>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[min(22rem,50dvh)] w-60 overflow-y-auto">
+              {([...unitaStandard,["m²","Metri quadrati"],["m³","Metri cubi"],["n.","Numero"]] as const).map(([u,nome])=>
+                <DropdownMenuItem key={u} onSelect={()=>setC({...c,u})}>
+                  <span className="w-16 shrink-0 font-semibold">{u}</span>{tr(nome)}
+                  {c.u===u && <Check className="ml-auto size-4 text-primary"/>}
+                </DropdownMenuItem>)}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    </div>
+    {fatto > 0 && <p className="text-xs">{tr("Ultimo avanzamento salvato")} · {fatto.toLocaleString(intlCampo())} {r.unita}. {tr("Correggi prima l’avanzamento per cambiare unità.")}</p>}
+    {nuovoAvanzamento != null && !sottoMinimo && nuovoAvanzamento !== r.percentuale &&
+      <p className="text-xs text-amber-700">{tr("Avanzamento dopo la modifica")} {nuovoAvanzamento}%</p>}
+    {vedeVenduto && <>
+      <label className="flex items-center gap-2 text-xs">
+        <input type="checkbox" checked={fisso} disabled={inviato} onChange={e => setFisso(e.target.checked)} />
+        {tr("Imponibile fisso al variare della quantità")}
+      </label>
+      <div className="grid grid-cols-2 items-end gap-2">
+        {fisso ? campo("i", tr("Imponibile totale €")) : campo("p", tr("Prezzo di vendita €/unità"))}
+        <div className="rounded-md bg-muted px-2 py-1 text-xs" aria-live="polite">
+          {tr("Imponibile voce")} <strong className="block text-sm">{totale == null ? "—" : formatCurrency(totale)}</strong>
+        </div>
+      </div>
+      {totale != null && totale !== r.venduto && <p className="text-xs text-muted-foreground">
+        {tr("Variazione del venduto")} {formatCurrency(totale - (r.venduto ?? 0))}. {tr("Verifica il totale della fase prima del SAL.")}
+      </p>}
+    </>}
+    {vedeCosti && <div className="grid grid-cols-2 gap-2 border-t pt-3">
+      <strong className="col-span-2 text-sm">{tr("Costi unitari")}</strong>
+      {r.codice && l === 0 && m === 0 && <CostoDaListino codice={r.codice} unita={c.u} disabilitato={inviato}
+        applica={(lavoro, materiali) => setC({ ...c, l: numero(lavoro), m: numero(materiali) })} />}
+      {campo("l", tr("Lavoro €/unità"))}{campo("m", tr("Materiali €/unità"))}
+      {q != null && l != null && m != null && l + m > 0 && <p className="col-span-2 text-xs">{tr("Lavoro e materiali: {importo}", { importo: formatCurrency(q * (l + m)) })}</p>}
+    </div>}
+    {!valido && cambiato && <p role="alert" className="text-xs text-rose-700">{sottoMinimo ? tr("La quantità è inferiore a quella già eseguita.") : tr("Completa i valori con numeri non negativi.")}</p>}
+    {errore && <p role="alert">{tr("Salvataggio non riuscito. Riprova.")}</p>}
+    {!bozza && <div className="flex flex-wrap items-center justify-end gap-2">
+      {cambiato && <span className="mr-auto text-xs text-muted-foreground">{tr("Modifiche da salvare")}</span>}
+      {onChiudi && <Button type="button" variant="outline" size="sm" disabled={inviato} onClick={onChiudi}>{tr("Annulla")}</Button>}
+      <Button type="button" size="sm" disabled={!valido || !cambiato || inviato} onClick={salva}>
+        {inviato ? tr("Salvataggio…") : tr("Salva quantità e prezzi")}
+      </Button>
+    </div>}
+  </div>;
+}
+
+export type SalvaScheda = (r:RigaDistinta,dati:Record<string,unknown>)=>Promise<void>;
 interface Props {
+  onScheda?:SalvaScheda;
+  lavorativo?:(d:string)=>boolean;
   riga: RigaDistinta | null;
   /** Dove sta nell'elenco visibile: serve a passare alla voce vicina. */
   posizione: { numero: number; totale: number };
@@ -226,7 +312,7 @@ interface Props {
   onVicina: (verso: -1 | 1) => void;
   onSegna: (id: string, fatta: boolean) => void;
   onAvanza: (id: string, avanzamento: { percentuale: number; quantita_fatta: number | null }) => void;
-  onSalvaVoce?: (riga: RigaDistinta, dati: DatiVoce) => void;
+  onSalvaVoce?: (riga: RigaDistinta, dati: DatiVoce) => void | Promise<void>;
   /** Chi fa questa sottofase; disponibile solo quando il database ha la tabella. */
   chiSottofase?: Array<{ id: string; nome: string }>;
   chiDisponibile?: boolean;
@@ -246,12 +332,21 @@ interface Props {
 }
 
 /** I campi ripartono dai valori salvati con la `key`: cambiando voce, o quando il database completa le date. */
-function Contenuto({ riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi, onSalvaVoce, chiSottofase = [], chiDisponibile, opzioniChi, onAggiungiChi, onTogliChi, onRisorse, onParallelo, onSegna, onAvanza, onPianifica, onAssegna, onCreaSottofasi }: Omit<Props, "riga" | "posizione" | "onChiudi" | "onVicina"> & { riga: RigaDistinta }) {
+function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi, onSalvaVoce, chiSottofase = [], chiDisponibile, opzioniChi, onAggiungiChi, onTogliChi, onRisorse, onParallelo, onSegna, onAvanza, onPianifica, onAssegna, onCreaSottofasi }: Omit<Props, "riga" | "posizione" | "onChiudi" | "onVicina"> & { riga: RigaDistinta }) {
   const t = useT();
+  const unica = !!(onScheda && r.sottofaseId && puoModificare && incorporata);
+  const bozza=useRef<Bozza>(null);
+  const [percent,setPercent]=useState(String(r.percentuale));
+  const [misura,setMisura]=useState(String(quantitaEseguita(r)??""));
+  const [modo,setModo]=useState<"pct"|"misura"|null>(null);
+  const [persone,setPersone]=useState(String(r.risorse??""));
+  const [insieme,setInsieme]=useState(r.inParallelo);
+  const [busy,setBusy]=useState(false);
+  const [avviso,setAvviso]=useState("");
   const [inizio, setInizio] = useState(r.inizio ?? "");
   const [fine, setFine] = useState(r.fine ?? "");
   const [giorni, setGiorni] = useState(r.giorni ? String(r.giorni) : "");
-  const [prezzi, setPrezzi] = useState(false);
+  const [prezzi, setPrezzi] = useState(!!incorporata && !!r.voceId);
   const cambiato = inizio !== (r.inizio ?? "") || fine !== (r.fine ?? "") || giorni !== (r.giorni ? String(r.giorni) : "");
   const nGiorni = giorni === "" ? null : Number(giorni);
   const giorniValidi = nGiorni === null || (Number.isInteger(nGiorni) && nGiorni >= 1 && nGiorni <= 3650);
@@ -269,16 +364,62 @@ function Contenuto({ riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVe
   };
   const margine = r.venduto && r.previsto !== null ? r.venduto - r.previsto : null;
   const quantita = r.quantita !== null ? `${r.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${r.unita ? ` ${r.unita}` : ""}` : null;
+  const p=Number(percent);
+  const residui=p>0 && p<100 && r.giorniLavorati>0 ? Math.ceil(r.giorniLavorati*(100-p)/p) : null;
+  const stima=residui && oggi && lavorativo ? fineDaDurata(inizio && inizio>oggi?inizio:oggi,residui,lavorativo) : "";
+  function cambiaPct(v:string){
+    setModo("pct");setPercent(v);
+    if(r.quantita) setMisura(v===""?"":String(arrotondaDecimale(r.quantita*Number(v)/100,3)));
+  }
+  async function conferma(){
+    if(busy || !onScheda) return;
+    const dati:Record<string,unknown>={};
+    const eco=bozza.current?.dati;
+    const q=eco?.quantita??r.quantita;
+    if(bozza.current?.valida===false || !dateOk || !giorniValidi || (persone && (!Number.isInteger(+persone)||+persone<1||+persone>999)) ||
+      (modo && (!percent || !Number.isInteger(p)||p<0||p>100|| (modo==="misura" && (!misura || Number(misura)<0))))) {
+      setAvviso(t("Controlla date, quantità, persone e percentuale intera da 0 a 100."));return;
+    }
+    if(cambiato){
+      if(lavorativo && ((inizio && !lavorativo(inizio)) || (fine && !lavorativo(fine)))){setAvviso(t("Scegli giorni lavorativi."));return;}
+      Object.assign(dati,{data_inizio:inizio||null,data_fine:fine||null,giorni:nGiorni});
+    }
+    if(insieme!==r.inParallelo) dati.in_parallelo=insieme;
+    if(persone!==String(r.risorse??"")) dati.risorse=persone?Number(persone):null;
+    if(eco) dati.economia={...eco,id:r.voceId,prima:{quantita:r.quantita,unita:r.unita,costo_manodopera:r.costoManodopera,costo_materiali:r.costoMateriali,...(vedeVenduto?{importo:r.venduto}:{})}};
+    if(modo==="misura") Object.assign(dati,{percentuale:percentualeDaQuantita(+misura,q),quantita_fatta:+misura});
+    else if(modo==="pct") Object.assign(dati,{percentuale:p,quantita_fatta:q?arrotondaDecimale(q*p/100,3):null});
+    else if(eco && q && r.quantitaFatta!=null && percentualeDaQuantita(r.quantitaFatta,r.quantita)===r.percentuale) dati.percentuale=percentualeDaQuantita(r.quantitaFatta,q);
+    if(!Object.keys(dati).length){setAvviso(t("Nessuna modifica da salvare."));return;}
+    setBusy(true);setAvviso("");
+    try{await onScheda(r,dati);setModo(null);setAvviso(t("Modifiche salvate."));}
+    catch(err){setAvviso((err as {code?:string})?.code==="PT409"?t("Un altro operatore ha modificato la scheda. Riaprila prima di riprovare."):userErrorMessage(err));}
+    finally{setBusy(false);}
+  }
   const ritardo = !r.fatta && !!r.fine && !!oggi && r.fine < oggi;
   const lavoro = [r.iniziataIl ? t("iniziata il {data}", { data: giorno(r.iniziataIl) }) : null, r.giorniLavorati > 0 ? t(r.giorniLavorati === 1 ? "{n} giorno dai rapportini" : "{n} giorni dai rapportini", { n: r.giorniLavorati }) : null].filter(Boolean).join(" · ");
 
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <fieldset disabled={busy} className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <div className="space-y-3">
         <Riquadro titolo={t("Stato dei lavori")}>
           {r.sottofaseId ? (
             <>
-              <Avanzamento key={`${r.percentuale}|${r.quantitaFatta}|${r.fatta}`} riga={r} puoModificare={puoModificare} onAvanza={onAvanza} onSegna={onSegna} />
+              {unica ? <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(p,100))} aria-label={t("Avanzamento della voce")} className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                    <div className={p===100?"h-full bg-emerald-600":"h-full bg-primary"} style={{width:Math.max(0,Math.min(p,100))+"%"}}/>
+                  </div>
+                  <span className="text-xs font-medium">{p}%</span>
+                </div>
+                {modo && p!==r.percentuale && <p className="text-xs text-amber-800">{t("Modifica da salvare")} · {r.percentuale}% → {p}%</p>}
+                <div className="flex flex-wrap gap-1">{[0,10,25,50,70,75,90,100].map(n=><Button type="button" size="sm" key={n} className="h-7 flex-1 px-2 text-xs" variant={p===n?"secondary":"outline"} aria-pressed={p===n} onClick={()=>cambiaPct(String(n))}>{n}%</Button>)}</div>
+                <div className="flex flex-wrap gap-3 text-xs">
+                  <label>{t("Percentuale")} %<Input aria-label={t("Percentuale")} className="h-8 w-24" type="number" min={0} max={100} value={percent} onChange={e=>cambiaPct(e.target.value)}/></label>
+                  {!!r.quantita && <label>{t("Fatti")} / {quantita}<Input className="h-8 w-32" type="number" min={0} step="any" value={misura} onChange={e=>{setMisura(e.target.value);setModo("misura");setPercent(e.target.value?String(percentualeDaQuantita(+e.target.value,r.quantita)):"");}}/></label>}
+                </div>
+                {stima && <p className="rounded-md bg-blue-50 p-2 text-xs text-blue-900">{t("Al ritmo dei rapportini, restano circa {n} giorni lavorativi. Fine stimata {data}.",{n:residui!,data:giorno(stima)})} {fine && stima>fine && t("Oltre la scadenza prevista.")}</p>}
+              </div> : <Avanzamento key={`${r.percentuale}|${r.quantitaFatta}|${r.fatta}`} riga={r} puoModificare={puoModificare} onAvanza={onAvanza} onSegna={onSegna} />}
               {lavoro && <p className="text-xs text-muted-foreground">{lavoro}</p>}
             </>
           ) : (
@@ -292,9 +433,9 @@ function Contenuto({ riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVe
         {r.sottofaseId && (
           <Riquadro titolo={t("Quando")}>
             <div className="grid grid-cols-[1fr_1fr_4.5rem] gap-2">
-              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Dal")}<Input type="date" value={inizio} disabled={!puoModificare} onChange={(e) => setInizio(e.target.value)} className="h-8 px-1 text-xs" /></label>
-              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Al")}<Input type="date" value={fine} disabled={!puoModificare} onChange={(e) => setFine(e.target.value)} className="h-8 px-1 text-xs" /></label>
-              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Giorni")}<Input type="number" min={1} max={3650} value={giorni} disabled={!puoModificare} onChange={(e) => setGiorni(e.target.value)} className="h-8 px-1 text-xs" /></label>
+              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Dal")}<Input type="date" value={inizio} disabled={!puoModificare} onChange={({target:{value}})=>{setInizio(value);if(unica && lavorativo && nGiorni) setFine(fineDaDurata(value,nGiorni,lavorativo));}} className="h-8 px-1 text-xs" /></label>
+              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Al")}<Input type="date" value={fine} disabled={!puoModificare} onChange={({target:{value}})=>{setFine(value);if(unica && lavorativo && inizio) setGiorni(durataDaDate(inizio,value,lavorativo));}} className="h-8 px-1 text-xs" /></label>
+              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Giorni")}<Input type="number" min={1} max={3650} value={giorni} disabled={!puoModificare} onChange={({target:{value}})=>{setGiorni(value);if(unica && lavorativo && inizio) setFine(fineDaDurata(inizio,+value,lavorativo));}} className="h-8 px-1 text-xs" /></label>
             </div>
             {!dateOk && <p role="alert" className="text-xs text-rose-700">{t("La fine viene prima dell'inizio.")}</p>}
             {ritardo && <p className="text-xs font-medium text-rose-700">{t("In ritardo: doveva finire il {data}", { data: giorno(r.fine!) })}</p>}
@@ -302,8 +443,9 @@ function Contenuto({ riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVe
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 {onRisorse && (
                   <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{t("Persone")}
-                    <Input key={String(r.risorse)} type="number" min={1} max={999} defaultValue={r.risorse ?? ""} disabled={!puoModificare} aria-label={t("Persone che ci lavorano")}
+                    <Input key={String(r.risorse)} type="number" min={1} max={999} value={persone} onChange={e=>setPersone(e.target.value)} disabled={!puoModificare} aria-label={t("Persone che ci lavorano")}
                       onBlur={(e) => {
+                        if(unica) return;
                         const n = e.target.value === "" ? null : Number(e.target.value);
                         if (n === (r.risorse ?? null) || (n !== null && (!Number.isInteger(n) || n < 1))) return;
                         onRisorse(r.sottofaseId!, n);
@@ -313,34 +455,14 @@ function Contenuto({ riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVe
                 )}
                 {onParallelo && (
                   <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <input type="checkbox" checked={r.inParallelo} disabled={!puoModificare} onChange={(e) => onParallelo(r.sottofaseId!, e.target.checked)} />
+                    <input type="checkbox" checked={unica?insieme:r.inParallelo} disabled={!puoModificare} onChange={(e) => unica?setInsieme(e.target.checked):onParallelo(r.sottofaseId!, e.target.checked)} />
                     {t("Insieme alla precedente")}
                   </label>
                 )}
               </div>
             )}
-            {puoModificare && cambiato && (
+            {!unica && puoModificare && cambiato && (
               <Button type="button" size="sm" className="h-7 text-xs" disabled={!dateOk || !giorniValidi} onClick={salvaDate}>{t("Salva le date")}</Button>
-            )}
-          </Riquadro>
-        )}
-      </div>
-
-      <div className="space-y-3">
-        {(vedeVenduto || vedeCosti) && (
-          <Riquadro titolo={t("Economia")}>
-            <dl className="space-y-0.5">
-              <Dato etichetta={t("Quantità")} valore={quantita ?? "—"} />
-              {vedeVenduto && <Dato etichetta={t("Imponibile")} valore={r.venduto ? formatCurrency(r.venduto) : "—"} forte />}
-              {vedeVenduto && r.venduto ? <Dato etichetta={t("Con IVA {aliquota}%", { aliquota: aliquota.toLocaleString(intlCampo()) })} valore={formatCurrency(conAliquota(r.venduto, aliquota).totale)} /> : null}
-              {vedeCosti && <Dato etichetta={t("Costo previsto")} valore={r.previsto !== null ? formatCurrency(r.previsto) : t("Da definire")} />}
-              {vedeMargini && vedeVenduto && vedeCosti && margine !== null && <Dato etichetta={t("Margine previsto")} valore={`${formatCurrency(margine)} · ${Math.round((margine / r.venduto!) * 100)}%`} />}
-              {vedeCosti && !!consuntivoFase && <Dato etichetta={t("Speso sulla fase")} valore={formatCurrency(consuntivoFase)} />}
-            </dl>
-            {vedeCosti && (r.sottofaseId || r.voceId) && puoModificare && (
-              prezzi
-                ? <DatiLavorazione key={`${r.voceId}|${r.quantita}|${r.unita}|${r.venduto}|${r.costoManodopera}|${r.costoMateriali}`} riga={r} vedeVenduto={vedeVenduto} puoModificare={puoModificare} onSalva={onSalvaVoce} />
-                : <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setPrezzi(true)}><Pencil className="h-3 w-3" aria-hidden="true" />{r.voceId ? t("Modifica quantità e prezzi") : t("Aggiungi quantità e prezzi")}</Button>
             )}
           </Riquadro>
         )}
@@ -376,7 +498,33 @@ function Contenuto({ riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVe
           <Riquadro titolo={t("Chi ci ha lavorato")}><RapportiniVoce orderId={orderId} sottofaseId={r.sottofaseId} unita={r.unita} /></Riquadro>
         )}
       </div>
-    </div>
+
+      <div className="space-y-3">
+        {(vedeVenduto || vedeCosti || (puoModificare && onSalvaVoce)) && (
+          <Riquadro titolo={t("Economia")}>
+            <dl className="grid gap-1 rounded-md bg-muted/40 p-2">
+              {!prezzi && <>
+              <Dato etichetta={t("Quantità")} valore={quantita ?? "—"} />
+              {vedeVenduto && <Dato etichetta={t("Imponibile")} valore={r.venduto ? formatCurrency(r.venduto) : "—"} forte />}
+              </>}
+              {vedeVenduto && r.venduto ? <Dato etichetta={t("Salvato con IVA {aliquota}%", { aliquota: aliquota.toLocaleString(intlCampo()) })} valore={formatCurrency(conAliquota(r.venduto, aliquota).totale)} /> : null}
+              {vedeCosti && <Dato etichetta={t("Costo previsto")} valore={r.previsto !== null ? formatCurrency(r.previsto) : t("Da definire")} />}
+              {vedeMargini && vedeVenduto && vedeCosti && margine !== null && <Dato etichetta={t("Margine previsto")} valore={`${formatCurrency(margine)} · ${Math.round((margine / r.venduto!) * 100)}%`} />}
+              {vedeCosti && !!consuntivoFase && <Dato etichetta={t("Speso sulla fase")} valore={formatCurrency(consuntivoFase)} />}
+            </dl>
+            {onSalvaVoce && (r.sottofaseId || r.voceId) && puoModificare && (
+              prezzi
+                ? <DatiLavorazione bozza={unica && r.voceId?bozza:undefined} key={`${r.voceId}|${r.quantita}|${r.unita}|${r.venduto}|${r.costoManodopera}|${r.costoMateriali}`} riga={r} vedeVenduto={vedeVenduto} vedeCosti={vedeCosti} onSalva={onSalvaVoce} onChiudi={() => setPrezzi(false)} />
+                : <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setPrezzi(true)}><Pencil className="h-3 w-3" aria-hidden="true" />{r.voceId ? t("Modifica quantità e prezzi") : t("Aggiungi quantità e prezzi")}</Button>
+            )}
+          </Riquadro>
+        )}
+      </div>
+      {unica && <div className="sticky bottom-0 z-10 col-span-full flex flex-wrap items-center justify-end gap-3 border-t bg-background py-2">
+        <span role="status" className="mr-auto text-sm">{avviso || t("Avanzamento, date, persone previste e prezzi")}</span>
+        <Button type="button" onClick={conferma} disabled={busy}>{busy?t("Salvataggio…"):t("Salva sottofase")}</Button>
+      </div>}
+    </fieldset>
   );
 }
 
@@ -418,7 +566,7 @@ export function SchedaVoce({ riga, posizione, onChiudi, onVicina, incorporata, .
               </div>
               {nome !== null ? (
                 <div className="flex items-center gap-1.5">
-                  <Input autoFocus value={nome} maxLength={160} aria-label={t("Nuovo nome")} onChange={(e) => setNome(e.target.value)}
+                  <Input autoFocus data-esc-locale value={nome} maxLength={160} aria-label={t("Nuovo nome")} onChange={(e) => setNome(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && nome.trim()) { resto.onRinomina(riga.sottofaseId!, nome.trim()); setNome(null); } else if (e.key === "Escape") setNome(null); }}
                     className="h-8 text-sm" />
                   <Button type="button" size="sm" className="h-8 text-xs" disabled={!nome.trim()} onClick={() => { resto.onRinomina(riga.sottofaseId!, nome.trim()); setNome(null); }}>{t("Salva")}</Button>
@@ -428,7 +576,7 @@ export function SchedaVoce({ riga, posizione, onChiudi, onVicina, incorporata, .
               )}
               {!incorporata && <DialogDescription className="sr-only">{t("Stato, date, importi e rapportini di questa voce.")}</DialogDescription>}
             </DialogHeader>
-            <Contenuto key={`${riga.key}|${riga.inizio}|${riga.fine}|${riga.giorni}`} riga={riga} {...resto} />
+            <Contenuto incorporata={incorporata} key={`${riga.key}|${riga.percentuale}|${riga.quantitaFatta}|${riga.inizio}|${riga.fine}|${riga.giorni}`} riga={riga} {...resto} />
           </>
         )}
     </>

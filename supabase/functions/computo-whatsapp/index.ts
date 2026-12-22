@@ -102,15 +102,16 @@ async function puoVedere(db: Db, azienda: string, utente: string, creatoDa: stri
   return data === true;
 }
 
-async function pdf(db: Db, azienda: string, utente: string, id: string) {
-  const { data: riga, error } = await db.from("computo_preventivo_drafts").select("payload, created_by")
+async function pdf(db: Db, azienda: string, utente: string, id: string, revisione?: number) {
+  const { data: riga, error } = await db.from("computo_preventivo_drafts").select("payload, created_by, revision")
     .eq("company_id", azienda).eq("id", id).maybeSingle();
   if (error || !riga) return json({ success: false, error: "non_trovato" }, 404);
+  if (revisione !== undefined && riga.revision !== revisione) return json({ success: false, error: "versione_superata" }, 409);
   if (!await puoVedere(db, azienda, utente, riga.created_by)) return json({ success: false, error: "non_autorizzato" }, 403);
 
   const [impostazioni, archivio, aziendaRiga] = await Promise.all([
     modelloAzienda(db, azienda), archivioCondizioni(db, azienda),
-    db.from("companies").select("name, business_name, legal_address, legal_city, vat_number, email, phone, brand_primary_color, logo_url").eq("id", azienda).maybeSingle(),
+    db.from("companies").select("name, business_name, legal_address, legal_city, vat_number, email, phone, brand_primary_color, brand_secondary_color, logo_url").eq("id", azienda).maybeSingle(),
   ]);
   const c = aziendaRiga.data;
   if (aziendaRiga.error || !c) return json({ success: false, error: "azienda_non_leggibile" }, 422);
@@ -139,11 +140,16 @@ async function pdf(db: Db, azienda: string, utente: string, id: string) {
     companyId: azienda, azienda: nome, dettagliAzienda: dettagli,
     datiAzienda: { partitaIva: c.vat_number, indirizzo: [c.legal_address, c.legal_city].filter(Boolean).join(", "), email: c.email, telefono: c.phone },
     colore: modello.colorePrimario || c.brand_primary_color || undefined,
+    coloreSecondario: modello.coloreSecondario || c.brand_secondary_color || undefined,
     // Gli asset sono già letti: la stampa non deve cercarli (niente client né canvas qui).
     veste: { ...veste, logo, logoPersonalizzato: "", immagineCopertina: "", fontSistemaCaricati, ...(fontCaricato ? { fontCaricato } : {}) },
     fotoCopertina: copertina ? { dati: copertina.dati, larghezza: copertina.larghezza, altezza: copertina.altezza } : null,
   };
   const bytes = await pdfComputo(bozza, contesto);
+  if (revisione !== undefined) {
+    return new Response(bytes, { headers: { "Content-Type": "application/pdf", "Cache-Control": "no-store",
+      "X-Computo-Revision": String(riga.revision) } });
+  }
   const percorso = `${azienda}/computi/${id}/${crypto.randomUUID()}.pdf`;
   const up = await db.storage.from("quote-pdfs").upload(percorso, bytes, { contentType: "application/pdf", upsert: false });
   if (up.error) return json({ success: false, error: "pdf_non_archiviato" }, 422);
@@ -163,6 +169,9 @@ Deno.serve(async (req) => {
     if (body.azione === "crea") {
       if (!body.parziale || typeof body.parziale !== "object") return json({ success: false, error: "parametri_non_validi" }, 400);
       return await crea(db, azienda, utente, id, body.parziale);
+    }
+    if (body.azione === "pdf_mcp" && Number.isSafeInteger(body.revisione) && body.revisione > 0) {
+      return await pdf(db, azienda, utente, id, body.revisione);
     }
     if (body.azione === "pdf") return await pdf(db, azienda, utente, id);
     return json({ success: false, error: "azione_sconosciuta" }, 400);

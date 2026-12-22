@@ -234,6 +234,7 @@
         ];
         for (var i = 0; i < hero.length; i++) {
           var l = document.createElement("link");
+          if (!window.matchMedia(hero[i][0]).matches) continue;
           l.rel = "preload";
           l.as = "image";
           l.setAttribute("fetchpriority", "high");

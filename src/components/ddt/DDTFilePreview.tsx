@@ -62,7 +62,8 @@ function Lightbox({ open, onClose, url, name, mime }: LightboxProps) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         className="max-w-[95vw] sm:max-w-5xl max-h-[95vh] w-full p-0 overflow-hidden bg-black/95 border-black/60"
-        onInteractOutside={onClose}
+        // Niente chiusura a mano sull'interazione esterna (18/12/2026): il clic fuori lo chiude già Radix, mentre quel
+        // gestore chiudeva anche quando il fuoco passava a un avviso o a un pop-up sopra.
       >
         <div className="relative flex flex-col h-[95vh]">
           {/* Header */}

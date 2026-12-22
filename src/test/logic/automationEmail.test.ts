@@ -58,12 +58,13 @@ describe("automation email variable contract", () => {
     expect(result.text).toContain("01/10/2026");
     expect(result.text).toContain("example.invalid");
   });
+  // «rapportino.stato» arriva dal dato del segnale (rapportini di cantiere), non da un record.
   it.each(visibleKeys)("every offered variable resolves: %s", async key => {
     const record: Record<string,any> = { id: relatedId };
     for (const fields of Object.values(email.EMAIL_RECORD_FIELDS)) for (const field of fields) record[field] = `value-${field}`;
     Object.assign(record, { id: relatedId, appointment_date: "2026-10-06", appointment_time: "09:30", appointment_end_time: "10:00", value: 0, total: 0 });
     const mock = db(q=>["marketing_custom_fields","marketing_contact_field_values"].includes(q.table) ? { data: [] } : q.table === "companies" ? { data: {name:"Impresa Test",email:"info@example.invalid",phone:"123"} } : q.table === "marketing_contacts" ? {data: contact} : { data: record });
-    const rendered = await resolveText(mock, `{{${key}}}`, contact, company, { strict: true, entityId: contactId, queueItem: { entity_type: "contact", context_json: { payload: { opportunity_id: relatedId, appointment_id: relatedId, order_id: relatedId, quote_id: relatedId, invoice_id: relatedId, task_id: relatedId, ticket_id: relatedId } } } });
+    const rendered = await resolveText(mock, `{{${key}}}`, contact, company, { strict: true, entityId: contactId, queueItem: { entity_type: "contact", context_json: { payload: { opportunity_id: relatedId, appointment_id: relatedId, order_id: relatedId, quote_id: relatedId, invoice_id: relatedId, task_id: relatedId, ticket_id: relatedId, "rapportino.stato": "inviato" } } } });
     expect(rendered).not.toContain("{{"); expect(String(rendered).length).toBeGreaterThan(0);
     for (const q of mock.calls.filter(q=>q.table!=="companies" && !q.table.endsWith("field_values"))) expect(eq(q,"company_id")).toBe(company);
   });
@@ -137,6 +138,17 @@ function sender(overrides: Record<string,any> = {}) {
 }
 const emailConfig = {email_subject:"Ciao {{contatto.first_name}}",email_body:"<p>Ciao {{contatto.first_name}}</p>", stream:"transactional"};
 describe("email delivery preparation, only simulated providers",()=>{
+  it("holds ambiguous outcomes without replaying delivery", async()=>{
+    for(const overrides of [
+      {sendViaProviderWithFailover:async()=>{throw new Error("timeout")}},
+      {sendViaProviderWithFailover:async()=>({ok:false,status:503})},
+      {logEmailDelivery:async()=>{throw new Error("log unavailable")}},
+    ]){
+      const s=sender(overrides);
+      expect((await s.fn(db(),emailConfig,contactId,company,{})).manualReviewRequired).toBe(true);
+      expect(s.sent.length).toBeLessThanOrEqual(1);
+    }
+  });
   it("connected mailbox replaces spaced unsubscribe token and retains sender name",async()=>{
     const delivered:any[]=[];
     const s=sender({mittenteDelPasso:()=>({nome:"Team"}),inviaDaCasellaAzienda:async(_db:any,p:any)=>{delivered.push(p);return {success:true};}});
@@ -146,7 +158,7 @@ describe("email delivery preparation, only simulated providers",()=>{
   it("renders subject and HTML correctly, applies company branding and forwards CC",async()=>{
     const s=sender();const mock=db(q=>q.table==="marketing_contacts" && has(q,"in")?{data:[]}:undefined);
     expect((await s.fn(mock,{...emailConfig,cc:"CC@example.invalid, cc@example.invalid"},contactId,company,{})).success).toBe(true);
-    expect(s.sent).toHaveLength(1);expect(s.sent[0][2]).toMatchObject({cc:["cc@example.invalid"],subject:`Ciao ${contact.first_name}`});
+    expect(s.sent).toHaveLength(1);expect(s.sent[0][3].idempotencyKey).toBe(`automation-${company}-${relatedId}`);expect(s.sent[0][2]).toMatchObject({cc:["cc@example.invalid"],subject:`Ciao ${contact.first_name}`});
     expect(s.sent[0][2].html).toContain("Marco &lt;&amp;&gt;");expect(s.branded).toEqual([company]);
   });
   it.each([

@@ -144,7 +144,7 @@ export function SurveyMediaGallery({
                       {m.type === "annotated_photo" ? t("Apri proposta") : t("Apri originale")}
                     </a>
                   ) : (
-                    <p role="status" className="text-xs text-orange-800">
+                    <p role="status" className="text-xs text-amber-800">
                       {t("File non disponibile. Aggiorna il sopralluogo per rinnovare l’accesso.")}
                     </p>
                   )}

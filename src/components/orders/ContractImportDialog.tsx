@@ -726,12 +726,24 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
 
         {!extract ? (
           <div className="space-y-4">
-            {!file && analisiRecenti.length > 0 && <div className="space-y-2 rounded-lg border p-3" aria-label={t("Analisi salvate")}>
-              <p className="text-sm font-medium">{orderId ? t("Documenti di questa commessa") : t("Documenti da completare")}</p>
-              <p className="text-xs text-muted-foreground">{orderId ? t("Riapri le ultime tre letture senza consumare AI.") : t("Ultime tre letture ancora da collegare. Dopo la creazione restano nella loro commessa.")}</p>
-              {analisiRecenti.map((lettura) => <Button key={`${lettura.originale.path}-${lettura.contesto}`} variant="outline" className="h-auto w-full justify-start whitespace-normal text-left" disabled={busy} onClick={() => riprendiAnalisi(lettura)}>
-                {lettura.originale.name} · {new Date(lettura.salvata_il).toLocaleString(intlCampo())}
-              </Button>)}
+            {!file && analisiRecenti.length > 0 && <div className="space-y-1 text-xs" aria-label={t("Analisi salvate")}>
+              {[false, true].map(storico => {
+                const righe = analisiRecenti.filter(l => {
+                  const eta = Date.now() - Date.parse(l.salvata_il);
+                  return (!!orderId || (eta >= 0 && eta < 7 * 86400000)) !== storico;
+                });
+                if (!righe.length) return null;
+                const elenco = <div className="max-h-40 space-y-1 overflow-y-auto">
+                  {righe.map(l => <Button key={l.originale.path + l.contesto} variant="ghost" className="h-8 w-full justify-start gap-1 px-2 text-xs" disabled={busy} onClick={() => riprendiAnalisi(l)}>
+                    <span className="truncate">{l.originale.name}</span> · <span className="shrink-0 text-muted-foreground">{new Date(l.salvata_il).toLocaleDateString(intlCampo(), {day:"numeric",month:"short",year:"numeric"})}</span>
+                  </Button>)}
+                </div>;
+                return storico ? <details key="storico" className="rounded-md border px-3 py-2">
+                  <summary className="cursor-pointer text-muted-foreground">{t("Letture precedenti")} · {righe.length}</summary>{elenco}
+                </details> : <div key="recenti" className="rounded-md border p-2">
+                  <strong>{orderId ? t("Documenti di questa commessa") : t("Documenti da completare · ultimi 7 giorni")}</strong>{elenco}
+                </div>;
+              })}
             </div>}
             <div
               className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors cursor-pointer ${dragOver ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:border-slate-300"}`}
@@ -912,7 +924,7 @@ export function ContractImportDialog({ open, onOpenChange, companyId, onApply, i
                     {t("Crea Ordine d'Acquisto")}
                   </Button>
                 )}
-                <Button onClick={apply} disabled={busy || (destinazione === "cliente" && (!workflowProfilo.data || (extract.natura_documento !== "offerta_fornitore" && scelte.size === 0))) || (firmaVerificata && !dataFirmaVerificata({firmaConfermataIl:dataFirma},new Date().toLocaleDateString("en-CA")))} className="gap-1"><CheckCircle2 className="h-4 w-4" />{destinazione === "appaltatore" ? t("Applica al lavoro") : destinazione === "generale_appalto" ? t("Applica al contratto") : t("Applica alla commessa")}</Button>
+                <Button onClick={apply} disabled={busy || (extract.origine_lettura === "computo" && (destinazione !== "cliente" || scelte.has("articoli")) && extract.voci.some(v => !v.descrizione.trim() || v.quantita_da_confermare || v.prezzo_da_confermare || (v.indice_computo === -1 && (!v.unita?.trim() || (!v.capitolo && extract.fasi_lavoro?.length))))) || (destinazione === "cliente" && (!workflowProfilo.data || (extract.natura_documento !== "offerta_fornitore" && scelte.size === 0))) || (firmaVerificata && !dataFirmaVerificata({firmaConfermataIl:dataFirma},new Date().toLocaleDateString("en-CA")))} className="gap-1"><CheckCircle2 className="h-4 w-4" />{destinazione === "appaltatore" ? t("Applica al lavoro") : destinazione === "generale_appalto" ? t("Applica al contratto") : t("Applica alla commessa")}</Button>
               </div>
           </>}
         </DialogFooter>

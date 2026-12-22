@@ -208,7 +208,7 @@ describe("elenco delle automazioni", () => {
   it("mostra in giallo cosa manca per pubblicarla", async () => {
     await monta();
     const benvenuto = riga("Benvenuto nuova azienda");
-    const avviso = Array.from(benvenuto?.querySelectorAll("p") ?? []).find((p) => p.textContent?.includes("Aggiungi almeno un'azione dopo il trigger."));
+    const avviso = Array.from(benvenuto?.querySelectorAll("p") ?? []).find((p) => p.textContent?.includes("Aggiungi almeno un'azione dopo la partenza."));
     expect(avviso).toBeDefined();
     expect(avviso?.className).toContain("text-amber-700");
   });
@@ -217,7 +217,7 @@ describe("elenco delle automazioni", () => {
     await monta();
     const massa = riga("Promemoria di massa");
     expect(massa?.textContent).toContain("Messaggio programmato");
-    expect(massa?.textContent).not.toContain("il flusso è vuoto");
+    expect(massa?.textContent).not.toContain("Il flusso è vuoto");
   });
 
   it("ultima esecuzione: la data, «Mai» se pubblicata e mai partita, gli errori in rosso", async () => {

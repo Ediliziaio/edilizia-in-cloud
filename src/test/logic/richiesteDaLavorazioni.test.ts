@@ -73,3 +73,10 @@ describe("provenienza dei prezzi nel computo", () => {
     expect(JSON.stringify(documento)).not.toContain("OFF-1");
   });
 });
+
+it("non sottrae due volte la stessa superficie per attività in stati diversi", () => {
+  const posa = { ...quota, attivita: "Posa", stato: "a_contratto" as const, contratto_id: "c" };
+  const finitura = { ...quota, id: "b", attivita: "Finitura", quantita: 40 };
+  expect(situazioneSubappalto("v:m1", 120, registroVuoto, [posa, finitura], collegamenti).residua).toBe(40);
+  expect(situazioneSubappalto("v:m1", 120, registroVuoto, [posa, { ...finitura, attivita: " posa " }], collegamenti).residua).toBe(0);
+});

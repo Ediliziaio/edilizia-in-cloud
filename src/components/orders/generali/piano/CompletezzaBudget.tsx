@@ -53,7 +53,7 @@ export function CompletezzaBudget({
         {t("Non risultano stime o scadenze mancanti nel budget.")}
       </p>
     );
-  const riga = "flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2";
+  const riga = "flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5";
   // Un problema solo (07/12/2026): niente testata più una riga, un avviso unico che comincia
   // col titolo. La testata resta quando i problemi sono due o più.
   const problemi =
@@ -69,7 +69,7 @@ export function CompletezzaBudget({
   return (
     <section
       aria-labelledby="budget-da-completare"
-      className="overflow-hidden rounded-lg border border-amber-300 bg-amber-50 text-sm text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
+      className="overflow-hidden rounded-lg border border-amber-300 bg-amber-50 text-[13px] text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
     >
       {!unico && <header className="flex flex-wrap items-baseline gap-x-2 border-b border-amber-200 px-4 py-2 dark:border-amber-500/30">
         <AlertTriangle className="h-4 w-4 shrink-0 self-center" aria-hidden="true" />

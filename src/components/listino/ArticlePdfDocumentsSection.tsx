@@ -47,18 +47,19 @@ export function ArticlePdfDocumentsSection({ companyId, familyId, ensureFamilyId
   const t = useT();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
+  const [daRimuovere, setDaRimuovere] = useState<ArticlePdfDocument | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const { data: docs = [], isLoading } = useQuery<ArticlePdfDocument[]>({
-    queryKey: ["article-family-documents", familyId, axisValueId ?? null],
-    enabled: !!familyId,
+  const { data: docs = [], isLoading, isError, refetch } = useQuery<ArticlePdfDocument[]>({
+    queryKey: ["article-family-documents", companyId, familyId, axisValueId ?? null],
+    enabled: !!companyId && !!familyId,
     queryFn: async () => {
       // (supabase as any): tabella non ancora nei types generati
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let q = (supabase as any)
         .from("article_family_documents")
         .select("id, nome, url, tipo, file_size")
-        .eq("family_id", familyId);
+        .eq("company_id", companyId).eq("family_id", familyId);
       // Scope: variante → solo i suoi doc; famiglia → solo doc senza variante.
       q = axisValueId ? q.eq("axis_value_id", axisValueId) : q.is("axis_value_id", null);
       const { data, error } = await q.order("created_at", { ascending: true });
@@ -67,8 +68,10 @@ export function ArticlePdfDocumentsSection({ companyId, familyId, ensureFamilyId
     },
   });
 
-  const refresh = (fid: string) =>
-    queryClient.invalidateQueries({ queryKey: ["article-family-documents", fid, axisValueId ?? null] });
+  const refresh = (fid: string) => {
+    if (!axisValueId) void queryClient.invalidateQueries({ queryKey: ["listino-schede-famiglie", companyId] });
+    return queryClient.invalidateQueries({ queryKey: ["article-family-documents", companyId, fid, axisValueId ?? null] });
+  };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -140,18 +143,19 @@ export function ArticlePdfDocumentsSection({ companyId, familyId, ensureFamilyId
   };
 
   const handleRemove = async (doc: ArticlePdfDocument) => {
-    if (!familyId) return;
+    if (!familyId || !companyId || busy) return;
+    setBusy(true);
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
-        .from("article_family_documents").delete().eq("id", doc.id);
+        .from("article_family_documents").delete().eq("company_id", companyId).eq("family_id", familyId).eq("id", doc.id).select("id").single();
       if (error) throw error;
       // Best-effort: rimuovi anche il file (il path è dopo il bucket nell'URL pubblico)
       const marker = `/${BUCKET}/`;
       const idx = doc.url.indexOf(marker);
       if (idx >= 0) {
         const path = decodeURIComponent(doc.url.slice(idx + marker.length).split("?")[0]);
-        await supabase.storage.from(BUCKET).remove([path]);
+        if (path.startsWith(`${companyId}/${familyId}/`) && !path.includes("..")) await supabase.storage.from(BUCKET).remove([path]);
       }
       toast.success(t("Documento rimosso"));
       refresh(familyId);
@@ -159,6 +163,9 @@ export function ArticlePdfDocumentsSection({ companyId, familyId, ensureFamilyId
       toast.error(t("Errore rimozione"), {
         description: err instanceof Error ? err.message : t("Errore sconosciuto"),
       });
+    } finally {
+      setBusy(false);
+      setDaRimuovere(null);
     }
   };
 
@@ -190,7 +197,7 @@ export function ArticlePdfDocumentsSection({ companyId, familyId, ensureFamilyId
               </a>
               <button
                 type="button"
-                onClick={() => void handleRemove(doc)}
+                disabled={busy} onClick={() => setDaRimuovere(doc)}
                 className="tap-compact p-1.5 text-muted-foreground hover:text-rose-500"
                 title={t("Rimuovi")}
                 aria-label={t("Rimuovi {nome}", { nome: doc.nome })}
@@ -202,7 +209,19 @@ export function ArticlePdfDocumentsSection({ companyId, familyId, ensureFamilyId
         </ul>
       )}
 
-      {familyId && docs.length === 0 && !isLoading && (
+      {daRimuovere && docs.some(d => d.id === daRimuovere.id) && (
+        <div className="mb-2 rounded-md border bg-muted/40 p-3 text-sm">
+          <p>Rimuovere «{daRimuovere.nome}» dal prodotto?</p>
+          <div className="mt-2 flex gap-2">
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setDaRimuovere(null)}>Annulla</Button>
+            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => void handleRemove(daRimuovere)}>Conferma rimozione</Button>
+          </div>
+        </div>
+      )}
+      {isError && <p role="alert" className="text-sm text-destructive">
+        {t("Verifica dei documenti non riuscita.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
+      </p>}
+      {familyId && docs.length === 0 && !isLoading && !isError && (
         <p className="text-xs text-muted-foreground mb-2">{t("Nessun documento ancora.")}</p>
       )}
 

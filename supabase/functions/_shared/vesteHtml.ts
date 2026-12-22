@@ -12,8 +12,9 @@
  * stile unico (stileDocumenti.ts): righe societarie centrate e «Pag. n / m» sotto, nel margine di ogni foglio.
  * Modulo puro, senza import esterni: lo usano edge e test.
  */
+import { COLORE_FATTURA_DI_SERIE, normalizzaHex } from "./temaColori.ts";
 import { misurePiede, personalizzazioneDocumento, urlFontPiede } from "./personalizzazioneDocumenti.ts";
-import { accentoDocumento, colore as coloreStile, pagina } from "./stileDocumenti.ts";
+import { accentoDocumento, evidenzaDocumento, colore as coloreStile, pagina } from "./stileDocumenti.ts";
 
 export interface VesteHtml {
   attiva: boolean;
@@ -98,4 +99,25 @@ export function piedeSocietarioCss(righe: Array<string | null | undefined>): str
 export function accentoHtml(companyId: string | null | undefined, ...coloriAzienda: Array<string | null | undefined>): string {
   const coloreAzienda = coloriAzienda.map((c) => (c ?? "").trim()).find((c) => /^#[0-9a-f]{6}$/i.test(c)) ?? null;
   return accentoDocumento({ coloreVeste: personalizzazioneDocumento(companyId).piedeColore, coloreAzienda });
+}
+
+/**
+ * I due colori dei documenti HTML: `accento` per i titoli, `evidenza` per filetto, numeri e barre (evidenzaDocumento).
+ * Il colore dell'anagrafica è quello delle fatture e nasce azzurro: con un secondario scelto, quell'azzurro di serie
+ * non conta più e vale il marchio. Senza secondario non cambia niente.
+ */
+export function coloriHtml(companyId: string | null | undefined, azienda: {
+  colore_primario?: string | null; colore_marchio?: string | null; colore_secondario?: string | null;
+}): { accento: string; evidenza: string } {
+  const secondario = normalizzaHex(azienda.colore_secondario);
+  const proprio = secondario && normalizzaHex(azienda.colore_primario) === COLORE_FATTURA_DI_SERIE ? null : azienda.colore_primario;
+  return {
+    accento: accentoHtml(companyId, proprio, azienda.colore_marchio),
+    evidenza: secondario
+      ? evidenzaDocumento({
+        coloreVeste: personalizzazioneDocumento(companyId).piedeColore, coloreModello: proprio,
+        coloreAzienda: azienda.colore_marchio, secondarioAzienda: secondario,
+      })
+      : accentoHtml(companyId, proprio, azienda.colore_marchio),
+  };
 }

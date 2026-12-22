@@ -18,8 +18,8 @@ describe("filtri dei grafici della generale", () => {
     expect(categorieFiltro(null)).toEqual([]);
   });
   it("somma solo le righe filtrate e mantiene le rettifiche con segno", () => {
-    const righe = [{ previsto: 100, approvato: null, reale: 20.1, aFinire: 79.9, stima: 100, scostamento: 0 }, { previsto: 0, approvato: null, reale: -5, aFinire: 0, stima: -5, scostamento: -5 }] as RigaConfronto[];
-    expect(totaliRigheFiltrate(righe)).toEqual({ previsto: 100, approvato: null, reale: 15.1, aFinire: 79.9, stima: 95, scostamento: -5 });
+    const righe = [{ previsto: 100, approvato: null, reale: 20.1, pagato: 10.05, daPagare: 10.05, aFinire: 79.9, stima: 100, scostamento: 0 }, { previsto: 0, approvato: null, reale: -5, pagato: -5, daPagare: 0, aFinire: 0, stima: -5, scostamento: -5 }] as RigaConfronto[];
+    expect(totaliRigheFiltrate(righe)).toEqual({ previsto: 100, approvato: null, reale: 15.1, pagato: 5.05, daPagare: 10.05, aFinire: 79.9, stima: 95, scostamento: -5 });
   });
   it("il gruppo investitori comprende capitale e prestiti, il debito banca e finanziamenti", () => {
     expect(["propri", "capitale", "prestito", "banca", "finanziamento"].map(t => gruppoFonte(t as Parameters<typeof gruppoFonte>[0]))).toEqual(["propri", "investitori", "investitori", "debito", "debito"]);

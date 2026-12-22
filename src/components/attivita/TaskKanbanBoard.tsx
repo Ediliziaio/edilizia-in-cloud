@@ -24,13 +24,15 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface TaskKanbanBoardProps {
   tasks: any[];
   admin: boolean;
+  totals?: Record<string, number> | null;
+  onColumn?: (status: string) => void;
   readOnly:boolean;
   statusOptions?: TaskStatusDefinition[];
   onTaskSelect: (task: any) => void;
   onAddTaskToColumn?: (status: string) => void;
 }
 
-export function TaskKanbanBoard({ admin,readOnly,tasks, statusOptions, onTaskSelect, onAddTaskToColumn }: TaskKanbanBoardProps) {
+export function TaskKanbanBoard({ totals,onColumn,admin,readOnly,tasks, statusOptions, onTaskSelect, onAddTaskToColumn }: TaskKanbanBoardProps) {
   const tr = useT();
   const queryClient = useQueryClient();
   const { effectiveCompany, user } = useAuth();
@@ -110,13 +112,15 @@ export function TaskKanbanBoard({ admin,readOnly,tasks, statusOptions, onTaskSel
                   <span className="block truncate text-[10px] text-muted-foreground">{tr(col.description)}</span>
                 )}
               </div>
-              <Badge variant="secondary" className="text-xs">{items.length}</Badge>
+              {totals && onColumn && (totals[col.value] ?? 0) > items.length
+                ? <button className="text-xs underline" onClick={() => onColumn(col.value)}>{tr("Vedi {n}", {n: totals[col.value]})}</button>
+                : <Badge variant="secondary" className="text-xs">{items.length}</Badge>}
             </div>
             <ScrollArea className="flex-1 max-h-[calc(100vh-420px)] min-h-[200px]">
               <div className="p-2 space-y-2">
                 {items.length === 0 ? (
                   <div className="text-center py-8 text-muted-foreground text-sm">
-                    {tr("Nessuna attività")}
+                    {totals?.[col.value] ? tr("Attività nelle altre pagine") : tr("Nessuna attività")}
                   </div>
                 ) : (
                   items.map((task) => (

@@ -16,7 +16,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 interface Candidates {documenti: {id:string;numero:string}[];pagamenti:{id:string;data:string;disponibile:number;riferimento:string|null}[]}
-export function SalPaymentDialog({sal, onClose, onSaved}: {sal:SALSubappaltatore;onClose:()=>void;onSaved:()=>void}) {
+export function SalPaymentDialog({sal, onClose, onSaved, avvisoDurc, obsoleto=false}: {avvisoDurc?:string|null;obsoleto?:boolean;sal:SALSubappaltatore;onClose:()=>void;onSaved:()=>void}) {
   const t = useT();
   const qc = useQueryClient();
   const [amount,setAmount] = useState<string|null>(null);
@@ -37,14 +37,20 @@ export function SalPaymentDialog({sal, onClose, onSaved}: {sal:SALSubappaltatore
   const effectiveAmount=amount??String(linkExisting?Math.min(residual,available):residual);
   const effectiveDate=date??(linkExisting?candidates.data?.pagamenti.find(p=>p.id===existingId)?.data:null)??new Date().toLocaleDateString('en-CA');
   const quota=parseDecimalITStrict(effectiveAmount);
-  const nonValida=!(quota>0)||quota>residual||(linkExisting&&quota>available);
+  const nonValida=obsoleto||!(quota>0)||quota>residual||(linkExisting&&quota>available);
   const mutation = useMutation({mutationFn:async()=>{
     if(nonValida)throw new Error(t("Verifica l’importo del pagamento."));
     const {error}=await db.rpc('registra_pagamento_sal_sub' ,{p_sal:sal.id,p_richiesta:request,p_importo:parseDecimalITStrict(effectiveAmount),p_data:effectiveDate,p_metodo:method,p_riferimento:reference||null,p_costo:costId,p_esistente:linkExisting?existingId:null});
     if(error) throw new Error(error.message);
-  },onSuccess:()=>{refreshFinancialQueries(qc);onSaved();toast.success(linkExisting?t("Pagamento collegato al SAL, nessuna nuova uscita"):t("Pagamento e SAL aggiornati"));},onError:(e:Error)=>toast.error(e.message)});
+  },onSuccess:()=>{refreshFinancialQueries(qc);onSaved();toast.success(linkExisting?t("Pagamento collegato al SAL, nessuna nuova uscita"):t("Pagamento e SAL aggiornati"));},onError:(e:Error)=>{
+    void qc.invalidateQueries({queryKey:['sal-sub']});
+    void candidates.refetch();
+    toast.error(e.message);
+  }});
   return <Dialog open onOpenChange={v=>{if(!v&&!mutation.isPending)onClose();}}><DialogContent ampiezza="conferma" struttura="scorrevole" className="p-0 gap-0 [&>.commessa-modal-body]:p-5"><DialogHeader className="border-b bg-primary/5 p-5 pr-12"><DialogTitle>{t("Pagamento SAL n. {numero_sal}", { numero_sal: String(sal.numero_sal ?? "") })}</DialogTitle><DialogDescription>{t("Collega un pagamento esistente oppure registra un importo già versato. La garanzia rimane distinta.")}</DialogDescription></DialogHeader>
-    {candidates.isPending ? <p>{t("Verifica pagamenti già presenti…")}</p> : candidates.isError ? <p role="alert">{candidates.error.message}<Button variant="link" onClick={()=>void candidates.refetch()}>{t("Riprova")}</Button></p> : <div className="space-y-4">
+    {avvisoDurc && <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{avvisoDurc}</p>}
+    {obsoleto && <p role="alert" className="p-3 text-sm text-destructive">{t("SAL modificato o non verificabile. Chiudi e riapri il pagamento per controllare il residuo aggiornato.")}</p>}
+    {obsoleto ? null : candidates.isPending ? <p>{t("Verifica pagamenti già presenti…")}</p> : candidates.isError ? <p role="alert">{candidates.error.message}<Button variant="link" onClick={()=>void candidates.refetch()}>{t("Riprova")}</Button></p> : <div className="space-y-4">
       <div className="rounded-lg bg-muted/40 p-3 text-sm">{t("Netto SAL {importo_netto} · Pagato {pagato} · Garanzia {ritenuta_importo}", { importo_netto: formatCurrency(sal.importo_netto), pagato: formatCurrency(Number(sal.pagato_registrato??0)), ritenuta_importo: formatCurrency(sal.ritenuta_importo) })}</div>
       {!!candidates.data?.pagamenti.length && <div className="space-y-2"><Label>{t("Operazione")}</Label><Select value={linkExisting?'esistente':'nuovo'} onValueChange={v=>{setMode(v);setAmount(null);setDate(null);changed();}}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="esistente">{t("Collega un pagamento già registrato")}</SelectItem><SelectItem value="nuovo">{t("Registra un nuovo pagamento eseguito")}</SelectItem></SelectContent></Select><p className="text-xs text-muted-foreground">{t("Un pagamento è già presente sul contratto. Collegandolo non si aggiunge una seconda uscita.")}</p></div>}
       {linkExisting ? <div className="space-y-2"><Label>{t("Pagamento da attribuire")}</Label><Select value={existingId} onValueChange={v=>{setExisting(v);setAmount(null);setDate(null);changed();}}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{candidates.data?.pagamenti.map(p=><SelectItem key={p.id} value={p.id}>{p.data.split('-').reverse().join('/')} · {t("{importo} disponibili", { importo: formatCurrency(p.disponibile) })}{p.riferimento?` · ${p.riferimento}`:''}</SelectItem>)}</SelectContent></Select><p className="text-xs text-muted-foreground">{t("Disponibile per questo SAL: {available}", { available: formatCurrency(available) })}</p></div> : candidates.data && candidates.data.documenti.length>1 && <div className="space-y-2"><Label>{t("Fattura da pagare")}</Label><Select value={cost} onValueChange={v=>{setCost(v);changed();}}><SelectTrigger><SelectValue placeholder={t("Scegli la fattura")}/></SelectTrigger><SelectContent>{candidates.data.documenti.map((f,i)=><SelectItem key={`${f.id}-${i}`} value={f.id}>{t("Fattura {numero}", { numero: String(f.numero ?? "") })}</SelectItem>)}</SelectContent></Select></div>}

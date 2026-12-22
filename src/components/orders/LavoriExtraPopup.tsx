@@ -3,7 +3,8 @@
  * salto a Economia → Documenti. Dentro c'è la stessa sezione delle varianti (bozza, PDF, link di firma, stato);
  * quando il cliente accetta, il lavoro extra diventa una fase con le sue sottofasi (variante_crea_lavori).
  */
-import { useState } from "react";
+import { AperturaFaseExtra } from "./aperturaFaseExtra";
+import { useState, useContext } from "react";
 import { GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,14 +12,16 @@ import { OdVSection } from "./OdVSection";
 import type { VariationContext } from "./VariationEditor";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function LavoriExtraPopup({ orderId, companyId, context, onOpenDocuments, className }: {
+export function LavoriExtraPopup({ orderId, companyId, context, onArea, onOpenDocuments, className }: {
   orderId: string;
   companyId: string;
   context?: VariationContext;
+  onArea?: (area:"sal"|"fatture"|"cronoprogramma")=>void;
   onOpenDocuments?: () => void;
   className?: string;
 }) {
   const t = useT();
+  const apriFase = useContext(AperturaFaseExtra);
   const [aperto, setAperto] = useState(false);
   return (
     <>
@@ -26,14 +29,16 @@ export function LavoriExtraPopup({ orderId, companyId, context, onOpenDocuments,
         <GitBranch className="mr-1 h-4 w-4" />{t("Lavori extra")}
       </Button>
       <Dialog open={aperto} onOpenChange={setAperto}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
-          <DialogHeader>
+        <DialogContent onInteractOutside={event => event.preventDefault()} className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 sm:w-[96vw] sm:max-w-[1440px]">
+          <DialogHeader className="shrink-0 border-b px-5 py-3 pr-12 text-left">
             <DialogTitle>{t("Lavori extra e varianti")}</DialogTitle>
             <DialogDescription>
-              {t("Prepari il lavoro extra, lo mandi al cliente da firmare; quando lo accetta diventa una fase delle Lavorazioni, con le sue sottofasi, e il contratto della commessa sale dell'importo.")}
+              {t("Prepara la proposta, verifica la firma e segui l’avanzamento in cantiere.")}
             </DialogDescription>
           </DialogHeader>
-          {aperto && <OdVSection key={orderId} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments ? () => { setAperto(false); onOpenDocuments(); } : undefined} />}
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
+          {aperto && <OdVSection onArea={onArea ? area=>{setAperto(false);onArea(area);} : undefined} onFase={apriFase ? id => { setAperto(false); apriFase(id); } : undefined} key={orderId} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments ? () => { setAperto(false); onOpenDocuments(); } : undefined} />}
+          </div>
         </DialogContent>
       </Dialog>
     </>

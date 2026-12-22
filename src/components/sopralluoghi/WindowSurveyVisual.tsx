@@ -624,7 +624,7 @@ export function WindowSurveyVisual({
                 : t("Aggiungi nota sul disegno")}
             </Button>
             {pinMode && !pending && (
-              <p role="status" className="text-xs text-orange-800">
+              <p role="status" className="text-xs text-amber-800">
                 {t(
                   "Tocca il punto sul disegno. Con tastiera, Invio posiziona la nota al centro.",
                 )}

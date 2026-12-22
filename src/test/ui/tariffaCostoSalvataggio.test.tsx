@@ -42,7 +42,7 @@ describe("Salvataggio costo senza rompere il listino esistente", () => {
     render(<TariffaDialog {...props} sogliaMinima={30} editing={{ ...base, prezzo_vendita: 100 }} />);
     expect(screen.getByText("Sotto la soglia minima (30%)")).toHaveClass("text-amber-600");
     fireEvent.click(screen.getByRole("button", { name: "Usa questo prezzo" }));
-    expect(screen.getByLabelText(/Prezzo di vendita/)).toHaveValue(114.2858);
+    expect(screen.getByLabelText(/Prezzo di vendita/)).toHaveValue(114.29); // al centesimo, per eccesso: non 114,2858
     expect(screen.getByText("Margine sano")).toBeInTheDocument();
     expect(api.update).not.toHaveBeenCalled();
   });

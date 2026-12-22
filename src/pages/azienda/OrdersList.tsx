@@ -1936,7 +1936,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 return <OrdersSummaryCard key={id} id={id} title={v.titolo} value={v.valore}
                   // Il margine sta sul Venduto (07/12/2026): è la parte del venduto che resta, non un dato dei costi.
                   note={id === "costi" && incidenzaVariabili != null
-                    ? t("il {n}% del totale acquisito", { n: String(Math.round(incidenzaVariabili)) })
+                    ? t("Fine lavori") + " · " + t("il {n}% del totale acquisito", { n: String(Math.round(incidenzaVariabili)) })
                     : id === "venduto" && orderPerms.canViewMargins && margineAFine?.percentage != null
                       ? t("{testo} · margine cantieri {m}%", { testo: v.nota, m: String(Math.round(margineAFine.percentage)) })
                       : v.nota}

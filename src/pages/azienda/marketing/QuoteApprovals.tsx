@@ -368,7 +368,7 @@ export default function QuoteApprovals() {
                 a.margine_stimato_pct < minimo
                   ? "text-red-600"
                   : a.margine_stimato_pct < obiettivo
-                  ? "text-orange-600"
+                  ? "text-allerta-600"
                   : "text-emerald-600"
               }`}
             >
@@ -580,7 +580,7 @@ export default function QuoteApprovals() {
           {a.decision === "approved" && <Badge className="bg-emerald-600 hover:bg-emerald-600 gap-1 text-[10px]"><Check className="h-3 w-3" />OK</Badge>}
           {a.decision === "rejected" && <Badge variant="destructive" className="gap-1 text-[10px]"><XCircle className="h-3 w-3" />KO</Badge>}
           {a.decision === "counter_proposed" && <Badge className="bg-blue-600 hover:bg-blue-600 gap-1 text-[10px]"><Send className="h-3 w-3" />{t("Contro-proposta")}</Badge>}
-          {isPending && <Badge variant="outline" className="border-orange-500 text-orange-600 gap-1 text-[10px] bg-orange-50"><Clock className="h-3 w-3" />{t("In attesa")}</Badge>}
+          {isPending && <Badge variant="outline" className="border-amber-500 text-amber-600 gap-1 text-[10px] bg-amber-50"><Clock className="h-3 w-3" />{t("In attesa")}</Badge>}
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-xs">
@@ -602,7 +602,7 @@ export default function QuoteApprovals() {
             <p className={`font-semibold tabular-nums ${
               !permissions.canViewMargins || a.margine_stimato_pct == null ? "text-muted-foreground" :
               a.margine_stimato_pct < minimo ? "text-red-600" :
-              a.margine_stimato_pct < obiettivo ? "text-orange-600" : "text-emerald-600"
+              a.margine_stimato_pct < obiettivo ? "text-allerta-600" : "text-emerald-600"
             }`}>
               {permissions.canViewMargins && a.margine_stimato_pct != null ? `${a.margine_stimato_pct.toLocaleString("it-IT",{maximumFractionDigits:2})}%` : "—"}
             </p>
@@ -690,7 +690,7 @@ export default function QuoteApprovals() {
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide max-sm:truncate max-sm:text-[11px]">
                 {t("In attesa")}
               </p>
-              <Clock className="h-4 w-4 text-orange-500 max-sm:hidden" />
+              <Clock className="h-4 w-4 text-amber-500 max-sm:hidden" />
             </div>
             <p className="text-lg font-semibold max-sm:mt-0 max-sm:text-lg">{pending.length}</p>
             <p className="text-xs text-muted-foreground mt-0.5 truncate max-sm:hidden">

@@ -57,6 +57,11 @@ export function costruisciSoglieStallo(stages?: OpportunityStage[]): Map<string,
   return m;
 }
 
+/** Sotto queste chiuse la percentuale di vinte inganna: con una sola era «100%». */
+const CHIUSE_MINIME = 5;
+
+const IMPORTI = new Set<string>(["pipeline_value", "weighted_value", "won_value"]);
+
 /** Su tablet e telefono rimangono i cinque pulsanti di stato. */
 const STATI = new Set<string>(["all", "open", "won", "lost", "abandoned"]);
 
@@ -79,7 +84,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
       stale: r?.in_stallo ?? 0,
       // prob. non impostata → il ponderato assume 50%
       unscored: r?.senza_stima ?? 0,
-      winRate: closed > 0 ? Math.round((won / closed) * 100) : null,
+      winRate: closed >= CHIUSE_MINIME ? Math.round((won / closed) * 100) : null,
       azioni_scadute: r?.azioni_scadute ?? 0,
     };
   }, [riepilogo]);
@@ -92,9 +97,14 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
       ? new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v)
       : formatCount(v);
 
+  // Nessuna trattativa con un valore (o importi riservati): tre riquadri a
+  // «0 €» non dicono niente, e gli altri hanno più posto.
+  const senzaImporti = !!riepilogo && !stats.pipeline_value && !stats.weighted_value && !stats.won_value;
+  const riquadri = senzaImporti ? STATS_CONFIG.filter(({ key }) => !IMPORTI.has(key)) : STATS_CONFIG;
+
   return (
-    <div className="grid grid-cols-5 xl:grid-cols-10 gap-1.5">
-      {STATS_CONFIG.map(({ key, label, icon: Icon, colorClass }) => {
+    <div className={cn("grid grid-cols-5 gap-1.5", senzaImporti ? "lg:grid-cols-7" : "xl:grid-cols-10")}>
+      {riquadri.map(({ key, label, icon: Icon, colorClass }) => {
         const isCurrency = key === "pipeline_value" || key === "weighted_value" || key === "won_value";
         const value = stats[key];
         // Trasparenza forecast: il "Ponderato" assume 50% per le opportunità senza
@@ -103,10 +113,10 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
           key === "weighted_value" && stats.unscored > 0
             ? `${stats.unscored} opportunità senza probabilità: stimate al 50% nel ponderato`
             : undefined;
-        // Win-rate sotto "Vinte": vinte/(vinte+perse) — prima il tasso di
+        // Percentuale accanto a "Vinte": vinte/(vinte+perse) — prima il tasso di
         // conversione esisteva solo nella Reportistica separata.
         const winRateHint =
-          key === "won" && stats.winRate != null ? `${stats.winRate}% win-rate` : undefined;
+          key === "won" && stats.winRate != null ? `${stats.winRate}%` : undefined;
         // "Da fare" e "In stallo" sono FILTRI, non solo numeri: un click
         // restringe la pipeline alle opportunità da lavorare adesso.
         const filtro: FiltroStrip = key === "stale" ? "stallo" : key === "azioni_scadute" ? "azioni_scadute" : null;
@@ -123,7 +133,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
               <p className="text-sm font-bold leading-tight text-foreground truncate">
                 {fmt(value, isCurrency)}
               </p>
-              {/* Le note («senza stima», win-rate) sulla riga dell'etichetta: prima erano una
+              {/* Le note («senza stima», percentuale di vinte) sulla riga dell'etichetta: prima erano una
                   terza riga e alzavano tutti i riquadri a 49px (25/11/2026). */}
               <p className="text-[10px] text-muted-foreground leading-tight truncate max-sm:text-[9px]">
                 {key === "abandoned" ? <><span className="sm:hidden">{t("Abband.")}</span><span className="hidden sm:inline">{t(label)}</span></> : t(label)}
@@ -150,7 +160,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
           <button
             key={key}
             type="button"
-            title={stato ? t(label) : attivo ? t("Togli il filtro") : t("Mostra solo: {label}", { label: t(label) })}
+            title={winRateHint ? t("{n}% delle trattative chiuse", { n: stats.winRate ?? 0 }) : stato ? t(label) : attivo ? t("Togli il filtro") : t("Mostra solo: {label}", { label: t(label) })}
             aria-label={stato ? `${fmt(value, false)} ${t(label)}` : undefined}
             aria-pressed={attivo}
             className={classi}

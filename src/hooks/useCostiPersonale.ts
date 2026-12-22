@@ -1,3 +1,4 @@
+import {readAllPages} from "@/lib/personale/readAllPages";
 // ============================================================================
 // useCostiPersonale — costo del personale mese per mese, per dipendente
 // ============================================================================
@@ -117,6 +118,7 @@ interface EmployeeRow {
 }
 
 interface RapportinoRow {
+  ufficio_employee_id?: string | null;
   id: string;
   user_id: string;
   order_id: string | null;
@@ -163,16 +165,15 @@ export function useCostiPersonale(companyId: string | undefined, month: Date) {
   const employeesQuery = useQuery({
     queryKey: ["costi-personale-employees", companyId],
     queryFn: async (): Promise<EmployeeRow[]> => {
-      const { data, error } = await supabase
+      const data=await readAllPages((da,a)=>supabase
         .from("employees")
         .select(
           "id, first_name, last_name, qualifica, livello_inquadramento, gross_salary, inps_rate, monthly_hours, ore_settimana, costo_orario, user_id, is_active, role_type, area, profilo_costo, created_at, data_assunzione, hr_profili(data_assunzione, data_cessazione, attivo, updated_at)",
         )
         .eq("company_id", companyId!)
         .eq("is_active", true)
-        .order("last_name");
-      if (error) throw error;
-      return (data ?? []) as EmployeeRow[];
+        .order("last_name").order("id").range(da,a));
+      return data as unknown as EmployeeRow[];
     },
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
@@ -181,21 +182,20 @@ export function useCostiPersonale(companyId: string | undefined, month: Date) {
   const rapportiniQuery = useQuery({
     queryKey: ["costi-personale-rapportini", companyId, monthKey],
     queryFn: async (): Promise<RapportinoRow[]> => {
-      const { data, error } = await supabase
+      const data=await readAllPages((da,a)=>supabase
         .from("campo_rapportini")
         .select(
           // NB: profiles va disambiguato per FK (user_id vs approvato_da),
           // altrimenti PostgREST rifiuta l'embed ("more than one relationship").
-          "id, user_id, order_id, data_lavoro, ore_lavorate, ore_straordinario, descrizione_lavori, stato, presenze, autore:profiles!campo_rapportini_user_id_fkey(first_name, last_name), order:orders(id, order_code)",
+          "id, user_id, ufficio_employee_id, order_id, data_lavoro, ore_lavorate, ore_straordinario, descrizione_lavori, stato, presenze, autore:profiles!campo_rapportini_user_id_fkey(first_name, last_name), order:orders(id, order_code)",
         )
         .eq("company_id", companyId!)
+        .is("annullato_at", null)
         .gte("data_lavoro", monthStart)
         .lte("data_lavoro", monthEnd)
         .in("stato", ["inviato", "approvato"])
-        .order("data_lavoro", { ascending: true })
-        .limit(2000);
-      if (error) throw error;
-      return (data ?? []) as unknown as RapportinoRow[];
+        .order("data_lavoro").order("id").range(da,a));
+      return data as unknown as RapportinoRow[];
     },
     enabled: !!companyId,
     staleTime: 60 * 1000,
@@ -231,7 +231,7 @@ export function useCostiPersonale(companyId: string | undefined, month: Date) {
           list.push(line); byEmployee.set(person.employee.id, list);
         } else {
           // An external presence is not the head's personal hours or salary.
-          const key = person.kind === "external" ? person.key : r.user_id;
+          const key = isCrew || r.ufficio_employee_id ? person.key : r.user_id;
           const list = byUser.get(key) ?? [];
           list.push(line); byUser.set(key, list);
           if (isCrew) nomiByUser.set(key, person.name);

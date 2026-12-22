@@ -1,4 +1,4 @@
-import { arrotondaDecimale, calcolaVoce, numeroEditor, type VoceEditor } from "./editorNativo";
+import { arrotondaDecimale, calcolaVoce, numeroEditor, rettificaQuantitaMisurata, type VoceEditor } from "./editorNativo";
 import { bozzaDaComputoStrutturato, vociDaEstrazioneAi, type EsitoImportComputo } from "./importaComputo";
 import type { ComputoStrutturato } from "./computoStrutturato";
 import type { ComputoVoceEstratta, ComputoVoceLocal } from "@/types/computo";
@@ -43,7 +43,7 @@ export function instrada(file: Pick<File, "name" | "type" | "size">): Instradame
   if (ext === "doc") return { formato: "Word 97-2003", via: "no", motivo: "Il formato .doc è quello vecchio di Word: aprilo in Word e salvalo come .docx o come PDF." };
   if (ext === "ods") return { formato: "Foglio OpenOffice", via: "no", motivo: "Il foglio .ods non si legge: aprilo e salvalo come .xlsx." };
   if (ext === "pdf" || tipo === "application/pdf") return { formato: "PDF", via: "browser" };
-  if (["heic", "heif"].includes(ext) || /heic|heif/.test(tipo)) return { formato: "Foto iPhone", via: "no", motivo: "Le foto HEIC dell'iPhone non si leggono: condividila come JPG (o fai uno screenshot) e ricaricala." };
+  if (["heic", "heif"].includes(ext) || /heic|heif/.test(tipo)) return { formato: "Foto iPhone", via: "server" };
   if (["jpg", "jpeg", "png", "webp"].includes(ext) || /^image\/(jpeg|png|webp)$/.test(tipo)) return { formato: "Foto", via: "server" };
   return { formato: ext ? ext.toUpperCase() : "File", via: "no", motivo: "Questo formato non si legge. Vanno bene PriMus (XPWE), PDF, Excel, CSV, Word (.docx) e foto JPG o PNG." };
 }
@@ -148,6 +148,16 @@ export function totaleVoci(voci: VoceEditor[]): number {
 export function correggi(v: VoceImportata, patch: Partial<VoceEditor>): VoceImportata {
   const nuova = { ...v, ...patch };
   return { ...nuova, avvisi: avvisiVoce(nuova) };
+}
+
+/** Dopo la digitazione conserva i dettagli misurati con una rettifica, se rappresentabile. */
+export function conservaMisure(v: VoceImportata, misure?: VoceEditor["misure"]): VoceImportata {
+  if (!misure?.length || v.misure.length) return v;
+  const q = calcolaVoce(v).quantita;
+  const base = { ...v, misure };
+  if (q == null || misure.length >= 500 || calcolaVoce(base).quantita == null) return v;
+  const nuova = { ...base, misure: rettificaQuantitaMisurata(base, q) };
+  return calcolaVoce(nuova).quantita === q ? nuova : v;
 }
 
 // ── Verso i preventivatori ───────────────────────────────────────────────────

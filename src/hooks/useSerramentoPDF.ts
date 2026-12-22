@@ -174,6 +174,15 @@ export interface SerramentoPdfPayload {
    */
   useFreshTemplate?: boolean;
   company?: SerramentoPdfEnriched["company"];
+  /**
+   * La copia «senza prezzi»: tutto il documento (prodotti, disegni, schede, lavori) senza la pagina economica e
+   * senza le pagine da firmare. Per il tecnico, il posatore, o il cliente che deve prima scegliere cosa mettere.
+   */
+  senzaPrezzi?: boolean;
+  /** Senza la data sul documento. */
+  senzaData?: boolean;
+  /** Senza la pagina finale coi passi numerati. */
+  senzaPassi?: boolean;
 }
 
 // ─── Helper pre-fetch ──────────────────────────────────────────────────────
@@ -210,7 +219,8 @@ export async function enrichForPdfPublic(opts: SerramentoPdfPayload): Promise<Se
 /** Il PDF A4 come file: dal telefono si manda col foglio di condivisione. */
 export async function renderSerramentoBlob(opts: SerramentoPdfPayload): Promise<Blob> {
   const p = opts.detail.progetto;
-  if (p.firmato_il || p.stato === "accettato") {
+  // La copia senza prezzi è un documento di lavoro: si rifà sempre, anche di un preventivo già firmato.
+  if (!opts.senzaPrezzi && !opts.senzaData && !opts.senzaPassi && (p.firmato_il || p.stato === "accettato")) {
     const firmato = await pdfFirmatoPreventivo({ companyId: p.company_id, progettoId: p.id, tipo: "sr" });
     if (firmato) return firmato.blob;
     if (p.firmato_il) throw new Error("La copia firmata non è disponibile. Riprova senza rigenerare il documento.");
@@ -220,7 +230,7 @@ export async function renderSerramentoBlob(opts: SerramentoPdfPayload): Promise<
     import("@/components/serramenti/SerramentoPDF"),
     import("react"),
   ]);
-  return generaPdfDocumento(React.createElement(SerramentoPDF, enriched));
+  return generaPdfDocumento(React.createElement(SerramentoPDF, { ...enriched, senzaPrezzi: opts.senzaPrezzi === true, senzaData: opts.senzaData === true, senzaPassi: opts.senzaPassi === true }));
 }
 
 function getPublicAppOrigin(): string {
@@ -879,7 +889,7 @@ export function useSerramentoPDF() {
       const a = document.createElement("a");
       const filename = `Preventivo-${opts.detail.progetto.code ?? "stima"}-${
         [opts.detail.progetto.cliente_nome, opts.detail.progetto.cliente_cognome].filter(Boolean).join("_") || "cliente"
-      }.pdf`;
+      }${opts.senzaPrezzi ? "-senza-prezzi" : ""}.pdf`;
       a.href = url;
       a.download = filename;
       document.body.appendChild(a);

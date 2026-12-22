@@ -222,6 +222,53 @@ describe("La commessa in numeri: previsto e reale", () => {
   });
 });
 
+// 18/12/2026, ORD-2026-001 di Demo 2: +4.699,80 € (16,8%) in testata con un subappalto da 28.000 €
+// a contratto e maturato zero, mentre la previsione a fine lavori in Economia diceva sotto −23.000 €.
+describe("subappalti a contratto non ancora maturati", () => {
+  const demo = () => { state.revenue = 28000; state.costs = 23300.2; state.margin = 4699.8; state.pct = 16.8; };
+
+  it("budget completo ma già sforato dal firmato: sotto il margine previsto scrive dove si arriva a fine lavori", () => {
+    demo(); state.previsto = { ...state.previsto, costo: 23300.2 };
+    const props = mount({ totalAmount: 28000, subappaltiNonMaturati: 28000 });
+    expect(cella("Margine previsto")).toHaveTextContent("4.699,80");
+    expect(cella("Margine previsto")).toHaveTextContent("A fine lavori ≈ -23.300,20 € · -83,2%");
+    expect(cella("Margine previsto")).toHaveTextContent("Contati 28.000,00 € di subappalti a contratto non ancora maturati");
+    expect(cella("Margine previsto")).not.toHaveTextContent("Se i costi restano quelli previsti");
+    fireEvent.click(cella("Margine previsto"));
+    expect(props.onOpenEconomics).toHaveBeenCalledOnce();
+  });
+
+  it("budget incompleto: non promette un margine, dice «al massimo» e rimanda a Economia", () => {
+    demo(); state.previsto = { ...state.previsto, costo: 5000, lavorazioniSenzaPrevisto: 2 };
+    const props = mount({ totalAmount: 28000, subappaltiNonMaturati: 28000, onOpenBudget: vi.fn() });
+    expect(cella("Margine previsto")).toHaveTextContent("—");
+    expect(cella("Margine previsto")).toHaveTextContent("A fine lavori al massimo -23.300,20 € · -83,2%");
+    expect(cella("Margine previsto")).toHaveTextContent("Completa il budget nelle lavorazioni");
+    fireEvent.click(cella("Margine previsto"));
+    expect(props.onOpenEconomics).toHaveBeenCalledOnce();
+    expect(props.onOpenBudget).not.toHaveBeenCalled();
+  });
+
+  it("nessuna lavorazione con un costo previsto: «al massimo» anche senza previsto", () => {
+    demo(); state.previsto = { ...state.previsto, costo: 0 };
+    mount({ totalAmount: 28000, subappaltiNonMaturati: 28000 });
+    expect(cella("Margine previsto")).toHaveTextContent("A fine lavori al massimo -23.300,20 €");
+  });
+
+  it("il firmato che sta dentro il previsto non cambia niente: è già nel budget", () => {
+    state.costs = 120; state.margin = 880;
+    mount({ subappaltiNonMaturati: 100 });
+    expect(cella("Margine previsto")).toHaveTextContent("Se i costi restano quelli previsti");
+    expect(screen.queryByText(/A fine lavori/)).toBeNull();
+  });
+
+  it("senza permesso sui costi il dato non entra nella stima", () => {
+    demo(); state.previsto = { ...state.previsto, costo: 23300.2 };
+    mount({ totalAmount: 28000, subappaltiNonMaturati: 28000, canViewCosts: false });
+    expect(screen.queryByText(/A fine lavori/)).toBeNull();
+  });
+});
+
 it("mostra due righe senza espansioni e separa cassa ed economia", () => {
   mount({canViewCosts:true});
   expect(document.querySelector("details")).toBeNull();

@@ -11,6 +11,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { leggiFileComputo } from "@/lib/computo/leggiFileComputo";
 import { daComputoStrutturato } from "@/lib/computo/importaVoci";
 import { salvaComputoImportato } from "@/hooks/useComputoCommessa";
+import { contrattoDaComputo } from "./contrattoDaComputo";
+import { vociRevisionate } from "./revisioneComputo";
+import type { ContractExtract } from "./contractExtract";
 import type { StoredContractFile } from "./contractPreparation";
 
 export interface EsitoComputoInCommessa {
@@ -22,17 +25,22 @@ export interface EsitoComputoInCommessa {
 
 export async function computoInCommessa(
   orderId: string, companyId: string, userId: string | undefined, originale: Pick<StoredContractFile, "bucket" | "path" | "name" | "mime">,
+  revisione?: ContractExtract,
 ): Promise<EsitoComputoInCommessa> {
   const { data: blob, error } = await supabase.storage.from(originale.bucket).download(originale.path);
   if (error || !blob) throw new Error(`Originale non scaricato: ${error?.message ?? "file non trovato"}`);
   const file = new File([blob], originale.name, { type: originale.mime || blob.type });
   const computo = await leggiFileComputo(file);
-  const { esito, voci } = daComputoStrutturato(computo, originale.name);
+  const { esito, voci: originali } = daComputoStrutturato(computo, originale.name);
+  const voci = revisione?.voci.length && revisione.voci.every(v => v.indice_computo != null)
+    ? vociRevisionate(originali, contrattoDaComputo(computo).voci, revisione.voci)
+    : originali;
   const formato = computo.formato === "primus_pdf" ? "PDF PriMus" : computo.formato === "tabellare_pdf" ? "PDF tabellare" : computo.formato === "xpwe" ? "XPWE" : "Excel";
   const salvato = await salvaComputoImportato(orderId, companyId, userId, {
     voci, file: [{ file, formato, via: "browser" }], totaleDocumento: esito.totaleDocumento ?? computo.totale_dichiarato,
     origine: "carica-contratto",
   });
+  if (revisione?.lavorazioni_escluse) return { computoId: salvato.id, voci: voci.length, fasi: 0, lavorazioni: 0 };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error: errLav } = await (supabase as any).rpc("commessa_lavorazioni_dal_computo", {
     p_order_id: orderId, p_computo_id: salvato.id, p_fasi: {},

@@ -41,22 +41,27 @@ export function VerificaPrimaDelPagamento({ companyId, fatturaId }: { companyId:
   const e = verifica.data;
   if (!e || e.stato === "non_applicabile" || e.stato === "chiusa" || e.stato === "pronta") return null;
   return (
-    <section className="space-y-2 rounded-lg border bg-muted/30 p-3" aria-label={t("Verifica prima del pagamento")}>
-      <p className={e.bloccata ? "font-medium text-amber-800 dark:text-amber-300" : "font-medium"} role={e.bloccata ? "alert" : "status"}>
-        {e.bloccata ? t("Da verificare prima del pagamento") : t("Verifica per il pagamento confermata")}
-      </p>
-      {e.bloccata ? <DettagliVerificaPagamento esito={e} /> : e.nota && <p className="text-sm">{e.nota}</p>}
-      {e.bloccata && e.puo_approvare && e.puo_confermare !== false && (
-        <div className="sticky bottom-0 -mx-3 -mb-3 rounded-b-lg border-t bg-muted/95 px-3 py-2">
-        {aperta ? <form className="space-y-2" onSubmit={ev => { ev.preventDefault(); conferma.mutate(e.impronta); }}>
-          <label className="block text-sm" htmlFor="motivo-verifica-pagamento">{t("Motivo della verifica")}</label>
-          <Textarea id="motivo-verifica-pagamento" value={nota} onChange={ev => setNota(ev.target.value)} rows={2} maxLength={1000} />
+    // 18/12/2026: un riquadro solo, con la barra a sinistra; «Conferma verifica» sta accanto al titolo,
+    // così resta in vista anche quando l'elenco dei motivi è lungo (era una fascia grigia in fondo).
+    <section className={`space-y-1.5 rounded-md border-l-4 px-3 py-2 text-sm ${e.bloccata ? "border-amber-400 bg-amber-50/70 dark:bg-amber-950/20" : "border-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/20"}`} aria-label={t("Verifica prima del pagamento")}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={e.bloccata ? "font-medium text-amber-900 dark:text-amber-200" : "font-medium text-emerald-900 dark:text-emerald-200"} role={e.bloccata ? "alert" : "status"}>
+          {e.bloccata ? t("Da verificare prima del pagamento") : t("Verifica per il pagamento confermata")}
+        </p>
+        {e.bloccata && e.puo_approvare && e.puo_confermare !== false && !aperta && (
+          <Button type="button" size="sm" variant="outline" className="h-7 bg-background px-2.5 text-xs" onClick={() => setAperta(true)}>{t("Conferma verifica")}</Button>
+        )}
+      </div>
+      {e.bloccata ? <div className="text-amber-950/90 dark:text-amber-100"><DettagliVerificaPagamento esito={e} /></div> : e.nota && <p>{e.nota}</p>}
+      {e.bloccata && e.puo_approvare && e.puo_confermare !== false && aperta && (
+        <form className="space-y-2 border-t border-amber-200 pt-2" onSubmit={ev => { ev.preventDefault(); conferma.mutate(e.impronta); }}>
+          <label className="block" htmlFor="motivo-verifica-pagamento">{t("Motivo della verifica")}</label>
+          <Textarea id="motivo-verifica-pagamento" className="bg-background" value={nota} onChange={ev => setNota(ev.target.value)} rows={2} maxLength={1000} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm" disabled={nota.trim().length < 3 || conferma.isPending}>{t("Salva verifica")}</Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setAperta(false)}>{t("Annulla")}</Button>
           </div>
-        </form> : <Button type="button" size="sm" variant="outline" onClick={() => setAperta(true)}>{t("Conferma verifica")}</Button>}
-        </div>
+        </form>
       )}
     </section>
   );

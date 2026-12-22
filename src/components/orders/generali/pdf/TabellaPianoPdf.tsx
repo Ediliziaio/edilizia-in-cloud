@@ -4,13 +4,14 @@
 // poi il totale. Lo scostamento è verde quando aiuta il margine: meno costi o più ricavi.
 import { StyleSheet, Text, View } from "@react-pdf/renderer";
 import { gruppiPerCategoria, type ColonnePiano } from "@/lib/orders/generali/graficiPdf";
+import { stiliPdf, type TavolozzaPdf } from "@/components/orders/generali/pdf/tavolozza";
 
-const C = {
-  navy: "#1E3A5F", navyChiaro: "#dbe4ef", gray100: "#f3f4f6", gray200: "#e5e7eb", gray500: "#6b7280",
+const BASE = {
+  gray100: "#f3f4f6", gray200: "#e5e7eb", gray500: "#6b7280",
   green: "#047857", red: "#b91c1c", white: "#ffffff", gray900: "#111827",
 };
 
-const s = StyleSheet.create({
+const creaStili = (C: typeof BASE & TavolozzaPdf) => StyleSheet.create({
   label: { fontSize: 7, fontFamily: "Helvetica-Bold", color: C.gray500, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4, marginTop: 6 },
   thead: { flexDirection: "row", backgroundColor: C.navy, paddingVertical: 4, paddingHorizontal: 6 },
   th: { fontSize: 6.8, fontFamily: "Helvetica-Bold", color: C.white, textTransform: "uppercase" },
@@ -21,6 +22,7 @@ const s = StyleSheet.create({
   bold: { fontFamily: "Helvetica-Bold" },
   destra: { textAlign: "right", paddingRight: 4 },
 });
+const { useStile } = stiliPdf(BASE, creaStili);
 
 export const LARGHEZZE_PIANO = ["31%", "12%", "12%", "11%", "17%", "17%"];
 
@@ -36,6 +38,7 @@ export function TabellaPianoPdf({ titolo, righe, totale, costi }: {
   totale: ColonnePiano;
   costi: boolean;
 }) {
+  const { C, s } = useStile();
   const W = LARGHEZZE_PIANO;
   const gruppi = gruppiPerCategoria(righe);
   const coloreScost = (v: number) => (Math.abs(v) < 1 ? C.gray500 : (costi ? v < 0 : v > 0) ? C.green : C.red);
@@ -51,7 +54,7 @@ export function TabellaPianoPdf({ titolo, righe, totale, costi }: {
       {/* Il titolo resta attaccato alla testata; la testata (fixed) si ripete su ogni pagina in cui la tabella continua. */}
       <Text style={s.label} minPresenceAhead={60}>{titolo}</Text>
       <View style={s.thead} fixed>
-        {["Voce", "Previsto", "Reale", "A finire", "Stima finale", "Scostamento"].map((t, i) => (
+        {["Voce", "Previsto", "Fatturato", "A finire", "Stima finale", "Differenza"].map((t, i) => (
           <Text key={t} style={[s.th, { width: W[i] }, i > 0 ? s.destra : {}]}>{t}</Text>
         ))}
       </View>

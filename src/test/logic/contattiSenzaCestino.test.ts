@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
@@ -16,9 +16,19 @@ describe("contatti: mai quelli nel cestino", () => {
     expect(corpo).toContain('.from("marketing_contacts")');
     expect(corpo).toContain('.is("deleted_at", null)');
   });
-  it("anche il contatore in testa alla pagina", () => {
-    const conteggi = [...sorgente.matchAll(/\.from\("marketing_contacts"\)\s*\.select\("id", \{ count: "exact", head: true \}\)[\s\S]{0,120}/g)].map((m) => m[0]);
-    expect(conteggi.length).toBeGreaterThan(0);
-    for (const c of conteggi) expect(c).toContain('.is("deleted_at", null)');
+  it("anche il contatore in testa alla pagina, che è la funzione del database", () => {
+    expect(sorgente).toContain('.rpc("marketing_contatti_contattabilita"');
+    const cartella = resolve(__dirname, "../../../supabase/migrations");
+    const ultima = readdirSync(cartella).sort()
+      .map((f) => readFileSync(resolve(cartella, f), "utf8"))
+      .filter((sql) => sql.includes("FUNCTION public.marketing_contatti_contattabilita("))
+      .at(-1) ?? "";
+    expect(ultima).toContain("c.deleted_at IS NULL");
+  });
+  it("le pagine hanno un ordine fisso: a parità di data decide l'id", () => {
+    // Importazioni da migliaia di righe con la stessa data: senza, una pagina ripete e salta contatti.
+    const pagine = [...sorgente.matchAll(/\.order\((?:sortField|"created_at"), \{[^}]*\}\)([\s\S]{0,420}?)\.range\(/g)].map((m) => m[1]);
+    expect(pagine).toHaveLength(3);
+    for (const p of pagine) expect(p).toContain('.order("id")');
   });
 });

@@ -8,7 +8,7 @@ const calcoli = new Set([
   "cg_get_ce_safe", "cg_get_ce_mensile", "cg_get_ce_mensile_dettaglio",
   "cg_get_marginalita_commesse_safe", "cg_get_sp_safe", "cg_get_indici_avanzati_safe",
   "cg_get_rating_safe", "cg_get_bep_safe", "cg_get_imposte_dettaglio_safe",
-  "scadenzario_fonti", "scadenzario_totali", "scadenzario_ricerca_documenti",
+  "scadenzario_periodo", "scadenzario_fonti", "scadenzario_totali", "scadenzario_ricerca_documenti",
   "fatture_ricevute_saldi", "bank_movimenti_elenco", "bank_candidati_movimento",
   "bank_candidati_pagina",
 ]);
@@ -36,7 +36,7 @@ export function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
 
   const url = input instanceof Request ? input.url : String(input);
   const rpc = url.split(/[?#]/, 1)[0].match(/\/rest\/v1\/rpc\/([^/]+)\/?$/)?.[1];
-  async function esegui() {
+  async function esegui(tentativo = 0): Promise<Response> {
     controller.signal.throwIfAborted();
     const options = { ...init, signal: controller.signal };
     const response = import.meta.env.DEV && import.meta.env.VITE_UFFICIO_LOCAL_COPY === '1'
@@ -48,6 +48,30 @@ export function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
     if (!response.body || !/\/(auth|rest)\/v1\//.test(url.split(/[?#]/, 1)[0]) ||
         !response.headers.get("content-type")?.includes("json")) return response;
     const body = await response.arrayBuffer();
+    // Durante il caricamento dello schema PostgREST può rispondere prima di
+    // essere pronto. Solo letture di accesso, entro il timeout iniziale.
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    if (response.status === 503 && method === "GET" && tentativo < 3 &&
+        /\/rest\/v1\/(profiles|user_roles)\/?$/.test(url.split(/[?#]/, 1)[0])) {
+      let code: unknown;
+      try { code = JSON.parse(new TextDecoder().decode(body))?.code; } catch { /* conserva la risposta */ }
+      if (code === "PGRST002") {
+        const { signal } = controller;
+        await new Promise<void>((resolve, reject) => {
+          signal.throwIfAborted();
+          const timer = window.setTimeout(() => {
+            signal.removeEventListener("abort", abort);
+            resolve();
+          }, 500 * 2 ** tentativo);
+          function abort() {
+            window.clearTimeout(timer);
+            reject(signal.reason);
+          }
+          signal.addEventListener("abort", abort, { once: true });
+        });
+        return esegui(tentativo + 1);
+      }
+    }
     return new Response(body, {
       status: response.status,
       statusText: response.statusText,

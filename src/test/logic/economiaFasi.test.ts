@@ -65,6 +65,22 @@ describe("le righe del contratto", () => {
 describe("economia di ogni fase", () => {
   const fasi = [{ id: "f1" }, { id: "f2" }];
 
+  it("la consegna extra non aumenta il preventivo e conserva il costo in fase", () => {
+    const { perFase } = economiaFasi({
+      fasi, assegnazioni: [],
+      righe: [
+        riga({ id: "iniziale", purchase_price: 29345.89 }),
+        riga({ id: "arrivo", purchase_price: 5459.90, ddt_riga_origine_id: "ddt" }),
+        riga({ id: "venduto", phase_id: "f2", purchase_price: 50, unit_price: 70, ddt_riga_origine_id: "d2" }),
+      ],
+      acquisti: [{ order_item_id: "arrivo", line_total: 5459.90 }],
+      movimenti: [],
+    });
+    expect(perFase.get("f1")!.previsto.materiali).toBe(29345.89);
+    expect(perFase.get("f1")!.consuntivo.materiali).toBe(5459.90);
+    expect(perFase.get("f2")!.previsto.materiali).toBe(50);
+  });
+
   it("venduto, costo previsto e consuntivo, con le voci e i margini", () => {
     const { perFase } = economiaFasi({
       fasi,

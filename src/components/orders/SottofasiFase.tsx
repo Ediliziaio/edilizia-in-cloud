@@ -243,7 +243,10 @@ export function SottofasiFase({
                     {t("finita il {data}", { data: breve(reale.finita) })}{reale.scarto !== 0 ? ` (${reale.scarto > 0 ? "+" : ""}${reale.scarto} gg)` : `, ${t("in tempo")}`}
                   </p>}
                   {v && <p className="text-[11px] tabular-nums text-muted-foreground">
-                    {`${v.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${v.unita ? ` ${v.unita}` : ""}`} · {v.costo > 0 ? <>{t("costo previsto {importo}", { importo: euro(v.costo) })}</> : <span className="text-amber-700">{t("senza costo nel listino")}</span>}
+                    {onApri && puoModificare ? <button type="button" className="text-primary underline decoration-dotted underline-offset-2"
+                      aria-label={t("Modifica quantità di {nome}", { nome: s.name })} onClick={() => onApri(s.id)}>
+                      {v.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 6 })} {v.unita}
+                    </button> : `${v.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${v.unita ? ` ${v.unita}` : ""}`} · {v.costo > 0 ? <>{t("costo previsto {importo}", { importo: euro(v.costo) })}</> : <span className="text-amber-700">{t("senza costo nel listino")}</span>}
                     {vediVenduto && v.importo != null && <> · {t("venduto {importo}", { importo: euro(v.importo) })}</>}
                     {s.risorse && s.giorni ? <> · {t("{n} giorni-uomo", { n: s.risorse * s.giorni })}</> : null}
                   </p>}

@@ -4,6 +4,7 @@ import { StanzaGuidata } from "./StanzaGuidata";
 import { SuperficiFinitureDialog } from "./SuperficiFinitureDialog";
 import { InterventiEdiliziDialog } from "./InterventiEdiliziDialog";
 import { ProspettiDialog } from "../ProspettiDialog";
+import { ProspettiInterniDialog } from "../ProspettiInterniDialog";
 import { pianiProspetto } from "@/lib/planimetrie/prospetti";
 import { CompletezzaPiantaDialog } from "./CompletezzaPiantaDialog";
 import { DimensionamentoCasaDialog } from "../DimensionamentoCasaDialog";
@@ -329,6 +330,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
   const [superficiAperte, setSuperficiAperte] = useState(false);
   const [interventiAperti, setInterventiAperti] = useState(false);
   const [prospettiAperti, setProspettiAperti] = useState(false);
+  const [paretiAperte, setParetiAperte] = useState(false);
   const [rilievoGuidato, setRilievoGuidato] = useState(false);
   const [calcoliCasaAperti, setCalcoliCasaAperti] = useState(false);
   const [verificaScala, setVerificaScala] = useState<{ muroId: string; misura: string; errore?: string } | null>(null);
@@ -997,7 +999,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
   };
 
   /** Chiude la stanza libera: crea il locale e le pareti che mancano (fase 4). */
-  const chiudiPoligono = (punti: Punto[]) => {
+  const chiudiPoligono = useCallback((punti: Punto[]) => {
     setPuntiPoligono([]);
     setSovrapposizioni({});
     if (stato.current.strumento === "area") {
@@ -1016,7 +1018,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     setStrumento("seleziona");
     setSelezione({ tipo: "locale", id: r.id });
     setStanzaNuova(r.id);
-  };
+  }, [applica, setAvviso, setSelezione, setStrumento, tipoArea, tr]);
 
   const ultimoPunto = (str: Strumento) => str === "parete" ? inizioParete ?? undefined
     : str === "quota" ? inizioQuota?.punto : puntiPoligono.at(-1);
@@ -1642,6 +1644,26 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     [aggancioDisegno, applicaDopoParete, setInizioParete, setSovrapposizioni],
   );
 
+  // ─── azioni sul gruppo ─────────────────────────────────────────────────────
+  const azioneGruppo = useCallback((azione: "ruota" | "specchia" | "copia" | "elimina" | "deseleziona") => {
+    const { storia: st, vista: v, gruppo: gr } = stato.current;
+    if (azione === "deseleziona") return setGruppo(C.gruppoVuoto());
+    const tocca = C.gruppoModificabile(st.presente, gr, v);
+    if (azione === "copia") {
+      const r = C.duplicaGruppo(st.presente, gr, v);
+      applica(r.pianta);
+      setGruppo(r.gruppo);
+      return;
+    }
+    if (!C.quantiNelGruppo(tocca)) return setAvviso(tr("Nel progetto gli arredi di oggi non si spostano: si tolgono e se ne mettono di nuovi."));
+    if (azione === "ruota") applica(C.ruotaGruppo(st.presente, tocca, 90));
+    else if (azione === "specchia") applica(C.specchiaGruppo(st.presente, tocca));
+    else {
+      applica(C.eliminaGruppo(st.presente, gr, v));
+      setGruppo(C.gruppoVuoto());
+    }
+  }, [applica, setGruppo, setAvviso, tr]);
+
   useEffect(() => {
     if (sola || bloccoChat) return;
     const tasto = (e: KeyboardEvent) => {
@@ -1681,7 +1703,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       } else if (C.quantiNelGruppo(stato.current.gruppo) && (e.key === "Delete" || e.key === "Backspace" || e.key === "Escape" || (!mod && (e.key === "r" || e.key === "R" || e.key === "m" || e.key === "M")) || (mod && e.key.toLowerCase() === "d"))) {
         e.preventDefault();
         const k = e.key.toLowerCase();
-        azioneGruppoRef.current(k === "escape" ? "deseleziona" : k === "r" ? "ruota" : k === "m" ? "specchia" : k === "d" ? "copia" : "elimina");
+        azioneGruppo(k === "escape" ? "deseleziona" : k === "r" ? "ruota" : k === "m" ? "specchia" : k === "d" ? "copia" : "elimina");
       } else if (!mod && (e.key === "r" || e.key === "R") && stato.current.selezione?.tipo === "elemento") {
         e.preventDefault();
         const sel = stato.current.selezione;
@@ -1731,43 +1753,19 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       window.removeEventListener("keydown", tasto);
       window.removeEventListener("keyup", tasto);
     };
-  }, [sola, bloccoChat, elimina, setStrumento, pareteScritta, applica, calibra, pannelloTracciati, verticiTracciato, trattoId, scegliTratto, chiudiTracciati, setSelezione]);
-
-  // ─── azioni sul gruppo ─────────────────────────────────────────────────────
-  const azioneGruppo = useCallback((azione: "ruota" | "specchia" | "copia" | "elimina" | "deseleziona") => {
-    const { storia: st, vista: v, gruppo: gr } = stato.current;
-    if (azione === "deseleziona") return setGruppo(C.gruppoVuoto());
-    const tocca = C.gruppoModificabile(st.presente, gr, v);
-    if (azione === "copia") {
-      const r = C.duplicaGruppo(st.presente, gr, v);
-      applica(r.pianta);
-      setGruppo(r.gruppo);
-      return;
-    }
-    if (!C.quantiNelGruppo(tocca)) return setAvviso(tr("Nel progetto gli arredi di oggi non si spostano: si tolgono e se ne mettono di nuovi."));
-    if (azione === "ruota") applica(C.ruotaGruppo(st.presente, tocca, 90));
-    else if (azione === "specchia") applica(C.specchiaGruppo(st.presente, tocca));
-    else {
-      applica(C.eliminaGruppo(st.presente, gr, v));
-      setGruppo(C.gruppoVuoto());
-    }
-  }, [applica, setGruppo, setAvviso, tr]);
-  const azioneGruppoRef = useRef(azioneGruppo);
-  useLayoutEffect(() => { azioneGruppoRef.current = azioneGruppo; }, [azioneGruppo]);
+  }, [azioneGruppo, sola, bloccoChat, elimina, setStrumento, pareteScritta, applica, calibra, pannelloTracciati, verticiTracciato, trattoId, scegliTratto, chiudiTracciati, setSelezione]);
 
   // il gruppo perde ciò che non c'è più (annulla, cambio di vista o di piano)
-  useEffect(() => {
-    if (!C.quantiNelGruppo(gruppo)) return;
+  if (C.quantiNelGruppo(gruppo)) {
     const el = new Set((pianta.elementi ?? []).filter((x) => C.visibile(x.stato, vista)).map((x) => x.id));
     const qu = new Set((pianta.quote ?? []).map((x) => x.id));
     const te = new Set((pianta.testi ?? []).map((x) => x.id));
     const resto = { elementi: gruppo.elementi.filter((x) => el.has(x)), quote: gruppo.quote.filter((x) => qu.has(x)), testi: gruppo.testi.filter((x) => te.has(x)) };
     if (C.quantiNelGruppo(resto) !== C.quantiNelGruppo(gruppo)) setGruppo(resto);
-  }, [pianta, vista, gruppo]);
+  }
 
   // la selezione sparisce se non si vede più (annulla, cambio di vista)
-  useEffect(() => {
-    if (!selezione) return;
+  if (selezione) {
     const esiste =
       selezione.tipo === "muro"
         ? pianta.muri.find((m) => m.id === selezione.id)
@@ -1782,12 +1780,10 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
                 : selezione.tipo === "area"
                   ? (pianta.aree ?? []).find((x) => x.id === selezione.id)
                   : dati.locali.find((l) => l.id === selezione.id);
-    if (!esiste || ("stato" in esiste && !C.visibile(esiste.stato, vista))) setSelezione(null);
-  }, [pianta, dati, selezione, vista, setSelezione]);
+    if (!esiste || ("stato" in esiste && !C.visibile(esiste.stato, vista))) aggiornaSelezione(null);
+  }
 
-  useEffect(() => {
-    if (stanzaNuova && !(selezione?.tipo === "locale" && selezione.id === stanzaNuova)) setStanzaNuova(null);
-  }, [selezione, stanzaNuova]);
+  if (stanzaNuova && !(selezione?.tipo === "locale" && selezione.id === stanzaNuova)) setStanzaNuova(null);
 
   // ─── azioni del pannello ──────────────────────────────────────────────────
   const azioni: AzioniPannello = useMemo(() => {
@@ -1976,7 +1972,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
   }, [applica, elimina, avanti, setSelezione, tr]);
 
   // ─── piani ────────────────────────────────────────────────────────────────
-  const vaiAlPiano = (id: string, doc: Planimetria = documento, proposta?: string) => {
+  const vaiAlPiano = useCallback((id: string, doc: Planimetria = documento, proposta?: string) => {
     setAnteprima(null);
     setLivelloId(id);
     const pid = proposta ?? doc.livelli.find((l) => l.id === id)?.proposte[0]?.id ?? ID_PROPOSTA;
@@ -1994,7 +1990,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     setStrumento("seleziona");
     setTimeout(adatta, 0);
     return piantaPiano;
-  };
+  }, [adatta, documento, livelloId, setSelezione, setStrumento]);
   useLayoutEffect(() => { vaiAlPianoRef.current = vaiAlPiano; }, [vaiAlPiano]);
   const [telaioAperto, setTelaioAperto] = useState(false);
   const creaTelaio = (par: Omit<ParametriTelaio, "origine" | "stato">, suTuttiIPiani: boolean) => {
@@ -2119,6 +2115,8 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       : strumento === "testo" ? "text" : "default";
 
   // ─── interfaccia ──────────────────────────────────────────────────────────
+  const contesto = calcoliCasaAperti && livelloCorrente?.proposte.some(p => p.id === propostaId)
+    ? contestoCalcoliCasa(documento, livelloCorrente.id, propostaId) : null;
   const { statoImpianti, impianti } = useMemo(() => {
     const statoImpianti = (vista === "progetto" && livelloCorrente.proposte.find(p => p.id === propostaId)) || livelloCorrente.fatto;
     return { statoImpianti, impianti: percorsiImpianti(statoImpianti) };
@@ -2518,6 +2516,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setSuperficiAperte(true)}>{tr("Superfici e strati")}</Button>
               {vista === "progetto" && <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setInterventiAperti(true)}>{tr("Interventi edilizi")}</Button>}
               <Button size="sm" variant="outline" disabled={bloccoChat} onClick={() => setProspettiAperti(true)}>{tr("Prospetti e sezioni")}</Button>
+              <Button size="sm" variant="outline" disabled={bloccoChat || !statoImpianti.locali.length} onClick={() => setParetiAperte(true)}>{tr("Prospetti pareti")}</Button>
             </>}
             {strumentiVisibili && <Button size="sm" variant="outline" onClick={() => setCompletezzaAperta(true)}>{tr("Controlla completezza")}</Button>}
             {strumentiVisibili && vista === "progetto" && livelloCorrente.proposte.some(p=>p.id===propostaId) &&
@@ -2668,6 +2667,22 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
         piani={pianiProspetto(documento, vista === "progetto" && propostaId ? `progetto:${propostaId}` : "fatto")}
         tagli={statoImpianti.sezioniProgetto} onTagliChange={sola || bloccoChat ? undefined : sezioni => applicaOpere({ sezioniProgetto: {
           ...storia.presente.sezioniProgetto, [vista === "progetto" ? "progetto" : "fatto"]: sezioni } })} />}
+      {/* Prospetti delle pareti interne: le correzioni tornano qui come modifiche degli elementi della pianta. */}
+      {paretiAperte && <ProspettiInterniDialog aperto={paretiAperte} onChiudi={() => setParetiAperte(false)} titolo={documento.titolo ?? tr("Planimetria")}
+        stato={statoImpianti} localeIniziale={selezione?.tipo === "locale" ? selezione.id : undefined} solaLettura={sola || bloccoChat} planimetriaId={planimetriaId}
+        onSposta={(id, campi) => applica(C.correggiDalProspetto(storia.presente, id, campi))}
+        onAggiungi={el => applica(C.aggiungiDalProspetto(storia.presente, vista, [el]))}
+        onAggiungiGruppo={elementi => applica(C.aggiungiDalProspetto(storia.presente, vista, elementi))}
+        onElimina={id => applica(C.eliminaElemento(storia.presente, id, vista))}
+        onNote={(id, noteMestieri) => {
+          const l = statoImpianti.locali.find(x => x.id === id);
+          if (l) applica(C.rinominaStanza(storia.presente, id, l, { finiture: { ...l.finiture, noteMestieri } }, vista));
+        }}
+        onRivestimento={(id, altezza, origine = "rilevata") => {
+          const l = statoImpianti.locali.find(x => x.id === id);
+          if (l) applica(C.rinominaStanza(storia.presente, id, l, { finiture: { ...l.finiture,
+            rivestimento: { ...l.finiture?.rivestimento, altezza, origine } } }, vista));
+        }} />}
       {completezzaAperta && livelloCorrente && <CompletezzaPiantaDialog documento={documento} livelloId={livelloCorrente.id}
         propostaId={vista === "progetto" ? propostaId : undefined} solaLettura={sola || bloccoChat}
         onChiudi={() => setCompletezzaAperta(false)} onVai={r => {
@@ -2684,14 +2699,11 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           vaiAlPiano(livelloCorrente.id, doc, propostaId);
           setAvviso(tr("Scala del piano aggiornata dalle misure del rilievo."));
         }}/>}
-      {calcoliCasaAperti && livelloCorrente?.proposte.some(p=>p.id===propostaId) && (()=>{
-        const contesto=contestoCalcoliCasa(documento,livelloCorrente.id,propostaId);
-        return <DimensionamentoCasaDialog dati={contesto.proposta.dimensionamentoCasa} firmaAttuale={contesto.firma}
+      {contesto && <DimensionamentoCasaDialog dati={contesto.proposta.dimensionamentoCasa} firmaAttuale={contesto.firma}
           geometria={contesto.geometria} solaLettura={sola||bloccoChat} onChiudi={()=>setCalcoliCasaAperti(false)}
           onSalva={async dati=>{if(sola||bloccoChat)throw Error(tr("Il progetto è in sola lettura."));
             vaiAlPiano(livelloCorrente.id,salvaCalcoliCasa(documento,livelloCorrente.id,propostaId,dati),propostaId);
-          }}/>;
-      })()}
+          }}/>}
       {verificaScala && livelloCorrente && (() => {
         const muri = livelloCorrente.fatto.muri;
         const muro = muri.find(m => m.id === verificaScala.muroId);
@@ -2790,7 +2802,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           </Button>
         </div>}
         <div ref={contenitoreRef} id={idPianta2D} hidden={piantaNascosta}
-          className="relative min-h-[280px] min-w-0 flex-1 lg:min-h-0" style={{ cursor: cursore }}>
+          className="relative min-h-[280px] min-w-0 flex-1 lg:min-h-[420px]" style={{ cursor: cursore }}>
           {!piantaNascosta && <>
           <TelaPlanimetria
             ref={svgRef}

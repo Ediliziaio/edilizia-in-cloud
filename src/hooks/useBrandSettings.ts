@@ -6,7 +6,8 @@ import { queryKeys } from "@/lib/queryKeys";
 export interface BrandSettings {
   white_label_enabled: boolean;
   brand_primary_color: string;
-  brand_secondary_color: string;
+  /** Colore dei bottoni e delle evidenze. null = ricavato dal colore del marchio. */
+  brand_secondary_color: string | null;
   brand_accent_color: string;
   brand_text_on_primary: string;
   brand_platform_name: string | null;
@@ -20,7 +21,8 @@ export interface BrandSettings {
 
 export interface EffectiveBrand {
   primaryColor: string;
-  secondaryColor: string;
+  /** null = ricavato dal colore del marchio. */
+  secondaryColor: string | null;
   accentColor: string;
   textOnPrimary: string;
   platformName: string | null;
@@ -33,7 +35,7 @@ export interface EffectiveBrand {
 
 const DEFAULTS = {
   primaryColor: "#1E40AF",
-  secondaryColor: "#3B82F6",
+  secondaryColor: null as string | null,
   accentColor: "#DBEAFE",
   textOnPrimary: "#FFFFFF",
 };

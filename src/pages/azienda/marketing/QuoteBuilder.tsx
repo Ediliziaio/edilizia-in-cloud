@@ -1,4 +1,5 @@
 import { CombinaInterventi } from "@/components/preventivi/modules/CombinaInterventi";
+import { contenutoPreventivoCambiato, preventivoInviabile, tornaInBozzaSeModificato } from "@/lib/quoteStatus";
 import { righePreventivo } from "@/lib/moduli-vendita/propostaCombinata";
 import { useQuoteInputHydration } from "@/hooks/useQuoteInputHydration";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
@@ -1653,7 +1654,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
       (v) => v.prodotto_id && !quoteArticleIds.has(v.prodotto_id),
     );
     if (vociDaAggiungere.length === 0) {
-      toast.info(tr("Tutte le voci del bundle sono già presenti"));
+      toast.info(tr("Tutte le voci del kit sono già presenti"));
       return;
     }
     const newItems = espondiBundle(
@@ -2001,16 +2002,18 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
     ? valutaApprovazionePreventivo(governanceCfg, totaliPro.subtotale_netto)
     : null;
 
+  const giaMandato = isEdit && tornaInBozzaSeModificato(existingQuote?.status);
+  const modificaDaRimandare = giaMandato && contenutoPreventivoCambiato(lastSavedHash, draftSerialized);
+
   // La testata del preventivo com'è sullo schermo: la salva `handleSave` e la stampa il PDF vero a destra
   // (07/11/2026), così i due non possono dire cose diverse.
   const datiTestata = (status: string): TablesUpdate<"quotes"> => {
     const urlOpportunityId = searchParams.get("opportunity_id") || null;
     const quoteData: TablesUpdate<"quotes"> = {
       company_id: companyId,
-      // Su un preventivo esistente lo stato non si tocca se non è una bozza: i
-      // pulsanti salvano sempre «bozza», e da /modifica un preventivo inviato
-      // o accettato tornava bozza.
-      ...(isEdit && existingQuote?.status && existingQuote.status !== "bozza" ? {} : { status }),
+      // Accettato o convertito: lo stato non si tocca mai. Già mandato ma non accettato: torna in
+      // bozza solo se qualcosa è cambiato davvero, così il vecchio link non firma più prezzi superati.
+      ...(isEdit && existingQuote?.status && existingQuote.status !== "bozza" ? (modificaDaRimandare ? { status: "bozza" } : {}) : { status }),
       contact_id: contactId,
       customer_id: customerId,
       ...(isEdit ? {} : { opportunity_id: urlOpportunityId }),
@@ -2625,6 +2628,12 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
         </div>
       )}
 
+      {giaMandato && (
+        <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          {tr("Hai già mandato questo preventivo. Se salvi una modifica torna in bozza e il vecchio link non si può più firmare: poi rimandalo al cliente.")}
+        </p>
+      )}
+
       {/* Stepper (replica FvTabBar) */}
       <QuoteStepper compatta
         steps={stepperSteps}
@@ -2998,7 +3007,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                             <Plus className="h-4 w-4 mr-2" /> {tr("Lavorazione libera")}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => setBundleOpen(true)}>
-                            <Layers className="h-4 w-4 mr-2" /> {tr("Bundle")}
+                            <Layers className="h-4 w-4 mr-2" /> {tr("Kit")}
                           </DropdownMenuItem>
                           {haSerramenti && (
                             <DropdownMenuItem onClick={() => setRilievoOpen(true)}>
@@ -3053,7 +3062,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                         size="sm"
                         onClick={() => setBundleOpen(true)}
                       >
-                        <Layers className="h-4 w-4 mr-1" /> {tr("Bundle")}
+                        <Layers className="h-4 w-4 mr-1" /> {tr("Kit")}
                       </Button>
                       {/* MP-preventivi-v2: bottone "Serramento" top-level rimosso.
                           Il wizard serramenti e` ora accessibile tramite "Dal listino"
@@ -4284,7 +4293,7 @@ export default function QuoteBuilder({ localEditor }: { localEditor?: { initial:
                 <Button type="button" variant="outline" className="min-h-11" onClick={() => void downloadQuotePdf(anteprimaPdf.blob, anteprimaPdf.path).catch(() => toast.error(tr("Impossibile salvare il PDF. Riprova.")))}>
                   {tr("Scarica PDF")}
                 </Button>
-                {canEditPreventivi && (!existingQuote || ["bozza", "inviata"].includes(existingQuote.status)) && (
+                {canEditPreventivi && (!existingQuote || preventivoInviabile(existingQuote.status)) && (
                   <Button type="button" className="min-h-11" onClick={() => navigate(
                     `/azienda/marketing/preventivi/${anteprimaPdf.quoteId}`, { state: { apriInvioFirma: true } },
                   )}>

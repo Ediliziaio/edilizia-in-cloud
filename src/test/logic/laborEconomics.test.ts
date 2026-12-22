@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { righeCostoPersonale } from "@/lib/orders/laborEconomics";
+import { assessOrderEconomicsQuality, canonicalOrderEconomics } from "@/lib/orders/economics";
 import { externalLaborNet, laborAmount, laborEconomics, sumLaborAmounts, type LaborLedgerRow, type ExternalLaborRow } from "@/lib/orders/laborEconomics";
 import { costoOrarioDipendente, oreContrattualiMese } from "@/lib/costoOrarioDipendente";
 
@@ -70,4 +72,25 @@ describe("Subappalti separati dalla tariffa dipendente", () => {
 describe("Previsione ore separata dal consuntivo",()=>{
  it("conserva ore previste senza trasformarle in ore lavorate",()=>{const r=laborEconomics([row({planned_hours:16,planned_hourly_rate:25,cost_preventivo:400,hours_worked:0,total_cost:0})],true);expect(r.plannedHours).toBe(16);expect(r.hours).toBe(0);expect(r.budget).toBe(400);expect(r.cost).toBe(0);});
  it("le vecchie assegnazioni non inventano ore previste dalla tariffa attuale",()=>{expect(laborEconomics([row()],true).plannedHours).toBeNull();});
+});
+
+describe("Verifiche manodopera in commessa", () => {
+  it("mantiene il costo delle ore valorizzate e segnala le altre anche nel dato aggregato", () => {
+    const employees = righeCostoPersonale({ cost: 2560, budget: 2600, unpriced: true });
+    const actual = canonicalOrderEconomics({ preventivo_totale: 3322, consuntivo: 2560, margine: 762 });
+    const quality = assessOrderEconomicsQuality({ sourceAvailable: true, actual, items: [], employees, teams: [] });
+    expect(quality.status).toBe("partial");
+    expect(quality.issues).toEqual([{ code: "employees_without_cost", label: "Ore lavorate senza costo" }]);
+    expect(employees[0].total_cost).toBe(2560);
+    expect(actual.margin).toBe(762);
+  });
+
+  it("conserva il costo storico anche in assenza di tariffa e non deduce il piano", () => {
+    const rows = [row({ hours_worked: 140, total_cost: 3400, hourly_rate: 0 })];
+    expect(laborEconomics(rows, true).people[0]).toMatchObject({
+      missingSavedRate: true, cost: 3400, averageRate: 24.29, plannedHours: null, unpriced: false,
+    });
+    expect(laborEconomics(rows, false).people[0].missingSavedRate).toBe(false);
+    expect(laborEconomics([row()], true).people[0].missingSavedRate).toBe(false);
+  });
 });

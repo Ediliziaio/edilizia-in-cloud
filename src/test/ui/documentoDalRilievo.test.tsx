@@ -51,7 +51,7 @@ it("crea il preventivo in bozza con le righe del rilievo, i prezzi scritti e il 
   fireEvent.change(screen.getByLabelText("Prezzo riga 1"), { target: { value: "350,5" } });
   fireEvent.change(screen.getByLabelText("Quantità riga 2"), { target: { value: "12,5" } });
   fireEvent.click(screen.getByRole("button", { name: "Crea preventivo (2)" }));
-  await waitFor(() => expect(s.navigate).toHaveBeenCalledWith("/azienda/marketing/preventivi/q-1"));
+  await waitFor(() => expect(s.navigate).toHaveBeenCalledWith("/azienda/marketing/preventivi/q-1/modifica"));
   expect(s.insert).toHaveBeenCalledWith(expect.objectContaining({ status: "bozza", contact_id: "c-1", opportunity_id: "o-1", title: "Rilievo Bagno · SOP-2026-0042", quote_number: "OFF-2026-042" }));
   const items = (s.rpc.mock.calls.find(([n]) => n === "save_quote_items_atomic")![1] as { p_items: Array<Record<string, unknown>> }).p_items;
   expect(items).toEqual([

@@ -11,6 +11,7 @@
  */
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -18,19 +19,25 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Home, Calculator, Accessibility, AlertTriangle } from "lucide-react";
+import { Home, Calculator, Accessibility, AlertTriangle, ClipboardList, RefreshCw } from "lucide-react";
 import { calcRivestimenti } from "@/lib/bagni/calcoli";
 import type { BgnProgetto } from "@/types/bagni";
 import type { BgnFormPatch } from "./types";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { InterventoScelto } from "@/components/moduli/InterventoScelto";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
+import { ALTEZZA_RIVESTIMENTO_DI_SERIE_M, differenzeLocale, mqRivestimento } from "@/lib/bagni/catenaSopralluogo";
+import type { RilievoDelBagno } from "@/lib/bagni/collegamentoBagno";
 
 interface Props {
   form: Partial<BgnProgetto>;
   onChange: <K extends keyof BgnFormPatch>(key: K, value: BgnFormPatch[K]) => void;
   /** L'intervento della libreria, se il preventivo nasce da un modello. */
   model?: SalesIntervention;
+  /** Il sopralluogo e la pianta collegati: da lì arrivano superficie, perimetro e altezza del rivestimento. */
+  rilievo?: RilievoDelBagno;
 }
 
 /** Tipi di intervento tipici per un bagno. */
@@ -69,13 +76,20 @@ const toInt = (raw: string): number | null => {
   return v == null ? null : Math.trunc(v);
 };
 
-export default function StepImmobile({ form, onChange, model }: Props) {
+export default function StepImmobile({ form, onChange, model, rilievo }: Props) {
   const tr = useT();
   const isMobile = useIsMobile();
   // Calcolatore rivestimenti (puro, nessuno stato): pavimento + pareti dal perimetro × altezza.
   const riv = form.perimetro_ml != null && form.perimetro_ml > 0
     ? calcRivestimenti(form.immobile_superficie_mq ?? 0, form.perimetro_ml, form.altezza_rivestimento_m ?? 2.1)
     : null;
+  // Dal sopralluogo: cosa è diverso da quello che c'è scritto qui, e i m² al netto di porte e finestre.
+  const diversi = rilievo ? differenzeLocale(form, rilievo.dati) : [];
+  const netto = rilievo?.misure && form.perimetro_ml
+    ? mqRivestimento(form.perimetro_ml, form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, rilievo.misure.aperture) : null;
+  const num = (n: number | null) => (n == null ? "—" : n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }));
+  const ETICHETTE_LOCALE = { immobile_superficie_mq: "Superficie", perimetro_ml: "Perimetro", altezza_rivestimento_m: "Altezza rivestimento" } as const;
+  const riallinea = () => { for (const d of diversi) onChange(d.campo, d.nelRilievo); };
   return (
     <Card>
       {/* Telefono: colonna con spazi fissi, così il titolo nascosto non lascia un buco in cima. */}
@@ -92,6 +106,26 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </p>
           </div>
         </div>
+
+        {rilievo && (rilievo.codice || rilievo.titoloPianta) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-950 max-sm:rounded-none max-sm:border-x-0 max-sm:px-0 max-sm:bg-transparent">
+            <p className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <ClipboardList className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+              <span>
+                {rilievo.misure ? tr("Misure dalla pianta del sopralluogo") : tr("Dati dal sopralluogo")}
+                {rilievo.codice && rilievo.collegamento.survey_id ? <> · <Link className="underline" to={`/azienda/sopralluoghi/${rilievo.collegamento.survey_id}`}>{rilievo.codice}</Link></> : null}
+                {rilievo.titoloPianta && rilievo.collegamento.planimetria_id ? <> · <Link className="underline" to={`/azienda/planimetrie/${rilievo.collegamento.planimetria_id}`}>{rilievo.titoloPianta}</Link></> : null}
+              </span>
+              {rilievo.misure && (rilievo.misure.stimate.contorno || rilievo.misure.stimate.altezza) && <span className="text-violet-700">≈ {tr("misure ancora da confermare sul posto")}</span>}
+            </p>
+            {diversi.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="tabular-nums">{diversi.map((d) => `${tr(ETICHETTE_LOCALE[d.campo])}: ${num(d.nelPreventivo)} → ${num(d.nelRilievo)}`).join(" · ")}</span>
+                <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={riallinea}><RefreshCw className="h-3 w-3" />{tr("Riallinea al sopralluogo")}</Button>
+              </span>
+            ) : <span className="text-emerald-700">{tr("Allineato al sopralluogo")}</span>}
+          </div>
+        )}
 
         {/* Tipo intervento */}
         <div>
@@ -144,12 +178,9 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           </div>
           <div className="col-span-6 sm:col-span-3">
             <Label className="text-xs">{tr("Superficie bagno (m²)")}</Label>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={form.immobile_superficie_mq ?? ""}
-              onChange={(e) => onChange("immobile_superficie_mq", toNum(e.target.value))}
+            <CampoDecimale
+              value={form.immobile_superficie_mq}
+              onCommit={(v) => onChange("immobile_superficie_mq", v == null ? null : Math.max(0, v))}
               placeholder="6"
               className="h-9 tabular-nums"
             />
@@ -191,19 +222,17 @@ export default function StepImmobile({ form, onChange, model }: Props) {
           <div className="grid grid-cols-12 gap-3 items-end">
             <div className="col-span-6 sm:col-span-3">
               <Label className="text-xs">{tr("Perimetro bagno (m)")}</Label>
-              <Input
-                type="number" inputMode="decimal" min={0}
-                value={form.perimetro_ml ?? ""}
-                onChange={(e) => onChange("perimetro_ml", toNum(e.target.value))}
+              <CampoDecimale
+                value={form.perimetro_ml}
+                onCommit={(v) => onChange("perimetro_ml", v == null ? null : Math.max(0, v))}
                 placeholder="10" className="h-9 tabular-nums"
               />
             </div>
             <div className="col-span-6 sm:col-span-3">
               <Label className="text-xs">{tr("Altezza")}<span className="max-sm:hidden"> {tr("rivestimento")}</span> (m)</Label>
-              <Input
-                type="number" inputMode="decimal" min={0}
-                value={form.altezza_rivestimento_m ?? ""}
-                onChange={(e) => onChange("altezza_rivestimento_m", toNum(e.target.value))}
+              <CampoDecimale
+                value={form.altezza_rivestimento_m}
+                onCommit={(v) => onChange("altezza_rivestimento_m", v == null ? null : Math.max(0, v))}
                 placeholder="2,1" className="h-9 tabular-nums"
               />
             </div>
@@ -211,7 +240,8 @@ export default function StepImmobile({ form, onChange, model }: Props) {
               {riv ? (
                 <p className="text-[11px] text-slate-700">
                   {tr("Pavimento:")} <span className="font-semibold tabular-nums">{riv.pavimento_mq} m²</span> {tr("· Rivestimento pareti:")}{" "}
-                  <span className="font-semibold tabular-nums">≈ {riv.rivestimento_mq} m²</span><span className="max-sm:hidden">{tr(". Usa questi m² nelle voci pavimento/rivestimento del computo.")}</span>
+                  <span className="font-semibold tabular-nums">≈ {netto ? num(netto.lordoMq) : riv.rivestimento_mq} m²</span>
+                  {netto && netto.nettoMq !== netto.lordoMq && <><br />{tr("Al netto di porte e finestre della pianta:")} <span className="font-semibold tabular-nums">{num(netto.nettoMq)} m²</span> <span className="text-muted-foreground">(−{num(netto.detrazioniMq)} m²)</span></>}
                 </p>
               ) : (
                 <p className="text-[10px] text-muted-foreground max-sm:hidden">
@@ -221,6 +251,13 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </div>
           </div>
         </div>
+
+        {rilievo?.misure && rilievo.misure.elementi.length > 0 && (
+          <p className="text-[11px] text-slate-700">
+            <span className="font-medium">{tr("Rilevato nel sopralluogo:")}</span> {rilievo.misure.elementi.map((e) => e.etichetta).join(" · ")}
+            <span className="text-muted-foreground max-sm:hidden"> — {tr("promemoria per il computo: le voci e i prezzi restano quelli del tuo listino.")}</span>
+          </p>
+        )}
 
         {/* ─── Bagno accessibile ──────────────────────────────────────────────── */}
         <div className="rounded-xl border p-3 space-y-2.5">

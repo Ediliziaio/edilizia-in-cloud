@@ -1,8 +1,10 @@
+import { durataDaDate, fineDaDurata } from "@/lib/orders/durataGantt";
 // src/components/orders/DistintaLavorazioni.tsx
 // Le lavorazioni in una tabella sola: ogni fase si apre sulle sue voci, tutto sulla stessa riga,
 // e si cambia cliccando sul dato. Per i cantieri con centinaia di voci.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { Component } from "react";
+import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } from "@tanstack/react-virtual";
 import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, ExternalLink, Layers3, ListChecks, MoreHorizontal, Package, Pencil, Plus, Search, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -15,7 +17,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DialogAssegna, type Opzione } from "@/components/orders/AssegnazioniFasi";
-import { SchedaVoce } from "@/components/orders/SchedaVoce";
+import { RiordinaLavorazioni } from "./RiordinaLavorazioni";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SchedaVoce, DatiLavorazione } from "@/components/orders/SchedaVoce";
 import type { DatiVoce } from "@/hooks/useSottofasi";
 import type { DatiChiSottofasi } from "@/hooks/useChiSottofasi";
 import { avanzamentoFasi } from "@/lib/orders/schedaCommessa";
@@ -57,7 +61,7 @@ const COLONNE_XL_SENZA = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4re
 const LARGHEZZA_SOLDI: Record<string, string> = { imponibile: "5.5rem", previsto: "5.5rem", consuntivo: "5.5rem", margine: "4.5rem" };
 
 const breve = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "");
-const quantita = (n: number | null, u: string | null) => (n === null ? "" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${u ? ` ${u}` : ""}`);
+const quantita = (n: number | null, u: string | null) => (n === null ? "" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 6 })}${u ? ` ${u}` : ""}`);
 
 /** Una data che sembra testo: si clicca e si cambia. */
 function CellaData({ valore, etichetta, modificabile, rossa, onSalva }: {
@@ -172,6 +176,7 @@ function Stat({ etichetta, children, nota }: { etichetta: string; children: Reac
 }
 
 interface Props {
+  onScheda?:import("./SchedaVoce").SalvaScheda;
   /** Per leggere i rapportini della voce nel popup. */
   orderId?: string;
   fasi: ReadonlyArray<FaseTabella>;
@@ -218,7 +223,7 @@ interface Props {
   onAggiungiTante?: (faseId: string, nomi: string[]) => void;
   /** Più sottofasi insieme, ognuna col suo punto: l'avanzamento in blocco e il suo «Annulla». */
   onAvanzaTante?: (passi: Array<{ id: string; percentuale: number; quantita_fatta: number | null }>) => void;
-  onSalvaVoce?: (riga: RigaDistinta, dati: DatiVoce) => void;
+  onSalvaVoce?: (riga: RigaDistinta, dati: DatiVoce) => void | Promise<void>;
   onRisorse?: (id: string, persone: number | null) => void;
   onParallelo?: (id: string, insieme: boolean) => void;
   onRinomina: (id: string, nome: string) => void;
@@ -226,6 +231,8 @@ interface Props {
   /** Elimina la fase con i controlli del gestionale, dopo la conferma. */
   onEliminaFasi?: (ids: string[]) => Promise<unknown>;
   onEliminaFase?: (id: string) => Promise<unknown>;
+  onRiordinaFasi?: (ids: string[]) => void;
+  riordinoInCorso?: boolean;
   onRiordina: (ids: string[]) => void;
   /** I giorni di lavoro del cantiere, per mettere le righe in fila. */
   lavorativo?: GiornoLavorativo;
@@ -244,7 +251,7 @@ type Elemento =
 
 export function DistintaLavorazioni({
   orderId, fasi, sottofasiDi, voci, economiaDi, consuntivoSenzaFase = 0, onCostiSenzaFase, apriSottofase, onSottofaseAperta, chiSottofasi, onAggiungiChi, onTogliChi, iva, chiDi, squadre, persone, ditte, puoSquadre, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi,
-  onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onEliminaFasi, onEliminaFase, onRiordina, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
+  onScheda, onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onEliminaFasi, onEliminaFase, onRiordina, onRiordinaFasi, riordinoInCorso = false, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
 }: Props) {
   const tr = useT();
   // Il consuntivo si legge già sotto il nome della fase: in colonna è spento di serie, perché
@@ -347,12 +354,12 @@ export function DistintaLavorazioni({
   const righeInElenco = useMemo(() => elementi.flatMap((e) => (e.tipo === "riga" ? [e.riga] : [])), [elementi]);
   const indiceAperta = righeInElenco.findIndex((x) => x.key === aperta);
   // Con un filtro attivo una voce appena segnata esce dall'elenco: il popup resta su di lei, e «dopo» è quella che ne ha preso il posto.
-  const ultimoIndice = useRef(0);
-  if (indiceAperta >= 0) ultimoIndice.current = indiceAperta;
+  const [ultimoIndice,ricordaIndice] = useState(0);
+  if (indiceAperta >= 0 && indiceAperta !== ultimoIndice) ricordaIndice(indiceAperta);
   // Una sottofase scritta a mano, quando riceve i prezzi, diventa una riga con la sua voce: resta la stessa.
-  const sottofaseAperta = useRef<string | null>(null);
-  const rigaAperta = aperta ? tutte.find((x) => x.key === aperta) ?? tutte.find((x) => !!sottofaseAperta.current && x.sottofaseId === sottofaseAperta.current) ?? null : null;
-  sottofaseAperta.current = rigaAperta?.sottofaseId ?? null;
+  const [sottofaseAperta,ricordaSottofase] = useState<string | null>(null);
+  const rigaAperta = aperta ? tutte.find((x) => x.key === aperta) ?? tutte.find((x) => !!sottofaseAperta && x.sottofaseId === sottofaseAperta) ?? null : null;
+  if (sottofaseAperta !== (rigaAperta?.sottofaseId ?? null)) ricordaSottofase(rigaAperta?.sottofaseId ?? null);
   // Nome di una persona, squadra o ditta, e chi fa ogni sottofase.
   const nomeDi = useMemo(() => new Map([...persone, ...squadre, ...ditte].map((o) => [o.id, o.nome])), [persone, squadre, ditte]);
   const chiDellaSottofase = (id: string | null) => (id && chiSottofasi?.disponibile ? (chiSottofasi.perSottofase.get(id) ?? []).map((c) => ({ id: c.id, nome: nomeDi.get(c.employee_id ?? c.external_team_id ?? "") ?? "—" })) : []);
@@ -364,18 +371,21 @@ export function DistintaLavorazioni({
   };
   const nomiChi = (id: string) => { const c = chiDi.get(id); return c ? [...c.squadre, ...c.persone, ...c.ditte] : []; };
 
-  useEffect(() => {
-    if (!apriSottofase) return;
-    const riga = tutte.find((x) => x.sottofaseId === apriSottofase);
-    // Se la riga non è ancora arrivata la richiesta resta, e si apre appena c'è.
-    if (!riga) return;
-    if (onOrganizza) onOrganizza([riga.key], false); else setAperta(riga.key);
+  const richiesta = apriSottofase ? tutte.find(x=>x.sottofaseId===apriSottofase)?.key : undefined;
+  const [gestita,segnaGestita] = useState<string>();
+  if(gestita!==richiesta){
+    segnaGestita(richiesta);
+    if(richiesta && !onOrganizza) setAperta(richiesta);
+  }
+  useEffect(()=>{
+    if(!richiesta) return;
+    onOrganizza?.([richiesta],false);
     onSottofaseAperta?.();
-  }, [apriSottofase, tutte, onSottofaseAperta, onOrganizza]);
+  },[richiesta,onOrganizza,onSottofaseAperta]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const virtuale = elementi.length > 80;
-  const virtualizer = useVirtualizer({ count: elementi.length, getScrollElement: () => scrollRef.current, estimateSize: () => 30, overscan: 12, enabled: virtuale });
+
 
   const inverti = (setter: typeof setScelteRighe, id: string) => setter((ora) => {
     const nuove = new Set(ora);
@@ -449,17 +459,31 @@ export function DistintaLavorazioni({
   };
   const salvaDataRiga = (r: RigaDistinta, campo: "inizio" | "fine", v: string | null) => {
     const inizio = campo === "inizio" ? v : r.inizio;
-    const fine = campo === "fine" ? v : r.fine;
+    const fine = campo === "inizio" && v && r.giorni && lavorativo
+      ? fineDaDurata(v,r.giorni,lavorativo)
+      : campo === "fine" ? v : r.fine;
     if (!r.sottofaseId) return;
     if (!dateValide(inizio, fine)) { toast.error(tr("La fine viene prima dell'inizio.")); return; }
     // Togliendo la fine si tolgono anche i giorni: con quelli il database la ricalcolerebbe.
-    onPianifica(r.sottofaseId, { data_inizio: inizio, data_fine: fine, giorni: fine ? r.giorni : null });
+    if(lavorativo && v && !lavorativo(v)){toast.error(tr("Seleziona un giorno di lavoro."));return;}
+    const durata = campo==="fine" && inizio && fine && lavorativo ? Number(durataDaDate(inizio,fine,lavorativo)) : r.giorni;
+    onPianifica(r.sottofaseId, { data_inizio: inizio, data_fine: fine, giorni: fine ? durata : null });
   };
   const salvaDataFase = (f: FaseTabella, campo: "inizio" | "fine", v: string | null) => {
     const start = campo === "inizio" ? v : f.start_date ?? null;
-    const end = campo === "fine" ? v : f.end_date ?? null;
+    const trasla=campo==="inizio" && v && lavorativo && f.start_date && f.end_date &&
+      sottofasiDi.get(f.id)?.some(s=>s.data_inizio || s.data_fine);
+    const end = trasla && lavorativo && v && f.start_date && f.end_date
+      ? fineDaDurata(v,Number(durataDaDate(f.start_date,f.end_date,lavorativo)),lavorativo)
+      : campo === "fine" ? v : f.end_date ?? null;
     if (!dateValide(start, end)) { toast.error(tr("La fine viene prima dell'inizio.")); return; }
     onDateFase(f.id, { start_date: start, end_date: end });
+  };
+  const [modifica, setModifica] = useState<string | null>(null);
+  const voceDaModificare = modifica ? tutte.find(r => r.key === modifica) : null;
+  const spostaFase = (id: string, verso: -1 | 1) => {
+    const ids = ordineSpostando(fasi.map(f => f.id), id, verso);
+    if (ids && !riordinoInCorso) onRiordinaFasi?.(ids);
   };
   const sposta = (r: RigaDistinta, verso: -1 | 1) => {
     const ids = (sottofasiDi.get(r.faseId) ?? []).map((s) => s.id);
@@ -550,6 +574,10 @@ export function DistintaLavorazioni({
               <DropdownMenuContent align="end" onCloseAutoFocus={(ev) => { if (campoNuova.current) ev.preventDefault(); }}>
                 <DropdownMenuItem onClick={() => { setAperte((a) => new Set(a).add(f.id)); setNuovaIn(f.id); }}><Plus className="mr-2 h-3.5 w-3.5" />{tr("Aggiungi sottofase")}</DropdownMenuItem>
                 {senzaSottofase > 0 && <DropdownMenuItem onClick={() => (pct > 0 ? setDivisione(f.id) : onDalleVoci(f.id))}><ListChecks className="mr-2 h-3.5 w-3.5" />{tr("Crea {n} sottofasi dalle voci", { n: senzaSottofase })}</DropdownMenuItem>}
+                {onRiordinaFasi && <>
+                  <DropdownMenuItem disabled={riordinoInCorso || fasi[0]?.id === f.id} onClick={() => spostaFase(f.id, -1)}><ArrowUp className="mr-2 size-4" />{tr("Sposta su")}</DropdownMenuItem>
+                  <DropdownMenuItem disabled={riordinoInCorso || fasi.at(-1)?.id === f.id} onClick={() => spostaFase(f.id, 1)}><ArrowDown className="mr-2 size-4" />{tr("Sposta giù")}</DropdownMenuItem>
+                </>}
                 <DropdownMenuItem onClick={() => onApriScheda(f.id)}><ExternalLink className="mr-2 h-3.5 w-3.5" />{tr("Apri la scheda")}</DropdownMenuItem>
                 {onEliminaFase && <DropdownMenuItem className="text-rose-700" onSelect={() => setFaseDaEliminare(f)}><Trash2 className="mr-2 h-3.5 w-3.5" />{tr("Elimina fase")}</DropdownMenuItem>}
               </DropdownMenuContent>
@@ -562,6 +590,7 @@ export function DistintaLavorazioni({
 
   const rigaVoce = (r: RigaDistinta) => {
     const ritardo = !r.fatta && !!r.fine && r.fine < oggi;
+    const sorelle = sottofasiDi.get(r.faseId);
     const q = quantita(r.quantita, r.unita);
     const unitaLunga = r.quantita !== null && (r.unita?.length ?? 0) > 7;
     const stato = statoVoce(r);
@@ -596,7 +625,12 @@ export function DistintaLavorazioni({
           )}
         </div>
         <div className="min-w-0 text-right text-xs tabular-nums [overflow-wrap:anywhere] max-md:text-[13px] max-md:col-start-3 max-md:row-start-1 max-md:max-w-20" title={q || undefined}>
-          {unitaLunga ? <>{quantita(r.quantita, null)}<span className="block truncate text-[10px] text-muted-foreground">{r.unita}</span></> : q}
+          {puoModificare && onSalvaVoce ? (
+            <button type="button" className="min-h-7 text-primary underline decoration-dotted underline-offset-4 hover:decoration-solid"
+              aria-label={tr("Modifica quantità di {nome}", { nome: r.descrizione })} onClick={() => setModifica(r.key)}>
+              {q || tr("+ Qtà")}
+            </button>
+          ) : unitaLunga ? <>{quantita(r.quantita, null)}<span className="block truncate text-[10px] text-muted-foreground">{r.unita}</span></> : q}
         </div>
         {rapido && r.sottofaseId && !r.fatta && puoModificare
           ? <div className="max-md:hidden"><CampoRapido riga={r} onAvanza={onAvanza} /></div>
@@ -616,8 +650,9 @@ export function DistintaLavorazioni({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => setInModifica({ id: r.sottofaseId!, testo: r.descrizione.slice(0, 160) })}><Pencil className="mr-2 h-3.5 w-3.5" />{tr("Rinomina")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => sposta(r, -1)}><ArrowUp className="mr-2 h-3.5 w-3.5" />{tr("Sposta su")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => sposta(r, 1)}><ArrowDown className="mr-2 h-3.5 w-3.5" />{tr("Sposta giù")}</DropdownMenuItem>
+                {onSalvaVoce && <DropdownMenuItem onClick={() => setModifica(r.key)}><Pencil className="mr-2 size-4" />{tr("Modifica quantità e prezzi")}</DropdownMenuItem>}
+                <DropdownMenuItem disabled={riordinoInCorso || sorelle?.[0]?.id === r.sottofaseId} onClick={() => sposta(r, -1)}><ArrowUp className="mr-2 h-3.5 w-3.5" />{tr("Sposta su")}</DropdownMenuItem>
+                <DropdownMenuItem disabled={riordinoInCorso || sorelle?.at(-1)?.id === r.sottofaseId} onClick={() => sposta(r, 1)}><ArrowDown className="mr-2 h-3.5 w-3.5" />{tr("Sposta giù")}</DropdownMenuItem>
                 <DropdownMenuItem className="text-rose-700" onClick={() => setDaEliminare(r)}><Trash2 className="mr-2 h-3.5 w-3.5" />{tr("Elimina")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -658,17 +693,17 @@ export function DistintaLavorazioni({
     const elenco = incorporata ? tutte : righeInElenco;
     const idx = elenco.findIndex((v) => v.key === riga?.key);
     return (
-      <SchedaVoce
+      <SchedaVoce onScheda={onScheda} lavorativo={lavorativo}
         riga={riga}
         incorporata={incorporata}
-        posizione={{ numero: (idx >= 0 ? idx : ultimoIndice.current) + 1, totale: elenco.length }}
+        posizione={{ numero: (idx >= 0 ? idx : ultimoIndice) + 1, totale: elenco.length }}
         orderId={orderId}
         aliquota={aliquota}
         chiLaFa={riga ? nomiChi(riga.faseId) : []}
         consuntivoFase={riga ? economiaDi?.get(riga.faseId)?.costoConsuntivo ?? null : null}
         vedeVenduto={vedeVenduto} vedeCosti={vedeCosti} vedeMargini={vedeMargini} puoModificare={puoModificare}
         onChiudi={chiudi}
-        onVicina={(verso) => { const v = elenco[idx >= 0 ? idx + verso : verso > 0 ? ultimoIndice.current : ultimoIndice.current - 1]; if (v) apriVoce(v.key); }}
+        onVicina={(verso) => { const v = elenco[idx >= 0 ? idx + verso : verso > 0 ? ultimoIndice : ultimoIndice - 1]; if (v) apriVoce(v.key); }}
         onSalvaVoce={onSalvaVoce} onRisorse={onRisorse} onParallelo={onParallelo}
         chiSottofase={riga ? chiDellaSottofase(riga.sottofaseId) : []}
         chiDisponibile={!!chiSottofasi?.disponibile && !!onAggiungiChi}
@@ -688,6 +723,16 @@ export function DistintaLavorazioni({
 
   return (
     <section aria-label={tr("Lavorazioni della commessa")} className={soloOrganizza ? undefined : "space-y-3"}>
+      {voceDaModificare && puoModificare && onSalvaVoce && <Dialog open onOpenChange={open => { if (!open) setModifica(null); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{tr("Modifica quantità e prezzi")}</DialogTitle>
+            <DialogDescription>{voceDaModificare.faseNome} · {voceDaModificare.descrizione}</DialogDescription>
+          </DialogHeader>
+          <DatiLavorazione riga={voceDaModificare} vedeVenduto={vedeVenduto} vedeCosti={vedeCosti}
+            onSalva={onSalvaVoce} onChiudi={() => setModifica(null)} />
+        </DialogContent>
+      </Dialog>}
       {!soloOrganizza && <>
       <dl className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border bg-card p-3">
         {andamento && <div className="min-w-[min(100%,14rem)] flex-1 basis-[15rem] rounded-lg bg-muted/50 px-3 py-2 lg:max-w-[21rem]">
@@ -778,6 +823,8 @@ export function DistintaLavorazioni({
           </Button>
         )}
         {formaSoldi.length > 0 && <div className="max-md:hidden"><SceltaColonne colonne={sceltaSoldi} compatto /></div>}
+        {puoModificare && onRiordinaFasi && <RiordinaLavorazioni fasi={fasi} sottofasi={sottofasiDi}
+          salvaFasi={onRiordinaFasi} salvaVoci={onRiordina} occupato={riordinoInCorso} />}
         {!faseId && <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground max-md:hidden" onClick={() => setAperte(tutteAperte ? new Set() : new Set(fasi.map((f) => f.id)))}>
           <ChevronsUpDown className="size-3.5" aria-hidden="true" />{tutteAperte ? tr("Chiudi tutte") : tr("Apri tutte")}
         </Button>}
@@ -805,12 +852,7 @@ export function DistintaLavorazioni({
             {filtrando && <Button type="button" size="sm" variant="ghost" onClick={() => { setTesto(""); setFiltro("tutte"); }}>{tr("Azzera filtri")}</Button>}
           </div>
         ) : virtuale ? (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((vr) => {
-              const e = elementi[vr.index];
-              return <div key={e.key} ref={virtualizer.measureElement} data-index={vr.index} style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${vr.start}px)` }}>{mostra(e)}</div>;
-            })}
-          </div>
+          <RigheVirtuali elementi={elementi} mostra={mostra} scrollRef={scrollRef}/>
         ) : elementi.map((e) => <div key={e.key}>{mostra(e)}</div>)}
         </div>
       </div>
@@ -963,4 +1005,38 @@ export function DistintaLavorazioni({
       </AlertDialog>
     </section>
   );
+}
+
+// Il motore TanStack mantiene misure mutabili. Isoliamo il ciclo di vita della
+// lista lunga e leggiamo le misure correnti a ogni notifica di scorrimento.
+class RigheVirtuali<T extends {key:string}> extends Component<{
+  elementi:readonly T[]; mostra:(e:T)=>ReactNode; scrollRef:{current:HTMLDivElement|null};
+}> {
+  private lista = new Virtualizer<HTMLDivElement,HTMLDivElement>({
+    count:this.props.elementi.length, getScrollElement:()=>this.props.scrollRef.current,
+    estimateSize:()=>30, overscan:12, observeElementOffset, observeElementRect, scrollToFn:elementScroll,
+    onChange:()=>this.forceUpdate(),
+  });
+  private frame=0;
+  private termina?:()=>void;
+  componentDidMount(){
+    this.termina=this.lista._didMount();
+    // Il ref del contenitore padre viene collegato dopo il mount dei figli.
+    this.frame=requestAnimationFrame(()=>this.lista._willUpdate());
+  }
+  componentDidUpdate(){ this.lista._willUpdate(); }
+  componentWillUnmount(){ cancelAnimationFrame(this.frame); this.termina?.(); }
+  render(){
+    const {elementi,mostra}=this.props;
+    const virtualizer=this.lista;
+    if(virtualizer.options.count!==elementi.length) virtualizer.setOptions({...virtualizer.options,count:elementi.length});
+    return (
+          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+            {virtualizer.getVirtualItems().map((vr) => {
+              const e = elementi[vr.index];
+              return <div key={e.key} ref={virtualizer.measureElement} data-index={vr.index} style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${vr.start}px)` }}>{mostra(e)}</div>;
+            })}
+          </div>
+    );
+  }
 }

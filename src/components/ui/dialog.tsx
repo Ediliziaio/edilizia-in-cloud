@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { focusInizialeMobile } from "@/lib/focusInizialeMobile";
+import { escNonChiudeSeLocale } from "@/lib/escLocale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "./dialog-layout.css";
 
@@ -60,8 +61,9 @@ type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, onOpenAutoFocus, ampiezza, struttura = "libera", overlayClassName, ...props }, ref) => {
+>(({ className, children, onOpenAutoFocus, onEscapeKeyDown, ampiezza, struttura = "libera", overlayClassName, ...props }, ref) => {
   const t = useT();
+  const idContenuto=React.useId();
   const cls = typeof className === "string" ? className : "";
   const elementi = struttura === "scorrevole" ? React.Children.toArray(children) : [];
   const testata = elementi.filter(e => React.isValidElement(e) && e.type === DialogHeader);
@@ -80,6 +82,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       onOpenAutoFocus={focusInizialeMobile(onOpenAutoFocus)}
+      onEscapeKeyDown={escNonChiudeSeLocale(onEscapeKeyDown)}
       className={cn(
         // 2026-05-27 (mobile audit fix sistemico): aggiunto max-h-[90dvh]
         // overflow-y-auto. Prima i dialog grandi (SicurezzaCantiere, ordini,
@@ -96,6 +99,18 @@ const DialogContent = React.forwardRef<
       data-ampiezza={ampiezza}
       data-pagina-mobile={foglio && struttura === "libera" ? "" : undefined}
       {...props}
+      data-dialog-instance={idContenuto}
+      onPointerDownOutside={event=>{
+        const originale=event.detail.originalEvent;
+        const interno=originale.composedPath().some(el=>el instanceof HTMLElement && el.dataset.dialogInstance===idContenuto);
+        // I menu in portale e i clic interni non devono chiudere il dialog sottostante.
+        if (interno ||
+            (originale.target instanceof Element && originale.target.closest("[data-radix-popper-content-wrapper]"))) {
+          event.preventDefault();
+          return;
+        }
+        props.onPointerDownOutside?.(event);
+      }}
     >
       {struttura === "scorrevole" ? (
         <>{testata}<DialogBody>{corpo}</DialogBody>{azioni}</>

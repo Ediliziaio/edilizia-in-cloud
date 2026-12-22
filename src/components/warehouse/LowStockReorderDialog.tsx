@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useReorderPreview } from '@/hooks/warehouse/useReorderPreview';
+import { DocumentiInPopupSeServe } from '@/components/orders/DocumentiInPopup';
 import { Building2, ShoppingCart, CheckCircle2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {open:boolean;onOpenChange:(value:boolean)=>void;companyId:string;readOnly?:boolean;warehouseId?:string|null;articoliVisibili?:Set<string>|null}
 interface Review {supplierId:string;name:string;warehouseId:string|null;rows:(ReorderCandidate&{quantity:number})[]}
 interface Receipt {purchase_order_id:string|null;oda_number:string|null;righe:number;gia_in_ordine:{nome:string;oda_number:string}[]}
-export function LowStockReorderDialog(props:Props){return props.open?<ReorderSession key={`${props.companyId}:${props.warehouseId??'all'}`} {...props}/>:null;}
+// «Apri bozza ODA» ricaricava la pagina e chiudeva il riordino: ora la bozza si apre sopra (18/12/2026).
+export function LowStockReorderDialog(props:Props){return props.open?<DocumentiInPopupSeServe><ReorderSession key={`${props.companyId}:${props.warehouseId??'all'}`} {...props}/></DocumentiInPopupSeServe>:null;}
 function ReorderSession({onOpenChange,companyId,readOnly=false,warehouseId=null,articoliVisibili=null}:Props){
   const t = useT();
  const permissions=usePermissions();const canWrite=!readOnly&&!permissions.isLoading&&permissions.canEditWarehouse&&permissions.canManagePurchasing;

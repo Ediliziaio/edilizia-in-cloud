@@ -205,7 +205,7 @@ describe("Categorie costi: niente colore", () => {
     state.categorie = [riga("c1", "Materiali", "#ef4444")];
     open(); await screen.findByText("Materiali");
     expect(screen.queryByRole("columnheader", { name: "Colore" })).toBeNull();
-    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Nome", "Utilizzi", "Azioni"]);
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Nome", "Utilizzi", "Voce del conto economico del cantiere", "Azioni"]);
     expect(document.querySelector('[style*="background-color"]')).toBeNull();
   });
   it("una categoria nuova si crea senza colore: l'inserimento manda solo azienda e nome", async () => {

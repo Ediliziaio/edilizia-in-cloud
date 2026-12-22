@@ -105,15 +105,15 @@ export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSost
     <div className="grid items-start gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))" }}>
       <section aria-label={tr("Sezioni del documento")} className="rounded-lg border bg-white p-3">
         <h3 className="mb-1 flex items-center justify-between gap-2 text-sm font-semibold">{tr("Sezioni del documento")} <span className="text-xs font-normal text-muted-foreground">{tr("{n}/{n2} attive", { n: sezioni.filter(([k]) => sez[k] !== false).length, n2: sezioni.length })}</span></h3>
-        <ul className="divide-y">{sezioni.map(([k, titolo, testo, vai]) => <li key={k} className="flex items-center justify-between gap-3 py-1.5">
+        <ul className="divide-y">{sezioni.map(([k, titolo, testo, vai]) => <li key={k} title={String(testo ?? "")} className="flex items-center justify-between gap-3 py-1">
           <div className="min-w-0"><span className="flex items-center gap-1 text-sm">{titolo}
             {vai && <button type="button" aria-label={tr("Modifica: {titolo}", { titolo: String(titolo ?? "") })} title={tr("Vai dove si modifica")} className="text-muted-foreground hover:text-orange-600" onClick={vai}><ArrowUpRight className="h-3.5 w-3.5" /></button>}</span>
-            <span className="block text-[11px] text-muted-foreground">{testo}</span></div>
+            <span className="sr-only">{testo}</span></div>
           <Switch aria-label={tr("Sezione {titolo}", { titolo: String(titolo ?? "") })} checked={sez[k] !== false} disabled={disabilitato || (k === "lavorazioni" && riepilogo)} onCheckedChange={v => cambiaSezione(k, v)} />
         </li>)}</ul>
       </section>
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         <section aria-label={tr("Capitoli nel documento")} className="rounded-lg border bg-white p-3">
           <details open={capitoli.size <= 6 || esclusi.size > 0}>
           <summary className="cursor-pointer text-sm font-semibold">{tr("Capitoli nel documento")} <span className="ml-1 text-xs font-normal text-muted-foreground">{tr("{n}/{size} inclusi", { n: [...capitoli.keys()].filter(n => !esclusi.has(n)).length, size: String(capitoli.size ?? "") })}</span></summary>
@@ -125,7 +125,7 @@ export default function ComputoDocumento({ creaCommessa, bozza, onChange, onSost
           {importoEscluso > 0 && <p className="mt-1 text-xs text-amber-800">{tr("Il PDF non mostra {importoEscluso} € di capitoli spenti: il totale del documento li esclude.", { importoEscluso: formatEuro(importoEscluso) })}</p>}
           </details>
         </section>
-        <section aria-label={tr("Contenuti da mostrare al cliente")} className="rounded-lg border bg-white px-3 pt-2">
+        <section aria-label={tr("Contenuti da mostrare al cliente")} className="rounded-lg border bg-white px-3 pt-2 [&>label]:min-h-9 [&>label]:py-1">
           <h3 className="text-sm font-semibold">{tr("Colonne e dettagli")}</h3>
           <ComputoOpzione label={tr("Dati del cliente")} checked={bozza.mostraDatiCliente !== false} onChange={value => onChange({ mostraDatiCliente: value })} />
           <ComputoOpzione label={tr("Prezzi unitari")} disabled={senzaPrezzi || riepilogo} checked={!senzaPrezzi && !riepilogo && bozza.mostraPrezziUnitariPdf !== false} onChange={value => onChange({ mostraPrezziUnitariPdf: value })} />

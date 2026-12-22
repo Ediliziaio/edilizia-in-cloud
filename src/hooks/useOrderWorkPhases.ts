@@ -1,3 +1,4 @@
+import type { pianoIncarichi } from "@/lib/orders/pianoIncarichi";
 import { messaggioErrore } from "@/lib/orders/sottofasi";
 import { MODELLI_STANDARD } from "@/lib/orders/modelliStandard";
 import { useMemo } from "react";
@@ -20,6 +21,8 @@ export type AssignmentSource = "employee" | "team";
 
 export interface PhaseAssignment {
   id: string;
+  ce_contratto_id?: string | null;
+  commessaDitta?: { ordine: string; azienda: string; ditta: string };
   source: AssignmentSource; // employee = order_employees, team = order_external_teams
   phase_id: string | null;
   executor_type: ExecutorType;
@@ -81,6 +84,7 @@ export interface ExecutorOption {
 export type MaterialReadiness = "magazzino" | "ordinato" | "da_ordinare";
 
 export interface PhaseMaterial {
+  ddt_riga_origine_id?: string | null;
   id: string;
   name: string;
   quantity: number;
@@ -247,7 +251,7 @@ export interface AddAssignmentPayload {
   } | null;
 }
 
-export function useOrderWorkPhases(orderId: string | null | undefined) {
+export function useOrderWorkPhases(orderId: string | null | undefined, conPiano=false, letturaOperaiAdmin=false) {
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
@@ -271,7 +275,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
       const [phasesRes, empRes, teamRes] = await Promise.all([
         db.from("order_work_phases").select("*").eq("order_id", orderId!).eq("company_id", companyId!).order("position", { ascending: true }).order("id", { ascending: true }),
         db.from("order_employees").select("id, employee_id, phase_id, total_cost, cost_preventivo, hours_worked, planned_hours, is_paid, paid_date, notes, employee:employees(first_name,last_name,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("employee.company_id", companyId!),
-        db.from("order_external_teams").select("id, external_team_id, phase_id, total_cost, cost_preventivo, vat_rate, tariffa_id, quantita, costo_unitario, costo_origine, is_paid, paid_date, notes, team:external_teams(name,kind,is_active), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("team.company_id", companyId!),
+        db.from("order_external_teams").select("id, external_team_id, ce_contratto_id, phase_id, total_cost, cost_preventivo, vat_rate, tariffa_id, quantita, costo_unitario, costo_origine, is_paid, paid_date, notes, team:external_teams(name,kind,is_active,subappaltatore_id), orders!inner(company_id)").eq("order_id", orderId!).eq("orders.company_id", companyId!).eq("team.company_id", companyId!),
       ]);
       if (phasesRes.error) throw phasesRes.error;
       if (empRes.error) throw empRes.error;
@@ -302,6 +306,10 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
         executor_type: "esterno",
         employee_id: null,
         external_team_id: (t.external_team_id as string) ?? null,
+        ce_contratto_id: (t.ce_contratto_id as string) ?? null,
+        commessaDitta: (t.team as { subappaltatore_id?: string } | null)?.subappaltatore_id
+          ? { ordine: orderId!, azienda: companyId!, ditta: (t.team as { subappaltatore_id: string }).subappaltatore_id }
+          : undefined,
         cost_preventivo: Number(t.cost_preventivo) || 0,
         cost_consuntivo: Number(t.total_cost) || 0,
         vat_rate: t.vat_rate == null ? null : Number(t.vat_rate),
@@ -340,17 +348,24 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     },
   });
 
-  const { data: employees = [] } = useQuery({
-    queryKey: ["employees_active", companyId],
-    enabled: !!companyId,
+  const elencoOperai = useQuery({
+    queryKey: ["employees_active", companyId, orderId, user?.id, letturaOperaiAdmin],
+    enabled: !!companyId && !!orderId && !!user?.id,
     queryFn: async () => {
-      const { data, error } = await db
-        .from("employees")
-        .select("id, first_name, last_name, user_id")
-        .eq("company_id", companyId!)
-        .eq("is_active", true)
-        .order("last_name");
-      if (error) throw error;
+      const risposta = await db.rpc("commessa_operai_assegnabili", {
+        p_order_id: orderId, p_company_id: companyId,
+      });
+      let data = risposta.data;
+      if (risposta.error) {
+        // Compatibilità solo se PostgREST non conosce la funzione. Gli errori di autorizzazione restano bloccanti.
+        if (!letturaOperaiAdmin || risposta.error.code !== "PGRST202") throw risposta.error;
+        const ordine = await db.from("orders").select("id").eq("company_id", companyId).eq("id", orderId).is("deleted_at", null).maybeSingle();
+        if (ordine.error || !ordine.data) throw ordine.error ?? risposta.error;
+        const elenco = await db.from("employees").select("id,first_name,last_name,user_id")
+          .eq("company_id", companyId).eq("is_active", true).order("last_name").order("first_name").order("id");
+        if (elenco.error) throw elenco.error;
+        data = elenco.data;
+      }
       return (data ?? []).map((e: { id: string; first_name: string; last_name: string; user_id: string | null }) => ({
         id: e.id,
         label: `${e.first_name} ${e.last_name}`.trim(),
@@ -358,6 +373,8 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
       })) as ExecutorOption[];
     },
   });
+
+  const employees = elencoOperai.data ?? [];
 
   const { data: externalTeams = [] } = useQuery({
     queryKey: ["external_teams_active", companyId],
@@ -388,7 +405,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     queryFn: async () => {
       const { data: items, error } = await db
         .from("order_items")
-        .select("id, name, quantity, phase_id, stock_item_id, supplier_id, purchase_price, vat_rate, unit_price, discount_percent, standard_cost, unita_misura")
+        .select("id, name, quantity, phase_id, stock_item_id, supplier_id, purchase_price, vat_rate, unit_price, discount_percent, standard_cost, unita_misura, ddt_riga_origine_id")
         .filter("natura_riga", "eq", "materiale")
         .eq("order_id", orderId!);
       if (error) throw error;
@@ -430,6 +447,7 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
           vat_rate: r.vat_rate != null ? Number(r.vat_rate) : null,
           unit_price: r.unit_price != null ? Number(r.unit_price) : null,
           discount_percent: r.discount_percent != null ? Number(r.discount_percent) : null,
+          ddt_riga_origine_id: (r.ddt_riga_origine_id as string) ?? null,
           standard_cost: r.standard_cost != null ? Number(r.standard_cost) : null,
           readiness,
           odaNumber: covered ? (odaByItem.get(id) ?? null) : null,
@@ -483,6 +501,33 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     },
     onSuccess: invalidate,
     onError,
+  });
+
+  const chiavePiano=["crono-impostazioni",orderId,companyId];
+  const piano = useCalendarioCommessa(orderId,companyId,conPiano);
+  const modificaPiano=useMutation({
+    mutationFn:async (patch:{giorni:number[]}|{fase:string;dopo:string})=>{
+      if(!piano.data || piano.isError) throw Error("Piano non disponibile");
+      const {error}=await db.rpc("crono_modifica",{
+        p_ordine:orderId,p_versione:piano.data.revisione,
+        p_giorni:"giorni" in patch?patch.giorni:null,
+        p_fase:"fase" in patch?patch.fase:null,
+        p_dopo:"dopo" in patch?patch.dopo||null:null,
+      });
+      if(error) throw error;
+    },
+    onError:(e:{message?:string})=>toast.error(e.message??"Modifica non salvata"),
+    onSettled:()=>qc.invalidateQueries({queryKey:chiavePiano}),
+  });
+  const spostaDate = useMutation({
+    mutationFn: async (date: import("@/lib/orders/spostaGantt").CambioGantt[]) => {
+      const { error } = await db.rpc("sposta_gantt", {
+        p_order_id: orderId,
+        p_date: date.map(({id,prima,fine,dal,al,sotto}) => ({id,prima,fine,dal,al,sotto})),
+      });
+      if(error) throw error;
+    },
+    onSettled: () => invalidate(),
   });
 
   const updatePhase = useMutation({
@@ -568,6 +613,30 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     onError,
   });
 
+  const salvaIncarichi = useMutation({
+    mutationFn: async (piano: ReturnType<typeof pianoIncarichi>) => {
+      if (!orderId) throw new Error("Commessa non disponibile");
+      const { data, error } = await db.rpc("commessa_pianifica_incarichi", { p_order_id: orderId, p_piano: piano });
+      // Solo l'assenza certa della funzione consente il percorso precedente.
+      // Un timeout potrebbe essere arrivato dopo il commit.
+      if (error?.code === "PGRST202") return false;
+      if (error) throw error;
+      if (data !== true) throw new Error("Piano non confermato");
+      return true;
+    },
+    retry: false,
+    onSuccess: (salvato, piano) => {
+      if (!salvato) return;
+      invalidate();
+      void invalidaSquadreCollegate(qc);
+      void qc.invalidateQueries({ queryKey: ["order-work-subphase-chi", orderId] });
+      void qc.invalidateQueries({ queryKey: ["cantiere-disponibilita", companyId] });
+      const coinvolti = new Set(piano.diretti.map(r => r.persona));
+      const senzaApp = employees.filter(e => coinvolti.has(e.id) && !e.campoUserId);
+      if (senzaApp.length) toast.warning("Persone senza accesso all’app", { description: senzaApp.map(e => e.label).join(", ") });
+    },
+  });
+
   const addAssignment = useMutation({
     mutationFn: async (a: AddAssignmentPayload) => {
       if (a.executor_type === "interno") {
@@ -647,13 +716,14 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
   });
 
   const updateAssignment = useMutation({
-    mutationFn: async ({ id, source, patch }: { id: string; source: AssignmentSource; patch: Partial<Pick<PhaseAssignment, "cost_preventivo" | "cost_consuntivo" | "hours" | "is_paid" | "paid_date" | "phase_id" | "notes" | "costo_origine">> }) => {
+    mutationFn: async ({ id, source, patch }: { id: string; source: AssignmentSource; patch: Partial<Pick<PhaseAssignment, "cost_preventivo" | "cost_consuntivo" | "hours" | "is_paid" | "paid_date" | "phase_id" | "notes" | "costo_origine" | "ce_contratto_id">> }) => {
       const table = source === "employee" ? "order_employees" : "order_external_teams";
       const row: Record<string, unknown> = {};
       if (patch.cost_preventivo !== undefined) row.cost_preventivo = patch.cost_preventivo;
       // Previsto riscritto a mano: tariffa e quantità non lo spiegano più. Preso dalle voci: lo si dice.
       if (patch.cost_preventivo !== undefined && source === "team") row.costo_origine = patch.costo_origine ?? "manuale";
       if (patch.cost_consuntivo !== undefined) row.total_cost = patch.cost_consuntivo;
+      if (source === "team" && patch.ce_contratto_id !== undefined) row.ce_contratto_id = patch.ce_contratto_id;
       if (patch.hours !== undefined && source === "employee") row.hours_worked = patch.hours;
       // is_paid/paid_date esistono su entrambe le tabelle: gestione uniforme
       if (patch.is_paid !== undefined) {
@@ -663,11 +733,21 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
       if (patch.paid_date !== undefined) row.paid_date = patch.paid_date;
       if (patch.phase_id !== undefined) row.phase_id = patch.phase_id;
       if (patch.notes !== undefined) row.notes = patch.notes;
-      const { data: righe, error } = await db.from(table).update(row).eq("id", id).select("id");
+      const { data: righe, error } = await db.from(table).update(row).eq("id", id).eq("order_id", orderId).select("id");
       if (error) throw error;
       scritto(righe);
     },
-    onSuccess: invalidate,
+    onSuccess: (_, { source, patch }) => {
+      invalidate();
+      if (source !== "team") return;
+      void qc.invalidateQueries({ queryKey: ["order-supplier-payments", "quadro", orderId] });
+      void qc.invalidateQueries({ queryKey: ["company-costs", "sal-incluso", orderId] });
+      if (patch.ce_contratto_id !== undefined || patch.cost_consuntivo !== undefined) {
+        for (const key of ["orders-margin-scope", "orders-margin-fuori-pagina"]) {
+          void qc.invalidateQueries({ queryKey: [key, companyId] });
+        }
+      }
+    },
     onError,
   });
 
@@ -757,14 +837,17 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     isError,
     refetch,
     employees,
+    elencoOperai,
     externalTeams,
     totals: { ...totals, scostamento: totals.consuntivo - totals.preventivo },
     addPhase,
     applyTemplate,
     updatePhase,
+    spostaDate, piano, modificaPiano,
     riordinaFasi,
     deletePhase, deletePhases,
     addAssignment,
+    salvaIncarichi,
     updateAssignment,
     deleteAssignment,
     materialsByPhase,
@@ -775,4 +858,22 @@ export function useOrderWorkPhases(orderId: string | null | undefined) {
     setMaterialPhase,
     splitMaterial,
   };
+}
+
+export function useCalendarioCommessa(orderId:string|null|undefined,companyId:string|null|undefined,conPiano=true) {
+  return useQuery({
+    queryKey:["crono-impostazioni",orderId,companyId],
+    enabled:conPiano && !!orderId && !!companyId,
+    staleTime:30000,
+    queryFn:async()=>{
+      const {data:config,error}=await db.from("crono_impostazioni")
+        .select("giorni,revisione,crono_precedenze(fase,dopo)").eq("order_id",orderId).maybeSingle();
+      if(error) throw error;
+      return {
+        giorni:(config?.giorni??[1,2,3,4,5]) as number[],
+        revisione:Number(config?.revisione??0),
+        dopo:Object.fromEntries((config?.crono_precedenze??[]).map((r:{fase:string;dopo:string})=>[r.fase,r.dopo])) as Record<string,string>,
+      };
+    },
+  });
 }

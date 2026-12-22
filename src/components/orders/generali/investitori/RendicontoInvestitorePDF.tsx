@@ -12,13 +12,12 @@ import {
   Anello, BarreConfronto, BarreMensili, Cascata, FilaGrafici, Linee, RiquadroGrafico, Torta,
 } from "@/components/orders/generali/pdf/GraficiPdf";
 import { LARGHEZZE_PIANO, TabellaPianoPdf } from "@/components/orders/generali/pdf/TabellaPianoPdf";
+import { ColoriPdf, stiliPdf, tavolozzaPdf, type TavolozzaPdf } from "@/components/orders/generali/pdf/tavolozza";
 
 // Le parole non si spezzano col trattino («giardi-no»): vanno a capo intere.
 Font.registerHyphenationCallback((word) => [word]);
 
-const C = {
-  navy: "#1E3A5F",
-  orange: "#F97316",
+const BASE = {
   gray50: "#f9fafb",
   gray100: "#f3f4f6",
   gray200: "#e5e7eb",
@@ -31,7 +30,7 @@ const C = {
   gray400: "#9ca3af",
 };
 
-const s = StyleSheet.create({
+const creaStili = (C: typeof BASE & TavolozzaPdf) => StyleSheet.create({
   page: { fontFamily: "Helvetica", fontSize: 9, color: C.gray900, padding: 40, paddingBottom: 64 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", paddingBottom: 10, marginBottom: 14, borderBottom: `2pt solid ${C.navy}` },
   headerLeft: { flexDirection: "row", gap: 10, flex: 1 },
@@ -55,7 +54,7 @@ const s = StyleSheet.create({
   cN: { width: "18%", textAlign: "right" },
   spetta: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: C.navy, borderRadius: 4, paddingVertical: 8, paddingHorizontal: 10, marginTop: 6 },
   spettaLabel: { fontSize: 10, fontFamily: "Helvetica-Bold", color: C.white },
-  spettaValore: { fontSize: 14, fontFamily: "Helvetica-Bold", color: C.orange },
+  spettaValore: { fontSize: 14, fontFamily: "Helvetica-Bold", color: C.orangeSuFascia },
   nota: { fontSize: 7.5, color: C.gray500, marginTop: 4, lineHeight: 1.4 },
   numeri: { flexDirection: "row", gap: 8, marginBottom: 8 },
   numero: { flex: 1, backgroundColor: C.gray50, border: `0.5pt solid ${C.gray200}`, borderRadius: 4, padding: 7 },
@@ -65,6 +64,7 @@ const s = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, flexDirection: "row", justifyContent: "space-between", borderTop: `0.5pt solid ${C.gray200}`, paddingTop: 6 },
   footerText: { fontSize: 7, color: C.gray500 },
 });
+const { stile, useStile } = stiliPdf(BASE, creaStili);
 
 // «always»: in italiano Intl non mette il punto nelle cifre a quattro (3000 invece di 3.000).
 const EURO = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" });
@@ -87,6 +87,7 @@ const cifraBreve = (n: number) => {
 };
 
 function Numero({ etichetta, valore }: { etichetta: string; valore: string }) {
+  const { s } = useStile();
   return (
     <View style={s.numero}>
       <Text style={s.numeroLabel}>{etichetta}</Text>
@@ -109,6 +110,7 @@ function picco(flusso: NonNullable<DatiRendiconto["flusso"]>): { indice: number;
 }
 
 function PianoEconomico({ piano, versione }: { piano: NonNullable<DatiRendiconto["piano"]>; versione: string | null }) {
+  const { C, s } = useStile();
   const somma = (righe: typeof piano.ricavi) => ({
     previsto: righe.reduce((t, r) => t + r.previsto, 0), reale: righe.reduce((t, r) => t + r.reale, 0),
     aFinire: righe.reduce((t, r) => t + r.aFinire, 0), stima: righe.reduce((t, r) => t + r.stima, 0),
@@ -143,21 +145,24 @@ function PianoEconomico({ piano, versione }: { piano: NonNullable<DatiRendiconto
       {piano.costi.length > 0 ? <View style={{ marginTop: 4 }}><TabellaPianoPdf titolo="Costi" righe={piano.costi} totale={costi} costi /></View> : null}
       <View style={{ flexDirection: "row", backgroundColor: C.navy, paddingVertical: 4, paddingHorizontal: 6, marginTop: 6 }} wrap={false}>
         {["Margine", soldi(margine.previsto), soldi(margine.reale), soldi(margine.aFinire), soldi(margine.stima), Math.abs(margine.scostamento) < 1 ? "—" : `${margine.scostamento > 0 ? "+" : ""}${soldi(margine.scostamento)}`].map((v, j) => (
-          <Text key={j} style={{ fontSize: 8, fontFamily: "Helvetica-Bold", color: j === 4 ? C.orange : C.white, width: LARGHEZZE_PIANO[j], textAlign: j > 0 ? "right" : "left", paddingRight: j > 0 ? 4 : 0 }}>{v}</Text>
+          <Text key={j} style={{ fontSize: 8, fontFamily: "Helvetica-Bold", color: j === 4 ? C.orangeSuFascia : C.white, width: LARGHEZZE_PIANO[j], textAlign: j > 0 ? "right" : "left", paddingRight: j > 0 ? 4 : 0 }}>{v}</Text>
         ))}
       </View>
-      <Text style={s.nota}>Importi al netto dell'IVA. Reale: quanto già registrato. A finire: quanto resta da spendere o incassare secondo il piano. Stima finale = reale + a finire.</Text>
+      <Text style={s.nota}>Importi al netto dell'IVA. Fatturato: quanto già registrato. A finire: quanto resta da spendere o incassare secondo il piano. Stima finale = fatturato + a finire.</Text>
     </View>
   );
 }
 
 export function RendicontoInvestitorePDF({ d, platformName = "Edilizia in Cloud" }: { d: DatiRendiconto; platformName?: string }) {
+  const tinte = tavolozzaPdf(d.azienda);
+  const { C, s } = stile(tinte);
   const c = d.conto;
   const v = d.vendite;
   const venduteRogitate = v ? v.perStato.rogitata : 0;
   const impegnate = v ? v.perStato.compromesso + v.perStato.prenotata : 0;
   return (
     <Document title={`Rendiconto ${d.operazione.nome} - ${d.investitore.nome}`} author={d.azienda.nome}>
+      <ColoriPdf.Provider value={tinte}>
       <Page size="A4" style={s.page}>
         <View style={s.header}>
           <View style={s.headerLeft}>
@@ -389,6 +394,7 @@ export function RendicontoInvestitorePDF({ d, platformName = "Edilizia in Cloud"
           <Text style={s.footerText}>Generato da {platformName}</Text>
         </View>
       </Page>
+      </ColoriPdf.Provider>
     </Document>
   );
 }

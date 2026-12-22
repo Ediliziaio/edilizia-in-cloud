@@ -27,6 +27,7 @@ import { SSOButtons } from "./SSOButtons";
 import { EmailOTPLogin } from "./EmailOTPLogin";
 import { markSessionStarted } from "@/hooks/useSessionTimeout";
 import { useBrandingByDomain } from "@/hooks/useBrandingByDomain";
+import { applyBrandTheme, clearBrandTheme, isValidHexColor } from "@/lib/brandTheme";
 import { isMobileAppRuntime } from "@/lib/mobile/platform";
 import { cn } from "@/lib/utils";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
@@ -105,6 +106,19 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
     setSenzaAzienda(true);
     setFormError(MESSAGGIO_ACCOUNT_SENZA_AZIENDA);
   }, []);
+
+  // Bottoni, link e cerchio di luce nei colori dell'azienda, come nell'anteprima «Accesso» di
+  // Personalizzazione. All'uscita si pulisce: dopo l'accesso il tema lo mette il layout.
+  useEffect(() => {
+    if (!domainBranding || !isValidHexColor(domainBranding.primary_color)) return;
+    applyBrandTheme({
+      primaryColor: domainBranding.primary_color,
+      secondaryColor: domainBranding.secondary_color,
+      accentColor: domainBranding.accent_color ?? "#DBEAFE",
+      textOnPrimary: "#FFFFFF",
+    });
+    return clearBrandTheme;
+  }, [domainBranding]);
 
   // Apply favicon from branding
   useEffect(() => {

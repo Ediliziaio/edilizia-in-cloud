@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
+import type { CampagnaRiepilogo } from "./campagne/useCampagneOutreach";
+import { percentuale } from "./campagne/campagneFasi";
 
 /**
  * Stato live di una sequenza ("vedere il flusso"): quanti contatti sono iscritti,
@@ -10,16 +12,37 @@ import { Loader2 } from "lucide-react";
  */
 
 /**
- * @param compact variante inline per l'header CHIUSO della sequenza: solo i
- * chip essenziali (iscritti/attivi/risposte/reply rate), niente card né barre
- * per-step — i numeri si vedono senza dover espandere (pattern Instantly:
- * le stats della campagna vivono sulla riga della lista).
+ * Riga dei numeri a sequenza CHIUSA. Viene dallo stesso riepilogo di Pipeline e
+ * Statistiche: il tasso di risposta è sui CONTATTATI, non sugli iscritti. Sugli
+ * iscritti una lista da 31.000 con 900 email partite sembrava non rispondere mai.
  */
-export function OutreachSequenceStats({ sequenceId, compact = false }: { sequenceId: string; compact?: boolean }) {
+export function OutreachSequenceRiga({ campagna, ripresa }: { campagna: CampagnaRiepilogo | undefined; ripresa: boolean }) {
+  if (!campagna) return null;
+  if (campagna.iscritti === 0) {
+    return (
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        {ripresa
+          ? "Vuota: si riempie da sola con chi non risponde alla sequenza d'origine, un po' dopo la fine."
+          : <>Nessun contatto nel flusso: premi <strong>Arruola</strong> per partire.</>}
+      </p>
+    );
+  }
+  return (
+    <div className="mt-1 flex flex-wrap gap-1.5">
+      <StatChip label="iscritti" value={campagna.iscritti.toLocaleString("it-IT")} />
+      <StatChip label="contattati" value={campagna.contattati.toLocaleString("it-IT")} tone="active" />
+      <StatChip label={campagna.risposte === 1 ? "risposta" : "risposte"} value={campagna.risposte.toLocaleString("it-IT")} tone="good" />
+      {campagna.contattati > 0 && <StatChip label="dei contattati risponde" value={percentuale(campagna.risposte, campagna.contattati)} tone="good" />}
+      {campagna.messaggi_programmati > 0 && <StatChip label="email in coda" value={campagna.messaggi_programmati.toLocaleString("it-IT")} tone="muted" />}
+    </div>
+  );
+}
+
+export function OutreachSequenceStats({ sequenceId, campagna }: { sequenceId: string; campagna?: CampagnaRiepilogo }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
   const q = useQuery({
-    queryKey: ["outreach-seq-stats", sequenceId, compact ? "compact" : "full"],
+    queryKey: ["outreach-seq-stats", sequenceId],
     retry: false,
     staleTime: 15_000,
     // Conteggi ESATTI lato database: scaricare le righe e contarle si fermava
@@ -44,7 +67,6 @@ export function OutreachSequenceStats({ sequenceId, compact = false }: { sequenc
         conta((qb: any) => qb.eq("status", "replied")),
       ]);
       const c = { total, active, completed, replied, stopped: Math.max(0, total - active - completed - replied) };
-      if (compact) return { c, steps: [] as Array<[number, number]> };
       // Attivi per step: gli step sono pochi, un conteggio ciascuno. L'etichetta
       // è la POSIZIONE nella cadenza (step_order può partire da 0 o da 1).
       const { data: st } = await db.from("outreach_sequence_steps").select("step_order").eq("sequence_id", sequenceId);
@@ -57,31 +79,13 @@ export function OutreachSequenceStats({ sequenceId, compact = false }: { sequenc
     },
   });
 
-  if (q.isLoading) return compact ? null : <div className="py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>;
+  if (q.isLoading) return <div className="py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>;
   if (q.error) return null;
   const d = q.data;
   if (!d || d.c.total === 0) {
-    if (compact) {
-      return (
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          Nessun contatto nel flusso — premi <strong>Arruola</strong> per partire.
-        </p>
-      );
-    }
     return (
       <div className="rounded-lg border border-dashed bg-muted/20 p-2.5 text-xs text-muted-foreground">
         Nessun contatto nel flusso. Premi <strong>Arruola</strong> per far entrare una lista e avviare la cadenza.
-      </div>
-    );
-  }
-  const replyRate = d.c.total ? Math.round((d.c.replied / d.c.total) * 100) : 0;
-  if (compact) {
-    return (
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        <StatChip label="iscritti" value={d.c.total.toLocaleString("it-IT")} />
-        <StatChip label="attivi" value={d.c.active.toLocaleString("it-IT")} tone="active" />
-        <StatChip label="risposte" value={d.c.replied} tone="good" />
-        <StatChip label="reply rate" value={`${replyRate}%`} tone="good" />
       </div>
     );
   }
@@ -93,14 +97,14 @@ export function OutreachSequenceStats({ sequenceId, compact = false }: { sequenc
         <StatChip label="completati" value={d.c.completed} />
         <StatChip label="risposte" value={d.c.replied} tone="good" />
         {d.c.stopped > 0 && <StatChip label="fermati" value={d.c.stopped} tone="muted" />}
-        <StatChip label="reply rate" value={`${replyRate}%`} tone="good" />
+        {campagna && campagna.contattati > 0 && <StatChip label="dei contattati risponde" value={percentuale(campagna.risposte, campagna.contattati)} tone="good" />}
       </div>
       {d.steps.length > 0 && (
         <div className="space-y-1">
-          <p className="text-[10px] font-medium uppercase text-muted-foreground">Attivi per step</p>
+          <p className="text-[10px] font-medium uppercase text-muted-foreground">Attivi per email</p>
           {d.steps.map(([step, n]) => (
             <div key={step} className="flex items-center gap-2">
-              <span className="w-14 shrink-0 text-[11px] text-muted-foreground">Step {step + 1}</span>
+              <span className="w-14 shrink-0 text-[11px] text-muted-foreground">Email {step + 1}</span>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-orange-500" style={{ width: `${Math.round((n / d.c.active) * 100)}%` }} />
               </div>

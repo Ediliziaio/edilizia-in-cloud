@@ -12,7 +12,7 @@
 import { calcolaVoce, datiFiscaliBozza, vociDaBozza, type BozzaComputo } from "./editorNativo";
 import { analizzaEconomia, eventoPerCommessa, testoQuando, testoTermine } from "./economiaComputo";
 import { calcolaSconto } from "./scontoComputo";
-import { calcolaIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, quoteIvaComputo } from "./ivaComputo";
 import { calcolaDetrazione } from "./detrazioneComputo";
 import { nomeCointestatario } from "@/lib/preventivatore/cointestatario";
 import { rigaDatiFiscali } from "@/lib/preventivatore/datiFiscaliCliente";
@@ -74,6 +74,8 @@ export interface ContestoDocumentoComputo {
   datiAzienda?: IntestazioneComputo["datiAzienda"];
   /** Il colore già scelto: quello del modello, altrimenti quello del marchio. */
   colore?: string;
+  /** Il secondo colore dell'azienda: vale se la veste del modello non ne sceglie uno. */
+  coloreSecondario?: string | null;
   veste?: VesteComputo;
   /** La foto di copertina già pronta per il PDF (null = nessuna). */
   fotoCopertina?: IntestazioneComputo["immagineCopertina"];
@@ -94,9 +96,9 @@ export function intestazioneDocumentoComputo(bozza: BozzaComputo, c: ContestoDoc
   const veste = c.veste;
   return { companyId: c.companyId, titolo: bozza.titolo, committente: bozza.mostraDatiCliente === false ? null : [bozza.committente.trim(), nomeCointestatario(bozza)].filter(Boolean).join(" e "), oggetto: bozza.oggetto,
     datiFiscaliCommittente: bozza.mostraDatiCliente === false ? null : rigaDatiFiscali(datiFiscaliBozza(bozza)),
-    stato: "Bozza - non ancora inviata", senzaPrezzi, presentazione, azienda: c.azienda, dettagliAzienda: c.dettagliAzienda, datiAzienda: c.datiAzienda, colore: c.colore,
+    stato: "Bozza - non ancora inviata", senzaPrezzi, presentazione, azienda: c.azienda, dettagliAzienda: c.dettagliAzienda, datiAzienda: c.datiAzienda, colore: c.colore, coloreSecondario: c.coloreSecondario,
     datiCliente: { codiceFiscale: bozza.clienteCodiceFiscale, partitaIva: bozza.clientePartitaIva, email: bozza.clienteEmail, telefono: bozza.clienteTelefono, indirizzo: bozza.indirizzo, sdi: bozza.clienteSdi },
-    numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota,
+    numero: bozza.numero, ivaModalita: bozza.ivaModalita, ivaAliquota: bozza.ivaAliquota, ivaNota: bozza.ivaNota, ivaQuote: quoteIvaComputo(bozza),
     indirizzoIntervento: bozza.mostraDatiCliente === false ? "" : bozza.indirizzo,
     nascondiCliente: bozza.mostraDatiCliente === false, condizioni: bozza.mostraCondizioni === false ? "" : bozza.condizioni,
     // Fino al 29/10/2026 era sempre «editoriale»: scegliere «Computo dettagliato» dava lo stesso documento del preventivo cliente.

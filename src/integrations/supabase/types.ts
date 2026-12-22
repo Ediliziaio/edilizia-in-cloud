@@ -31148,6 +31148,7 @@ export type Database = {
         Row: {
           commessa_cliente_attiva: boolean
           company_id: string
+          quadro_piano: Json
           modelli_attivi: string[]
           updated_at: string
           updated_by: string | null
@@ -31155,6 +31156,7 @@ export type Database = {
         Insert: {
           commessa_cliente_attiva?: boolean
           company_id: string
+          quadro_piano?: Json
           modelli_attivi?: string[]
           updated_at?: string
           updated_by?: string | null
@@ -31162,6 +31164,7 @@ export type Database = {
         Update: {
           commessa_cliente_attiva?: boolean
           company_id?: string
+          quadro_piano?: Json
           modelli_attivi?: string[]
           updated_at?: string
           updated_by?: string | null
@@ -61547,6 +61550,8 @@ export type Database = {
           nota: string | null
           ordine: number
           origine_id: string | null
+          stato_voce: string | null
+          aliquota_iva: number | null
           tipo: string
           updated_at: string
           versione_id: string
@@ -61567,6 +61572,8 @@ export type Database = {
           nota?: string | null
           ordine?: number
           origine_id?: string | null
+          stato_voce?: string | null
+          aliquota_iva?: number | null
           tipo: string
           updated_at?: string
           versione_id: string
@@ -61587,6 +61594,8 @@ export type Database = {
           nota?: string | null
           ordine?: number
           origine_id?: string | null
+          stato_voce?: string | null
+          aliquota_iva?: number | null
           tipo?: string
           updated_at?: string
           versione_id?: string
@@ -89328,6 +89337,7 @@ export type Database = {
       }
       order_external_teams: {
         Row: {
+          ce_contratto_id: string | null
           cost_preventivo: number | null
           cost_preventivo_manuale: number | null
           costo_origine: string | null
@@ -89347,6 +89357,7 @@ export type Database = {
           vat_rate: number
         }
         Insert: {
+          ce_contratto_id?: string | null
           cost_preventivo?: number | null
           cost_preventivo_manuale?: number | null
           costo_origine?: string | null
@@ -89366,6 +89377,7 @@ export type Database = {
           vat_rate?: number
         }
         Update: {
+          ce_contratto_id?: string | null
           cost_preventivo?: number | null
           cost_preventivo_manuale?: number | null
           costo_origine?: string | null
@@ -115266,6 +115278,7 @@ export type Database = {
       }
       sal_records: {
         Row: {
+          ce_base_importo: string | null
           company_id: string
           created_at: string
           created_by: string | null
@@ -115280,6 +115293,7 @@ export type Database = {
           stato: string
         }
         Insert: {
+          ce_base_importo?: string | null
           company_id: string
           created_at?: string
           created_by?: string | null
@@ -115294,6 +115308,7 @@ export type Database = {
           stato?: string
         }
         Update: {
+          ce_base_importo?: string | null
           company_id?: string
           created_at?: string
           created_by?: string | null
@@ -157667,6 +157682,10 @@ export type Database = {
       }
     }
     Functions: {
+      salva_quadro_piano: {
+        Args: { p_company_id: string; p_modello: string; p_vista: string; p_base: string; p_iva: boolean; p_picco: boolean }
+        Returns: undefined
+      }
       recupera_richiami_crm: { Args: { p_company: string }; Returns: number }
       pianifica_visita: {
         Args: { p_azienda:string; p_piano:string; p_data:string; p_tecnico:string|null; p_scadenza:string|null }
@@ -159516,6 +159535,18 @@ export type Database = {
       appalto_sal_collega_fattura: {
         Args: { p_documento_id: string; p_sal_id: string }
         Returns: undefined
+      }
+      appalto_sal_anteprima: {
+        Args: { p_committente_id: string; p_order_id: string | null; p_dal: string | null; p_al: string | null; p_sal_id?: string }
+        Returns: Json
+      }
+      appalto_sal_crea_per_contratto: {
+        Args: { p_committente_id: string; p_dal: string; p_al: string; p_note: string | null; p_versione: string }
+        Returns: string[]
+      }
+      appalto_sal_crea_verificato: {
+        Args: { p_committente_id: string; p_order_id: string | null; p_dal: string; p_al: string; p_note: string | null; p_versione: string }
+        Returns: string
       }
       appalto_sal_crea: {
         Args: {

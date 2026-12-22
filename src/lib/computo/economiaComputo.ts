@@ -1,4 +1,4 @@
-import { riepilogoProgressivo, voceProgressivaInclusa } from "@/lib/preventivi/progressioneVoce";
+import { riepilogoProgressivo } from "@/lib/preventivi/progressioneVoce";
 /**
  * L'economia del preventivo con computo (29/10/2026, passo «Economia»): il
  * piano dei pagamenti (acconto, SAL, saldo), i margini sul costo stimato delle
@@ -18,7 +18,6 @@ import { riepilogoProgressivo, voceProgressivaInclusa } from "@/lib/preventivi/p
  */
 import { arrotondaDecimale, calcolaVoce, numeroEditor, type BozzaComputo } from "./editorNativo";
 import { durataTotale, normalizzaFasi } from "./cronoprogramma";
-import { calcolaSconto } from "./scontoComputo";
 import { calcolaIvaComputo } from "./ivaComputo";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { analisiVuota, analizzaPreventivo, centesimiCosto, quoteCostiComuni, ripartisciCosto, soldi, type AnalisiCosti } from "@/lib/preventivi/analisiCosti";
@@ -66,16 +65,41 @@ const EVENTI_DAL_MODELLO: Record<string, MomentoRata> = {
   firma_contratto: "firma_contratto", accettazione_preventivo: "firma_contratto",
   merce_magazzino: "merce_magazzino", consegna_cantiere: "merce_magazzino",
   inizio_lavori: "inizio_lavori", data_posa: "inizio_lavori",
-  sal_numero: "sal_numero", fine_lavori: "fine_lavori",
+  sal_numero: "sal_numero", sal_percentuale: "sal_percentuale", fase_completata: "fase_completata",
+  fine_lavori: "fine_lavori", collaudo: "collaudo",
   fattura_acconto: "firma_contratto", fattura_saldo: "fine_lavori", data_fissa: "fine_lavori",
 };
 
-/** Un modello di pagamento dell'azienda diventa le rate di questo preventivo (copiate, non collegate). */
-export function rateDaModelloPagamento(righe: readonly { nome: string; percent: number; evento: string; numero?: number | null }[]): Rata[] {
-  return righe.slice(0, 24).map(r => {
+const testoNumero = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+
+/**
+ * Un modello di pagamento dell'azienda diventa le rate di questo preventivo (copiate, non collegate).
+ * Dal 18/12/2026 il modello dice anche importi fissi, rate a misura, «al X% dei lavori», le fasi e il
+ * collaudo: arrivano interi. Il saldo «il resto» diventa la percentuale che manca alle rate in
+ * percentuale; se ci sono importi fissi e si conosce il totale del cliente, conta anche quelli.
+ */
+export function rateDaModelloPagamento(
+  righe: readonly { nome: string; percent: number; evento: string; numero?: number | null;
+    base?: string; importo?: number | null; soglia?: number | null; fase?: string | null }[],
+  totaleCliente: number | null = null,
+): Rata[] {
+  const scelte = righe.slice(0, 24);
+  const percentuali = scelte.reduce((s, r) => s + ((r.base ?? "percentuale") === "percentuale" ? Number(r.percent) || 0 : 0), 0);
+  const importi = scelte.reduce((s, r) => s + (r.base === "importo" ? Number(r.importo) || 0 : 0), 0);
+  const quotaImporti = importi > 0 && totaleCliente ? importi / totaleCliente * 100 : 0;
+  return scelte.map(r => {
     const evento = EVENTI_DAL_MODELLO[r.evento] ?? "fine_lavori";
-    return rata(r.nome || "Rata", String(Math.round((Number(r.percent) || 0) * 100) / 100).replace(".", ","), evento,
-      evento === "sal_numero" ? { numero: r.numero ?? null } : {});
+    const momento: Partial<Rata> =
+      evento === "sal_numero" ? { numero: r.numero ?? null }
+      : evento === "sal_percentuale" ? { soglia: r.soglia ?? null }
+      : evento === "fase_completata" ? { fasi: r.fase?.trim() ? [r.fase.trim()] : [] }
+      : {};
+    switch (r.base) {
+      case "importo": return rata(r.nome || "Rata", "", evento, { ...momento, base: "importo", importo: testoNumero(Number(r.importo) || 0) });
+      case "misura": return rata(r.nome || "Rata", "", evento, { ...momento, base: "avanzamento" });
+      case "resto": return rata(r.nome || "Saldo", testoNumero(Math.max(0, 100 - percentuali - quotaImporti)), evento, momento);
+      default: return rata(r.nome || "Rata", testoNumero(Number(r.percent) || 0), evento, momento);
+    }
   });
 }
 
@@ -358,24 +382,4 @@ export function analizzaEconomia(bozza: BozzaComputo, analisiCosti: AnalisiCosti
     sommaPercentuali, errorePiano, quotaAMisura, ritenuta, cassa, esposizioneMassima, giornoEsposizione, accontoConsigliato, rischi };
 }
 
-/**
- * Il totale del computo per l'elenco dei preventivi (30/10/2026): imponibile scontato,
- * più l'IVA quando è applicata (come la cifra che va in firma). Nullo senza importi.
- */
-export function totaleElencoComputo(bozza: BozzaComputo): number | null {
-  const esclusi = new Set(bozza.capitoliEsclusiPdf);
-  const voci = bozza.voci.filter(voce => !voce.opzionale && voceProgressivaInclusa(voce.progressione_dati) && !esclusi.has(voce.capitolo.trim() || "Opere edili"));
-  let lavori = 0, sicurezza = 0;
-  for (const voce of voci) {
-    const calcolo=calcolaVoce(voce);
-    if(calcolo.importo===null)return null;
-    const importo = calcolo.importo;
-    lavori += importo;
-    if (voce.sicurezza) sicurezza += importo;
-  }
-  const sconto = calcolaSconto(lavori, bozza.sconto, sicurezza);
-  if (sconto.errore) return null;
-  const netto = lavori - sconto.importo;
-  if (netto < 0 || !voci.length) return null;
-  return calcolaIvaComputo(netto, bozza).totale ?? arrotondaDecimale(netto);
-}
+export { totaleElencoComputo } from "./totaleComputo";

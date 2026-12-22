@@ -1,3 +1,6 @@
+import { TaskSearch, TaskFilters } from "./TaskFilter";
+import { matchesTask } from "@/lib/attivita/workspace";
+import { TaskPhoto } from "./TaskPhoto";
 import { AudioNote, FilePreview } from "./AudioNote";
 /**
  * Allegati di un'attività: foto di cantiere, bolle, DDT, verbali.
@@ -36,6 +39,7 @@ interface Allegato {
 }
 
 interface Props {
+  delegate?: (text: string) => void;
   taskId: string;
   companyId: string;
   readOnly?: boolean;
@@ -58,13 +62,15 @@ function nomeSicuro(nome: string): string {
   );
 }
 
-export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
+export function TaskAllegati({ taskId, companyId, readOnly, delegate }: Props) {
   const t = useT();
   const { user } = useAuth();
   const solaLettura = usePermissions().solaLettura || readOnly;
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [caricamento, setCaricamento] = useState(false);
+  const [search, change] = useState("");
+  const [kind, select] = useState<"all" | "image" | "audio" | "docs">("all");
   const chiave = ["task-attachments", taskId, user?.id, companyId];
 
   const {
@@ -89,6 +95,13 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
     },
   });
 
+  const found = allegati.filter((a) => matchesTask(search, a.file_name));
+  const groups = {
+    all: found,
+    image: found.filter((a) => a.mime_type?.startsWith("image/")),
+    audio: found.filter((a) => a.mime_type?.startsWith("audio/")),
+    docs: found.filter((a) => !a.mime_type?.match(/^(image|audio)\//)),
+  };
   const carica = async (files: FileList | File[] | null) => {
     if (solaLettura || caricamento || !files || files.length === 0) return;
     setCaricamento(true);
@@ -147,6 +160,9 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
             ? t("Allegato caricato")
             : t("{n} allegati caricati", { n: caricati }),
         );
+        change("");
+        select("all");
+        queryClient.invalidateQueries({ queryKey: ["task-mail"] });
         queryClient.invalidateQueries({ queryKey: chiave });
         queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
       }
@@ -188,6 +204,7 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
     },
     onSuccess: () => {
       toast.success(t("Allegato eliminato"));
+      queryClient.invalidateQueries({ queryKey: ["task-mail"] });
       queryClient.invalidateQueries({ queryKey: chiave });
       queryClient.invalidateQueries({ queryKey: ["registro-giornata"] });
     },
@@ -214,7 +231,7 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
         <Button
           size="sm"
           variant="outline"
-          className="h-7 gap-1.5 text-xs"
+          className="h-9 gap-1.5 text-xs"
           disabled={caricamento || solaLettura}
           onClick={() => inputRef.current?.click()}
         >
@@ -239,12 +256,17 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
         aria-label={t("Carica allegati")}
       />
       {!solaLettura && (
-        <AudioNote key={taskId} upload={carica} busy={caricamento} />
+        <AudioNote
+          delegate={delegate}
+          key={taskId}
+          upload={carica}
+          busy={caricamento}
+        />
       )}
       {!solaLettura && (
         <button
           type="button"
-          className="mb-3 w-full rounded-lg border border-dashed border-blue-300 bg-blue-50/40 px-2 py-4 text-xs text-blue-800 hover:bg-blue-50 dark:text-blue-200"
+          className="mb-3 flex w-full flex-col items-center gap-1 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-2 py-4 text-xs font-medium text-primary hover:bg-primary/10"
           disabled={caricamento}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -253,10 +275,38 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
           }}
           onClick={() => inputRef.current?.click()}
         >
+          <Upload size={18} aria-hidden />
           {caricamento
-            ? "Caricamento…"
-            : "Trascina qui i file o selezionali · 20 MB per file"}
+            ? t("Caricamento…")
+            : t("Trascina qui i file o selezionali")}
+          <span className="text-xs font-normal text-muted-foreground">
+            20 MB / {t("File")}
+          </span>
         </button>
+      )}
+      {(allegati.length > 2 || search || kind !== "all") && (
+        <div className="space-y-2">
+          <TaskSearch
+            label={t("Cerca") + " · " + t("Allegati")}
+            value={search}
+            change={change}
+          />
+          <TaskFilters<"all" | "image" | "audio" | "docs">
+            active={kind}
+            select={select}
+            items={[
+              ["all", "Tutti", groups.all.length],
+              ["image", "Immagini", groups.image.length],
+              ["docs", "Documenti", groups.docs.length],
+              ["audio", "Audio", groups.audio.length],
+            ]}
+          />
+          {allegati.length > 0 && !groups[kind].length && (
+            <p className="text-sm text-muted-foreground">
+              {t("Nessun risultato")}
+            </p>
+          )}
+        </div>
       )}
       {isLoading ? (
         <p className="text-xs text-muted-foreground">{t("Caricamento…")}</p>
@@ -272,21 +322,27 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
         </p>
       ) : (
         <ul className="divide-y">
-          {allegati.map((a) => {
+          {groups[kind].map((a) => {
             const Icona = a.mime_type?.startsWith("image/")
               ? ImageIcon
               : FileText;
             return (
-              <li key={a.id} className="flex items-center gap-2 py-1.5">
+              <li key={a.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Icona className="h-4 w-4 shrink-0 text-orange-600" />
+                {!solaLettura &&
+                  /^image\/(jpeg|png|webp)$/i.test(a.mime_type ?? "") && (
+                    <TaskPhoto path={a.storage_path} upload={carica} />
+                  )}
                 <FilePreview
+                  delegate={delegate}
+                  canTranscribe={!solaLettura}
                   key={a.storage_path}
                   path={a.storage_path}
                   mime={a.mime_type ?? ""}
                 />
                 <button
                   type="button"
-                  className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
+                  className="order-first min-w-0 basis-full text-start text-sm font-medium hover:underline [overflow-wrap:anywhere]"
                   onClick={() => {
                     void apri(a);
                   }}
@@ -294,13 +350,13 @@ export function TaskAllegati({ taskId, companyId, readOnly }: Props) {
                 >
                   {a.file_name}
                 </button>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
                   {formatoDimensione(a.size_bytes)}
                 </span>
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                  className="size-9 shrink-0 text-muted-foreground hover:text-destructive"
                   aria-label={t("Elimina {nome}", { nome: a.file_name })}
                   onClick={() => elimina.mutate(a)}
                   disabled={elimina.isPending || solaLettura}

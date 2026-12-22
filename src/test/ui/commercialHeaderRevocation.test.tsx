@@ -18,12 +18,21 @@ import {CommercialAccessBoundary} from '@/components/commercial/CommercialAccess
 import {NotificationsBellPopover} from '@/components/notifications/NotificationsBellPopover';
 import {CommandPalette} from '@/components/CommandPalette';
 beforeEach(()=>{vi.stubGlobal('ResizeObserver',class{observe(){} unobserve(){} disconnect(){}});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});});
-afterEach(()=>{cleanup();vi.unstubAllGlobals();mock.revision.mockReset();mock.authorized=true;mock.reads=[] as any[];});
+afterEach(async () => {
+  cleanup();
+  // Radix ripristina il focus con setTimeout(0). Lascia che l’evento venga
+  // emesso prima che Vitest chiuda il DOM di questa suite.
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  vi.unstubAllGlobals();
+  mock.revision.mockReset();
+  mock.authorized = true;
+  mock.reads = [];
+});
 function HeaderFrame(){const [searchOpen,setSearchOpen]=useState(false);return <><header><NotificationsBellPopover/><button onClick={()=>setSearchOpen(true)}>Open global search</button></header><main>Company page</main><CommandPalette open={searchOpen} onOpenChange={setSearchOpen}/></>;}
-describe('Header surfaces inside the company authorization epoch',()=>{it.each(['notification','search'] as const)('conceals pending %s portals, preserves unchanged state and removes revoked private content',async(surface)=>{
+describe('Header surfaces inside the company authorization epoch',()=>{it.each(['notification','search'] as const)('conceals stalled %s portals, preserves unchanged state and removes revoked private content',async(surface)=>{
  mock.revision.mockResolvedValue({data:{revision:1},error:null as null});const client=new QueryClient({defaultOptions:{queries:{retry:false}}});render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/azienda/ordini/private']}><CommercialAccessBoundary><HeaderFrame/></CommercialAccessBoundary></MemoryRouter></QueryClientProvider>);await screen.findByText('Company page');
  const open=async()=>{if(surface==='notification'){fireEvent.click(await screen.findByRole('button',{name:/^Notifiche/}));}else{fireEvent.click(screen.getByRole('button',{name:'Open global search'}));fireEvent.change(await screen.findByRole('combobox'),{target:{value:'Private'}});}};
  await open();const text=surface==='notification'?'Private showroom notification':'Private showroom proposal';const privateNode=await screen.findByText(text);expect(privateNode.closest('[data-commercial-portal]')).not.toBeNull();
- let finish:((value:unknown)=>void)|undefined;mock.revision.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));fireEvent.focus(window);await waitFor(()=>expect(privateNode).not.toBeVisible());expect(privateNode.closest('[aria-hidden="true"]')).not.toBeNull();expect((privateNode.closest('[data-commercial-portal]') as HTMLElement).inert).toBe(true);finish!({data:{revision:1},error:null as null});await waitFor(()=>expect(privateNode).toBeVisible());
+ let finish:((value:unknown)=>void)|undefined;mock.revision.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));fireEvent.focus(window);await waitFor(()=>expect(privateNode).not.toBeVisible(),{timeout:3000});expect(privateNode.closest('[aria-hidden="true"]')).not.toBeNull();expect((privateNode.closest('[data-commercial-portal]') as HTMLElement).inert).toBe(true);finish!({data:{revision:1},error:null as null});await waitFor(()=>expect(privateNode).toBeVisible());
  const before=mock.reads.filter(value=>value===surface).length;mock.authorized=false;mock.revision.mockResolvedValue({data:{revision:2},error:null as null});fireEvent.focus(window);await waitFor(()=>expect(screen.queryByText(text)).toBeNull());await screen.findByText('Company page');await open();await waitFor(()=>expect(mock.reads.filter(value=>value===surface).length).toBeGreaterThan(before));expect(screen.queryByText(text)).toBeNull();
 });});

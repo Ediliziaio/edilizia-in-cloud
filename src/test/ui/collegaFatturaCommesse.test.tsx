@@ -267,3 +267,13 @@ it.each([true, false])("Spese generali da Collega, già assegnata = %s", async (
   expect(scegli).toHaveBeenCalledTimes(assegnata ? 0 : 1);
   expect(stato.rpc).not.toHaveBeenCalledWith("fattura_collega_commesse", expect.anything());
 });
+
+it("riapre la riga unica su tre cantieri e mantiene tutti i riferimenti al salvataggio", async () => {
+  stato.righe = [{ numero_linea: 7, descrizione: "Posa", imponibile: 1000 }];
+  const quote = [333.33,333.33,333.34].map((importo,i)=>({order_id:"c"+(i+1),importo,righe:[7]}));
+  stato.costo = { order_id:null, allocations:quote.map(q=>({...q,pct:q.importo/10})) };
+  mostra({},true);
+  expect(await screen.findByText(/La stessa voce/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Salva"}));
+  await waitFor(()=>expect(stato.rpc).toHaveBeenCalledWith("fattura_collega_commesse",expect.objectContaining({p_quote:quote})));
+});

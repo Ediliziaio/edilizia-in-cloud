@@ -4,7 +4,11 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ListChecks, Tag, Loader2, Layers, Hash, Mail, AlertTriangle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { ListChecks, Tag, Loader2, Layers, Hash, Mail, AlertTriangle, Search, Sparkles } from "lucide-react";
+import { etichettaTag } from "./leadListe";
 import { OutreachEnrollListDialog } from "./OutreachEnrollListDialog";
 import { OutreachListContactsDialog } from "./OutreachListContactsDialog";
 
@@ -14,9 +18,16 @@ import { OutreachListContactsDialog } from "./OutreachListContactsDialog";
  * il dataset): prima si raggruppava un campione da 1000 righe (PostgREST
  * max-rows) e badge/righe erano il campione, non il totale reale. Per ogni
  * lista mostriamo anche quanti sono realmente CONTATTABILI (email + no opt-out).
+ *
+ * Accanto, le LISTE AUTOMATICHE (marketing_contact_lists, si popolano con la
+ * loro regola): prima si arruolavano solo partendo da una sequenza.
  */
 
 interface ListItem { tag: string; total: number; email: number; contactable: number; }
+/** Una riga dell'elenco: un tag, oppure una lista automatica (di cui si sa solo quanti sono). */
+interface Riga { chiave: string; nome: string; tag?: string; listId?: string; total: number; contactable?: number }
+type Vista = "tag" | "liste";
+type Ordine = "grandezza" | "contattabili" | "nome";
 interface TagCounts {
   total: number;
   total_email: number;
@@ -28,6 +39,23 @@ interface TagCounts {
 }
 
 export function OutreachLists({ companyId }: { companyId: string }) {
+  const [vista, setVista] = useState<Vista>("tag");
+  const [cerca, setCerca] = useState("");
+  const [ordine, setOrdine] = useState<Ordine>("grandezza");
+  const automatiche = useQuery({
+    queryKey: ["outreach-liste-automatiche", companyId],
+    enabled: vista === "liste",
+    staleTime: 60_000,
+    queryFn: async (): Promise<Riga[]> => {
+      const { data, error } = await supabase.from("marketing_contact_lists")
+        .select("id,name,marketing_contact_list_members(count)").eq("company_id", companyId);
+      if (error) throw error;
+      return (data ?? []).map((l) => ({
+        chiave: l.id, listId: l.id, nome: l.name,
+        total: (l.marketing_contact_list_members as unknown as { count: number }[])[0]?.count ?? 0,
+      }));
+    },
+  });
   const q = useQuery({
     queryKey: ["outreach-lists", companyId],
     staleTime: 60_000,
@@ -56,7 +84,16 @@ export function OutreachLists({ companyId }: { companyId: string }) {
 
   const d = q.data;
   const fmt = (n: number) => n.toLocaleString("it-IT");
-  const maxList = d ? Math.max(1, ...d.lists.map((l) => l.total), d.untagged) : 1;
+  const attiva = vista === "tag" ? q : automatiche;
+  const tutte: Riga[] = vista === "tag"
+    ? (d?.lists ?? []).map((l) => ({ chiave: l.tag, tag: l.tag, nome: etichettaTag(l.tag), total: l.total, contactable: l.contactable }))
+    : automatiche.data ?? [];
+  const ago = cerca.trim().toLowerCase();
+  const righe = tutte
+    .filter((l) => !ago || l.nome.toLowerCase().includes(ago) || (l.tag ?? "").toLowerCase().includes(ago))
+    .sort((a, b) => (ordine === "nome" ? 0 : ordine === "contattabili" && vista === "tag"
+      ? (b.contactable ?? 0) - (a.contactable ?? 0) : b.total - a.total) || a.nome.localeCompare(b.nome, "it"));
+  const maxList = Math.max(1, ...tutte.map((l) => l.total));
 
   return (
     <section className="rounded-xl border border-border bg-card shadow-sm">
@@ -67,49 +104,71 @@ export function OutreachLists({ companyId }: { companyId: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold leading-tight">Le tue liste</h3>
-          <p className="text-xs text-muted-foreground">Contatti raggruppati per tag</p>
+          <p className="text-xs text-muted-foreground max-sm:hidden">Clicca una lista per vedere chi c'è dentro</p>
         </div>
         {d && (
           <div className="flex shrink-0 items-center gap-1.5">
             <Badge variant="secondary" className="gap-1 font-normal tabular-nums" title="Contatti totali">
-              <Layers className="h-3 w-3" />{fmt(d.total)}
+              <Layers className="h-3 w-3" aria-hidden />{fmt(d.total)}<span className="max-sm:sr-only">contatti</span>
             </Badge>
-            <Badge variant="outline" className="gap-1 font-normal tabular-nums text-emerald-600" title="Con email e senza opt-out">
-              <Mail className="h-3 w-3" />{fmt(d.total_contactable)}
+            <Badge variant="outline" className="gap-1 font-normal tabular-nums text-emerald-600" title="Con email e non disiscritti">
+              <Mail className="h-3 w-3" aria-hidden />{fmt(d.total_contactable)}<span className="max-sm:sr-only">con email</span>
             </Badge>
           </div>
         )}
       </header>
 
-      <div className="p-4">
-        {q.isLoading ? (
+      <div className="space-y-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex gap-1" role="group" aria-label="Tipo di lista">
+            {([["tag", Tag, "Per tag"], ["liste", Sparkles, "Automatiche"]] as const).map(([v, Icona, nome]) => (
+              <Button key={v} size="sm" variant={vista === v ? "secondary" : "ghost"} aria-pressed={vista === v} className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => setVista(v)}>
+                <Icona className="h-3.5 w-3.5" /> {nome}
+              </Button>
+            ))}
+          </div>
+          <div className="relative min-w-[120px] flex-1">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca una lista…" aria-label="Cerca una lista" className="h-8 pl-8 text-xs" />
+          </div>
+          <Select value={vista === "liste" && ordine === "contattabili" ? "grandezza" : ordine} onValueChange={(v) => setOrdine(v as Ordine)}>
+            <SelectTrigger className="h-8 w-[130px] text-xs" aria-label="Ordina le liste"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="grandezza">Più grandi</SelectItem>
+              {vista === "tag" && <SelectItem value="contattabili">Più email</SelectItem>}
+              <SelectItem value="nome">Nome A-Z</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {attiva.isLoading ? (
           <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-        ) : q.isError ? (
+        ) : attiva.isError ? (
           <div className="rounded-lg border border-dashed border-red-300 bg-red-50/50 px-4 py-10 text-center dark:bg-red-950/10">
             <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-950/40">
               <AlertTriangle className="h-5 w-5" />
             </span>
             <p className="text-sm font-medium">Impossibile caricare le liste</p>
             <p className="mt-1 text-xs text-muted-foreground">Riprova tra un istante.</p>
-            <Button size="sm" variant="outline" className="mt-3" onClick={() => q.refetch()}>Riprova</Button>
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => void attiva.refetch()}>Riprova</Button>
           </div>
-        ) : !d || (d.lists.length === 0 && d.untagged === 0) ? (
+        ) : tutte.length === 0 && !(vista === "tag" && d?.untagged) ? (
           <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
             <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
               <Tag className="h-5 w-5" />
             </span>
             <p className="text-sm font-medium">Nessuna lista ancora</p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Importa un CSV con un tag di lista per crearne una.
+              {vista === "tag" ? "Importa un file con un nome di lista per crearne una." : "Le liste automatiche si creano da Contatti → Liste."}
             </p>
           </div>
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-4">
             {/* righe lista — clic apre i contatti; contattabili accanto al totale */}
             <div className="overflow-hidden rounded-lg border border-border">
-              <ListRows lists={d.lists} maxList={maxList} companyId={companyId} fmt={fmt} />
-              {d.untagged > 0 && (
-                <div className={`flex items-center gap-3 px-3 py-2.5 text-muted-foreground ${d.lists.length > 0 ? "border-t border-border" : ""}`}>
+              <ListRows key={vista} lists={righe} maxList={maxList} companyId={companyId} fmt={fmt} />
+              {righe.length === 0 && ago && <p className="px-3 py-8 text-center text-sm text-muted-foreground">Nessuna lista con «{cerca.trim()}».</p>}
+              {vista === "tag" && !ago && !!d?.untagged && (
+                <div className={`flex items-center gap-3 px-3 py-2.5 text-muted-foreground ${tutte.length > 0 ? "border-t border-border" : ""}`}>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted">
                     <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" />
                   </span>
@@ -120,19 +179,19 @@ export function OutreachLists({ companyId }: { companyId: string }) {
             </div>
 
             {/* legenda barra due toni */}
-            <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+            {vista === "tag" && <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-500/80" /> contattabili via email
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-primary/25" /> senza email / opt-out
+                <span className="h-2 w-2 rounded-full bg-primary/25" /> senza email o disiscritti
               </span>
-            </div>
+            </div>}
 
             {/* breakdown sorgente — solo le rilevanti; la coda lunga di sorgenti
                 minime (test, form una-tantum…) si collassa in "+N altre" per
                 togliere rumore. */}
-            <SourceBreakdown sources={d.sources} fmt={fmt} />
+            {vista === "tag" && d && <SourceBreakdown sources={d.sources} fmt={fmt} />}
           </div>
         )}
       </div>
@@ -190,12 +249,12 @@ function SourceBreakdown({ sources, fmt }: { sources: { source: string; total: n
  * soglia render piatto. Stessa riga (`ListRow`) in entrambi i rami (DRY).
  */
 const VIRTUALIZE_AT = 40;
-const LIST_ROW_H = 51;
+const LIST_ROW_H = 53;
 
 function ListRows({
   lists, maxList, companyId, fmt,
 }: {
-  lists: ListItem[];
+  lists: Riga[];
   maxList: number;
   companyId: string;
   fmt: (n: number) => string;
@@ -206,14 +265,14 @@ function ListRows({
     getScrollElement: () => parentRef.current,
     estimateSize: () => LIST_ROW_H,
     overscan: 8,
-    getItemKey: (i) => lists[i]?.tag ?? i,
+    getItemKey: (i) => lists[i]?.chiave ?? i,
   });
 
   if (lists.length <= VIRTUALIZE_AT) {
     return (
       <>
         {lists.map((l, i) => (
-          <ListRow key={l.tag} l={l} maxList={maxList} companyId={companyId} fmt={fmt} bordered={i > 0} />
+          <ListRow key={l.chiave} l={l} maxList={maxList} companyId={companyId} fmt={fmt} bordered={i > 0} />
         ))}
       </>
     );
@@ -244,7 +303,7 @@ function ListRows({
 function ListRow({
   l, maxList, companyId, fmt, bordered,
 }: {
-  l: ListItem;
+  l: Riga;
   maxList: number;
   companyId: string;
   fmt: (n: number) => string;
@@ -255,45 +314,48 @@ function ListRow({
   // Quota contattabili DENTRO la barra (due toni): verde = con email e senza
   // opt-out, chiaro = il resto. A colpo d'occhio si vede quanto della lista è
   // davvero lavorabile via email (stile analytics Instantly).
-  const contactablePct = l.total > 0 ? Math.round((l.contactable / l.total) * 100) : 0;
+  const contactablePct = l.total > 0 && l.contactable != null ? Math.round((l.contactable / l.total) * 100) : 0;
+  const Icona = l.listId ? Sparkles : Tag;
 
   return (
     <>
-      <div className={`group flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted/50 ${bordered ? "border-t border-border" : ""}`}>
+      <div className={`group flex items-center gap-2 px-3 py-2.5 transition-colors hover:bg-muted/50 sm:gap-3 ${bordered ? "border-t border-border" : ""}`}>
         {/* area cliccabile → drill-down contatti */}
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
-          title={`Vedi i contatti della lista "${l.tag}" — ${contactablePct}% contattabile via email`}
+          title={`Vedi i contatti di «${l.nome}»${l.contactable != null ? ` — ${contactablePct}% contattabile via email` : ""}${l.tag && l.tag !== l.nome ? ` (tag ${l.tag})` : ""}`}
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Tag className="h-3.5 w-3.5" />
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary max-sm:hidden">
+            <Icona className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-medium leading-tight group-hover:text-primary">{l.tag}</div>
+            <div className="truncate text-sm font-medium leading-tight group-hover:text-primary">{l.nome}</div>
             <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${pct}%` }}>
                 <span className="h-full bg-emerald-500/80" style={{ width: `${contactablePct}%` }} />
-                <span className="h-full flex-1 bg-primary/25" />
+                <span className={cn("h-full flex-1", l.contactable == null ? "bg-primary/50" : "bg-primary/25")} />
               </div>
             </div>
           </div>
         </button>
         <div className="shrink-0 text-right">
           <div className="text-sm font-semibold tabular-nums text-foreground">{fmt(l.total)}</div>
-          <div className="text-[11px] tabular-nums text-emerald-600" title="Contattabili: con email e senza opt-out">
-            {fmt(l.contactable)} <Mail className="inline h-2.5 w-2.5" />
-          </div>
+          {l.contactable != null && <div className="text-[11px] tabular-nums text-emerald-600" title="Con email e non disiscritti">
+            {fmt(l.contactable)} <Mail className="inline h-2.5 w-2.5" aria-label="con email" />
+          </div>}
         </div>
-        <OutreachEnrollListDialog companyId={companyId} tag={l.tag} count={l.total} contactable={l.contactable} />
+        <OutreachEnrollListDialog companyId={companyId} lista={l.listId ? { nome: l.nome, listId: l.listId } : { nome: l.nome, tag: l.tag ?? l.nome }} count={l.total} contactable={l.contactable} />
       </div>
       {open && (
         <OutreachListContactsDialog
           open={open}
           onOpenChange={setOpen}
           companyId={companyId}
+          nome={l.nome}
           tag={l.tag}
+          listId={l.listId}
           total={l.total}
           contactable={l.contactable}
         />

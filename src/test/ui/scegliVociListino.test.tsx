@@ -8,7 +8,11 @@ import { insiemeVoci, leggiPrezzo, leggiQuantita, totaleScelte, voceGiaPresente,
 const TARIFFE = vi.hoisted(() => Array.from({ length: 60 }, (_, i) => ({
   id: `t${i}`, nome: i === 0 ? "Platea in cemento" : i === 1 ? "Tinteggiatura" : `Voce ${i}`, codice: `C${i}`, tipo: "posa", unita_fatturazione: "mq", prezzo_vendita: 10,
   gruppo: i === 0 ? "strutture" : i === 1 ? "tinteggiature" : "altro",
-})));
+  modulo: null as string | null,
+})).concat([
+  // Voce di «Manodopera e servizi» con l'area di un modulo: arriva dai capitoli del suo listino.
+  { id: "t-bagno", nome: "Posa piatto doccia del listino bagni", codice: "B1", tipo: "posa", unita_fatturazione: "cad", prezzo_vendita: 90, gruppo: "altro", modulo: "bgn" },
+]));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/useProdottiListino", () => ({ useProdottiListino: () => ({ data: [{ id: "p1", nome: "Parquet rovere", modo: "mq", prezzo_vendita: 50, posa_vendita: 10, prezzo_acquisto: 20, posa_costo: 5, unita: "mq", immagine_url: null as string | null, descrizione: "Rovere" }], isFetching: false }) }));
@@ -93,6 +97,13 @@ describe("la schermata", () => {
     expect(within(nav).getByText("Strutture")).toBeTruthy();
     expect(within(nav).getByText("58")).toBeTruthy();
     expect(within(nav).getByText("Demolizioni")).toBeTruthy();
+  });
+  it("una voce che sta nel listino di un modulo non compare anche fra le voci dell'azienda", async () => {
+    apri();
+    await screen.findByText("Voce 45");
+    expect(screen.queryByText("Posa piatto doccia del listino bagni")).toBeNull();
+    // E i conti dei gruppi non la contano.
+    expect(within(screen.getByRole("navigation", { name: "Gruppi del listino" })).getByText("58")).toBeTruthy();
   });
   it("cliccando un gruppo si vedono solo le sue voci", async () => {
     apri();
@@ -277,6 +288,19 @@ describe("le aggiunte al popup delle voci", () => {
     const scelta = within(ultima).getByRole("checkbox", { name: "Scegli: Lavoro 349" });
     fireEvent.click(scelta);
     expect(scelta.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("un capitolo con più voci di quante se ne caricano dice di cercare scrivendo", async () => {
+    const voci = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, descrizione: `Lavoro ${i}`, codice: null as string | null, unita_misura: "mq", prezzo_unitario: 1, costo_materiali: 0, costo_manodopera: 0 }));
+    const avviso = /Questo capitolo ha più di 1000 voci/;
+    apri({ fonti: { ...fonti, useVoci: (_t: string, c: string | null) => ({ data: c === "cap1" ? voci(1000) : [] }) } });
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Gruppi del listino" })).getByText("Demolizioni"));
+    expect(await screen.findByText(avviso)).toBeTruthy();
+    cleanup();
+    apri({ fonti: { ...fonti, useVoci: (_t: string, c: string | null) => ({ data: c === "cap1" ? voci(999) : [] }) } });
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Gruppi del listino" })).getByText("Demolizioni"));
+    await screen.findByText("Lavoro 0");
+    expect(screen.queryByText(avviso)).toBeNull();
   });
 
   it("la descrizione lunga si legge tutta sulla riga", async () => {

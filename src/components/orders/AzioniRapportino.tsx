@@ -18,14 +18,17 @@ export function AzioniRapportino({ report, orderId, onFatto, compatto }: {
   const { canApprove, annullaMutation } = useDecisioneRapportino(orderId, {
     onAnnullato: () => { setAperto(false); setMotivo(""); onFatto?.(); },
   });
-  if (!canApprove || report.annullato_at) return null;
+  if (report.annullato_at) return null;
+  if (!canApprove || !report.updated_at) return compatto ? null : <p role="status" className="text-sm text-muted-foreground">
+    {!canApprove ? t("Non hai il permesso di approvare rapportini") : "Ricarica la scheda prima di rimuovere il rapportino."}
+  </p>;
   const elimina = !report.approvato && report.stato !== "approvato";
   return <>
     {!(report.ufficio_employee_id && report.stato === "rifiutato") && <CorreggiRapportino compatto={compatto} rapportinoId={report.id} orderId={orderId} onCorretto={onFatto} />}
     {compatto
-      ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-slate-400 hover:text-red-700" disabled={!report.updated_at}
+      ? <Button type="button" size="sm" variant="ghost" className="h-9 gap-1 text-red-700 hover:text-red-700" disabled={!report.updated_at}
           aria-label={elimina ? t("Elimina rapportino") : t("Annulla rapportino")} title={elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
-          onClick={() => setAperto(true)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
+          onClick={e => { e.stopPropagation(); setAperto(true); }}><Trash2 className="h-4 w-4" aria-hidden="true" /><span className="hidden lg:inline">{elimina ? t("Elimina") : t("Annulla")}</span></Button>
       : <Button type="button" size="sm" variant="outline" className="text-red-700" disabled={!report.updated_at} onClick={() => setAperto(true)}>
           {elimina ? t("Elimina rapportino") : t("Annulla rapportino")}
         </Button>}

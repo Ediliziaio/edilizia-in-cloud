@@ -39,4 +39,14 @@ describe("conflitto di versione della programmazione", () => {
     expect([...hook.matchAll(/code\s*===\s*"(40001|PT409)"/g)]).toHaveLength(2);
     expect(hook).toMatch(/setSalvataggio\(conflittoDiVersione\(error\)/);
   });
+
+  it("dopo un conflitto si può tenere la propria versione, non solo ricaricare quella dell'altro", () => {
+    const pagina = readFileSync(resolve(radice, "src/components/programmazione/ProgrammazioneGiornata.tsx"), "utf8");
+    const hook = readFileSync(resolve(radice, "src/hooks/useProgrammazioneGiornata.ts"), "utf8");
+    // Riparte dalla versione appena riletta, altrimenti il salvataggio ritorna in conflitto.
+    expect(hook).toMatch(/const tieniLaMia = useCallback[\s\S]*refetchQueries\(\{ queryKey: chiaveQ, exact: true \}\)[\s\S]*versione: fresca\?\.versione \?\? 0[\s\S]*erroriSalvataggio\.current\.delete\(chiave\)[\s\S]*daSalvare\.current = g;\s*await salvaOra\(\)/);
+    expect(hook).toMatch(/pubblicando, ricarica, tieniLaMia,/);
+    expect(pagina).toMatch(/onTieniLaMia=\{\(\) => void dati\.tieniLaMia\(\)/);
+    expect(pagina).toContain(">Tieni la mia</button>");
+  });
 });

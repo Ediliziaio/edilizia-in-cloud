@@ -117,3 +117,16 @@ describe("Letture complete della Dashboard", () => {
     await expect(loadDashboardRows(a => Promise.resolve({ data: a ? [{ id: "0" }] : Array.from({ length: 250 }, (_, i) => ({ id: `${i}` })), error: null }))).rejects.toThrow("dati sono cambiati");
   });
 });
+
+it("cerca i dati visibili della commessa e della persona", () => {
+ const input = [{...rows[0],order:{order_code:"A01"}, assignee:{first_name:"Ada", last_name:"Rossi"}}];
+ for(const query of ["a01","ada rossi"]) expect(ids(filterDashboardTasks(input,"tutte",today,query))).toEqual(["old"]);
+ expect(filterDashboardTasks(rows,"tutte",today,"Ada")).toHaveLength(0);
+});
+
+it("trova parole distribuite fra attività, contatto e commessa anche senza accenti", () => {
+  const lavoro = { ...task("posa", null), order: {order_code: "MI-23"},
+    contatto: {id:"a", first_name: "Niccolò", last_name:"Rossi"} };
+  expect(ids(filterDashboardTasks([lavoro], "tutte", today, "niccolo  MI-23 posa"))).toEqual(["posa"]);
+  expect(filterDashboardTasks([lavoro], "tutte", today, "niccolo MI-24 posa")).toEqual([]);
+});

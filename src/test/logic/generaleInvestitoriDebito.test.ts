@@ -248,3 +248,13 @@ it("mantiene il preavviso per il rimborso parziale e lo toglie quando il prestit
   movimenti.push(mov("M", "rimborso", "2027-01-01", 1));
   expect(avvisi()).not.toContain("M scade il");
 });
+
+it("distingue gli interessi stimati dal capitale già restituito", () => {
+  const banca = fonte({ id: "M", tipo: "banca", impegno: 300000, tassoPct: 4, scadenza: "2027-01-01" });
+  const movimenti = [mov("M", "versamento", "2026-01-01", 300000), mov("M", "interessi", "2027-01-01", 11999.18),
+    mov("M", "rimborso", "2027-01-01", 300000)];
+  const avvisi = calcolaInvestitori({ fonti: [banca], movimenti, numeri: numeri(), oggi: "2027-01-31" }).avvisi.join(" ");
+  expect(avvisi).toContain("Capitale rimborsato");
+  expect(avvisi).toContain("0,82");
+  expect(avvisi).not.toContain("M scade il");
+});

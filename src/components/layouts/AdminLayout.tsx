@@ -207,7 +207,8 @@ const adminMarketingNavItems: AdminNavItem[] = [
   { title: "Outreach", url: "/admin/marketing", icon: BarChart3, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },
   { title: "Contatti & Lead", url: "/admin/marketing/contatti", icon: Users, permission: "crm_operatore", subcategory: "sa_mkt_crm" },
   { title: "Form Builder", url: "/admin/marketing/form-builder", icon: FileText, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },
-  { title: "Lead Scraper", url: "/admin/marketing/lead-scraper", icon: Search, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },
+  // Solo super admin: funzione e tabelle lead_scraper_* rifiutano chiunque altro.
+  { title: "Lead Scraper", url: "/admin/marketing/lead-scraper", icon: Search, permission: "super_admin", subcategory: "sa_mkt_crm" },
   { title: "Opportunità", url: "/admin/marketing/opportunita", icon: Target, permission: "crm_operatore", subcategory: "sa_mkt_crm" },
   { title: "Calendario", url: "/admin/marketing/calendario", icon: CalendarDays, permission: "crm_operatore", subcategory: "sa_mkt_crm" },
   { title: "Simulatore ROI", url: "/admin/marketing/simulatore-roi", icon: Calculator, permission: "can_manage_marketing", subcategory: "sa_mkt_crm" },

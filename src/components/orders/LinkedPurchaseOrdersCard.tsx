@@ -99,7 +99,6 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
       refreshMaterialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ["linked-purchase-orders", orderId] });
       queryClient.invalidateQueries({ queryKey: ["unlinked-purchase-orders", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["oes-oda", orderId] });
       toast.success(t("OdA scollegato dalla commessa"));
       setUnlinkTarget(null);
     },

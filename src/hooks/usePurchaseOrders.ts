@@ -305,9 +305,12 @@ export function usePurchaseOrderDetail(poId: string | null) {
     gcTime: 15 * 60 * 1000,
   });
 
+  type NuovaRiga = Partial<PurchaseOrderItem> & { purchase_order_id: string };
   const addItemMutation = useMutation({
-    mutationFn: async (params: Partial<PurchaseOrderItem> & { purchase_order_id: string }) => {
-      const { error } = await supabase.from("purchase_order_items").insert({
+    mutationFn: async (input: NuovaRiga | NuovaRiga[]) => {
+      const righe = Array.isArray(input) ? input : [input];
+      if (!poId || !righe.length || righe.some(r=>r.purchase_order_id!==poId)) throw new Error("Ordine non valido");
+      const { error } = await supabase.from("purchase_order_items").insert(righe.map(params => ({
         company_id: companyId!,
         purchase_order_id: params.purchase_order_id,
         description: params.description || "Nuovo articolo",
@@ -320,7 +323,7 @@ export function usePurchaseOrderDetail(poId: string | null) {
         sku: params.sku || null,
         sort_order: params.sort_order || 0,
         notes: params.notes || null,
-      });
+      })));
       if (error) throw error;
     },
     onSuccess: async () => {

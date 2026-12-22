@@ -86,9 +86,9 @@ export async function pagineDaSchede(schede:{url:string;nome:string}[]){
   for (const s of schede) {
     try {
       const immagini = await pdfUrlToImmagini(s.url);
-      for (const img of immagini) {
+      for (const [indice, img] of immagini.entries()) {
         pagine.push(
-          `<div class="page" style="display:flex;align-items:center;justify-content:center;padding:0;">` +
+          `<div class="page" data-fv-scheda="${escapeAttr(s.nome)}" data-fv-inizio="${indice}" style="display:flex;align-items:center;justify-content:center;padding:0;">` +
             `<img src="${img}" style="max-width:100%;max-height:100%;object-fit:contain;display:block;" alt="${escapeAttr(s.nome)}"/>` +
             `</div>`,
         );
@@ -129,4 +129,19 @@ function inserisciSchede(html: string, pagineSchede: string): string {
   const bodyEnd = html.lastIndexOf("</body>");
   if (bodyEnd !== -1) return html.slice(0, bodyEnd) + pagineSchede + html.slice(bodyEnd);
   return html + pagineSchede;
+}
+
+export function indiceDocumentoFv(doc: Document) {
+  const voci: { pagina: number; nome: string }[] = [];
+  let fornitura = false;
+  doc.querySelectorAll<HTMLElement>(".page").forEach((el, i) => {
+    if (!fornitura && el.querySelector(".forn-tabella")) {
+      voci.push({ pagina: i + 1, nome: "Prodotti e descrizioni" });
+      fornitura = true;
+    }
+    if (el.dataset.fvInizio === "0") {
+      voci.push({ pagina: i + 1, nome: el.dataset.fvScheda || "Scheda tecnica" });
+    }
+  });
+  return voci;
 }

@@ -86,6 +86,11 @@ const SERVIZI_RAPIDI: Array<{
   { tipo: "allargamento_foro",tariffaTipo: null,          label: "Allargamento foro",      unita: "pz",      emoji: "🔨" },
 ];
 
+/** Le unità di un servizio, col nome che legge chi compila. */
+const UNITA_SERVIZIO: Record<string, string> = {
+  a_corpo: "a corpo", pz: "al pezzo", ml: "al metro", mq: "al m²", h: "all'ora", giorno: "al giorno", piano: "al piano",
+};
+
 export function ServiziSection({ progettoId, detail }: Props) {
   const tr = useT();
   const addMut = useAddManodopera(progettoId);
@@ -183,7 +188,7 @@ export function ServiziSection({ progettoId, detail }: Props) {
       prezzo_unitario_vendita: t.prezzo_vendita != null ? Number(t.prezzo_vendita) : null,
       position: righe.length,
     });
-    setTariffaPickerOpen(false);
+    // Il popup resta aperto: di solito i servizi sono più d'uno (trasporto, tiro al piano, ENEA…).
     // Feedback coerente con handleAddQuick: l'utente vede subito che il
     // prezzo è stato impostato e da dove proviene.
     toast.success(tr("{nome} aggiunto", { nome: String(t.nome ?? "") }), {
@@ -278,7 +283,7 @@ export function ServiziSection({ progettoId, detail }: Props) {
           className="flex-1 gap-1"
           disabled={addMut.isPending}
         >
-          <Plus className="h-4 w-4" /> {tr("Voce custom")}
+          <Plus className="h-4 w-4" /> {tr("Servizio scritto a mano")}
         </Button>
       </div>
 
@@ -296,7 +301,7 @@ export function ServiziSection({ progettoId, detail }: Props) {
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-xs">{tr("Descrizione")}</TableHead>
-                  <TableHead className="text-xs w-20">{tr("Unità")}</TableHead>
+                  <TableHead className="text-xs w-32">{tr("Unità")}</TableHead>
                   <TableHead className="text-xs w-20">{tr("Q.tà")}</TableHead>
                   <TableHead className="text-xs w-28">{tr("€ vendita")}</TableHead>
                   <TableHead className="text-xs w-28">{tr("Totale")}</TableHead>
@@ -315,8 +320,11 @@ export function ServiziSection({ progettoId, detail }: Props) {
                       <TableCell>
                         <div className="space-y-1">
                           <Input
-                            defaultValue={r.descrizione}
-                            onBlur={(e) => onPatch(r.id, { descrizione: e.target.value || "Voce" })}
+                            defaultValue={r.descrizione === "Servizio personalizzato" ? "" : r.descrizione}
+                            // La voce scritta a mano nasce senza nome: il cursore è già qui, basta scrivere.
+                            autoFocus={r.descrizione === "Servizio personalizzato"}
+                            placeholder={tr("Che servizio è? Es. Trasporto fuori zona")}
+                            onBlur={(e) => { if (e.target.value !== r.descrizione && (e.target.value || r.descrizione !== "Servizio personalizzato")) onPatch(r.id, { descrizione: e.target.value || "Voce" }); }}
                             className="h-8 text-xs"
                           />
                           {isLinked && (
@@ -332,19 +340,24 @@ export function ServiziSection({ progettoId, detail }: Props) {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <div className="relative">
-                          <Input
-                            defaultValue={r.unita ?? ""}
-                            onBlur={(e) => onPatch(r.id, { unita: e.target.value || null })}
-                            placeholder={tr("pz")}
-                            className={`h-8 text-xs w-16 ${isLinked ? "pr-5 bg-slate-50 cursor-not-allowed" : ""}`}
-                            readOnly={isLinked}
-                            title={isLinked ? tr("Unità gestita dal listino tariffe. Sgancia per modificare.") : undefined}
-                          />
-                          {isLinked && (
-                            <Lock className="absolute right-1 top-1/2 -translate-y-1/2 h-3 w-3 text-orange-500 pointer-events-none" />
-                          )}
-                        </div>
+                        {/* Unità con il suo nome («a corpo», «pezzo»), non la sigla interna tagliata in un campo stretto. */}
+                        {isLinked ? (
+                          <span className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md border bg-slate-50 px-2 text-xs text-slate-700" title={tr("Unità gestita dal listino tariffe. Sgancia per modificare.")}>
+                            {UNITA_SERVIZIO[r.unita ?? ""] ? tr(UNITA_SERVIZIO[r.unita ?? ""]) : r.unita || "—"}
+                            <Lock className="h-3 w-3 text-orange-500" />
+                          </span>
+                        ) : (
+                          <select
+                            aria-label={tr("Unità")}
+                            value={r.unita ?? ""}
+                            onChange={(e) => onPatch(r.id, { unita: e.target.value || null })}
+                            className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                          >
+                            {!r.unita && <option value="">—</option>}
+                            {r.unita && !UNITA_SERVIZIO[r.unita] && <option value={r.unita}>{r.unita}</option>}
+                            {Object.entries(UNITA_SERVIZIO).map(([valore, nome]) => <option key={valore} value={valore}>{tr(nome)}</option>)}
+                          </select>
+                        )}
                       </TableCell>
                       <TableCell>
                         <CampoNumeroVivo
@@ -363,7 +376,8 @@ export function ServiziSection({ progettoId, detail }: Props) {
                             type="number" step={0.01}
                             defaultValue={r.prezzo_unitario_vendita ?? ""}
                             onBlur={(e) => onPatch(r.id, { prezzo_unitario_vendita: e.target.value ? Number(e.target.value) : null })}
-                            className={`h-8 text-xs w-24 ${isLinked ? "pr-6 bg-slate-50 cursor-not-allowed" : ""}`}
+                            placeholder={tr("es. 850")}
+                            className={`h-8 text-xs w-24 ${isLinked ? "pr-6 bg-slate-50 cursor-not-allowed" : r.prezzo_unitario_vendita == null ? "border-amber-400 bg-amber-50/60" : ""}`}
                             readOnly={isLinked}
                             title={isLinked ? tr("Prezzo gestito dal listino tariffe. Sgancia per modificare.") : undefined}
                           />
@@ -440,6 +454,7 @@ export function ServiziSection({ progettoId, detail }: Props) {
         }}
         onSelect={handlePickTariffa}
         initialFilter={pickerInitialFilter}
+        giaNelPreventivo={righe.map((r) => r.tariffa_id).filter(Boolean) as string[]}
       />
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
@@ -469,8 +484,10 @@ export function ServiziSection({ progettoId, detail }: Props) {
 // ─── TariffaPickerDialog inline ─────────────────────────────────────────────
 
 function TariffaPickerDialog({
-  open, onOpenChange, onSelect, initialFilter,
+  open, onOpenChange, onSelect, initialFilter, giaNelPreventivo,
 }: {
+  /** Le tariffe già usate in questo preventivo: si segnano, e si vede cosa si è appena aggiunto. */
+  giaNelPreventivo: string[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (t: TariffaMinimal) => void;
@@ -500,6 +517,15 @@ function TariffaPickerDialog({
   }, [open, initialFilter]);
 
   const { data: tariffe = [], isLoading } = useTariffeManodopera(debounced);
+  // Quante ce n'erano all'apertura: la differenza è ciò che si è aggiunto in questa visita.
+  const [allApertura, setAllApertura] = useState(0);
+  const [eraAperto, setEraAperto] = useState(false);
+  if (open !== eraAperto) {
+    setEraAperto(open);
+    if (open) setAllApertura(giaNelPreventivo.length);
+  }
+  const aggiunte = Math.max(0, giaNelPreventivo.length - allApertura);
+  const quante = (id: string) => giaNelPreventivo.filter((x) => x === id).length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -507,7 +533,8 @@ function TariffaPickerDialog({
         <DialogHeader>
           <DialogTitle>{tr("Seleziona dal listino tariffe")}</DialogTitle>
           <DialogDescription>
-            {tr("Tariffe configurate in Impostazioni → Listino → Manodopera e servizi. Filtra per cercare servizi (trasporto, ENEA, ecc.).")}
+            {tr("Tocca un servizio per aggiungerlo: puoi sceglierne più di uno. Quantità e prezzo si cambiano poi nella riga.")}{" "}
+            <span className="text-muted-foreground/80">{tr("Le tariffe si configurano in Impostazioni → Listino → Manodopera e servizi.")}</span>
           </DialogDescription>
         </DialogHeader>
 
@@ -541,7 +568,7 @@ function TariffaPickerDialog({
                 <li key={t.id}>
                   <button
                     onClick={() => onSelect(t)}
-                    className="w-full text-left p-3 rounded-md hover:bg-orange-50/60 focus:bg-orange-50 focus:outline-none transition"
+                    className={"w-full text-left p-3 rounded-md hover:bg-orange-50/60 focus:bg-orange-50 focus:outline-none transition " + (quante(t.id) > 0 ? "bg-emerald-50/50" : "")}
                   >
                     <div className="flex justify-between items-start gap-3">
                       <div className="flex-1 min-w-0">
@@ -556,14 +583,22 @@ function TariffaPickerDialog({
                           {t.unita && (
                             <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">{tr("per {data}", { data: String(t.unita ?? "") })}</span>
                           )}
+                          {quante(t.id) > 0 && (
+                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">
+                              ✓ {quante(t.id) === 1 ? tr("Nel preventivo") : tr("Nel preventivo × {n}", { n: quante(t.id) })}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        {t.prezzo_vendita != null && (
+                        {t.prezzo_vendita != null ? (
                           <p className="text-sm font-bold text-orange-600 tabular-nums">
                             € {Number(t.prezzo_vendita).toLocaleString(intlCampo(), { minimumFractionDigits: 2, useGrouping: true })}
                           </p>
+                        ) : (
+                          <p className="text-[11px] font-medium text-amber-700">{tr("prezzo da scrivere")}</p>
                         )}
+                        <p className="mt-1 text-[11px] font-semibold text-orange-700">+ {tr("Aggiungi")}</p>
                       </div>
                     </div>
                   </button>
@@ -573,8 +608,15 @@ function TariffaPickerDialog({
           )}
         </div>
 
-        <div className="flex justify-end pt-2 border-t">
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>{tr("Annulla")}</Button>
+        <div className="flex items-center justify-between gap-3 pt-2 border-t">
+          <p className="text-xs text-muted-foreground">
+            {aggiunte > 0
+              ? <span className="font-medium text-emerald-700">{aggiunte === 1 ? tr("1 servizio aggiunto") : tr("{n} servizi aggiunti", { n: aggiunte })}</span>
+              : !isLoading && tariffe.length > 0 ? (tariffe.length === 1 ? tr("1 tariffa") : tr("{n} tariffe", { n: tariffe.length })) : null}
+          </p>
+          {aggiunte > 0
+            ? <Button className="bg-orange-500 hover:bg-orange-600" onClick={() => onOpenChange(false)}>{tr("Fatto")}</Button>
+            : <Button variant="ghost" onClick={() => onOpenChange(false)}>{tr("Annulla")}</Button>}
         </div>
       </DialogContent>
     </Dialog>

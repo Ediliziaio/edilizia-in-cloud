@@ -49,6 +49,11 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     () => [...economia.perFase.values()].filter((f) => f.costoPrevisto <= 0 || f.costoIncompleto).length,
     [economia],
   );
+  // Una riga per lavorazione: il controllo di affidabilità del conto dice quali non hanno un previsto.
+  const perLavorazione = useMemo(() => phases.map((p) => {
+    const e = economia.perFase.get(p.id);
+    return { id: p.id, nome: p.name, costoPrevisto: e?.costoPrevisto ?? 0, costoIncompleto: !!e?.costoIncompleto, venduto: e?.venduto ?? null };
+  }), [phases, economia]);
   // Per macro-voce (materiali, persone, ditte): il conto economico della commessa le confronta col consuntivo.
   const previsto = useMemo(() => ({
     materiali: economia.totaleFasi.previsto.materiali + economia.senzaFase.previsto.materiali,
@@ -56,11 +61,13 @@ export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
     ditte: economia.totaleFasi.previsto.ditte + economia.senzaFase.previsto.ditte,
   }), [economia]);
   return {
+    fonti: { phases, materials, allAssignments, vociPreviste: voci.data },
     previsto,
     costo: economia.totaleFasi.costoPrevisto + economia.senzaFase.costoPrevisto,
     senzaFaseIncompleto: economia.senzaFase.costoIncompleto,
     lavorazioni: phases.length,
     lavorazioniSenzaPrevisto,
+    perLavorazione,
     isLoading: isLoading || voci.isLoading || piano.carica || (conPiani && sotto.isLoading),
     isError: isError || voci.isError || !!piano.errore || (conPiani && sotto.isError),
   };

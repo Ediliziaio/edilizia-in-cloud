@@ -65,8 +65,8 @@ export function LetturaAppunti({esito, inAttesa, seleziona, aggiorna}:Props) {
               className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 font-medium text-blue-800 hover:bg-blue-50"
               onClick={()=>cambia(modifica===r?null:r)}><Pencil size={12}/>Orario</button>}
           </div>
-          {problemi.map((c,i)=><div key={i} role="status" className="flex items-start gap-2 rounded-lg bg-orange-50 px-2 py-2 text-orange-950">
-            <AlertTriangle size={15} className="shrink-0 text-orange-700"/>
+          {problemi.map((c,i)=><div key={i} role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 px-2 py-2 text-amber-950">
+            <AlertTriangle size={15} className="shrink-0 text-amber-700"/>
             <span><strong>{c.risorse}</strong> · Sovrapposizione con {c.altro} dalle <strong>{c.da}</strong> alle <strong>{c.a}</strong></span>
           </div>)}
           {fascia && aggiorna && modifica===r && !inAttesa && <Orario fascia={fascia} chiudi={()=>cambia(null)}

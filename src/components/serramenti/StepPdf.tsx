@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {pianoRateValido} from "@/lib/serramenti/importiRatePdf";
 /**
  * StepPdf — Step 8 wizard: PDF del preventivo e link per la firma del cliente.
@@ -75,11 +76,17 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
   const modelloDelDocumento = quoteModelTemplate(p) ?? template ?? null;
   // L'anagrafica dell'azienda del preventivo, anche per un super admin entrato in un'altra.
   const { data: company } = useAziendaPerPdf(detail.progetto.company_id);
+  // Quale copia si scarica: il preventivo completo, o la copia senza prezzi (prodotti, disegni e lavori).
+  const [copia, setCopia] = useState<"prezzi" | "senza">("prezzi");
+  // Due preferenze di chi scarica, ricordate su questo computer: valgono per il file scaricato e per «Anteprima PDF».
+  const [conData, setConData] = useState(() => localStorage.getItem("sr_pdf_con_data") !== "no");
+  const [conPassi, setConPassi] = useState(() => localStorage.getItem("sr_pdf_con_passi") !== "no");
+  const ricorda = (chiave: string, acceso: boolean) => { try { localStorage.setItem(chiave, acceso ? "si" : "no"); } catch { /* memoria piena o spenta: vale per questa volta */ } };
   const handleDownloadNative = () => {
-    void downloadPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true });
+    void downloadPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true, senzaPrezzi: copia === "senza", senzaData: !conData, senzaPassi: !conPassi });
   };
   const handlePreviewNative = () => {
-    void previewPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true });
+    void previewPDF({ detail, template: template ?? null, company: company ?? null, useFreshTemplate: true, senzaPrezzi: copia === "senza", senzaData: !conData, senzaPassi: !conPassi });
   };
 
   // Preventivo da mandare al cliente: PDF con impronta, codice via email, firma (InviaFirmaCard).
@@ -315,8 +322,8 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
 
       {/* Genera PDF nativo A4 (RACCOMANDATO) */}
       <SrCard
-        title={t("Scarica PDF da inviare al cliente")}
-        description={t("PDF A4 pronto da stampare o allegare via email. Include anagrafica, totale preventivo, modalità di pagamento, composizione dell’offerta e render.")}
+        title={t("Scarica il PDF")}
+        description={t("A4, pronto da stampare o allegare. Scegli quale copia ti serve.")}
         icon={<Download className="h-4 w-4" />}
         className="max-md:hidden"
       >
@@ -325,6 +332,43 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
             {erroriCount === 1 ? t("⚠️ Completa prima l'elemento mancante nella checklist sopra.") : t("⚠️ Completa prima i {n} elementi mancanti nella checklist sopra.", { n: erroriCount })}
           </SrCallout>
         )}
+
+        <div role="radiogroup" aria-label={t("Quale copia")} className="mb-3 grid gap-2 sm:grid-cols-2">
+          {([
+            { id: "prezzi", titolo: t("Con i prezzi"), testo: t("Il preventivo completo da mandare al cliente: prodotti, totale, pagamenti e pagine da firmare.") },
+            { id: "senza", titolo: t("Senza prezzi"), testo: t("Prodotti, disegni, schede e lavori. Niente pagina economica né firme: per il tecnico, il posatore o una prima visione.") },
+          ] as const).map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={copia === o.id}
+              onClick={() => setCopia(o.id)}
+              className={"rounded-md border px-3 py-2.5 text-left transition-colors " + (copia === o.id ? "border-orange-400 bg-orange-50 ring-1 ring-orange-300" : "border-slate-200 bg-white hover:bg-slate-50")}
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <span className={"flex h-4 w-4 items-center justify-center rounded-full border " + (copia === o.id ? "border-orange-500" : "border-slate-300")}>
+                  {copia === o.id && <span className="h-2 w-2 rounded-full bg-orange-500" />}
+                </span>
+                {o.titolo}
+              </span>
+              <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{o.testo}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 rounded-md border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-700">
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-orange-500" checked={conData}
+              onChange={(e) => { setConData(e.target.checked); ricorda("sr_pdf_con_data", e.target.checked); }} />
+            {t("Scrivi la data sul documento")}
+          </label>
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="h-4 w-4 accent-orange-500" checked={conPassi}
+              onChange={(e) => { setConPassi(e.target.checked); ricorda("sr_pdf_con_passi", e.target.checked); }} />
+            {t("Metti la pagina finale «Il prossimo passo»")}
+          </label>
+        </div>
 
         <div className="flex flex-col sm:flex-row gap-2 mb-3">
           {/* Niente scarico su telefono: resta l'anteprima, che con flex-1
@@ -341,7 +385,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              {t("Scarica PDF (A4)")}
+              {copia === "senza" ? t("Scarica senza prezzi") : t("Scarica PDF (A4)")}
             </Button>
           )}
           <Button
@@ -355,8 +399,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
           </Button>
         </div>
         <p className="text-[11px] text-muted-foreground mb-2">
-          {t("⚡ Generato direttamente nel browser, senza attese server. File pronto da")}{" "}
-          <strong>{t("allegare via email")}</strong> {t("o")} <strong>{t("stampare")}</strong>.
+          {t("L'aspetto del documento (copertina, pagine, colori) è quello del modello: si cambia da «Modello PDF», in alto.")}
         </p>
       </SrCard>
 
@@ -364,7 +407,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
       {/* Ciclo di chiusura come negli altri preventivatori: invio tracciato, anteprima
           e codice di firma via email, reminder di scadenza (quoteBridge, moduleKey «sr»). */}
       {p.company_id && (
-        <InviaFirmaCard commerciale={{ righe: detail.serramenti, prezzoManuale: p.prezzo_manuale, scadenze: rate,
+        <InviaFirmaCard statoProgetto={p.stato} commerciale={{ righe: detail.serramenti, prezzoManuale: p.prezzo_manuale, scadenze: rate,
           condizioni: p.condizioni_nel_pdf, condizioniModello: modelloDelDocumento?.condizioni_legali_attivo, finanziamentoDaRicalcolare: pianoSulTotaleVecchio }}
           nomeModello={p.modello_snapshot?.modelId || "Serramenti"}
           companyId={p.company_id}

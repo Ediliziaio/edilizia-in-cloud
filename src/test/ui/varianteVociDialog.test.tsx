@@ -6,7 +6,8 @@ import { changeFormControl } from "@/test/helpers/changeFormControl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { VarianteVociDialog, righeVariante } from "@/components/orders/VarianteVociDialog";
+import { righeVariante } from "@/lib/subappaltatori/righeVariante";
+import { VarianteVociDialog } from "@/components/orders/VarianteVociDialog";
 import type { AffidamentoChiFaCosa } from "@/lib/subappaltatori/affidamentiCommessa";
 
 const finto = vi.hoisted(() => {

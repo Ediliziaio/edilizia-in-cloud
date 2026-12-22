@@ -38,7 +38,7 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-2 py-1.5">
         <Link
           to={`/azienda/ordini/${g.id}`}
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted"
+          className="inline-flex min-w-0 max-w-[22rem] items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted" title={[g.codice, g.nome].filter(Boolean).join(" · ")}
         >
           <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <Layers className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -48,11 +48,27 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
           </span>
         </Link>
         {sulValore !== null && (
-          <span className="text-xs tabular-nums text-muted-foreground">
+          <span className="hidden whitespace-nowrap text-xs tabular-nums text-muted-foreground 2xl:inline">
             {t("{importo} · {perc}% di {valore}", { importo: formattaEuro(figlia!.importo!), perc: Math.round(sulValore), valore: formattaEuro(valore!) })}
           </span>
         )}
         {g.modello === "appalto" && r?.permessi.importi && <Link to={`/azienda/ordini/${g.id}?scheda=contratto`} className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-primary hover:bg-muted"><FileText className="h-3.5 w-3.5" aria-hidden="true" />{t("Contratto della commessa principale")}</Link>}
+
+        {mostraQuota && (
+          // La parte dei costi registrati sulla generale (terreno, oneri, costi di cantiere) che tocca a questa commessa.
+          // Sulla stessa riga del percorso (19/12/2026): prima era un riquadro a parte.
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-l pl-3 text-xs [&>span]:whitespace-nowrap">
+            <span title={t("({perc}% di {totale}, {criterio})", { perc: Math.round(quota!.parte * 1000) / 10, totale: formattaEuro(quote!.totale), criterio: nomeCriterio(quote!.criterio) })}>
+              {t("Quota dei costi comuni:")} <span className="font-medium tabular-nums">{formattaEuro(quota!.importo)}</span>
+            </span>
+            {figlia?.margine != null && pieno !== null && (
+              <span>
+                {t("Margine diretto")} <span className="tabular-nums">{formattaEuro(figlia.margine)}</span> {t("→ margine pieno")}{" "}
+                <span className={cn("font-semibold tabular-nums", pieno < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>{formattaEuro(pieno)}</span>
+              </span>
+            )}
+          </span>
+        )}
 
         {g.sorelle.length > 1 && indice >= 0 && (
           <div className="ml-auto flex items-center gap-1">
@@ -91,21 +107,6 @@ export function PercorsoGenerale({ orderId }: { orderId: string }) {
           <p>{t("Costi comuni non disponibili. Il margine pieno sarà visibile dopo l’aggiornamento.")}</p>
           <Button size="sm" variant="outline" disabled={ricarica} onClick={() => void riprova()}>{t("Riprova")}</Button>
         </div>
-      )}
-      {mostraQuota && (
-        // La parte dei costi registrati sulla generale (terreno, oneri, costi di cantiere) che tocca a questa commessa.
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg border border-dashed bg-muted/30 px-3 py-1.5 text-xs">
-          <span>
-            {t("Quota dei costi comuni:")} <span className="font-medium tabular-nums">{formattaEuro(quota!.importo)}</span>
-            <span className="text-muted-foreground"> {t("({perc}% di {totale}, {criterio})", { perc: Math.round(quota!.parte * 1000) / 10, totale: formattaEuro(quote!.totale), criterio: nomeCriterio(quote!.criterio) })}</span>
-          </span>
-          {figlia?.margine != null && pieno !== null && (
-            <span>
-              {t("Margine diretto")} <span className="tabular-nums">{formattaEuro(figlia.margine)}</span> {t("→ margine pieno")}{" "}
-              <span className={cn("font-semibold tabular-nums", pieno < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400")}>{formattaEuro(pieno)}</span>
-            </span>
-          )}
-        </p>
       )}
     </nav>
   );

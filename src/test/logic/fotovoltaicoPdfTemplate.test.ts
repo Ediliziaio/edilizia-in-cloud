@@ -125,8 +125,9 @@ describe("fotovoltaico PDF template", () => {
   });
   it('risolve i campi del contratto anche nell’anteprima locale senza invocare il server',()=>{
     const data=basePdfData();
-    data.template={...data.template,condizioni_legali_attivo:true,condizioni_legali_testo:'<p>Cliente {{cliente.nome_completo}} · Preventivo {{preventivo.numero}}</p>'};
+    data.template={...data.template,condizioni_legali_attivo:true,condizioni_legali_testo:'<p>Cliente {{cliente.nome_completo}} · Preventivo {{preventivo.numero}} (IVA {{preventivo.iva}})</p>'};
     const html=renderFvPdfHtml(data);
+    expect(html).toContain(`(IVA ${data.costi.iva_perc}%)`);
     expect(html).not.toContain('{{cliente.nome_completo}}');
     expect(html).not.toContain('{{preventivo.numero}}');
     expect(html).toContain(`${data.cliente.nome} ${data.cliente.cognome}`);
@@ -1158,4 +1159,11 @@ it("il tetto dalla mappa esce in pianta e 3D anche con anteprima satellitare dis
   expect(getFvPdfRenderedPagesCount(soloFoto)).toBe((htmlSoloFoto.match(/class="page"/g)??[]).length);
   const nessuna = {...soloFoto,progetto:{...d.progetto,layout_overlay:{...piano,vistePdf:{satellite:false,pianta:false,treD:false}}}};
   expect(renderFvPdfHtml(nessuna)).not.toContain('data-fv-section="piano_tetto"');
+});
+
+it.each([0,4,10,22])("preserva l'IVA %s nel primo passaggio server delle condizioni FV",async percentuale=>{
+  const {contestoCondizioniFv}=await import("../../../supabase/functions/_shared/fvHtmlTemplate");
+  const {buildMergeContext,substituteMergeTags}=await import("../../../supabase/functions/_shared/quoteTemplateComposer");
+  const ctx=contestoCondizioniFv(buildMergeContext({quote:{total:4340.60}}),percentuale);
+  expect(substituteMergeTags("{{preventivo.totale}} (IVA {{preventivo.iva}})",ctx)).toBe(`4.340,60 € (IVA ${percentuale}%)`);
 });

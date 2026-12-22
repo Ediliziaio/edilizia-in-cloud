@@ -13,12 +13,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Loader2, Plus, Pencil, Trash2, Megaphone } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
+import { AnnuncioStriscia } from "@/components/company/AnnuncioStriscia";
+import { annuncioPerAzienda, annuncioScaduto } from "@/lib/admin/annunci";
+import { perInputDataOra } from "@/lib/admin/dataOraLocale";
 
 interface Announcement {
   id: string;
@@ -31,121 +34,103 @@ interface Announcement {
   expires_at: string | null;
 }
 
-function AnnouncementPreview({ title, content, type }: { title: string; content: string; type: string }) {
-  if (!title && !content) {
-    return (
-      <div className="rounded-lg border border-dashed border-muted-foreground/30 p-8 text-center text-sm text-muted-foreground">
-        Compila titolo e contenuto per vedere l'anteprima
-      </div>
-    );
-  }
+type DatiAnnuncio = Pick<Announcement, "title" | "content" | "type" | "target_status" | "is_active" | "expires_at">;
 
-  const bgClass = type === "maintenance"
-    ? "bg-amber-500/10 border-amber-500/40 text-amber-800 dark:text-amber-300"
-    : type === "changelog"
-    ? "bg-blue-500/10 border-blue-500/40 text-blue-800 dark:text-blue-300"
-    : "bg-primary/10 border-primary/40 text-primary";
+const typeLabels: Record<string, string> = { banner: "Banner", changelog: "Changelog", maintenance: "Manutenzione" };
+const targetLabels: Record<string, string> = {
+  all: "Tutte le aziende", trial: "Solo aziende in prova", active: "Solo aziende attive",
+};
+const ORDINE_TIPI = ["banner", "changelog", "maintenance"];
 
-  return (
-    <div className={`rounded-lg border p-4 space-y-1 ${bgClass}`}>
-      <div className="flex items-center gap-2">
-        <Megaphone className="h-4 w-4" />
-        <span className="font-semibold text-sm">{title || "Titolo"}</span>
-      </div>
-      {content && <p className="text-sm opacity-90">{content}</p>}
-    </div>
-  );
-}
+const quanteAziende = (n: number) => `${n} ${n === 1 ? "azienda" : "aziende"}`;
 
-function AnnouncementForm({ 
-  initial, 
-  onSave, 
-  isPending 
-}: { 
-  initial?: Announcement; 
-  onSave: (data: any) => void; 
+function AnnouncementForm({ initial, onSave, isPending, destinatari }: {
+  initial?: Announcement;
+  onSave: (data: DatiAnnuncio) => void;
   isPending: boolean;
+  /** Quante aziende raggiunge un destinatario; null finché non si sa. */
+  destinatari: (target: string) => number | null;
 }) {
-  const [title, setTitle] = useState(initial?.title || "");
-  const [content, setContent] = useState(initial?.content || "");
-  const [type, setType] = useState(initial?.type || "banner");
-  const [targetStatus, setTargetStatus] = useState(initial?.target_status || "all");
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [content, setContent] = useState(initial?.content ?? "");
+  const [type, setType] = useState(initial?.type ?? "banner");
+  const [targetStatus, setTargetStatus] = useState(initial?.target_status ?? "all");
   const [isActive, setIsActive] = useState(initial?.is_active ?? true);
-  const [expiresAt, setExpiresAt] = useState(initial?.expires_at?.slice(0, 16) || "");
-  const [showPreview, setShowPreview] = useState(false);
+  const [expiresAt, setExpiresAt] = useState(perInputDataOra(initial?.expires_at));
+  const raggiunte = destinatari(targetStatus);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return toast.error("Inserisci un titolo");
+    // Se la scadenza non è stata toccata si tiene quella salvata, secondi compresi.
+    const scadenza = !expiresAt ? null
+      : initial && expiresAt === perInputDataOra(initial.expires_at) ? initial.expires_at
+      : new Date(expiresAt).toISOString();
+    if (isActive && annuncioScaduto({ expires_at: scadenza })) {
+      return toast.error("La scadenza è già passata: l'annuncio non si vedrebbe. Spostala in avanti o spegni l'annuncio.");
+    }
     onSave({
-      title: title.trim(),
-      content: content.trim(),
-      type,
-      target_status: targetStatus,
-      is_active: isActive,
-      expires_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+      title: title.trim(), content: content.trim(), type, target_status: targetStatus,
+      is_active: isActive, expires_at: scadenza,
     });
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="flex gap-2 mb-2">
-        <Button type="button" variant={showPreview ? "outline" : "default"} size="sm" onClick={() => setShowPreview(false)}>Modifica</Button>
-        <Button type="button" variant={showPreview ? "default" : "outline"} size="sm" onClick={() => setShowPreview(true)}>Anteprima</Button>
+      <div className="space-y-1.5">
+        <Label htmlFor="annuncio-titolo">Titolo</Label>
+        <Input id="annuncio-titolo" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Es. Manutenzione domenica sera" />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="annuncio-testo">Contenuto</Label>
+        <Textarea id="annuncio-testo" value={content} onChange={(e) => setContent(e.target.value)} placeholder="Es. Dalle 22 alle 23 il gestionale non sarà raggiungibile." rows={3} />
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="annuncio-tipo">Tipo</Label>
+          <Select value={type} onValueChange={setType}>
+            <SelectTrigger id="annuncio-tipo"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {ORDINE_TIPI.map((t) => <SelectItem key={t} value={t}>{typeLabels[t]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="annuncio-destinatari">Destinatari</Label>
+          <Select value={targetStatus} onValueChange={setTargetStatus}>
+            <SelectTrigger id="annuncio-destinatari"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(targetLabels).map(([valore, nome]) => <SelectItem key={valore} value={valore}>{nome}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="annuncio-scadenza">Scadenza (facoltativa)</Label>
+          <Input id="annuncio-scadenza" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+        </div>
+        <div className="flex items-center gap-2 sm:pt-7">
+          <Switch id="annuncio-attivo" checked={isActive} onCheckedChange={setIsActive} />
+          <Label htmlFor="annuncio-attivo">In onda</Label>
+        </div>
       </div>
 
-      {showPreview ? (
-        <div className="space-y-2">
-          <Label className="text-muted-foreground text-xs">Come apparirà agli utenti:</Label>
-          <AnnouncementPreview title={title} content={content} type={type} />
+      <div className="space-y-1.5">
+        <p className="text-xs text-muted-foreground">Come lo vedono le aziende</p>
+        <div className="overflow-hidden rounded-md border">
+          <AnnuncioStriscia title={title.trim() || "Titolo"} content={content.trim()} type={type} />
         </div>
-      ) : (
-        <>
-          <div>
-            <Label>Titolo</Label>
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Titolo annuncio" />
-          </div>
-          <div>
-            <Label>Contenuto</Label>
-            <Textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="Testo dell'annuncio..." rows={3} />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <Label>Tipo</Label>
-              <Select value={type} onValueChange={setType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="banner">Banner</SelectItem>
-                  <SelectItem value="changelog">Changelog</SelectItem>
-                  <SelectItem value="maintenance">Manutenzione</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Destinatari</Label>
-              <Select value={targetStatus} onValueChange={setTargetStatus}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Tutti</SelectItem>
-                  <SelectItem value="trial">Solo trial</SelectItem>
-                  <SelectItem value="active">Solo attivi</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div>
-            <Label>Scadenza (opzionale)</Label>
-            <Input type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
-          </div>
-          <div className="flex items-center gap-2">
-            <Switch checked={isActive} onCheckedChange={setIsActive} />
-            <Label>Attivo</Label>
-          </div>
-        </>
-      )}
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        {isActive
+          ? raggiunte == null ? "Si vede subito dopo il salvataggio." : `Si vede subito dopo il salvataggio, per ${quanteAziende(raggiunte)}.`
+          : "Resta spento: nessuno lo vede finché non lo metti in onda."}
+      </p>
       <Button type="submit" disabled={isPending} className="w-full">
-        {isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-        {initial ? "Aggiorna" : "Crea annuncio"}
+        {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {initial ? "Salva modifiche" : isActive ? "Pubblica annuncio" : "Salva spento"}
       </Button>
     </form>
   );
@@ -153,12 +138,15 @@ function AnnouncementForm({
 
 export default function Announcements() {
   const { permissions } = useSuperAdminPermissions();
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  // Il database lascia scrivere solo il super admin: agli altri la pagina è in lettura.
+  const puoScrivere = role === "super_admin";
   const queryClient = useQueryClient();
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [daEliminare, setDaEliminare] = useState<Announcement | null>(null);
 
-  const { data: announcements = [], isLoading } = useQuery({
+  const { data: announcements = [], isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.admin.announcements,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -172,8 +160,26 @@ export default function Announcements() {
     enabled: permissions.can_view_platform_stats,
   });
 
+  const { data: aziende } = useQuery({
+    queryKey: [...queryKeys.admin.announcements, "stati-aziende"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("companies").select("id, status").range(0, 999);
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 5 * 60 * 1000,
+    enabled: puoScrivere,
+  });
+  const destinatari = (target: string) =>
+    aziende ? aziende.filter((c) => annuncioPerAzienda({ target_status: target }, c.status)).length : null;
+
+  const aggiornaElenchi = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.admin.announcements });
+    queryClient.invalidateQueries({ queryKey: queryKeys.platformAnnouncements });
+  };
+
   const createMutation = useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: DatiAnnuncio) => {
       if (!user) throw new Error("Utente non autenticato");
       const { error } = await supabase
         .from("platform_announcements")
@@ -183,64 +189,57 @@ export default function Announcements() {
     onSuccess: () => {
       toast.success("Annuncio creato");
       setCreateOpen(false);
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.announcements });
+      aggiornaElenchi();
     },
     onError: () => toast.error("Errore nella creazione"),
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, ...data }: any) => {
-      const { error } = await supabase
+    mutationFn: async ({ id, ...data }: Partial<DatiAnnuncio> & { id: string }) => {
+      const { data: salvato, error } = await supabase
         .from("platform_announcements")
         .update(data)
-        .eq("id", id);
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
       if (error) throw error;
+      // Zero righe = annuncio già eliminato o permesso mancante: non è un salvataggio riuscito.
+      if (!salvato) throw new Error("Annuncio non trovato");
     },
     onSuccess: () => {
       toast.success("Annuncio aggiornato");
       setEditingAnnouncement(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.announcements });
+      aggiornaElenchi();
     },
     onError: () => toast.error("Errore nell'aggiornamento"),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { data: eliminato, error } = await supabase
         .from("platform_announcements")
         .delete()
-        .eq("id", id);
+        .eq("id", id)
+        .select("id")
+        .maybeSingle();
       if (error) throw error;
+      if (!eliminato) throw new Error("Annuncio non trovato");
     },
     onSuccess: () => {
       toast.success("Annuncio eliminato");
-      queryClient.invalidateQueries({ queryKey: queryKeys.admin.announcements });
+      aggiornaElenchi();
     },
     onError: () => toast.error("Errore nell'eliminazione"),
   });
 
   if (!permissions.can_view_platform_stats) return <AccessDenied />;
 
-  const typeLabels: Record<string, string> = {
-    banner: "Banner",
-    changelog: "Changelog",
-    maintenance: "Manutenzione",
-  };
-
-  const targetLabels: Record<string, string> = {
-    all: "Tutti",
-    trial: "Trial",
-    active: "Attivi",
-  };
-
   // Riepilogo in alto: cosa è in onda adesso e cosa è fermo.
-  const adesso = Date.now();
-  const scaduto = (a: { expires_at: string | null }) => !!a.expires_at && new Date(a.expires_at).getTime() <= adesso;
+  const scaduto = annuncioScaduto;
   const inOnda = announcements.filter((a) => a.is_active && !scaduto(a)).length;
   const scaduti = announcements.filter((a) => scaduto(a)).length;
   const spenti = announcements.filter((a) => !a.is_active && !scaduto(a)).length;
-  const ordineTipi = ["banner", "changelog", "maintenance"];
-  const gruppiAnnunci = [...new Set([...ordineTipi, ...announcements.map((a) => a.type)])]
+  const gruppiAnnunci = [...new Set([...ORDINE_TIPI, ...announcements.map((a) => a.type)])]
     .map((type) => ({ type, items: announcements.filter((a) => a.type === type) }))
     .filter((g) => g.items.length > 0);
 
@@ -252,6 +251,15 @@ export default function Announcements() {
     );
   }
 
+  if (isError) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-card p-4">
+        <p className="text-sm">Non riesco a leggere gli annunci.</p>
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>Riprova</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 md:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -259,15 +267,7 @@ export default function Announcements() {
           <h1 className="text-2xl font-bold text-foreground">Annunci</h1>
           <p className="text-muted-foreground">Gestisci banner, changelog e avvisi di manutenzione</p>
         </div>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-          <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-2" />Nuovo Annuncio</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Crea annuncio</DialogTitle></DialogHeader>
-            <AnnouncementForm onSave={(d) => createMutation.mutate(d)} isPending={createMutation.isPending} />
-          </DialogContent>
-        </Dialog>
+        {puoScrivere && <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />Nuovo annuncio</Button>}
       </div>
 
       {announcements.length > 0 && (
@@ -294,7 +294,7 @@ export default function Announcements() {
               <div className="rounded-lg bg-muted p-2.5"><Megaphone className="h-5 w-5 text-muted-foreground" /></div>
               <div>
                 <p className="font-medium">Nessun annuncio per ora</p>
-                <p className="text-sm text-muted-foreground">Un annuncio compare in alto nell'app delle aziende che scegli.</p>
+                <p className="text-sm text-muted-foreground">Un annuncio compare in alto nel gestionale delle aziende che scegli.</p>
               </div>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
@@ -314,7 +314,7 @@ export default function Announcements() {
             <p className="text-xs text-muted-foreground">
               Puoi mandarlo a tutte le aziende, solo a quelle in prova o solo a quelle attive, e vedere l'anteprima prima di pubblicarlo.
             </p>
-            <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4 mr-2" />Crea il primo annuncio</Button>
+            {puoScrivere && <Button onClick={() => setCreateOpen(true)}><Plus className="mr-2 h-4 w-4" />Crea il primo annuncio</Button>}
           </CardContent>
         </Card>
       ) : (
@@ -337,56 +337,32 @@ export default function Announcements() {
                       <Badge variant={a.is_active && !scaduto(a) ? "default" : "secondary"} className="text-xs">
                         {scaduto(a) ? "Scaduto" : a.is_active ? "In onda" : "Spento"}
                       </Badge>
-                      <Badge variant="outline" className="text-xs">{typeLabels[a.type] || a.type}</Badge>
-                      <Badge variant="outline" className="text-xs">→ {targetLabels[a.target_status] || a.target_status}</Badge>
+                      <Badge variant="outline" className="text-xs">{targetLabels[a.target_status] || a.target_status}</Badge>
                     </div>
-                    {a.content && <p className="text-sm text-muted-foreground">{a.content}</p>}
+                    {a.content && <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{a.content}</p>}
                     <p className="text-xs text-muted-foreground">
                       Creato il {format(new Date(a.created_at), "d MMM yyyy HH:mm", { locale: it })}
                       {a.expires_at && ` · Scade il ${format(new Date(a.expires_at), "d MMM yyyy HH:mm", { locale: it })}`}
                     </p>
                   </div>
-                  <div className="flex gap-1">
-                    <Dialog open={editingAnnouncement?.id === a.id} onOpenChange={(open) => !open && setEditingAnnouncement(null)}>
-                      <DialogTrigger asChild>
-                        <Button size="icon" variant="ghost" onClick={() => setEditingAnnouncement(a)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent>
-                        <DialogHeader>
-                          <DialogTitle>Modifica annuncio</DialogTitle>
-                          <DialogDescription>Modifica i dettagli dell'annuncio selezionato</DialogDescription>
-                        </DialogHeader>
-                        <AnnouncementForm
-                          initial={editingAnnouncement!}
-                          onSave={(d) => updateMutation.mutate({ id: a.id, ...d })}
-                          isPending={updateMutation.isPending}
+                  {puoScrivere && (
+                    <div className="flex items-center gap-1">
+                      {!scaduto(a) && (
+                        <Switch
+                          checked={a.is_active}
+                          aria-label={`In onda ${a.title}`}
+                          disabled={updateMutation.isPending}
+                          onCheckedChange={(is_active) => updateMutation.mutate({ id: a.id, is_active })}
                         />
-                      </DialogContent>
-                    </Dialog>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button size="icon" variant="ghost">
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Eliminare l'annuncio?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Stai per eliminare "{a.title}". Questa azione non può essere annullata.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Annulla</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteMutation.mutate(a.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                            Elimina
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
+                      )}
+                      <Button size="icon" variant="ghost" aria-label={`Modifica ${a.title}`} onClick={() => setEditingAnnouncement(a)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button size="icon" variant="ghost" aria-label={`Elimina ${a.title}`} onClick={() => setDaEliminare(a)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -396,6 +372,54 @@ export default function Announcements() {
           ))}
         </div>
       )}
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Nuovo annuncio</DialogTitle>
+            <DialogDescription>Una striscia in alto nel gestionale delle aziende. Ognuno può chiuderla.</DialogDescription>
+          </DialogHeader>
+          <AnnouncementForm destinatari={destinatari} onSave={(d) => createMutation.mutate(d)} isPending={createMutation.isPending} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editingAnnouncement} onOpenChange={(open) => !open && setEditingAnnouncement(null)}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Modifica annuncio</DialogTitle>
+            <DialogDescription>Se cambi titolo o testo, lo rivede anche chi lo aveva chiuso.</DialogDescription>
+          </DialogHeader>
+          {editingAnnouncement && (
+            <AnnouncementForm
+              key={editingAnnouncement.id}
+              initial={editingAnnouncement}
+              destinatari={destinatari}
+              onSave={(d) => updateMutation.mutate({ id: editingAnnouncement.id, ...d })}
+              isPending={updateMutation.isPending}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!daEliminare} onOpenChange={(open) => !open && setDaEliminare(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminare l'annuncio?</AlertDialogTitle>
+            <AlertDialogDescription>
+              «{daEliminare?.title}» sparisce dal gestionale delle aziende e non si può recuperare. Per toglierlo solo per ora, spegnilo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => daEliminare && deleteMutation.mutate(daEliminare.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Elimina
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

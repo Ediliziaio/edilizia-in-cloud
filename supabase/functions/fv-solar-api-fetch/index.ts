@@ -119,7 +119,8 @@ Deno.serve(async (req: Request) => {
     }
     const punto = { lat: p.lat as number, lng: p.lng as number };
     const endpoint = azione === "insights" ? "buildingInsights" : "dataLayers";
-    const cacheKey = `solar:v3:${endpoint}:${punto.lat.toFixed(6)},${
+    const annuale=azione==="raster" && p.livello==="annualFlux";
+    const cacheKey = `solar:${annuale?"flux-v1":"v3"}:${endpoint}:${punto.lat.toFixed(6)},${
       punto.lng.toFixed(6)
     }`;
     const adesso = Date.now();
@@ -165,7 +166,7 @@ Deno.serve(async (req: Request) => {
       url.searchParams.set("requiredQuality", "BASE");
       if (endpoint === "dataLayers") {
         url.searchParams.set("radiusMeters", "50");
-        url.searchParams.set("view", "IMAGERY_LAYERS");
+        url.searchParams.set("view", annuale?"IMAGERY_AND_ANNUAL_FLUX_LAYERS":"IMAGERY_LAYERS");
         url.searchParams.set("pixelSizeMeters", "0.1");
       }
       const upstream = await fetch(url, {
@@ -262,7 +263,7 @@ Deno.serve(async (req: Request) => {
         cors,
       );
     }
-    if (!["rgb", "dsm", "mask"].includes(p.livello)) {
+    if (!["rgb", "dsm", "mask", "annualFlux"].includes(p.livello)) {
       return errorResponse("Livello non valido", 400, cors);
     }
     const url = urlTiffSolar(raw[`${p.livello}Url`]);

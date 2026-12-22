@@ -1,3 +1,4 @@
+import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
 import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
 import { ProposteSalDitta } from "@/components/subappaltatori/ProposteSalDitta";
 import { RichiesteUfficio } from "@/components/subappaltatori/ScambiDitta";
@@ -136,6 +137,7 @@ export default function SubappaltatoreDetail() {
   const navigate = useNavigate();
   const { effectiveCompany,user } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
+  useSubappaltoRealtime(companyId, id);
   const permessi = usePermissions();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
@@ -143,6 +145,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch subappaltatore ─────────────────────────────────────────────────
   const { data: sub, isLoading: loadingSub, error: erroreSub, refetch: ricaricaSub } = useQuery({
     queryKey: ['subappaltatore', id, companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('subappaltatori_sicurezza')
@@ -196,6 +199,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch SAL ────────────────────────────────────────────────────────────
   const { data: salList = [], isLoading: salCaricamento, isError: salErrore, refetch: ricaricaSal } = useQuery({
     queryKey: ['sal-sub', contratto?.id, companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('sal_subappaltatori')
@@ -212,6 +216,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch ritenute ───────────────────────────────────────────────────────
   const { data: ritenute = [], isLoading: ritenuteLoading, isError: ritenuteError, refetch: ricaricaRitenute } = useQuery({
     queryKey: ['ritenute-sub', contratto?.id, companyId],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('ritenute_garanzia')
@@ -228,6 +233,7 @@ export default function SubappaltatoreDetail() {
   // ── Fetch documenti ──────────────────────────────────────────────────────
   const { data: documenti = [], isLoading: attesaDoc, isError: erroreDoc, refetch: rileggiDoc } = useQuery({
     queryKey: ['documenti-sub', id],
+    refetchInterval: 10000,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from('documenti_subappaltatore')
@@ -254,6 +260,7 @@ export default function SubappaltatoreDetail() {
   };
   const { data: documentiCompliance = [], isLoading: attesaApp, isError: erroreApp, refetch: rileggiApp } = useQuery({
     queryKey: ['sub-doc-compliance', sub?.campo_subappaltatore_id],
+    refetchInterval: 10000,
     enabled: !!sub?.campo_subappaltatore_id,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -1491,7 +1498,12 @@ export default function SubappaltatoreDetail() {
       {commessaPopup && <SchedaCommessaDialog origineDitta={sub.ragione_sociale} contestoOrigine="impresa" key={commessaPopup} companyId={companyId} orderId={commessaPopup} destinazione={{to:`/azienda/ordini/${commessaPopup}`}} onClose={() => setCommessaPopup(null)} />}
       {salVerbale && <VerbaleSalSubDialog key={`${companyId}:${salVerbale.id}`} companyId={companyId} sal={salVerbale} onClose={() => setSalVerbale(null)} />}
       {/* ── Dialog Pagamento SAL ──────────────────────────────────────────── */}
-      {paymentSAL && <SalPaymentDialog key={paymentSAL.id} sal={paymentSAL} onClose={()=>setPaymentSAL(null)} onSaved={()=>{refreshFinancialQueries(queryClient);void queryClient.invalidateQueries({queryKey:chiaviContratti.salTutti(id)});setPaymentSAL(null);}} />}
+      {paymentSAL && <SalPaymentDialog key={paymentSAL.id} sal={paymentSAL}
+        avvisoDurc={avvisoDurc()}
+        obsoleto={salErrore || !salList.some(s => s.id === paymentSAL.id && s.stato === paymentSAL.stato &&
+          Number(s.pagato_registrato ?? 0) === Number(paymentSAL.pagato_registrato ?? 0) &&
+          Number(s.importo_netto) === Number(paymentSAL.importo_netto))}
+        onClose={()=>setPaymentSAL(null)} onSaved={()=>{refreshFinancialQueries(queryClient);void queryClient.invalidateQueries({queryKey:chiaviContratti.salTutti(id)});setPaymentSAL(null);}} />}
 
       {/* Dialog contestazione SAL */}
       <Dialog open={!!salDaContestare} onOpenChange={() => { setSalDaContestare(null); setContestaNote(""); }}>

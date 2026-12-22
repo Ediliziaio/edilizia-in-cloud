@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -78,11 +78,10 @@ export function FinanziamentoPromoField({ rawValue, onChange }: Props) {
           </div>
           <div>
             <Label className="text-xs">{t("TAN % (0 = tasso zero)")}</Label>
-            <Input
-              type="number" min={0} max={30} step={0.1}
+            <CampoDecimale
               className="h-8 mt-1"
               value={local.tan_pct}
-              onChange={(e) => update({ tan_pct: Math.max(0, parseFloat(e.target.value) || 0) })}
+              onCommit={(n) => update({ tan_pct: Math.max(0, Math.min(30, n ?? 0)) })}
             />
           </div>
           <p className="col-span-2 text-[11px] text-muted-foreground">

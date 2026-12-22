@@ -566,7 +566,9 @@ export const MODELLI: Record<string, ModelloElemento> = {
   vasca: {
     nome: "Vasca",
     misure: { l: 1.7, p: 0.7, h: 0.55 },
-    blocchi: (l, p, h) => [b("ceramica", 0, 0, 0, l, p, h)],
+    // Scocca, bordo con la vasca vuota dentro e rubinetto sul lato corto: non un blocco pieno.
+    blocchi: (l, p, h) => [b("ceramica", 0, 0, 0, l, p, h * .72, .02), ...bordoVasca(l, p, h * .72, h * .28),
+      b("metallo", -l / 2 + .045, 0, h, .03, .03, .13, .008)],
   },
   letto: {
     nome: "Letto",

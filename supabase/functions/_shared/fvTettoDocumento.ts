@@ -1,3 +1,5 @@
+import { metriDaCoordinate } from "./fvMappa.ts";
+import type { SatelliteDocumentoFv } from "./fvSatelliteDocumento.ts";
 import { dettagliFacciata } from "./fvAspettoTetto.ts";
 import { aspettoTettoFv, azimutVistaTettoFv } from "./fvAspettoTetto.ts";
 import { puntiFaldaInQuota } from "./fvGeometriaFalda.ts";
@@ -66,7 +68,7 @@ export function geometriaTettoDocumento(piano: DisegnoCommercialeFv) {
     const f = falde.find(f => rettangoloNellaFalda(o, piano.falde.find(q => q.id === f.id)!, 0));
     return f ? [{ id: o.id, punti: rett(o).map(p => f.nelMondo(p, .08)) }] : [];
   });
-  return { falde, pannelli, ostacoli, altezza, industriale:!!piano.industriale, aspetto: aspettoTettoFv(piano.schema3d?.copertura, !!piano.industriale) };
+  return { origineMappa: piano.mappa.origine, falde, pannelli, ostacoli, altezza, industriale:!!piano.industriale, aspetto: aspettoTettoFv(piano.schema3d?.copertura, !!piano.industriale) };
 }
 
 type Geometria = NonNullable<ReturnType<typeof geometriaTettoDocumento>>;
@@ -74,7 +76,7 @@ const colori = ["#d9e4e9", "#e7d9c9", "#d8e8de", "#e2dded"];
 
 /** SVG incorporato: resta nitido nella stampa e non dipende da canvas/WebGL,
  * crediti AI, rete o fotografie del provider cartografico. */
-export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0, industriale=g.industriale) {
+export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0, industriale=g.industriale, foto?: SatelliteDocumentoFv | null, pagina=0) {
   const treD = vista === "3d";
   // Guarda la falda principale dal lato esposto: una camera fissa può mostrarla
   // quasi di taglio quando azimut e pendenza coincidono con la direzione vista.
@@ -104,6 +106,14 @@ export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0
     }
     return muro; }).join("") : "";
   const defs: string[] = [];
+  // Proietta i tre angoli georeferenziati sul piano inclinato di ogni falda.
+  // Una sola immagine per pagina, nessuna richiesta esterna in stampa.
+  const solar = treD && foto?.img && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(foto.img)
+    ? foto.solar : undefined;
+  const fotoId = `fv-ortofoto-${pagina}`;
+  if (solar) {
+    defs.push(`<image id="${fotoId}" href="${foto!.img}" width="1" height="1" preserveAspectRatio="none"/>`);
+  }
   const tetto = [...g.falde].sort((a, b) => a.punti.reduce((s, p) => s + p.x * d.x + p.y * d.y, 0) / a.punti.length - b.punti.reduce((s, p) => s + p.x * d.x + p.y * d.y, 0) / b.punti.length).map(f => {
     let fill = colori[f.indice % colori.length];
     if (treD) {
@@ -112,6 +122,27 @@ export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0
       const base = sfuma(g.aspetto.colore, shade);
       defs.push(`<pattern id="${id}" width=".56" height=".66" patternUnits="userSpaceOnUse" patternTransform="matrix(${u.x-origine.x} ${u.y-origine.y} ${v.x-origine.x} ${v.y-origine.y} ${origine.x} ${origine.y})"><rect width=".56" height=".66" fill="${base}"/>${g.aspetto.tipo === "lamiera" ? '<path d="M.06 0V.66" stroke="#394952" stroke-width=".075"/><path d="M.12 0V.66" stroke="#fff" stroke-opacity=".55" stroke-width=".055"/>' : '<path d="M0 0H.56 M0 .33H.56 M.14 0V.33 M.42 0V.33 M0 .33V.66 M.28 .33V.66 M.56 .33V.66" stroke="#322e28" stroke-opacity=".4" stroke-width=".012"/><path d="M.19 .01V.32 M.47 .01V.32 M.05 .34V.65 M.33 .34V.65" stroke="#fff" stroke-opacity=".34" stroke-width=".052"/>'}</pattern>`);
       fill = `url(#${id})`;
+      if (solar) {
+        const [a,b,c] = solar.angoli.map(p => metriDaCoordinate(p,g.origineMappa));
+        const dx = b.x-a.x, dy = b.y-a.y, ex = c.x-a.x, ey = c.y-a.y;
+        const det = dx*ey-dy*ex;
+        const coperta = Math.abs(det)>1e-6 && f.punti.every(p => {
+          const s = ((p.x-a.x)*ey-(p.y-a.y)*ex)/det;
+          const t = ((p.y-a.y)*dx-(p.x-a.x)*dy)/det;
+          return s>=0 && s<=1 && t>=0 && t<=1;
+        });
+        if (coperta) {
+          const ref=f.punti[0], ang=f.azimut*rad;
+          const [o,x,y]=[a,b,c].map(p=>at({...p,z:ref.z+Math.tan(f.inclinazione*rad)*
+            ((ref.x-p.x)*Math.sin(ang)+(ref.y-p.y)*Math.cos(ang))}));
+          const matrix=[x.x-o.x,x.y-o.y,y.x-o.x,y.y-o.y,o.x,o.y];
+          if (Math.abs(matrix[0]*matrix[3]-matrix[1]*matrix[2])>1e-6) {
+            const nome=`${fotoId}-${f.indice}`;
+            defs.push(`<pattern id="${nome}" width="1" height="1" patternUnits="userSpaceOnUse" patternTransform="matrix(${matrix.join(" ")})"><use href="#${fotoId}"/></pattern>`);
+            fill=`url(#${nome})`;
+          }
+        }
+      }
     }
     const moduli = g.pannelli.filter(p => p.faldaId === f.id).map(p => {
       const superficie = poligono(p.punti, g.aspetto.pannello, `data-fv-panel="${esc(p.id)}"`);

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isMissingTableError } from "./_shared";
+import { numero } from "./campagne/campagneFasi";
 
 /**
  * Prontezza al lancio, per brand.
@@ -60,10 +61,13 @@ type BrandStato = {
   caselle: number;
   casellePronte: number;
   capacitaOggi: number;
+  /** brand in pausa o archiviato: il dispatcher lo salta */
+  fermo: boolean;
   blocchi: Blocco[];
 };
 
-function aggrega(righe: Riga[]): BrandStato[] {
+function aggrega(righe: Riga[], tettiDominio: Map<string, number>): BrandStato[] {
+  const perDominio = new Map<string, { brand: string; somma: number }>();
   const per = new Map<string, BrandStato>();
   const dominiVisti = new Map<string, Set<string>>();
   const caselleViste = new Map<string, Set<string>>();
@@ -74,6 +78,7 @@ function aggrega(righe: Riga[]): BrandStato[] {
       b = {
         id: r.brand_id, nome: r.brand, domini: 0, dominiOk: 0,
         caselle: 0, casellePronte: 0, capacitaOggi: 0, blocchi: [],
+        fermo: r.brand_status === "paused" || r.brand_status === "archived",
       };
       per.set(r.brand_id, b);
       dominiVisti.set(r.brand_id, new Set());
@@ -81,14 +86,14 @@ function aggrega(righe: Riga[]): BrandStato[] {
 
       // Identità del brand: senza firma e indirizzo l'email è un segnale spam
       // e manca l'appiglio per l'informativa privacy.
-      if (r.brand_status !== "active")
-        b.blocchi.push({ gravita: "stop", testo: `Brand in stato "${r.brand_status ?? "?"}": non spedisce finché non è attivo` });
+      if (b.fermo)
+        b.blocchi.push({ gravita: "stop", testo: "Brand in pausa: non spedisce finché non lo riattivi da Deliverability" });
       if (!r.ha_reply_to)
         b.blocchi.push({ gravita: "attenzione", testo: "Nessun Reply-To: le risposte vanno all'indirizzo della casella, non a una inbox presidiata" });
       if (!r.ha_firma)
         b.blocchi.push({ gravita: "attenzione", testo: "Firma mancante" });
       if (!r.ha_indirizzo)
-        b.blocchi.push({ gravita: "stop", testo: "Indirizzo postale mancante: serve in fondo a ogni email" });
+        b.blocchi.push({ gravita: "attenzione", testo: "Indirizzo postale mancante: le email partono lo stesso, ma senza in fondo l'indirizzo di chi scrive" });
     }
 
     if (r.dominio_id && !dominiVisti.get(r.brand_id)!.has(r.dominio_id)) {
@@ -112,7 +117,10 @@ function aggrega(righe: Riga[]): BrandStato[] {
       b.caselle++;
       if (r.pronta) {
         b.casellePronte++;
-        b.capacitaOggi += r.cap_oggi ?? 0;
+        const k = r.dominio_id ?? `casella:${r.casella_id}`;
+        const d = perDominio.get(k) ?? { brand: r.brand_id, somma: 0 };
+        d.somma += r.cap_oggi ?? 0;
+        perDominio.set(k, d);
       }
       if (r.connection_status === "error")
         b.blocchi.push({ gravita: "stop", testo: `${r.casella}: connessione in errore` });
@@ -127,6 +135,14 @@ function aggrega(righe: Riga[]): BrandStato[] {
     }
   }
 
+  // Le caselle di un dominio si dividono il tetto del dominio; un brand fermo
+  // non spedisce niente, per quante caselle pronte abbia.
+  for (const [dominio, { brand, somma }] of perDominio) {
+    const b = per.get(brand)!;
+    const tetto = tettiDominio.get(dominio);
+    if (!b.fermo) b.capacitaOggi += tetto && tetto > 0 ? Math.min(somma, tetto) : somma;
+  }
+
   for (const b of per.values()) {
     if (b.domini === 0) b.blocchi.unshift({ gravita: "stop", testo: "Nessun dominio di invio collegato al brand" });
     else if (b.caselle === 0) b.blocchi.unshift({ gravita: "stop", testo: "Domini presenti ma nessuna casella collegata" });
@@ -135,7 +151,10 @@ function aggrega(righe: Riga[]): BrandStato[] {
 }
 
 function semaforo(b: BrandStato): { label: string; classe: string; Icona: typeof CheckCircle2 } {
-  if (b.casellePronte > 0 && !b.blocchi.some((x) => x.gravita === "stop"))
+  if (b.fermo)
+    return { label: "In pausa", classe: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700", Icona: Pause };
+  // Una casella guasta non ferma il brand: le altre continuano a spedire.
+  if (b.casellePronte > 0)
     return { label: "Pronto", classe: "bg-emerald-50 text-emerald-700 border-emerald-200", Icona: CheckCircle2 };
   if (b.domini > 0 || b.caselle > 0)
     return { label: "Da completare", classe: "bg-amber-50 text-amber-700 border-amber-200", Icona: AlertTriangle };
@@ -156,7 +175,13 @@ export function OutreachLaunchReadiness({ companyId }: { companyId: string }) {
         if (isMissingTableError(error)) return null; // vista non ancora applicata
         throw error;
       }
-      return aggrega((data ?? []) as unknown as Riga[]);
+      const { data: domini, error: erroreDomini } = await supabase
+        .from("outreach_sending_domains").select("id, daily_cap").eq("company_id", companyId);
+      if (erroreDomini) throw erroreDomini;
+      return aggrega(
+        (data ?? []) as unknown as Riga[],
+        new Map((domini ?? []).map((d) => [d.id, d.daily_cap ?? 0])),
+      );
     },
   });
 
@@ -176,13 +201,13 @@ export function OutreachLaunchReadiness({ companyId }: { companyId: string }) {
             <div>
               <h3 className="text-sm font-semibold text-foreground">Prontezza al lancio</h3>
               <p className="text-xs text-muted-foreground">
-                {pronti} brand su {brands.length} possono spedire
+                Brand e caselle in grado di spedire: {pronti} su {brands.length}
               </p>
             </div>
           </div>
           <div className="text-right">
-            <div className="text-2xl font-bold tabular-nums text-foreground">{capacitaTotale}</div>
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">email/giorno reali</div>
+            <div className="text-2xl font-bold tabular-nums text-foreground">{numero(capacitaTotale)}</div>
+            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">email al giorno al massimo</div>
           </div>
         </div>
 
@@ -215,7 +240,7 @@ export function OutreachLaunchReadiness({ companyId }: { companyId: string }) {
                       <span className="tabular-nums">{b.casellePronte}/{b.caselle}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 tabular-nums" title="email al giorno che questo brand può davvero mandare">
-                      <Mail className="h-3.5 w-3.5" />{b.capacitaOggi}
+                      <Mail className="h-3.5 w-3.5" />{numero(b.capacitaOggi)}
                     </span>
                   </span>
 

@@ -22,6 +22,7 @@ import {
   nomeModalitaPagamento,
   quantitaLeggibile,
   temaFattura,
+  type MarchioFattura,
   vociRiferimenti,
   vociTotali,
 } from "../../../supabase/functions/_shared/documentoFiscaleVista";
@@ -39,6 +40,8 @@ interface Props {
   azienda: AnagraficaAzienda | null;
   /** Il logo aziendale, usato quando l'anagrafica di fatturazione non ne ha uno (come nel PDF). */
   logoAziendale?: string | null;
+  /** La scheda azienda, per i due colori di «Marchio e colori» (temaFattura), come nel PDF. */
+  marchio?: MarchioFattura | null;
   scale?: number;
 }
 
@@ -52,7 +55,7 @@ function Righe({ righe }: { righe: string[] }) {
 const aliquota = (valore: unknown, natura: unknown) =>
   `${valore ?? ""}%${natura ? ` (${naturaToXml(String(natura))})` : ""}`;
 
-export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65 }: Props) {
+export function PreviewFattura({ documento, azienda, logoAziendale, marchio, scale = 0.65 }: Props) {
   // Le chiavi dei documenti più vecchi (totale, iva, aliquota_iva) si leggono come nel PDF.
   const doc: Dati = nativePdfSnapshot(documento as unknown as Dati);
   const isDdt = doc.tipo === "ddt";
@@ -66,7 +69,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, scale = 0.65
   const addebito = piano.usaBase && doc.origine !== "importata" && eAddebitoSulCliente(doc.metodo_pagamento_codice)
     ? snap.coordinate_addebito
     : undefined;
-  const tema = temaFattura(az.colore_primario);
+  const tema = temaFattura(az.colore_primario, marchio);
   const etichetta = etichettaTipoDocumento(doc.tipo ?? "fattura");
   const conSconto = righe.some((r) => (Number(r.sconto_percentuale) || 0) > 0);
   const logo = logoDiRiserva(az.logo_url, logoAziendale);

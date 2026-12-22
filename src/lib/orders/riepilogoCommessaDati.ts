@@ -8,7 +8,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { importoDocumentoValido, incassoQuotaCommessa } from "@/lib/fatturazione/incassoQuotaCommessa";
-type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => PromiseLike<{ data: unknown; error: unknown }>; storage?: any };
+type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => { setHeader: (nome: string, valore: string) => PromiseLike<{ data: unknown; error: unknown }> }; storage?: any };
 type Riga = Record<string, any>;
 
 /** Le parti del documento che si possono togliere prima di scaricarlo. */
@@ -35,6 +35,8 @@ export interface AziendaRiepilogo {
   logo: string | null;
   /** Il colore principale: l'accento dello stile unico dei documenti (10/11/2026). */
   colore?: string | null;
+  /** Il secondario, se scelto: filetto e totale (22/12/2026). */
+  coloreSecondario?: string | null;
 }
 
 export interface PermessiRiepilogo {
@@ -475,7 +477,7 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     if (!permessi.vedeFatture) return null;
     try {
       if (!db.rpc || !opzioni.companyId) throw new Error("Azienda non disponibile");
-      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId });
+      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId }).setHeader("x-azienda-scheda", opzioni.companyId);
       if (error) throw error;
       return fattureProtettePerRiepilogo(data);
     } catch (e) {
@@ -524,14 +526,14 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     ? await leggi("Fasi di lavorazione", db.from("order_work_subphases").select("id, phase_id, name, position, data_inizio, data_fine, fatta").in("phase_id", idFasi).order("position"))
     : [];
   const [aziendaRiga] = opzioni.companyId
-    ? await leggi("Dati dell'azienda", db.from("companies").select("name, logo_url, brand_primary_color, vat_number, phone, email, pec, legal_address, legal_city, legal_province, legal_postal_code").eq("id", opzioni.companyId).limit(1))
+    ? await leggi("Dati dell'azienda", db.from("companies").select("name, logo_url, brand_primary_color, brand_secondary_color, vat_number, phone, email, pec, legal_address, legal_city, legal_province, legal_postal_code").eq("id", opzioni.companyId).limit(1))
     : [];
 
   const { fatture, annullate, soloNative } = fattureProtette ?? { fatture: [], annullate: 0, soloNative: false };
   const accettazioni = new Map(verbaliSub.map((v) => [v.sal_id, v]));
   return {
     permessi,
-    azienda: aziendaRiga ? { nome: aziendaRiga.name ?? null, righe: righeAzienda(aziendaRiga), logo: await logoPerPdf(aziendaRiga.logo_url), colore: aziendaRiga.brand_primary_color ?? null } : null,
+    azienda: aziendaRiga ? { nome: aziendaRiga.name ?? null, righe: righeAzienda(aziendaRiga), logo: await logoPerPdf(aziendaRiga.logo_url), colore: aziendaRiga.brand_primary_color ?? null, coloreSecondario: aziendaRiga.brand_secondary_color ?? null } : null,
     fornitoriArticoli: Object.fromEntries(articoli.filter((a) => a.supplier?.name).map((a) => [a.id, a.supplier.name])),
     fasi: fasi.map((f) => ({ ...f, sottofasi: sottofasi.filter((s) => s.phase_id === f.id) })),
     fatture,

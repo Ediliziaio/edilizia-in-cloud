@@ -6,10 +6,16 @@
 //
 // Le parole, una per concetto:
 //   previsto     l'importo della voce nella versione che si guarda;
-//   reale        quanto è già registrato (costi delle commesse, fatture emesse), a oggi;
-//   a finire     quanto manca: scritto a mano, oppure previsto − reale, mai sotto zero;
-//   stima finale reale + a finire;
-//   scostamento  stima finale − previsto (sui costi, positivo è male; sui ricavi è bene).
+//   fatturato    quanto è già registrato (costi delle commesse, fatture emesse), a oggi:
+//                nel codice è `reale`, sullo schermo «Fatturato»;
+//   pagato       quanto del fatturato è già uscito (costi) o entrato (ricavi: «Incassato»);
+//   da pagare    fatturato − pagato, mai sotto zero (sui ricavi: «Da incassare»);
+//   a finire     quanto manca: scritto a mano, oppure previsto − fatturato, mai sotto zero;
+//   stima finale fatturato + a finire;
+//   differenza   stima finale − previsto (sui costi, positivo è male; sui ricavi è bene):
+//                nel codice è `scostamento`, sullo schermo «Differenza sul previsto».
+// A finire e stima finale si contano sul FATTURATO, non sul pagato: uno sforamento si vede
+// quando arriva la fattura, non quando parte il bonifico.
 // Gli investitori usano `calcolaPianoEconomico` e poi `numeriPerInvestitori`.
 import {
   CATEGORIE_CANTIERE, CATEGORIE_PIANO, CHIAVI_REALI, aggiungiMesi,
@@ -38,6 +44,10 @@ export interface VocePiano {
   ordine: number;
   /** La voce dell'approvato da cui questa è copiata. */
   origineId: string | null;
+  /** Segnata a mano: ancora provvisoria o definitiva; null/assente = non indicato (vedi coloriVoce.ts). */
+  stato?: "provvisoria" | "definitiva" | null;
+  /** Aliquota IVA in percento; null = non indicata. Serve solo alla vista «Con IVA» (pianoIva.ts). */
+  aliquotaIva?: number | null;
 }
 
 export interface RigaReale {
@@ -53,6 +63,51 @@ export interface RigaReale {
   importo: number;
   /** La voce che la raccoglie; null = fuori piano. */
   voceId: string | null;
+  /** Quanto della riga è già pagato (costi) o incassato (ricavi); lo mette `applicaPagamenti`. */
+  pagato?: number;
+  /** La data dell'ultimo pagamento o incasso, se si conosce. */
+  pagatoIl?: string | null;
+}
+
+/** Una riga di `commessa_generale_piano_pagato`: quanto è pagato di una riga del reale, per id. */
+export interface PagamentoRiga { rigaId: string; fonte: string; tipo: TipoVoce; data: string | null; importo: number }
+
+/**
+ * Le righe che non hanno un pagamento da seguire: ore (stipendi), materiale già in magazzino,
+ * rimborsi, errori, rettifiche, interessi già addebitati. Contano come già pagate, così «da
+ * pagare» resta il debito verso fornitori, squadre e venditori.
+ */
+export const FONTI_SENZA_PAGAMENTO: ReadonlySet<string> = new Set(["ore", "magazzino", "rimborsi_km", "errore", "rettifica", "debito"]);
+
+/** Da pagare (o da incassare) di un importo: fatturato − pagato, mai sotto zero. */
+export const daPagareDi = (fatturato: number, pagato: number) => Math.max(0, Math.round((fatturato - pagato) * 100) / 100);
+
+/**
+ * Mette su ogni riga del reale quanto è pagato. Il pagato di un costo non supera mai la riga.
+ * `anticipi` sono gli incassi che non hanno ancora una riga: caparre e acconti di unità non
+ * rogitate (il ricavo arriva col rogito, i soldi sono già entrati).
+ */
+export function applicaPagamenti(righe: RigaReale[], pagamenti: PagamentoRiga[]): { righe: RigaReale[]; anticipi: number } {
+  const perId = new Map<string, { importo: number; data: string | null }>();
+  for (const p of pagamenti) {
+    const prima = perId.get(p.rigaId);
+    perId.set(p.rigaId, {
+      importo: (prima?.importo ?? 0) + p.importo,
+      data: [prima?.data ?? null, p.data].filter((d): d is string => !!d).sort().pop() ?? null,
+    });
+  }
+  const ids = new Set(righe.map((r) => r.id));
+  const con = righe.map((r): RigaReale => {
+    if (FONTI_SENZA_PAGAMENTO.has(r.fonte)) return { ...r, pagato: r.importo, pagatoIl: r.data };
+    const p = perId.get(r.id);
+    const grezzo = Math.round((p?.importo ?? 0) * 100) / 100;
+    const pagato = r.tipo === "costo" && r.importo > 0 ? Math.min(r.importo, Math.max(0, grezzo)) : grezzo;
+    return { ...r, pagato, pagatoIl: pagato !== 0 ? p?.data ?? null : null };
+  });
+  const anticipi = pagamenti
+    .filter((p) => p.tipo === "ricavo" && p.fonte === "rogito" && !ids.has(p.rigaId))
+    .reduce((t, p) => t + p.importo, 0);
+  return { righe: con, anticipi: Math.round(anticipi * 100) / 100 };
 }
 
 export interface Incasso { fatturaId: string; data: string | null; importo: number }
@@ -103,18 +158,33 @@ export interface RigaConfronto {
   previsto: number;
   /** L'importo nell'approvato (confronto da una revisione); null = voce nuova o nessun approvato. */
   approvato: number | null;
+  /** Il fatturato: quanto è registrato a oggi. */
   reale: number;
+  /** Quanto del fatturato è pagato (costi) o incassato (ricavi). */
+  pagato: number;
+  /** Fatturato − pagato, mai sotto zero. */
+  daPagare: number;
   aFinire: number;
   aFinireManuale: boolean;
   stima: number;
   scostamento: number;
   righe: RigaReale[];
+  /** Vista «Con IVA» (pianoIva.ts): la stessa riga senza IVA, su cui si decidono i colori. */
+  netto?: RigaConfronto;
+  /** Vista «Con IVA»: l'aliquota usata per previsto e a finire; null = non indicata. */
+  aliquota?: number | null;
+  /** Vista «Con IVA»: la voce ha importi da stimare ma nessuna aliquota, quindi lordo = netto. */
+  ivaMancante?: boolean;
 }
 
 export interface TotaliColonne {
   previsto: number;
   approvato: number | null;
   reale: number;
+  /** Pagato (costi), incassato (ricavi); sul margine incassato − pagato: la cassa netta a oggi. */
+  pagato: number;
+  /** Da pagare (costi), da incassare (ricavi); sul margine da incassare − da pagare. */
+  daPagare: number;
   aFinire: number;
   stima: number;
   scostamento: number;
@@ -123,6 +193,8 @@ export interface TotaliColonne {
 export interface Confronto {
   ricavi: RigaConfronto[];
   costi: RigaConfronto[];
+  /** Caparre e acconti incassati su unità non ancora rogitate: già nel totale incassato. */
+  anticipi?: number;
   totali: { ricavi: TotaliColonne; costi: TotaliColonne; margine: TotaliColonne };
   /** Voci dell'approvato che nella revisione non ci sono più. */
   vociTolte: VocePiano[];
@@ -148,6 +220,8 @@ function totaliDi(righe: RigaConfronto[], approvato: number | null): TotaliColon
     previsto,
     approvato,
     reale: somma(righe.map((r) => r.reale)),
+    pagato: somma(righe.map((r) => r.pagato)),
+    daPagare: somma(righe.map((r) => r.daPagare)),
     aFinire: somma(righe.map((r) => r.aFinire)),
     stima,
     scostamento: arrotonda(stima - previsto),
@@ -164,6 +238,7 @@ export function confrontoVoci(
   righe: RigaReale[],
   approvate: VocePiano[] | null = null,
   rettifiche: Rettifiche = {},
+  anticipi = 0,
 ): Confronto {
   const perVoce = new Map<string, RigaReale[]>();
   const fuori = new Map<string, RigaReale[]>();
@@ -184,12 +259,22 @@ export function confrontoVoci(
     return 1 - (rettifiche.prezzoPct ?? 0) / 100;
   };
 
+  const vendite = new Map<string, number>();
+  for (const v of voci) {
+    if (v.tipo === "ricavo" && v.categoria === "vendite" && v.figliaId)
+      vendite.set(v.figliaId, (vendite.get(v.figliaId) ?? 0) + 1);
+  }
   const dalleVoci: RigaConfronto[] = [...voci]
     .sort((a, b) => a.ordine - b.ordine)
     .map((v): RigaConfronto => {
       const sue = perVoce.get(v.id) ?? [];
       const reale = somma(sue.map((r) => r.importo));
-      const aFinire = rettifiche.chiusa ? 0 : arrotonda(aFinireVoce(v.importo, reale, v.aFinire) * fattore(v));
+      const pagato = somma(sue.map((r) => r.pagato ?? 0));
+      // Uno sconto definitivo al rogito non è un ricavo ancora da realizzare.
+      const conclusa = v.tipo === "ricavo" && v.categoria === "vendite" && v.figliaId &&
+        vendite.get(v.figliaId) === 1 && rettifiche.unita?.get(v.figliaId)?.statoVendita === "rogitata" &&
+        reale > 0 && v.aFinire == null;
+      const aFinire = rettifiche.chiusa || conclusa ? 0 : arrotonda(aFinireVoce(v.importo, reale, v.aFinire) * fattore(v));
       const stima = arrotonda(reale + aFinire);
       const origine = approvate ? approvatePerId.get(v.origineId ?? "") ?? approvatePerId.get(v.id) ?? null : null;
       return {
@@ -201,6 +286,8 @@ export function confrontoVoci(
         previsto: arrotonda(v.importo),
         approvato: origine ? arrotonda(origine.importo) : null,
         reale,
+        pagato,
+        daPagare: daPagareDi(reale, pagato),
         aFinire,
         aFinireManuale: v.aFinire !== null,
         stima,
@@ -212,6 +299,7 @@ export function confrontoVoci(
   const fuoriPiano: RigaConfronto[] = [...fuori.entries()]
     .map(([chiave, sue]): RigaConfronto => {
       const reale = somma(sue.map((r) => r.importo));
+      const pagato = somma(sue.map((r) => r.pagato ?? 0));
       const parola = sue[0].chiave;
       return {
         chiave,
@@ -222,6 +310,8 @@ export function confrontoVoci(
         previsto: 0,
         approvato: null,
         reale,
+        pagato,
+        daPagare: daPagareDi(reale, pagato),
         aFinire: 0,
         aFinireManuale: false,
         stima: reale,
@@ -236,19 +326,22 @@ export function confrontoVoci(
   const costi = tutte.filter((r) => r.tipo === "costo");
   const totApprovato = (tipo: TipoVoce) =>
     approvate ? somma(approvate.filter((a) => a.tipo === tipo).map((a) => a.importo)) : null;
-  const tRicavi = totaliDi(ricavi, totApprovato("ricavo"));
+  const tRicavi0 = totaliDi(ricavi, totApprovato("ricavo"));
+  const tRicavi = anticipi ? { ...tRicavi0, pagato: arrotonda(tRicavi0.pagato + anticipi) } : tRicavi0;
   const tCosti = totaliDi(costi, totApprovato("costo"));
   const margine: TotaliColonne = {
     previsto: arrotonda(tRicavi.previsto - tCosti.previsto),
     approvato: tRicavi.approvato !== null && tCosti.approvato !== null ? arrotonda(tRicavi.approvato - tCosti.approvato) : null,
     reale: arrotonda(tRicavi.reale - tCosti.reale),
+    pagato: arrotonda(tRicavi.pagato - tCosti.pagato),
+    daPagare: arrotonda(tRicavi.daPagare - tCosti.daPagare),
     aFinire: arrotonda(tRicavi.aFinire - tCosti.aFinire),
     stima: arrotonda(tRicavi.stima - tCosti.stima),
     scostamento: arrotonda(tRicavi.scostamento - tCosti.scostamento),
   };
   const copiate = new Set(voci.map((v) => v.origineId).filter(Boolean));
   const vociTolte = (approvate ?? []).filter((a) => !copiate.has(a.id) && !idVoci.has(a.id));
-  return { ricavi, costi, totali: { ricavi: tRicavi, costi: tCosti, margine }, vociTolte };
+  return { ricavi, costi, ...(anticipi ? { anticipi } : {}), totali: { ricavi: tRicavi, costi: tCosti, margine }, vociTolte };
 }
 
 // ── Flusso di cassa ────────────────────────────────────────────────────────
@@ -585,6 +678,8 @@ export interface InputPiano {
   /** Le voci dell'approvato, quando si guarda una revisione. */
   approvate?: VocePiano[] | null;
   righe: RigaReale[];
+  /** Quanto è pagato di ogni riga (`commessa_generale_piano_pagato`); null = non si sa ancora. */
+  pagamenti?: PagamentoRiga[] | null;
   incassi: Incasso[];
   figlie: FigliaRipartizione[];
   immobiliare?: boolean;
@@ -604,6 +699,8 @@ export interface PianoCalcolato {
   oggi: Mese;
   /** Operazione chiusa: stima = registrato. */
   chiusa?: boolean;
+  /** Il pagato è arrivato: senza, le colonne Pagato e Da pagare non hanno un numero da mostrare. */
+  pagatoNoto?: boolean;
   /** False when a positive budget row has no month: funding and timed returns are incomplete. */
   calendarioCompleto?: boolean;
   budgetCompleto?: boolean;
@@ -634,7 +731,7 @@ export function conVariantiAcquirenti(c: Confronto, v: InputPiano["varianti"]): 
   if (!v || (v.ricavo === 0 && v.costo === 0)) return c;
   const riga = (tipo: TipoVoce, importo: number, etichetta: string): RigaConfronto => ({
     chiave: `${CATEGORIA_VARIANTI}:${tipo}`, voce: null, tipo, etichetta, categoria: CATEGORIA_VARIANTI,
-    previsto: 0, approvato: null, reale: 0, aFinire: arrotonda(importo), aFinireManuale: false,
+    previsto: 0, approvato: null, reale: 0, pagato: 0, daPagare: 0, aFinire: arrotonda(importo), aFinireManuale: false,
     stima: arrotonda(importo), scostamento: arrotonda(importo), righe: [],
   });
   const piu = (t: TotaliColonne, x: number): TotaliColonne => ({
@@ -668,8 +765,11 @@ export const avvisoSenzaMese = (voci: Pick<VocePiano, "descrizione" | "categoria
 export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
   const oggi = meseDi(input.oggi, input.oggi.slice(0, 7));
   const chiusa = input.chiusa === true;
+  const pagatoNoto = Array.isArray(input.pagamenti);
+  const conPagato = applicaPagamenti(input.righe, input.pagamenti ?? []);
+  const righeReali = conPagato.righe;
   // Da chiusa le varianti non entrano più «a finire»: quello che c'era è già nel registrato.
-  const confronto = conVariantiAcquirenti(confrontoVoci(input.voci, input.righe, input.approvate ?? null, { chiusa }), chiusa ? null : input.varianti);
+  const confronto = conVariantiAcquirenti(confrontoVoci(input.voci, righeReali, input.approvate ?? null, { chiusa, unita: input.unita }, conPagato.anticipi), chiusa ? null : input.varianti);
   const mqTotali = (() => {
     if (!input.unita) return null;
     const valori = input.figlie.map((f) => input.unita!.get(f.id)?.mq ?? null);
@@ -699,7 +799,7 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
   if (!scenarioNeutro(input.scenario)) {
     const s = input.scenario!;
     confrontoScenario = conVariantiAcquirenti(
-      confrontoVoci(input.voci, input.righe, input.approvate ?? null, { prezzoPct: s.prezzoPct, costiPct: s.costiPct, unita: input.unita, chiusa }),
+      confrontoVoci(input.voci, righeReali, input.approvate ?? null, { prezzoPct: s.prezzoPct, costiPct: s.costiPct, unita: input.unita, chiusa }, conPagato.anticipi),
       input.varianti,
     );
     cassaScenario = flussoStima(confrontoScenario, input.righe, input.incassi, oggi, { ...opzioniCassa, ritardoMesi: s.ritardoMesi });
@@ -713,7 +813,7 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
     );
   }
 
-  const righeComuni = input.righe.filter((r) => r.tipo === "costo" && r.orderId === input.generaleId);
+  const righeComuni = righeReali.filter((r) => r.tipo === "costo" && r.orderId === input.generaleId);
   const totaleComuni = somma(righeComuni.map((r) => r.importo));
 
   const avvisi: string[] = [];
@@ -738,6 +838,7 @@ export function calcolaPianoEconomico(input: InputPiano): PianoCalcolato {
     calendarioCompleto: chiusa || (senzaMese.length === 0 && senzaStima.length === 0),
     budgetCompleto: chiusa || senzaStima.length === 0,
     chiusa,
+    pagatoNoto,
     confronto,
     cassa: { previsto: cassaPrevista, stima: cassaStima, scenario: cassaScenario },
     indicatori: { previsto: indPrevisto, stima: indStima, scenario: indScenario },

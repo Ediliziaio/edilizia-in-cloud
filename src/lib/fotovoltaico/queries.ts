@@ -130,20 +130,20 @@ export function useAggiornaProgetto(options?: { onVersion?: (id: string, updated
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
   return useMutation({
-    mutationFn: async (input: { id: string; patch: Partial<FvProgetto> }) => {
+    mutationFn: async (input: { id: string; patch: Partial<FvProgetto>; versioneAttesa?: string }) => {
       if (!companyId) throw new Error("Azienda non disponibile");
       // 13/7: rimosso .eq("company_id", companyId) — l'isolamento azienda lo
       // garantisce già la RLS (company_id = get_effective_company_id()). Il
       // filtro client usava useEffectiveCompanyId che durante boot/switch può
       // divergere per un istante dal server → update su 0 righe → toast
       // intermittente "Progetto non trovato o non modificabile".
-      const { data, error } = await supabase
-        .from("fv_progetti")
-        .update(input.patch as never)
-        .eq("id", input.id)
+      const modifica = supabase.from("fv_progetti").update(input.patch as never).eq("id", input.id);
+      if (input.versioneAttesa) modifica.eq("updated_at", input.versioneAttesa);
+      const { data, error } = await modifica
         .select("id, updated_at")
         .maybeSingle();
       if (error) throw error;
+      if (!data && input.versioneAttesa) throw new Error("Il preventivo è cambiato altrove. Ricarica la bozza prima del calcolo.");
       if (!data) throw new Error("Progetto non trovato o non modificabile");
       return data as { id: string; updated_at: string };
     },

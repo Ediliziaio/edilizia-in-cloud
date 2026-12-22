@@ -101,8 +101,11 @@ export default function HeroRete({ className = "" }: { className?: string }) {
           const b = palline[j];
           const bx = b.x + b.ox;
           const by = b.y + b.oy;
-          const d = Math.hypot(ax - bx, ay - by);
-          if (d > DIST) continue;
+          const dx = ax - bx;
+          const dy = ay - by;
+          const distanza2 = dx * dx + dy * dy;
+          if (distanza2 > DIST * DIST) continue;
+          const d = Math.sqrt(distanza2);
           const vicinoMouse = mouse.attivo && Math.hypot((ax + bx) / 2 - mouse.x, (ay + by) / 2 - mouse.y) < 160;
           const alpha = (1 - d / DIST) * (vicinoMouse ? 0.7 : 0.22);
           ctx.strokeStyle = vicinoMouse ? `rgba(249,116,21,${alpha})` : `rgba(255,255,255,${alpha})`;

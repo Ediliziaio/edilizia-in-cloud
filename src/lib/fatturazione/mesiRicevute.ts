@@ -46,6 +46,39 @@ export function scadutoRicevuta(piano: unknown, pagato: number, residuo: number,
   return scadenza && scadenza < oggi ? residuo : 0;
 }
 
+type Saldi = ReadonlyMap<string, { pagato: number | null; residuo: number | null }>;
+
+function pagamentiRicevute(lista: ReadonlyArray<RicevutaPerMesi>, saldi: Saldi, oggi: string) {
+  let pagato = 0;
+  let daPagare = 0;
+  let scaduto = 0;
+  for (const f of lista) {
+    if (nonSiPaga(f.tipo_documento)) continue;
+    const saldo = saldi.get(f.id);
+    if (!saldo) continue;
+    pagato += saldo.pagato ?? 0;
+    const resto = saldo.residuo ?? 0;
+    daPagare += resto;
+    scaduto += scadutoRicevuta(f.piano_pagamento, saldo.pagato ?? 0, resto, oggi);
+  }
+  return { incassato: cent(pagato), daIncassare: cent(daPagare), scaduto: cent(scaduto) };
+}
+
+/**
+ * I numeri di un elenco qualsiasi di fatture ricevute, in un riquadro solo: quelli che
+ * restano dopo i filtri, anche a cavallo di più anni (18/12/2026). Prima i numeri in alto
+ * erano sempre dell'anno intero e non tornavano con l'elenco filtrato.
+ */
+export function sommaRicevute(fatture: ReadonlyArray<RicevutaPerMesi>, saldi: Saldi, oggi: string): MonthSummary {
+  const lista = fatture.filter((f) => f.stato !== "rifiutata");
+  const { imponibile, iva } = imponibileIvaFornitori(lista);
+  return {
+    year: Number(oggi.slice(0, 4)), month: 0, label: "", key: "filtri",
+    docCount: lista.length, totalAmount: importoFornitori(lista), imponibile, iva,
+    ...pagamentiRicevute(lista, saldi, oggi),
+  };
+}
+
 export function mesiRicevute(
   fatture: ReadonlyArray<RicevutaPerMesi>, anno: number,
   saldi: ReadonlyMap<string, { pagato: number | null; residuo: number | null }>, oggi: string,
@@ -71,21 +104,7 @@ export function mesiRicevute(
     const { imponibile, iva } = imponibileIvaFornitori(lista);
     mese.imponibile = imponibile;
     mese.iva = iva;
-    let pagato = 0;
-    let daPagare = 0;
-    let scaduto = 0;
-    for (const f of lista) {
-      if (nonSiPaga(f.tipo_documento)) continue;
-      const saldo = saldi.get(f.id);
-      if (!saldo) continue;
-      pagato += saldo.pagato ?? 0;
-      const resto = saldo.residuo ?? 0;
-      daPagare += resto;
-      scaduto += scadutoRicevuta(f.piano_pagamento, saldo.pagato ?? 0, resto, oggi);
-    }
-    mese.incassato = cent(pagato);
-    mese.daIncassare = cent(daPagare);
-    mese.scaduto = cent(scaduto);
+    Object.assign(mese, pagamentiRicevute(lista, saldi, oggi));
   }
   return mesi;
 }

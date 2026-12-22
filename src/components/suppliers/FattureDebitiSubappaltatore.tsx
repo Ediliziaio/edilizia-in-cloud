@@ -15,7 +15,8 @@ export function FattureDebitiSubappaltatore({ subId, partitaIva }: { subId: stri
   const q = useQuery({
     queryKey: ["supplier-subcontractor-link", companyId, subId],
     enabled: !!companyId,
-    staleTime: 60_000,
+    staleTime: 30_000,
+    refetchInterval: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("supplier_relations" as never)
@@ -28,6 +29,12 @@ export function FattureDebitiSubappaltatore({ subId, partitaIva }: { subId: stri
     },
   });
   if (q.isLoading) return <Skeleton className="h-40 w-full" />;
+  if (q.isError) return (
+    <div role="alert" className="rounded-lg border p-4 text-sm">
+      {t("Collegamento al fornitore non verificabile.")}
+      <button type="button" className="ml-2 underline" onClick={() => void q.refetch()}>{t("Riprova")}</button>
+    </div>
+  );
   if (!q.data?.supplier_id && !partitaIva)
     return (
       <p className="rounded-lg border p-4 text-sm text-muted-foreground">

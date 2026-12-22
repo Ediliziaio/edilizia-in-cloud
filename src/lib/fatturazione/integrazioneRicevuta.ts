@@ -46,8 +46,8 @@ export function serveIntegrazione(f: RicevutaDaIntegrare): boolean {
   return estera(f) || !!f.pdf_storage_path || righeRiepilogo(f).some(inReverseCharge);
 }
 
-export function tipoProposto(f: RicevutaDaIntegrare): TipoIntegrazione {
-  return estera(f) ? "integrazione_servizi_estero" : "reverse_charge_interno";
+export function tipoProposto(f: RicevutaDaIntegrare): TipoIntegrazione | "" {
+  return f.cedente_paese?.trim().toUpperCase() === "IT" ? "reverse_charge_interno" : "";
 }
 
 /** La bozza: una riga per ogni importo in reverse charge, con l'IVA che la fattura non ha. */

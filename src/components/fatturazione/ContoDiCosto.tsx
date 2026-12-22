@@ -144,7 +144,7 @@ function CategoriaStorica({ companyId, fatturaId, costoId, attuale, onCambiato }
       <div className="flex flex-wrap items-center gap-2">
         <Input autoFocus value={nuovo} onChange={(e) => setNuovo(e.target.value)} placeholder={t("Nome del conto, per esempio Leasing")}
           className="h-7 w-56 text-xs" aria-label={t("Nome del conto di costo nuovo")}
-          onKeyDown={(e) => { if (e.key === "Enter" && nuovo.trim()) aggiungi.mutate(nuovo); if (e.key === "Escape") setNuovo(null); }} />
+          data-esc-locale onKeyDown={(e) => { if (e.key === "Enter" && nuovo.trim()) aggiungi.mutate(nuovo); if (e.key === "Escape") setNuovo(null); }} />
         <Button size="sm" className="h-7 text-xs" disabled={!nuovo.trim() || aggiungi.isPending} onClick={() => aggiungi.mutate(nuovo)}>
           {aggiungi.isPending ? t("Aggiungo…") : t("Aggiungi")}
         </Button>

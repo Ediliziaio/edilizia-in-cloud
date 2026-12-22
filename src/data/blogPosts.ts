@@ -53,6 +53,1027 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261220-fatture-rate-xml",
+  "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
+  "publishedAt": "2026-12-20",
+  "readTime": 12,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/fatture-rate-scadenze-importazione-xml-gestionale-edile.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Per verificare le rate di una fattura importata nel gestionale edile, confronta ogni scadenza con il file XML originale: data, importo e modalità di pagamento devono riferirsi allo stesso documento. Poi fai un controllo distinto sugli incassi: una rata indicata nell’XML è una somma attesa, non un bonifico ricevuto. Anche con il totale corretto, una scadenza accorpata o un pagamento assegnato alla fattura sbagliata può falsare il prospetto di cassa delle prossime settimane."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/fatture-rate-scadenze-importazione-xml-gestionale-edile.jpg",
+      "alt": "Una mano indica lo spazio che separa una ricevuta corta da tre strisce di carta disposte sul piano di lavoro.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Una fattura con un solo saldo, stessa data e stesso importo mostrati dappertutto, non mette davvero alla prova lo scadenzario. Per il primo controllo scegli un documento emesso con almeno due scadenze esplicite, preferibilmente in mesi diversi. Usa un ambiente di prova e mantieni disattivati eventuali invii, avvisi o promemoria. L’obiettivo non è correggere i conti dell’impresa con dati fittizi, ma capire cosa il gestionale trasporta dalla sorgente e cosa invece deve essere ricostruito o verificato dall’ufficio.",
+      "heading": "Prima di partire: scegli una fattura che metta alla prova l’importazione"
+    },
+    {
+      "type": "section",
+      "body": "Annota prima il numero del documento, l’anno, chi emette la fattura e chi la riceve. Se stai usando un archivio di più aziende, aggiungi il nome dell’azienda in cui ti aspetti di trovare il documento. Se il lavoro ha una commessa associata, segna anche quel riferimento, ma non darlo per scontato come dato presente nel documento. Il test deve separare ciò che arriva realmente dall’XML, ciò che deriva dall’archivio precedente e ciò che viene assegnato nel nuovo gestionale."
+    },
+    {
+      "type": "section",
+      "body": "Un buon campione contiene anche una seconda fattura dello stesso cliente con un importo simile. La copia di una vecchia fattura ben conservata può essere utile solo in un ambiente autorizzato; per una demo è meglio costruire un esempio sintetico senza coordinate bancarie, dati fiscali o nominativi reali. Consegna al collega che esegue il test soltanto i file necessari e una scheda con il risultato atteso. In questo modo avrai qualcosa da confrontare, non soltanto un’impressione sull’interfaccia."
+    },
+    {
+      "type": "section",
+      "body": "Nelle [specifiche tecniche del Sistema di Interscambio dell’Agenzia delle Entrate](https://agenziaentrate.gov.it/portale/documents/d/guest/allegato-a-specifiche-tecniche-vers-1-10#page=101), i dati di pagamento stanno nella sezione DatiPagamento. Al suo interno, cerca il dettaglio di ciascun pagamento e annota la modalità, la data esplicita se disponibile e l’importo. I nomi dei campi utili sono DettaglioPagamento, ModalitaPagamento, DataScadenzaPagamento e ImportoPagamento. Non serve saper scrivere XML per fare il controllo: puoi usare la vista leggibile del documento, purché sia chiaro che quella vista rappresenta i valori del file originale.",
+      "heading": "Dove si leggono importi e date nel file XML"
+    },
+    {
+      "type": "section",
+      "body": "Se il riepilogo mostra una sola scadenza, non concludere subito che le rate successive siano perse. Alcune viste espongono la prima data per comodità e lasciano le altre nel dettaglio. Apri il documento, osserva i pagamenti e poi passa al prospetto operativo delle scadenze: sono due verifiche differenti. Se la seconda rata è leggibile nel documento ma assente dal prospetto con cui pianifichi gli incassi, la rappresentazione del file è corretta ma il flusso di lavoro non è ancora validato."
+    },
+    {
+      "type": "section",
+      "body": "Ci sono documenti per cui una data non è scritta nel campo della scadenza. In quel caso non confondere il giorno di emissione con quello di pagamento: cerca eventuali termini e il relativo riferimento, poi verifica l’accordo usato dall’ufficio prima di confermare una data. Se il confronto non consente di ricostruirla con sicurezza, registra la rata come da verificare. Assegnarle un giorno comodo, in modo che la schermata sembri completa, trasferisce un’incertezza reale nel piano di cassa senza renderla visibile."
+    },
+    {
+      "type": "section",
+      "body": "Conta anche le righe valide che hai effettivamente letto. Se una schermata di anteprima dice semplicemente che il file verrà importato, non sai ancora quante scadenze saranno presenti dopo il salvataggio. Annota a parte le informazioni mancanti, le eventuali date calcolate e ogni messaggio di avviso. Quando riaprirai la fattura, il collega dovrà poter spiegare perché una riga è presente, come è stata derivata oppure perché è rimasta da verificare."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo che l’impresa fittizia abbia una fattura emessa per un intervento di ristrutturazione. Per semplicità, nel caso non ci sono note di credito, componenti pagate a soggetti diversi o altri aggiustamenti: la somma da incassare è €4.000. L’XML riporta due dettagli espliciti via bonifico, €1.600 il 15 gennaio e €2.400 il 15 febbraio. Prima di importare, scrivi proprio queste due righe, con l’anno, senza sostituirle con una cifra unica. L’anno serve soprattutto quando l’operazione è vicina alla chiusura dell’esercizio.",
+      "heading": "Un caso ipotetico: €4.000 corretti a video, €2.400 nel mese sbagliato"
+    },
+    {
+      "type": "section",
+      "body": "Dopo il salvataggio, il gestionale mostra €4.000 aperti. Se però mette tutto al 15 gennaio, il totale del credito è corretto ma il calendario è sbagliato: secondo la fonte, a gennaio erano previsti €1.600 e a febbraio €2.400. Il prospetto di gennaio è gonfiato di €2.400 e quello di febbraio è sottostimato dello stesso importo. Un titolare che guarda soltanto il totale potrebbe prendere un impegno verso i fornitori sulla base di denaro che il piano contrattuale non prevedeva ancora per quel mese."
+    },
+    {
+      "type": "section",
+      "body": "Nel test, la soluzione desiderata non è prendere €2.400 dal totale di gennaio e riscriverli a mano ogni volta. Prima si individua il punto in cui il dettaglio si perde: il file di partenza, il passaggio di importazione, la vista oppure un filtro del prospetto. Se la configurazione disponibile non produce due scadenze verificabili, annota il limite e concorda una procedura esplicita per quel tipo di documento. Tiene meglio un processo semplice e dichiarato che una correzione silenziosa e diversa per ciascun operatore."
+    },
+    {
+      "type": "section",
+      "body": "Prova anche il caso opposto: due righe della stessa fattura con pari importo e date distinte. Una regola che elimina le righe «duplicate» perché cliente e somma coincidono cancellerebbe una scadenza valida. Sono invece data, documento e posizione nel piano a distinguere quelle due righe. Nel passaggio da un archivio all’altro conserva i riferimenti utili e verifica che le scadenze restino distinguibili anche nelle liste, non solo nella scheda della fattura originale."
+    },
+    {
+      "type": "section",
+      "body": "Ora aggiungi all’esempio un bonifico ipotetico di €900, registrato il 12 gennaio e attribuito con evidenza alla prima rata. Il suo residuo diventa €700, la rata di febbraio rimane €2.400 e il credito complessivo residuo è €3.100. Nel controllo di cassa, €900 sono già entrati; non vanno contati di nuovo come attesi il 15 gennaio. Se il bonifico non è ancora attribuito alla fattura, invece, non hai la stessa prova per ridurre quel residuo: registra il movimento come da riconciliare, secondo il flusso dell’ufficio.",
+      "heading": "Verifica il bonifico senza cambiare il piano della fattura"
+    },
+    {
+      "type": "section",
+      "body": "Quali informazioni fanno la differenza? Nel caso di esempio la causale richiama il numero del documento e la contabile individua con chiarezza il pagamento. Nella pratica la causale può essere generica, il pagamento può arrivare da un soggetto diverso oppure il cliente può raggruppare più documenti in un bonifico. In questo caso una coincidenza di importo è una pista, non un riscontro. Prima di chiudere una posizione cerca i riferimenti disponibili e, se serve, lascia la partita aperta alla verifica dell’amministrazione."
+    },
+    {
+      "type": "section",
+      "body": "Per un secondo controllo, immagina che lo stesso cliente debba anche €900 su un’altra fattura e che il bonifico riporti soltanto «lavori». Le due ipotesi danno lo stesso saldo complessivo per cliente, ma cambiano il documento su cui resta aperta la somma e quindi la sua scadenza. Non basta confrontare l’esposizione totale per assicurarsi che l’attribuzione sia giusta. Se l’evidenza manca, il risultato corretto del test è una riconciliazione sospesa, non una scelta automatica tra le due fatture."
+    },
+    {
+      "type": "section",
+      "body": "Un altro errore è importare come pagamento una semplice previsione impostata nel gestionale precedente. Una riga di scadenzario marcata come “attesa” non deve diventare “incassata” perché è passata la data; per aggiornare lo stato occorre il movimento effettivo o altra evidenza attendibile. Conserva separati gli importi previsti, gli importi attribuiti e quelli ancora da assegnare. È questa distinzione, più del colore della schermata, a rendere utilizzabile il prospetto in ufficio."
+    },
+    {
+      "type": "section",
+      "body": "Per provare il flusso in Edilizia in Cloud, usa come punto di riferimento la [pagina dedicata alla fatturazione elettronica](https://www.ediliziaincloud.com/funzionalita/fatturazione-elettronica/) e concorda prima ambiente, ruolo e percorso d’importazione effettivamente disponibili. Il controllo qui descritto riguarda una fattura emessa importata da un XML e le sue rate, non l’invio allo SdI e non la conservazione del documento. Non dare per garantita la stessa procedura per altri tipi di documento, per tutti i formati d’archivio o per ogni configurazione.",
+      "heading": "Cosa controllare in Edilizia in Cloud, senza usare documenti reali nella demo"
+    },
+    {
+      "type": "section",
+      "body": "Apri la fattura importata e confronta i dati di pagamento con l’originale. Poi passa allo scadenzario accessibile a chi seguirà il credito nella pratica e verifica che le due rate appaiano nel mese previsto. Applica e rimuovi i filtri di data e di stato per distinguere una riga non visibile da una riga assente. Se l’interfaccia presenta un totale in testa e uno stato per riga più sotto, controlla entrambi. Esci dalla scheda e riaprila dopo il salvataggio: un risultato mostrato soltanto in anteprima non dimostra che l’ufficio lo ritrovi."
+    },
+    {
+      "type": "section",
+      "body": "Se trasferisci la contabilità di commessa fra due strumenti, chiarisci quale archivio resta la sorgente ufficiale durante la verifica. La [guida al cambio di gestionale e alla migrazione dei dati](https://www.ediliziaincloud.com/blog/cambiare-gestionale-edilizia-migrazione-dati/) inquadra il perimetro più ampio. In questa prova, invece, la singola decisione è se il nuovo prospetto delle rate è utilizzabile senza perdere l’evidenza di ciò che è già stato incassato. Non far correre avvisi di incasso su due archivi in parallelo e non importare un credito di prova tra le posizioni effettive dei clienti."
+    },
+    {
+      "type": "section",
+      "body": "Fai ripetere l’esercizio a chi leggerà normalmente lo scadenzario. L’operatore deve trovare la fattura e il residuo senza dover chiedere all’amministratore come è stata costruita la demo. Se solo chi ha preparato il file riesce a ricostruire la seconda rata, il problema non è ancora risolto: manca un passaggio ripetibile, oppure manca la visibilità corretta del dato. Annota quello che l’utente riesce davvero a consultare e quello che resta da verificare separatamente dall’anagrafica o dalla commessa."
+    },
+    {
+      "type": "section",
+      "body": "Verifica anche quello che succede quando, nel normale percorso di prova, il collega tenta di ricaricare lo stesso documento. Non basta vedere che l’app conserva una sola scheda fattura: controlla quante scadenze fanno capo a quella scheda e quale storia di incassi è collegata. Due scadenze identiche in più, create dal secondo caricamento, raddoppierebbero le attese senza che il numero di fatture sembri cambiato. Nel registro di test, scrivi prima quante righe ti aspetti e poi confronta l’elenco, non soltanto il numero totale che compare in alto.",
+      "heading": "Una prova di ripetizione prima di importare il resto dell’archivio"
+    },
+    {
+      "type": "section",
+      "body": "Se stai confrontando due esportazioni, usa la stessa data di riferimento. Una fotografia dell’archivio del venerdì non può essere confrontata senza spiegazioni con quella del lunedì, quando potrebbero essere arrivati nuovi pagamenti. Annota a parte le operazioni successive al primo export e decidi chi le verificherà. Così una differenza causata da un vero incasso non viene scambiata per un errore di importazione e, al contrario, una rata importata due volte non viene giustificata con un generico «sarà cambiato qualcosa nel fine settimana»."
+    },
+    {
+      "type": "section",
+      "body": "Crea una breve scheda di accettazione: origine della fattura, numero, cliente fittizio, scadenze attese, scadenze effettivamente salvate, incassi provati e residui. Se il primo test non riesce, descrivi quale riga manca o quale valore è diverso, invece di scrivere soltanto «importazione non riuscita». Una differenza di data, un accorpamento e un’errata attribuzione dell’incasso sono problemi distinti e possono richiedere interventi in punti diversi del processo.",
+      "heading": "Come chiudere il collaudo con un risultato che l’ufficio può usare"
+    },
+    {
+      "type": "section",
+      "body": "Il caso base passa quando, riaprendo la fattura, trovi due rate separate con data e importo uguali alla sorgente e riconosci lo stesso calendario nel prospetto operativo. Il caso con bonifico passa quando l’assegnazione motivata dei €900 riduce solo il residuo di gennaio e il credito totale scende a €3.100, senza cambiare la data di febbraio. Il caso ambiguo passa quando l’ufficio vede una posizione da verificare e nessun automatismo chiude un documento senza un riscontro sufficiente."
+    },
+    {
+      "type": "section",
+      "body": "Se il totale del documento e la somma dei pagamenti non coincidono, non forzarli a essere uguali. Parti dal motivo documentato della differenza e separa ciò che il software ha letto da ciò che richiede una verifica amministrativa. L’esempio precedente assume volutamente che le due somme coincidano prima degli incassi: non è una regola da applicare a ogni documento. Quando serve chiarire il trattamento contabile o fiscale, coinvolgi il referente competente senza modificare l’XML originale o alterare una rata soltanto per eliminare l’avviso."
+    },
+    {
+      "type": "section",
+      "body": "Terminato il collaudo, amplia il campione solo quanto serve a coprire i casi comuni nella tua impresa. Se lavori quasi sempre con un saldo, basta verificare quel flusso insieme a un controesempio a rate. Se il tuo archivio è fatto di tranche e pagamenti parziali, prova un caso con data da verificare e uno con assegnazione ambigua. Lo scopo non è passare ogni scenario teorico: è arrivare al cambio di procedura con un prospetto di cassa che dice quanto deve entrare, quando lo aspetti e quali somme sono già entrate davvero."
+    }
+  ],
+  "title": "Fatture a rate nel gestionale edile: come verificare le scadenze dopo l’importazione XML",
+  "excerpt": "Confronta le rate dell’XML con lo scadenzario, verifica l’incasso parziale e controlla che il residuo appaia nel mese giusto. Con un esempio riproducibile.",
+  "category": "Finanza",
+  "tags": [
+    "guida al gestionale",
+    "importazione fatture XML",
+    "scadenzario",
+    "fatture a rate"
+  ],
+  "faqs": [
+    {
+      "q": "Se il totale coincide, le scadenze sono corrette?",
+      "a": "Non necessariamente. Controlla le singole scadenze contro l’XML e verifica che appaiano nei mesi corretti nel prospetto operativo."
+    },
+    {
+      "q": "Una rata indicata nell’XML risulta già incassata?",
+      "a": "No. Il dettaglio di pagamento rappresenta il piano del documento, non un movimento effettivo attribuito alla fattura."
+    },
+    {
+      "q": "Cosa fare se importo e cliente coincidono per più fatture?",
+      "a": "Cerca un riferimento univoco al documento prima di assegnare il pagamento. Se non c’è evidenza sufficiente, lascialo da riconciliare."
+    }
+  ]
+},
+{
+  "id": "eic-20261220-capacita-commerciale-squadre",
+  "slug": "capacita-squadre-nuove-commesse-budget-pubblicita",
+  "title": "Quante nuove commesse puoi avviare prima di aumentare la pubblicità?",
+  "excerpt": "Conta i giorni-squadra che puoi davvero usare, gli impegni già presi e lo spazio per sopralluoghi e preventivi. Un esempio per decidere se aumentare il budget.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "capacità squadre edili",
+    "nuove commesse",
+    "budget pubblicitario"
+  ],
+  "publishedAt": "2026-12-20",
+  "readTime": 11,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/capacita-squadre-nuove-commesse-budget-pubblicita.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. L’impresa e i numeri dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "Prima di aumentare la pubblicità, conta quante nuove commesse puoi avviare nella finestra che stai indicando ai clienti. Parti dalle giornate delle squadre che sanno svolgere il lavoro, sottrai le attività già impegnate e la riserva per gli imprevisti, poi verifica se il tempo rimasto è utilizzabile nel calendario. Fai lo stesso per sopralluoghi e preventivi. Il limite commerciale è il passaggio più stretto, non il numero di richieste che riesci a comprare."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/capacita-squadre-nuove-commesse-budget-pubblicita.jpg",
+      "alt": "Una mano dispone blocchetti magnetici su una lavagna di pianificazione in un ufficio di cantiere.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un’impresa reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Per chi dirige un’impresa edile, il momento più facile in cui confondere crescita e sovraccarico è quello in cui arrivano insieme buoni contatti e conferme di lavori già discussi. È naturale guardare le entrate previste e decidere di tenere aperto il rubinetto. La decisione cambia, però, se i nuovi clienti chiedono tutti una settimana in cui la squadra specializzata è già in un altro cantiere. Non basta aver venduto lavori con margine sulla carta: conta se puoi eseguirli mantenendo sequenza, qualità e impegni presi.",
+      "heading": "Un preventivo accettato non è ancora una data disponibile"
+    },
+    {
+      "type": "section",
+      "body": "Usa tre date distinte: il momento in cui puoi fare il sopralluogo, il giorno entro cui puoi consegnare un preventivo ragionato e la prima finestra in cui puoi iniziare le opere. A queste aggiungi la data in cui si scioglie un vincolo, per esempio la consegna di un materiale o l’accesso autorizzato dal committente. Una data stimata non è un vincolo rimosso. Se è ancora incerta, non trasformarla in una promessa commerciale per rendere il preventivo più appetibile."
+    },
+    {
+      "type": "section",
+      "body": "Il [Lean Construction Institute](https://leanconstruction.org/lean-topics/last-planner-system/) distingue il lavoro che dovrebbe essere fatto dal lavoro che può davvero essere fatto una volta rimosse le condizioni ostative. È un principio utile anche per un’impresa piccola, senza adottare strumenti complessi. Per il titolare significa che un calendario può mostrare spazio e, allo stesso tempo, non avere un lavoro compatibile da assegnare. Per chi risponde alle richieste significa che una finestra va citata soltanto con il grado di certezza che il responsabile operativo può sostenere."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una finestra coerente con quello che comunichi. Se dici che il prossimo lavoro può partire fra tre o quattro settimane, il dato utile non è il totale annuale dei dipendenti. Servono i giorni disponibili nella finestra dichiarata, divisi per squadre che possono lavorare in autonomia. Una squadra al completo per un giorno vale un giorno-squadra, indipendentemente dal numero di persone che la compongono. Non sommare a quel totale anche le ore dei singoli componenti: conteresti la stessa capacità due volte.",
+      "heading": "Conta giorni-squadra che puoi davvero spendere"
+    },
+    {
+      "type": "section",
+      "body": "Se le squadre sono diverse, conserva separate le competenze decisive. Una seconda squadra libera non assorbe automaticamente la posa o la lavorazione per cui manca la figura abilitata. Chiedi chi effettivamente conduce il lavoro, chi può sostituirlo e per quante giornate. Considera ferie, formazione, attrezzatura condivisa, trasferimenti e attività interne già previste. Una disponibilità che dipende dall’acquisto di un mezzo o dalla conferma di un collaboratore esterno resta condizionata fino a quando il presupposto non è verificato e il suo costo non è considerato."
+    },
+    {
+      "type": "section",
+      "body": "Per sottrarre gli impegni non basta elencare i contratti firmati. Controlla se i lavori iniziati consumano ancora una parte della finestra, se sono in programma rientri per completamenti e se esistono promesse esplicite a clienti già acquisiti. Segna il residuo in giorni interi o frazioni realisticamente utilizzabili. Non chiamare “libero” un pomeriggio isolato se quel lavoro richiede due giornate consecutive. Quando due commesse condividono una persona essenziale, verifica il calendario di quella persona prima di considerare disponibile una delle due squadre."
+    },
+    {
+      "type": "section",
+      "body": "La riserva si decide con dati osservabili, non con una percentuale obbligatoria. Esamina perché, nelle settimane precedenti, avete dovuto spostare attività pianificate: una riconsegna, la finitura rinviata, un materiale con misure da verificare o un’incombenza ricorrente. Se certe ore sono già registrate fra gli impegni, non sottrarle di nuovo come riserva. Lo scopo non è tenere ferme persone che potrebbero lavorare. È evitare che la prima piccola variazione costringa a cambiare subito due impegni verso clienti diversi."
+    },
+    {
+      "type": "section",
+      "body": "Supponiamo un’impresa fittizia con una squadra che può svolgere un particolare tipo di intervento. Nelle quattro settimane considerate ci sono venti giorni lavorativi. Un giorno è dedicato a formazione già confermata, dodici sono assorbiti da commesse firmate, un giorno è un rientro già promesso e due sono la riserva. Il residuo è quindi di quattro giorni-squadra. Se l’intervento tipico occupa due giorni consecutivi della stessa squadra, quattro diviso due dà due: è un limite aritmetico, non ancora un numero di avvii quotabili.",
+      "heading": "Esempio: sulla carta due lavori, nel calendario uno"
+    },
+    {
+      "type": "section",
+      "body": "Aprendo l’agenda, l’impresa trova due giorni consecutivi nella seconda settimana, un giorno isolato nella terza e uno isolato nella quarta. Un solo intervento standard entra senza spostare impegni. L’altro potrebbe trovare posto soltanto nella finestra successiva, o se cambiano davvero le condizioni. Se esiste anche un lavoro breve compatibile con uno dei giorni isolati, registralo come un’offerta diversa, con una durata e con vincoli propri. Non contarlo come un secondo avvio della lavorazione che necessita del blocco da due giorni."
+    },
+    {
+      "type": "section",
+      "body": "Nello stesso esempio due commesse standard attendono una risposta a preventivi inviati: una ha già confermato a voce di preferire la seconda settimana, l’altra chiede una data dopo la quarta. Tieni separate queste opportunità dai lavori firmati, ma non ignorare la prima quando decidi come presentare la disponibilità a nuovi clienti. Finché non c’è conferma scritta, non è un contratto né una data garantita. È un’ipotesi da chiarire entro una scadenza, prima di impegnare lo stesso spazio con due clienti che ne avrebbero bisogno contemporaneamente."
+    },
+    {
+      "type": "section",
+      "body": "Prova un secondo scenario. Il responsabile trova un fornitore che può anticipare di due giorni un componente, ma manca ancora la conferma della misura. Spostare un lavoro esistente per creare un nuovo blocco avrebbe senso solo quando il rilievo, l’ordine, l’arrivo e la nuova sequenza sono compatibili e verificati. Fino a quel momento il calendario commerciale resta quello più prudente. Aumentare richieste sulla base del calendario migliore farebbe dipendere due promesse diverse da una singola condizione non risolta."
+    },
+    {
+      "type": "section",
+      "body": "Se hai un avvio disponibile ma per due settimane nessuno può fare sopralluoghi, quel posto non diventa automaticamente una vendita. Mappa quante visite puoi gestire, quante offerte riesci a preparare e quanto tempo passa di solito tra prima richiesta e conferma. Se l’attesa del cliente supera la finestra utile, non risolverai il problema semplicemente raccogliendo più moduli. La capacità di valutare bene un lavoro è distinta dalla capacità di eseguirlo. I due vincoli possono alternarsi nella stessa settimana.",
+      "heading": "Misura anche l’ufficio, non soltanto chi va in cantiere"
+    },
+    {
+      "type": "section",
+      "body": "Fai i conti con richieste uniche e compatibili, non con tutti i clic o i moduli. Nello scenario fittizio, dodici nuove richieste ammissibili raccolte in un periodo comparabile hanno portato a sei visite concluse, quattro offerte e due accettazioni. Prima di usare quel rapporto controlla che i casi abbiano avuto tutti abbastanza tempo per rispondere, che le opere siano simili e che nessun contatto sia contato due volte. Su dodici casi il risultato è fragile: serve per rappresentare un ordine di grandezza, non per promettere che ogni sei richieste produrranno un contratto."
+    },
+    {
+      "type": "section",
+      "body": "Se applichi quel percorso solo come scenario di lavoro, sei nuove richieste compatibili corrispondono a circa tre sopralluoghi, due offerte e una accettazione. Ma non è un tetto che garantisce che una sola persona accetti. Alcune settimane non arriverà alcuna conferma, in altre potrebbero arrivarne due nello stesso giorno. Per questo la decisione non è «comprare sei lead». È verificare se l’impresa può gestire tre visite senza arretrato e se, quando arrivano più accettazioni, può proporre date diverse prima di assumere impegni incompatibili."
+    },
+    {
+      "type": "section",
+      "body": "Allo stesso modo, un preventivo firmato da una coorte vecchia non misura quello che farà la campagna nuova domani. Tieni una riga per settimana di arrivo delle richieste; registra per ciascuna settimana quante sono lavorabili, quante hanno già raggiunto una decisione e quante hanno chiesto la prima data. Non leggere le richieste appena arrivate come perse, ma non usarle come vendite. La [guida a gestire richieste e preventivi](/blog/gestione-richieste-preventivi-edilizia-2027/) approfondisce la fase commerciale; qui serve capire quale volume puoi prometterti di gestire."
+    },
+    {
+      "type": "section",
+      "body": "La prima opzione è lasciare il volume invariato e lavorare sul collo di bottiglia. Se manca tempo per completare un preventivo, separa richieste già qualificate da quelle con informazioni insufficienti. Se manca capacità di posa, anticipa la verifica dei vincoli sulle commesse esistenti o restringi l’offerta commerciale ai soli lavori che entrano in agenda. Quando il problema è un vincolo preciso, aggiungere contatti non lo rimuove e può rendere meno visibile l’arretrato alle persone che devono smaltirlo.",
+      "heading": "Tre decisioni realistiche sul budget"
+    },
+    {
+      "type": "section",
+      "body": "La seconda opzione è continuare a raccogliere richieste, con una finestra di avvio comunicata in modo aggiornato. È sensata quando puoi rispondere, fare sopralluoghi e formulare offerte senza promettere consegne vicine. Una lista di attesa non va presentata come prenotazione confermata. Distingui per iscritto la data orientativa dall’impegno, stabilisci quando richiamare e non mantenere candidature aperte all’infinito. Se un cliente ha una scadenza incompatibile, dirlo all’inizio riduce lavoro perso sia per l’impresa sia per chi sta confrontando le offerte."
+    },
+    {
+      "type": "section",
+      "body": "La terza opzione è provare un aumento controllato perché c’è spazio reale in più passaggi. Definisci cosa cambierai, quale finestra misurerai, quali lavori puoi assorbire e quando tornerai a controllare. La [documentazione di Google Ads sui cambi di budget](https://support.google.com/google-ads/answer/10487143) ricorda che le modifiche possono cambiare frequenza di pubblicazione degli annunci e spesa. Non assumere quindi che il volume cresca in proporzione alla cifra, o che l’effetto coincida con i tempi di verifica del calendario. La piattaforma documenta come gestisce il budget; la previsione delle richieste e della capacità resta responsabilità dell’impresa."
+    },
+    {
+      "type": "section",
+      "body": "Fissa anche un indicatore che ti faccia fermare prima che le persone se ne accorgano in cantiere: per esempio, il numero di sopralluoghi da svolgere nella prossima settimana insieme ai giorni consecutivi rimasti per le offerte compatibili. Se quel rapporto peggiora, non modificare più cose contemporaneamente per nascondere la coda. Verifica prima se il limite è temporaneo o ricorrente. Una settimana di formazione non prova che serva assumere; lo stesso ruolo indisponibile per settimane in diverse commesse merita invece una decisione operativa distinta dalla pubblicità."
+    },
+    {
+      "type": "section",
+      "body": "A inizio settimana, apri quattro informazioni in una stessa riunione breve: capacità per squadra, lavori che devono onorare date già date, richieste realmente compatibili e preventivi senza risposta che occuperebbero finestre simili. Non serve portare tutte le schede commerciali o i dettagli dei cantieri. Evidenzia le attività che dipendono da un vincolo e scrivi chi lo deve chiarire. Una riga come «accesso probabile» è insufficiente: aggiungi la persona che conferma, la data della prossima verifica e l’effetto se la risposta tarda.",
+      "heading": "Una verifica settimanale che produce una decisione"
+    },
+    {
+      "type": "section",
+      "body": "Chiedi tracciabilità anche quando la decisione è non aumentare la spesa. Annota il vincolo osservato, non una conclusione generica come «siamo pieni». Se la ragione è che c’è un solo blocco di due giorni e una proposta in sospeso sulla stessa finestra, la persona che rivede il piano può capire quando riaprire la decisione. Se il vincolo si risolve, controlla il calendario aggiornato invece di applicare automaticamente il piano vecchio. Basta spesso una piccola sequenza: verificare, decidere, comunicare, ricontrollare."
+    },
+    {
+      "type": "section",
+      "body": "Il metodo funziona anche con un foglio e un’agenda condivisa. Se usi un gestionale, confronta ogni settimana gli impegni dichiarati con le ore e le fasi delle commesse reali; non dare per scontato che una riga non aggiornata significhi tempo libero. Per la visione più lunga puoi usare il [budget cantieri tra commesse, squadre e cassa](/blog/budget-cantieri-2027-commesse-squadre-cassa/). Non è lo stesso controllo: un piano a più mesi orienta le risorse, mentre questa scheda decide se oggi puoi cercare, valutare e avviare altro lavoro senza indebolire le promesse già fatte."
+    },
+    {
+      "type": "section",
+      "body": "Chiudi la riunione con una sola frase operativa condivisa da chi riceve i contatti e da chi coordina le squadre. Per esempio: «In questa finestra abbiamo un solo avvio per il lavoro standard; proponiamo le date successive alle altre richieste, salvo conferma diversa del responsabile». Non è una regola permanente e non sostituisce una verifica di costi, cassa o margine. È una promessa coerente con ciò che il calendario può sostenere oggi, da rifare quando cambiano i fatti."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo successivo non deve limitarsi a chiedere se è arrivato più lavoro: confronta i blocchi di calendario effettivamente occupati con quelli che pensavi utilizzabili. Un avvio che slitta perché il committente non può liberare i locali va registrato come causa diversa da un ritardo di squadra. La settimana seguente puoi scoprire che il dato da migliorare non è la stima delle durate, ma l’anticipo con cui verifichi l’accesso. In quel caso correggi la sequenza di controllo e non ridisegnare tutto il piano commerciale. Se invece i blocchi si accorciano perché le opere già firmate si allungano ripetutamente, è il residuo delle commesse che va aggiornato prima di parlare di budget."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come si calcola la capacità di una squadra edile?",
+      "a": "Parti dai giorni della squadra nella stessa finestra in cui prometti gli avvii. Sottrai le attività già impegnate, il tempo non lavorabile e una riserva motivata. Controlla se i giorni rimasti sono consecutivi e se persone, materiali e accessi sono compatibili."
+    },
+    {
+      "q": "Quante richieste di preventivo può gestire un’impresa?",
+      "a": "Dipende dal passaggio più stretto: risposte, sopralluoghi, offerte o disponibilità effettiva di avvio. Parti dalle richieste uniche e compatibili del tuo storico, senza equiparare il tasso osservato a una garanzia."
+    },
+    {
+      "q": "Un giorno libero è sempre capacità da vendere?",
+      "a": "No. Se il lavoro necessita di due giornate consecutive, un giorno isolato non è un avvio disponibile. Può servire a un altro intervento, ma va contato come capacità diversa."
+    }
+  ]
+},
+{
+  "id": "eic-20261219-listino-fornitori-unita-qa",
+  "slug": "importare-listino-fornitori-gestionale-edile-unita-misura",
+  "title": "Importare il listino fornitori nel gestionale edile: la prova sulle unità di misura",
+  "excerpt": "Un prezzo per scatola non è un prezzo al metro quadrato. Prova con un listino fittizio come il gestionale conserva unità, costo e versione tra preventivo e ordine.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "importare listino fornitori",
+    "gestionale edile",
+    "unità di misura",
+    "preventivi edilizia"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/importare-listino-fornitori-gestionale-edile-unita-misura.jpg",
+  "publishedAt": "2026-12-19",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "section",
+      "heading": "Il controllo da fare prima di dire che il listino è importato",
+      "body": "Un listino fornitori è pronto per essere usato in un gestionale edile quando una riga di prova restituisce lo stesso significato che aveva nel file originale. Non basta vedere il codice e il numero del prezzo: bisogna sapere se il numero vale per una confezione, per un metro quadrato o per un singolo pezzo. Prima di importare tutte le righe, scegli un articolo acquistato in una misura e preventivato in un’altra. Confronta il file del fornitore, la scheda appena importata, una riga di preventivo e una riga di ordine fittizio. Se anche una sola di quelle schermate cambia il denominatore del prezzo senza mostrarlo, hai trovato qualcosa da chiarire prima dell’avvio."
+    },
+    {
+      "type": "section",
+      "body": "Il caso tipico non è un prezzo scritto male. Un fornitore può indicare quarantadue euro per una scatola, mentre il tecnico computa i metri quadrati necessari nel locale. Entrambi i valori sono giusti nel proprio contesto. L’errore arriva quando la colonna del prezzo passa da un foglio all’altro senza la colonna dell’unità. Il valore quarantadue resta identico, magari anche con due decimali, ma viene interpretato come costo di un metro quadrato. Una schermata apparentemente ordinata può quindi contenere un errore più grave di una riga rifiutata, perché nessuno è avvertito che le due unità non coincidono."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/importare-listino-fornitori-gestionale-edile-unita-misura.jpg",
+      "alt": "Quattro campioni di terracotta riuniti in quadrato su un banco blu e un quinto campione separato.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un prodotto o una confezione reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Questa è una prova circoscritta al listino privato del fornitore. Non riguarda la struttura dei prezzari regionali, che possono descrivere lavorazioni con un perimetro diverso dalla semplice fornitura, né richiede di migrare ordini o anagrafiche di clienti veri. Se stai impostando un cambio di software più ampio, usa la [guida alla migrazione dei dati](/blog/cambiare-gestionale-edilizia-migrazione-dati/) per organizzare lo storico. Qui l’obiettivo è più piccolo: prendere una riga di acquisto, mantenere il suo significato fino al preventivo e verificare quanto cambia quando il fornitore aggiorna il formato della confezione."
+    },
+    {
+      "type": "section",
+      "heading": "Preparare la riga senza fare calcoli invisibili",
+      "body": "Crea una copia di prova con poche righe e tieni da parte il file originale. Per ciascuna riga annota fornitore, codice articolo così come compare alla fonte, descrizione, formato della confezione, quantità nella confezione, misura di acquisto, misura di lavoro e unità a cui si riferisce il prezzo. Aggiungi la versione o data di decorrenza quando è disponibile. Non è indispensabile che il gestionale abbia un campo per ogni informazione: è indispensabile che la parte non rappresentabile resti riconoscibile e non venga ricostruita a intuito. Puoi riportarla nella scheda della prova, chiedere una configurazione o separare le voci piuttosto che scambiare campo mancante e dato verificato."
+    },
+    {
+      "type": "section",
+      "body": "Tratta i codici come identificativi, non come quantità. Un codice con uno zero iniziale non diventa un altro articolo soltanto perché un foglio ha deciso di interpretarlo come numero. Allo stesso modo, il separatore decimale deve restare leggibile secondo il formato concordato: scrivi accanto alle colonne di origine un valore che hai già ricontrollato nel documento del fornitore, poi confrontalo dopo l’importazione. La [documentazione di Microsoft sui tipi di dati in Power Query](https://learn.microsoft.com/en-us/power-query/data-types) descrive perché testo e numeri vanno trattati diversamente e perché le impostazioni locali contano nella conversione. È un riferimento sul file, non una conferma del comportamento del software che stai provando."
+    },
+    {
+      "type": "section",
+      "body": "Un secondo controllo riguarda la quantità per confezione. Per il materiale dell’esempio il fornitore indica la superficie nominale contenuta in ciascuna scatola. È quel dato a collegare costo per scatola e costo per metro quadrato. Il nome commerciale «scatola», invece, non è un fattore applicabile a tutti gli articoli: due scatole possono contenere superfici diverse, anche se hanno lo stesso aspetto a magazzino. La [documentazione Odoo sulle unità di misura](https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/inventory/product_management/configure/uom.rst) illustra, nel proprio prodotto, la distinzione tra unità di acquisto e unità d’inventario o vendita. Nel gestionale in valutazione, verifica come si esprime quella distinzione senza presumere che tutti i sistemi implementino le conversioni allo stesso modo."
+    },
+    {
+      "type": "section",
+      "heading": "Un esempio ipotetico: dieci metri di lavoro, sette scatole da ordinare",
+      "body": "Supponi di usare un rivestimento fittizio da quarantadue euro a scatola, con una superficie nominale di un metro quadrato e mezzo per scatola. Il costo normalizzato è ventotto euro al metro quadrato, perché quarantadue diviso uno virgola cinque dà ventotto. Per una superficie di dieci metri quadrati il valore del solo materiale a costo normalizzato è duecentottanta euro. Il calcolo non include posa, ricarico, extra, imposte o trasporto. Non è un prezzo da proporre al cliente: è un valore atteso che consente di vedere se la conversione resta coerente, prima di applicare le regole commerciali dell’impresa."
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore vende soltanto scatole intere e non si usa materiale già a magazzino, per coprire i dieci metri quadrati dell’esempio servono sette scatole. Questo significa dieci metri quadrati e mezzo di materiale ordinato per duecentonovantaquattro euro. I quattordici euro che separano la valorizzazione teorica dall’ordine non sono necessariamente un errore: rappresentano mezzo metro quadrato acquistato oltre al fabbisogno nominale, nelle condizioni semplificate dell’esempio. Non attribuire automaticamente il residuo a una commessa futura né trattarlo tutto come scarto. Se l’impresa considera posa, riserva, schemi di taglio o altri vincoli prima di ordinare, quelli costituiscono altri dati e vanno annotati a parte."
+    },
+    {
+      "type": "section",
+      "body": "La prova utile produce due righe riconoscibili, non un solo totale comune. Nella riga di preventivo deve essere possibile capire perché sono valorizzati dieci metri quadrati al costo di riferimento; nella bozza d’ordine deve essere possibile capire perché sono richieste sette scatole a un diverso prezzo unitario. Un tecnico che trova sette sulla seconda riga non deve pensare che la superficie di lavoro sia scesa a sette metri quadrati. Chi riapre il preventivo deve poter vedere quale misura sostiene il costo, anche se la schermata usa terminologia diversa da quella del foglio originale."
+    },
+    {
+      "type": "section",
+      "body": "C’è una variante del test che aiuta a evitare un falso positivo. Se il valore quarantadue viene importato come prezzo al metro quadrato, la riga tecnica da dieci metri produrrà quattrocentoventi euro di costo teorico. Se invece dieci viene interpretato come numero di scatole, l’ordine potrebbe comunque mostrare quattrocentoventi euro, ma ora acquistando quindici metri quadrati. Il totale uguale non identifica quale errore si sia verificato. Confrontare codice, misura, quantità e prezzo unitario sui due passaggi è più utile che confrontare soltanto la somma finale con un numero che sembra ragionevole."
+    },
+    {
+      "type": "section",
+      "heading": "Come trasformare l’esempio in una prova del programma",
+      "body": "Per la prima importazione usa un ambiente di demo o una copia che non aggiorna i prezzi operativi. Fai annotare quale colonna è stata usata per il codice e quale per prezzo e misura. Se il software offre un’anteprima dell’abbinamento, aprila prima di confermare. Se l’anteprima non mostra il fattore, chiedi dove sarà visibile una volta salvata la voce. Lo scopo non è valutare quanto è elegante la schermata: è capire se una persona che non ha preparato personalmente il file può ricostruire la trasformazione guardando i campi e la fonte dichiarata."
+    },
+    {
+      "type": "section",
+      "body": "Crea poi una riga voluta come eccezione: articolo con costo per confezione ma quantità per confezione non esposta. Non completare il campo copiando il fattore dalla riga sopra. Un esito utile può essere il blocco della conversione, una segnalazione oppure una riga di lavoro lasciata fuori e annotata per la revisione. Anche non supportare quell’automatismo è un risultato chiaro se l’alternativa è documentata. Il caso da evitare è una riga importata come se una scatola avesse esattamente un metro quadrato, senza averlo verificato e senza avviso a chi farà il preventivo."
+    },
+    {
+      "type": "section",
+      "body": "Nella stessa richiesta di prova chiedi a una seconda persona di prendere la voce corretta e inserirla in un preventivo interno non inviato, poi di aprire la relativa bozza di acquisto. Lasciale il file fonte ma non suggerirle il risultato numerico. Quando avrà finito, confrontate gli esiti con il conto già preparato. Se il primo operatore riesce perché conosce la storia del foglio e il secondo deve tornare a chiedere quale unità usare, la procedura non è ancora autosufficiente. Puoi decidere di cambiare il formato del file, aggiungere una nota obbligatoria oppure prevedere un controllo esplicito prima del primo utilizzo."
+    },
+    {
+      "type": "section",
+      "body": "La domanda finale non è se qualcuno riesce a correggere il totale a mano. Chiedi come verificare, nella riga risultante, che l’unità mostrata e il valore applicato siano quelli controllati. Un prezzo sovrascritto direttamente nel preventivo può ottenere la cifra attesa per quel caso, senza risolvere la mappatura del listino. Se la correzione è intenzionale e serve soltanto lì, distinguila dal prezzo che dovrebbe essere riutilizzato. Nella prova annota chi ha fatto la modifica, su quale record e con quale effetto sulle nuove righe. Non cambiare ordini reali per verificare una funzione."
+    },
+    {
+      "type": "section",
+      "heading": "Cosa succede quando cambia il contenuto della stessa confezione",
+      "body": "Dopo la prima simulazione prova un secondo file. Nell’esempio il fornitore mantiene il prezzo di quarantadue euro e porta la superficie nominale per scatola da uno virgola cinque a uno virgola due metri quadrati. Il costo normalizzato diventa trentacinque euro al metro quadrato. Per dieci metri quadrati, a scatole intere e senza giacenza utilizzabile, servono nove scatole, pari a dieci virgola otto metri quadrati acquistati per trecentosettantotto euro. In un caso reale non dare per scontato che il fornitore conservi lo stesso codice quando cambia il formato: questa è una condizione fittizia scelta per mettere alla prova la gestione della revisione."
+    },
+    {
+      "type": "section",
+      "body": "A questo punto apri due viste diverse. Una è la revisione del preventivo di prova che vuoi conservare come rappresentazione di ciò che avresti presentato prima dell’aggiornamento. L’altra è una riga creata ora, con la nuova decorrenza. Se entrambe mostrano trentacinque euro al metro quadrato e non esiste traccia del valore precedente nel documento conservato, non sai più ricostruire cosa c’era nella prima proposta. Se entrambe mostrano ventotto euro nella nuova situazione senza spiegarne il motivo, rischi di continuare a stimare con il vecchio contenuto della scatola. L’esito desiderato può essere ottenuto con revisioni, copia congelata o altro percorso documentato; chiedi di vederlo, non di sentirne il nome."
+    },
+    {
+      "type": "section",
+      "body": "Nell’aggiornamento, chiedi anche come viene riconosciuta la riga interessata. Il codice del fornitore può essere una parte della chiave, ma il programma potrebbe richiedere un identificativo diverso. Due listini possono usare lo stesso codice, e una descrizione simile non dimostra che si tratti della stessa unità di acquisto. Nella prova puoi includere un secondo fornitore fittizio con lo stesso codice e una forma diversa. Controlla che l’aggiornamento non cambi la riga sbagliata, e che una eventuale nuova variante del listino non venga presentata come duplicato senza spiegazione. Non dedurre il criterio di abbinamento dall’ordine visivo delle righe."
+    },
+    {
+      "type": "section",
+      "heading": "Documentare ciò che la prova deve spiegare",
+      "body": "Durante la simulazione conserva la schermata della corrispondenza delle colonne insieme al risultato, usando soltanto i record inventati per il test. Scrivi il dato di partenza, il risultato atteso, quello osservato e il punto in cui compare la differenza. Per il primo file può bastare «prezzo per scatola quarantadue; l’importazione l’ha interpretato come prezzo per metro quadrato». Se invece lo scostamento riguarda l’ordine, annota separatamente il fattore esatto e la regola di arrotondamento delle quantità. Sono due verifiche diverse: cambiare il numero di scatole per far coincidere i totali nasconde una configurazione sbagliata, non la corregge."
+    },
+    {
+      "type": "section",
+      "body": "Se una revisione arriva soltanto come PDF, conserva il riferimento alla pagina e non assumere che la stessa struttura del foglio precedente sia ancora valida. Anche nella prova in cui usi un campo estratto automaticamente, fai verificare quantità e unità contro la riga originale. Una voce rimasta senza fonte può essere rinviata senza impedire l’esame delle altre: trattieni quella che non riesci a ricostruire, invece di completare il lotto con stime camuffate da dati forniti."
+    },
+    {
+      "type": "section",
+      "heading": "Decidere se estendere la prova a tutto il listino",
+      "body": "Prima di importare il resto, traduci ciò che hai visto in tre esiti operativi. Un caso è ripetibile quando riesci a ricostruire misura e prezzo e un secondo operatore ottiene lo stesso risultato. Un caso è gestibile con una regola manuale quando il passaggio mancante è dichiarato, può essere svolto senza toccare altri record e qualcuno si assume la verifica. Un caso resta da sospendere quando la conversione è implicita, la fonte non è riconoscibile o la revisione cancella il significato delle righe già conservate. Non serve imporre una soglia di prezzo universale: questi esiti dipendono da come gli acquisti entrano nelle decisioni della tua azienda."
+    },
+    {
+      "type": "section",
+      "body": "Scegli per l’estensione poche famiglie rappresentative. Una può avere prezzi a pezzo, un’altra a confezione e un’altra ancora la stessa unità nel preventivo e nell’acquisto. Quest’ultima è utile come confronto: l’assenza di una conversione non deve generare un cambio non richiesto. Per ciascuna famiglia annota una riga modello, una da escludere e una revisione da simulare. La prova non va giudicata dal numero di record che riesci a vedere nell’elenco, ma dalla possibilità di spiegare perché una nuova riga economica assume quel costo, soprattutto quando il file cambia."
+    },
+    {
+      "type": "section",
+      "body": "Nella [pagina Preventivi di Edilizia in Cloud](/funzionalita/preventivi-edilizia/) è descritto l’uso di listini interni Excel o CSV. Se stai valutando il prodotto, porta questo caso in demo e chiedi di eseguire il passaggio da file a preventivo e ordine fittizio con la configurazione proposta alla tua impresa. La pagina prodotto non è una dimostrazione che ogni formato o fattore venga gestito automaticamente. Il test è superato quando il responsabile acquisti e chi prepara il preventivo possono ricostruire la stessa riga, anche a distanza di tempo, senza dover ricordare chi ha rinominato a mano una colonna."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Come verificare l’importazione del listino fornitori nel gestionale edile?",
+      "a": "Importa poche righe fittizie con unità e prezzo noti. Confronta il file originale con la scheda, il preventivo e una bozza d’ordine. Verifica che il programma distingua l’unità di acquisto da quella di lavoro e che l’aggiornamento sia ricostruibile."
+    },
+    {
+      "q": "Come converto un prezzo per scatola in un prezzo al metro quadrato?",
+      "a": "Dividi il prezzo per scatola per la superficie nominale dichiarata per quella scatola. Sono due controlli separati: costo normalizzato per la misura di lavoro e numero di confezioni da acquistare, tenendo conto delle condizioni effettive."
+    },
+    {
+      "q": "Posso usare il prezzo vecchio dopo l’aggiornamento del listino?",
+      "a": "Conserva una revisione o una copia verificabile della proposta precedente. Chiedi al fornitore del software come distinguere il costo usato allora da quello applicato alle nuove righe dopo la decorrenza."
+    }
+  ]
+},
+{
+  "id": "eic-20261219-reso-materiale-fornitore-qa",
+  "slug": "reso-materiale-fornitore-commessa-gestionale-edile",
+  "title": "Reso parziale al fornitore: cosa controllare nel gestionale edile",
+  "excerpt": "Sei pezzi partono dal cantiere, quattro sono accettati. Prova come il gestionale separa quantità, credito del fornitore e costo della commessa.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "reso materiale fornitore",
+    "gestionale edile",
+    "gestione commesse edili",
+    "controllo costi di cantiere"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/reso-materiale-fornitore-commessa-gestionale-edile.jpg",
+  "publishedAt": "2026-12-19",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Per gestire un reso parziale di materiale nel gestionale edile, separa tre fatti: quanto è uscito dal cantiere, quanto il fornitore ha accettato e quanto risulta effettivamente riconosciuto nei documenti. Se mandi indietro sei pezzi e ne vengono riconosciuti solo quattro, i due in sospeso non spariscono. Allo stesso modo, un credito confermato non è un versamento in banca. La prova migliore in una demo è partire dalla stessa riga di acquisto e ritrovare tutti e tre i passaggi nel magazzino, nella commessa e nella posizione del fornitore, senza contare due volte lo stesso importo."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/reso-materiale-fornitore-commessa-gestionale-edile.jpg",
+      "alt": "Staffe di acciaio accantonate accanto a una scatola aperta sul banco di imballaggio.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un reso o un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il problema si vede quando arrivano risposte diverse alla stessa domanda. Il magazzino dice che quei pezzi non ci sono più, l’ufficio acquisti sa che il fornitore ne contesta una parte e la contabilità vede ancora il documento originario. Nessuno dei tre sta necessariamente sbagliando. Stanno parlando di date e fatti diversi. Un riepilogo utile rende evidente questa differenza senza obbligare l’ufficio a ricostruire tutta la storia dalle email o a chiamare chi ha caricato il materiale."
+    },
+    {
+      "type": "section",
+      "body": "Questa verifica serve quando il materiale è già stato consegnato e una parte rientra al fornitore. Non è il caso di una quantità mai ricevuta, né di un trasferimento verso un altro cantiere della stessa impresa. Nel primo caso l’errore va cercato nella consegna iniziale, nel secondo cambia la destinazione interna. Il reso al fornitore apre invece un passaggio di accettazione o contestazione con una controparte. La guida riguarda il controllo operativo in un ambiente dimostrativo, non la scelta delle registrazioni fiscali o del metodo di valorizzazione."
+    },
+    {
+      "type": "section",
+      "body": "Crea una commessa dimostrativa, un ordine e una consegna associata. Scegli un articolo riconoscibile e usa una sola unità di misura, per esempio pezzi. Nel report di prova annota la riga dell’ordine, il documento di arrivo, il luogo della consegna e l’identificativo della riga della fattura già acquisita. Se un contabile e un magazziniere possono raggiungere la stessa riga da due viste diverse, per entrambi diventa più facile distinguere il fatto documentato da quello soltanto atteso.",
+      "heading": "Parti da una riga di acquisto, non da un numero isolato"
+    },
+    {
+      "type": "section",
+      "body": "Non usare il codice articolo da solo come collegamento. Lo stesso pezzo può essere entrato in più giorni, avere prezzi diversi o essere stato imputato a commesse diverse. Anche lo stesso numero di documento può comparire presso fornitori differenti. In demo puoi creare volontariamente una seconda riga uguale per descrizione ma con un’altra destinazione: chi registra il reso deve vedere per quale acquisto lo sta facendo. Se per scegliere è costretto a fidarsi dell’ordine della lista, la prova non ha chiuso il dubbio."
+    },
+    {
+      "type": "section",
+      "body": "La [guida al DDT di cantiere](/blog/ddt-cantiere-digitale/) spiega come leggere la provenienza di una consegna. Per un reso il passaggio in più è conservare quella provenienza anche dopo la partenza, insieme al riferimento usato per il riconoscimento del fornitore. Chiedi di aprire il movimento di uscita e risalire al ricevimento, senza cercare una seconda volta a mano. Poi parti dal dato del fornitore e prova il percorso inverso. Le due viste non devono per forza avere lo stesso aspetto, ma devono portare alla stessa storia."
+    },
+    {
+      "type": "section",
+      "body": "Anche la documentazione di [Microsoft Business Central sui resi di acquisto](https://learn.microsoft.com/en-us/dynamics365/business-central/purchasing-how-process-purchase-returns-cancellations) mostra un collegamento al movimento originario e distingue i documenti del reso. La [documentazione Odoo su note di credito e rimborsi](https://www.odoo.com/documentation/18.0/applications/finance/accounting/customer_invoices/credit_notes.html) distingue il documento dalla gestione del movimento o del pagamento. Sono esempi di progettazione applicativa, non indicazioni fiscali italiane né descrizioni di ciò che un altro gestionale promette di fare automaticamente."
+    },
+    {
+      "type": "section",
+      "body": "Al momento della partenza registra quanti pezzi sono usciti, da quale luogo e con quale riferimento. Chi organizza il prossimo lavoro deve sapere quanti beni ha ancora a disposizione, a prescindere dal fatto che il fornitore abbia già risposto. Se il programma espone soltanto una quantità totale senza una colonna o uno stato per ciò che è in rientro, chiedi come il capo cantiere distingue la disponibilità reale da quella teorica.",
+      "heading": "Segui le quantità in tre momenti diversi"
+    },
+    {
+      "type": "section",
+      "body": "Quando arriva la risposta del fornitore, non sovrascrivere quello che era partito. Associa la risposta, separa i pezzi riconosciuti da quelli da chiarire e lascia visibile la data della conferma. La contestazione non rende di nuovo disponibili i pezzi: occorre prima sapere dove si trovano. Il ticket può essere aperto anche se la parte accettata prosegue. Una risposta che riconosce quattro unità non costituisce da sola né prova di restituzione dei restanti due né ragione per chiudere l’intero caso."
+    },
+    {
+      "type": "section",
+      "body": "Infine, quando arriva il documento economico, collega ciò che è effettivamente riconosciuto. Mantieni distinta una differenza negli importi da una differenza nelle quantità. Un fornitore può accettare gli stessi quattro pezzi attesi e indicare una riduzione inferiore per una trattenuta esplicitata. Oppure l’importo coincide con l’attesa, ma il documento si riferisce a un’altra consegna. Il totale uguale non è sufficiente se il riferimento non coincide. Nella demo prova entrambe le cose: confermare la corrispondenza e segnalare quella che manca."
+    },
+    {
+      "type": "section",
+      "body": "Il controllo quotidiano migliora se ognuno vede soltanto ciò che deve decidere. Il magazzino deve poter dire quali materiali rimangono utilizzabili oggi. L’ufficio acquisti deve sapere cosa manca per chiudere il confronto. Chi segue la commessa deve leggere il costo riconosciuto e separarlo dagli importi ancora incerti. Per la parte contabile serve anche distinguere l’apertura di un credito dal momento in cui viene effettivamente compensato o incassato. Non è utile pretendere che un’unica spunta dichiari completati tutti questi passaggi."
+    },
+    {
+      "type": "section",
+      "body": "Supponi che una commessa riceva ventiquattro staffe da trentacinque euro l’una, per un importo originario di ottocentoquaranta euro. Il calcolo è intenzionalmente al netto dell’IVA per leggere soltanto il perimetro operativo della demo. Non applicarlo a un documento fiscale. Durante il lavoro scopri che sei pezzi non servono e li spedisci al fornitore. Al momento della spedizione puoi confermare che nel cantiere restano diciotto pezzi; non puoi ancora scalare duecentodieci euro dal debito documentato come se il fornitore li avesse già riconosciuti.",
+      "heading": "Un caso fittizio: sei pezzi partiti, quattro riconosciuti"
+    },
+    {
+      "type": "section",
+      "body": "Il fornitore conferma quattro pezzi e lascia due unità in verifica. Se le quattro fossero riconosciute integralmente alla base dell’acquisto, varrebbero centoquaranta euro. Il documento effettivamente acquisito indica invece centoventisei euro, perché espone una trattenuta di quattordici euro che l’ufficio deve poter vedere. Nel confronto non aggiungere centoquaranta a centoventisei e non detrarre due volte la trattenuta. Il riferimento economico confermato per questa fattura, nell’esempio, è ottocentoquaranta meno centoventisei, cioè settecentoquattordici euro. Il credito è documentato, non necessariamente già regolato."
+    },
+    {
+      "type": "section",
+      "body": "Nel foglio di prova tieni scritte due domande separate. Per la quantità: diciotto pezzi in cantiere, quattro accettati dal fornitore e due in sospeso, per un totale di ventiquattro tracciati. Per l’importo: ottocentoquaranta originari, centoventisei riconosciuti, settecentoquattordici al netto della correzione documentata. I settanta euro teorici dei due pezzi ancora in verifica non sono un credito acquisito. Se domani arriva una risposta diversa, aggiornerai lo stato di quei due pezzi, senza cancellare la fotografia utilizzata per prendere la decisione di oggi."
+    },
+    {
+      "type": "section",
+      "body": "Ora introduci un trasporto di ventiquattro euro fatturato separatamente all’impresa. Se nel tuo prospetto di esempio lo addebiti alla stessa commessa, il confronto operativo tra i documenti comprende anche quella voce: settecentoquattordici più ventiquattro fa settecentotrentotto euro. Non scrivere settecentotrentotto come saldo dovuto al fornitore del materiale se l’addebito appartiene al vettore. E non dividere quel totale per i diciotto pezzi rimasti per ottenere un nuovo valore unitario senza sapere come l’impresa tratta il materiale rientrato, eventuali scorte e spese. Sono domande diverse, anche se sul tavolo ci sono gli stessi documenti."
+    },
+    {
+      "type": "section",
+      "body": "Ecco un errore che il test dovrebbe far emergere subito: il report toglie automaticamente duecentodieci euro quando escono i sei pezzi e poi toglie centoventisei euro quando entra il documento. Risultato, cinquecentoquattro euro invece di settecentoquattordici per la parte confermata. La differenza è l’intero valore teorico dei pezzi spediti, sottratto una volta di troppo. Un sistema può anche esporre una stima già al movimento, ma deve consentire di capire se il documento successivo la sostituisce oppure se il report somma due effetti che descrivono lo stesso fatto."
+    },
+    {
+      "type": "section",
+      "body": "La prima è la consegna sostitutiva. Il fornitore potrebbe proporre di inviare due pezzi in cambio, anziché riconoscere altro importo. Chiedi di registrare una risposta di questo tipo nel caso dimostrativo. Finché il sostitutivo non arriva, la squadra non ha due pezzi in più. Quando arriva, l’ufficio deve poter collegare entrata e sostituzione allo stesso caso, senza inventare un acquisto aggiuntivo o accreditarne il valore. La prova è riuscita se la previsione delle disponibilità e il saldo documentato non cambiano per il solo fatto che qualcuno ha scritto «in sostituzione».",
+      "heading": "Fai due prove che il riepilogo da solo non mostra"
+    },
+    {
+      "type": "section",
+      "body": "La seconda è la riapertura dello stesso documento. Carica lo stesso artefatto di test da due percorsi che usereste davvero, per esempio da una casella condivisa e dall’archivio documentale, oppure prova a selezionarlo due volte se uno dei percorsi non è disponibile. Senza toccare dati reali, controlla cosa segnala il sistema prima di registrarlo. Non basta che il programma rifiuti lo stesso nome di file: una rinomina non crea un nuovo credito. Viceversa una rettifica con riferimento distinto non dovrebbe sparire solo perché ha un importo identico."
+    },
+    {
+      "type": "section",
+      "body": "Salva i risultati attesi prima della prova. Dopo aver riaperto il documento, le quattro unità riconosciute devono restare quattro e centoventisei deve comparire una volta. Se il sistema non può stabilire che è la stessa riga, l’esito utile è una richiesta di verifica senza effetti duplicati, non un’autocorrezione indovinata. Controlla inoltre che i due pezzi in sospeso si possano trovare a partire dal documento di uscita senza mescolarli con i due eventualmente promessi in sostituzione. Questa distinzione evita di considerare disponibile qualcosa che ancora non è rientrato fisicamente."
+    },
+    {
+      "type": "section",
+      "body": "Il titolare può aver bisogno di una vista sintetica, ma chi consulta la settimana successiva ha bisogno anche della data. Un report al giorno della partenza mostrerà i sei pezzi usciti; un report con la successiva conferma potrà aggiungere il documento da centoventisei euro. Chiedi di esportare due istanti dello stesso caso e confrontali. Se il riepilogo precedente cambia silenziosamente dopo l’acquisizione, non riesci più a ricostruire quale informazione avevi quando hai autorizzato un nuovo ordine o condiviso la previsione interna.",
+      "heading": "Usa la commessa per vedere l’incertezza, non per nasconderla"
+    },
+    {
+      "type": "section",
+      "body": "Distingui inoltre la porzione del lavoro già attribuita alla commessa da ciò che è rimasto a magazzino. Nel caso dimostrativo tutte le righe sono collegate allo stesso flusso per isolare il test. Nel caso reale, se una parte non era stata consumata sulla commessa o apparteneva a un’altra squadra, non spostare il costo sulla prima voce omonima che trovi. Conserva imputazione, collegamento di origine e stato del documento. L’obiettivo non è imporre un criterio di contabilizzazione, ma mettere a disposizione le evidenze necessarie per applicare quello concordato in azienda."
+    },
+    {
+      "type": "section",
+      "body": "La [guida per chiudere una commessa con costi ancora in arrivo](/blog/chiudere-commessa-edile-costi-tardivi-gestionale/) affronta il momento in cui rendere definitivo il risultato. Qui il passaggio è anteriore e più circoscritto: individuare che cosa è confermato mentre la singola operazione è ancora aperta. Se emerge un problema, non serve cambiare tutto il flusso documentale in un giorno. Basta rendere visibili i due pezzi irrisolti, il riferimento mancante o il motivo per cui l’importo riconosciuto è diverso da quello atteso."
+    },
+    {
+      "type": "section",
+      "body": "Chiedi di poter aprire quattro schermate o estrazioni: riga originaria di acquisto, uscita fisica, risposta del fornitore e documento acquisito. Scrivi accanto a ciascuna chi può verificare il dato e cosa non dimostra. Il movimento di uscita dimostra l’uscita, non l’accettazione definitiva; l’accettazione dimostra la parte riconosciuta in quantità, non necessariamente l’importo; il documento mostra l’importo registrato, non il suo regolamento. La prova riesce quando ogni passaggio è comprensibile anche a chi non ha assistito alla demo.",
+      "heading": "Come chiudere la demo con un esito utilizzabile"
+    },
+    {
+      "type": "section",
+      "body": "Prima di considerare l’esito chiuso, controlla come si riapre un singolo pezzo in sospeso, come si impedisce il doppio conteggio e come si ritrova la data della conferma. Se qualcosa non è disponibile nel percorso provato, scrivilo come limite, specificando se manca un dato, un collegamento o un controllo di processo. Evita di accettare promesse generiche sul fatto che tutti i documenti si aggiornano a vicenda. La [pagina sulla gestione commesse](/funzionalita/gestione-commesse/) aiuta a orientarsi tra ordini, magazzino e consuntivo; questa sequenza resta una prova da eseguire con la configurazione reale di chi la usa."
+    },
+    {
+      "type": "section",
+      "body": "Il segnale migliore è la semplicità del risultato finale: puoi contare diciotto pezzi disponibili, sapere chi deve chiarirne altri due e riconoscere una sola volta la rettifica effettiva. Se quei tre numeri si trovano senza richiamare la memoria del capocantiere, la demo ha messo alla prova un vero passaggio operativo. Se invece un unico stato «reso chiuso» li nasconde, rimanda la decisione su quel processo finché non hai in mano un prospetto leggibile e le verifiche di cui la tua squadra ha bisogno."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Un reso registrato equivale a una nota di credito?",
+      "a": "No. Il movimento descrive il materiale uscito. Il documento del fornitore chiarisce l’importo riconosciuto e rimane distinto dal regolamento effettivo."
+    },
+    {
+      "q": "Come si gestiscono i pezzi che il fornitore non ha ancora riconosciuto?",
+      "a": "Conservali nello stato di verifica con la quantità, il riferimento e la persona che segue il riscontro. Non considerarli disponibili in cantiere o già accreditati."
+    },
+    {
+      "q": "Come faccio a vedere se il reso è contato due volte?",
+      "a": "Associa movimento e riconoscimento allo stesso acquisto. Confronta il totale prima e dopo l’acquisizione e ripeti la prova con lo stesso documento. La rettifica confermata deve comparire una volta."
+    }
+  ]
+},
+{
+  "id": "eic-20261218-rapportino-offline-qa",
+  "slug": "rapportino-offline-gestionale-edile-test-sincronizzazione",
+  "title": "Rapportino offline nel gestionale edile: come verificare la sincronizzazione",
+  "excerpt": "Un rapportino compilato senza rete è davvero arrivato? Prova salvataggio, sincronizzazione e controllo delle ore con due utenti e una commessa fittizia.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "rapportino di cantiere offline",
+    "gestionale edile",
+    "sincronizzazione ore cantiere",
+    "test software edile"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+  "publishedAt": "2026-12-18",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Apri un ambiente di prova del gestionale edile con due utenti e una commessa fittizia. Dal telefono senza rete, compila un rapportino con ore, attività e un allegato innocuo. Chiudi e riapri l'app, poi ripristina la connessione. Dal computer dell'ufficio controlla che arrivi un solo rapporto, sulla commessa corretta e con gli allegati previsti. Infine verifica se le ore sono solo ricevute, se attendono approvazione e quando entrano nel consuntivo. Se il telefono mostra una conferma mentre l'ufficio non vede ancora il rapporto, la prova non è conclusa: prima va chiarito che cosa è stato confermato."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/rapportino-offline-gestionale-edile-test-sincronizzazione.jpg",
+      "alt": "Operaio con casco e gilet che usa uno smartphone accanto a uno scrittoio di cantiere.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un cantiere reale o una schermata del prodotto.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "heading": "Compilabile senza rete non vuol dire consegnato",
+      "body": "Per chi compra un gestionale, «funziona offline» è un punto di partenza, non un esito. Può voler dire che la squadra consulta le schede già aperte, oppure che può registrare nuovi dati che verranno inviati dopo. Un'app può offrire la prima possibilità senza la seconda. Può anche salvare il testo ma tenere gli allegati in un percorso separato. Prima della prova elenca che cosa deve poter fare la squadra quando perde il segnale. La scelta dipende dal vostro lavoro: per esempio, segnare le ore a fine turno non richiede necessariamente le stesse funzioni di una nota corredata da foto."
+    },
+    {
+      "type": "section",
+      "body": "Distingui quattro momenti. Il primo è il salvataggio sul dispositivo: la persona può recuperare ciò che ha digitato, ma non è detto che altri lo vedano. Il secondo è l'arrivo al server, dimostrabile da un'altra postazione. Il terzo è la verifica, se il vostro processo prevede una persona che approva le ore. Il quarto è l'uso del dato nel prospetto che interessa all'impresa. Non tutti i gestionali adottano questi nomi e non tutti separano i quattro passaggi. Quello che conta, prima dell'acquisto, è poter riconoscere nello strumento gli stati che corrispondono al vostro processo."
+    },
+    {
+      "type": "section",
+      "body": "La [guida Android ai sistemi offline-first](https://developer.android.com/topic/architecture/data-layer/offline-first) distingue le scritture che richiedono rete da quelle accodate o salvate localmente prima della sincronizzazione. Spiega anche perché un dato locale e uno remoto possono divergere e richiedere una regola di risoluzione. Non è una specifica di un gestionale edile e non dice quali piattaforme o app offrano tali funzioni. Aiuta però a preparare una domanda precisa per la demo: se invio un rapportino senza rete, resta come bozza recuperabile o entra in una coda che il gestionale riproverà? Quale schermata lo rende evidente?"
+    },
+    {
+      "type": "section",
+      "heading": "Imposta una prova con dati che puoi riconoscere",
+      "body": "Predisponi due commesse fittizie dai nomi distinti ma abbastanza simili da rendere utile il controllo del collegamento: per esempio, C-120 Nord e C-121 Nord. Nella prima inserisci un lavoro con due fasi di prova. Usa un utente di squadra sul telefono e un utente d'ufficio su computer, ciascuno con i normali permessi della demo. Annota modello del telefono, versione dell'app o del browser e piano dimostrato. Sono informazioni utili se una prova riesce sull'app installata ma lo stesso comportamento non è stato verificato dal browser."
+    },
+    {
+      "type": "section",
+      "body": "Scegli dati facili da distinguere: una riga di tre ore e mezza e una riga di due ore, una nota che contenga la parola «demo» e una delle vostre foto di prova priva di persone, targhe o documenti. Se in produzione dovrete usare l'app anche da altri dispositivi, chiedi che la prova si faccia con lo stesso tipo di accesso e lo stesso flusso di lavoro. Non usare dati di clienti, dipendenti o commesse vere; e non chiedere credenziali di altri ruoli. Lo scopo è riprodurre le condizioni operative, non prendere in prestito un ambiente reale."
+    },
+    {
+      "type": "section",
+      "body": "Prima di togliere la rete, chiedi al dimostratore quali informazioni devono essere già disponibili sul telefono. Se la commessa va aperta mentre si è ancora online, fa parte del test. Se l'app consente di scrivere offline solo con una sessione già attiva, verifica quella condizione e annotala. Non sarebbe corretto confondere l'assenza di una scheda mai preparata con la perdita di una scheda già scritta. È altrettanto importante che la squadra sappia che cosa fare prima di partire. Se il requisito è entrare nella commessa per la prima volta da una zona senza rete, dichiaralo prima della prova."
+    },
+    {
+      "type": "section",
+      "heading": "Togli il segnale e controlla che cosa resta sul telefono",
+      "body": "Disattiva sia rete mobile sia Wi-Fi sul dispositivo di prova, lasciando connessa la postazione d'ufficio. Compila la prima riga, salva ed esci dalla schermata. Riaprila senza riattivare la rete e verifica ore, data, fase, commessa e testo della nota. Prova poi a chiudere normalmente l'app e ad aprirla di nuovo. Il dato che vedi ancora dopo un riavvio è una prova diversa dalla riga rimasta sullo schermo davanti a te. Se l'app funziona come pagina web, usa il comportamento di chiusura e riapertura previsto in quel contesto: non svuotare archivi o dati locali per improvvisare un test distruttivo."
+    },
+    {
+      "type": "section",
+      "body": "Aggiungi l'allegato fittizio prima di riattivare la rete e registra lo stato mostrato. Un'anteprima locale può esserci anche se il file non è stato caricato. Se la squadra lavora senza foto, questa differenza non pesa allo stesso modo. Se la foto serve invece per ricostruire l'avanzamento, chiedi che il sistema distingua gli allegati ancora in attesa. Annota anche se l'app permette di continuare con un secondo rapportino: attendere davanti a una rotellina senza sapere che cosa sia recuperabile è un vincolo concreto, al di là del modo in cui l'app implementa la coda."
+    },
+    {
+      "type": "section",
+      "body": "Mentre il telefono è ancora offline, cerca il rapporto dalla postazione connessa, con il filtro impostato sulla stessa commessa e giornata. Se la riga non compare, l'esito è coerente con una bozza locale in attesa, non di per sé un difetto. Se una riga somigliante compare, verifica che non sia una prova precedente con lo stesso nominativo, ordinando per riferimento o usando una nota univoca. Un confronto tra due schermate ha senso soltanto se puoi riconoscere lo stesso record in entrambe, oppure mostrare in modo verificabile perché il record non è ancora arrivato."
+    },
+    {
+      "type": "section",
+      "heading": "Torna online e osserva che succede dopo un tentativo incerto",
+      "body": "Riattiva la rete. Non comprimere in un solo sì o no tutto ciò che succede dopo. Segna il primo momento in cui il telefono mostra un cambiamento di stato, la comparsa sul computer e l'effettiva disponibilità del file. Apri l'allegato dalla postazione d'ufficio, non dall'anteprima già presente sul telefono. Controlla la data del lavoro, che può essere diversa dalla data di trasmissione. Se una sincronizzazione successiva cambia la collocazione temporale della giornata nel report, chiedi come il prodotto distingue le due date e come si recuperano le righe originali."
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore dispone di una demo che simula l'interruzione durante l'invio, chiedi di ripetere sullo stesso rapporto, non di ricompilarne un altro. Vuoi sapere se il programma riconosce un tentativo di cui non ha ancora ricevuto conferma. L'[RFC 9110, §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) distingue le richieste che si possono ripetere senza cambiare l'effetto previsto da quelle per cui il retry non si può dare per scontato. Non è una ricetta di implementazione per il gestionale: come acquirente il criterio osservabile è avere un rapporto solo, non due registrazioni della stessa attività."
+    },
+    {
+      "type": "section",
+      "body": "Il tentativo successivo può essere automatico oppure richiedere un comando esplicito. Entrambi possono adattarsi al vostro modo di lavorare se l’utente capisce cosa accade e la verifica indipendente torna. Chiedi come si vede una sincronizzazione fallita e se esiste un modo previsto per accertare lo stato senza cancellare la copia locale. Evita di premere più volte il pulsante d'invio se non fa parte di una prova controllata: una demo che insegna solo a premere di nuovo non chiarisce se c'è già un record in ufficio. Un esito incerto va distinto dal mancato invio."
+    },
+    {
+      "type": "section",
+      "heading": "Esempio: un secondo tentativo non deve far crescere le ore",
+      "body": "Nel nostro esempio ipotetico la commessa C-120 riceve due rapporti diversi, A da tre ore e mezza e B da due ore. A è stato compilato offline. B era già visibile dal computer. Prima di riconnettere il telefono, il totale dei rapporti ricevuti sulla commessa era quindi di due ore; dopo l'arrivo di A deve essere cinque ore e mezza. Se il retry di A crea una seconda registrazione con gli stessi dati, l'ufficio potrebbe vedere nove ore. Il test non si chiude confrontando soltanto i totali: chiedi anche che vengano mostrate le due righe e i loro riferimenti."
+    },
+    {
+      "type": "section",
+      "body": "Ora supponi che l'ufficio debba approvare A e B prima che le ore vengano considerate definitive. Se B è già approvato e A è appena arrivato, puoi aspettarti due ore approvate e tre ore e mezza in attesa, se quello è il flusso concordato per la demo. Non si può pretendere che ogni prodotto abbia un prospetto identico. Si può però pretendere che si capisca da quale stato proviene il numero visualizzato. Verifica lo stato effettivo prima di confrontare un report operativo con il dato che finisce in un consuntivo o viene consegnato a chi elabora le ore."
+    },
+    {
+      "type": "section",
+      "body": "Ripeti il confronto facendo correggere A da tre ore e mezza a quattro, nel modo previsto per il suo stato. Il totale aggiornato, dopo il passaggio richiesto dal flusso, è sei ore. Se la correzione è registrata come evento separato, l'app deve rendere chiaro quale valore è valido per il conteggio. Non basta che il totale sia giusto per caso: controlla che B sia rimasto a due e che nessuna riga sia stata attribuita a C-121. Se lo stesso utente non è autorizzato a correggere un dato approvato, non chiedere di aggirare il permesso. Usa il percorso ordinario di revisione."
+    },
+    {
+      "type": "section",
+      "body": "Questi numeri non descrivono una prova effettuata presso un cliente e non misurano il risparmio di uno specifico software. Sono una sequenza che un acquirente può rifare in demo, con un risultato atteso semplice da verificare. Puoi sostituire le ore con un altro campo, ma non cambiare tutte le condizioni tra un tentativo e l'altro. Se l'obiettivo è capire se uno stesso invio viene contato due volte, mantieni fissi commessa, nota e quantità. Cambia soltanto la circostanza che vuoi osservare, come la ripresa della connessione o un invio che non ha restituito conferma."
+    },
+    {
+      "type": "section",
+      "heading": "Metti alla prova anche il disaccordo tra ufficio e squadra",
+      "body": "Il retry non è l'unico caso. Potrebbe capitare che la stessa informazione venga modificata localmente mentre qualcun altro è già intervenuto sulla scheda in ufficio. Puoi verificare questo scenario se il prodotto e i ruoli abilitano entrambe le modifiche, usando un altro rapporto fittizio. Annota i due valori iniziali e fai un solo cambiamento per lato; prima di ricongiungere le prove scrivi quale esito sarebbe utile nel vostro processo. Per alcune informazioni serve una scelta esplicita, per altre può bastare una regola predefinita che conserva la traccia dell'aggiornamento. L'esito dipende dalle regole dichiarate, non dal semplice ordine con cui le schermate si aggiornano."
+    },
+    {
+      "type": "section",
+      "body": "Se il fornitore non può simulare un disaccordo senza intervenire direttamente sulla base dati, non importare la prova in un ambiente reale. Chiedi invece una spiegazione del percorso standard e registra il caso come non dimostrato. Le parole «non dimostrato» sono più utili di una casella verde messa dopo una schermata simile: separano il limite della demo da un limite del prodotto. Se proprio quel conflitto è frequente nei vostri cantieri, chiedi una sessione mirata con un ambiente temporaneo prima di impegnarti nella migrazione o nel rilascio alla squadra."
+    },
+    {
+      "type": "section",
+      "body": "Il rischio principale non è necessariamente perdere tutte le ore. Anche una correzione che sparisce, una foto accodata senza avviso o una riga attribuita al cantiere sbagliato può generare lavoro d'ufficio e discussioni sulla giornata. Da qui l'importanza di verificare il flusso nel momento in cui gli utenti lo usano: prima chi compila, poi chi riceve e infine chi consolida. La [prova dei permessi su ruoli e commesse](/blog/permessi-gestionale-edile-prova-ruoli-commesse/) affronta una questione collegata ma distinta: quali dati ogni persona può vedere o modificare, indipendentemente dallo stato della connessione."
+    },
+    {
+      "type": "section",
+      "heading": "Decidi quali evidenze bastano per scegliere",
+      "body": "A fine demo compila una breve scheda di esito per ogni passaggio: creazione senza rete, riapertura, arrivo, allegato, eventuale approvazione e comparsa nel prospetto. Per ogni riga registra il riferimento del rapporto, lo stato osservato sul telefono e sul computer e che cosa non hai verificato. Se il caso è riuscito dopo una procedura preventiva, per esempio aprire la commessa prima del turno, iscrivila tra le condizioni di utilizzo. Se invece un allegato arriva solo separatamente, valuta se quel vincolo è accettabile per il tipo di rapporto che usate. Non convertire una condizione specifica in una promessa generica."
+    },
+    {
+      "type": "section",
+      "body": "Usa la stessa scheda per tutti i fornitori, con la stessa commessa di prova e con lo stesso tipo di telefono quando possibile. Un bel flusso mostrato da chi lo conosce bene può essere reale ma poco rappresentativo: lascia che sia la squadra a fare almeno una compilazione, senza un dimostratore che si sostituisca all'utente. Chiedi poi all'ufficio di trovare e interpretare il risultato senza informazioni aggiunte a voce. Se entrambi sanno dire cosa è rimasto da inviare e cosa è già entrato nel lavoro d'ufficio, avete un'evidenza più concreta di una dichiarazione «offline» nella tabella delle funzionalità."
+    },
+    {
+      "type": "section",
+      "body": "Se vuoi prima definire che cosa compilare, parti dalla [guida al rapportino di cantiere](/blog/rapportino-di-cantiere-app-e-modello/). Per verificare l'effetto sul processo successivo, puoi distinguere la registrazione sul cantiere dal [controllo delle ore prima delle paghe](/blog/controllo-ore-cantiere-prima-paghe/). È utile avere confini chiari anche quando conosci già il prodotto: un salvataggio sul telefono, la ricezione del rapporto e l'uso delle ore sono verifiche diverse. Scegli il gestionale su ciò che riesci a dimostrare nella configurazione che userete, specificando i casi non provati invece di attribuire al risultato della demo condizioni, dispositivi o funzionalità che non erano presenti."
+    }
+  ]
+},
+{
+  "id": "eic-20261218-chiusura-commessa",
+  "slug": "chiudere-commessa-edile-costi-tardivi-gestionale",
+  "title": "Come chiudere una commessa edile quando mancano ancora dei costi",
+  "excerpt": "Lavori finiti, ma manca una fattura? Distingui costi confermati, stime e scadenze. Prova la chiusura di commessa con un caso da 48.000 euro.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "chiusura commessa edile",
+    "consuntivo di commessa",
+    "costi di cantiere",
+    "gestionale edile"
+  ],
+  "readTime": 11,
+  "coverImage": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+  "publishedAt": "2026-12-18",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Chiudi la commessa in due passaggi: prima conferma che il lavoro in cantiere è terminato; poi chiudi il consuntivo quando le poste rilevanti sono documentate o esplicitamente identificate come eccezioni che non impediscono di confermare il risultato, con un responsabile e una scadenza. Se manca una fattura per un costo già stimato, non cancellare la stima e non sommarle la fattura quando arriva. Sostituiscila per la parte che il documento copre. Tieni separati anche pagamenti e incassi: l’ultimo bonifico può arrivare quando il consuntivo gestionale è già completo."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/chiudere-commessa-edile-costi-tardivi-gestionale.jpg",
+      "alt": "Quaderno, cartelline e calcolatrice in un ufficio di cantiere, con un corridoio ultimato sullo sfondo.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un cantiere reale o una schermata del prodotto.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il punto è dare un significato preciso alla parola «chiusa». Per il capocantiere può voler dire che la squadra è libera per il lavoro successivo. Per l’ufficio acquisti significa che gli ordini sono esauriti, annullati o assegnati a una verifica. Per chi controlla i margini significa poter ricostruire il risultato senza inseguire allegati o ricordarsi accordi a voce. Chiedere a tutti lo stesso sì, senza specificare a quale domanda stanno rispondendo, nasconde le differenze che contano."
+    },
+    {
+      "type": "section",
+      "body": "Puoi tradurre questa distinzione anche in un gestionale con un solo stato di commessa. Accanto allo stato del lavoro, conserva un prospetto datato delle poste da chiudere. A un costo incerto abbina la sua origine, la persona che può sciogliere il dubbio e il prossimo controllo. Per una fattura attesa, ad esempio, l’origine può essere un ordine con consegna confermata; il controllo consiste nel verificare che arrivi il documento giusto per quella quantità. Lo stato «lavori finiti» non fa sparire quella riga."
+    },
+    {
+      "type": "section",
+      "heading": "Prima della chiusura fissa il perimetro del risultato",
+      "body": "Decidi quale risultato vuoi confrontare con il preventivo. Il margine diretto sottrae ai ricavi di commessa i costi diretti che avete deciso di includere, per esempio manodopera, materiali, noleggi e subappalti. Se aggiungi una quota di struttura, chiamala per nome e mostralo in un secondo passaggio. Quella vista risponde a un’altra domanda. Cambiare perimetro tra il preventivo iniziale e il consuntivo finale fa apparire uno scostamento anche se sul lavoro non è cambiato nulla."
+    },
+    {
+      "type": "section",
+      "body": "Fissa anche l’istante del controllo. La squadra può aver consegnato di venerdì, il referente acquisti riconoscere una voce di lunedì e l’ufficio ricevere il documento di mercoledì. Nel report serve la data di chiusura provvisoria e quella della versione aggiornata. Nei documenti serve la data che appartiene realmente al documento o alla prestazione. Non sostituirla con il giorno in cui hai aperto il gestionale. Sono informazioni diverse e permettono di rispondere a domande diverse."
+    },
+    {
+      "type": "section",
+      "body": "Il modello di chiusura del [Chelmsford City Council](https://www.chelmsford.gov.uk/media/sx2d5eqc/item-9-theatre-refurbishment-evaluation-task-and-finish-group-report-with-appendices.pdf#page=94) separa ciò che consente di considerare concluso un progetto dalle azioni ancora da assegnare. È un riferimento metodologico per il passaggio di consegne, non una regola italiana di contabilità, accettazione o collaudo. In un’impresa edile il criterio si può rendere piccolo: ciò che è stato verificato, ciò che manca e chi deve fare il prossimo passo."
+    },
+    {
+      "type": "section",
+      "body": "Il perimetro include i ricavi riconosciuti per il controllo interno, non quello che speri di farti riconoscere. Se una variante è ancora discussa con il cliente, lasciala visibile come partita da verificare: non usarla per rendere accettabile il numero centrale. Se è approvata ma manca ancora un incasso, l’incasso resta un’altra informazione. Nella scheda puoi riportare la base contrattuale, le variazioni riconosciute e il saldo finanziario in campi separati. Vale il principio simmetrico per una nota di credito attesa: un’aspettativa non è un documento ricevuto."
+    },
+    {
+      "type": "section",
+      "heading": "Individua le partite che cambiano la decisione",
+      "body": "Parti dai costi che possono spostare la lettura del lavoro: l’ultima settimana di nolo, le ore ancora da approvare, la seconda tranche del subappalto, i resi o un trasporto non imputato. Cerca le fonti effettive prima di giudicare l’importo. Un ordine impegnato per intero può includere una quantità che non arriverà. Un documento consegnato al magazzino può appartenere a due commesse. Un rigo di riepilogo può totalizzare altri righi già presenti. L’esistenza di un documento non basta a dire che un costo è nuovo o interamente di quel lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Scrivilo per voce, non soltanto per fornitore. «Manca la fattura del noleggiatore» non chiarisce se parli della proroga, del trasporto o del canone già rilevato. «Nolo N-12, tre giorni aggiuntivi, importo stimato 360 euro da sostituire al documento finale» ha abbastanza elementi per decidere. Quando arriva la fattura, la persona incaricata confronta il codice e la causale, verifica se il documento copre tutta la stima e chiude soltanto ciò che è coperto. Se include anche il normale ritiro, verificato altrove, non fa passare due volte quel costo."
+    },
+    {
+      "type": "section",
+      "body": "Per la revisione scegli importi indicativi in rapporto alla decisione che devi prendere, non una percentuale valida per qualsiasi impresa. Una stessa differenza pesa diversamente su una riparazione breve e su una commessa grande. Considera anche il segno e la ripetizione. Una voce piccola di ritiro attrezzature diventa importante se compare più volte senza essere inclusa nei preventivi. Un allegato finale che non cambia il margine può essere decisivo per chi deve prendere in carico l’opera. La lista serve a rendere visibili entrambe le cose, non a far coincidere tutto con la cifra finale."
+    },
+    {
+      "type": "section",
+      "heading": "Esempio: resta lo stesso lavoro, cambia la qualità del margine",
+      "body": "Supponiamo una ristrutturazione fittizia: ricavi di commessa riconosciuti pari a 48.000 euro e costi diretti già confermati pari a 36.800 euro, tutti valori gestionali al netto dell’IVA e senza costi di struttura. Ultimi giorni di noleggio e un lavoro accessorio sono già avvenuti, ma mancano due documenti. La stima tracciata per il nolo è di 720 euro e quella per il lavoro accessorio è di 880. Il totale dei costi attesi è di 38.400 euro; il margine diretto provvisorio è di 9.600 euro, il 20%. Non è il saldo di banca, non è un utile finale e non è un risultato di un cliente reale."
+    },
+    {
+      "type": "section",
+      "body": "Dopo qualche giorno arriva una fattura di nolo per 750 euro, riferita esattamente all’ultima settimana. I costi confermati diventano 37.550 euro, e il residuo stimato scende da 1.600 a 880. Il costo atteso diventa 38.430 euro e il margine 9.570. La differenza corretta rispetto alla fotografia iniziale è 30 euro. Se il costo stimato di 720 resta aperto per intero, si leggono invece costi attesi per 39.150 euro: chi guarda il rapporto attribuisce alla commessa 720 euro in più, oltre allo scostamento reale. Conservare traccia della vecchia stima non significa includerla ancora nel calcolo."
+    },
+    {
+      "type": "section",
+      "body": "Il secondo documento è di 840 euro e copre tutto il lavoro accessorio. Si sostituiscono quindi gli ultimi 880 stimati con 840 effettivi. I costi diretti confermati sono ora 38.390 euro; il margine diretto gestionale è 9.610 euro, circa il 20,02%. Il valore non si ricava dalla somma pagata o dalla data dell’incasso. La versione finale va confrontata sia con il preventivo originale, se il perimetro è omogeneo, sia con la fotografia di chiusura provvisoria. Il secondo confronto racconta perché l’ultimo numero è cambiato di dieci euro."
+    },
+    {
+      "type": "section",
+      "body": "Se quel documento da 840 coprisse invece solo una parte del lavoro, la sostituzione integrale sarebbe prematura. Identifica prima quali lavorazioni o importi restano senza copertura. L’ufficio non dovrebbe avere la scelta forzata tra lasciare l’intera stima e azzerarla: se i dati lo consentono, registra la porzione confermata e rivaluta il residuo con un responsabile. Con un documento poco chiaro, lascialo in verifica e conserva una motivazione leggibile da chi non ha partecipato alla telefonata con il fornitore."
+    },
+    {
+      "type": "section",
+      "heading": "Impedisci alle correzioni tardive di riscrivere il passato",
+      "body": "Una volta verificato il consuntivo, conserva la fotografia che è servita a prendere la decisione. Può voler dire un report esportato, un’istantanea con numero di versione o una registrazione delle variazioni consultabile con permessi appropriati. L’importante è che sia distinguibile dalla vista corrente. Tra tre mesi il titolare dovrebbe poter chiamare il referente e capire quale dato era noto a dicembre, quale è arrivato poi e quale scelta era ragionevole con le informazioni del momento."
+    },
+    {
+      "type": "section",
+      "body": "Se dopo la chiusura arriva una voce davvero nuova, non limitarti a riaprire lo stato generale. Chiedi prima se stai correggendo un errore, imputando una differenza su un costo atteso oppure gestendo un nuovo intervento. Un doppione va verificato come doppione; un conguaglio riconducibile a una riga di costo va spiegato in quella riga; un intervento successivo va identificato per capire se appartiene al lavoro originale o a un percorso distinto. Le scelte gestionali non sostituiscono le valutazioni contabili, contrattuali o fiscali quando quelle servono."
+    },
+    {
+      "type": "section",
+      "body": "Una verifica utile è far aprire la stessa fattura a due persone, ognuna dal proprio percorso di lavoro. Se il referente della commessa vede un ID e l’amministrazione un altro, occorre un riferimento comune prima di assegnare il costo. Se invece entrambe raggiungono il documento, capiscono a quale commessa appartiene e leggono lo stesso stato rispetto alla stima, passa il test di tracciabilità. La separazione dei ruoli rimane: non tutti devono vedere importi o cambiare un consuntivo già confermato per segnalare che un documento va ricontrollato."
+    },
+    {
+      "type": "section",
+      "body": "Nel materiale didattico del [Project Management Institute](https://www.pmi.org/-/media/pmi/documents/public/pdf/pmief/skills-for-life-english.pdf#page=44), la chiusura del progetto comprende attività amministrative e la raccolta di ciò che si è imparato. Applicata qui, la lezione utile è registrare il motivo della variazione, non soltanto la differenza in euro. Sapere che il costo extra è un ritiro non preventivato può migliorare la prossima offerta. Sapere soltanto che «il margine è cambiato» non indica quale riga controllare la prossima volta."
+    },
+    {
+      "type": "section",
+      "heading": "Come provarlo nel gestionale prima di adottare il metodo",
+      "body": "Apri una commessa di prova, con nomi e documenti fittizi, e salva una prima fotografia che includa una stima per il documento mancante. Registra la fine delle attività senza autenticare alcun collaudo o accettazione di prova. Fai trovare la partita aperta a una seconda persona che non ha creato l’esempio. Dovrebbe riuscire a spiegare dove sta il costo atteso, come si collega al lavoro, che cosa manca e come si chiude. Se può riuscirci soltanto leggendo una nota libera di cui non conosce l’esistenza, il metodo non è ancora chiaro abbastanza."
+    },
+    {
+      "type": "section",
+      "body": "Poi inserisci il documento sostitutivo. Con i dati dell’esempio, la vista economica deve cambiare di 30 euro dopo il primo inserimento, non di 750 o 1.470 euro. La fotografia precedente deve restare distinguibile dalla vista aggiornata. Fai una seconda prova con una fattura che copra solo parte della stima e una terza con un documento già inserito, senza usare anagrafiche o documenti reali. Questo non è un test per conquistare una spunta: serve a capire in quale passaggio il collegamento è automatico e dove un operatore deve confermarlo o gestire un’eccezione."
+    },
+    {
+      "type": "section",
+      "body": "Se usi già la [gestione delle commesse di Edilizia in Cloud](/funzionalita/gestione-commesse/), parti dall’associazione tra documento e lavoro. Il collegamento alla commessa è il primo controllo, non la prova dell’intero scenario: verifica il flusso con il tuo piano, i tuoi ruoli e il modo in cui l’ufficio usa ordini, DDT, lavorazioni e fatture. Non dare per scontato che una funzione applicativa gestisca, in ogni configurazione, il congelamento o la riapertura di un particolare report. Se un passaggio manca, un prospetto esterno controllato può servire temporaneamente, purché abbia un proprietario e non generi una seconda cifra concorrente."
+    },
+    {
+      "type": "section",
+      "body": "Controlla infine che i passaggi economici non spostino la cassa per semplice effetto visivo. In simulazione l’ultimo saldo può restare da pagare anche dopo che il costo è appurato. Se la chiusura fa sparire la scadenza dal punto in cui l’amministrazione la presidia, il test non è passato. Allo stesso modo, una rata già incassata non dimostra che tutte le prestazioni siano finite. Il [calcolatore del margine di commessa](/strumenti/calcolatore-margine-commessa/) si può usare come riscontro aritmetico, non come sostituto della riconciliazione delle singole poste."
+    },
+    {
+      "type": "section",
+      "heading": "La regola da portare alla prossima chiusura",
+      "body": "Consegna al responsabile tre numeri leggibili: il costo diretto confermato, la parte ancora stimata e il margine diretto che ne risulta alla data del rapporto. Accanto scrivi le due o tre eccezioni che possono ancora cambiare la decisione, indicando chi le controllerà e quando. Comunica separatamente, alla persona che segue la cassa, gli incassi e i pagamenti attesi. Questa struttura permette di dire «lavoro finito, risultato ancora provvisorio» senza tenere inutilmente impegnata la squadra e senza presentare come certo un margine che non lo è."
+    },
+    {
+      "type": "section",
+      "body": "Fissa un momento in cui rivedere il prospetto con chi riceve i documenti. Se un residuo resta aperto oltre la data concordata, verifica perché: il fornitore deve ancora mandare la fattura, il lavoro non risulta interamente accettato oppure la stima copriva una quantità che non è mai stata ordinata? Riportare la stessa scadenza di settimana in settimana non risponde a nessuna delle tre domande. Attenzione anche al caso opposto: se qualcuno annulla una stima mentre l’ordine rimane attivo, la fotografia migliora senza che sia cambiato il rischio di spesa. Spiega insieme le due variazioni, oppure lascia la partita come non risolta."
+    },
+    {
+      "type": "section",
+      "body": "Comincia da una commessa che ha prodotto almeno una rettifica recente. Ricostruisci la fotografia dell’ultimo giorno operativo, chiedi all’ufficio quali prove mancavano e simula l’arrivo del primo documento tardivo. Se riuscite a ricavare la differenza corretta, a trovare il responsabile del prossimo passo e a ripetere la verifica senza consultare la memoria di chi c’era, avete un metodo da riusare. Se no, il primo miglioramento non è una nuova colonna: è dare alla partita aperta un riferimento, un proprietario e una regola per chiuderla."
+    }
+  ]
+},
+{
+  "id": "eic-20261215-cambio-costo-orario",
+  "slug": "cambio-costo-orario-manodopera-gestionale-edile",
+  "title": "Costo orario di cantiere: come provare il cambio di tariffa nel gestionale edile",
+  "excerpt": "Prova un gestionale edile con due tariffe, un rapportino tardivo e due commesse. Controlla che ore, decorrenza e costi effettivi tornino.",
+  "category": "Digitalizzazione",
+  "tags": [
+    "costo orario manodopera",
+    "costo cantiere",
+    "gestionale edile",
+    "rapportini"
+  ],
+  "readTime": 10,
+  "coverImage": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+  "publishedAt": "2026-12-17",
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "content": [
+    {
+      "type": "intro",
+      "body": "Se il costo orario di una persona cambia durante il mese, prova il gestionale con due giornate ai lati della data di decorrenza. Usa ore già approvate, su due commesse fittizie, e scrivi prima quale importo ti aspetti da ciascuna riga. Poi confronta il totale delle schede di commessa con le ore registrate. Il test è superato solo se spiega sia quanto costa la manodopera, sia perché lo stesso numero di ore può avere un valore diverso in giornate diverse."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/cambio-costo-orario-manodopera-gestionale-edile.jpg",
+      "alt": "Un foglio ore senza dati, matite, guanti e un casco sul tavolo di un ufficio di cantiere.",
+      "caption": "Immagine illustrativa generata con IA: non raffigura un cantiere reale o una schermata del prodotto.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Questa non è una guida a come ricavare il costo orario dalla busta paga. La tariffa qui è un dato gestionale ipotetico già deciso dall’azienda. L’obiettivo è capire quale tariffa un software associa alle ore effettivamente svolte, che cosa vede chi controlla e che cosa accade quando si interviene dopo la prima approvazione. Non ci sono dati di dipendenti reali, aliquote consigliate o istruzioni per rielaborare cedolini."
+    },
+    {
+      "type": "section",
+      "heading": "Fissa quattro dati prima di aprire la demo",
+      "body": "Dai un nome neutro alla persona di prova, per esempio Operatore A. Crea due commesse di esempio, Azzurra e Verde, poi scegli due giornate lavorative consecutive, il 10 e l’11 del mese. Stabilisci che il costo aziendale da imputare è 24 euro l’ora fino al 10 e 27 euro dall’11. Per leggere bene il risultato, tieni il preventivo originale separato, con una tariffa programmata di 25 euro l’ora. Questi importi servono a far emergere uno scostamento, non rappresentano parametri di mercato."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una sola modalità di inserimento per le ore effettive di questo test. Se usi un rapportino approvato, non aggiungere una seconda registrazione manuale delle stesse ore per simulare anche la presenza. Se hai esigenze di riconciliazione tra due fonti, fai quel controllo solo dopo, come scenario distinto. Una doppia scrittura rende impossibile capire se un costo sbagliato dipenda dalla tariffa applicata o dal fatto che il software ha contato due volte le ore."
+    },
+    {
+      "type": "section",
+      "body": "Prima di iniziare conserva, senza dati personali, tre riscontri: versione o momento della demo, tariffa concordata con la relativa data e stato dei rapportini di test. Non basta una schermata del totale se nessuno sa quali documenti risultavano approvati quando l’hai letta. In una seconda sessione, il responsabile può riprodurre lo stesso caso partendo dai riscontri e verificare se i risultati coincidono o sono spiegabilmente cambiati."
+    },
+    {
+      "type": "section",
+      "heading": "Giorno uno: separa le ore previste da quelle realmente imputate",
+      "body": "Per il giorno 10 annota cinque ore effettive sulla commessa Azzurra e tre sulla Verde. La somma è otto ore. Se un calendario di lavoro riporta cinque ore su Azzurra e quattro su Verde, la nona ora è solo una previsione: non deve finire automaticamente nel costo effettivo. Il controllo non richiede che programma e consuntivo abbiano lo stesso valore; richiede che sia chiaro da dove nasce ciascun valore."
+    },
+    {
+      "type": "section",
+      "body": "Nell’ipotesi di una tariffa di 24 euro il calcolo manuale dà 120 euro per Azzurra e 72 per Verde, per un totale di 192 euro. Verifica prima le righe e solo dopo la somma. Un totale aziendale di 192 euro può nascondere un errore per commessa: quattro ore e quattro ore darebbero lo stesso totale ma sposterebbero 24 euro dal primo lavoro al secondo. Quando serve capire perché una commessa sta assorbendo più risorse, lo spostamento conta più della coincidenza del totale."
+    },
+    {
+      "type": "section",
+      "body": "Distingui anche presenza e imputazione. Se il registro presenze riporta otto ore e i movimenti delle commesse sette, non assegnare d’ufficio l’ora mancante alla commessa più grande. Potrebbe essere formazione, magazzino o un’attività da chiarire con il responsabile. L’esempio assegna esplicitamente tutte e otto le ore; un caso reale non deve essere forzato per somigliare alla simulazione."
+    },
+    {
+      "type": "section",
+      "heading": "Giorno due: controlla la decorrenza sulle ore lavorate",
+      "body": "Per l’11 usa quattro ore su Azzurra e quattro su Verde, sempre per un totale di otto. Alla tariffa nuova di 27 euro ottieni 108 euro su ciascuna commessa e 216 euro complessivi. Ora confronta i due giorni: sedici ore valgono 408 euro, di cui 228 su Azzurra e 180 su Verde. Il preventivo, se riferito alle stesse sedici ore a 25 euro, ne prevedeva 400. La differenza a perimetro pari è otto euro."
+    },
+    {
+      "type": "section",
+      "body": "Un conto sbagliato può però sembrare plausibile: applicare sempre 27 euro darebbe 432 euro; mantenere sempre 24 euro darebbe 384 euro. Usare un unico costo medio di 25,50 euro restituisce 408 euro, ma non riproduce la ripartizione effettiva: nove ore su Azzurra darebbero 229,50 euro anziché 228, e sette su Verde 178,50 anziché 180. Il costo medio può servire per stimare; non sostituisce la ricostruzione delle righe quando le tariffe hanno decorrenze diverse."
+    },
+    {
+      "type": "section",
+      "body": "Non presumere che ogni software applichi la tariffa con le stesse regole. Chiedi se conta la data lavorata, il momento dell’approvazione oppure l’istante in cui il valore viene consolidato. Nel modello che stai provando vuoi che conti il giorno del lavoro, ma rendi esplicito il comportamento su registrazioni già contabilizzate. Un sistema può conservare lo storico e richiedere un movimento di correzione, invece di cambiare retroattivamente importi consolidati. La differenza deve essere comprensibile e verificabile."
+    },
+    {
+      "type": "section",
+      "heading": "Prova il rapportino che arriva tardi",
+      "body": "Registra per ultimo il rapportino del 10, anche se il primo che hai inserito o approvato è quello dell’11. Rifletti le date lavorate nei campi appropriati e non retrodatare l’ora di acquisizione. Questo piccolo cambio di sequenza fa emergere un problema altrimenti invisibile: un sistema che guarda solo la tariffa corrente può dare il risultato giusto durante la compilazione ordinata e quello sbagliato sulla riga tardiva. Annota l’esito sia prima sia dopo la conferma."
+    },
+    {
+      "type": "section",
+      "body": "Verifica anche che il totale non appaia definitivo quando un rapportino non è ancora approvato. A seconda del software puoi vedere una stima separata, un numero provvisorio o nessuna valorizzazione. Conta che la distinzione sia leggibile. Una persona in amministrazione non dovrebbe dover indovinare se gli importi in un prospetto rappresentino ore confermate o una previsione. Chiedi di aprire dal totale la registrazione sottostante o di ritrovarla con una ricerca documentata."
+    },
+    {
+      "type": "section",
+      "heading": "Ripeti la modifica senza creare una seconda riga",
+      "body": "In una nuova fase del test correggi le otto ore dell’11: dopo accertamento, una delle quattro ore assegnate alla Verde va imputata ad Azzurra. Non stai aumentando il tempo lavorato: stai trasferendo un’ora fra due lavori. Azzurra passa a cinque ore, Verde a tre, e il totale giornaliero resta otto. Alla tariffa di 27 euro quel giorno vale ancora 216 euro, ma la ripartizione diventa 135 e 81 euro. Sul periodo di prova, limitato a questi due giorni, le commesse arrivano rispettivamente a 255 e 153 euro."
+    },
+    {
+      "type": "section",
+      "body": "Non cancellare i riscontri della prima rilevazione quando fai quella successiva. Chiedi come è documentata la correzione, chi poteva avviarla e quale movimento viene contato. Un buon esito non è solo vedere 255 euro nella seconda schermata: è riuscire a spiegare dove sono finiti i 27 euro trasferiti e perché il totale non è salito a 435 euro. Se c’è un movimento di storno, fai verificare che la rettifica sia leggibile per chi non ha assistito alla demo."
+    },
+    {
+      "type": "section",
+      "body": "Ripeti il controllo chiudendo e riaprendo la vista. Una schermata può essere aggiornata temporaneamente mentre un riepilogo, un filtro o un’estrazione continuano a usare dati precedenti. Confronta gli importi allo stesso istante e con gli stessi filtri, senza copiare un totale di oggi in un documento riferito a ieri. Se il dato richiede un’elaborazione, annota quando risulta completo e ripeti il controllo dopo quel momento."
+    },
+    {
+      "type": "section",
+      "heading": "Che cosa controllare nel costo orario, senza rifare le paghe",
+      "body": "Nel test, 24 e 27 euro sono valori aziendali già validati fuori dal gestionale. Non usare il netto pagato alla persona come sostituto del costo aziendale e non salvare un dato netto fittizio su un’anagrafica reale. Un report può esporre netto indicativo, lordo indicativo e costo aziendale per finalità diverse. Chi controlla la commessa deve sapere quale valore moltiplicare per le ore, non ricostruire stipendi o contributi da un totale."
+    },
+    {
+      "type": "section",
+      "body": "La data di decorrenza non è nemmeno la data in cui qualcuno ha digitato il nuovo importo. Un aggiornamento registrato quando è disponibile un documento può riguardare giornate già passate. Prima di accettare una correzione retroattiva, definisci quali consuntivi restano aperti, chi è responsabile di approvare la rettifica e come trattare le esportazioni già usate. Non riscrivere importi storici alla cieca per far quadrare un mese."
+    },
+    {
+      "type": "section",
+      "body": "Quando invece una tariffa manca, non trasformare automaticamente il valore sconosciuto in zero. Se vedi otto ore approvate e nessun costo in commessa, controlla prima il dato di configurazione e poi il flusso. Il costo può essere davvero assente, oppure escluso dal filtro, in attesa di aggiornamento o nascosto perché chi consulta non ha il diritto di vederlo. La correzione cambia a seconda della causa. Un avviso che distingue i casi fa risparmiare ricerca; un numero zero da solo può essere scambiato per un risultato valido."
+    },
+    {
+      "type": "section",
+      "heading": "Fai leggere lo stesso risultato a due persone",
+      "body": "Chiedi a chi raccoglie le ore di verificare la giornata e la commessa, e a chi controlla i costi di verificare la tariffa e gli importi. I due ruoli non devono necessariamente vedere tutti gli stessi dati. Per esempio, un caposquadra può confermare il trasferimento di un’ora fra Azzurra e Verde senza avere accesso al costo individuale, mentre l’amministrazione può ricostruire il movimento con il livello di dettaglio consentito. Nella demo non cambiare le autorizzazioni per comodità: usa due accessi di prova già preparati per fare il controllo previsto."
+    },
+    {
+      "type": "section",
+      "body": "Per consegnare l’esito usa una riga di riepilogo per giorno e commessa, con un riferimento al rapportino e un campo per le riserve ancora aperte. Se una vista espone solo valori aggregati, prova a verificare se l’estrazione consente di ripercorrere i passaggi senza aggiungere dati che non devono circolare. Conserva separatamente la tabella di collaudo, così il caso può essere ripetuto quando cambiano impostazioni o modalità di acquisizione. Il foglio che ti serve non è un duplicato permanente del gestionale: è un confronto temporaneo, con un esito atteso e un responsabile per ogni differenza."
+    },
+    {
+      "type": "section",
+      "heading": "Dalla scheda di commessa al confronto col preventivo",
+      "body": "Un confronto utile riparte dall’unità di misura. Per isolare la tariffa, tieni uguali le sedici ore previste ed effettive e confronta i 400 euro a preventivo con i 408 effettivi. Per isolare le quantità, immagina invece che il preventivo ne prevedesse quattordici sempre a 25 euro: sarebbero 350 euro. Lo scarto diventerebbe 58 euro, di cui 50 derivano dalle due ore aggiuntive valutate alla tariffa prevista e otto dalla variazione di tariffa sulle ore effettive del caso. Non attribuire 58 euro a un aumento di paga."
+    },
+    {
+      "type": "section",
+      "body": "Il [lessico del Dipartimento dell’Energia degli Stati Uniti](https://www.energy.gov/projectmanagement/project-management-lexicon-terms) tratta la varianza della tariffa del lavoro separatamente dalle ore effettive, mentre la [guida GAO sulla stima dei costi](https://www.gao.gov/products/gao-20-195g) invita a documentare le ipotesi e aggiornare le stime alla luce dei costi osservati. Sono riferimenti di metodo, non obblighi italiani né regole da applicare alla contabilità del personale. La convenzione del nostro esempio va dichiarata prima di confrontare due tabelle."
+    },
+    {
+      "type": "section",
+      "body": "Non allargare lo scostamento a materiali, struttura o subappalti mentre stai verificando solo la manodopera. Se compare un totale generale di 60 euro più alto, può esserci anche una spesa arrivata in ritardo di cui il test non dice nulla. Affianca una vista della sola categoria manodopera a quella completa, oppure salva in un foglio di prova le poche righe che riesci a riconoscere. Un gestionale utile non deve necessariamente mostrare lo stesso grafico in tutte le sezioni, ma le differenze devono avere un motivo tracciabile."
+    },
+    {
+      "type": "section",
+      "heading": "Come portare la prova in Edilizia in Cloud",
+      "body": "La pagina della [gestione commesse](/funzionalita/gestione-commesse/) descrive l’imputazione alla commessa delle ore rilevate tramite rapportini; la pagina [HR e personale](/funzionalita/hr-personale/) presenta la gestione delle presenze e del costo del personale. Nella demo chiedi di affiancare il riquadro di costo della persona al consuntivo del cantiere, così puoi vedere come i due dati si collegano nel vostro flusso. Controlla in un’azienda di prova, con la configurazione e i permessi adatti; questa guida non promette il risultato su qualunque piano o stato della singola registrazione."
+    },
+    {
+      "type": "section",
+      "body": "Se stai ancora impostando l’acquisizione delle ore, parti dalla [guida a presenze e rapportini](/blog/gestione-operai-cantiere-presenze-ore/). Se invece non disponi ancora di un costo orario consolidato, usa il [calcolatore del costo orario](/strumenti/calcolo-costo-orario-operaio/) per discutere le ipotesi con chi gestisce i costi, non per sostituire i valori aziendali senza revisione. Prova prima l’imputazione con un unico operatore fittizio: una volta spiegato il caso base, aggiungi altre categorie o più turni."
+    },
+    {
+      "type": "section",
+      "body": "Prima di chiudere la demo chiedi a una seconda persona di rifare il calcolo a partire da tre elementi: data lavorata, ore e tariffa di riferimento. Se arriva a 408 euro, controllate che sia ancora in grado di ricostruire i 228 e 180 prima della correzione oppure i 255 e 153 dopo. Il segnale che cerchi non è un numero rotondo in un cruscotto, ma una spiegazione che regge quando arriva un rapportino tardi o quando qualcuno riapre il consuntivo la settimana dopo."
+    }
+  ]
+},
+{
   "id": "eic-20261214-prova-permessi",
   "slug": "permessi-gestionale-edile-prova-ruoli-commesse",
   "title": "Permessi in un gestionale edile: la prova con tre ruoli e due commesse",

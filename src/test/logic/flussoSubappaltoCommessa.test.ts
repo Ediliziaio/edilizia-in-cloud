@@ -49,3 +49,10 @@ describe("flusso del subappalto nella commessa", () => {
     expect(computoCorrenteSubappalto(contratto, { id: "q", revisione: 2, importo_lavori: 1000, voci: [{ id: "r", fase_id: null, descrizione: "Voce", base: "corpo", unita: "quota", quantita: 1, prezzo: 1200 }] }, [], [], [], []).coerente).toBe(false);
   });
 });
+
+it("un pagamento eccedente su un SAL non copre il residuo di un altro", () => {
+  const esito = costiFlussoSubappalto(contratto, [], [
+    sal("pagato", 100, { pagato_registrato: 120 }), sal("verificato", 100, { pagato_registrato: 10 }),
+  ]);
+  expect(esito).toMatchObject({ pagato: 130, daPagareApprovato: 85, eccedenzaPagata: 25 });
+});

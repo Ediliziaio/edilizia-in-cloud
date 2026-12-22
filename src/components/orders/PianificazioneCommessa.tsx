@@ -76,7 +76,7 @@ export function PianificazioneCommessa({ date, onData, durata, onDurata, settima
           <div>{campo("warehouse_arrival_date", t("Arrivo merce in magazzino"))}<p className="mt-1 text-[11px] text-slate-500">{t("Facoltativa: non tutti i lavori prevedono un passaggio in magazzino.")}</p></div>
         </div>}
       </div>
-      {materialiTardi && <p role="status" className="rounded-lg bg-orange-50 p-2.5 text-xs text-orange-800">{t("La merce arriva dopo l’inizio lavori: verifica quali fasi possono partire senza quei materiali.")}</p>}
+      {materialiTardi && <p role="status" className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800">{t("La merce arriva dopo l’inizio lavori: verifica quali fasi possono partire senza quei materiali.")}</p>}
     </div>
   );
 }

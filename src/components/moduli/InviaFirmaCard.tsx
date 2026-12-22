@@ -1,3 +1,4 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {RiepilogoCommerciale} from "./RiepilogoCommerciale";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
 import { ControlloPreventivo } from "./ControlloPreventivo";
@@ -49,6 +50,7 @@ export interface PropsInvio {
   nomeModello?: string | null;
   companyId: string;
   moduleKey: ModuloCommessa | "computo";
+  statoProgetto?: string;
   /** Il numero già scritto sul documento: il preventivo prende quello, se è libero. */
   numeroDocumento?: string | null;
   progettoId: string;
@@ -104,11 +106,12 @@ export function InviaFirmaCard(props: PropsInvio) {
 
   // Quote-ombra collegata al progetto (null = mai preparata). React Query:
   // niente fetch-in-effect e refetch pulito dopo l'invio.
-  const { data: quote = null, isLoading: loading, refetch } = useQuery<ModuleQuoteRow | null>({
+  const { data: quote = null, isLoading: loading, isError: erroreFirma, refetch } = useQuery<ModuleQuoteRow | null>({
     queryKey: ["module-quote", props.companyId, props.moduleKey, props.progettoId],
     enabled: !!props.companyId && !!props.progettoId,
     refetchInterval: ({ state }) => state.data?.sent_at && !esitoOffertaModulo(state.data) ? 15_000 : false,
     refetchOnWindowFocus: "always",
+    refetchOnMount: "always",
     queryFn: () => getModuleQuote(props.companyId, props.moduleKey, props.progettoId),
   });
   // Chi deve firmare l'ultimo invio e chi l'ha già fatto (due, se cointestato).
@@ -236,7 +239,9 @@ export function InviaFirmaCard(props: PropsInvio) {
   };
 
   const firmatiDelGruppo = firmatari.filter((f) => f.stato === "firmato").length;
-  const parziale = !esito && firmatari.length > 1 && firmatiDelGruppo > 0;
+  // Modificato dopo l'invio: il vecchio link non fa più firmare, quindi non si offre da copiare.
+  const daRimandare = !esito && quote?.status === "bozza" && !!quote.sent_at;
+  const parziale = !esito && !daRimandare && firmatari.length > 1 && firmatiDelGruppo > 0;
   const stato = parziale
     ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-amber-100 text-amber-800" }
     : esito === "accettata"
@@ -247,6 +252,8 @@ export function InviaFirmaCard(props: PropsInvio) {
     ? { label: t("Diventato commessa"), icon: CheckCircle2, cls: "bg-emerald-100 text-emerald-800" }
     : esito === "annullata"
     ? { label: t("Annullato"), icon: XCircle, cls: "bg-slate-100 text-slate-700" }
+    : daRimandare
+      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-amber-100 text-amber-800" }
     : quote?.viewed_at
       ? { label: t("Visto dal cliente"), icon: Eye, cls: "bg-sky-100 text-sky-800" }
       : quote?.sent_at
@@ -360,10 +367,17 @@ export function InviaFirmaCard(props: PropsInvio) {
       <span>{props.disabled ? props.disabledReason : senzaPermesso ? t(SERVE_IL_PERMESSO) : esito ? FRASI_OFFERTA_MODULO[esito] : t("Solo prova locale")}</span>
     </div>;
   }
+  const progettoAperto = props.moduleKey === "computo" || ["bozza", "da_consegnare", "consegnato", "in_valutazione"].includes(props.statoProgetto ?? "");
+  const faseCommerciale = progettoAperto && !demo && !loading && !erroreFirma && !esito && permessi.canEditPreventivi && !permessi.solaLettura && (
+    <FaseCommerciale companyId={props.companyId} id={props.progettoId}
+      computo={props.moduleKey === "computo"} modulo={props.moduleKey === "computo" ? undefined : props.moduleKey}
+      status={quote?.status ?? "bozza"} disabilitato={props.moduleKey === "computo" && props.disabled} />
+  );
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
       <>
+        {faseCommerciale}
         {stato && (
           <div className={cn("flex items-center gap-2 rounded-xl px-3 py-2", stato.cls)}>
             <stato.icon className="h-4 w-4 shrink-0" />
@@ -371,7 +385,7 @@ export function InviaFirmaCard(props: PropsInvio) {
               {stato.label}
               {quote?.signed_at && t(" il {valore}", { valore: new Date(quote.signed_at).toLocaleDateString(intlCampo()) })}
             </span>
-            {!esito && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
+            {!esito && !daRimandare && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -417,6 +431,8 @@ export function InviaFirmaCard(props: PropsInvio) {
   }
 
   return (
+    <>
+    {faseCommerciale}
     <Card className="border-emerald-200 bg-emerald-50/40">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">
@@ -486,7 +502,7 @@ export function InviaFirmaCard(props: PropsInvio) {
             {working ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1.5" />}
             {quote?.sent_at ? t("Reinvia aggiornato") : t("Invia per firma")}
           </Button>
-          {(quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
+          {!daRimandare && (quote?.sent_at || quote?.signature_token) && !senzaPermesso && (
             <Button size="sm" variant="outline" className="h-8" onClick={() => { void copiaLink(); }}>
               <Copy className="h-3.5 w-3.5 mr-1.5" /> {t("Copia link firma")}
             </Button>
@@ -502,5 +518,6 @@ export function InviaFirmaCard(props: PropsInvio) {
         {dialogInvio}
       </CardContent>
     </Card>
+    </>
   );
 }

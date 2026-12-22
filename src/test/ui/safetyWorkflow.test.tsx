@@ -39,6 +39,10 @@ vi.mock("@/hooks/usePos", () => ({
   useCreaPos: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEliminaPos: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+// L'elenco legge l'Avvio sicurezza di tutte le commesse: qui non è l'oggetto della prova.
+vi.mock("@/hooks/useAvviiPerElencoPos", () => ({
+  useAvviiPerElencoPos: () => ({ pronto: false, errore: false, riprova: vi.fn(), avvioDi: (): null => null }),
+}));
 const stages = [
   { id: "todo", label: "Da fare", hint: "Attività aperte", accent: "" },
   { id: "done", label: "Completati", hint: "Conclusi", accent: "" },

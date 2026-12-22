@@ -36,6 +36,7 @@ import {
 import { disegnaPiedeJsPdf, fontPiedeBase64, limiteContenutoJsPdf, personalizzazioneDocumento, puntiInMm } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import {
   accentoDocumento,
+  evidenzaDocumento,
   colore,
   pagina,
   rgb255,
@@ -90,6 +91,13 @@ export function creaPdfOperativo(
     ACCENTO = rgb255(accentoDocumento({
       coloreVeste: veste.piedeColore,
       coloreAzienda: modello.colore || a.brand_primary_color,
+    })),
+    // Filetto della testata e numeri che contano: il secondario dell'azienda, se c'è; altrimenti l'accento.
+    EVIDENZA = rgb255(evidenzaDocumento({
+      coloreVeste: veste.piedeColore,
+      coloreModello: modello.colore,
+      coloreAzienda: a.brand_primary_color,
+      secondarioAzienda: a.brand_secondary_color,
     }));
   const corpo = modello.dimensioneTesto || pagina.corpo;
   const standard = rendiconto
@@ -135,7 +143,7 @@ export function creaPdfOperativo(
   // ribattezzato il rendiconto di qualcun altro. Dai tipi `rendiconto_*` in poi il titolo è suo, ed
   // è l'unico modo per chiamare «Rendiconto di periodo» il documento del periodo.
   const titoloDelModello = d.rendicontoGiornaliero && !d.modelloPdf ? "" : modello.titolo;
-  const titolo = safe(titoloDelModello || standard.titoloPdf) + (d.bozza ? " (BOZZA)" : "");
+  const titolo = safe(titoloDelModello || (d.modelloPdf === "rendiconto_periodo" ? "Riepilogo lavorazioni" : standard.titoloPdf)) + (d.bozza ? " (BOZZA)" : "");
   const sottotitolo = [`N. ${safe(d.numero)}`, d.data ? dataIt(d.data) : "", d.bozza ? safe(testoBozza(d)) : ""].filter(Boolean).join(" · ");
   let y = mm(pagina.margineAlto);
 
@@ -199,7 +207,7 @@ export function creaPdfOperativo(
     font(stileTestata.sottotitoloCorpo, false, TENUE);
     righeSottotitolo.forEach((r, i) => pdf.text(r, xTesto, fondo - 0.8 - (righeSottotitolo.length - i - 1) * passoSottotitolo, { align }));
     const yFiletto = fondo + mm(stileTestata.filettoDistanza);
-    filetto(ACCENTO, stileTestata.filettoSpessore, left, yFiletto, left + width, yFiletto);
+    filetto(EVIDENZA, stileTestata.filettoSpessore, left, yFiletto, left + width, yFiletto);
     y = yFiletto + mm(stileTestata.spazioDopo);
   };
   const nuovaPagina = () => {
@@ -376,6 +384,7 @@ export function creaPdfOperativo(
     // Ogni riga in una sola categoria (15/11/2026): prima le ditte e la manodopera, poi mezzi e noli; tutto il
     // resto (materiali, smaltimenti, voci extra) nel terzo riquadro, così i tre riquadri fanno il totale.
     const categoria = (r: RigaDocumentoOperativo): number =>
+      r.categoriaRendiconto ? (r.categoriaRendiconto === "manodopera" ? 0 : r.categoriaRendiconto === "mezzo" ? 2 : 1) :
       /^(manodopera|ditta)\b|operaio/i.test(r.descrizione) ? 0 : /^material/i.test(r.descrizione) ? 1 : /^mezzo\b|mezzi|\bnol[oi]\b|noleggio/i.test(r.descrizione) ? 2 : 1;
     const titoli = ["Manodopera", "Materiali e voci", "Mezzi e noli", "Totale periodo"];
     const interventi = new Set(d.righe.map((r) => r.gruppo || "Intervento")).size;
@@ -387,14 +396,14 @@ export function creaPdfOperativo(
       const x = left + i * (w + 3);
       disegnaRiquadro(x, y, w, hStat);
       etichetta(titolo, x + pad, y + pad + mm(stileRiquadro.etichettaCorpo) * 0.75);
-      font(stileRiquadro.numeroCorpo, i === 3, i === 3 ? ACCENTO : INCHIOSTRO);
+      font(stileRiquadro.numeroCorpo, i === 3, i === 3 ? EVIDENZA : INCHIOSTRO);
       const entries = i < 3 ? d.righe.filter((r) => categoria(r) === i) : d.righe;
       const totale = i < 3 ? entries.reduce((sum, r) => sum + importoRiga(r), 0) : totaliDocumento(d).imponibile;
       const valorizzate = entries.filter((r) => r.prezzo != null || r.importo != null);
       const parziale = valorizzate.length > 0 && valorizzate.length < entries.length;
       pdf.text(!entries.length ? "—" : !valorizzate.length ? "Da definire" : euro(totale), x + pad, y + pad + altoEtichetta + hNumero * 0.75);
       const somma = (u: RegExp) => entries.reduce((sum, r) => sum + (u.test(r.unita.toLowerCase()) ? r.quantita : 0), 0);
-      const ore = somma(/^(h|ore?)$/), giornate = somma(/^giorn/);
+      const ore = somma(/^(h|ora|ore)$/), giornate = somma(/^giorn/);
       const tempo = [ore > 0 ? `${numeroIt(ore)} ore` : null, giornate > 0 ? `${numeroIt(giornate)} ${giornate === 1 ? "giornata" : "giornate"}` : null].filter(Boolean).join(" + ");
       const detail =
         i === 3
@@ -610,7 +619,7 @@ export function creaPdfOperativo(
     if (currentGroup && d.tipo === "economia") {
       ensure(rigaMin);
       filetto(INCHIOSTRO, stileTabella.filettoTotale, left, y, left + width, y);
-      font(stileTabella.corpo, true);
+      font(d.modelloPdf === "rendiconto_periodo" ? Math.max(7, stileTabella.corpo - 1) : stileTabella.corpo, true);
       const base = y + rigaMin / 2 + mm(stileTabella.corpo) * 0.3;
       pdf.text(groupKnown && groupUnknown ? "Totale intervento parziale" : "Totale intervento", left + padX, base);
       pdf.text(groupKnown ? euro(groupTotal) : "Da definire", left + width - padX, base, { align: "right" });
@@ -630,6 +639,7 @@ export function creaPdfOperativo(
         tableHeader();
       }
       rigaGruppo(currentGroup);
+      if (row.lavorazione) paragraph(row.lavorazione);
     }
     font(stileTabella.corpo);
     const cells = cols.map((c) => lines(c.value(row, index), c.width - 2 * padX));
@@ -688,7 +698,7 @@ export function creaPdfOperativo(
   // Pagamento a sinistra, riepilogo (o le voci da indicare) a destra.
   const altezzaSconti=d.riepilogoSconti&&d.tipo!=="richiesta"&&!senzaPrezzi(d)
     ? mm(stileSezione.spazioPrima)+2*pad+7*passoValore+3+passo(stileRiquadro.numeroCorpo,1.2)+2 : 40;
-  ensure(Math.max(40,altezzaSconti));
+  ensure(Math.max(d.modelloPdf === "rendiconto_periodo" && modello.mostraFirma ? 78 : 40,altezzaSconti));
   const sy = y;
   let fine = y;
   const payX = d.tipo === "richiesta" ? left + width / 2 + 2 : left;
@@ -775,7 +785,7 @@ export function creaPdfOperativo(
       tx + pad,
       base,
     );
-    font(stileRiquadro.numeroCorpo, true, ACCENTO);
+    font(stileRiquadro.numeroCorpo, true, EVIDENZA);
     pdf.text(haImportiDocumento(d) ? euro(t.totale) : "Da definire", tx + tw - pad, base, { align: "right" });
     fine = Math.max(fine, ty + hTot + 2);
     y = fine;

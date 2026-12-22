@@ -59,6 +59,8 @@ interface AttivitaTeam {
   totale: Omit<Persona, "user_id" | "name" | "durata_media" | "ultima_attivita">;
 }
 
+import { percentuale } from "@/lib/kpi/definizioniComuni";
+import { tassoTestoDashboard } from "@/components/marketing/dashboard/tassiDashboard";
 interface Props {
   data: DashboardStats | undefined;
   isLoading: boolean;
@@ -66,7 +68,8 @@ interface Props {
   assignedUserIds: string[] | null;
 }
 
-const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "—");
+// regola comune: senza base «—», mai 0%
+const pct = (a: number, b: number) => tassoTestoDashboard(percentuale(a, b));
 /** show rate come in tutta la pagina: effettuati ÷ (effettuati + no-show) */
 const show = (e: number, n: number) => pct(e, e + n);
 
@@ -142,8 +145,8 @@ export const TabAttivita = memo(function TabAttivita({ filters, assignedUserIds 
         <Cifra label={tr("Chiamate")} valore={fmt(t.chiamate)} nota={t.chiamate > 0 ? tr("{chiamateConRisposta} con risposta", { chiamateConRisposta: String(chiamateConRisposta ?? "") }) : undefined} />
         <Cifra soloComputer label={tr("Appuntamenti fissati")} valore={fmt(t.appuntamenti_fissati)} nota={tr("fissati nel periodo")} />
         <Cifra label={tr("In agenda")} valore={fmt(t.appuntamenti)} nota={tr("{effettuati} effettuati", { effettuati: fmt(t.effettuati) })} />
-        <Cifra soloComputer label={tr("Show rate")} valore={show(t.effettuati, t.no_show)} nota={`${fmt(t.no_show)} no-show`}
-          tono={t.effettuati + t.no_show >= 5 && t.effettuati / (t.effettuati + t.no_show) < 0.6 ? "giallo" : undefined} />
+        <Cifra soloComputer label={tr("Show rate (esitati)")} valore={show(t.effettuati, t.no_show)} nota={`${fmt(t.no_show)} no-show`}
+          tono={t.effettuati + t.no_show >= 5 && (percentuale(t.effettuati, t.effettuati + t.no_show) ?? 100) < 60 ? "giallo" : undefined} />
         <Cifra label={tr("Da esitare")} valore={fmt(t.da_esitare)} nota={tr("passati senza esito")} tono={t.da_esitare > 0 ? "giallo" : undefined} />
       </div>
 

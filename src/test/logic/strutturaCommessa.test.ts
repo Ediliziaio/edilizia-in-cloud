@@ -5,7 +5,7 @@ import {
   cantiereChiuso,
   destinazioneCosto,
   isOrderActiveForStructure,
-  statiCheChiudono,
+  statiCheChiudono, mesiStruttura, strutturaResidua,
 } from "@/lib/controlloGestione/strutturaCommessa";
 
 describe("Struttura aziendale sulla commessa", () => {
@@ -170,4 +170,24 @@ describe("Struttura aziendale sulla commessa", () => {
       today,
     }).allocatedStructure).toBeNull();
   });
+});
+
+it("pesa ogni giorno secondo il suo mese, dall'inizio incluso al giorno dopo il consuntivo", () => {
+  expect(mesiStruttura("2026-04-01","2026-06-30")).toBe(3);
+  expect(mesiStruttura("2026-02-29","2026-03-01")).toBeNull();
+  expect(mesiStruttura("2024-02-29","2024-02-29")).toBeCloseTo(1/29);
+  expect(mesiStruttura("2026-12-01","2027-01-31")).toBe(2);
+  expect(strutturaResidua("2024-02-01","2024-02-29","2024-02-28",2900,false)).toBe(100);
+  expect(strutturaResidua("2026-04-01","2026-04-01","2026-03-01",3000,false)).toBe(100);
+  expect(strutturaResidua("2026-04-01","2026-04-30","2026-04-15",3000,false)).toBe(1500);
+  expect(strutturaResidua("2026-04-01","2026-04-30","2026-04-30",3000,false)).toBe(0);
+  expect(strutturaResidua("2026-04-01","2026-04-30","2026-05-01",3000,false)).toBeNull();
+});
+it("un subappaltatore e un impiegato futuro non sono salari di struttura correnti", () => {
+  const x = calculateCompanyStructureSnapshot({employees:[
+    {id:"a",role_type:"subappaltatore",gross_salary:3200,inps_rate:25},
+    {id:"b",role_type:"staff_interno",gross_salary:2000,inps_rate:30,data_assunzione:"2026-06-01"}
+  ],fixedCosts:[],orders:[],operationalEmployeeIds:[],today:"2026-05-01"});
+  expect(x.officeSalariesMonthly).toBe(0);
+  expect(x.directLaborSalariesMonthly).toBe(0);
 });

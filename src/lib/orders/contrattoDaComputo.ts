@@ -13,7 +13,7 @@
  */
 import { leggiFileComputo } from "@/lib/computo/leggiFileComputo";
 import { arrotonda, controllaTotali, formatEuro, type ComputoStrutturato, type ComputoVoceStrutturata } from "@/lib/computo/computoStrutturato";
-import { fasiDaCapitoli, parseContractExtract, type ContractExtract } from "./contractExtract";
+import { fasiComputo, parseContractExtract, type ContractExtract } from "./contractExtract";
 import { eNonLavoro } from "@/lib/computo/vociNonLavori";
 import { naturaVoce } from "./naturaVoce";
 
@@ -41,13 +41,17 @@ export function contrattoDaComputo(c: ComputoStrutturato): ContractExtract {
   const totaleLavori = arrotonda(lavori.reduce((s, v) => s + (v.importo ?? 0), 0));
   const sicurezza = arrotonda(lavori.filter((v) => v.is_sicurezza).reduce((s, v) => s + (v.importo ?? 0), 0));
 
+  const indici = new Map(c.voci.map((v, i) => [v, i]));
   const voci = lavori.map((v) => {
     const importo = v.importo ?? 0;
     // Quantità, prezzo e importo restano quelli stampati, anche in caso di incongruenza.
     const q = v.quantita ?? 1;
-    const p = v.prezzo_unitario ?? arrotonda(importo / q);
+    const p = v.prezzo_unitario ?? (q ? arrotonda(importo / q) : 0);
     const segno = v.is_detrazione && importo > 0 ? -1 : 1;
     return {
+      indice_computo: indici.get(v),
+      quantita_da_confermare: v.quantita == null,
+      prezzo_da_confermare: v.prezzo_unitario == null && (v.importo == null || !v.quantita),
       codice: v.codice_tariffa || v.numero_ordine,
       descrizione: v.descrizione || `Voce ${v.numero_ordine}`,
       unita: v.unita_misura || null,
@@ -90,7 +94,7 @@ export function contrattoDaComputo(c: ComputoStrutturato): ContractExtract {
     importo_totale_eur: totaleLavori || null,
     iva_pct: null,
     voci,
-    fasi_lavoro: fasiDaCapitoli(voci, 80, 1000),
+    fasi_lavoro: fasiComputo(voci),
     data_documento: c.metadata.data_computo ?? null,
     dati_appalto: {
       valorizzazione: "a_misura",

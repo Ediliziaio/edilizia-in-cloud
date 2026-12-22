@@ -76,7 +76,9 @@ describe("dettaglio del preventivo: i pulsanti per mandarlo li vede chi può mod
   });
 
   it("invio in firma, reinvio, PDF via email, WhatsApp e copia del link", () => {
-    expect(dettaglio).toContain('{(quote.status === "bozza" || quote.status === "inviata") && puoInviare && (');
+    expect(dettaglio).toContain("const puoMandare = preventivoInviabile(quote.status) && puoInviare && !rigaDiModulo;");
+    expect(dettaglio).toContain("const modificaEInvia = rigaDiModulo && preventivoInviabile(quote.status) && puoInviare &&");
+    expect(dettaglio).toContain("{puoMandare && (");
     expect(dettaglio).toContain("{quote.status === \"inviata\" && quote.signature_token && puoInviare && (");
     const invioPdf = dettaglio.indexOf("onClick={() => inviaPdfSemplice(quote.client_email, quote.validity_days)}");
     const guardia = dettaglio.lastIndexOf("{puoInviare && (", invioPdf);

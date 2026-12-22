@@ -1616,7 +1616,7 @@ export function getVerdictColorV5(verdict: FitVerdictV5): string {
   switch (verdict) {
     case 'IDONEO': return 'text-green-600';
     case 'IDONEO_CON_RISERVA': return 'text-amber-600';
-    case 'DA_VALUTARE': return 'text-orange-600';
+    case 'DA_VALUTARE': return 'text-allerta-600';
     case 'NON_IDONEO': return 'text-red-600';
     default: return 'text-gray-600';
   }

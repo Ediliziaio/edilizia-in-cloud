@@ -447,7 +447,7 @@ export const SurveyElementEditor = forwardRef<
         </p>
       )}
       {locked && (
-        <p role="alert" className="text-sm text-orange-900">
+        <p role="alert" className="text-sm text-amber-900">
           {t("Il rilievo contiene una firma: la modifica non è disponibile.")}
         </p>
       )}
@@ -764,14 +764,14 @@ export const SurveyElementEditor = forwardRef<
         </p>
       )}
       {pendingNote && (
-        <p role="status" className="text-xs text-orange-800">
+        <p role="status" className="text-xs text-amber-800">
           {t(
             "Aggiungi la nota alla bozza oppure annulla il posizionamento prima di salvare.",
           )}
         </p>
       )}
       {solaLettura && (
-        <p role="alert" className="text-sm text-orange-900">
+        <p role="alert" className="text-sm text-amber-900">
           {t("Il profilo è in sola lettura. Nessuna modifica verrà salvata.")}
         </p>
       )}

@@ -1,0 +1,41 @@
+import { expect,it,vi } from "vitest";
+import { readFileSync,writeFileSync } from "node:fs";
+import {preparaRendicontoPeriodo} from "@/lib/documentiOperativi/preparaRendicontoPeriodo";
+import {creaPdfOperativo} from "@/lib/documentiOperativi/pdf";
+import type {RendicontoGiornaliero} from "@/lib/rendiconti/rendicontiGiornalieri";
+const db=vi.hoisted(()=>({get:vi.fn(),ordini:vi.fn(),iva:vi.fn()}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from:()=>({select:()=>({in:()=>({eq:()=>({is:db.ordini})})})})}}));
+vi.mock("@/lib/documentiOperativi/destinatarioRapporto",()=>({leggiDestinatarioRapporto:async()=>({nome:"Committente demo"})}));
+vi.mock("@/lib/rendiconti/rendicontiGiornalieri",async original=>({...await original<object>(),leggiRendiconto:db.get}));
+vi.mock("@/lib/documentiOperativi/preparaRendicontoGiornaliero",async original=>({...await original<object>(),ivaDellaCommessa:db.iva}));
+const elenco=[1,2].map(n=>({id:String(n),order_id:String(n),numero:1,righe:1,stato:"bozza",data:"2026-12-01"} as RendicontoGiornaliero));
+const ordini=(ids:string[])=>({data:ids.map(id=>({id,customer_id:"cliente",order_code:"Commessa "+id}))});
+const prepara=()=>preparaRendicontoPeriodo("demo","1",elenco,true,"cliente");
+it("separa interventi con la stessa data e lo stesso numero in cantieri diversi",async()=>{
+  db.get.mockImplementation((id:string)=>({testata:elenco[Number(id)-1],righe:[{categoria:"mezzo",descrizione:"Gru",unita:"ora",quantita:2,prezzo_unitario:35}]}));
+  db.ordini.mockReturnValue(ordini(["1","2"]));
+  db.iva.mockResolvedValue({});
+  const d=await prepara();
+  expect(d.righe[0].gruppo).not.toBe(d.righe[1].gruppo);
+  expect(d.bozza).toBe(true);
+  db.iva.mockResolvedValueOnce({inversioneContabile:true});
+  await expect(prepara()).rejects.toThrow("Regimi IVA");
+  db.ordini.mockReturnValueOnce({data:[ordini(["1"]).data[0],{id:"2",customer_id:"altro"}]});
+  await expect(prepara()).rejects.toThrow("committente");
+});
+if(process.env.EIC_DATI_PROVA) it("controlla la selezione anonimizzata di dicembre",async()=>{
+ const dati=JSON.parse(readFileSync(process.env.EIC_DATI_PROVA!,"utf8")) as Array<{c:number;n:number;d:string;s:string;k:string;q:number;p:number;m:number;i:number}>;
+ const doc=[...new Set(dati.map(r=>r.c+"-"+r.n))].map(id=>{
+   const rows=dati.filter(r=>r.c+"-"+r.n===id), r=rows[0];
+   return {id,order_id:String(r.c),numero:r.n,data:r.d,righe:rows.length,stato:r.s,descrizione_lavori:"Esempio di lavorazione · dati anonimizzati"} as RendicontoGiornaliero;
+ });
+ db.get.mockImplementation((id:string)=>({testata:doc.find(t=>t.id===id),righe:dati.filter(r=>r.c+"-"+r.n===id).map(r=>({categoria:r.k,descrizione:r.k,unita:r.k==="manodopera"?"ora":"u.",quantita:r.q,prezzo_unitario:r.p,maggiorazione_pct:r.m}))}));
+ db.iva.mockResolvedValue({});
+ db.ordini.mockReturnValue(ordini([...new Set(doc.map(t=>t.order_id))]));
+ const d=await preparaRendicontoPeriodo("demo",doc[0].order_id,doc,true,"cliente");
+ expect(d.righe.reduce((a,r)=>a+(r.importo??0),0)).toBeCloseTo(10669);
+ expect(d.righe.length).toBe(61);
+ const pdf=creaPdfOperativo(d,{id:"demo",name:"PROVA · unità e descrizioni illustrative"});
+ expect(pdf.output().match(/Totale intervento/g)).toHaveLength(16);
+ writeFileSync("/tmp/vul-demo17.pdf",new Uint8Array(pdf.output("arraybuffer")));
+});

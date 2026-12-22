@@ -1,3 +1,4 @@
+import { stimaPersonale } from "@/lib/costsUtils";
 import { useRicorrenzeCosti } from "@/hooks/useRicorrenzeCosti";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { METODI_PAGAMENTO_COSTO } from "@/lib/costi/metodiPagamento";
@@ -43,7 +44,8 @@ import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { BottoneFiltri, KpiMobili, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 
 import { useCompanyCostsData, type PeriodFilter, type StatusFilter, type StatusTabFilter, type UnifiedCost } from "@/hooks/useCompanyCostsData";
-import { useCompanyCostsMutations, type CostFormData, defaultFormData } from "@/hooks/useCompanyCostsMutations";
+import { condizioniCosto, useCompanyCostsMutations, type CostFormData, defaultFormData } from "@/hooks/useCompanyCostsMutations";
+import { ResiduoTesoreria } from "@/components/costi/ResiduoTesoreria";
 import { CostsStatsCards } from "./CostsStatsCards";
 import { CostsTable } from "./CostsTable";
 import { CostFormDialog } from "./CostFormDialog";
@@ -75,6 +77,7 @@ type CostIntegrationSummary = {
    *  2.500 € e 1 fattura da 250.000 € non pesano uguale. */
   scheduledAmount: number;
   paidAmount: number;
+  amountWithoutEstimates: number;
 };
 
 type CostWithRelations = UnifiedCost & {
@@ -116,7 +119,7 @@ export function CostIntegrationPanel({
   const permissions = usePermissions();
   const puoVedereFornitori = Boolean(permissions.isAdmin || permissions.canViewSettingsSuppliers);
   // In EURO, non in righe: prima 100 stipendi contavano quanto 100 fatture.
-  const paidPct = summary.totalAmount > 0 ? Math.round((summary.paidAmount / summary.totalAmount) * 100) : 0;
+  const paidPct = summary.amountWithoutEstimates > 0 ? Math.round((summary.paidAmount / summary.amountWithoutEstimates) * 100) : null;
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -166,7 +169,7 @@ export function CostIntegrationPanel({
             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Già pagato")}</span>
             <WalletCards className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="mt-2 text-lg font-semibold">{t("{paidPct}% del totale", { paidPct: String(paidPct ?? "") })}</div>
+          <div className="mt-2 text-lg font-semibold">{paidPct == null ? "—" : t("{paidPct}% escluse le stime del personale", { paidPct: String(paidPct) })}</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
               <Link to="/azienda/impostazioni/categorie-costi">
@@ -387,13 +390,14 @@ export default function CompanyCostsManager({
   }, [data.allCostsUnfiltered, data.stats.overdueCount, data.stats.totalOverdue]);
 
   const integrationSummary = useMemo<CostIntegrationSummary>(() => {
-    const allCosts = data.allCostsUnfiltered || [];
+    const allCosts = (data.allCostsUnfiltered || []).filter(c => !c.annullato_il);
     const manualCosts = allCosts.filter((cost: UnifiedCost) => !cost.isFromOrder);
     const orderCosts = allCosts.filter((cost: UnifiedCost) => cost.isFromOrder);
     const sum = (items: UnifiedCost[]) => items.reduce((total, cost) => total + Number(cost.amount || 0), 0);
 
     const scheduledCosts = allCosts.filter((cost: UnifiedCost) => cost.due_date && cost.due_date !== "9999-12-31");
-    const paidCosts = allCosts.filter((cost: UnifiedCost) => cost.is_paid);
+    const documentati = allCosts.filter(c => !stimaPersonale(c));
+    const paidCosts = documentati.filter((cost: UnifiedCost) => cost.is_paid);
     return {
       total: allCosts.length,
       manual: manualCosts.length,
@@ -405,6 +409,7 @@ export default function CompanyCostsManager({
       linkedAmount: sum(orderCosts),
       scheduledAmount: sum(scheduledCosts),
       paidAmount: sum(paidCosts),
+      amountWithoutEstimates: sum(documentati),
     };
   }, [data.allCostsUnfiltered]);
 
@@ -458,9 +463,17 @@ export default function CompanyCostsManager({
   };
 
   const openEdit = (cost: UnifiedCost) => {
-    const editableCost = cost as CostWithRelations;
+    const editableCost = cost as CostWithRelations & Parameters<typeof condizioniCosto>[0];
+    let condizioni;
+    try {
+      condizioni = condizioniCosto(editableCost);
+    } catch {
+      toast({title:t("Riparto non leggibile. Verifica le quote prima di modificare il costo."),variant:"destructive"});
+      return;
+    }
     setEditingCost(cost);
     setFormData({
+      ...condizioni,
       name: cost.name,
       cost_type: cost.cost_type,
       amount: String(cost.amount),
@@ -573,7 +586,7 @@ export default function CompanyCostsManager({
         // nel DB (prima finiva in UPDATE company_costs con id non-uuid → 22P02).
         toast({
           title: t("Gli stipendi non si registrano da qui"),
-          description: t("Sono calcolati dal contratto in anagrafica e risultano pagati automaticamente a mese chiuso."),
+          description: t("Sono stime da contratto. Verifica gli stipendi effettivi in Personale e i pagamenti in Tesoreria."),
         });
         break;
       default:
@@ -620,13 +633,16 @@ export default function CompanyCostsManager({
       .eq("id", txId)
       .eq("company_id", companyId!);
     if (txError) {
-      // Il costo è già segnato pagato: avvisare senza far fallire l'operazione.
+      // Il pagamento resta registrato. Mostrare l'errore e ricaricare le fonti.
       toast({
         title: t("Costo pagato, ma il movimento bancario non è stato marcato"),
         description: txError.message,
         variant: "destructive",
       });
+      refreshFinancialQueries(queryClient);
+      throw new Error(t("Verifica il movimento in Tesoreria prima di riprovare."));
     }
+    refreshFinancialQueries(queryClient);
   };
 
   const handleMarkOrderItemUnpaid = (cost: UnifiedCost) => {
@@ -708,6 +724,7 @@ export default function CompanyCostsManager({
           onShowMissingSuppliers={() => goToSpese("missing-suppliers")}
         />
 
+        <ResiduoTesoreria dal={selectedYear+"-01-01"} al={selectedYear+"-12-31"}/>
         <CostsStatsCards
           monthlyDistribution={data.monthlyDistribution}
           yearlyStats={data.yearlyStats}
@@ -782,7 +799,7 @@ export default function CompanyCostsManager({
               value={scadutiTipo.length > 0 ? eur0(sommaVoci(scadutiTipo)) : "0"}
               sub={scadutiTipo.length > 0 ? `${scadutiTipo.length} da gestire` : "nessuno in ritardo"}
               icon={AlertTriangle}
-              tone={scadutiTipo.length > 0 ? "text-orange-300" : "text-emerald-200"}
+              tone={scadutiTipo.length > 0 ? "text-amber-300" : "text-emerald-200"}
               onClick={showOverdueCosts}
               active={statusTabFilter === "in_ritardo"}
             />
@@ -809,7 +826,7 @@ export default function CompanyCostsManager({
               <NavyStatCard
                 label={t("Pagato")}
                 value={eur0(sommaVoci(perTipo(data.statusTabLists.sostenuti) as { amount?: number | string | null }[]))}
-                sub={`${perTipo(data.statusTabLists.sostenuti).length} voci sostenute`}
+                sub={t("Escluse le stime del personale")}
                 icon={CheckCircle2}
                 tone="text-emerald-200"
                 onClick={() => setStatusTabFilter(statusTabFilter === "sostenuti" ? "all" : "sostenuti")}
@@ -968,7 +985,7 @@ export default function CompanyCostsManager({
             )}
             {/* Azioni a destra della stessa riga: la testata navy e' solo numeri. */}
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              {scadutiTipo.length > 0 && !soloLettura && (
+              {permissions.canReconcileBankTransactions && !soloLettura && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -1186,7 +1203,7 @@ export default function CompanyCostsManager({
                 className={cn(
                   "text-xs gap-1",
                   tab.value === "in_ritardo" && tab.count > 0 && statusTabFilter !== tab.value && "border-red-300 text-red-700 dark:text-red-400 dark:border-red-700 dark:text-red-400",
-                  tab.value === "in_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-orange-300 text-orange-700 dark:border-orange-700 dark:text-orange-400",
+                  tab.value === "in_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-400",
                   tab.value === "senza_scadenza" && tab.count > 0 && statusTabFilter !== tab.value && "border-slate-300 text-muted-foreground",
                 )}
                 onClick={() => setStatusTabFilter(tab.value)}
@@ -1347,7 +1364,8 @@ export default function CompanyCostsManager({
         companyId={companyId}
         onGenerated={() => setRicorrentiOpen(false)}
       />
-      <CostiBankReconcileDialog
+      {bankReconcileOpen && permissions.canReconcileBankTransactions && !soloLettura && <CostiBankReconcileDialog
+        key={companyId}
         open={bankReconcileOpen}
         onOpenChange={setBankReconcileOpen}
         companyId={companyId}
@@ -1357,8 +1375,9 @@ export default function CompanyCostsManager({
           // proporli significava far esplodere il "Conferma tutti" a meta'.
           (c) => !c.is_paid && resolveCostOrigin(c.id, c.realOrderItemId).type !== "employee-salary",
         )}
+        puoAprireTesoreria={permissions.canViewTesoreria && permissions.canViewBankBalances}
         onPayCost={paySingleCostFromBank}
-      />
+      />}
     </>
   );
 }

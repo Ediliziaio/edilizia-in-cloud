@@ -6,9 +6,8 @@
  * mese: quanto è entrato, quanto è uscito, quanto resta in cassa. Sotto zero il
  * cantiere lo sta finanziando l'impresa.
  *
- * NON è lo stesso numero della card «Chi finanzia il cantiere» a schermo: quella
- * legge anche la prima nota, la manodopera e le provvigioni. Qui le fonti sono
- * quelle del documento, così le tre sezioni stampate si sommano fra loro.
+ * Il dossier integra le uscite senza fattura e le date dei pagamenti dei
+ * subappalti. Pubblica il cumulato solo quando quadra con il riepilogo.
  *
  * Modulo puro: niente React, niente Supabase.
  */
@@ -24,8 +23,15 @@ export interface MeseCassaQuadro {
   saldo: number;
 }
 
-export interface RataIncassata { paid_date?: string | null; amount?: number | null; incassato?: number | null }
-export interface UscitaPagata { pagato_il?: string | null; pagato?: number | null }
+export interface RataIncassata {
+  paid_date?: string | null;
+  amount?: number | null;
+  incassato?: number | null;
+}
+export interface UscitaPagata {
+  pagato_il?: string | null;
+  pagato?: number | null;
+}
 
 const mese = (data: string | null | undefined) =>
   typeof data === "string" && /^\d{4}-\d{2}/.test(data) ? data.slice(0, 7) : null;
@@ -55,7 +61,7 @@ export function cashFlowMensileQuadro(
     const ym = mese(r.paid_date);
     if (!ym) continue;
     // `incassato` quando c'è (incassi parziali), altrimenti l'importo della rata.
-    const importo = n(r.incassato) > 0 ? n(r.incassato) : n(r.amount);
+    const importo = r.incassato != null ? n(r.incassato) : n(r.amount);
     if (importo > 0) aggiungi(ym, importo, 0);
   }
   for (const u of uscite) {
@@ -83,4 +89,36 @@ export function cashFlowMensileQuadro(
     });
   }
   return righe;
+}
+
+/** Le registrazioni attribuiscono le date al pagato del contratto. Mai un'uscita in più. */
+export function datePagamentiSubappalti(
+  uscite: readonly { origine_tipo: string; origine_id: string; pagato: number; chiave: string }[],
+  fatture: readonly { company_cost_id: string | null; contratto_subappalto_id: string | null }[],
+  pagamenti: readonly { cost_id: string | null; entry_date: string; amount: number }[],
+) {
+  const origine = new Map<string, string | null>();
+  for (const f of fatture) {
+    const id = f.company_cost_id;
+    if (!id) continue;
+    origine.set(
+      id,
+      origine.has(id) && origine.get(id) !== f.contratto_subappalto_id ? null : f.contratto_subappalto_id,
+    );
+  }
+  const perContratto = new Map<string, { pagato_il: string; pagato: number }[]>();
+  for (const p of pagamenti) {
+    const contratto = p.cost_id && origine.get(p.cost_id);
+    if (!contratto || !mese(p.entry_date) || !(p.amount > 0)) continue;
+    const righe = perContratto.get(contratto) ?? [];
+    righe.push({ pagato_il: p.entry_date, pagato: Number(p.amount) });
+    perContratto.set(contratto, righe);
+  }
+  const date = new Map<string, { pagato_il: string; pagato: number }[]>();
+  for (const u of uscite) {
+    if (u.origine_tipo !== "subappalto" || !u.pagato) continue;
+    const righe = perContratto.get(u.origine_id);
+    if (righe && c(righe.reduce((s, r) => s + r.pagato, 0)) === c(u.pagato)) date.set(u.chiave, righe);
+  }
+  return date;
 }

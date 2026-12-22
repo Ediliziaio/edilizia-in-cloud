@@ -2,24 +2,18 @@ import { Phone, Users, Zap, CalendarCheck, Timer, Target, PhoneCall, Clock } fro
 import { KPICard, type ColorKey } from "@/components/reporting/shared/KPICard";
 import type { CallCenterKPI } from "@/hooks/useCallCenterReport";
 import { variazionePercento, variazionePunti } from "@/lib/reporting/variazioneKpi";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { fasciaSoglie, tassiOperatore, testoNumero, testoPercento } from "@/lib/reporting/callCenterNumeri";
 
-function getSpeedColor(min: number): ColorKey {
-  if (min <= 5) return "green";
-  if (min <= 60) return "yellow";
-  return "red";
+/** Il colore della scheda: senza dato è neutro (blu), mai rosso né verde. */
+function colore(v: number | null | undefined, soglie: readonly [number, number], meglioSeMinore = false): ColorKey {
+  const f = fasciaSoglie(v, soglie, meglioSeMinore);
+  return f === null ? "blue" : f === "buono" ? "green" : f === "medio" ? "yellow" : "red";
 }
 
-function getContactRateColor(pct: number): ColorKey {
-  if (pct >= 60) return "green";
-  if (pct >= 40) return "yellow";
-  return "red";
-}
-
-function getAppRateColor(pct: number): ColorKey {
-  if (pct >= 20) return "green";
-  if (pct >= 10) return "yellow";
-  return "red";
+/** L'anello si disegna solo se il tasso esiste. */
+function anello(v: number | null | undefined, soglie: [number, number]) {
+  return typeof v === "number" ? { pct: v, soglie } : null;
 }
 
 interface Props {
@@ -43,62 +37,71 @@ export function CallCenterKPISection({ kpi, prima, isLoading }: Props) {
     );
   }
 
+  const loc = intlCampo();
+  const pct = (v: number | null | undefined) => testoPercento(v, loc);
+  const num = (v: number | null | undefined, unita = "") => testoNumero(v, unita, loc);
+  // Il tasso di contatto comune (contattati ogni 100 lead assegnati), accanto a quello sui lavorati.
+  const contattoSuiLead = kpi ? tassiOperatore(kpi).contattoSuiLead : null;
+
   const cards = [
     {
       title: t("Speed to Lead"),
-      value: `${kpi?.avg_speed_to_lead_min ?? 0} min`,
-      subtitle: t("Mediana: {median_speed_to_lead_min} min · {pct_entro_5min}% entro 5 min", { median_speed_to_lead_min: kpi?.median_speed_to_lead_min ?? 0, pct_entro_5min: kpi?.pct_entro_5min ?? 0 }),
+      value: num(kpi?.avg_speed_to_lead_min, " min"),
+      subtitle: kpi?.median_speed_to_lead_min != null
+        ? t("Mediana: {median_speed_to_lead_min} min · {pct_entro_5min} entro 5 min", { median_speed_to_lead_min: num(kpi.median_speed_to_lead_min), pct_entro_5min: pct(kpi?.pct_entro_5min) })
+        : t("{pct_entro_5min} entro 5 min", { pct_entro_5min: pct(kpi?.pct_entro_5min) }),
       icon: Zap,
-      colorKey: getSpeedColor(kpi?.avg_speed_to_lead_min ?? 0),
+      colorKey: colore(kpi?.avg_speed_to_lead_min, [5, 60], true),
       benchmark: t("<5 min ottimo, <60 min buono"),
-      variazione: conPrima && (kpi?.avg_speed_to_lead_min ?? 0) > 0 ? variazionePercento(kpi?.avg_speed_to_lead_min, p?.avg_speed_to_lead_min, true) : null,
+      variazione: conPrima && kpi?.avg_speed_to_lead_min != null ? variazionePercento(kpi.avg_speed_to_lead_min, p?.avg_speed_to_lead_min, true) : null,
     },
     {
-      title: t("Tasso di Contatto"),
-      value: `${kpi?.tasso_contatto ?? 0}%`,
-      subtitle: t("{lead_contattati} contattati su {lead_lavorati} lavorati", { lead_contattati: kpi?.lead_contattati ?? 0, lead_lavorati: kpi?.lead_lavorati ?? 0 }),
+      // Sui lead LAVORATI, non su tutti i lead: il nome lo dice, il sottotitolo dà anche quello sui lead.
+      title: t("Contatto sui lead lavorati"),
+      value: pct(kpi?.tasso_contatto),
+      subtitle: t("{lead_contattati} contattati su {lead_lavorati} lavorati · {percentuale} dei lead assegnati", { lead_contattati: kpi?.lead_contattati ?? 0, lead_lavorati: kpi?.lead_lavorati ?? 0, percentuale: pct(contattoSuiLead) }),
       icon: Phone,
-      colorKey: getContactRateColor(kpi?.tasso_contatto ?? 0),
+      colorKey: colore(kpi?.tasso_contatto, [40, 60]),
       benchmark: "40–70%",
-      anello: { pct: kpi?.tasso_contatto ?? 0, soglie: [40, 60] as [number, number] },
+      anello: anello(kpi?.tasso_contatto, [40, 60]),
       variazione: conPrima ? variazionePunti(kpi?.tasso_contatto, p?.tasso_contatto) : null,
     },
     {
       title: t("Tentativi / Contatto"),
-      value: `${kpi?.tentativi_per_contatto ?? 0}`,
+      value: num(kpi?.tentativi_per_contatto),
       subtitle: t("{tentativi_totali} chiamate totali", { tentativi_totali: kpi?.tentativi_totali ?? 0 }),
       icon: PhoneCall,
-      colorKey: (kpi?.tentativi_per_contatto ?? 0) <= 3 ? "green" as ColorKey : (kpi?.tentativi_per_contatto ?? 0) <= 5 ? "yellow" as ColorKey : "red" as ColorKey,
+      colorKey: colore(kpi?.tentativi_per_contatto, [3, 5], true),
       benchmark: t("<3 ottimo, <5 ok"),
       variazione: conPrima ? variazionePercento(kpi?.tentativi_per_contatto, p?.tentativi_per_contatto, true) : null,
     },
     {
       title: t("Appuntamenti Fissati"),
       value: `${kpi?.appuntamenti_fissati ?? 0}`,
-      subtitle: t("{tasso_app_su_contattati}% su contattati · {tasso_app_su_assegnati}% su assegnati", { tasso_app_su_contattati: kpi?.tasso_app_su_contattati ?? 0, tasso_app_su_assegnati: kpi?.tasso_app_su_assegnati ?? 0 }),
+      subtitle: t("{tasso_app_su_contattati} su contattati · {tasso_app_su_assegnati} su assegnati", { tasso_app_su_contattati: pct(kpi?.tasso_app_su_contattati), tasso_app_su_assegnati: pct(kpi?.tasso_app_su_assegnati) }),
       icon: CalendarCheck,
-      colorKey: getAppRateColor(kpi?.tasso_app_su_contattati ?? 0),
+      colorKey: colore(kpi?.tasso_app_su_contattati, [10, 20]),
       benchmark: t("20–40% su contattati"),
       variazione: conPrima ? variazionePercento(kpi?.appuntamenti_fissati, p?.appuntamenti_fissati) : null,
     },
     {
       title: t("Show-Up Rate"),
-      value: `${kpi?.tasso_show_up ?? 0}%`,
+      value: pct(kpi?.tasso_show_up),
       subtitle: t("{show_up_count} / {appuntamenti_fissati} appuntamenti", { show_up_count: kpi?.show_up_count ?? 0, appuntamenti_fissati: kpi?.appuntamenti_fissati ?? 0 }),
       icon: Users,
-      colorKey: (kpi?.tasso_show_up ?? 0) >= 70 ? "green" as ColorKey : (kpi?.tasso_show_up ?? 0) >= 50 ? "yellow" as ColorKey : "red" as ColorKey,
+      colorKey: colore(kpi?.tasso_show_up, [50, 70]),
       benchmark: t(">70% ottimo"),
-      anello: { pct: kpi?.tasso_show_up ?? 0, soglie: [50, 70] as [number, number] },
-      variazione: conPrima && (p?.appuntamenti_fissati ?? 0) > 0 ? variazionePunti(kpi?.tasso_show_up, p?.tasso_show_up) : null,
+      anello: anello(kpi?.tasso_show_up, [50, 70]),
+      variazione: conPrima ? variazionePunti(kpi?.tasso_show_up, p?.tasso_show_up) : null,
     },
     {
       title: t("Lead Lavorati"),
-      value: `${kpi?.pct_lead_lavorati ?? 0}%`,
+      value: pct(kpi?.pct_lead_lavorati),
       subtitle: t("{lead_lavorati} / {lead_assegnati} assegnati", { lead_lavorati: kpi?.lead_lavorati ?? 0, lead_assegnati: kpi?.lead_assegnati ?? 0 }),
       icon: Target,
-      colorKey: (kpi?.pct_lead_lavorati ?? 0) >= 90 ? "green" as ColorKey : (kpi?.pct_lead_lavorati ?? 0) >= 70 ? "yellow" as ColorKey : "red" as ColorKey,
+      colorKey: colore(kpi?.pct_lead_lavorati, [70, 90]),
       benchmark: ">90%",
-      anello: { pct: kpi?.pct_lead_lavorati ?? 0, soglie: [70, 90] as [number, number] },
+      anello: anello(kpi?.pct_lead_lavorati, [70, 90]),
       variazione: conPrima ? variazionePunti(kpi?.pct_lead_lavorati, p?.pct_lead_lavorati) : null,
     },
     {
@@ -106,13 +109,14 @@ export function CallCenterKPISection({ kpi, prima, isLoading }: Props) {
       value: `${kpi?.chiamate_per_giorno ?? 0}`,
       subtitle: t("{giorni_lavorati} giorni attivi nel periodo", { giorni_lavorati: kpi?.giorni_lavorati ?? 0 }),
       icon: Clock,
-      colorKey: (kpi?.chiamate_per_giorno ?? 0) >= 50 ? "green" as ColorKey : (kpi?.chiamate_per_giorno ?? 0) >= 20 ? "yellow" as ColorKey : "red" as ColorKey,
+      // Zero chiamate con zero giorni attivi è «nessuna attività», non un voto.
+      colorKey: (kpi?.giorni_lavorati ?? 0) > 0 ? colore(kpi?.chiamate_per_giorno, [20, 50]) : "blue" as ColorKey,
       benchmark: t("50–100/gg"),
       variazione: conPrima ? variazionePercento(kpi?.chiamate_per_giorno, p?.chiamate_per_giorno) : null,
     },
     {
       title: t("Durata Media Chiamata"),
-      value: `${kpi?.durata_media_min ?? 0} min`,
+      value: num(kpi?.durata_media_min, " min"),
       subtitle: t("Solo chiamate con risposta"),
       icon: Timer,
       colorKey: "blue" as ColorKey,

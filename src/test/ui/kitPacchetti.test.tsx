@@ -214,8 +214,25 @@ describe("Kit e pacchetti: le parole e il titolo", () => {
     await conElenco();
     fireEvent.click(screen.getByRole("button", { name: "Nuovo pacchetto" }));
     const finestra = await screen.findByRole("dialog");
+    expect(within(finestra).queryByText("Kit fotovoltaico")).toBeNull(); // chiuso finché non serve
+    fireEvent.click(within(finestra).getByRole("switch", { name: /È un kit fotovoltaico/ }));
     expect(within(finestra).getByText("Kit fotovoltaico")).toBeInTheDocument();
     expect(within(finestra).getByText(/Taglia e prezzo d'offerta del kit: il preventivatore fotovoltaico li usa quando scegli questo kit\. Le voci qui sotto sono facoltative/)).toBeInTheDocument();
+  });
+
+  it("il blocco fotovoltaico si apre con l'interruttore; spento, la potenza scritta si cancella", async () => {
+    state.fvModulo = true;
+    await conElenco();
+    fireEvent.click(screen.getByRole("button", { name: "Nuovo pacchetto" }));
+    const finestra = await screen.findByRole("dialog");
+    fireEvent.change(campoNome(finestra), { target: { value: "Bagno" } });
+    const interruttore = within(finestra).getByRole("switch", { name: /È un kit fotovoltaico/ });
+    fireEvent.click(interruttore);
+    fireEvent.change(within(finestra).getByLabelText("Potenza (kWp)"), { target: { value: "5" } });
+    fireEvent.click(interruttore);
+    expect(within(finestra).queryByLabelText("Potenza (kWp)")).toBeNull();
+    fireEvent.click(interruttore);
+    expect(within(finestra).getByLabelText("Potenza (kWp)")).toHaveValue(null);
   });
 
   it("chi non fa fotovoltaico non vede il blocco del kit e nemmeno le colonne di potenza e prezzo", async () => {
@@ -286,7 +303,7 @@ describe("Kit e pacchetti: l'ordine dell'elenco", () => {
     await conElenco();
     const riga = screen.getAllByRole("row")[1]; // Kit A
     expect(riga.textContent).toMatch(/3\skWp/);
-    expect(riga.textContent).toMatch(/9\.000\s€\s\+\sIVA/);
+    expect(riga.textContent).toMatch(/9\.000(,00)?\s€\s\+\sIVA/);
   });
 
   it("la ricerca trova anche col nome italiano del tipo di lavoro («installazione» trova «Nuova installazione»)", async () => {
@@ -403,6 +420,7 @@ describe("Kit e pacchetti: la finestra del pacchetto", () => {
     await conElenco([pacchettoConVoci()]);
     fireEvent.click(screen.getByRole("button", { name: "Modifica il pacchetto Bilocale" }));
     const finestra = await screen.findByRole("dialog");
+    fireEvent.click(within(finestra).getByRole("switch", { name: /È un kit fotovoltaico/ }));
     const campi = Array.from(finestra.querySelectorAll<HTMLElement>('input:not([type="file"]), textarea, button[role="combobox"]'));
     // nome, descrizione, tipo, sconto, 3 campi del kit + 3 voci (scelta, quantità, vano) + misure e colore della prima = 17
     expect(campi.length).toBeGreaterThanOrEqual(15);
@@ -442,9 +460,9 @@ describe("Kit e pacchetti: la finestra del pacchetto", () => {
     fireEvent.click(within(finestra).getByRole("button", { name: "Prodotto del listino" }));
     fireEvent.click(within(finestra).getByRole("button", { name: "Articolo" }));
     fireEvent.click(within(finestra).getByRole("button", { name: "Manodopera e servizi" }));
-    expect(within(finestra).getByText("Scegli il prodotto del listino")).toBeInTheDocument();
-    expect(within(finestra).getByText("Scegli l'articolo")).toBeInTheDocument();
-    expect(within(finestra).getByText("Scegli la voce di manodopera o servizi")).toBeInTheDocument();
+    expect(within(finestra).getByPlaceholderText("Scegli il prodotto del listino")).toBeInTheDocument();
+    expect(within(finestra).getByPlaceholderText("Scegli l'articolo")).toBeInTheDocument();
+    expect(within(finestra).getByPlaceholderText("Scegli la voce di manodopera o servizi")).toBeInTheDocument();
   });
 
   it("il pulsante di salvataggio, se è spento, dice perché", async () => {
@@ -470,6 +488,7 @@ describe("Kit e pacchetti: la finestra del pacchetto", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nuovo pacchetto" }));
     const finestra = await screen.findByRole("dialog");
     fireEvent.change(campoNome(finestra), { target: { value: "Kit 5 kWp" } });
+    fireEvent.click(within(finestra).getByRole("switch", { name: /È un kit fotovoltaico/ }));
     fireEvent.change(within(finestra).getByLabelText("Potenza (kWp)"), { target: { value: "5" } });
     expect(within(finestra).getByText("Scrivi il prezzo d'offerta del kit: senza, nel preventivo andrebbe a 0 €.")).toBeInTheDocument();
     expect(within(finestra).getByRole("button", { name: "Crea pacchetto" })).toBeDisabled();
@@ -483,12 +502,13 @@ describe("Kit e pacchetti: la finestra del pacchetto", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nuovo pacchetto" }));
     const finestra = await screen.findByRole("dialog");
     fireEvent.change(campoNome(finestra), { target: { value: "  Kit 5 kWp  " } });
+    fireEvent.click(within(finestra).getByRole("switch", { name: /È un kit fotovoltaico/ }));
     fireEvent.change(within(finestra).getByLabelText("Potenza (kWp)"), { target: { value: "5" } });
     fireEvent.change(within(finestra).getByLabelText("Prezzo offerta (€, IVA esclusa)"), { target: { value: "6500" } });
     fireEvent.click(within(finestra).getByRole("button", { name: "Crea pacchetto" }));
     await waitFor(() => expect(state.success).toHaveBeenCalledWith("Pacchetto creato"));
     const [scrittura] = scrittureDi("bundle_prodotti", "insert");
-    expect(scrittura.value).toMatchObject({ company_id: "company-1", nome: "Kit 5 kWp", fv_kwp: 5, prezzo_offerta: 6500, attivo: true, vertical: "serramentista" });
+    expect(scrittura.value).toMatchObject({ company_id: "company-1", nome: "Kit 5 kWp", fv_kwp: 5, prezzo_offerta: 6500, attivo: true, vertical: "fotovoltaico" }); // acceso il kit FV, si usa nel fotovoltaico
     expect(scrittureDi("bundle_voci", "insert")).toHaveLength(0);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -592,6 +612,7 @@ describe("Kit e pacchetti: gli errori si leggono in italiano", () => {
     await conElenco();
     fireEvent.click(screen.getByRole("button", { name: "Nuovo pacchetto" }));
     const finestra = await screen.findByRole("dialog");
+    fireEvent.click(within(finestra).getByRole("switch", { name: /È un kit fotovoltaico/ }));
     state.uploadError = new Error("Failed to fetch");
     const file = new File(["x"], "copertina.jpg", { type: "image/jpeg" });
     const campoFile = finestra.querySelector('input[type="file"]') as HTMLInputElement;

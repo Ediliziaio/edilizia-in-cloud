@@ -11,6 +11,7 @@ import { getDateRange } from "@/lib/dateRangeUtils";
 import { cn } from "@/lib/utils";
 import type { DashboardFiltersState } from "@/hooks/useMarketingDashboard";
 import { fmt, fmtCur } from "./utils";
+import { percentuale } from "@/lib/kpi/definizioniComuni";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Risposta di marketing_percorso_lead (20281021220000). */
@@ -68,7 +69,11 @@ interface Props {
   assignedUserIds: string[] | null;
 }
 
-export const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : null);
+/** a su b in percentuale intera, con la regola comune: senza base `null` («—»), mai 0. */
+export const pct = (a: number, b: number) => {
+  const p = percentuale(a, b);
+  return p === null ? null : Math.round(p);
+};
 export const pctTxt = (v: number | null) => (v === null ? "—" : `${v}%`);
 
 /** 0,4 → «24 min»; 5 → «5 h»; 60 → «2,5 gg» */
@@ -159,7 +164,7 @@ export const PercorsoLead = memo(function PercorsoLead({ filters, assignedUserId
     { label: t("Con appuntamento"), valore: pctTxt(pct(totale.appuntamenti, totale.arrivati)), nota: fmt(totale.appuntamenti), soloComputer: true },
     { label: t("Vinti"), valore: fmt(totale.vinti), nota: totale.valore_vinto > 0 ? fmtCur(totale.valore_vinto) : undefined },
     { label: t("Lead → vendita"), valore: pctTxt(pct(totale.vinti, totale.arrivati)), nota: totale.giorni_vendita !== null ? t("in {magazzino}", { magazzino: String(giorni(totale.giorni_vendita) ?? "") }) : undefined },
-    { label: t("Chiusura"), valore: pctTxt(chiusura), nota: t("{persi} persi · {scartati} scartati", { persi: fmt(totale.persi), scartati: fmt(totale.scartati) }), soloComputer: true },
+    { label: t("Vinte su chiuse"), valore: pctTxt(chiusura), nota: t("{persi} persi · {scartati} scartati", { persi: fmt(totale.persi), scartati: fmt(totale.scartati) }), soloComputer: true },
   ];
 
   return (
@@ -288,7 +293,7 @@ export const PercorsoLead = memo(function PercorsoLead({ filters, assignedUserId
                     <TableHead className="whitespace-nowrap text-right text-xs">{t("Scartati")}</TableHead>
                     <TableHead className="whitespace-nowrap text-right text-xs">{t("Aperti")}</TableHead>
                     <TableHead className="whitespace-nowrap text-right text-xs">{t("Lead → vendita")}</TableHead>
-                    <TableHead className="whitespace-nowrap text-right text-xs">{t("Chiusura")}</TableHead>
+                    <TableHead className="whitespace-nowrap text-right text-xs">{t("Vinte su chiuse")}</TableHead>
                     <TableHead className="whitespace-nowrap text-right text-xs">{t("Giorni")}</TableHead>
                     <TableHead className="whitespace-nowrap text-right text-xs">{t("Valore")}</TableHead>
                   </TableRow>
@@ -349,7 +354,7 @@ export const PercorsoLead = memo(function PercorsoLead({ filters, assignedUserId
                 </TableBody>
               </Table>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                {t("Commerciale = chi ha in carico il lead, altrimenti chi ha l'opportunità, altrimenti chi l'ha lavorato per primo. Chiusura = vinti ÷ (vinti + persi), gli scartati non contano. Clic su una riga per le sue fasi.")}
+                {t("Commerciale = chi ha in carico il lead, altrimenti chi ha l'opportunità, altrimenti chi l'ha lavorato per primo. Vinte su chiuse = vinti ÷ (vinti + persi), gli scartati non contano. Clic su una riga per le sue fasi.")}
               </p>
             </div>
           )}

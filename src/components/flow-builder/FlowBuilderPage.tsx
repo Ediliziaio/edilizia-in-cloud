@@ -272,7 +272,7 @@ export function FlowBuilderPage() {
           id: triggerId,
           type: "trigger",
           position: { x: 300, y: 80 },
-          data: { label: "Aggiungi trigger", isEmpty: true, nodeType: "trigger", onOpenCatalog: () => openCatalog("trigger") },
+          data: { label: "Scegli da cosa parte", isEmpty: true, nodeType: "trigger", onOpenCatalog: () => openCatalog("trigger") },
         },
         {
           id: endId,
@@ -374,7 +374,7 @@ export function FlowBuilderPage() {
 
       if (sourceNode?.type === "note" || targetNode?.type === "note") return;
       if (targetNode?.type === "trigger") {
-        uiToast({ title: tr("Connessione non valida"), description: tr("Il trigger non può avere connessioni in ingresso."), variant: "destructive" });
+        uiToast({ title: tr("Connessione non valida"), description: tr("Niente può stare prima della partenza."), variant: "destructive" });
         return;
       }
       if (connectionCreatesCycle(rfEdges, params.source, params.target)) {
@@ -999,7 +999,7 @@ export function FlowBuilderPage() {
     if (graphHasCycle(rfEdges)) errs.push({ nodeId: "", nodeLabel: tr("Flusso"), tipo: "errore", messaggio: tr("Il flusso contiene connessioni circolari.") });
 
     if (configuredTriggers.length > 1) {
-      errs.push({ nodeId: "", nodeLabel: tr("Flusso"), tipo: "avviso", messaggio: tr("Sono presenti più trigger: verifica che non attivino lo stesso contatto due volte.") });
+      errs.push({ nodeId: "", nodeLabel: tr("Flusso"), tipo: "avviso", messaggio: tr("Ci sono più partenze: controlla che non facciano entrare lo stesso contatto due volte.") });
     }
 
     const hasContactUpdateLoop = triggerIds.some(id => ["contatto_aggiornato", "contact_updated", "tag_aggiunto", "tag_rimosso"].includes(id))
@@ -1011,17 +1011,17 @@ export function FlowBuilderPage() {
         nodeId: "",
         nodeLabel: tr("Anti-loop"),
         tipo: "avviso",
-        messaggio: tr("Il trigger e un'azione aggiornano la stessa area dati: verifica le condizioni per evitare riattivazioni continue."),
+        messaggio: tr("La partenza e un'azione toccano gli stessi dati: controlla le condizioni, altrimenti il flusso può ripartire di continuo."),
       });
     }
 
     for (const n of nonNoteNodes) {
       if (n.type === "end") continue;
       if (n.type === "trigger") for (const message of automationTriggerConfigErrors(n.data ?? {})) {
-        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Trigger"), tipo: "errore", messaggio: message });
+        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Partenza"), tipo: "errore", messaggio: message });
       }
       for (const message of filterErrors(n.data?.trigger_filters ?? n.data?.filters)) {
-        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Trigger"), tipo: "errore", messaggio: message });
+        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Partenza"), tipo: "errore", messaggio: message });
       }
 
       // Trigger: empty placeholder not configured. Con almeno uno step
@@ -1031,11 +1031,11 @@ export function FlowBuilderPage() {
         const haStep = nonNoteNodes.some((x) => ["action", "condition", "delay", "goal", "split"].includes(String(x.type)));
         errs.push({
           nodeId: n.id,
-          nodeLabel: tr("Trigger"),
+          nodeLabel: tr("Partenza"),
           tipo: haStep ? "avviso" : "errore",
           messaggio: haStep
-            ? tr("Nessun trigger: l'automazione partirà solo se un'altra automazione ci manda dentro contatti (azione \"Passa a un'altra automazione\").")
-            : tr("Trigger non configurato — seleziona un evento di attivazione."),
+            ? tr("Nessuna partenza: l'automazione partirà solo se un'altra automazione ci manda dentro contatti (azione \"Passa a un'altra automazione\").")
+            : tr("Partenza da completare — scegli quando deve partire il flusso."),
         });
         continue;
       }
@@ -1113,8 +1113,8 @@ export function FlowBuilderPage() {
       // un'altra automazione ci manda dentro l'entità (azione "Passa a
       // un'altra automazione"). Si pubblica, con l'avviso che lo dice chiaro.
       hasTrigger
-        ? { label: tr("Trigger configurato"), ok: true }
-        : { label: tr("Senza trigger: parte solo se richiamata da un'altra automazione"), ok: hasAction, warning: true },
+        ? { label: tr("Partenza scelta"), ok: true }
+        : { label: tr("Senza partenza: parte solo se richiamata da un'altra automazione"), ok: hasAction, warning: true },
       { label: tr("Almeno uno step operativo"), ok: hasAction },
       { label: tr("Nessun errore bloccante"), ok: blockingErrors === 0 },
       { label: tr("Filtri completi e validi"), ok: validFilters },
@@ -1368,12 +1368,12 @@ export function FlowBuilderPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>{tr("Pubblicare questa automazione?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {tr("Dopo la pubblicazione il flusso potrà reagire agli eventi reali configurati. Verifica trigger, azioni e condizioni prima di procedere.")}
+              {tr("Dopo la pubblicazione il flusso lavora sui casi veri. Controlla partenza, azioni e condizioni prima di procedere.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <div><span className="font-semibold">{publishSummary.triggers}</span> {tr("trigger")}</div>
+              <div><span className="font-semibold">{publishSummary.triggers}</span> {tr("partenze")}</div>
               <div><span className="font-semibold">{publishSummary.actions}</span> {tr("azioni")}</div>
               <div><span className="font-semibold">{publishSummary.conditions}</span> {tr("condizioni")}</div>
               <div><span className="font-semibold">{publishSummary.delays}</span> {tr("attese")}</div>
@@ -1464,7 +1464,7 @@ export function FlowBuilderPage() {
                     variant="outline"
                     className="h-7 gap-1.5 text-xs shadow-sm"
                     onClick={handleAutoLayout}
-                    title={tr("Riordina i nodi in un layout verticale pulito a partire dal trigger")}
+                    title={tr("Rimette i passi in fila, dall'alto in basso, partendo dall'inizio")}
                   >
                     <Wand2 className="h-3.5 w-3.5" />
                     {tr("Riordina dall’alto")}
@@ -1485,7 +1485,7 @@ export function FlowBuilderPage() {
               {!rightPanelOpen && (
                 <div className="absolute top-3 right-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1.5">
                   <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs shadow-sm" onClick={() => openCatalog("trigger")}>
-                    {tr("+ Trigger")}
+                    {tr("+ Partenza")}
                   </Button>
                   <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs shadow-sm" onClick={() => openCatalog("action")}>
                     {tr("+ Azione")}

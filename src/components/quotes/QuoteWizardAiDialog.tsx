@@ -376,7 +376,7 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
         <AlertDialogTitle>{t("Vuoi salvare il lavoro con Silvio AI?")}</AlertDialogTitle>
         <AlertDialogDescription>{t("Salva chat, foto, disegni e lavorazioni in questo browser per riprenderli qui. Il preventivo nel gestionale si aggiorna solo con «Rivedi e applica». Chiudendo senza salvare perdi le modifiche alla chat successive all’ultimo salvataggio.")}</AlertDialogDescription>
         {busy && <p role="status" className="text-sm text-slate-600">{t("Silvio sta ancora lavorando. Attendi per salvare, oppure chiudi senza salvare per interrompere la richiesta.")}</p>}
-        {conflict && <p role="status" className="text-sm text-orange-800">{t("Account, azienda o preventivo cambiato: salvataggio disabilitato per non mescolare i dati.")}</p>}
+        {conflict && <p role="status" className="text-sm text-amber-800">{t("Account, azienda o preventivo cambiato: salvataggio disabilitato per non mescolare i dati.")}</p>}
         {closeError && <p role="alert" className="text-sm text-red-700">{closeError}</p>}
         <div className="flex flex-wrap justify-end gap-2 [&>button]:rounded-xl">
           <AlertDialogCancel disabled={saving}>{t("Continua a lavorare")}</AlertDialogCancel>

@@ -206,6 +206,8 @@ export const DESTINAZIONI: readonly Destinazione[] = [
 export type PosaPavimento = "dritta" | "traversa" | "diagonale";
 
 export interface Finiture {
+  /** Note delle tavole, salvate con il locale nella variante attiva. */
+  noteMestieri?: Partial<Record<"idraulico" | "elettricista" | "muratore" | "piastrellista" | "montatori", string>>;
   /** Assente = automatico, null = nessun battiscopa, misure del profilo in centimetri. */
   battiscopa?: ProfiloBattiscopa | null;
   pavimento?: string;
@@ -216,7 +218,7 @@ export interface Finiture {
   pareti?: string;
   soffitto?: string;
   /** Rivestimento a parete (piastrelle di bagno e cucina) fino all'altezza indicata. */
-  rivestimento?: { materiale?: string; altezza: number } | null;
+  rivestimento?: { materiale?: string; altezza: number; /** Da dove viene l'altezza: scritta sul rilievo, misurata o stimata. Assente = scelta di progetto. */ origine?: Origine } | null;
 }
 
 /** Locale: contorno al filo interno delle pareti (poligono semplice, in qualunque verso). */
@@ -1003,12 +1005,18 @@ function validaStato(
     if (o.finiture !== undefined) {
       if (!eOggetto(o.finiture)) errori.push(`${e}: le finiture non sono valide.`);
       else {
+        const note = o.finiture.noteMestieri;
+        if (note !== undefined && (!eOggetto(note) || Array.isArray(note) ||
+          Object.entries(note).some(([m, testo]) => !["idraulico", "elettricista", "muratore", "piastrellista", "montatori"].includes(m) || typeof testo !== "string"))) {
+          errori.push(`${e}: le note per mestiere non sono valide.`);
+        }
         if (o.finiture.pavimentoSpecifico !== undefined && typeof o.finiture.pavimentoSpecifico !== "boolean") errori.push(`${e}: la finitura specifica del pavimento non è valida.`);
         if (o.finiture.posaPavimento !== undefined && !["dritta", "traversa", "diagonale"].includes(o.finiture.posaPavimento as string)) errori.push(`${e}: la posa del pavimento non è valida.`);
         if (o.finiture.battiscopa != null && !profiloBattiscopaValido(o.finiture.battiscopa)) errori.push(`${e}: il materiale o le misure del battiscopa non sono validi.`);
         if (o.finiture.rivestimento !== undefined && o.finiture.rivestimento !== null) {
           const r = o.finiture.rivestimento;
           if (!eOggetto(r) || !(eNumero(r.altezza) && r.altezza > 0)) errori.push(`${e}: l'altezza del rivestimento deve essere un numero maggiore di zero.`);
+          else if (r.origine !== undefined) scelta(r.origine, ORIGINI, e, "l'origine dell'altezza del rivestimento");
         }
       }
     }

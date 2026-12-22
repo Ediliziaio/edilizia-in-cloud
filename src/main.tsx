@@ -143,7 +143,7 @@ if (isNative && typeof window !== "undefined") {
   });
 }
 
-const rootEl = document.getElementById("root")!;
+let rootEl = document.getElementById("root")!;
 
 // Le pagine del sito arrivano già prerenderizzate (scripts/prerender.mjs).
 // Fino al 23/09/2026 qui c'era hydrateRoot, che però falliva SEMPRE (React
@@ -157,7 +157,14 @@ const rootEl = document.getElementById("root")!;
 const prerenderizzata =
   rootEl.childElementCount > 0 && !!document.querySelector('meta[name="x-prerendered"]');
 
-if (prerenderizzata) mettiDaParteLaPaginaPreparata(rootEl);
+if (prerenderizzata && window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) {
+  // Mantieni in posizione le immagini già caricate e il testo già dipinto.
+  const preparata = rootEl;
+  rootEl = document.createElement("div");
+  preparata.after(rootEl);
+  mettiDaParteLaPaginaPreparata(rootEl, { preparata });
+  rootEl.id = "root";
+} else if (prerenderizzata) mettiDaParteLaPaginaPreparata(rootEl);
 createRoot(rootEl).render(<App />);
 
 // Velocity RUM — Web Vitals reporter (no-op in dev).

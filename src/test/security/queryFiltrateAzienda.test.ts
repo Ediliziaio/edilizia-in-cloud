@@ -25,9 +25,10 @@ const ROOT = process.cwd();
 function tabelleConAzienda(): Set<string> {
   const tipi = readFileSync(join(ROOT, "src/integrations/supabase/types.ts"), "utf8");
   const tabelle = new Set<string>();
-  const blocco = /\n {6}([a-z0-9_]+): \{\n {8}Row: \{([\s\S]*?)\n {8}\}/g;
+  // Una Row scritta su una riga sola non deve «mangiarsi» la tabella dopo (era successo a invoices).
+  const blocco = /\n {6}([a-z0-9_]+): \{\n {8}Row: \{([^\n]+\}(?=\n)|\n[\s\S]*?\n {8}\})/g;
   for (const m of tipi.matchAll(blocco)) {
-    if (/\n {10}company_id\??:/.test(m[2])) tabelle.add(m[1]);
+    if (/(?:\n {10}|[ ;{,])company_id\??:/.test(m[2])) tabelle.add(m[1]);
   }
   return tabelle;
 }
@@ -40,6 +41,8 @@ const CARTELLE_ESCLUSE = [
 
 /** Eccezioni legittime: `file|tabella` → perché va bene così. */
 const ECCEZIONI: Record<string, string> = {
+  "src/pages/azienda/ContrattoCommittentePagina.tsx|appalto_contratti": "sonda dello schema con limit(0): non legge righe, controlla solo che la colonna esista",
+  "src/pages/campo/subappaltatore/SubOrdiniServizio.tsx|ordini_servizio_ditte": "app del subappaltatore: gli ordini rivolti alla sua ditta, anche da più committenti; la RLS li limita ai suoi (subappaltatori.user_id)",
   "src/lib/finanziamenti/verificaSupportoModalita.ts|orders": "sonda dello schema con limit(0): non legge righe; il test dedicato impone il limite zero",
   "src/hooks/useCostiDirettiPerTipo.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",
   "src/lib/orders/dossierEconomico.ts|company_costs": "costi ripartiti filtrati tramite allocations contenente l'order_id della commessa; controllo specifico sotto",

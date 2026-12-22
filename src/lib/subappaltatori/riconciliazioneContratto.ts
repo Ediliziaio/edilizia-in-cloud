@@ -38,6 +38,7 @@ export interface FatturaPerRiepilogo {
   subappalto_acconto?: boolean | null;
 }
 export interface RitenutaPerRiepilogo {
+  id?: string;
   importo: number;
   stato: string;
 }
@@ -67,7 +68,7 @@ const n = (v: unknown) => Number(v) || 0;
 const euro = (v: number) => v.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const tondo = (v: number) => Math.round(v * 100) / 100;
 
-function unici<T extends { id?: string }>(righe: T[]) {
+export function unici<T extends { id?: string }>(righe: T[]) {
   const visti = new Set<string>();
   return righe.filter(r => {
     if (!r.id) return true;
@@ -80,6 +81,7 @@ function unici<T extends { id?: string }>(righe: T[]) {
 export function riepilogoContratto(
   c: ContrattoPerRiepilogo, sal: SalPerRiepilogo[], fatture: FatturaPerRiepilogo[], ritenute: RitenutaPerRiepilogo[],
 ): RiepilogoContratto {
+  ritenute = unici(ritenute);
   fatture = unici(fatture.filter(f => f.stato !== "rifiutata"));
   const validi = unici(sal).filter((s) => s.stato !== "contestato");
   const valore = tondo(n(c.importo_contrattuale) + n(c.oneri_sicurezza));
@@ -102,21 +104,44 @@ export function riepilogoContratto(
   const recuperoApprovato = tondo(validi.filter(s => s.stato === "verificato" || s.stato === "pagato")
     .reduce((tot, s) => tot + n(s.acconto_recuperato), 0));
   const anticipoAperto = Math.max(0, accontoFatturato - recuperoApprovato);
-  const maturatoNonFatturato = tondo(Math.max(0, approvato - Math.max(0, fatturato - anticipoAperto)));
+  // Una fattura su un altro SAL non può chiudere una partita approvata.
   const avvisi: string[] = [];
+  const perSal = new Map<string, number>();
+  let senzaSal = 0;
+  for (const f of fatture) {
+    if (f.subappalto_acconto) continue;
+    const id = f.sal_subappaltatore_id;
+    if (id) perSal.set(id, tondo((perSal.get(id) ?? 0) + imponibile(f)));
+    else senzaSal += imponibile(f);
+  }
+  const approvati = validi.filter(s => s.stato === "verificato" || s.stato === "pagato");
+  const identificativi = new Set(approvati.map(s => s.id));
+  const sospesi = [...perSal.keys()].filter(id => !identificativi.has(id));
+  // Il recupero copre solo un anticipo effettivamente fatturato.
+  let disponibile = Math.max(0, accontoFatturato);
+  let scoperto = 0;
+  for (const s of approvati.slice().sort((a,b) => n(a.numero_sal)-n(b.numero_sal))) {
+    const recupero = Math.min(disponibile, Math.max(0,n(s.acconto_recuperato)));
+    disponibile = tondo(disponibile - recupero);
+    const collegato = s.id ? perSal.get(s.id) ?? 0 : 0;
+    scoperto += Math.max(0, periodoSal(s) - recupero - Math.max(0,collegato));
+  }
+  const maturatoNonFatturato = tondo(Math.max(0, scoperto - senzaSal));
   if (valore > 0 && eseguito > valore + 0.01) avvisi.push(`I SAL (${euro(eseguito)}) superano il valore del contratto (${euro(valore)}): serve una variante o un SAL va corretto.`);
   if (fatturato > approvato + anticipoAperto + 0.01) avvisi.push(`Fatturato ${euro(fatturato)} più dei SAL approvati (${euro(approvato)})${anticipoAperto > 0 ? ` e dell'acconto da recuperare (${euro(anticipoAperto)})` : ""}: approva i SAL o verifica la fattura.`);
   if (acconto > 0 && accontoFatturato > acconto + 0.01) avvisi.push(`Le fatture d'acconto (${euro(accontoFatturato)}) superano l'acconto del contratto (${euro(acconto)}).`);
   if (accontoDaRecuperare > 0.01 && valore > 0 && accontoDaRecuperare > tondo(Math.max(0, valore - eseguito)) + 0.01) avvisi.push(`Restano da recuperare ${euro(accontoDaRecuperare)} di acconto, più dei lavori che mancano (${euro(tondo(Math.max(0, valore - eseguito)))}).`);
   if (pagato > 0 && fatture.length > 0 && pagato > fatturato + 0.01) avvisi.push(`Pagato ${euro(pagato)} più del fatturato (${euro(fatturato)}): manca una fattura.`);
   if (pagato > 0 && fatture.length === 0) avvisi.push("Ci sono SAL pagati ma nessuna fattura collegata: collega le fatture del subappaltatore.");
+  if (sospesi.length) avvisi.push("Documenti su SAL contestati, mancanti o non approvati. Verifica gli abbinamenti prima del saldo.");
+  if (senzaSal && perSal.size) avvisi.push("Documenti senza SAL inclusi nel totale del contratto. Verifica la ripartizione tra i SAL.");
+  if ([...perSal.values()].some(v => v < 0)) avvisi.push("Note di credito superiori al fatturato del singolo SAL. Verifica le rettifiche.");
   // SAL fatturato oltre il suo importo del periodo (due fatture sullo stesso SAL, o una sul cumulativo).
   for (const s of validi) {
     if (!s.id) continue;
-    const suSal = fatture.filter((f) => f.sal_subappaltatore_id === s.id);
-    const fatt = tondo(suSal.reduce((t, f) => t + imponibile(f), 0));
+    const fatt = perSal.get(s.id) ?? 0;
     const periodo = periodoSal(s);
-    if (suSal.length && fatt > periodo + 0.01) avvisi.push(`Il SAL n. ${s.numero_sal ?? "?"} (${euro(periodo)}) è fatturato per ${euro(fatt)}: una fattura è doppia o è sul cumulativo.`);
+    if (fatt > periodo + 0.01) avvisi.push(`Il SAL n. ${s.numero_sal ?? "?"} (${euro(periodo)}) è fatturato per ${euro(fatt)}: una fattura è doppia o è sul cumulativo.`);
   }
   // Le ritenute calcolate sui SAL devono stare nel registro (da lì si svincolano).
   const ritenuteDaSal = tondo(validi.reduce((t, s) => t + n(s.ritenuta_importo), 0));

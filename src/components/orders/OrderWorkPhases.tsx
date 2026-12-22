@@ -1,3 +1,8 @@
+import { AperturaFaseExtra } from "./aperturaFaseExtra";
+import { TurniLavorazione } from "./TurniLavorazione";
+import { spostaSottofasi } from "@/lib/orders/spostaSottofasi";
+import { durataDaDate, fineDaDurata } from "@/lib/orders/durataGantt";
+import { pianoIncarichi } from "@/lib/orders/pianoIncarichi";
 import type { PropostaCommessaMappa } from "@/components/calendar/mappa/servizio";
 import { PrevisioniRegistrate } from "./PrevisioniRegistrate";
 import { usePrevisionaleCantiereLocale } from "@/hooks/usePrevisionaleCantiereLocale";
@@ -5,8 +10,9 @@ import { chiavePrevisto, destinazionePrevisto, riepilogaPrevisioni, type Destina
 import { OrganizzaLavoroDialog, type AperturaLavoro, type SezioneLavoro } from "./OrganizzaLavoroDialog";
 import { PianificaAssegnazione, type PassaggioPiano, type PianoAssegnazione } from "./PianificaAssegnazione";
 import { SubappaltoLavorazioni, type AperturaSubappalto } from "./SubappaltoLavorazioni";
-import { INTERA_COMMESSA, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
+import { INTERA_COMMESSA, incarichiSottofasi, type AmbitoLavoro } from "@/lib/orders/previsionaleLavoro";
 import { righeDistinta } from "@/lib/orders/distintaLavorazioni";
+import { useDipendentiDeiProfili } from "@/hooks/useAssignmentHourlyCost";
 import { useAssegnaAlleFasi } from "@/hooks/useAssegnaAlleFasi";
 import { useChiSottofasi } from "@/hooks/useChiSottofasi";
 import { chiusureProssime } from "../../../shared/silvio-commessa/chatFasi";
@@ -48,6 +54,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
+import { percentualeDaQuantita } from "@/lib/orders/sottofasi";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,7 +81,8 @@ import { DitteContrattiCommessa } from "./DitteContrattiCommessa";
 import { StrumentiComputo } from "./materiali/StrumentiComputo";
 import { SilvioAiuto } from "@/components/silvio/SilvioAiuto";
 import { controlliFasi, type AzioneSilvio } from "@/lib/orders/silvioControlli";
-import { DocumentiDelGestionale, avvisaEsitoImport, importaFasiNelDatabase } from "@/components/orders/ImportaFasiDaComputo";
+import { DocumentiDelGestionale } from "@/components/computo/DocumentiDelGestionale";
+import { avvisaEsitoImport, importaFasiNelDatabase } from "@/components/orders/ImportaFasiDaComputo";
 import { ImportaVociDialog } from "@/components/computo/ImportaVociDialog";
 import { fasiDaRighe, fasiPerIlDatabase, righeDaVociComputo } from "@/lib/orders/fasiDaComputo";
 import { ModelliFasiPicker } from "./ModelliFasiPicker";
@@ -231,17 +239,6 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   const [aziendaPopup, setAziendaPopup] = useState(effectiveCompany?.id);
   const [avanzate, setAvanzate] = useState(false);
   const [tipoAssegnazione, setTipoAssegnazione] = useState<"interni" | "ditte">("interni");
-  const apriOrganizza = (ids: string[], assegna: boolean) => {
-    const attiva = ids[0] ?? INTERA_COMMESSA;
-    setAziendaPopup(effectiveCompany?.id);
-    setOccupato(false);
-    setAvanzate(false);
-    setTipoAssegnazione("interni");
-    setOrganizza({ attiva, ids: ids.length ? ids : [attiva], sezione: assegna ? "chi" : "sottofasi" });
-  };
-  const chiudiOrganizza = () => { setOrganizza(null); setAvanzate(false); setProposta(undefined); };
-  const setAssegnaPersona = () => apriOrganizza([], true);
-  const setFaseAperta = (id: string | null) => id ? apriOrganizza([id], false) : chiudiOrganizza();
   const assegnaSquadre = useAssegnaAlleFasi(orderId);
   const squadraSuCommessa = useSquadraSuCommessa();
   const squadreDisponibili = useSquadre(!!organizza && puoSquadre);
@@ -286,14 +283,15 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     isLoading,
     isError,
     refetch,
-    employees,
+    employees, elencoOperai,
     externalTeams,
     addPhase,
     applyTemplate,
-    updatePhase,
+    updatePhase, spostaDate, piano:condiviso,
     riordinaFasi,
     deletePhase, deletePhases,
     addAssignment,
+    salvaIncarichi,
     updateAssignment,
     deleteAssignment,
     materialsByPhase,
@@ -302,9 +300,10 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     allAssignments = [],
     setMaterialPhase,
     splitMaterial,
-  } = useOrderWorkPhases(orderId);
-  const { perFase: sottofasiDi, segna: segnaSottofase, segnaTutte: segnaSottofasi, avanza: avanzaSottofase, avanzaTante: avanzaSottofasi, aggiungi: aggiungiSottofase, aggiungiTante: aggiungiSottofasi, salvaVoce, rinomina: rinominaSottofase, pianifica: pianificaSottofase, pianificaTutte: pianificaSottofasi, riordina: riordinaSottofasi, parallelo: paralleloSottofase, risorse: risorseSottofase, dalleVoci: sottofasiDalleVoci, pesa: pesaSottofasi, elimina: eliminaSottofase } = useSottofasi(orderId);
+  } = useOrderWorkPhases(orderId,true,role === "company_admin" && !!canViewEmployees && !!canEditOrders && !solaLettura);
+  const { perFase: sottofasiDi, segna: segnaSottofase, segnaTutte: segnaSottofasi, avanza: avanzaSottofase, avanzaTante: avanzaSottofasi, aggiungi: aggiungiSottofase, aggiungiTante: aggiungiSottofasi, salvaVoce, salvaScheda, rinomina: rinominaSottofase, pianifica: pianificaSottofase, pianificaTutte: pianificaSottofasi, riordina: riordinaSottofasi, parallelo: paralleloSottofase, risorse: risorseSottofase, dalleVoci: sottofasiDalleVoci, pesa: pesaSottofasi, elimina: eliminaSottofase } = useSottofasi(orderId);
 
+  const indiceSottofasi=useMemo(()=>new Map(Array.from(sottofasiDi.values()).flat().map(s=>[s.id,s] as const)),[sottofasiDi]);
   // Economia delle lavorazioni (06/10/2026): venduto, costo previsto e costo
   // consuntivo per fase. I costi sostenuti dei materiali si leggono solo con
   // il permesso sui costi.
@@ -345,6 +344,24 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     })),
   ], [phases, sottofasiDi, vociPreviste, tr]);
 
+  const apriOrganizza = (ids: string[], assegna: boolean) => {
+    if (ids.length > 1) {
+      // Conserva voci di computo distinte anche se condividono la sottofase.
+      const selezione = new Set(ids);
+      const incluse = new Set(albero.filter(a => a.faseId && a.id !== a.faseId && selezione.has(a.faseId)).map(a => a.id));
+      ids = selezione.has(INTERA_COMMESSA) ? [INTERA_COMMESSA] : [...selezione].filter(id => !incluse.has(id));
+    }
+    const attiva = ids[0] ?? INTERA_COMMESSA;
+    setAziendaPopup(effectiveCompany?.id);
+    setOccupato(false);
+    setAvanzate(false);
+    setTipoAssegnazione("interni");
+    setOrganizza({ attiva, ids: ids.length ? ids : [attiva], sezione: assegna ? "chi" : "sottofasi" });
+  };
+  const chiudiOrganizza = () => { setOrganizza(null); setAvanzate(false); setProposta(undefined); };
+  const setAssegnaPersona = () => apriOrganizza([], true);
+  const setFaseAperta = (id: string | null) => id ? apriOrganizza([id], false) : chiudiOrganizza();
+
   const previsioneSalvata = useMemo(() => {
     const destinazioni = albero.flatMap((ambito) => {
       const d = destinazionePrevisto(ambito);
@@ -366,6 +383,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       righe: materials,
       assegnazioni: allAssignments,
       acquisti: costiMateriali?.acquisti,
+      registrazioniOda: costiMateriali?.registrazioniOda,
       movimenti: costiMateriali?.movimenti,
       posaPerFase,
       vociPreviste,
@@ -419,7 +437,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     applica: (proposte) => applicaProposte(proposte, {
       aggiungiSottofasi: (a) => aggiungiSottofasi.mutateAsync(a),
       dateSottofasi: (passi) => pianificaSottofasi.mutateAsync(passi),
-      dateFase: (a) => updatePhase.mutateAsync(a),
+      dateFase: (a) => pianificaFase(a),
       chiFa: (a) => chiSottofasi.aggiungi.mutateAsync(a),
     }),
   };
@@ -429,6 +447,31 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     else onApriCronoprogramma?.();
   };
   const calendario = useCalendarioCantiere();
+  const {chiusure,lavorativo:standardPiano}=calendario;
+  const giornoPiano = useMemo(()=>{
+    const giorni=condiviso?.data?.giorni;
+    return giorni?(d:string)=>giorni.includes(new Date(d+"T12:00:00Z").getUTCDay())&&!chiusure.has(d):standardPiano;
+  },[condiviso?.data?.giorni,standardPiano,chiusure]);
+  function pianificaFase(patch:Parameters<typeof updatePhase.mutate>[0]) {
+    const f=phases.find(x=>x.id===patch.id);
+    const voci=sottofasiDi.get(patch.id)??[];
+    if(!f?.start_date || !f.end_date || f.status!=="da_iniziare" ||
+      !voci.some(s=>s.data_inizio||s.data_fine) ||
+      (!("start_date" in patch) && !("end_date" in patch)) ||
+      Object.keys(patch).some(k=>!["id","start_date","end_date"].includes(k))) return updatePhase.mutateAsync(patch);
+    const lav=giornoPiano;
+    const dal=patch.start_date===undefined?f.start_date:patch.start_date;
+    if(!dal || patch.end_date===null) throw Error("Rimuovi prima le date delle sottofasi.");
+    const al=patch.end_date??fineDaDurata(dal,Number(durataDaDate(f.start_date,f.end_date,lav)),lav);
+    if(!al || !lav(dal) || !lav(al) || al<dal) throw Error("Controlla i giorni di lavoro e le date della fase.");
+    const c={id:f.id,nome:f.name,prima:f.start_date,fine:f.end_date,dal,al};
+    return spostaDate.mutateAsync([{...c,sotto:spostaSottofasi(c,voci,lav)}]);
+  }
+  function modificaFase(patch:Parameters<typeof updatePhase.mutate>[0]) {
+    if(!("start_date" in patch)&&!("end_date" in patch)) return updatePhase.mutate(patch);
+    try { void pianificaFase(patch).catch(()=>toast.error("Date non salvate. Verifica il piano aggiornato.")); }
+    catch(e){toast.error((e as Error).message);}
+  }
   const tempiFasi = useMemo(
     () => new Map(fasiCronoprogramma(
       phases.map((p) => ({ id: p.id, name: p.name, status: p.status, percentuale: p.percentuale, start_date: p.start_date, end_date: p.end_date, completata_il: p.completata_il ?? null, iniziata_il: p.iniziata_il ?? null })),
@@ -569,11 +612,13 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 onAggiungi={(voci, esito, _letti, fonte) => {
                   const fasi = fasiDaRighe(righeDaVociComputo(voci), phases.map((p) => p.name));
                   const daMandare = fasiPerIlDatabase(fasi, new Set(fasi.map((f) => f.nome)));
-                  importaFasiNelDatabase(orderId, daMandare, fonte?.tipo === "preventivo" ? "preventivo" : "computo",
-                    fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null)
+                  return importaFasiNelDatabase(orderId, daMandare, fonte?.tipo === "preventivo" ? "preventivo" : "computo",
+                    fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null,
+                    canViewOrderAmounts ? economia.totaleFasi.venduto : null)
                     .then((r) => { avvisaEsitoImport(r); void refetch(); })
-                    .catch((e: unknown) => toast.error(tr("Fasi non importate"), { description: userErrorMessage(e, e instanceof Error ? e.message : tr("Riprova.")) }));
+                    .catch((e: unknown) => { throw new Error(userErrorMessage(e, e instanceof Error ? e.message : tr("Riprova."))); });
                 }}
+                archivioSeparato
                 altreFonti={(carica) => (
                   <DocumentiDelGestionale companyId={effectiveCompany.id} mostraImporti={canViewOrderAmounts} onScelto={carica} />
                 )}
@@ -582,7 +627,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             {showTeam && (canEditOrders || puoSquadre) && <>
               <Button size="sm" variant="outline" className={cn("font-semibold", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
             </>}
-            {!paginaLavorazioni && !telefono && lavoriExtra}
+            {(!paginaLavorazioni || telefono) && lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
             {canEditOrders && <>
             <Dialog open={newPhaseOpen} onOpenChange={(o) => (o ? setNewPhaseOpen(true) : closePhaseDialog())}>
               <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
@@ -684,7 +729,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 onSplitMaterial={(itemId, parts, opts) =>
                   splitMaterial.mutate({ itemId, parts }, opts)
                 }
-                onUpdatePhase={(patch) => updatePhase.mutate({ id: phase.id, ...patch })}
+                onUpdatePhase={(patch) => modificaFase({ id: phase.id, ...patch })}
                 onDeletePhase={() => deletePhase.mutate(phase.id)}
                 primaFase={phases[0]?.id === phase.id}
                 ultimaFase={phases[phases.length - 1]?.id === phase.id}
@@ -712,7 +757,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                   onSegna: (id, fatta) => segnaSottofase.mutate({ id, fatta }),
                   onAggiungi: (nome) => aggiungiSottofase.mutate({ phaseId: phase.id, nome }),
                   onRinomina: (id, nome) => rinominaSottofase.mutate({ id, nome }),
-                  onPianifica: (id, piano) => pianificaSottofase.mutate({ id, ...piano }),
+                  onPianifica: (id, piano) => pianificaSottofase.mutate({ id, ...piano, attesa: indiceSottofasi.get(id) }),
                   onPesa: (pesi) => pesaSottofasi.mutate(pesi),
                   onPianificaTutte: (passi) => pianificaSottofasi.mutate(passi),
                   onRiordina: (ids) => riordinaSottofasi.mutate(ids),
@@ -734,12 +779,15 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                   onSpostaFasiDopo: (giorni, ids) => {
                     for (const p of phases) {
                       if (!ids.includes(p.id) || !p.start_date) continue;
-                      updatePhase.mutate({ id: p.id, start_date: fineDaGiorni(p.start_date, giorni + 1), end_date: p.end_date ? fineDaGiorni(p.end_date, giorni + 1) : null });
+                      modificaFase({ id: p.id, start_date: fineDaGiorni(p.start_date, giorni + 1), end_date: p.end_date ? fineDaGiorni(p.end_date, giorni + 1) : null });
                     }
                   },
                 }}
               />
   );
+  // Le squadre espongono profili HR, le assegnazioni individuali usano employees.
+  const membriAssegnati = useDipendentiDeiProfili(!organizza ? [] : squadre
+    .filter(s => s.attiva && !s.finita).flatMap(s => s.componenti.map(p => p.id)));
   const assegnatoSu = (id: string, tipo: "persona" | "squadra", ambito: AmbitoLavoro) => {
     if (ambito.sottofaseId) {
       return chiSottofasi.dati.perSottofase.get(ambito.sottofaseId)?.some((r) => tipo === "persona" ? r.employee_id === id : r.external_team_id === id);
@@ -747,51 +795,57 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     const squadreQui = squadre.filter((s) => s.phase_id === ambito.faseId);
     if (tipo === "squadra") return squadreQui.some((s) => s.squadra_id === id);
     return allAssignments.some((r) => r.employee_id === id && r.phase_id === ambito.faseId)
-      || squadreQui.some((s) => s.attiva && !s.finita && s.componenti.some((p) => p.id === id));
+      || squadreQui.some((s) => s.attiva && !s.finita && s.componenti.some((p) => membriAssegnati.data?.get(p.id) === id));
   };
 
-  const passaggiPiano = ({ ambiti, persone, squadre: selezionate, periodo, ore, personeConTariffa }: PianoAssegnazione): PassaggioPiano[] => {
+  const passaggiPiano = ({ ambiti, persone, squadre: selezionate, periodo, diretti }: PianoAssegnazione): PassaggioPiano[] => {
     const passaggi: PassaggioPiano[] = [];
     const fasiSquadre: string[] = [];
+    const generali: string[] = [];
     const faseOCommessa = ambiti.filter((a) => !a.sottofaseId && !a.voceId);
     if (faseOCommessa.length && selezionate.length && !squadreQuery.isSuccess) throw new Error(tr("Attendi il caricamento delle squadre già assegnate."));
     const dateVoci: Array<{ id: string; data_inizio: string; data_fine: string; giorni: null }> = [];
-    ambiti.forEach((ambito, indice) => {
+    ambiti.forEach((ambito) => {
       const fase = ambito.faseId;
       const sottofase = ambito.sottofaseId;
       if (periodo && (ambito.dal !== periodo.dal || ambito.al !== periodo.al)) {
         if (sottofase && canEditOrders) dateVoci.push({ id: sottofase, data_inizio: periodo.dal, data_fine: periodo.al, giorni: null });
         else if (fase && canEditOrders) passaggi.push({ nome: tr("date di {nome}", { nome: ambito.nome }),
-          esegui: () => updatePhase.mutateAsync({ id: fase, start_date: periodo.dal, end_date: periodo.al }) });
+          esegui: () => pianificaFase({ id: fase, start_date: periodo.dal, end_date: periodo.al }) });
       }
-      if (sottofase) {
-        const attuali = chiSottofasi.dati.perSottofase.get(sottofase) ?? [];
-        for (const persona of persone.filter((id) => !attuali.some((r) => r.employee_id === id))) {
-          passaggi.push({ nome: tr("operaio su {nome}", { nome: ambito.nome }), esegui: () => chiSottofasi.aggiungi.mutateAsync({ sottofaseIds: [sottofase], persona }) });
-        }
-        for (const ditta of selezionate.filter((id) => !attuali.some((r) => r.external_team_id === id))) {
-          passaggi.push({ nome: tr("squadra su {nome}", { nome: ambito.nome }), esegui: () => chiSottofasi.aggiungi.mutateAsync({ sottofaseIds: [sottofase], ditta }) });
-        }
-        return;
-      }
-      for (const persona of persone) {
-        if (assegnatoSu(persona, "persona", ambito)) continue;
+      if (sottofase) return;
+      for (const { persona, ore } of diretti.filter(r => r.ambito.id === ambito.id)) {
         passaggi.push({ nome: tr("{persona} su {nome}", { persona: employees.find((p) => p.id === persona)?.label ?? tr("Operaio"), nome: ambito.nome }), esegui: () => addAssignment.mutateAsync({
           phase_id: fase, executor_type: "interno", employee_id: persona, external_team_id: null,
-          planned_hours: personeConTariffa.has(persona) ? ore[indice] : null, cost_preventivo: 0, cost_consuntivo: 0, hours: null, is_paid: false, paid_date: null, notes: null,
+          planned_hours: ore, cost_preventivo: 0, cost_consuntivo: 0, hours: null, is_paid: false, paid_date: null, notes: null,
         }) });
       }
       if (fase) { fasiSquadre.push(fase); return; }
       for (const squadraId of selezionate) {
         if (squadre.some((s) => s.squadra_id === squadraId && s.phase_id === null)) continue;
+        generali.push(squadraId);
         passaggi.push({ nome: tr("periodo della squadra sulla commessa"), esegui: () => squadraSuCommessa.mutateAsync({
           orderId, squadraId, dal: periodo?.dal ?? null, al: periodo?.al ?? null, capocantiere: false,
         }) });
       }
     });
+    const gruppi = incarichiSottofasi(ambiti, persone, selezionate, assegnatoSu);
+    for (const { id, tipo, sottofaseIds } of gruppi) {
+      const risorsa = tipo === "persona" ? { persona: id } : { ditta: id };
+      const nome = tipo === "persona" ? employees.find(p => p.id === id)?.label : squadreDisponibili.data?.find(s => s.id === id)?.nome;
+      passaggi.push({
+        nome: tr("{nome} · sottofasi da assegnare {n}", { nome: nome ?? tr("Risorsa"), n: sottofaseIds.length }),
+        esegui: () => chiSottofasi.aggiungi.mutateAsync({ sottofaseIds, ...risorsa }),
+      });
+    }
     if (dateVoci.length) passaggi.unshift({ nome: tr("periodi delle sottofasi"), esegui: () => pianificaSottofasi.mutateAsync(dateVoci) });
     if (fasiSquadre.length && selezionate.length && fasiSquadre.some((fase) => selezionate.some((id) => !squadre.some((s) => s.squadra_id === id && s.phase_id === fase)))) {
       passaggi.push({ nome: tr("squadre sulle fasi selezionate"), esegui: () => assegnaSquadre.mutateAsync({ fasi: fasiSquadre, squadre: selezionate, persone: [], ditte: [] }) });
+    }
+    if (passaggi.length > 1 && canEditOrders) {
+      const piano = pianoIncarichi(ambiti, periodo, diretti, gruppi, selezionate, generali);
+      return [{ nome: tr("salvataggio congiunto degli incarichi"), esegui: () => salvaIncarichi.mutateAsync(piano),
+        compatibilita: passaggi }];
     }
     return passaggi;
   };
@@ -810,8 +864,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     const assegnaDitta = puoAssegnareDitta && tipoAssegnazione === "ditte";
     const sezioni: Array<[SezioneLavoro, string]> = [
       ["sottofasi", tr("Riepilogo")], ["chi", tr("Chi lavora")],
-      ...(fase && !voce ? SCHEDE_FASE.filter(([id]) => id !== "sottofasi" && id !== "chi" && (id !== "economia" || canViewCosts || canViewOrderAmounts || canViewMargins)).map(([id, nome]) => [id, tr(nome)] as const) : []),
-      ...(voce && fase && (canViewMezzi || isAdmin) ? [["mezzi", tr("Mezzi")] as const] : []),
+      ...(fase && !voce ? SCHEDE_FASE.filter(([id]) => id !== "sottofasi" && id !== "chi" && (id !== "mezzi" || canViewMezzi || isAdmin) && (id !== "economia" || canViewCosts || canViewOrderAmounts || canViewMargins)).map(([id, nome]) => [id, tr(nome)] as const) : []),
+      ...((voce || !fase) && (canViewMezzi || isAdmin) ? [["mezzi", tr("Mezzi")] as const] : []),
       ...(previsionale.disponibile && fase ? [["previsionale", tr("Previsionale")] as const] : []),
       ...(puoSubappaltare ? [["subappalto", tr("Subappalto")] as const] : []),
     ].map(([id, nome]) => [id, nome] as [SezioneLavoro, string]);
@@ -844,15 +898,13 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         finally { setOccupato(false); }
       } : undefined} />;
     const risorseFase = fase ? mezziPerFase.get(fase.id) ?? [] : [];
-    const mezziSulCantiere = mezziLavoro?.sul_cantiere ?? [];
-    const montaggi = mezziLavoro?.montati ?? [];
     const vaiA = (sezione: SezioneLavoro, subappalto?: AperturaSubappalto) => setOrganizza({ ...organizza, sezione, subappalto });
     const collegamenti = fase && (
       <section className="space-y-2 rounded-lg border bg-slate-50/70 p-3" aria-label={tr("Collegamenti della lavorazione")}>
         <h4 className="text-sm font-semibold">{tr("Risorse collegate")}</h4>
         {(canViewMezzi || isAdmin) && <div className="space-y-1.5">
-          <MezziPrevistiSintesi orderId={orderId} faseId={fase.id} oggi={oggi} />
-          {risorseFase.map((m) => <div key={m.id} className="flex gap-2 text-sm">
+          {!voce && <MezziPrevistiSintesi orderId={orderId} faseId={fase.id} oggi={oggi} />}
+          {!voce && risorseFase.map((m) => <div key={m.id} className="flex gap-2 text-sm">
             <Truck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
             <div><p className="font-medium">{m.nome}{m.targa ? ` · ${m.targa}` : ""}</p>
               <p className="text-xs text-muted-foreground">{m.persona}{m.a_bordo.length ? ` · ${m.a_bordo.join(", ")}` : ""}{m.altrove ? ` · ${tr("risulta su {luogo}", { luogo: m.altrove })}` : ""}</p></div>
@@ -873,8 +925,14 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       </section>
     );
     const riepilogoSubappalto = puoSubappaltare && sezione === "sottofasi" && attiva &&
-      <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id} ambiti={[attiva]} albero={albero} apri={() => vaiA("subappalto", "lavorazioni")} />;
-    const advanced = avanzate && (puoModificare || puoSquadre) && !voce;
+      <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id} ambiti={[attiva]} albero={albero} richiedi={bersagli.length===1 && bersagli[0].id===attiva.id ? ()=>vaiA("subappalto","nuova-richiesta") : undefined} apri={() => vaiA("subappalto", "lavorazioni")} />;
+    const puoAvanzate = puoModificare && !voce && bersagli.length === 1 && bersagli[0].id === attiva?.id;
+    const advanced = avanzate && puoAvanzate;
+    const soloVoci = bersagli.length > 0 && bersagli.every(a => !!a.sottofaseId);
+    const errorePersone = !!elencoOperai?.isError || (!soloVoci && (membriAssegnati.isError || squadreQuery.isError));
+    const erroreSquadre = squadreDisponibili.isError || (!soloVoci && squadreQuery.isError);
+    const consentiPersone = puoModificare && !errorePersone;
+    const consentiSquadre = puoSquadre && (!voce || puoModificare) && !erroreSquadre;
     return (
       <OrganizzaLavoroDialog key={`${effectiveCompany?.id}:${orderId}`} apertura={{ ...organizza, sezione }} albero={albero}
         sezioni={sezioni} occupato={occupato} onChiudi={chiudiOrganizza}
@@ -910,6 +968,10 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           </>}
         </div>}
         {sezione === "chi" && <div className="space-y-3">
+          {chiSottofasi.errore && bersagli.some(a => a.sottofaseId) && <div role="alert" className="rounded-lg border p-3 text-sm">
+            {tr("Non è stato possibile leggere gli incarichi delle sottofasi.")}
+            <Button type="button" size="sm" variant="outline" onClick={() => void chiSottofasi.riprova()}>{tr("Riprova")}</Button>
+          </div>}
           {fase && <h4 className="text-sm font-semibold">{tr("Assegnazioni attuali")}</h4>}
           {voce && renderVoce && <details className="rounded-lg border p-3">
             <summary className="cursor-pointer text-sm font-semibold">{tr("Dettaglio della voce")}</summary>
@@ -930,6 +992,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               <Building2 className="size-4 shrink-0" aria-hidden="true" />{tr("Ditte e subappaltatori")}
             </Button>
           </div>}
+          {!assegnaDitta && puoModificare && !voce && organizza.ids.length === 1 && organizza.ids[0] === organizza.attiva && <TurniLavorazione key={`turni:${organizza.attiva}`} orderId={orderId} faseId={fase?.id ?? null} titolo={fase?.name ?? tr("Intera commessa")} lavorativo={giornoPiano} />}
           {assegnaDitta && puoSubappaltare && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
             <p className="text-sm">{bersagli.length ? tr("La richiesta riprende le lavorazioni selezionate.") : tr("Seleziona almeno una lavorazione per chiedere un preventivo.")}</p>
             <div className="flex flex-wrap items-center gap-2">
@@ -939,7 +1002,11 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           </div>}
           {assegnaDitta && <section className="space-y-3 rounded-xl border bg-background p-3" aria-label={tr("Assegna una ditta")}>
             <h4 className="text-sm font-semibold">{tr("Assegna una ditta già scelta")}</h4>
-            {voce ? <>
+            {!bersagli.length ? <p className="text-sm text-muted-foreground">{tr("Seleziona una lavorazione da affidare.")}</p>
+            : bersagli.length > 1 && puoSubappaltare ? <>
+              <p className="text-sm text-muted-foreground">{tr("Verifica quantità e prezzi delle lavorazioni selezionate prima di affidarle.")}</p>
+              <Button size="sm" variant="outline" disabled={occupato} onClick={() => vaiA("subappalto", "lavorazioni")}>{tr("Apri affidamento della selezione ({n})", { n: bersagli.length })}</Button>
+            </> : voce && bersagli.length === 1 ? <>
               <p className="text-sm text-muted-foreground">{tr("Indica le quantità da affidare nel subappalto della voce.")}</p>
               {puoSubappaltare && <Button size="sm" variant="outline" disabled={occupato} onClick={() => vaiA("subappalto", "lavorazioni")}>{tr("Apri affidamento della voce")}</Button>}
             </> : bersagli.length !== 1 || bersagli[0].id !== attiva?.id ? (
@@ -950,35 +1017,40 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               onOccupato={setOccupato} onAdd={(payload, opts) => addAssignment.mutate(payload, opts)} />}
           </section>}
           {!assegnaDitta && (puoModificare || puoSquadre) && (!advanced
-            ? proposta && (isLoading || (proposta.tipo === "squadre" && squadreDisponibili.isLoading))
+            ? <>{((puoModificare && errorePersone) || (puoSquadre && erroreSquadre)) && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+                  {[elencoOperai?.isError && tr("Elenco operai non disponibile."), !soloVoci && membriAssegnati.isError && tr("Componenti delle squadre non verificati."), !soloVoci && squadreQuery.isError && tr("Squadre già assegnate non verificate."), puoSquadre && squadreDisponibili.isError && tr("Elenco squadre non disponibile.")].filter(Boolean).join(" ")}
+                  <Button type="button" variant="outline" size="sm" onClick={() => {
+                    if (elencoOperai?.isError) void elencoOperai.refetch();
+                    if (membriAssegnati.isError) void membriAssegnati.refetch();
+                    if (squadreQuery.isError) void squadreQuery.refetch();
+                    if (squadreDisponibili.isError) void squadreDisponibili.refetch();
+                  }}>{tr("Riprova")}</Button>
+                </div>
+            )}
+            {(consentiPersone || consentiSquadre) && (isLoading || elencoOperai?.isLoading || membriAssegnati.isLoading || squadreQuery.isLoading || squadreDisponibili.isLoading
               ? <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento risorse…")}</p>
-              : <PianificaAssegnazione key={`assegnazione:${organizza.attiva}`} ambiti={bersagli} persone={employees} squadre={squadreDisponibili.data ?? []}
+              : <PianificaAssegnazione key={`assegnazione:${organizza.attiva}:${organizza.ids.join("|")}`} ambiti={bersagli} persone={employees} squadre={squadreDisponibili.data ?? []}
               proposta={proposta?.company === effectiveCompany?.id ? proposta : undefined}
-              calendario={calendario} puoPersone={puoModificare} puoSquadre={puoSquadre && (!voce || puoModificare)} puoDate={puoModificare}
+              calendario={calendario} puoPersone={consentiPersone} puoSquadre={consentiSquadre} puoDate={puoModificare}
+              verifica={previsionale.disponibile ? previsionale : undefined}
               puoVoci={puoModificare && chiSottofasi.dati.disponibile}
-              doveAssegnato={(id, tipo, ambiti) => ambiti.filter((a) => assegnatoSu(id, tipo, a)).length} onPassaggi={passaggiPiano} onOccupato={setOccupato} />
+              doveAssegnato={(id, tipo, ambiti) => ambiti.filter((a) => assegnatoSu(id, tipo, a)).length} onPassaggi={passaggiPiano} onOccupato={setOccupato} />)}</>
             : <AddAssignmentDialog key={`assegnazione-avanzata:${organizza.attiva}`} orderId={orderId} phaseId={fase?.id ?? null} incorporato aperto={true}
               employees={employees} externalTeams={externalTeams} phases={phaseOptions} existingAssignments={[...unassigned, ...phases.flatMap((p) => p.assignments)]}
               onOccupato={setOccupato} onAperto={() => setAvanzate(false)} onAdd={(payload, opts) => addAssignment.mutate(payload, opts)} />)}
-          {!assegnaDitta && !advanced && !voce && !occupato && (puoModificare || puoSquadre) && bersagli.length === 1 && <Button variant="ghost" size="sm" onClick={() => setAvanzate(true)}>{tr("Dettagli avanzati di assegnazione")}</Button>}
+          {!assegnaDitta && !advanced && !occupato && puoAvanzate && <Button variant="ghost" size="sm" onClick={() => setAvanzate(true)}>{tr("Dettagli avanzati di assegnazione")}</Button>}
         </div>}
-        {sezione === "mezzi" && fase && <div className="space-y-3">
-          {voce && <p className="text-sm text-muted-foreground">{tr("Risorse della fase {fase}, condivise con le sue voci.", { fase: fase.name })}</p>}
-          {(canViewMezzi || isAdmin) && <PianoMezziCantiere orderId={orderId} faseId={fase.id} />}
-          {risorseFase.length > 0 && <section className="rounded-lg border p-3" aria-label={tr("Mezzi delle persone")}>
+        {sezione === "mezzi" && (canViewMezzi || isAdmin) && <div className="space-y-3">
+          {voce && fase && <p className="rounded-md bg-muted/50 px-3 py-2 text-sm">{tr("Mezzi della fase {fase} e del cantiere. Puoi riservare un mezzo alla sola sottofase selezionata.", {fase:fase.name})}</p>}
+          <PianoMezziCantiere sottofaseId={attiva?.sottofaseId ?? undefined} key={attiva?.id ?? "cantiere"} orderId={orderId} lavorativo={giornoPiano} faseId={fase?.id} />
+          {(canViewMezzi || isAdmin) && risorseFase.length > 0 && <section className="rounded-lg border p-3" aria-label={tr("Mezzi delle persone")}>
             <h4 className="mb-2 text-sm font-semibold">{tr("In carico alle persone della fase")}</h4>
-            <ul className="space-y-1 text-sm">{risorseFase.map((m) => <li key={m.id}>{m.nome} · {m.persona}{m.a_bordo.length ? ` · ${m.a_bordo.join(", ")}` : ""}{m.altrove ? ` · ${tr("risulta su {luogo}", { luogo: m.altrove })}` : ""}</li>)}</ul>
-          </section>}
-          {(canViewMezzi || isAdmin) && (mezziSulCantiere.length > 0 || montaggi.length > 0) && <section className="rounded-lg border p-3" aria-label={tr("Mezzi condivisi sulla commessa")}>
-            <h4 className="mb-2 text-sm font-semibold">{tr("Presenti sul cantiere")}</h4>
-            <ul className="space-y-1 text-sm">
-              {mezziSulCantiere.map((m) => <li key={m.id}>{m.nome}{m.targa ? ` · ${m.targa}` : ""}</li>)}
-              {montaggi.map((m) => <li key={m.id}>{m.nome} · {m.quantita} {m.unita}</li>)}
-            </ul>
+            <ul className="space-y-1 text-sm">{!voce && risorseFase.map((m) => <li key={m.id}>{m.nome} · {m.persona}{m.a_bordo.length ? ` · ${m.a_bordo.join(", ")}` : ""}{m.altrove ? ` · ${tr("risulta su {luogo}", { luogo: m.altrove })}` : ""}</li>)}</ul>
           </section>}
         </div>}
         {sezione !== "chi" && sezione !== "subappalto" && sezione !== "previsionale" && sezione !== "mezzi" && (
-          voce ? <div className="space-y-3">{riepilogoSubappalto}{renderVoce?.(organizza.attiva, chiudiOrganizza)}{collegamenti}{previsioniVisibili}</div>
+          voce ? <div className="space-y-3">{renderVoce?.(organizza.attiva, chiudiOrganizza)}<div className="grid items-start gap-3 lg:grid-cols-2">{collegamenti}{riepilogoSubappalto}</div>{previsioniVisibili}</div>
             : fase ? <div className="space-y-3">
               {(sezione === "sottofasi" || sezione === "economia") && <NumeriFase economia={economia.perFase.get(fase.id)} vedeVenduto={canViewOrderAmounts}
                 vedeCosti={canViewCosts} vedeMargini={canViewMargins}
@@ -1022,33 +1094,54 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       onSegna={(id, fatta) => segnaSottofase.mutate({ id, fatta })}
       onSegnaTutte={(ids, fatta) => segnaSottofasi.mutate({ ids, fatta })}
       onAvanza={(id, a) => avanzaSottofase.mutate({ id, ...a })}
-      onPianifica={(id, piano) => pianificaSottofase.mutate({ id, ...piano })}
+      onPianifica={(id, piano) => pianificaSottofase.mutate({ id, ...piano, attesa: indiceSottofasi.get(id) })}
       onPianificaTutte={(passi) => pianificaSottofasi.mutate(passi)}
-      onDateFase={(id, date) => updatePhase.mutate({ id, ...date })}
+      onDateFase={(id, date) => modificaFase({ id, ...date })}
       onDalleVoci={(faseId) => sottofasiDalleVoci.mutate(faseId)}
       onAggiungi={(phaseId, nome) => aggiungiSottofase.mutate({ phaseId, nome })}
       onAggiungiTante={(phaseId, nomi) => aggiungiSottofasi.mutate({ phaseId, nomi })}
       onAvanzaTante={(passi) => avanzaSottofasi.mutate(passi)}
-      onSalvaVoce={(riga, dati) => salvaVoce.mutate({ riga, dati }, {
-        onSuccess: () => {
-          // Il venduto della fase segue le voci, finché nessuno l'ha scritto diverso: lo leggono SAL e fatture.
-          if (dati.importo === undefined || !canEditOrders || !canViewOrderAmounts) return;
+      onScheda={(r,dati)=>salvaScheda.mutateAsync({r,dati})}
+      onSalvaVoce={!canViewCosts || !vociPreviste ? undefined : async (riga, dati) => {
+        await salvaVoce.mutateAsync({ riga, dati });
+        const aggiornamenti: Promise<unknown>[] = [];
+        // Solo una misura esplicita e coerente va conservata. Un avanzamento
+        // dichiarato in percentuale continua a seguire la quantità prevista.
+        if (riga.sottofaseId && riga.quantitaFatta != null && dati.quantita !== riga.quantita &&
+            percentualeDaQuantita(riga.quantitaFatta, riga.quantita) === riga.percentuale) {
+          const percentuale = percentualeDaQuantita(riga.quantitaFatta, dati.quantita);
+          if (percentuale != null && percentuale !== riga.percentuale) {
+            aggiornamenti.push(avanzaSottofase.mutateAsync({ id: riga.sottofaseId, percentuale, quantita_fatta: riga.quantitaFatta }));
+          }
+        }
+        // Un importo di fase personalizzato non deve essere sostituito dalla somma.
+        if (dati.importo !== undefined && canEditOrders && canViewOrderAmounts) {
           const delleVoci = (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId);
           const prima = delleVoci.reduce((t, v) => t + (Number(v.importo) || 0), 0);
           const dopo = prima - (Number(riga.venduto) || 0) + (Number(dati.importo) || 0);
           const fase = phases.find((p) => p.id === riga.faseId);
           const scritto = fase?.importo_venduto == null ? null : Number(fase.importo_venduto);
-          if (scritto === null || Math.abs(scritto - prima) < 0.01) updatePhase.mutate({ id: riga.faseId, importo_venduto: dopo > 0 ? Math.round(dopo * 100) / 100 : null });
-        },
-      })}
+          if (fase && (scritto === null || Math.abs(scritto - prima) < 0.01)) {
+            aggiornamenti.push(updatePhase.mutateAsync({ id: riga.faseId, importo_venduto: dopo > 0 ? Math.round(dopo * 100) / 100 : null }));
+          }
+        }
+        const esiti = await Promise.allSettled(aggiornamenti);
+        if (esiti.some(e => e.status === "rejected")) {
+          toast.warning(tr("Voce salvata. Verifica l’avanzamento e il venduto della fase prima del SAL."));
+        } else {
+          toast.success(tr("Voce salvata"));
+        }
+      }}
       onRisorse={(id, n) => risorseSottofase.mutate({ id, risorse: n })}
       onParallelo={(id, insieme) => paralleloSottofase.mutate({ id, in_parallelo: insieme })}
       onRinomina={(id, nome) => rinominaSottofase.mutate({ id, nome })}
       onElimina={(id) => eliminaSottofase.mutate(id)}
       onEliminaFasi={(ids) => deletePhases.mutateAsync(ids)}
       onEliminaFase={(id) => deletePhase.mutateAsync(id)}
+      onRiordinaFasi={(ids) => riordinaFasi.mutate(ids)}
+      riordinoInCorso={riordinaFasi.isPending || riordinaSottofasi.isPending}
       onRiordina={(ids) => riordinaSottofasi.mutate(ids)}
-      lavorativo={calendario.lavorativo}
+      lavorativo={giornoPiano}
       onApriScheda={setFaseAperta}
       onOrganizza={apriOrganizza}
       renderOrganizza={renderOrganizza}
@@ -1135,7 +1228,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           {!telefono && <div role="group" aria-label={tr("Strumenti delle lavorazioni")} className="flex flex-wrap items-center gap-1 border-t pt-2 text-muted-foreground">
             {azioneImporta}
             {ditteContratti}
-            {!telefono && lavoriExtra}
+            {lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
             {onApriCronoprogramma && <Button type="button" variant="ghost" size="sm" className="h-9 px-2.5" onClick={onApriCronoprogramma}>
               <CalendarDays className="size-4" aria-hidden="true" />{tr("Cronoprogramma")}
             </Button>}
@@ -1258,7 +1351,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         {showWork && (!logisticaIntegrata || !(canViewMezzi || isAdmin)) && effectiveCompany?.id && <StrumentiComputo key={orderId} companyId={effectiveCompany.id} orderId={orderId}
           iniziale="servizi" etichetta={tr("Noleggi e servizi")} nomeFase={id => phases.find(p => p.id === id)?.name ?? tr("Senza fase")} />}
         {/* I tempi del cronoprogramma del preventivo firmato diventano le date delle fasi (31/10/2026). */}
-        {canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} />}
+        {canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
         {/* Dove si trova, quanta strada dalla sede, mezzi e attrezzi */}
 
         {/* Commessa appena aperta: tre passi, invece di tre riquadri vuoti. */}

@@ -10,9 +10,10 @@ export function preparaVetriFoto(gruppo: THREE.Object3D): () => void {
     const presente = copie.get(base);
     if (presente) return presente;
     const vetro = new THREE.MeshPhysicalMaterial({
-      name: base.name, color: "#ffffff", roughness: base.roughness, metalness: 0,
-      transmission: .98, thickness: .008, ior: 1.5,
-      attenuationColor: base.color.clone(), attenuationDistance: 5,
+      name: base.name, color: base.color.clone().lerp(new THREE.Color("#ffffff"), .6), roughness: base.roughness, metalness: 0,
+      // Lastra sottile (thickness 0, nessuna attenuazione): il path tracer la attraversa senza rifrangere.
+      // Col vetro «spesso» il box doccia, chiuso fra due muri e il cristallo, restava al buio e il vetro usciva nero.
+      transmission: .98, thickness: 0, ior: 1.5,
       map: base.map, normalMap: base.normalMap, roughnessMap: base.roughnessMap,
       side: THREE.DoubleSide, opacity: 1, transparent: false, depthWrite: true,
     });

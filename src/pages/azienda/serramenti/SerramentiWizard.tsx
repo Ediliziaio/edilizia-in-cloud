@@ -1130,15 +1130,6 @@ export default function SerramentiWizard() {
             )}
             {currentStep === "pdf" && id && detail && (
               <div className="space-y-4">
-                <Button type="button" variant="outline" className="min-h-11 w-full justify-between lg:hidden"
-                  aria-expanded={notePdfAperte} aria-controls={notePdfId}
-                  onClick={() => setNotePdfAperte((aperte) => !aperte)}>
-                  {tr("Appuntamento e note")}
-                  <ChevronDown aria-hidden="true" className={cn("size-4", notePdfAperte && "rotate-180")} />
-                </Button>
-                <div id={notePdfId} className={cn(!notePdfAperte && "max-lg:hidden")}>
-                  <StepConsulenza form={form} onChange={onChange} />
-                </div>
                 <PdfDatiSalvatiGuard stato={statoSalvataggio}>
                   <StepPdf
                     progettoId={id}
@@ -1148,6 +1139,20 @@ export default function SerramentiWizard() {
                     onCondizioni={(patch) => { for (const [k, v] of Object.entries(patch)) onChange(k as keyof SrProgettoRow, v as never); }}
                   />
                 </PdfDatiSalvatiGuard>
+                {/* Appuntamento, prossimi passi e note: facoltativi, quindi sotto e richiusi. Prima stavano in cima e
+                    chi arrivava per scaricare il PDF doveva scorrere una pagina di campi che di solito restano vuoti. */}
+                <Button type="button" variant="outline" className="min-h-11 w-full justify-between"
+                  aria-expanded={notePdfAperte} aria-controls={notePdfId}
+                  onClick={() => setNotePdfAperte((aperte) => !aperte)}>
+                  <span className="flex min-w-0 items-baseline gap-2 text-left">
+                    {tr("Appuntamento e note")}
+                    <span className="truncate text-xs font-normal text-muted-foreground max-sm:hidden">{tr("facoltativi: appuntamento col consulente, prossimi passi, note per il cliente")}</span>
+                  </span>
+                  <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0", notePdfAperte && "rotate-180")} />
+                </Button>
+                <div id={notePdfId} className={cn(!notePdfAperte && "hidden")}>
+                  <StepConsulenza form={form} onChange={onChange} />
+                </div>
               </div>
             )}
             </ErrorBoundary>

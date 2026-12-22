@@ -196,6 +196,8 @@ describe("controllo geometrico", () => {
     // tramezzo che arriva al filo della parete (y=10), non all'asse: dentro lo spessore, va bene
     const alFilo = pianta([...quattroPareti(), muro("t", 210, 10, 210, 310, 10)]);
     expect(codici(alFilo)).toEqual([]);
+    // setto corto appoggiato da un capo (divisorio della doccia): voluto
+    expect(codici(pianta([...quattroPareti(), muro("s", 100, 0, 100, 110, 8)]))).toEqual([]);
   });
 
   it("due pareti una sopra l'altra sono un errore", () => {

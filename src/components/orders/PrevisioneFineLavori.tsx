@@ -1,0 +1,666 @@
+import { ComposizioneConto } from "./ComposizioneConto";
+import { GraficoRisultato } from "./GraficoRisultato";
+import { Indicatori, StrumentiPrevisione, type IndicatoriCommessa } from "./StrumentiPrevisione";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { filtroDelDettaglio } from "@/lib/orders/filtroDettaglioConto";
+/**
+ * Previsione a fine lavori: budget, consuntivo ad oggi, a finire, finale e
+ * scostamento, con «Perché è cambiato il margine?». I numeri li calcola
+ * previsioneAFinire (src/lib/orders): qui si mostrano soltanto.
+ *
+ * Le stime «ancora da spendere» si salvano sulla commessa (order_stime_a_finire):
+ * le vedono i colleghi e ne resta lo storico. Non cambiano il piano ufficiale.
+ * Senza commessa (simulazione) restano solo in pagina.
+ */
+import type { Ripartizione } from "@/lib/orders/prospettoDocumenti";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
+import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/orders/SpiegazionePrevisioneDialog";
+import { AlertTriangle, ChevronRight } from "lucide-react";
+import { formatCurrency } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useSalvaStimeAFinire, useStimeAFinire } from "@/hooks/useStimeAFinire";
+import { toast } from "sonner";
+import {
+  previsioneAFinire, vociDaConto,
+  type ColonnePrevisione, type InputPrevisione, type RigaPrevisione,
+} from "@/lib/orders/previsioneAFinire";
+
+type Vista = "oggi" | "fine";
+const eur = (v: number | null | undefined) => (v == null ? "—" : formatCurrency(v));
+const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
+const segno = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
+
+/** Scostamento con testo e simbolo, non solo colore. `costo`: in più è sfavorevole. */
+function Delta({ v, costo, punti }: { v: number | null; costo?: boolean; punti?: boolean }) {
+  const t = useT();
+  if (v == null) return <span className="text-muted-foreground">—</span>;
+  if (Math.abs(v) < 0.005) return <span className="text-muted-foreground">{t("in linea")}</span>;
+  const sfavorevole = costo ? v > 0 : v < 0;
+  const testo = punti
+    ? `${segno(v)}${Math.abs(v).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} p.p.`
+    : `${segno(v)}${formatCurrency(Math.abs(v))}`;
+  return (
+    <span className={cn("font-medium", sfavorevole ? "text-red-700" : "text-emerald-700")}>
+      <span aria-hidden="true">{sfavorevole ? "▼ " : "▲ "}</span>{testo}
+      <span className="sr-only"> {sfavorevole ? t("sfavorevole") : t("favorevole")}</span>
+    </span>
+  );
+}
+
+type Totale = "ricavi" | "costi" | "margineDiretto" | "struttura" | "margineDopo" | "marginePct";
+
+const DettaglioCostiVoceDialog = lazy(() => import("@/components/orders/DettaglioCostiVoceDialog").then((m) => ({ default: m.DettaglioCostiVoceDialog })));
+
+/** Le voci fatte di fatture e costi dei fornitori: si aprono in finestra, senza lasciare la commessa. */
+const VOCI_DA_FATTURE = new Set(["materiali", "subappalti", "professionisti", "noleggi", "cantiere", "struttura", "da_classificare"]);
+/**
+ * Fino al 19/12/2026 le stime restavano su questo browser. Quelle rimaste qui si portano
+ * sulla commessa la prima volta che la apre chi può modificarla, poi si cancellano.
+ */
+const chiaveStime = (orderId: string) => `eic:previsione-fine-lavori:${orderId}`;
+function leggiStime(orderId?: string): Record<string, number | undefined> {
+  if (!orderId) return {};
+  try {
+    const v = JSON.parse(localStorage.getItem(chiaveStime(orderId)) ?? "{}") as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && Number.isFinite(n) && n >= 0)) as Record<string, number>;
+  } catch { return {}; }
+}
+
+export interface PrevisioneFineLavoriProps {
+  aperturaConto?: { chiave: string; voci: Set<string> };
+  /** La commessa: per tenere le stime e collegare ogni voce alle sue uscite. */
+  orderId?: string;
+  righe: Parameters<typeof vociDaConto>[0];
+  ricavi: InputPrevisione["ricavi"];
+  struttura: InputPrevisione["struttura"];
+  /** ODA aperti già dentro il consuntivo dei materiali. */
+  impegniOda: number;
+  /** Contratti di subappalto: la parte non ancora maturata. */
+  subappaltiDaMaturare: number;
+  righeSubappalti?: (voce: ColonnePrevisione | null, colonne: number, celle: (v: ColonnePrevisione) => ReactNode) => ReactNode;
+  periodoStruttura?: React.ComponentProps<typeof ComposizioneConto>["intervallo"];
+  spese?: import("@/lib/controlloGestione/strutturaStorica").StoricoQuota["spese"];
+  riparto?: ReadonlyMap<string, number>;
+  dettagliTotali?: Partial<Record<Totale, ReactNode>>;
+  perFase?: (totale: number) => ReactNode;
+  elencoCosti?: (voce: RigaPrevisione, modo: Ripartizione) => ReactNode;
+  approfondimenti?: Partial<Record<string, ReactNode>>;
+  riepilogoAcquisti?: React.ReactNode;
+  lavoriTerminati?: boolean;
+  indicatori?: IndicatoriCommessa;
+  quotaMensile?: number | null;
+  /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
+  maturatoStimato: boolean;
+  mostraMargini: boolean;
+  /** Da dove arriva il consuntivo di una voce (fasi, fatture, scarichi): si vede aprendo la riga. */
+  dettagli?: Partial<Record<string, Array<{ id: string; label: string; value: number }>>>;
+}
+
+export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
+  const t = useT();
+  const permessi = usePermissions();
+  const salvate = useStimeAFinire(props.orderId, permessi.canViewCosts);
+  const salva = useSalvaStimeAFinire(props.orderId);
+  const companyId = salvate.data?.companyId ?? null;
+  // Si salva solo sulla commessa, con il permesso di modificarla e la tabella raggiungibile.
+  const puoSalvare = !!props.orderId && !!companyId && permessi.canEditOrders && salvate.isSuccess;
+  // Quello che si sta scrivendo e non è ancora salvato; senza salvataggio resta solo in pagina.
+  const [bozze, setBozze] = useState<Record<string, number | undefined>>({});
+  // Le stime rimaste su questo browser dai giorni prima: valgono per le voci che sulla
+  // commessa non hanno ancora nessuna stima (neppure una tolta).
+  const [locali] = useState(() => leggiStime(props.orderId));
+  const localiVisibili = useMemo(() => Object.fromEntries(Object.entries(locali)
+    .filter(([voce, n]) => n != null && salvate.isSuccess && !(voce in salvate.data.quando))) as Record<string, number>,
+  [locali, salvate.isSuccess, salvate.data]);
+  const stime = useMemo<Record<string, number | undefined>>(
+    () => ({ ...localiVisibili, ...(salvate.data?.stime ?? {}), ...bozze }), [localiVisibili, salvate.data?.stime, bozze]);
+  const scriviStime = (voci: Array<{ voce: string; importo: number | null }>) => {
+    if (!puoSalvare || voci.length === 0) return;
+    salva.mutate({ companyId: companyId!, stime: voci }, {
+      onSuccess: () => setBozze((b) => { const n = { ...b }; for (const v of voci) delete n[v.voce]; return n; }),
+      onError: () => toast.error(t("Stima non salvata: riprova.")),
+    });
+  };
+  const confermaStima = (voce: string) => {
+    if (!(voce in bozze)) return;
+    const nuova = bozze[voce] ?? null, attuale = salvate.data?.stime[voce] ?? null;
+    if (nuova === attuale) { setBozze((b) => { const n = { ...b }; delete n[voce]; return n; }); return; }
+    scriviStime([{ voce, importo: nuova }]);
+  };
+  // ...e si portano sulla commessa una volta sola, appena chi può modificarla la apre.
+  const portate = useRef(false);
+  const { mutate: salvaStime } = salva;
+  useEffect(() => {
+    if (portate.current || !props.orderId || !salvate.isSuccess) return;
+    const daPortare = Object.entries(localiVisibili);
+    if (daPortare.length > 0 && !puoSalvare) return;
+    portate.current = true;
+    const orderId = props.orderId;
+    const pulisci = () => { try { localStorage.removeItem(chiaveStime(orderId)); } catch { /* browser senza memoria locale */ } };
+    if (daPortare.length === 0) { if (Object.keys(locali).length > 0) pulisci(); return; }
+    salvaStime({ companyId: companyId!, stime: daPortare.map(([voce, importo]) => ({ voce, importo })) }, { onSuccess: pulisci });
+  }, [props.orderId, salvate.isSuccess, localiVisibili, locali, puoSalvare, companyId, salvaStime]);
+  const memoria = props.aperturaConto?.voci;
+  const [aperte, setAperte] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(Array.from(memoria ?? [], k => [k, true])));
+  useEffect(() => {
+    if (!memoria) return;
+    memoria.clear();
+    for (const [k, visibile] of Object.entries(aperte)) {
+      if (visibile && !k.startsWith("stima-")) memoria.add(k);
+    }
+  }, [aperte, memoria]);
+  const [finestra, setFinestra] = useState<{ titolo: string; filtro: FiltroCostiVoce; manodopera?: number; nelConto?: number } | null>(null);
+  const [spiegato, setSpiegato] = useState<Totale | null>(null);
+  const [ritardo, setRitardo] = useState(0);
+  const colonne = useIsMobile() ? 3 : 6;
+  const espandi = (key: string, label: string) => (
+    <button type="button" className="flex w-full min-w-0 flex-1 items-center gap-1.5 text-left hover:text-primary"
+      id={"ce-riga-" + key} aria-expanded={!!aperte[key]} onClick={() => setAperte(s => ({ ...s, [key]: !s[key] }))}>
+      <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", aperte[key] && "rotate-90")} aria-hidden="true" />
+      {label}
+      {key === "totale-costi" && <span aria-hidden="true" className="rounded bg-slate-200 px-1.5 text-[10px] font-medium text-slate-700">Σ Totale</span>}
+    </button>
+  );
+  const apriRiga = (key: string) => {
+    setAperte(s => ({ ...s, [key]: true }));
+    requestAnimationFrame(() => document.getElementById("ce-riga-" + key)?.scrollIntoView({ block: "center" }));
+  };
+  const impatto = Math.round(ritardo * (props.quotaMensile ?? 0) * 100) / 100;
+  const { previsione, approssimate } = useMemo(() => {
+    const { voci, approssimate } = vociDaConto(props.righe, {
+      lavoriTerminati: props.lavoriTerminati,
+      impegniInclusi: { materiali: props.impegniOda },
+      impegniAggiuntivi: { subappalti: { label: "Subappalti e ditte", importo: props.subappaltiDaMaturare } },
+      stime,
+    });
+    return { previsione: previsioneAFinire({ ricavi: props.ricavi, voci, struttura: { ...props.struttura, futura: props.struttura.futura == null ? null : props.struttura.futura + impatto } }), approssimate };
+  }, [props.righe, props.ricavi, props.struttura, props.lavoriTerminati, props.impegniOda, props.subappaltiDaMaturare, stime, impatto]);
+  const p = previsione;
+  const [estesa, estendi] = useState(false);
+  useEffect(()=>{
+    if(!estesa) return;
+    const prima=document.body.style.overflow;
+    const esci=(e:KeyboardEvent)=>{if(e.key==="Escape" && !e.defaultPrevented && !document.querySelector('[role="dialog"]')) estendi(false)};
+    document.body.style.overflow="hidden";
+    window.addEventListener("keydown",esci);
+    return ()=>{document.body.style.overflow=prima;window.removeEventListener("keydown",esci)};
+  },[estesa]);
+  const [confronto, confronta] = useState(false);
+  const scala = Math.max(1,...p.voci.flatMap(v=>[v.budget??0,v.consuntivo??0,v.finale??0]).map(Math.abs));
+  const [modo, cambiaModo] = useState<Ripartizione>("Documento");
+  const [mostraVuote, setMostraVuote] = useState(false);
+  const vuote = new Set(p.voci.filter(v => props.elencoCosti && v.budget === 0 && v.consuntivo === 0 && v.aFinire === 0 && v.finale === 0 && !aperte[v.key] && !stime[v.key] && v.key !== "subappalti" && !props.dettagli?.[v.key]?.some(d=>d.value!==0)).map(v=>v.key));
+  // Fine lavori è la vista predefinita solo se la stima è completa.
+  const [vistaScelta, setVista] = useState<Vista | null>(null);
+  const vista: Vista = vistaScelta ?? (p.stimaCompleta ? "fine" : "oggi");
+  const haStime = Object.values(stime).some((v) => v != null);
+  const haBozze = Object.keys(bozze).length > 0 || (!puoSalvare && Object.keys(localiVisibili).length > 0);
+  const periodo = vista === "fine" ? "finale" : "consuntivo";
+  const limiteGrafico = vista === "fine" && p.margineDiretto.finale == null;
+  const strutturaNota = p.struttura[periodo] != null;
+  const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
+  const titoloMargine = strutturaNota ? t("Margine dopo struttura") : t("Margine diretto");
+  const margine = strutturaNota ? p.margineDopoStruttura : p.margineDiretto;
+  const percento = (m: number | null, r: number | null) => (m == null || r == null || r <= 0 ? null : Math.round((m / r) * 10000) / 100);
+
+  // Colonne a larghezza fissa: ogni riga sta su una riga, e il dettaglio di
+  // una voce cade sotto la colonna a cui appartiene.
+  const cella = "whitespace-nowrap px-1 py-1.5 text-right tabular-nums max-md:text-[11px] md:px-2";
+  const nasc = { budget: "max-md:hidden", oggi: vista === "fine" ? "max-md:hidden" : "", finire: "max-md:hidden", finale: vista === "oggi" ? "max-md:hidden" : "" };
+  const valori = ({ c, forte, costo, margineRiga, limite }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string }) => {
+    const tono = (v: number | null) => (margineRiga && v != null ? (v >= 0 ? "text-emerald-700" : "text-red-700") : "");
+    return (
+      <>
+        <td className={cn(cella, nasc.budget, tono(c.budget))}>{eur(c.budget)}</td>
+        <td className={cn(cella, nasc.oggi, tono(c.consuntivo))}>{eur(c.consuntivo)}</td>
+        <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{eur(c.aFinire)}</td>
+        <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && "text-muted-foreground")}
+          title={c.finale == null && limite ? t("Solo i costi già certi: mancano le stime delle voci da stimare.") : undefined}>{c.finale == null && limite ? limite : eur(c.finale)}</td>
+        <td className={cn(cella,"ce-delta-cella")}>{margineRiga && c.delta === 0 && (c.finale ?? 0) < 0
+            ? <span className="text-red-700">Perdita a budget</span>
+            : <Delta v={c.delta} costo={costo} />}
+          {c.delta!=null && c.delta!==0 && c.budget!=null && c.budget>0 && !margineRiga && <span className="ce-scarto-riga" title="Scostamento sul budget">
+            {segno(c.delta)}{pct(Math.abs(100*c.delta/c.budget))}
+            <span className="ce-scarto-barra"><i style={{width:Math.min(100,Math.abs(100*c.delta/c.budget))+"%",background:(costo?c.delta>0:c.delta<0)?"#be423a":"#087d69"}}/></span>
+          </span>}</td>
+      </>
+    );
+  };
+  const pill = "shrink-0 rounded px-1 text-[11px] font-normal";
+  /** Riga di dettaglio: l'etichetta rientrata e il valore sotto la sua colonna. */
+  const sotto = (key: string, label: ReactNode, col: "oggi" | "finire", valore: ReactNode, titolo?: string) => (
+    <tr key={key} className="bg-slate-50/70 text-muted-foreground dark:bg-muted/20" title={titolo}>
+      <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal">{label}</th>
+      {colonne === 3 ? (
+        <td colSpan={2} className={cn(cella, "text-foreground")}>
+          {valore != null && <span className="mr-2 text-muted-foreground">{col === "oggi" ? t("Ad oggi") : t("A finire")}</span>}{valore}
+        </td>
+      ) : <>
+        <td />
+        <td className={cella}>{col === "oggi" && valore}</td>
+        <td className={cella}>{col === "finire" && valore}</td>
+        <td /><td />
+      </>}
+    </tr>
+  );
+
+  const apriVoce = (v: RigaPrevisione) =>
+    setFinestra({ titolo: t(v.label), nelConto: v.key === "subappalti" ? v.consuntivo ?? undefined : undefined, filtro: { per: "voce", voce: v.key as Extract<FiltroCostiVoce, { per: "voce" }>["voce"] } });
+
+  const contratti = (voce: ColonnePrevisione | null) =>
+    props.righeSubappalti?.(voce, colonne, c => valori({ c, costo: true }));
+
+  const rigaVoce = ({ v }: { v: RigaPrevisione }) => {
+    const aperta = !!aperte[v.key];
+    const approssimata = approssimate.includes(v.key) && stime[v.key] == null;
+    const stimaChiusa = props.lavoriTerminati && v.libero === 0 && stime[v.key] == null;
+    const modifica = "stima-" + v.key;
+    const elenco = aperta && VOCI_DA_FATTURE.has(v.key) ? props.elencoCosti?.(v,modo) : null;
+    const provenienza = elenco ? [] : (props.dettagli?.[v.key] ?? []).map(d =>
+      d.id === "acquisti" && v.coperto > 0
+        ? { ...d, label: t("Acquisti al netto degli ordini aperti"), value: d.value - v.coperto }
+        : d
+    ).filter(d => Math.abs(d.value) >= 0.005);
+    return (
+      <Fragment key={v.key}>
+        <tr className={cn("border-t hover:bg-muted/30", aperta && "bg-blue-50/60 dark:bg-muted")}>
+          <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium">
+            <div className="flex w-full min-w-0 items-center gap-1 max-md:flex-col max-md:items-start">
+              {espandi(v.key, t(v.label))}
+              {v.fuoriBudget && <span className={cn(pill, "bg-amber-100 text-amber-800 max-lg:hidden")}>{t("senza budget")}</span>}
+              {v.libero == null && <span className={cn(pill, "bg-slate-100 text-slate-700")}>{t("da stimare")}</span>}
+            </div>
+          </th>
+          {valori({ c: v, costo: true })}
+        </tr>
+        {aperta && <>
+          {elenco && <tr><td colSpan={colonne} className="bg-muted/20 py-2 pl-7 pr-3 text-left text-xs max-md:pl-2">{elenco}</td></tr>}
+          {v.key === "subappalti" && contratti(v)}
+          {v.key === "subappalti" && provenienza.length > 0 && (
+            <tr><th colSpan={colonne} className="border-t pl-7 pt-2 text-left text-xs font-medium">{t("Origine del costo ad oggi")}</th></tr>
+          )}
+          {!elenco && v.key !== "subappalti" && !provenienza.length && !props.approfondimenti?.[v.key] && v.consuntivo === 0 && (
+            <tr><td colSpan={colonne} className="bg-muted/30 py-2 pl-7 text-xs text-muted-foreground">{t("Nessun costo ad oggi")}</td></tr>
+          )}
+          {provenienza.map((d) => {
+            const filtro = props.orderId && v.key !== "manodopera" ? filtroDelDettaglio(d.id) : null;
+            return sotto(`${v.key}-p-${d.id}`,
+              filtro
+                ? <button type="button" className="max-w-full truncate text-left text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    title={t("Apri fatture e costi")}
+                    onClick={() => setFinestra({ titolo: `${t(v.label)} · ${d.label}`, filtro, ...(filtro.per === "fase" ? { manodopera: d.value } : filtro.per === "ordini" ? { nelConto: d.value } : {}) })}>{d.label}</button>
+                : d.label,
+              "oggi", d.id === "acquisti" && props.riepilogoAcquisti && v.coperto === 0 && provenienza.length === 1 && d.value === v.consuntivo
+                ? null : formatCurrency(d.value));
+          })}
+          {props.approfondimenti?.[v.key] && <tr><td className="bg-muted/20 py-2 pl-7 pr-3" colSpan={colonne}>
+            {!elenco && v.key === "materiali" && props.riepilogoAcquisti}
+            {props.approfondimenti[v.key]}
+          </td></tr>}
+          {v.coperto !== 0 && sotto(`${v.key}-coperto`, t("Coperto da ordini e contratti"), "finire", eur(v.coperto),
+            t("Ordini ai fornitori ancora aperti e contratti di subappalto non ancora maturati."))}
+          {stimaChiusa && !aperte[modifica] ? (
+            <tr className="bg-muted/20">
+              <td colSpan={colonne} className="py-1.5 pl-7 pr-2 text-xs">
+                <button type="button" className="text-primary hover:underline" onClick={() => {
+                  setAperte(s => ({ ...s, [modifica]: true }));
+                  requestAnimationFrame(() => document.getElementById(modifica)?.focus({ preventScroll: true }));
+                }}>
+                  + Aggiungi spesa a finire
+                </button>
+                {v.budget != null && v.budget > (v.finale ?? v.budget) &&
+                  <span className="ml-2 text-muted-foreground">Lavori conclusi · risparmio escluso</span>}
+              </td>
+            </tr>
+          ) : sotto(`${v.key}-libero`,
+            <label htmlFor={`stima-${v.key}`} className="cursor-pointer">
+              {t("Ancora da spendere")}
+              {stime[v.key] === 0 && <span className="ml-1.5 text-[11px]">· nessuna spesa aggiuntiva stimata</span>}
+              {props.lavoriTerminati && v.budget != null && stime[v.key] == null && (v.budget > (v.finale ?? v.budget)) &&
+                <span className="ml-1.5 text-[11px]"> · lavori conclusi, risparmio escluso</span>}
+              {approssimata && <span className="ml-1.5 text-[11px]">{t("· dal budget")}</span>}
+            </label>,
+            "finire",
+            <input id={`stima-${v.key}`} type="number" min={0} step="0.01" inputMode="decimal"
+              className="h-7 w-full max-w-[8rem] min-w-[5.5rem] rounded-md border bg-white px-2 text-right tabular-nums text-foreground dark:bg-background"
+              placeholder={v.libero == null ? t("stima") : String(v.libero)}
+              value={stime[v.key] ?? ""}
+              title={salvate.data?.quando[v.key] ? t("Ultima stima: {data}", { data: new Date(salvate.data.quando[v.key]).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) }) : undefined}
+              onChange={(e) => { const val = e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0); setBozze((b) => ({ ...b, [v.key]: val })); }}
+              onBlur={() => confermaStima(v.key)}
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />,
+            approssimata
+              ? t("Senza una tua stima uso quello che resta del budget: è un'approssimazione, un cantiere già oltre budget può avere ancora da spendere.")
+              : t("Finale = maturato + coperto + ancora da spendere."))}
+          {!elenco && props.orderId && VOCI_DA_FATTURE.has(v.key) && (
+            <tr className="bg-slate-50/70 dark:bg-muted/20">
+              <td colSpan={colonne} className="py-1.5 pl-7 pr-2 text-xs">
+                <button type="button" className="text-primary hover:underline"
+                  onClick={() => apriVoce(v)}>
+                  {t("Vedi fatture e costi di questa voce")}
+                </button>
+              </td>
+            </tr>
+          )}
+        </>}
+      </Fragment>
+    );
+  };
+
+  const totale = ({ label, c, nota, forte, costo, margineRiga, limite, spiega }: { label: string; c: ColonnePrevisione; nota?: string; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; spiega: Totale }) => {
+    const mostraCause = periodo === "finale" && spiega === (strutturaNota ? "margineDopo" : "margineDiretto");
+    const extra = mostraCause ? <>
+          <div className="max-w-xl py-1">
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Scostamenti previsti a fine lavori")}</p>
+            {p.struttura.budget == null && p.struttura.finale != null && (
+              <p className="my-1 text-xs text-muted-foreground">Confronto sul margine diretto. Manca il budget di struttura.</p>
+            )}
+            {p.cause.length === 0 ? (
+              <p className="mt-1 text-xs text-muted-foreground">{t("Nessuno scostamento dal budget con i dati presenti.")}</p>
+            ) : (
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {p.cause.map((c) => (
+                  <li key={c.key} className="flex items-baseline justify-between gap-3">
+                    <button type="button" className="truncate text-primary hover:underline" onClick={()=>{
+                      if(c.key === "ricavi" || c.key === "struttura") {
+                        const tipo = c.key === "ricavi" ? "ricavi" : "struttura";
+                        if(props.dettagliTotali?.[tipo]) apriRiga("totale-" + tipo);
+                        else setSpiegato(tipo);
+                      } else apriRiga(c.key === "struttura-diretta" ? "struttura" : c.key);
+                    }}>{t(c.label)}{p.voci.find((v) => v.key === c.key)?.fuoriBudget ? ` · ${t("senza budget")}` : ""}</button>
+                    <span className="shrink-0 tabular-nums"><Delta v={c.impatto} /></span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {p.vociDaStimare.length > 0 && p.cause.length > 0 && (
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("Solo scostamenti già certi: le voci da stimare possono aggiungerne altri.")}</p>
+            )}
+          </div>
+      {props.dettagliTotali?.[spiega]}
+    </> : props.dettagliTotali?.[spiega];
+    const composizione = props.dettagliTotali && spiega !== "ricavi" && spiega !== "marginePct"
+      ? <ComposizioneConto tipo={spiega} periodo={periodo} p={p} riparto={props.riparto} intervallo={props.periodoStruttura} spese={props.spese} apri={apriRiga} />
+      : null;
+    const contenuto = composizione || extra;
+    const key = "totale-" + spiega;
+    return <Fragment key={key}>
+    <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 bg-emerald-50/60 dark:bg-muted" : "border-t-2 border-slate-200 bg-slate-50 dark:bg-muted/20"))} title={nota}>
+      <th scope="row" className={cn("py-2.5 px-2 text-left", forte ? "font-semibold" : "font-medium")}>
+        {contenuto ? espandi(key, label) : (
+          <button type="button" className="pl-5 underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary"
+            title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
+        )}
+      </th>
+      {valori({ c, forte, costo, margineRiga, limite })}
+    </tr>
+    {contenuto && aperte[key] && (
+      <tr className="bg-muted/20">
+        <td colSpan={colonne} className="space-y-2 py-2 pl-7 pr-3">
+          {composizione}
+          {spiega === "costi" && c.consuntivo != null && props.perFase?.(c.consuntivo)}
+          {extra}
+          <button type="button" className="text-xs text-primary hover:underline" onClick={() => setSpiegato(spiega)}>
+            {t("Come si calcola")}
+          </button>
+        </td>
+      </tr>
+    )}
+    </Fragment>;
+  };
+
+  if (salvate.isLoading) return <p role="status">{t("Caricamento delle stime…")}</p>;
+  if (salvate.isError) return <p role="alert">{t("Stime non disponibili. Previsione sospesa.")} <button type="button" onClick={()=>void salvate.refetch()}>{t("Riprova")}</button></p>;
+  return (
+    <section aria-labelledby="ce-fine-lavori" className={cn("rounded-xl border bg-white p-3 text-sm dark:bg-background",estesa?"ce-estesa fixed inset-0 z-40 overflow-auto overscroll-contain":"mb-3")}>
+      {props.quotaMensile != null && props.struttura.futura != null && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-2 text-xs">
+        <label>{t("Simula un ritardo")}
+          <select className="ml-2 rounded border bg-background p-1" value={ritardo} onChange={e=>{setRitardo(Number(e.target.value)); setVista("fine");}}>
+            {Array.from({length:13},(_,i)=><option key={i} value={i}>{i===0?t("Nessun ritardo"):i===1?t("1 mese"):t("{n} mesi",{n:i})}</option>)}
+          </select>
+        </label>
+        <span>{t("Quota mensile")} {eur(props.quotaMensile)}</span>
+        {ritardo>0 && <strong role="status">{t("Simulazione temporanea")} · +{eur(impatto)} {t("di struttura")}</strong>}
+      </div>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="ce-fine-lavori" className="text-base font-semibold">{t("Previsione a fine lavori")}</h3>
+        {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} mensile={props.quotaMensile ?? null} note={[
+          "Celle vuote = dati non disponibili",
+          ...(ritardo ? ["Simulazione con ritardo di " + ritardo + " mesi"] : []),
+          ...(props.maturatoStimato ? ["Ricavo ad oggi stimato da avanzamento"] : []),
+          ...(props.indicatori.budgetIncompleto ? ["Budget incompleto"] : []),
+          ...(props.indicatori.consegneAperte ? ["Verificare consegne e fatture"] : []),
+          ...(p.vociDaStimare.map(v => "Stima mancante · " + v)),
+        ]}/>}
+        <button type="button" className="ce-espandi rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted" aria-pressed={estesa} onClick={()=>estendi(!estesa)}>{estesa?"Esci da schermo intero":"Schermo intero"}</button>
+        <div role="group" aria-label={t("Vista")} className="inline-flex rounded-md border p-0.5 text-xs">
+          {(["oggi", "fine"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}
+              className={cn("rounded px-2.5 py-1 font-medium", vista === v ? "bg-slate-900 text-white" : "text-muted-foreground hover:bg-muted")}>
+              {v === "oggi" ? t("Ad oggi") : t("Fine lavori")}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {props.indicatori && props.mostraMargini && vista==="oggi" && <div className="mt-3 grid grid-cols-2 gap-y-3 rounded-lg border px-3 py-3 md:grid-cols-4 md:divide-x text-xs tabular-nums">
+        {[[props.maturatoStimato?"Ricavi stimati ad oggi":"Ricavi maturati",eur(p.ricavi.consuntivo)],["Costi sostenuti",eur(p.costiDiretti.consuntivo)],["Margine diretto ad oggi",eur(p.margineDiretto.consuntivo)],["Margine diretto % ad oggi",pct(percento(p.margineDiretto.consuntivo,p.ricavi.consuntivo))]].map(([nome,valore],i)=><div key={nome} className="px-2"><div className="text-muted-foreground">{nome}</div><strong className={cn("text-base",i>=2 && p.margineDiretto.consuntivo!=null && (p.margineDiretto.consuntivo<0?"text-red-700":"text-emerald-700"))}>{valore}</strong></div>)}
+      </div>}
+      {props.indicatori && <details className="mt-2 text-xs"><summary className="cursor-pointer text-muted-foreground">Contratto, avanzamento e cassa{props.indicatori.budgetIncompleto?" · Budget incompleto":""}{props.indicatori.consegneAperte?" · Consegne da verificare":""}</summary><Indicatori dati={props.indicatori} p={p} apri={apriRiga} /></details>}
+      {props.mostraMargini && (
+        <div className="ce-sintesi mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:px-4 dark:bg-muted/40">
+          <div className="ce-risultato">
+          <div className="space-y-1">
+            {vista === "fine" ? (
+              p.stimaCompleta || margine.finale != null ? (
+                <>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{titoloMargine} · {t("a fine lavori")}</p>
+                  <p className={cn("text-2xl font-bold tabular-nums", (margine.finale ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
+                    {eur(margine.finale)} <span className="text-sm font-semibold">{pct(percento(margine.finale, p.ricavi.finale))}</span>
+                  </p>
+                  {margine.budget != null ? <p className="text-xs">{t("Budget {importo}", { importo: eur(margine.budget) })} · {margine.delta === 0 && (margine.finale ?? 0) < 0 ? "Perdita a budget" : <Delta v={margine.delta} />}</p>
+                    : p.margineDiretto.delta != null ? <p className="text-xs">{t("Scarto sul margine diretto")} · <Delta v={p.margineDiretto.delta} /></p>
+                    : <p className="text-xs text-muted-foreground">{t("Budget del margine non disponibile")}</p>}
+                </>
+              ) : (
+                <>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Margine diretto a fine lavori · al massimo")}</p>
+                  <p className={cn("text-2xl font-bold tabular-nums", p.margineDirettoMassimo >= 0 ? "text-amber-700" : "text-red-700")}>
+                    {eur(p.margineDirettoMassimo)} <span className="text-sm font-semibold">{pct(percento(p.margineDirettoMassimo, p.ricavi.finale))}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t("Costi già certi {importo}: maturati, ordinati e a contratto.", { importo: eur(p.costiFinaliNoti) })}</p>
+                </>
+              )
+            ) : (
+              <>
+                {props.indicatori && !strutturaNota ? <p className="text-xs font-semibold">Base di calcolo</p> : <><p className="text-[11px] uppercase tracking-wide text-muted-foreground">{titoloMargine} · {t("sul lavoro fatto ad oggi")}</p>
+                <p className={cn("text-2xl font-bold tabular-nums", (margine.consuntivo ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
+                  {eur(margine.consuntivo)} <span className="text-sm font-semibold">{pct(percento(margine.consuntivo, p.ricavi.consuntivo))}</span>
+                </p></>}
+                <p className="text-xs text-muted-foreground">
+                  {p.ricavi.consuntivo == null
+                    ? t("Ricavo maturato da confermare: senza avanzamento o SAL il margine ad oggi resta sospeso.")
+                    : props.maturatoStimato ? t("Ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ricavo maturato dall'ultimo SAL confermato.")}
+                </p>
+              </>
+            )}
+            {risultatoFinale < 0 && (
+              <p role="status" className="flex items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-300">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {p.margineDiretto.finale == null ? "Perdita minima sui costi noti" :
+                  p.margineDopoStruttura.finale == null ? "Perdita diretta prevista" : "Perdita prevista dopo struttura"}
+                {" · "}{eur(-risultatoFinale)}
+              </p>
+            )}
+            {risultatoFinale<0 && p.cause.length>0 && <div className="mt-2 border-t pt-2 text-xs">
+              <strong>Impatto sul margine previsto</strong>
+              {p.cause.map(c=><button type="button" key={c.key} className="flex w-full justify-between gap-2 py-1 text-left hover:underline" onClick={()=>apriRiga(c.key==="ricavi"||c.key==="struttura"?"totale-"+c.key:c.key==="struttura-diretta"?"struttura":c.key)}>
+              <span>{c.label}</span><span className={cn("whitespace-nowrap tabular-nums",c.impatto<0?"text-red-700":"text-emerald-700")}>{eur(c.impatto)}</span></button>)}
+              {p.vociDaStimare.length>0 && <span>Stima parziale</span>}
+            </div>}
+            {!strutturaNota && <p className="text-xs text-muted-foreground">{t("Quota di struttura non disponibile.")}</p>}
+            {p.vociDaStimare.length > 0 && (
+              <p className="mt-1 flex items-start gap-1 text-xs text-amber-700">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t("Per chiudere il finale manca la stima di: {voci}.", { voci: p.vociDaStimare.map((l) => t(l)).join(", ") })}</span>
+              </p>
+            )}
+          </div>
+          <div className="min-w-0">
+          <button type="button" className="mb-1 text-xs text-primary" aria-pressed={confronto} onClick={()=>confronta(!confronto)}>{confronto?"Torna al margine":"Confronta costi per voce"}</button>
+          {confronto ? <div className="space-y-2 text-xs">
+            <div className="flex flex-wrap gap-3"><span>■ Budget</span><span className="text-blue-600">■ Ad oggi</span><span className="text-teal-700">■ Finale previsto</span></div>
+            {p.voci.filter(v=>!vuote.has(v.key)).map(v=><button type="button" key={v.key} onClick={()=>apriRiga(v.key)} className="grid w-full grid-cols-[36%_1fr_auto] items-center gap-2 text-left">
+              <span>{v.label}</span>
+              <span className="space-y-1">{[v.budget,v.consuntivo,v.finale].map((n,i)=><span className="block h-1.5 rounded bg-slate-200/70" key={i} title={["Budget","Ad oggi","Finale"][i]+" · "+eur(n)}><span className={cn("block h-1.5 rounded",n!=null&&n<0?"bg-amber-600":["bg-slate-500","bg-blue-600","bg-teal-600"][i])} style={{width:Math.abs(n??0)/scala*100+"%"}}/></span>)}</span>
+              <span className="tabular-nums">{eur(v[periodo])}</span>
+            </button>)}
+          </div> : <GraficoRisultato euro={eur} traduci={t} limite={limiteGrafico}
+            valori={{
+              ricavi:p.ricavi[periodo],
+              costi:limiteGrafico ? p.costiFinaliNoti : p.costiDiretti[periodo],
+              margineDiretto:limiteGrafico ? p.margineDirettoMassimo : p.margineDiretto[periodo],
+              struttura:p.struttura[periodo],
+              margineDopo:p.margineDopoStruttura[periodo]
+            }}
+            apri={key => {
+              const id = "totale-"+key;
+              if (document.getElementById("ce-riga-"+id)) apriRiga(id);
+              else setSpiegato(key);
+            }}/>}
+          </div>
+          </div>
+        </div>
+      )}
+
+      {props.elencoCosti && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <label className="text-muted-foreground">Raggruppa i dettagli di costo per <select value={modo} className="rounded border bg-background p-1 text-foreground" onChange={e=>cambiaModo(e.target.value as Ripartizione)}>{["Documento","Conto","Fase","Fornitore","Mese"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <span className="text-muted-foreground">Impegni residui {eur(p.voci.reduce((s,v)=>s+v.coperto,0))} · Altre spese previste {p.voci.some(v=>v.libero==null)?"da stimare":eur(p.voci.reduce((s,v)=>s+(v.libero??0),0))}</span>
+      </div>}
+      <div className="ce-foglio mt-3 overflow-auto rounded-lg border" role="region" aria-labelledby="ce-fine-lavori" tabIndex={0}>
+        <table className="w-full min-w-[310px] table-fixed text-xs md:min-w-[860px] md:text-sm">
+          <thead>
+            <tr className="h-10 bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <th scope="col" className="pl-2 text-left font-medium">{t("Voce")}</th>
+              <th scope="col" className={cn("w-[13%] whitespace-nowrap px-2 pb-1 text-right font-medium", nasc.budget)}>{t("Budget")}</th>
+              <th scope="col" className={cn("w-[29%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[13%]", nasc.oggi)}>{t("Ad oggi")}</th>
+              <th scope="col" className={cn("w-[13%] whitespace-nowrap px-2 pb-1 text-right font-medium", nasc.finire)}>{t("A finire")}</th>
+              <th scope="col" className={cn("w-[29%] whitespace-nowrap px-2 pb-1 text-right font-medium md:w-[13%]", nasc.finale)}>{t("Finale")}</th>
+              <th scope="col" className="w-[31%] whitespace-nowrap pb-1 px-2 text-right font-medium md:w-[14%]">{t("Δ budget")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {totale({ label: t("Ricavi"), c: p.ricavi, forte: true, spiega: "ricavi",
+              nota: props.maturatoStimato && p.ricavi.consuntivo != null ? t("ad oggi: stima sull'avanzamento") : undefined })}
+            {p.voci.filter(v=>mostraVuote || !vuote.has(v.key)).map((v) => rigaVoce({ v }))}
+            {vuote.size>0 && <tr><td colSpan={colonne} className="px-3 py-1 text-xs"><button type="button" className="text-muted-foreground hover:text-primary" aria-expanded={mostraVuote} onClick={()=>setMostraVuote(!mostraVuote)}>{mostraVuote?"Nascondi voci a zero":"Mostra voci a zero"} ({vuote.size})</button></td></tr>}
+            {!p.voci.some(v => v.key === "subappalti") && props.righeSubappalti && <>
+              <tr className="border-t">
+                <th scope="row" colSpan={colonne} className="p-2 text-left font-medium">
+                  {espandi("subappalti", t("Subappalti e ditte"))}
+                </th>
+              </tr>
+              {aperte.subappalti && contratti(null)}
+            </>}
+            {totale({ label: t("Costi diretti"), c: p.costiDiretti, forte: true, costo: true, spiega: "costi", limite: `≥ ${formatCurrency(p.costiFinaliNoti)}` })}
+            {props.mostraMargini && <>
+              {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: `≤ ${formatCurrency(p.margineDirettoMassimo)}` })}
+              <tr className="border-t text-muted-foreground">
+                <th scope="row" className="pl-7 py-2 text-left font-medium">{t("Margine diretto %")}</th>
+                {(["budget", "consuntivo", "aFinire", "finale"] as const).map((key, i) => (
+                  <td key={key} className={cn(cella, [nasc.budget, nasc.oggi, nasc.finire, nasc.finale][i])}>
+                    {pct(percento(p.margineDiretto[key], p.ricavi[key]))}
+                  </td>
+                ))}
+                <td className={cella}>—</td>
+              </tr>
+              {totale({ label: t("Quota struttura"), c: p.struttura, costo: true, spiega: "struttura" })}
+              {totale({ label: t("Margine dopo struttura"), c: p.margineDopoStruttura, forte: true, margineRiga: true, spiega: "margineDopo",
+                nota: t("gestionale, non l'utile dell'azienda") })}
+              {strutturaNota && (
+              <tr className="border-t">
+                <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium">
+                  <button type="button" className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
+                    title={t("Come si arriva a questo numero")} onClick={() => setSpiegato("marginePct")}>{t("Margine dopo struttura %")}</button>
+                </th>
+                <td className={cn(cella, nasc.budget)}>{pct(p.marginePct.budget)}</td>
+                <td className={cn(cella, nasc.oggi)}>{pct(p.marginePct.consuntivo)}</td>
+                <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{pct(p.marginePct.aFinire)}</td>
+                <td className={cn(cella, nasc.finale, "font-semibold")}>{pct(p.marginePct.finale)}</td>
+                <td className={cella}><Delta v={p.marginePct.delta} punti /></td>
+              </tr>
+              )}
+
+            </>}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted-foreground">
+        {t("Importi senza IVA. Ad oggi: lavoro eseguito e materiali impiegati. A finire: ordini e contratti già firmati più quello che resta da spendere. Apri una voce per il dettaglio.")}
+        {haStime && (
+          puoSalvare ? (
+            <>
+              {" "}{salva.isPending ? t("Salvo la stima…") : t("Le stime sono salvate sulla commessa: le vedono i colleghi.")}{" "}
+              <button type="button" className="underline" disabled={salva.isPending}
+                onClick={() => {
+                  const piene = Object.keys(salvate.data?.stime ?? {});
+                  setBozze({});
+                  scriviStime(piene.map((voce): { voce: string; importo: number | null } => ({ voce, importo: null })));
+                }}>{t("Togli le stime")}</button>
+            </>
+          ) : haBozze ? (
+            <>
+              {" "}<strong className="text-amber-700">{!props.orderId
+                ? t("Stai simulando: le stime scritte qui non sono salvate.")
+                : salvate.isError
+                  ? t("Le stime non si possono salvare adesso: valgono finché la pagina resta aperta.")
+                  : t("Senza il permesso di modificare la commessa le stime scritte qui non si salvano.")}</strong>{" "}
+              <button type="button" className="underline"
+                onClick={() => setBozze(Object.fromEntries(Object.keys(stime).map((voce): [string, number | undefined] => [voce, undefined])))}>{t("Togli le stime")}</button>
+            </>
+          ) : null
+        )}
+      </p>
+      {spiegato && (() => {
+        const contr: ColonnePrevisione = { budget: p.ricavi.budget, consuntivo: p.ricavi.consuntivo, aFinire: p.ricavi.aFinire, finale: p.ricavi.finale, delta: null };
+        const fonteMaturato = p.ricavi.consuntivo == null
+          ? t("Ad oggi: il ricavo maturato manca, perché non c'è né un SAL confermato né l'avanzamento dei lavori.")
+          : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
+        const r = (key: string, label: string, c: ColonnePrevisione, extra: Partial<RigaSpiegazione> = {}): RigaSpiegazione => ({ key, label, c, ...extra });
+        const pctC: ColonnePrevisione = { ...p.marginePct, delta: null };
+        const spieg: Record<Totale, { titolo: string; descrizione: string; righe: RigaSpiegazione[]; note: string[] }> = {
+          ricavi: { titolo: t("Ricavi"), descrizione: t("Quanto vale il lavoro per il committente, senza IVA."),
+            righe: [r("ricavi", t("Ricavi"), contr, { forte: true })],
+            note: [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
+          costi: { titolo: t("Costi diretti"), descrizione: t("La somma delle voci di costo del cantiere. Clicca una voce per vederne fatture e costi."),
+            righe: [...p.voci.map((v, i) => r(v.key, t(v.label), v, { segno: i === 0 ? "" : "+", ...(props.orderId && VOCI_DA_FATTURE.has(v.key) ? { onApri: () => apriVoce(v) } : {}) })),
+              r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true })],
+            note: [t("Ad oggi: costi già maturati. A finire: ordini e contratti già firmati più quello che resta da spendere.")] },
+          margineDiretto: { titolo: t("Margine diretto"), descrizione: t("Ricavi meno costi diretti, prima delle spese di struttura."),
+            righe: [r("ricavi", t("Ricavi"), contr), r("costi", t("Costi diretti"), p.costiDiretti, { segno: "−" }), r("margine", t("Margine diretto"), p.margineDiretto, { segno: "=", forte: true })],
+            note: [fonteMaturato] },
+          struttura: { titolo: t("Quota struttura"), descrizione: t("La parte delle spese fisse dell'azienda che tocca a questa commessa."),
+            righe: [r("struttura", t("Quota struttura"), p.struttura, { forte: true })],
+            note: [t("Le spese fisse (ufficio, affitti, personale non di cantiere) si dividono tra le commesse secondo le date dei lavori."), t("Ad oggi: la parte del periodo già trascorsa. A finire: quella che manca fino a fine lavori.")] },
+          margineDopo: { titolo: t("Margine dopo struttura"), descrizione: t("Margine diretto meno la quota di struttura: è un dato gestionale, non l'utile dell'azienda."),
+            righe: [r("diretto", t("Margine diretto"), p.margineDiretto), r("struttura", t("Quota struttura"), p.struttura, { segno: "−" }), r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura, { segno: "=", forte: true })],
+            note: [fonteMaturato] },
+          marginePct: { titolo: t("Margine %"), descrizione: t("Margine dopo struttura diviso i ricavi della stessa colonna."),
+            righe: [r("dopo", t("Margine dopo struttura"), p.margineDopoStruttura), r("ricavi", t("Ricavi"), contr, { segno: "÷" }), r("pct", t("Margine %"), pctC, { segno: "=", forte: true, percentuale: true })],
+            note: [fonteMaturato] },
+        };
+        const s = spieg[spiegato];
+        return <SpiegazionePrevisioneDialog titolo={s.titolo} descrizione={s.descrizione} righe={s.righe} note={s.note} onClose={() => setSpiegato(null)} />;
+      })()}
+      {finestra && props.orderId && (
+        <Suspense fallback={null}>
+          <DettaglioCostiVoceDialog riepilogoAcquisti={finestra.filtro.per === "ordini" || (finestra.filtro.per === "voce" && finestra.filtro.voce === "materiali") ? props.riepilogoAcquisti : undefined} orderId={props.orderId} titolo={finestra.titolo} filtro={finestra.filtro} manodopera={finestra.manodopera} nelConto={finestra.nelConto} onClose={() => setFinestra(null)} />
+        </Suspense>
+      )}
+    </section>
+  );
+}

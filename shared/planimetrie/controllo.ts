@@ -103,7 +103,9 @@ function controllaStato(stato: StatoPianta, livello: Livello, ambito: Ambito, ou
     const altri = muriBuoni.filter(o => o !== m);
     const attaccato = (capo: typeof m.p1) =>
       altri.some(o => distanzaPuntoSegmento(capo, o.p1, o.p2) <= o.spessore / 2 + TOLLERANZA_CM);
-    if (altri.length && (!attaccato(m.p1) || !attaccato(m.p2))) {
+    // Un setto corto appoggiato da un capo solo (il divisorio di una doccia, un gradino) è voluto, non un errore di disegno.
+    const setto = m.tipo === "tramezzo" && lunghezzaMuro(m) <= 130 && (attaccato(m.p1) || attaccato(m.p2));
+    if (altri.length && !setto && (!attaccato(m.p1) || !attaccato(m.p2))) {
       avviso("parete_staccata", m.id, `Una parete lunga ${metri(lunghezzaMuro(m))} ha un capo che non tocca nessun'altra parete.`);
     }
   }

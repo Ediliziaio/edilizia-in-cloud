@@ -1,24 +1,9 @@
-/**
- * Popup di collegamento agli assistenti AI nella pagina Integrazioni: una card
- * per Claude e una per ChatGPT, separate perché si collegano in modo diverso.
- *
- * - Claude: dal sito, dall'app e dal telefono si collega col connettore
- *   personalizzato e l'accesso OAuth (nessuna chiave); per Claude Code e Claude
- *   Desktop serve invece una chiave limitata all'azienda, che si crea qui.
- * - ChatGPT: solo connettore personalizzato con accesso OAuth — ChatGPT non sa
- *   mandare chiavi negli header — quindi niente chiavi da creare.
- *
- * Con l'OAuth azienda e livello (consulente/operativo) si scelgono nella pagina
- * di consenso di Edilizia in Cloud. Ogni popup mostra e revoca solo i propri
- * collegamenti; la gestione avanzata delle chiavi resta in Impostazioni → API.
- * Vedi src/lib/aiConnector.ts.
- */
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bot, Check, Copy, Info, KeyRound, Loader2, RefreshCw, ShieldCheck, Sparkles, Unlink } from "lucide-react";
+import { Bot, Check, Copy, ExternalLink, KeyRound, Loader2, RefreshCw, ShieldCheck, Sparkles, Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { useApiKeys, useCreateApiKey } from "@/hooks/useApiKeys";
+import { useApiKeys, useCreateApiKey, useRevokeApiKey } from "@/hooks/useApiKeys";
 import { useOAuthGrants, useRevokeOAuthGrant, type OAuthGrant } from "@/hooks/useOAuthGrants";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -27,10 +12,9 @@ import { cn } from "@/lib/utils";
 import {
   LIVELLI,
   MCP_ENDPOINT,
-  NOTA_PIANI_CHATGPT,
-  PASSI_CHATGPT,
-  PASSI_CLAUDE_CONNETTORE,
+  statoCollegamentoAi,
   assistenteDelClient,
+  chiaveAssistenteAttiva,
   comandoClaudeCode,
   configClaudeDesktop,
   scopePerLivello,
@@ -53,7 +37,7 @@ function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }
     }
   };
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       {etichetta && <p className="mb-1 text-xs font-medium text-muted-foreground">{etichetta}</p>}
       <pre className="max-h-56 overflow-auto rounded-lg border bg-muted/50 p-3 pr-11 text-xs leading-relaxed whitespace-pre-wrap break-all">
         {testo}
@@ -62,23 +46,13 @@ function BloccoCopia({ testo, etichetta }: { testo: string; etichetta?: string }
         type="button"
         size="icon"
         variant="ghost"
-        className="tap-compact absolute right-1.5 top-1.5 h-8 w-8"
+        className="tap-compact absolute right-1.5 bottom-1.5 h-8 w-8"
         onClick={copia}
         aria-label={t("Copia")}
       >
         {fatto ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
       </Button>
     </div>
-  );
-}
-
-function ElencoPassi({ passi }: { passi: string[] }) {
-  return (
-    <ol className="ml-4 list-decimal space-y-1.5 text-xs text-muted-foreground">
-      {passi.map((p) => (
-        <li key={p}>{p}</li>
-      ))}
-    </ol>
   );
 }
 
@@ -94,18 +68,28 @@ function useGestioneAzienda() {
 function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
   const t = useT();
   const { companyId, puoGestire } = useGestioneAzienda();
-  const { data: tutti = [] } = useOAuthGrants(companyId);
+  const { data: tutti = [], isError: erroreAccessi } = useOAuthGrants(companyId);
   const revoca = useRevokeOAuthGrant(companyId);
+  // Le chiavi di Claude Code e Desktop contano nello stato della card: si devono
+  // poter revocare da qui, non solo da Impostazioni → API (prima la card restava
+  // «da sistemare» per una chiave mai usata e il popup non offriva come toglierla).
+  const { data: chiavi = [], isError: erroreChiavi } = useApiKeys(assistente === "claude" ? companyId : undefined);
+  const revocaChiave = useRevokeApiKey(companyId);
+  const chiaviAttive = useMemo(
+    () => (assistente === "claude" ? chiavi.filter((k) => chiaveAssistenteAttiva(k)) : []),
+    [chiavi, assistente],
+  );
   const collegati = useMemo(
     () => tutti.filter((g) => assistenteDelClient(g.client_name) === assistente
       || (assistente === "claude" && assistenteDelClient(g.client_name) === null)),
     [tutti, assistente],
   );
-  if (collegati.length === 0) return null;
+  if (erroreAccessi || (assistente === "claude" && erroreChiavi)) return <p role="alert">{t("Stato non disponibile")}</p>;
+  if (collegati.length === 0 && chiaviAttive.length === 0) return null;
 
   const nomeDiRiserva = assistente === "chatgpt" ? "ChatGPT" : t("Assistente AI");
   const revocaCollegamento = async (g: OAuthGrant) => {
-    if (!puoGestire) return;
+    if (!puoGestire || !window.confirm(t("Revocare l’accesso di {nome} per {persona}?", { nome: g.client_name ?? nomeDiRiserva, persona: g.intestatario ?? g.user_id }))) return;
     try {
       const outcome = await revoca.mutateAsync(g.id);
       toast.success(t("Collegamento revocato: {nome}", { nome: String(g.client_name ?? nomeDiRiserva) }));
@@ -116,10 +100,21 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
       });
     }
   };
+  const revocaLaChiave = async (id: string, nome: string) => {
+    if (!puoGestire || !window.confirm(t("Revocare la chiave {nome}? Le configurazioni che la usano smetteranno di funzionare.", { nome }))) return;
+    try {
+      await revocaChiave.mutateAsync(id);
+      toast.success(t("Chiave revocata: {nome}", { nome }));
+    } catch (e) {
+      toast.error(t("Revoca non riuscita"), {
+        description: e instanceof Error ? e.message : t("Riprova tra qualche secondo."),
+      });
+    }
+  };
 
   return (
     <div className="rounded-xl border p-2">
-      <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Consensi configurati")} {assistente === "claude" ? t("(Claude e altri client MCP)") : t("(ChatGPT)")} · {collegati.length}</p>
+      <p className="px-1 pb-1 text-xs font-medium text-muted-foreground">{t("Collegamenti attivi")} {assistente === "claude" ? t("(Claude e altri client MCP)") : t("(ChatGPT)")} · {collegati.length + chiaviAttive.length}</p>
       <ul className="space-y-1">
         {collegati.map((g) => (
           <li key={g.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5">
@@ -128,7 +123,7 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
               <span className="block truncate text-sm font-medium">{g.client_name ?? nomeDiRiserva} · {g.intestatario}</span>
               <span className="block text-[11px] text-muted-foreground">
                 {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")}
-                {g.invii ? ` ${t("· invii")}` : ""}
+                {g.invii ? t(" · invii abilitati") : t(" · invii disattivati")}
                 {g.last_used_at ? ` ${t("· usato il {valore}", { valore: new Date(g.last_used_at).toLocaleDateString(intlCampo()) })}` : ` ${t("· mai usato")}`}
               </span>
             </span>
@@ -146,63 +141,208 @@ function CollegamentiAttivi({ assistente }: { assistente: AssistenteAi }) {
             )}
           </li>
         ))}
+        {chiaviAttive.map((k) => (
+          <li key={k.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5">
+            <KeyRound className="h-4 w-4 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{k.name} · {t("chiave per Claude Code e Desktop")}</span>
+              <span className="block text-[11px] text-muted-foreground">
+                {k.last_used_at
+                  ? t("usata il {valore}", { valore: new Date(k.last_used_at).toLocaleDateString(intlCampo()) })
+                  : t("mai usata: se non ti serve, revocala")}
+              </span>
+            </span>
+            {puoGestire && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="tap-compact h-8 shrink-0 gap-1 text-destructive hover:text-destructive"
+                onClick={() => revocaLaChiave(k.id, k.name)}
+                disabled={revocaChiave.isPending}
+              >
+                <Unlink className="h-3.5 w-3.5" /> {t("Revoca")}
+              </Button>
+            )}
+          </li>
+        ))}
       </ul>
     </div>
   );
 }
 
-function SoloAmministratori() {
+
+
+function CopiaTesto({ valore, label }: { valore: string; label: string }) {
   const t = useT();
+  const [esito, setEsito] = useState<"ok" | "errore" | null>(null);
   return (
-    <Alert>
-      <ShieldCheck className="h-4 w-4" />
-      <AlertDescription className="text-xs">{t("Il collegamento lo autorizza un amministratore dell'azienda.")}</AlertDescription>
-    </Alert>
+    <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-background p-2">
+      <span className="min-w-[10rem] flex-1 select-all [overflow-wrap:anywhere] px-1 text-xs leading-5">{valore}</span>
+      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(valore);
+          setEsito("ok");
+        } catch { setEsito("errore"); }
+      }}>
+        {esito === "ok" ? <Check className="size-4" /> : <Copy className="size-4" />}
+        {label}
+      </Button>
+      <span role="status" className={esito ? "basis-full px-1 text-xs" : "sr-only"}>
+        {esito === "ok" ? t("Copiato negli appunti") : esito === "errore" ? t("Seleziona il testo e copialo manualmente.") : null}
+      </span>
+    </div>
   );
 }
 
-// ── ChatGPT: solo accesso OAuth ─────────────────────────────────────────────
-export function ConnettoreChatGptPopup({ onClose }: { onClose: () => void }) {
+function Percorso({ assistente, azienda }: { assistente: AssistenteAi; azienda: string }) {
   const t = useT();
-  const { puoGestire } = useGestioneAzienda();
+  const claude = assistente === "claude";
+  const passi = [
+    { titolo: t("Copia l’indirizzo del connettore"), testo: t("Per il sito e l’app basta il tuo account.") },
+    { titolo: claude ? t("Aggiungi il connettore in Claude") : t("Aggiungi il plugin in ChatGPT"),
+      testo: claude
+        ? t("Apri Impostazioni → Connettori → Aggiungi connettore personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli Connetti.")
+        : t("In Plugin scegli Aggiungi → Aggiungi un server MCP personalizzato. Inserisci Edilizia in Cloud, incolla l’indirizzo e scegli OAuth, poi Crea come plugin e Connetti.") },
+    { titolo: t("Autorizza l’accesso e torna qui"),
+      testo: t("Seleziona {azienda}. Consulente permette di leggere, Operativo anche di agire. Gli invii sono facoltativi.", { azienda: azienda.replace(/\.$/, "") }) },
+  ];
   return (
-    <div className="min-w-0 space-y-4">
-      <p className="text-sm text-muted-foreground max-sm:hidden">
-        {t("Collega il gestionale a")} <strong>ChatGPT</strong>{t(": chiedi i dati della tua azienda direttamente in chat. Nessuna chiave da copiare — ChatGPT ti fa entrare in Edilizia in Cloud e scegli tu cosa può fare.")}
-      </p>
+    <ol className="space-y-4">
+      {passi.map(({ titolo, testo }, i) => (
+        <li key={titolo} className="flex items-start gap-3">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{i + 1}</span>
+          <div className="min-w-0 flex-1">
+            <h4 className="font-medium leading-6">{titolo}</h4>
+            <p className="text-sm leading-5 text-muted-foreground">{testo}</p>
+            {i === 0 && <CopiaTesto valore={MCP_ENDPOINT} label={t("Copia indirizzo")} />}
+            {i === 1 && (
+              <Button asChild size="sm" className="mt-2 gap-2">
+                <a target="_blank" rel="noopener noreferrer" href={claude ? "https://claude.ai/" : "https://chatgpt.com/plugins"}>
+                  {claude ? t("Apri Claude") : t("Apri Plugin di ChatGPT")} <ExternalLink className="size-4" />
+                </a>
+              </Button>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
-      <CollegamentiAttivi assistente="chatgpt" />
-      <InterruttoreDipendenti />
-
-      <Alert className="border-amber-200 bg-amber-50/60 dark:bg-amber-950/20">
-        <Info className="h-4 w-4 text-amber-600" />
-        <AlertDescription className="text-xs text-amber-900 dark:text-amber-200">{NOTA_PIANI_CHATGPT}</AlertDescription>
-      </Alert>
-
-      {!puoGestire && <SoloAmministratori />}
-
-      <ElencoPassi passi={PASSI_CHATGPT} />
-      <BloccoCopia testo={MCP_ENDPOINT} etichetta={t("URL del server MCP")} />
-
-      <p className="text-[11px] text-muted-foreground">
-        {t("Nella pagina di accesso scegli")} <strong>{t("Consulente")}</strong> {t("(solo lettura) o")} <strong>{t("Operativo")}</strong> {t("(anche azioni); gli invii veri partono solo se li attivi.")}
-      </p>
-
-      <div className="flex justify-end">
-        <Button onClick={onClose}>{t("Fatto")}</Button>
+function Collegamento({ assistente, onClose }: { assistente: AssistenteAi; onClose: () => void }) {
+  const t = useT();
+  const { companyId, puoGestire } = useGestioneAzienda();
+  const { effectiveCompany, user } = useAuth();
+  const azienda = effectiveCompany?.name || t("la tua azienda");
+  const oauth = useOAuthGrants(companyId);
+  const claude = assistente === "claude";
+  const keys = useApiKeys(claude && puoGestire ? companyId : undefined);
+  const [manuale, setManuale] = useState(false);
+  const [verificato, setVerificato] = useState(false);
+  const [oggi, setOggi] = useState(() => Date.now());
+  const miei = (oauth.data ?? []).filter(g => user?.id && g.user_id === user.id && assistenteDelClient(g.client_name) === assistente);
+  const stato = statoCollegamentoAi(assistente, miei, [], oggi);
+  const collegato = miei.length > 0;
+  const recente = stato.status === "connected";
+  const errore = oauth.isError || !companyId || !user?.id;
+  const busy = oauth.isFetching || (claude && puoGestire && keys.isFetching);
+  const verifica = async () => {
+    setVerificato(false);
+    await Promise.all([oauth.refetch(), ...(claude && puoGestire ? [keys.refetch()] : [])]);
+    setOggi(Date.now());
+    setVerificato(true);
+  };
+  if (manuale && claude && puoGestire && companyId) {
+    return <ChiaveClaude onClose={onClose} indietro={() => setManuale(false)} />;
+  }
+  return (
+    <div className="min-w-0 space-y-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{t("Il tuo collegamento web")}</p>
+          <p className="break-words font-semibold">{azienda}</p>
+        </div>
+        <span role="status" className={cn("rounded-full border bg-background px-2.5 py-1 text-xs font-medium",
+          !errore && recente && "border-emerald-500/30 text-emerald-700 dark:text-emerald-400")}>
+          {errore ? t("Stato non disponibile") : oauth.isLoading ? t("Verifica in corso") : recente ? t("Collegato") : collegato ? t("Da verificare") : t("Non collegato")}
+        </span>
+      </div>
+      {errore ? <p role="alert">{t("Impossibile verificare il collegamento. Controlla l’azienda selezionata e riprova.")}</p>
+        : oauth.isLoading ? <Loader2 className="size-5 animate-spin" />
+        : collegato ? (
+          <>
+            {miei.map(g => (
+              <div key={g.id} className="space-y-1">
+                <p className="font-medium">{g.client_name} · {g.livello === "operativo" ? t("Operativo") : g.livello === "proponi" ? t("Proponi") : t("Consulente")}</p>
+                <p className="text-sm text-muted-foreground">
+                  <span className={g.invii ? "font-medium text-amber-700 dark:text-amber-400" : ""}>{g.invii ? t("Invii esterni abilitati") : t("Invii esterni disattivati")}</span>
+                  {" · "}{g.last_used_at ? t("Ultimo utilizzo {data}", { data: new Date(g.last_used_at).toLocaleString(intlCampo()) }) : t("Mai usato")}
+                </p>
+              </div>
+            ))}
+            <section className="rounded-xl border bg-muted/20 p-3">
+              <h4 className="font-semibold">{t("Prova in sola lettura")}</h4>
+              <p className="mt-1 text-muted-foreground">{t("Incolla il messaggio nella chat con il connettore attivo, poi aggiorna lo stato.")}</p>
+              <CopiaTesto valore={t("Edilizia in Cloud, verifica azienda, livello e invii in sola lettura. Non eseguire azioni.")} label={t("Copia messaggio")} />
+              <Button asChild size="sm" className="mt-3 gap-2">
+                <a target="_blank" rel="noopener noreferrer" href={claude ? "https://claude.ai/" : "https://chatgpt.com/"}>
+                  {claude ? t("Apri Claude") : t("Apri ChatGPT")} <ExternalLink className="size-4" />
+                </a>
+              </Button>
+            </section>
+          </>
+        ) : <Percorso assistente={assistente} azienda={azienda} />}
+      {!errore && verificato && !busy && (
+        <p role="status" className="text-xs text-muted-foreground">{collegato
+          ? t("Stato aggiornato dal gestionale. Verifica la risposta anche nella chat.")
+          : t("Completa il collegamento nell’altra scheda e riprova.")}</p>
+      )}
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button type="button" variant="outline" className="gap-2" onClick={verifica} disabled={busy || !companyId || !user?.id}>
+          <RefreshCw className={cn("size-4", busy && "animate-spin")} />
+          {collegato ? t("Aggiorna stato") : t("Verifica collegamento")}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onClose}>{t("Chiudi")}</Button>
+      </div>
+      <div className="divide-y border-t text-sm">
+        <details className="py-3">
+          <summary className="cursor-pointer font-medium">{collegato ? t("Ricollega o modifica i permessi") : t("Hai bisogno di aiuto?")}</summary>
+          <p className="my-2 text-muted-foreground">{t("Se hai già il connettore, scegli Riconnetti. Se manca il menu, contatta l’amministratore.")}</p>
+          {collegato && <Percorso assistente={assistente} azienda={azienda} />}
+        </details>
+        {puoGestire && companyId && (
+          <>
+            <details className="space-y-2 py-3">
+              <summary className="cursor-pointer font-medium">{t("Accessi aziendali e dipendenti")}</summary>
+              <CollegamentiAttivi assistente={assistente} />
+              <InterruttoreDipendenti />
+            </details>
+            {claude && <button type="button" className="flex w-full items-center gap-2 py-3 text-left font-medium" onClick={() => setManuale(true)}>
+              <KeyRound className="size-4 shrink-0" /> {t("Configurazione manuale con chiave API")}
+            </button>}
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-// ── Claude: accesso OAuth (sito, app, telefono) o chiave (Code, Desktop) ────
+export function ConnettoreChatGptPopup({ onClose }: { onClose: () => void }) {
+  return <Collegamento assistente="chatgpt" onClose={onClose} />;
+}
 export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
+  return <Collegamento assistente="claude" onClose={onClose} />;
+}
+
+function ChiaveClaude({ onClose, indietro }: { onClose: () => void; indietro: () => void }) {
   const t = useT();
   const { companyId, puoGestire } = useGestioneAzienda();
   const navigate = useNavigate();
-  const { data: chiavi = [] } = useApiKeys(companyId);
+  const { data: chiavi = [], isLoading, isError } = useApiKeys(companyId);
   const creaChiave = useCreateApiKey(companyId);
 
+  const [apertura] = useState(() => Date.now());
   const [livello, setLivello] = useState<LivelloConnettore>("consulente");
   const [invii, setInvii] = useState(false);
   const [chiaveNuova, setChiaveNuova] = useState<string | null>(null);
@@ -219,8 +359,8 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
   const mesiChiavePiuVecchia = useMemo(() => {
     if (chiaviAttive.length === 0) return 0;
     const piuVecchia = Math.min(...chiaviAttive.map((k) => new Date(k.created_at).getTime()));
-    return Math.floor((Date.now() - piuVecchia) / (30 * 24 * 60 * 60 * 1000));
-  }, [chiaviAttive]);
+    return Math.floor((apertura - piuVecchia) / (30 * 24 * 60 * 60 * 1000));
+  }, [chiaviAttive, apertura]);
   const consigliaRotazione = mesiChiavePiuVecchia >= 3;
 
   const vaiAdApi = () => {
@@ -284,44 +424,14 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
     );
   }
 
-  // ── Schermata iniziale ─────────────────────────────────────────────────────
   return (
     <div className="min-w-0 space-y-4">
-      <p className="text-sm text-muted-foreground max-sm:hidden">
-        {t("Collega il gestionale a")} <strong>Claude</strong>{t(": l'assistente lavora solo sui dati della tua azienda.")}
-      </p>
+      <Button type="button" variant="outline" onClick={indietro} disabled={creaChiave.isPending}>{t("Torna al collegamento web")}</Button>
+      <section className="space-y-3">
+        <h4 className="font-semibold">{t("Chiave API per Claude Code o Desktop")}</h4>
+        <p className="text-sm text-muted-foreground">{t("La chiave scade dopo 90 giorni. Per il sito e l’app usa il collegamento web.")}</p>
 
-      <CollegamentiAttivi assistente="claude" />
-      <InterruttoreDipendenti />
-
-      {!puoGestire && <SoloAmministratori />}
-
-      {/* 1. Sito, app e telefono: connettore con accesso, nessuna chiave. */}
-      <section className="space-y-2 rounded-xl border p-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-          <span className="text-sm font-semibold">{t("Sito Claude, app e telefono")}</span>
-          <span className="ml-auto rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary max-sm:hidden">
-            {t("Consigliato")}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground max-sm:hidden">
-          {t("Nessuna chiave da copiare: entri con il tuo account e scegli azienda e livello.")}
-        </p>
-        <ElencoPassi passi={PASSI_CLAUDE_CONNETTORE} />
-        <BloccoCopia testo={MCP_ENDPOINT} etichetta={t("URL del connettore")} />
-      </section>
-
-      {/* 2. Claude Code e Claude Desktop: serve una chiave limitata all'azienda. */}
-      <section className="space-y-3 rounded-xl border p-3">
-        <div className="flex items-center gap-2">
-          <KeyRound className="h-4 w-4 shrink-0 text-primary" />
-          <span className="text-sm font-semibold">Claude Code e Claude Desktop</span>
-        </div>
-        <p className="text-xs text-muted-foreground max-sm:hidden">
-          {t("Qui serve una chiave limitata alla tua azienda: scegli cosa può fare l'assistente e creala. Scade dopo 90 giorni; puoi rinnovarla in Impostazioni → API.")}
-        </p>
-
+        {isError && <p role="alert">{t("Stato non disponibile")}</p>}
         {chiaviAttive.length > 0 && (
           <Alert>
             <KeyRound className="h-4 w-4" />
@@ -344,13 +454,13 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
         )}
 
         <div className="grid gap-2">
-          {LIVELLI.map((l) => {
+          {LIVELLI.filter(l => l.id !== "proponi").map((l) => {
             const attivo = livello === l.id;
             return (
               <button
                 key={l.id}
                 type="button"
-                onClick={() => setLivello(l.id)}
+                onClick={() => { if (!attivo) setInvii(false); setLivello(l.id); }}
                 className={cn(
                   "rounded-xl border p-3 text-left transition-colors",
                   attivo ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "hover:bg-muted/50",
@@ -362,11 +472,6 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
                   <span className="text-sm font-semibold">{l.titolo}</span>
                 </div>
                 <p className="mt-0.5 text-xs text-muted-foreground">{t(l.descrizione)}</p>
-                <ul className="mt-2 space-y-0.5">
-                  {l.esempi.map((e) => (
-                    <li key={e} className="text-[11px] text-muted-foreground">« {e} »</li>
-                  ))}
-                </ul>
               </button>
             );
           })}
@@ -384,7 +489,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{t("Permetti invii reali e strumenti a pagamento")}</span>
               <span className="block text-xs text-muted-foreground">
-                {t("Manda email, follow-up e solleciti veri e usa gli strumenti con costo AI. Spento di serie: lascialo così se vuoi che l'assistente prepari ma non invii nulla.")}
+                {t("Consente email, solleciti, automazioni e strumenti a pagamento.")}
               </span>
             </span>
           </label>
@@ -392,7 +497,7 @@ export function ConnettoreClaudePopup({ onClose }: { onClose: () => void }) {
 
         {puoGestire && (
           <div className="flex justify-end">
-            <Button onClick={creaLaChiave} disabled={creaChiave.isPending} className="gap-2">
+            <Button onClick={creaLaChiave} disabled={creaChiave.isPending || isLoading || isError} className="gap-2">
               {creaChiave.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
               {t("Crea la chiave")}
             </Button>

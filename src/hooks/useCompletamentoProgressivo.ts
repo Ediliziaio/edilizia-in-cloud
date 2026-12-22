@@ -46,3 +46,26 @@ export function useDettaglioProgressivo(id: string, apri: (open: boolean) => voi
   }, [richiesta, datoPuntato]);
   return ref;
 }
+
+/**
+ * Tabella a capitoli (gli otto preventivatori edili): «Completa il dato» apre il capitolo
+ * della voce e, per materiale e costo, i suoi dettagli (dove `VoceDettagli` punta il campo);
+ * quantità e prezzo stanno sulla riga e si puntano qui. La riga porta `id="progress-row-<id>"`
+ * e i campi `data-progress-input="quantita" | "vendita"`.
+ */
+export function useDatoRichiestoInTabella(voci: readonly (Identita & { id: string })[], apri: (voceId: string, dettagli: boolean) => void) {
+  const { richiestaDato, datoPuntato, vediCosti } = useContext(ContestoProgressione);
+  const richiesta = richiestaDato && (richiestaDato.campo !== 'costo' || vediCosti) ? richiestaDato : null;
+  const voce = richiesta ? voci.find(v => identitaVoceProgressiva(v) === richiesta.id) : undefined;
+  useQuoteInputHydration(richiesta, nuova => {
+    if (nuova && voce) apri(voce.id, nuova.campo === 'materiale' || nuova.campo === 'costo');
+  });
+  useLayoutEffect(() => {
+    if (!richiesta || !voce || (richiesta.campo !== 'quantita' && richiesta.campo !== 'vendita')) return;
+    const target = document.getElementById(`progress-row-${voce.id}`)?.querySelector<HTMLInputElement>(`input[data-progress-input="${richiesta.campo}"]`);
+    if (!target || target.disabled) return;
+    target.focus();
+    target.scrollIntoView?.({ block: 'nearest' });
+    if (document.activeElement === target) datoPuntato?.(richiesta.seq);
+  }, [richiesta, voce, datoPuntato]);
+}

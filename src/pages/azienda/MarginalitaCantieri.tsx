@@ -285,7 +285,7 @@ function MarginHealthBadge({ perc, target }: { perc: number; target: number }) {
     return <Badge className="border border-red-200 bg-red-100 text-red-800">{t("In perdita")}</Badge>;
   }
   if (fascia === "sotto_target") {
-    return <Badge className="border border-orange-200 bg-orange-100 text-orange-800">{t("Sotto target")}</Badge>;
+    return <Badge className="border border-allerta-200 bg-allerta-100 text-allerta-800">{t("Sotto target")}</Badge>;
   }
   if (fascia === "da_monitorare") {
     return <Badge className="border border-amber-200 bg-amber-100 text-amber-800">{t("Da monitorare")}</Badge>;
@@ -395,8 +395,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
   // Senza il permesso sui mezzi la vista risponde 0: non è un costo zero, è un dato non visibile.
   const vehicleDataHidden = vehicleEstimates.some((row) => row.dati_mezzi_visibili === false);
   // La quota interna dei mezzi nostri: accanto al margine diretto, mai dopo la struttura, che le rate le contiene già.
-  const quotaMezzi = (orderId: string): number =>
-    vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? 0 : safeNumber(vehicleEstimateByOrder.get(orderId)?.costo_mezzi_stimato);
+  const quotaMezzi = useCallback((orderId: string): number =>
+    vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? 0 : safeNumber(vehicleEstimateByOrder.get(orderId)?.costo_mezzi_stimato),
+    [vehicleDataHidden, vehicleEstimatesError, isLoadingVehicleEstimates, vehicleEstimateByOrder]);
 
   const { data: marginSettings, error: marginSettingsError, refetch: refetchMarginSettings } = useQuery({
     queryKey: ["preventivo-impostazioni-margin", companyId],
@@ -832,7 +833,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const totMargine = reliableRows.reduce((s, r) => s + safeNumber(r.margine), 0);
     const avgMarginePerc = reliableRevenue > 0 ? (totMargine / reliableRevenue) * 100 : 0;
     // «Dopo struttura» somma solo le commesse che una quota di struttura ce l'hanno davvero.
-    const structuredRows = reliableRows.filter((row) => getAdjustedMargin(row).source !== "none");
+    const structuredRows = reliableRows.filter((row) => getAdjustedMargin(row).source === "automatic");
+    const simulatedRows = reliableRows.filter((row) => getAdjustedMargin(row).source === "fallback");
     const structuredRevenue = structuredRows.reduce((s, r) => s + safeNumber(r.preventivo_totale), 0);
     const adjustedMarginTotal = structuredRows.reduce((sum, row) => sum + getAdjustedMargin(row).adjustedMargin, 0);
     const allocatedStructureTotal = structuredRows.reduce((sum, row) => sum + getAdjustedMargin(row).structureAmount, 0);
@@ -871,6 +873,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       allocatedStructureTotal,
       reliableCount: reliableRows.length,
       structuredCount: structuredRows.length,
+      simulatedCount: simulatedRows.length,
+      simulatedMargin: simulatedRows.reduce((s,r)=>s+getAdjustedMargin(r).adjustedMargin,0),
       incompleteCount,
       riskCount,
       errorCost,
@@ -883,7 +887,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       openAnomalyCost,
       openAnomalyCount,
     };
-  }, [filtered, vehicleEstimateByOrder, getAdjustedMargin, getMarginDecision, getOrderAnomalySummary]);
+  }, [filtered, vehicleEstimateByOrder, quotaMezzi, getAdjustedMargin, getMarginDecision, getOrderAnomalySummary]);
 
   const marginControl = useMemo(() => {
     const riskRows = filtered
@@ -1013,7 +1017,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             info={t("Ricavi contrattuali meno costi diretti registrati, senza IVA. La percentuale è ponderata sui ricavi. Le commesse senza costi completi sono escluse; sulle commesse aperte il dato è provvisorio.")} />
           <OrdersSummaryCard compatto id="margine-struttura" title={t("Dopo struttura")} icon={HardHat}
             value={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} loading={isLoading}
-            note={kpi.structuredCount === 0 ? (kpi.reliableCount === 0 ? t("margine non calcolabile") : t("struttura non disponibile")) : t("{n} commesse con quota di struttura", { n: String(kpi.structuredCount ?? "") })}
+            note={kpi.simulatedCount > 0
+              ? t("Storico {n} · Stime escluse {s} ({valore} dopo struttura)", {n:String(kpi.structuredCount),s:String(kpi.simulatedCount),valore:formatCurrency(kpi.simulatedMargin)})
+              : kpi.structuredCount === 0 ? (kpi.reliableCount === 0 ? t("margine non calcolabile") : t("struttura non disponibile")) : t("{n} commesse con quota di struttura", { n: String(kpi.structuredCount ?? "") })}
             ring={!error && kpi.structuredCount > 0 ? {value:kpi.avgMargineNettoPerc,label:t("Margine dopo struttura ponderato"),color:kpi.avgMargineNettoPerc < 0 ? "amber" : "green"} : undefined}
             info={t("Margine diretto meno quota di struttura stimata. Si usano soltanto le commesse con una quota calcolabile. La struttura e i mezzi stimati restano separati dal consuntivo contabile.")} />
           <OrdersSummaryCard compatto id="gap-target" title={t("Gap dal target")} icon={Target}
@@ -1061,7 +1067,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         </p>
                         <p className="mt-1 text-xs text-slate-600">{decision.detail}</p>
                       </div>
-                      <Badge className="shrink-0 border border-orange-200 bg-orange-50 text-orange-700">
+                      <Badge className="shrink-0 border border-allerta-200 bg-allerta-50 text-allerta-700">
                         {!hasReliableMargin(row) ? t("Da completare") : decision.recoveryAmount > 0 ? formatCurrency(decision.recoveryAmount) : decision.label}
                       </Badge>
                     </div>
@@ -1372,7 +1378,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="space-y-1 [&_.inline-flex]:text-[10px]">
                           {reliable
                             ? <MarginHealthBadge perc={margineNetto} target={targetMarginPct} />
-                            : <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("Dati incompleti")}</Badge>}
+                            : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
                           {anomaly?.openCount ? <p className="text-[10px] text-amber-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}</p> : null}
                           {reliable && notaAvanzamento(avanzamentoPerCommessa.get(row.id)) && <p className="max-w-[150px] truncate text-[10px] text-muted-foreground" title={notaAvanzamento(avanzamentoPerCommessa.get(row.id)) ?? undefined}>{notaAvanzamento(avanzamentoPerCommessa.get(row.id))}</p>}
                         </div>
@@ -1495,7 +1501,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                   </div>
                   {reliable
                     ? <MargineBadge perc={marginePerc} />
-                    : <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("Dati incompleti")}</Badge>}
+                    : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div>

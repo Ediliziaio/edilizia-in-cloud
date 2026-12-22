@@ -66,3 +66,26 @@ it("distingue una lettura parziale e richiede soltanto la rilettura delle pagine
   fireEvent.click(within(box).getByRole("button", { name: "Riprova pagine mancanti" }));
   await waitFor(() => expect(api).toHaveBeenCalledWith(expect.objectContaining({ azione: "riprova_ocr_psc" })));
 });
+
+it("dice «completa» solo con lettura pronta, disegni controllati e nessuna pagina da guardare", async () => {
+  const pronta: RiepilogoOcrPsc = { ...inCorso, stato: "pronta", esaminate: 10, letto: 9 };
+  api.mockResolvedValue({ lettura: { ...pronta, letto: 8, da_guardare: [7], disegni_controllati: true } });
+  const v = monta();
+  expect(await screen.findByText(/1 da guardare sull’originale/)).toBeInTheDocument();
+  expect(screen.getByRole("heading")).toHaveTextContent("Lettura delle pagine del PSC");
+  fireEvent.click(screen.getByText("Pagine da controllare"));
+  fireEvent.click(screen.getByRole("button", { name: "Pagina 7" }));
+  expect(apri).toHaveBeenCalledWith("sicurezza-documenti", "azienda/PSC.pdf", 7);
+  expect(screen.queryByRole("button", { name: "Riprova pagine mancanti" })).toBeNull();
+  v.unmount();
+
+  api.mockResolvedValue({ lettura: pronta });
+  const vecchia = monta();
+  expect(await screen.findByText("Lettura pronta")).toBeInTheDocument();
+  expect(screen.getByRole("heading")).toHaveTextContent("Lettura delle pagine del PSC");
+  vecchia.unmount();
+
+  api.mockResolvedValue({ lettura: { ...pronta, da_guardare: [], disegni_controllati: true } });
+  monta();
+  expect(await screen.findByRole("heading", { name: "Lettura completa delle pagine del PSC" })).toBeInTheDocument();
+});

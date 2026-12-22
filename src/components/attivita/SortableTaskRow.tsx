@@ -1,3 +1,4 @@
+import { TaskRowAssignee } from "./TaskRowAssignee";
 import { compactTitle } from "@/lib/attivita/compactTitle";
 import { linkContatto, linkOpportunita } from "@/lib/marketing/linkCrm";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
@@ -14,11 +15,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Link } from "react-router-dom";
-import { format, isBefore, isAfter, addHours, addDays } from "date-fns";
+import { format, parseISO, addDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { TaskStatusBadge } from "@/components/tasks/TaskStatusBadge";
 import {
@@ -26,7 +27,7 @@ import {
   TASK_STATUS_TONE_CLASSES,
   DEFAULT_TASK_STATUS_DEFINITIONS,
   getNextTaskStatusForQuickAction,
-  isTaskDoneStatus,
+  isTaskDoneStatus, isTaskBlockedStatus,
 } from "@/lib/taskStatuses";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -43,6 +44,7 @@ export interface AzioniRiga {
   onChangePriority: (priority: string) => void;
   onChangeDueDate: (date: string | null) => void;
   /** undefined quando l'attività è già dell'utente corrente */
+  onAssign?: (id: string) => Promise<void>;
   onAssignToMe?: () => void;
   onDuplicate: () => void;
   onPostpone: (giorni: number) => void;
@@ -50,9 +52,11 @@ export interface AzioniRiga {
 }
 
 interface SortableTaskRowProps {
+  branch?: React.ReactNode;
   compact?: boolean;
   task: any;
   isSelected: boolean;
+  readOnly?: boolean;
   onToggleSelect: () => void;
   onSelect: () => void;
   onToggleComplete: () => void;
@@ -95,9 +99,10 @@ function ScadenzaPopover({ value, onChange, children }: { value: string | null; 
 }
 
 export function SortableTaskRow({
-  compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
+  branch, readOnly, compact, task, isSelected, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
   colonne = COLONNE_ATTIVITA,
 }: SortableTaskRowProps) {
+  const [menu,setMenu]=useState(false);
   const prefix = useMarketingRoutePrefix();
   const t = useT();
   const {
@@ -110,15 +115,16 @@ export function SortableTaskRow({
   };
 
   const now = new Date();
-  const in48h = addHours(now, 48);
+  const day = format(now,"yyyy-MM-dd");
   const stati = (statusOptions && statusOptions.length > 0 ? statusOptions : DEFAULT_TASK_STATUS_DEFINITIONS)
     .slice()
     .sort((a, b) => a.order - b.order);
   const isCompleted = isTaskDoneStatus(task.status, statusOptions);
   const nextStatus = getNextTaskStatusForQuickAction(task.status, statusOptions);
-  const isOverdue = !isCompleted && task.due_date && isBefore(new Date(task.due_date), now);
-  const isExpiring = !isOverdue && !isCompleted && task.due_date &&
-    isAfter(new Date(task.due_date), now) && isBefore(new Date(task.due_date), in48h);
+  const due = task.due_date?.slice(0, 10);
+  const actionable = !isCompleted && !isTaskBlockedStatus(task.status, statusOptions);
+  const isOverdue = actionable && due && due < day;
+  const isExpiring = actionable && due && due >= day && due <= format(addDays(now,1),"yyyy-MM-dd");
   const creatorName = task.creator_profile
     ? `${task.creator_profile.first_name ?? ""} ${task.creator_profile.last_name ?? ""}`.trim()
     : "";
@@ -175,7 +181,7 @@ export function SortableTaskRow({
       isOverdue && "text-destructive font-medium",
       isExpiring && "text-warning font-medium",
     )}>
-      {format(new Date(task.due_date), "dd/MM/yyyy")}
+      {format(parseISO(task.due_date.slice(0,10)), "dd/MM/yyyy")}
     </span>
   ) : <span className="text-sm text-muted-foreground">—</span>;
 
@@ -191,6 +197,7 @@ export function SortableTaskRow({
         isCompleted && "opacity-60",
         isSelected && "bg-primary/5",
       )}
+      onContextMenu={e=>{if(azioni){e.preventDefault();setMenu(true);}}}
       onClick={onSelect}
     >
       {/* Drag handle: da 1280px (sotto la tabella deve stare nella pagina) */}
@@ -212,14 +219,15 @@ export function SortableTaskRow({
 
       {/* Checkbox */}
       <TableCell className="w-10" onClick={ferma}>
-        <Checkbox checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
+        <Checkbox disabled={readOnly} checked={isSelected} onCheckedChange={onToggleSelect} aria-label={t("Seleziona attività")} />
       </TableCell>
 
       {colonne.map((k) => <Fragment key={k}>{({
         titolo: (
-      <TableCell className="font-medium">
+      <TableCell className="task-grid-title font-medium">
         <div className="min-w-[160px] xl:min-w-[220px]">
           <div className="flex items-center gap-1.5">
+            {branch}
             <span title={compact ? task.title : undefined} dir="auto" className={cn("line-clamp-1", isCompleted && "line-through")}>{compact ? compactTitle(task.title) : task.title}</span>
             {task.is_recurring && (
               <span className="text-[10px] text-muted-foreground" title={t("Attività ricorrente")}>↻</span>
@@ -233,10 +241,12 @@ export function SortableTaskRow({
       </TableCell>
         ),
         assegnatario: (
-      <TableCell className="max-w-[160px] truncate whitespace-nowrap text-muted-foreground">
-        {task.assigned_profile
-          ? `${task.assigned_profile.first_name} ${task.assigned_profile.last_name}`
-          : "—"}
+      <TableCell onClick={azioni?.onAssign ? ferma : undefined} className="max-w-[176px] truncate whitespace-nowrap text-muted-foreground">
+        {!readOnly && azioni?.onAssign ? <TaskRowAssignee key={task.updated_at ?? task.assigned_to}
+          company={task.company_id} current={task.assigned_to} title={task.title}
+          name={[task.assigned_profile?.first_name, task.assigned_profile?.last_name].filter(Boolean).join(" ") || (task.assigned_to ? t("Utente") : "")}
+          onAssign={azioni.onAssign} />
+          : [task.assigned_profile?.first_name, task.assigned_profile?.last_name].filter(Boolean).join(" ") || "—"}
       </TableCell>
         ),
         collegamento: (
@@ -285,7 +295,7 @@ export function SortableTaskRow({
           <button
             type="button"
             className="rounded-md p-1 transition-colors hover:bg-muted"
-            onClick={onToggleComplete}
+            disabled={readOnly} onClick={onToggleComplete}
             title={isCompleted ? t("Riapri (torna a {stato})", { stato: t(nextStatus.label) }) : t("Segna come {stato}", { stato: t(nextStatus.label) })}
             aria-label={isCompleted ? t("Riapri attività") : t("Segna come {stato}", { stato: t(nextStatus.label) })}
           >
@@ -307,7 +317,7 @@ export function SortableTaskRow({
                   const tone = TASK_STATUS_TONE_CLASSES[s.tone] || TASK_STATUS_TONE_CLASSES.slate;
                   const corrente = s.value === task.status;
                   return (
-                    <DropdownMenuItem key={s.value} disabled={corrente} onSelect={() => azioni.onChangeStatus(s.value)} className="text-sm">
+                    <DropdownMenuItem key={s.value} disabled={corrente || s.stage === "blocked"} onSelect={() => azioni.onChangeStatus(s.value)} className="text-sm">
                       <span className={cn("mr-2 h-2 w-2 rounded-full", tone.dot)} />
                       {t(s.label)}
                       {corrente && <Check className="ml-auto h-3.5 w-3.5" />}
@@ -326,7 +336,7 @@ export function SortableTaskRow({
       {/* Menu azioni riga */}
       <TableCell className="w-10 pr-2" onClick={ferma}>
         {azioni && (
-          <DropdownMenu>
+          <DropdownMenu open={menu} onOpenChange={setMenu}>
             <DropdownMenuTrigger asChild>
               <button type="button" className="rounded-md p-1.5 text-muted-foreground opacity-60 transition-opacity hover:bg-muted hover:opacity-100 group-hover:opacity-100" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
                 <MoreHorizontal className="h-4 w-4" />
@@ -334,6 +344,10 @@ export function SortableTaskRow({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onSelect={onSelect} className="text-sm"><Eye className="mr-2 h-4 w-4" /> {t("Apri dettaglio")}</DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>{t("Sposta in")}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>{stati.map(s=><DropdownMenuItem key={s.value} disabled={s.value===task.status||s.stage==="blocked"} onSelect={()=>azioni.onChangeStatus(s.value)}>{t(s.label)}</DropdownMenuItem>)}</DropdownMenuSubContent>
+              </DropdownMenuSub>
               {azioni.onAssignToMe && (
                 <DropdownMenuItem onSelect={azioni.onAssignToMe} className="text-sm"><UserPlus className="mr-2 h-4 w-4" /> {t("Assegna a me")}</DropdownMenuItem>
               )}

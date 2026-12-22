@@ -65,12 +65,11 @@ const SCOPE_SENSIBILI = [
   "email:send",
 ] as const;
 
-/** Gli scope da assegnare alla chiave per il livello scelto. "proponi" ha gli
- *  stessi scope di "operativo": l'intercettazione che accoda le scritture
- *  invece di eseguirle avviene nel server MCP, non sugli scope. */
+/** Le chiavi non hanno una coda di approvazione. Proponi richiede OAuth. */
 export function scopePerLivello(livello: LivelloConnettore, includiSensibili = false): string[] {
-  const base = livello === "consulente" ? [...SCOPE_LETTURA] : [...SCOPE_LETTURA, ...SCOPE_AZIONI];
-  return includiSensibili && livello !== "consulente" ? [...base, ...SCOPE_SENSIBILI] : base;
+  if (livello === "consulente") return [...SCOPE_LETTURA];
+  if (livello !== "operativo") throw new Error("Per proporre azioni da approvare usa il collegamento OAuth.");
+  return [...SCOPE_LETTURA, ...SCOPE_AZIONI, ...(includiSensibili ? SCOPE_SENSIBILI : [])];
 }
 
 export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: string; esempi: string[] }[] = [
@@ -86,10 +85,10 @@ export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: stri
   },
   {
     id: "proponi",
-    titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "Approva le azioni in coda. Per rispondere dalla tua casella serve la modalità Operativo.",
+    titolo: "Propone (serve un altro amministratore)",
+    descrizione: "Le azioni delegabili attendono un altro amministratore in «Da approvare». Per le operazioni personali serve il livello Operativo.",
     esempi: [
-      "Propone un contatto per Mario Rossi: resta in attesa finché non approvi",
+      "Propone un contatto per Mario Rossi: resta in attesa fino all’approvazione",
       "Prepara un'opportunità da 12.000 € da aprire con un clic",
       "Mette in coda l'aggiunta a listino di «Piastrella gres» a 28 €/mq",
     ],
@@ -119,8 +118,8 @@ export const LIVELLI_SUPERADMIN: { id: LivelloConnettore; titolo: string; descri
   },
   {
     id: "proponi",
-    titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "Come Operativo, ma nessuna azione parte da sola: finisce in «Da approvare» ed esegue una sola volta quando la approvi. Per un agente che lavora senza supervisione diretta.",
+    titolo: "Propone (serve un altro amministratore)",
+    descrizione: "Le azioni delegabili attendono un altro Superadmin in «Da approvare». Non puoi approvare le proposte del tuo collegamento.",
     esempi: ["Propone di prorogare di 14 giorni la prova di Demo Azienda: resta in attesa", "Mette in coda la creazione dell'azienda Rossi Serramenti"],
   },
   {
@@ -160,21 +159,39 @@ export function assistenteDelClient(clientName: string | null | undefined): Assi
 export function statoCollegamentoAi(
   assistente: AssistenteAi,
   grants: { client_name: string | null; last_used_at: string | null }[],
-  keys: { name: string; is_active: boolean; expires_at: string | null }[],
+  keys: { name: string; is_active: boolean; expires_at: string | null; last_used_at?: string | null }[],
   now = Date.now(),
 ): { status: "connected" | "warning" | "disconnected"; detail: string | null } {
   const propri = grants.filter(g => assistenteDelClient(g.client_name) === assistente);
-  const usati = propri.map(g => Date.parse(g.last_used_at ?? "")).filter(t => Number.isFinite(t) && t <= now);
+  // Le chiavi (Claude Code e Desktop) valgono solo per la card Claude. Anche il
+  // loro ultimo utilizzo prova che il collegamento funziona: prima contava solo
+  // quello dei consensi OAuth, e una chiave usata ogni giorno restava «da sistemare».
+  const chiaviClaude = assistente === "claude"
+    ? keys.filter(k => chiaveAssistenteAttiva(k, now))
+    : [];
+  const usati = [...propri, ...chiaviClaude]
+    .map(g => Date.parse(g.last_used_at ?? ""))
+    .filter(t => Number.isFinite(t) && t <= now);
   const ultimo = usati.length ? Math.max(...usati) : null;
   if (ultimo !== null) return {
     status: now - ultimo < 30 * 86400000 ? "connected" : "warning",
     detail: `Ultimo utilizzo ${new Date(ultimo).toLocaleDateString("it-IT")}`,
   };
-  const chiaviClaude = assistente === "claude" && keys.some(k => k.is_active
-    && (!k.expires_at || Date.parse(k.expires_at) > now) && /claude|assistente ai/i.test(k.name));
-  return propri.length || chiaviClaude
-    ? { status: "warning", detail: "Configurato · utilizzo da verificare" }
-    : { status: "disconnected", detail: null };
+  if (propri.length || chiaviClaude.length) return {
+    status: "warning",
+    detail: chiaviClaude.length && !propri.length
+      ? "Chiave mai usata · revocala se non serve"
+      : "Configurato · mai usato",
+  };
+  return { status: "disconnected", detail: null };
+}
+
+/** Una chiave API dell'assistente Claude ancora valida (attiva, non scaduta). */
+export function chiaveAssistenteAttiva(
+  k: { name: string; is_active: boolean; expires_at: string | null },
+  now = Date.now(),
+): boolean {
+  return k.is_active && (!k.expires_at || Date.parse(k.expires_at) > now) && /claude|assistente ai/i.test(k.name);
 }
 
 /** Claude sito, app e telefono: connettore personalizzato con accesso, nessuna chiave. */
@@ -185,13 +202,13 @@ export const PASSI_CLAUDE_CONNETTORE: string[] = [
   "Fatto: il connettore vale anche nell'app Claude sul telefono e in Claude Desktop.",
 ];
 
-/** ChatGPT: connettore personalizzato in Modalità sviluppatore, accesso OAuth. */
+/** Collegamento personale da ChatGPT. */
 export const PASSI_CHATGPT: string[] = [
-  "Su chatgpt.com apri Impostazioni → Connettori (o «App e connettori») → Avanzate e attiva la «Modalità sviluppatore». Nei piani Business ed Enterprise può doverla abilitare l'amministratore dell'area di lavoro.",
-  "Torna in Connettori e premi «Crea» (o «Aggiungi connettore personalizzato»).",
-  "Nome: «Edilizia in Cloud» · URL del server MCP: quello qui sotto · Autenticazione: OAuth. Conferma che ti fidi dell'app e crea.",
-  "Si apre Edilizia in Cloud: entri con il tuo account e scegli azienda e livello.",
-  "In una nuova chat, dal «+» attiva la Modalità sviluppatore e scegli il connettore «Edilizia in Cloud».",
+  "Su chatgpt.com apri Plugin → Aggiungi → Aggiungi un server MCP personalizzato. Se vedi il menu Connettori, verifica la Modalità sviluppatore nelle impostazioni avanzate.",
+  "Inserisci il nome «Edilizia in Cloud», incolla l’URL qui sotto e scegli OAuth.",
+  "Verifica l’indirizzo del server, scegli «Crea come plugin» e poi «Connetti».",
+  "In Edilizia in Cloud controlla azienda e livello. Lascia disattivati gli invii se vuoi solo preparare i messaggi.",
+  "Apri il plugin e scegli «Prova in chat».",
 ];
 
 /**

@@ -1,6 +1,7 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
-import { FileDown, Package, ShieldCheck } from "lucide-react";
+import { ChevronDown, FileCheck2, FileDown, Package, ShieldCheck } from "lucide-react";
+import { TestataRigaPos } from "./TestataRigaPos";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -24,19 +25,22 @@ export function EmissioniPos({companyId,posId,approvato}:{companyId:string;posId
     setScaricando(`${id}-${tipo}`);
     try{await apriEmissionePos(companyId,id,tipo);}catch(e){toast.error(e instanceof Error?e.message:t("Download non riuscito"));}finally{setScaricando("");}
   }
-  return <details open={aperto} onToggle={e=>setAperto(e.currentTarget.open)} className="rounded-xl border bg-card p-4">
-    <summary className="cursor-pointer text-sm font-semibold">{t("PDF approvati e allegati")}</summary>
-    {aperto&&<div className="mt-3 space-y-3">
-      <p className="text-xs text-muted-foreground">{t("Ogni approvazione conserva il PDF, gli allegati e i dati da cui è nato, con un’impronta digitale (SHA-256) che ne garantisce l’integrità: ogni scaricamento viene verificato prima di aprirlo. Il PDF è quello da stampare e firmare; gli allegati restano file separati e non toccano le firme già presenti. L’archivio completo contiene anche i dati interni: controllalo prima di condividerlo fuori dall’azienda.")}</p>
+  return <details open={aperto} onToggle={e=>setAperto(e.currentTarget.open)} className="group/riga">
+    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <TestataRigaPos icona={FileCheck2} titolo={t("PDF approvati e allegati")} sotto={t("Il PDF è quello da stampare e firmare. L’archivio completo contiene anche i dati interni: controllalo prima di mandarlo fuori dall’azienda.")} />
+      <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open/riga:rotate-180" aria-hidden />
+    </summary>
+    {aperto&&<div className="space-y-3 px-4 pb-4 sm:pl-16">
       {q.isError||fonti.isError?<p role="alert" className="text-sm text-destructive">{t("Emissioni o contenuti storici non disponibili.")} <Button variant="link" onClick={()=>{void q.refetch();void fonti.refetch();}}>{t("Riprova")}</Button></p>:q.isLoading||fonti.isLoading?<p className="text-sm">{t("Caricamento emissioni…")}</p>:<>
         {!q.data?.length&&<p className="text-sm text-muted-foreground">{t("Nessuna emissione conservata. Il PDF si prepara quando approvi il POS.")}</p>}
-        <ul className="divide-y">{(q.data||[]).map(e=><li key={e.id} className="py-3 first:pt-0">
+        {!!q.data?.length&&<ul className="divide-y rounded-xl border px-3">{q.data.map(e=><li key={e.id} className="py-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-medium">{t("Revisione {revisione}", { revisione: String(e.revisione ?? "") })} · {e.stato==="completa"?t("PDF pronto"):e.stato==="errore"?t("Da completare"):t("Preparazione in corso")}</p><p className="text-xs text-muted-foreground">{new Date(e.stato==="completa"?e.updated_at:e.emesso_il).toLocaleString(intlCampo())}{e.origine==="ricostruzione_da_contenuto_archiviato"?` ${t("· copia preparata dal contenuto storico")}`:` ${t("· approvazione interna")}`}</p></div>
             {e.stato==="completa"&&<div className="flex gap-2"><Button variant="outline" size="sm" disabled={!!scaricando} onClick={()=>void scarica(e.id,"pdf")}><FileDown className="mr-1 h-4 w-4"/>{t("Scarica PDF")}</Button><Button variant="outline" size="sm" disabled={!!scaricando} onClick={()=>void scarica(e.id,"zip")}><Package className="mr-1 h-4 w-4"/>{t("Archivio completo (ZIP)")}</Button></div>}
           </div>
           {e.errore&&<p role="alert" className="mt-2 text-xs text-amber-800">{t("{errore} La preparazione non equivale a un’approvazione completata.", { errore: String(e.errore ?? "") })}</p>}
-          {e.stato==="completa"&&<details className="mt-2 text-xs"><summary className="cursor-pointer text-muted-foreground">{t("Dettagli tecnici ({n} file)", { n: e.manifest?.file.length||0 })}</summary><p className="my-2">{e.manifest?.avvertenza}</p><ul className="space-y-2">{e.manifest?.file.map(f=><li key={f.nome}><p>{f.nomeOriginale||f.nome} · {Math.ceil(f.dimensione/1024)} KB</p><code className="block break-all text-[10px] text-muted-foreground">{f.sha256}</code></li>)}</ul></details>}
-        </li>)}</ul>
+          {/* Le impronte di controllo restano nell'archivio ZIP e le verifica il server a ogni scaricamento: qui solo i file. */}
+          {e.stato==="completa"&&!!e.manifest?.file.length&&<details className="mt-2 text-xs"><summary className="cursor-pointer text-muted-foreground">{t("File conservati ({n})", { n: e.manifest.file.length })}</summary><ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1">{e.manifest.file.map(f=><li key={f.nome}>{f.nomeOriginale||(f.nome==="modello.html"?t("Testo del documento"):f.nome==="fonti.json"?t("Dati usati per compilarlo"):f.nome)} · {Math.ceil(f.dimensione/1024)} KB</li>)}</ul></details>}
+        </li>)}</ul>}
         {!!daPreparare.length&&!p.solaLettura&&<div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/40 p-3">
           <p className="text-sm font-medium">{t("Conserva una copia del contenuto storico")}</p>
           <p className="text-xs text-muted-foreground">{t("La copia viene preparata oggi. Non ricostruisce i byte dei vecchi PDF o allegati non conservati all’epoca e non attesta firme precedenti. Gli allegati mancanti bloccano il pacchetto.")}</p>

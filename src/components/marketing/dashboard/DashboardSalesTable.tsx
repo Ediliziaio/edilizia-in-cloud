@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fmt, fmtCur } from "./utils";
+import { fatturatoMedioTeam, scostamentoDallaMedia, showRateRiga, showRateTeamDalleRighe, tassoTestoDashboard, vinteSuChiuseRiga } from "./tassiDashboard";
+import { percentuale } from "@/lib/kpi/definizioniComuni";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -21,6 +23,8 @@ interface Props {
   percorso?: Map<string, { arrivati: number; ore: number | null; vinti: number }>;
   /** l'obiettivo è del MESE: con un altro periodo il confronto non vale e non si mostra */
   mostraObiettivo?: boolean;
+  /** I tassi del team calcolati nel database sui totali (non la media dei tassi delle righe). `null` = nessun dato. */
+  team?: { vinteSuChiuse: number | null; showRateEsitati: number | null };
 }
 
 interface SalesTarget {
@@ -49,7 +53,7 @@ function TargetProgress({ value, target }: { value: number; target: number }) {
   );
 }
 
-export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, isLoading, compact, percorso, mostraObiettivo = true }: Props) {
+export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, isLoading, compact, percorso, mostraObiettivo = true, team }: Props) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -107,11 +111,13 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
   (targets || []).forEach(t => targetMap.set(t.user_id, t));
   const hasTargets = (targets || []).length > 0;
 
-  const avgRevenue = rows.length > 0 ? rows.reduce((s, r) => s + r.revenue, 0) / rows.length : 0;
-  // tasso di chiusura = vinte ÷ (vinte + perse), dal database come il KPI: prima
-  // qui era vinte ÷ appuntamenti svolti, un terzo numero diverso dagli altri due
-  const avgCloseRate = rows.length > 0 ? rows.reduce((s, r) => s + (r.close_rate ?? 0), 0) / rows.length : 0;
-  const avgShowRate = rows.length > 0 ? rows.reduce((s, r) => s + r.show_rate, 0) / rows.length : 0;
+  const avgRevenue = fatturatoMedioTeam(rows);
+  // I tassi del team sono quelli del database, calcolati sui totali (vinte ÷
+  // vinte + perse; svolti ÷ svolti + no-show). Prima qui c'era la media dei
+  // tassi delle righe: chi aveva un appuntamento pesava quanto chi ne aveva
+  // ottanta, e chi non ne aveva nessuno tirava giù la media con uno 0 finto.
+  const teamCloseRate = team?.vinteSuChiuse ?? null;
+  const teamShowRate = team ? team.showRateEsitati : showRateTeamDalleRighe(rows);
 
   if (compact) {
     return (
@@ -126,19 +132,19 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                 <TableHead className="text-[10px] sm:text-xs text-right max-md:text-[11px]">{tr("App.")}</TableHead>
                 <TableHead className="text-[10px] sm:text-xs text-right max-md:text-[11px]">{tr("Vinti")}</TableHead>
                 <TableHead className="text-[10px] sm:text-xs text-right max-md:text-[11px]">{tr("Fatturato")}</TableHead>
-                <TableHead className="text-[10px] sm:text-xs text-right max-md:text-[11px]">%</TableHead>
+                <TableHead className="text-[10px] sm:text-xs text-right max-md:text-[11px]" title={tr("Opportunità vinte ÷ (vinte + perse)")}>{tr("Vinte/chiuse")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((r) => {
-                const closeRate = Math.round(r.close_rate ?? 0);
+                const closeRate = vinteSuChiuseRiga(r);
                 return (
                   <TableRow key={r.user_id ?? "non-assegnati"}>
                     <TableCell className="text-[10px] sm:text-xs font-medium py-1.5 max-w-[100px] truncate max-md:text-[11px]">{r.name}</TableCell>
                     <TableCell className="text-[10px] sm:text-xs text-right py-1.5 max-md:text-[11px]">{fmt(r.appointments_done)}</TableCell>
                     <TableCell className="text-[10px] sm:text-xs text-right font-semibold py-1.5 max-md:text-[11px]">{fmt(r.contracts_won)}</TableCell>
                     <TableCell className="text-[10px] sm:text-xs text-right font-semibold py-1.5 max-md:text-[11px]">{fmtCur(r.revenue)}</TableCell>
-                    <TableCell className="text-[10px] sm:text-xs text-right py-1.5 max-md:text-[11px]">{closeRate}%</TableCell>
+                    <TableCell className="text-[10px] sm:text-xs text-right py-1.5 max-md:text-[11px]">{tassoTestoDashboard(closeRate)}</TableCell>
                   </TableRow>
                 );
               })}
@@ -159,7 +165,7 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
           </div>
           {rows.length > 0 && (
             <div className="flex items-center gap-3 text-[10px] text-muted-foreground max-md:text-[11px]">
-              <span>{tr("Media team: {avgRevenue} | Chiusura {valore}% | Show {valore2}%", { avgRevenue: fmtCur(avgRevenue), valore: Math.round(avgCloseRate), valore2: Math.round(avgShowRate) })}</span>
+              <span>{tr("Team: fatturato medio {avgRevenue} | Vinte su chiuse {valore} | Show rate (esitati) {valore2}", { avgRevenue: avgRevenue === null ? "—" : fmtCur(avgRevenue), valore: tassoTestoDashboard(teamCloseRate), valore2: tassoTestoDashboard(teamShowRate) })}</span>
             </div>
           )}
         </div>
@@ -178,10 +184,10 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                     commerciale: <TableHead className="text-xs">{tr("Commerciale")}</TableHead>,
                     fissati: <TableHead className="text-xs text-right">{tr("App. Fissati")}</TableHead>,
                     svolti: <TableHead className="text-xs text-right">{tr("App. Svolti")}</TableHead>,
-                    show: <TableHead className="text-xs text-right">{tr("Show Rate")}</TableHead>,
+                    show: <TableHead className="text-xs text-right" title={tr("Svolti ÷ (svolti + no-show): gli appuntamenti da esitare non contano")}>{tr("Show rate (esitati)")}</TableHead>,
                     vinti: <TableHead className="text-xs text-right">{tr("Vinti")}</TableHead>,
                     fatturato: <TableHead className="text-xs text-right">{tr("Fatturato")}</TableHead>,
-                    chiusura: <TableHead className="text-xs text-right">{tr("Chiusura %")}</TableHead>,
+                    chiusura: <TableHead className="text-xs text-right" title={tr("Opportunità vinte ÷ (vinte + perse)")}>{tr("Vinte su chiuse")}</TableHead>,
                     vsMedia: <TableHead className="text-xs text-right">{tr("vs Media")}</TableHead>,
                     primoContatto: percorso && <TableHead className="text-xs text-right whitespace-nowrap">{tr("1° contatto")}</TableHead>,
                     leadVendita: percorso && <TableHead className="text-xs text-right whitespace-nowrap">{tr("Lead → vendita")}</TableHead>,
@@ -191,10 +197,12 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
               </TableHeader>
               <TableBody>
                 {rows.map((r, i) => {
-                  const closeRate = Math.round(r.close_rate ?? 0);
-                  const vsAvg = avgRevenue > 0 ? Math.round(((r.revenue - avgRevenue) / avgRevenue) * 100) : 0;
-                  const isAboveAvg = vsAvg > 10;
-                  const isBelowAvg = vsAvg < -10;
+                  const closeRate = vinteSuChiuseRiga(r);
+                  const showRate = showRateRiga(r);
+                  // senza una media (nessun fatturato nel team) non c'è scostamento: «—», non «0%»
+                  const vsAvg = scostamentoDallaMedia(r.revenue, avgRevenue);
+                  const isAboveAvg = vsAvg !== null && vsAvg > 10;
+                  const isBelowAvg = vsAvg !== null && vsAvg < -10;
                   const target = r.user_id ? targetMap.get(r.user_id) : undefined;
                   const p = percorso && r.user_id ? percorso.get(r.user_id) : undefined;
                   const ore = p?.ore ?? null;
@@ -220,8 +228,8 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                       <TableCell className="text-sm text-right">{fmt(r.appointments_done)}</TableCell>
                         ),
                         show: (
-                      <TableCell className={cn("text-sm text-right", r.show_rate < avgShowRate * 0.8 && "text-red-600 dark:text-red-400")}>
-                        {r.show_rate}%
+                      <TableCell className={cn("text-sm text-right", showRate !== null && teamShowRate !== null && showRate < teamShowRate * 0.8 && "text-red-600 dark:text-red-400")}>
+                        {tassoTestoDashboard(showRate, 1)}
                       </TableCell>
                         ),
                         vinti: (
@@ -231,7 +239,7 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                       <TableCell className="text-sm text-right font-semibold">{fmtCur(r.revenue)}</TableCell>
                         ),
                         chiusura: (
-                      <TableCell className="text-sm text-right">{closeRate}%</TableCell>
+                      <TableCell className="text-sm text-right">{tassoTestoDashboard(closeRate)}</TableCell>
                         ),
                         vsMedia: (
                       <TableCell className="text-sm text-right">
@@ -242,7 +250,7 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                         )}>
                           {isAboveAvg && <TrendingUp className="h-3 w-3" />}
                           {isBelowAvg && <TrendingDown className="h-3 w-3" />}
-                          {vsAvg > 0 ? "+" : ""}{vsAvg}%
+                          {vsAvg === null ? "—" : `${vsAvg > 0 ? "+" : ""}${vsAvg}%`}
                         </span>
                       </TableCell>
                         ),
@@ -253,7 +261,7 @@ export const DashboardSalesTable = memo(function DashboardSalesTable({ sales, is
                         ),
                         leadVendita: percorso && (
                             <TableCell className="whitespace-nowrap text-sm text-right tabular-nums">
-                              {p && p.arrivati > 0 ? `${Math.round((p.vinti / p.arrivati) * 100)}%` : "—"}
+                              {tassoTestoDashboard(percentuale(p?.vinti, p?.arrivati))}
                               {p && p.arrivati > 0 && <span className="ml-1 text-xs text-muted-foreground">{tr("di {n}", { n: fmt(p.arrivati) })}</span>}
                             </TableCell>
                         ),

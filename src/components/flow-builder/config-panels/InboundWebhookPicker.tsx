@@ -57,7 +57,7 @@ export function InboundWebhookPicker({ companyId, flowId, value, onChange }: Pro
         : !q.isFetching && !selected?.is_active && (
           <p className="text-xs text-muted-foreground">
             {selected ? selected.name + " " + t("· sospeso")
-              : t("Crea l’ingresso in Impostazioni → Integrazioni → Webhook, scegliendo questa automazione. Poi riapri il trigger.")}
+              : t("Crea l’ingresso in Impostazioni → Integrazioni → Webhook, scegliendo questa automazione. Poi riapri questa partenza.")}
           </p>
         )}
     </div>

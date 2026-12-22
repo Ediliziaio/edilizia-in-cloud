@@ -11,7 +11,8 @@ import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { RiquadroCommessa, TabellaCommessa } from "./TabellaCommessa";
+import { RiquadroCommessa, TabellaCommessa, type ColonnaTabella } from "./TabellaCommessa";
+import { NumeriCosti, Troncato } from "./VisteCosti";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { HrOreFatturabili } from "@/components/personale/HrOreFatturabili";
 
@@ -59,54 +60,64 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   }) : null;
   const diCedolino = (id: string) => confronto?.persone.find((p) => p.id === id) ?? null;
   const aperto = dettaglio ? diCedolino(dettaglio) : null;
+  const personaAperta = dettaglio ? internal.people.find((p) => p.id === dettaglio) ?? null : null;
   const scostamento = internal.budget == null || internal.cost == null || incomplete || internal.hours === 0 ? "—" : formatCurrency(internal.cost - internal.budget);
+  const tariffa = (p: Persona) => !readRates ? t("Riservata") : p.rate?.amount == null ? t("Da impostare") : `${money(p.rate.amount)} / h`;
+  const notaTariffa = (p: Persona) => p.rate && p.rate.source !== "manuale" ? (p.rate.source === "calcolato" ? t("Tariffa calcolata dal lordo") : t("Tariffa non determinabile")) : null;
+  const colonne: ColonnaTabella<Persona>[] = [
+    { titolo: t("Persona"), chiave: "persona", principale: true, valore: (p) => p.name, cella: (p) => (
+      <span className="inline-flex max-w-[16rem] items-center gap-1.5">
+        <Troncato testo={p.name} className="font-medium" />
+        {p.overBudget && <Badge variant="destructive" className="px-1.5 py-0 text-[11px]">{t("Oltre budget")}</Badge>}
+      </span>
+    ) },
+    { titolo: t("Ore"), chiave: "ore", destra: true, valore: (p) => p.hours, cella: (p) => <>{hours(p.hours)}{p.plannedHours != null && <span className="ml-1 text-xs text-muted-foreground">{t("su {ore}", { ore: hours(p.plannedHours) })}</span>}</> },
+    { titolo: t("Tariffa scheda"), chiave: "tariffa", destra: true, valore: (p) => p.rate?.amount ?? null, cella: (p) => {
+      const nota = notaTariffa(p);
+      // Una riga per persona: la nota solo se la tariffa non è quella scritta sulla scheda, in breve e intera al passaggio del mouse.
+      return <span title={nota ?? undefined}>{tariffa(p)}{nota && <><span className="ml-0.5 text-amber-700" aria-hidden="true">*</span><span className="sr-only"> {nota}</span></>}</span>;
+    } },
+    { titolo: t("Media registrata"), chiave: "media", destra: true, valore: (p) => p.averageRate, cella: (p) => p.averageRate == null || p.unpriced ? "—" : `${money(p.averageRate)} / h` },
+    { titolo: t("Costo registrato"), chiave: "costo", destra: true, valore: (p) => p.cost, cella: (p) => <span className="font-medium">{p.unpriced ? t("Da completare") : money(p.cost)}</span> },
+    ...(confronto ? [
+      { titolo: t("Da cedolino / h"), chiave: "cedolino_ora", destra: true, valore: (p: Persona) => diCedolino(p.id)?.orarioMedio ?? null, cella: (p: Persona) => { const c = diCedolino(p.id); return c?.orarioMedio != null ? `${formatCurrency(c.orarioMedio)} / h` : "—"; } },
+      { titolo: t("Costo da cedolino"), chiave: "cedolino", destra: true, valore: (p: Persona) => diCedolino(p.id)?.costoTotale ?? null, cella: (p: Persona) => {
+        const c = diCedolino(p.id);
+        if (!c || !c.mesi.length) return "—";
+        return <button type="button" className="font-medium text-primary underline underline-offset-2" aria-label={t("Mese per mese di {nome}", { nome: p.name })} onClick={() => setDettaglio(p.id)}>{c.oreCoperte > 0 ? formatCurrency(c.costoTotale) : t("Vedi mesi")}</button>;
+      } },
+    ] : []),
+    { titolo: t("Budget"), chiave: "budget", destra: true, valore: (p) => p.budget, cella: (p) => p.budget == null ? "—" : money(p.budget) },
+  ];
   return <div id="section-manodopera-costi" className="scroll-mt-24 space-y-4">
     <HrOreFatturabili orderId={orderId} />
     <RiquadroCommessa
       icona={<UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />}
       titolo={t("Dipendenti e operai interni")} conteggio={internal.people.length}
-      azioni={<Button variant="outline" size="sm" onClick={retry} disabled={employees.isFetching || teams.isFetching}><RefreshCw className="mr-2 h-4 w-4" />{t("Aggiorna costi")}</Button>}
-      numeri={<dl className="grid grid-cols-2 gap-3 rounded-md border bg-muted/20 p-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Value label={t("Ore registrate")} value={internal.plannedHours != null ? t("{ore} su {previste}", { ore: hours(internal.hours), previste: hours(internal.plannedHours) }) : hours(internal.hours)} />
-        <Value label={t("Costo registrato")} value={internal.unpricedPeople ? t("Da completare") : money(internal.cost)} />
-        {confronto && <Value label={t("Costo da cedolino")} value={confronto.oreCoperte > 0 ? formatCurrency(confronto.costoTotale) : t("Nessun cedolino")} />}
-        <Value label={t("Budget")} value={internal.budget == null ? t("Da completare") : money(internal.budget)} />
-        <Value label={t("Scostamento dal budget")} value={scostamento} />
-      </dl>}
+      azioni={<Button variant="outline" size="sm" className="h-8" onClick={retry} disabled={employees.isFetching || teams.isFetching}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />{t("Aggiorna costi")}</Button>}
+      numeri={<NumeriCosti etichetta={t("Totali della manodopera")} voci={[
+        { titolo: t("Ore registrate"), valore: hours(internal.hours), nota: internal.plannedHours != null ? t("su {ore}", { ore: hours(internal.plannedHours) }) : undefined },
+        { titolo: t("Costo registrato"), valore: internal.unpricedPeople ? t("Da completare") : money(internal.cost) },
+        ...(confronto ? [{ titolo: t("Costo da cedolino"), valore: confronto.oreCoperte > 0 ? formatCurrency(confronto.costoTotale) : t("Nessun cedolino") }] : []),
+        { titolo: t("Budget"), valore: internal.budget == null ? t("Da completare") : money(internal.budget) },
+        { titolo: t("Scostamento dal budget"), valore: scostamento },
+      ]} />}
     >
-      <div className="space-y-3">
-        {pendingUnknown && <p role="status" className="rounded-lg border p-3 text-sm">{t("Le ore in attesa non sono verificabili in questo momento. Il costo registrato non rappresenta il costo finale della commessa.")}</p>}
-        {pending > 0 && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("Rapportini in attesa: {n}. Il costo effettivo è ancora parziale. Lo scostamento sarà disponibile dopo la verifica.", { n: pending })}</p>}
-        {internal.unpricedPeople > 0 && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("Ore registrate a costo zero per {n} persone: verifica i costi storici. Impostare la tariffa oggi non valorizza retroattivamente le ore già registrate.", { n: internal.unpricedPeople })}</p>}
-        {cedolini.isError && <p role="status" className="rounded-lg border p-3 text-sm">{t("Cedolini non leggibili: resta visibile il solo costo registrato.")} <button type="button" className="underline" onClick={() => void cedolini.refetch()}>{t("Riprova")}</button></p>}
-        {confronto && confronto.oreCoperte > 0 && confronto.differenza != null && <p className="rounded-lg border bg-muted/20 p-3 text-sm">
+      <div className="space-y-2">
+        {pendingUnknown && <p role="status" className="rounded-md border px-3 py-1.5 text-xs">{t("Le ore in attesa non sono verificabili in questo momento. Il costo registrato non rappresenta il costo finale della commessa.")}</p>}
+        {pending > 0 && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{t("Rapportini in attesa: {n}. Il costo effettivo è ancora parziale. Lo scostamento sarà disponibile dopo la verifica.", { n: pending })}</p>}
+        {internal.unpricedPeople > 0 && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{t("Ore registrate a costo zero per {n} persone: verifica i costi storici. Impostare la tariffa oggi non valorizza retroattivamente le ore già registrate.", { n: internal.unpricedPeople })}</p>}
+        {cedolini.isError && <p role="status" className="rounded-md border px-3 py-1.5 text-xs">{t("Cedolini non leggibili: resta visibile il solo costo registrato.")} <button type="button" className="underline" onClick={() => void cedolini.refetch()}>{t("Riprova")}</button></p>}
+        {confronto && confronto.oreCoperte > 0 && confronto.differenza != null && <p className="rounded-md border bg-muted/20 px-3 py-1.5 text-xs">
           {Math.abs(confronto.differenza) < 0.005 ? t("Sulle {ore} con un cedolino la stima è giusta.", { ore: hours(confronto.oreCoperte) }) : <>{t(confronto.differenza > 0 ? "Sulle {ore} con un cedolino la stima è bassa di" : "Sulle {ore} con un cedolino la stima è alta di", { ore: hours(confronto.oreCoperte) })} <strong>{formatCurrency(Math.abs(confronto.differenza))}</strong>.</>}
           {confronto.oreScoperte > 0 && t(" Altre {ore} restano al costo registrato: senza cedolino o inserite a mano.", { ore: hours(confronto.oreScoperte) })} {t("Il margine della commessa usa ancora il costo registrato.")}
         </p>}
         {!internal.people.length ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p> : (
-          <TabellaCommessa etichetta={t("Costi dei dipendenti")} righe={internal.people} chiave={(p) => p.id} colonne={[
-            { titolo: t("Persona"), principale: true, cella: (p) => <>
-              <span className="font-medium">{p.name}</span>
-              {p.overBudget && <Badge variant="destructive" className="ml-2">{t("Oltre budget")}</Badge>}
-              {/* Una riga per persona: la nota solo se la tariffa non è quella scritta sulla scheda. */}
-              {p.rate && p.rate.source !== "manuale" && <span className="block text-xs text-muted-foreground">{p.rate.source === "calcolato" ? t("Tariffa calcolata dal lordo") : t("Tariffa non determinabile")}</span>}
-            </> },
-            { titolo: t("Ore"), destra: true, cella: (p) => <>{hours(p.hours)}{p.plannedHours != null && <span className="block text-xs text-muted-foreground">{t("su {ore}", { ore: hours(p.plannedHours) })}</span>}</> },
-            { titolo: t("Tariffa scheda"), destra: true, cella: (p) => !readRates ? t("Riservata") : p.rate?.amount == null ? t("Da impostare") : `${money(p.rate.amount)} / h` },
-            { titolo: t("Media registrata"), destra: true, cella: (p) => p.averageRate == null || p.unpriced ? "—" : `${money(p.averageRate)} / h` },
-            { titolo: t("Costo registrato"), destra: true, cella: (p) => <span className="font-medium">{p.unpriced ? t("Da completare") : money(p.cost)}</span> },
-            ...(confronto ? [
-              { titolo: t("Da cedolino / h"), destra: true, cella: (p: Persona) => { const c = diCedolino(p.id); return c?.orarioMedio != null ? `${formatCurrency(c.orarioMedio)} / h` : "—"; } },
-              { titolo: t("Costo da cedolino"), destra: true, cella: (p: Persona) => {
-                const c = diCedolino(p.id);
-                if (!c || !c.mesi.length) return "—";
-                return <button type="button" className="font-medium text-primary underline underline-offset-2" aria-label={t("Mese per mese di {nome}", { nome: p.name })} onClick={() => setDettaglio(p.id)}>{c.oreCoperte > 0 ? formatCurrency(c.costoTotale) : t("Vedi mesi")}</button>;
-              } },
-            ] : []),
-            { titolo: t("Budget"), destra: true, cella: (p) => p.budget == null ? "—" : money(p.budget) },
-          ]} />
+          // Il clic sulla persona apre le sue ore e, se ci sono i cedolini, i suoi mesi: in pop-up.
+          <TabellaCommessa nome="manodopera" etichetta={t("Costi dei dipendenti")} righe={internal.people} chiave={(p) => p.id} colonne={colonne}
+            onRiga={(p) => setDettaglio(p.id)} />
         )}
-        <div className="flex flex-wrap gap-3 text-sm">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
           {readRates && <Link className="underline underline-offset-4" to="/azienda/personale?tab=profili">{t("Gestisci tariffe in Personale e HR")}</Link>}
           <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario#section-rapportini`}>{t("Verifica rapportini")}</Link>
           <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=squadra#section-statistiche`}>{t("Ore giorno per giorno")}</Link>
@@ -114,22 +125,40 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
         </div>
       </div>
     </RiquadroCommessa>
-    {dettaglio && aperto && (
+    {personaAperta && (
       <Dialog open onOpenChange={(o) => { if (!o) setDettaglio(null); }}>
         <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{t("{nome}: mese per mese", { nome: internal.people.find((p) => p.id === dettaglio)?.name ?? "" })}</DialogTitle>
-            <DialogDescription>{t("Costo del mese sul cedolino (lordo più contributi del datore), diviso le ore lavorate del mese, per le ore fatte in questa commessa.")}</DialogDescription>
+            <DialogTitle>{aperto?.mesi.length ? t("{nome}: mese per mese", { nome: personaAperta.name }) : personaAperta.name}</DialogTitle>
+            <DialogDescription>{aperto?.mesi.length
+              ? t("Costo del mese sul cedolino (lordo più contributi del datore), diviso le ore lavorate del mese, per le ore fatte in questa commessa.")
+              : t("Ore e costo registrati su questa commessa.")}</DialogDescription>
           </DialogHeader>
-          <TabellaCommessa etichetta={t("Costo mese per mese")} righe={aperto.mesi} chiave={(m) => m.mese} colonne={[
-            { titolo: t("Mese"), principale: true, cella: (m) => <span className="font-medium">{m.mese.split("-").reverse().join("/")}</span> },
-            { titolo: t("Costo del mese"), destra: true, cella: (m) => (m.costoMese != null ? formatCurrency(m.costoMese) : "—") },
-            { titolo: t("Ore sul cedolino"), destra: true, cella: (m) => (m.oreMese != null ? hours(m.oreMese) : "—") },
-            { titolo: t("Costo orario"), destra: true, cella: (m) => (m.orario != null ? `${formatCurrency(m.orario)} / h` : "—") },
-            { titolo: t("Ore in commessa"), destra: true, cella: (m) => <>{hours(m.oreCommessa)}{m.oltreIlCedolino && <span className="block text-xs text-amber-800">{t("più di quelle sul cedolino")}</span>}</> },
-            { titolo: t("Costo"), destra: true, cella: (m) => m.coperto ? <span className="font-medium">{formatCurrency(m.costo ?? 0)}</span> : <><span>{formatCurrency(m.costoRegistrato)}</span><span className="block text-xs text-amber-800">{t("{motivo}: costo registrato", { motivo: m.motivo })}</span></> },
-            { titolo: t("Registrato"), destra: true, cella: (m) => formatCurrency(m.costoRegistrato) },
+          <NumeriCosti etichetta={t("Ore e costo di {nome}", { nome: personaAperta.name })} voci={[
+            { titolo: t("Ore"), valore: hours(personaAperta.hours), nota: personaAperta.plannedHours != null ? t("su {ore}", { ore: hours(personaAperta.plannedHours) }) : undefined },
+            { titolo: t("Tariffa scheda"), valore: tariffa(personaAperta), nota: notaTariffa(personaAperta) ?? undefined },
+            { titolo: t("Media registrata"), valore: personaAperta.averageRate == null || personaAperta.unpriced ? "—" : `${money(personaAperta.averageRate)} / h` },
+            { titolo: t("Costo registrato"), valore: personaAperta.unpriced ? t("Da completare") : money(personaAperta.cost) },
+            { titolo: t("Budget"), valore: personaAperta.budget == null ? "—" : money(personaAperta.budget), tono: personaAperta.overBudget ? "rosso" : undefined },
           ]} />
+          {personaAperta.missingSavedRate && (
+            <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+              {t("Tariffa storica mancante. Il costo registrato resta valido. La media è calcolata dalle ore.")}
+            </p>
+          )}
+          {aperto?.mesi.length ? (
+            <TabellaCommessa etichetta={t("Costo mese per mese")} righe={aperto.mesi} chiave={(m) => m.mese} colonne={[
+              { titolo: t("Mese"), principale: true, cella: (m) => <span className="font-medium">{m.mese.split("-").reverse().join("/")}</span> },
+              { titolo: t("Costo del mese"), destra: true, cella: (m) => (m.costoMese != null ? formatCurrency(m.costoMese) : "—") },
+              { titolo: t("Ore sul cedolino"), destra: true, cella: (m) => (m.oreMese != null ? hours(m.oreMese) : "—") },
+              { titolo: t("Costo orario"), destra: true, cella: (m) => (m.orario != null ? `${formatCurrency(m.orario)} / h` : "—") },
+              { titolo: t("Ore in commessa"), destra: true, cella: (m) => <>{hours(m.oreCommessa)}{m.oltreIlCedolino && <span className="block text-xs text-amber-800">{t("più di quelle sul cedolino")}</span>}</> },
+              { titolo: t("Costo"), destra: true, cella: (m) => m.coperto ? <span className="font-medium">{formatCurrency(m.costo ?? 0)}</span> : <><span>{formatCurrency(m.costoRegistrato)}</span><span className="block text-xs text-amber-800">{t("{motivo}: costo registrato", { motivo: m.motivo })}</span></> },
+              { titolo: t("Registrato"), destra: true, cella: (m) => formatCurrency(m.costoRegistrato) },
+            ]} />
+          ) : (
+            <p className="text-sm text-muted-foreground">{confronto ? t("Nessun cedolino per questa persona: vale il costo registrato.") : t("Le ore giorno per giorno sono in Cantiere → Squadra.")}</p>
+          )}
         </DialogContent>
       </Dialog>
     )}

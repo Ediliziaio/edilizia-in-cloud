@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 /**
  * BulkScheduleWizard — wizard 4-step per creare "messaggi programmati bulk".
@@ -242,7 +243,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
       onClose();
     },
     onError: (e: Error) => {
-      toast.error(tr("Errore"), { description: e.message });
+      toast.error(tr("Errore"), { description: messaggioErrore(e) });
     },
   });
 

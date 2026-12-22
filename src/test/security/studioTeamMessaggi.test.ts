@@ -1,5 +1,5 @@
 /**
- * Team e messaggi dello studio (docs/sql-proposte/20291218150000, non applicato) su un database isolato:
+ * Team e messaggi dello studio (docs/sql-proposte/20291218160000, non applicato) su un database isolato:
  * riattivazione di un collega, «letto» solo da chi deve rispondere, campanella dell'altra parte senza doppioni.
  */
 import { PGlite } from "@electric-sql/pglite";
@@ -47,7 +47,7 @@ beforeAll(async () => {
   insert into accountant_company_access values('${STUDIO}','${ALFA}','active','operational');
   `);
   for (const f of ["20291216180000_area_studio_commercialista", "20291217120000_studio_revisione_mese", "20291217140000_studio_team_sostituzioni",
-    "20291218100000_studio_messaggi_impresa", "20291218150000_studio_team_e_messaggi", "20291218150000_studio_team_e_messaggi"])
+    "20291218100000_studio_messaggi_impresa", "20291218160000_studio_team_e_messaggi", "20291218160000_studio_team_e_messaggi"])
     await db.exec(readFileSync(`docs/sql-proposte/${f}.sql`, "utf8"));
 }, 60_000);
 afterAll(() => db?.close());

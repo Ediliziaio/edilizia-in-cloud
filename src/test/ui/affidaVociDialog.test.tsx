@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AffidaVociDialog, useAffidamentiCommessa } from "@/components/orders/AffidaVociDialog";
+import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
+import { AffidaVociDialog } from "@/components/orders/AffidaVociDialog";
 
 const finto = vi.hoisted(() => {
   const affidamenti: Array<Record<string, unknown>> = [
@@ -132,6 +133,10 @@ describe("Affida le voci alle ditte", () => {
   it("una voce sola si può affidare in parte, scrivendo la quantità", async () => {
     apri();
     fireEvent.click(await screen.findByRole("checkbox", { name: "Scegli Intonaco civile" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Ditta" }), { target: { value: "rossi" } });
+    fireEvent.change(screen.getByLabelText("Quantità da affidare (vuoto = tutto il resto)"), { target: { value: "999999" } });
+    expect(screen.getByRole("button", { name: "Affida" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Quantità superiore al residuo");
     fireEvent.change(screen.getByLabelText("Quantità da affidare (vuoto = tutto il resto)"), { target: { value: "300" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Ditta" }), { target: { value: "rossi" } });
     fireEvent.click(screen.getByRole("button", { name: "Affida" }));

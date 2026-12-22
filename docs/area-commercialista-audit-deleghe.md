@@ -340,7 +340,7 @@ Ogni voce del revisore è stata prima verificata nel codice o nel database (sola
   sulla data confondeva due adempimenti dello stesso giorno (e si sarebbe rotta spostando le date). Ora chiave sul periodo,
   con le chiavi vecchie ancora riconosciute.
 - Letture oltre 1000 righe troncate in silenzio: ora a pagine. `erroreStudio` spiega il 54000.
-- Colleghi disattivati: si riattivano dal Team (proposta `20291218150000`). «Letto» sui messaggi solo da chi segue il
+- Colleghi disattivati: si riattivano dal Team (proposta `20291218160000`). «Letto» sui messaggi solo da chi segue il
   cliente o da titolari e amministratori; campanella dell'altra parte a ogni messaggio.
 - Adempimenti dell'anno per cliente (ritenute, CU, dichiarazione IVA, 770, INAIL, INPS fissi, imposte, diritto camerale,
   bilancio) dallo Scadenzario, senza doppioni.
@@ -386,7 +386,7 @@ Tutto in `docs/sql-proposte/`, nessuno applicato. Ognuno con `apply_migration` e
 10. `20291218100000_studio_messaggi_impresa.sql`
 11. `20291218110000_studio_percorsi_ingresso.sql`
 12. `20291218140000_studio_sicurezza_regole.sql`: lettura e scrittura con delega e studio attivi, trigger su `accountant_firms`, controlli conclusi, registro delle esportazioni, backup. Prova: `studioSicurezzaRegole.test.ts`.
-13. `20291218150000_studio_team_e_messaggi.sql`: riattivazione, «letto», campanella. Prova: `studioTeamMessaggi.test.ts`.
+13. `20291218160000_studio_team_e_messaggi.sql`: riattivazione, «letto», campanella. Prova: `studioTeamMessaggi.test.ts`.
 
 Dopo la 12, la funzione `create-accountant-company` (che chiama `studio_chiedi_collegamento` della 11) va pubblicata con un
 push su `main`: prima di quel push la 11 deve essere applicata, altrimenti la P.IVA già presente risponde 409 senza richiesta.

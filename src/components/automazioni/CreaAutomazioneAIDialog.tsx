@@ -26,7 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
-import { TRIGGER_CATALOG_ITEMS, ACTION_CATALOG_ITEMS } from "@/lib/flow-node-catalog";
+import { TRIGGER_CATALOG_ITEMS, ACTION_CATALOG_ITEMS, TRIGGER_MAP } from "@/lib/flow-node-catalog";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -86,6 +86,8 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
       const isPlatformCtx = companyId === PLATFORM_ADMIN_COMPANY_ID;
       const triggers = TRIGGER_CATALOG_ITEMS
         .filter((t) => isPlatformCtx || t.category !== "piattaforma")
+        // L'assistente non propone punti di partenza che il database non emette ancora.
+        .filter((t) => !TRIGGER_MAP[t.id]?.inArrivo)
         .map((t) => ({ id: t.id, label: t.label, description: t.description }));
       const actions = ACTION_CATALOG_ITEMS
         .filter((a) => isPlatformCtx || a.category !== "piattaforma")
@@ -219,7 +221,7 @@ export function CreaAutomazioneAIDialog({ open, onOpenChange }: Props) {
             {tr("Crea automazione con l'AI")}
           </DialogTitle>
           <DialogDescription>
-            {tr("Descrivi cosa deve fare l'automazione. L'AI sceglie trigger e azioni dal catalogo e prepara una bozza che potrai rifinire nel builder.")}
+            {tr("Descrivi cosa deve fare l'automazione. L'AI sceglie da cosa parte e le azioni, e prepara una bozza che potrai rifinire.")}
           </DialogDescription>
         </DialogHeader>
 

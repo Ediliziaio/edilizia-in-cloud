@@ -8,7 +8,7 @@ import { alberoComputo, numeroVoce, tariffaVoce, type NodoComputo, type VoceComp
 import type { QuadroEconomico } from "./quadroEconomico";
 import { formatEuro } from "./computoStrutturato";
 import type { AllegatoPdfComputo } from "./allegatiLocali";
-import { calcolaIvaComputo, type ImpostazioniIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, righeIvaDocumento, type ImpostazioniIvaComputo } from "./ivaComputo";
 import { calcolaSconto, oneriSicurezza } from "./scontoComputo";
 import { arrotondaDecimale } from "./editorNativo";
 import { personalizzaDocumento } from "./personalizzaDocumento";
@@ -45,6 +45,8 @@ export interface IntestazioneComputo extends ImpostazioniIvaComputo {
   datiAzienda?: { partitaIva?: string | null; indirizzo?: string | null; email?: string | null; telefono?: string | null };
   datiCliente?: { codiceFiscale?: string; partitaIva?: string; email?: string; telefono?: string; indirizzo?: string; sdi?: string };
   colore?: string;
+  /** Il secondo colore (filetti, numeri, totali). La veste del modello, se lo sceglie, vince. Vuoto = come `colore`. */
+  coloreSecondario?: string | null;
   /** La veste del modello del computo dell'azienda (Impostazioni → Modelli preventivi): copertina, logo, premessa, firme, piè di pagina. */
   veste?: import("./modelloComputo").VesteComputo;
   /** Il cronoprogramma dei lavori: se ha fasi, esce in una pagina sua dopo il riepilogo. */
@@ -222,9 +224,9 @@ export async function esportaComputoXlsx(voci: VoceComputo[], intestazione: Inte
     riep.addRow({ c: "Totale dei lavori", i: lordo });
     if (sconto.importo > 0) riep.addRow({ c: testo(sconto.etichetta), i: -sconto.importo });
     riep.addRow({ c: "Imponibile", i: fiscale.imponibile });
-    const etichettaIva = fiscale.modalita === "non-applicabile" ? "IVA non applicabile"
-      : fiscale.iva == null ? "IVA da definire" : "IVA " + fiscale.aliquota?.toLocaleString("it-IT") + "%";
-    riep.addRow({ c: etichettaIva, i: fiscale.iva });
+    if (fiscale.righeIva.length > 1) for (const [c, i] of righeIvaDocumento(fiscale, n => n.toLocaleString("it-IT"))) riep.addRow({ c, i });
+    else riep.addRow({ c: fiscale.modalita === "non-applicabile" ? "IVA non applicabile"
+      : fiscale.iva == null ? "IVA da definire" : "IVA " + fiscale.aliquota?.toLocaleString("it-IT") + "%", i: fiscale.iva });
     if (fiscale.totale != null) riep.addRow({ c: "Totale preventivo", i: fiscale.totale }).font = { bold: true };
   }
   if (intestazione.quadro) {

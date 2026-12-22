@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { pdfDocumentoBlob } from "@/lib/fatturazione/generatePDF";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /**
  * L'anteprima della scheda documento mostra il PDF VERO (30/11/2026).
@@ -50,7 +51,7 @@ export function AnteprimaPdfDocumento({
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
 
-  const errore = isError ? (erroreQuery instanceof Error ? erroreQuery.message : String(erroreQuery)) : null;
+  const errore = isError ? messaggioErrore(erroreQuery) : null;
 
   if (errore) {
     return (

@@ -34,8 +34,10 @@ describe("agganci", () => {
 
   it("la home da computer lo conta tra le cose da sbloccare, solo per chi vede le email", () => {
     const regia = leggi("src/hooks/useRegiaOperativa.ts");
-    expect(regia).toContain("useDocumentiDaConfermareCount(companyId, !!permessi.canViewMarketingEmail)");
-    expect(regia).toContain("documentiDaConfermare: documenti.data ?? 0");
+    expect(regia).toContain("documenti: !!permessi.canViewMarketingEmail");
+    expect(regia).toContain("enabled: accessReady && allowed.documenti");
+    expect(regia).toContain('.eq("company_id", companyId!).eq("stato", "da_confermare").neq("tipo", TIPO_ALTRO)');
+    expect(regia.replace(/\s/g, "")).toContain('documentiDaConfermare:fonti.documenti.status==="ready"?documenti.data??null:null');
     expect(leggi("src/pages/azienda/CompanyDashboard.tsx")).toContain('to: "/azienda/email/documenti"');
   });
 

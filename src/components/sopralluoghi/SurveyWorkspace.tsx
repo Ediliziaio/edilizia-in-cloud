@@ -1,5 +1,7 @@
 import {
   forwardRef,
+  lazy,
+  Suspense,
   useImperativeHandle,
   useRef,
   useState,
@@ -48,6 +50,8 @@ import { DocumentoDalRilievo } from "./DocumentoDalRilievo";
 import { TipoSopralluogoBadge } from "./TipoSopralluogoBadge";
 import { TecnicoDalCommerciale } from "./TecnicoDalCommerciale";
 import { RilievoSuCarta } from "./RilievoSuCarta";
+// «Schizzo → pianta»: si porta dietro il disegno della pianta, quindi si carica solo quando la scheda lo mostra.
+const PiantaDelSopralluogo = lazy(() => import("./PiantaDelSopralluogo"));
 import { eSuCarta } from "@/lib/surveys/suCarta";
 import { SurveyMediaGallery } from "./SurveyMediaGallery";
 import { WindowSurveyVisual } from "./WindowSurveyVisual";
@@ -259,6 +263,8 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
     const detail = query.data,
       report = buildSurveyReport(detail),
       { survey } = report;
+    // Leggere lo schizzo e confermare i dubbi: chi può modificare il rilievo, finché non è firmato.
+    const puoLeggereSchizzo = !solaLettura && !survey.client_signature_at && (!access.field || ["draft", "in_progress"].includes(survey.status));
     const nextEditable = editing
       ? nextSurveyElement(detail, editing.id)
       : undefined;
@@ -659,6 +665,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 <SurveyOfficeReview detail={detail}/>
                 {/* Su carta (lotto 8): le foto e i PDF del foglio sono il rilievo. */}
                 {eSuCarta(survey) && <RilievoSuCarta detail={detail} canEdit={!solaLettura && !survey.client_signature_at && (!access.field || ["draft", "in_progress"].includes(survey.status))} />}
+                {eSuCarta(survey) && <Suspense fallback={null}><PiantaDelSopralluogo detail={detail} canEdit={puoLeggereSchizzo} ufficio={!access.field} /></Suspense>}
                 {!access.field && <RigheDelRilievo surveyId={survey.id} orderId={survey.order_id} />}
                 {survey.order_id && (
                   <PosizioniCommessaPanel
@@ -880,6 +887,11 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                           transcription={area.audio_transcription}
                           label={tr("Nota vocale: {testo}", { testo: area.name })}
                         />
+                        <div className="mt-3">
+                          <Suspense fallback={null}>
+                            <PiantaDelSopralluogo detail={detail} area={detail.areas.find((a) => a.id === area.id)} canEdit={puoLeggereSchizzo} ufficio={!access.field} />
+                          </Suspense>
+                        </div>
                         {detail.media.some(
                           (m) => m.area_id === area.id && !m.element_id,
                         ) && (
@@ -1071,7 +1083,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 {tr("Puoi continuare, conservare la bozza su questo browser o scartarla. I dati già salvati non cambiano.")}
               </AlertDialogDescription>
               {keepFailed && (
-                <p role="alert" className="text-sm text-orange-900">
+                <p role="alert" className="text-sm text-amber-900">
                   {tr("La bozza non può essere conservata completamente. Torna alla scheda: controlla le foto ancora da caricare e gli avvisi sul salvataggio locale.")}
                 </p>
               )}

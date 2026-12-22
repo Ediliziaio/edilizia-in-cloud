@@ -134,7 +134,7 @@ export function useMessaggiCliente(azienda: string | undefined) {
   const q = useLettura<MessaggioStudio>("studio_messaggi_cliente", { p_azienda: azienda }, !!azienda);
   return { ...q, assente: funzioneAssente(q.error) };
 }
-/** Colleghi disattivati, per riattivarli (proposta 20291218150000). Li legge solo chi può assegnare il lavoro. */
+/** Colleghi disattivati, per riattivarli (proposta 20291218160000). Li legge solo chi può assegnare il lavoro. */
 export interface CollegaDisattivato { user_id: string; nome: string; ruolo: string }
 export function useColleghiDisattivati(attiva: boolean) {
   const q = useLettura<CollegaDisattivato>("studio_colleghi_disattivati", {}, attiva);

@@ -3,7 +3,9 @@ import type {
   DashboardWidget,
   ResolveDashboardResult,
   ResolvedWidget,
+  WidgetFilter,
 } from "@/lib/dashboardBuilder/types";
+import { useWidgetArricchiti } from "@/lib/dashboardBuilder/useWidgetArricchiti";
 import { KpiCard } from "./widgets/KpiCard";
 import { ChartWidget } from "./widgets/ChartWidget";
 import { TableWidget } from "./widgets/TableWidget";
@@ -17,9 +19,13 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   layout: DashboardLayout;
   resolved?: ResolveDashboardResult["widgets"];
+  /** Il periodo scelto da chi guarda: serve a confronti, KPI calcolati e periodi bloccati. */
+  overrideFilters?: WidgetFilter | null;
   className?: string;
   rowHeight?: number;
   columns?: number;
+  /** Disegna come sul telefono (una colonna) qualunque sia lo schermo: serve all'anteprima dell'editor. */
+  impilato?: boolean;
 }
 
 /** Il testo del widget non riconosciuto, nella lingua di chi guarda. */
@@ -62,14 +68,18 @@ function renderWidget(widget: DashboardWidget, resolved: ResolvedWidget | undefi
 
 export function DashboardRenderer({
   layout,
-  resolved,
+  resolved: risoltiDalDatabase,
+  overrideFilters,
   className,
   rowHeight = 80,
   columns = 12,
+  impilato = false,
 }: Props) {
   const t = useT();
+  const { widgets: resolved } = useWidgetArricchiti({ layout, resolved: risoltiDalDatabase, overrideFilters });
   const widgets = layout?.widgets ?? [];
-  const isMobile = useIsMobile();
+  const schermoStretto = useIsMobile();
+  const isMobile = schermoStretto || impilato;
   const orderedWidgets = isMobile
     ? [...widgets].sort((a, b) => (a.y ?? 0) - (b.y ?? 0) || (a.x ?? 0) - (b.x ?? 0))
     : widgets;

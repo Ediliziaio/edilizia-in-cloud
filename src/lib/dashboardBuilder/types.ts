@@ -43,6 +43,10 @@ export type BreakdownDim =
 export type Aggregation = "sum" | "avg" | "count" | "min" | "max" | "none";
 
 export type PeriodPreset =
+  | "today"
+  | "yesterday"
+  | "this_week"
+  | "this_year"
   | "this_month"
   | "last_month"
   | "this_quarter"
@@ -60,6 +64,8 @@ export interface WidgetFilter {
   to?: string;
   status_id?: string | null;
   customer_id?: string | null;
+  /** Il widget resta sul SUO periodo anche quando chi guarda ne sceglie un altro per la dashboard. */
+  lockPeriod?: boolean;
   [extra: string]: unknown;
 }
 
@@ -67,6 +73,17 @@ export interface ColorRule {
   if: string; // expr-eval expression over { value, previous }
   color: string; // tailwind class or hex
   label?: string;
+}
+
+/**
+ * Soglie di colore di un widget numerico (vedi soglie.ts). Tutto opzionale: senza, il
+ * widget si vede come prima. Verso normale: sotto `low` «male», da `high` in su «bene».
+ */
+export interface WidgetThresholds {
+  low?: number;
+  high?: number;
+  /** Più basso è meglio (costi, scaduto). Non scelto: segue il senso della metrica. */
+  lowerIsBetter?: boolean;
 }
 
 export interface WidgetConfig {
@@ -82,10 +99,13 @@ export interface WidgetConfig {
     suffix?: string;
   };
   colorRules?: ColorRule[];
+  /** Scheda KPI e riquadro numero: soglie di colore. L'obiettivo è `target`. */
+  thresholds?: WidgetThresholds;
   title?: string;
   subtitle?: string;
-  // Formula engine (campi calcolati)
-  formula?: string; // es. "value / 1000"
+  /** KPI calcolato: formula sulle metriche, es. "{opportunities_won} / {leads_new} * 100".
+   *  Vale al posto di `metric` (vedi formulaEngine.ts). */
+  formula?: string;
   // Per widget testo
   markdown?: string;
   text?: string;
@@ -132,6 +152,11 @@ export interface MetricResultMeta {
   period_from: string | null;
   period_to: string | null;
   generated_at: string;
+  /** Valore del periodo di confronto, quando il widget lo chiede (calcolato da useWidgetArricchiti). */
+  previous_value?: number | null;
+  /** Intervallo del confronto, per dirlo a schermo. */
+  previous_from?: string | null;
+  previous_to?: string | null;
 }
 
 export interface BreakdownRow {
@@ -206,6 +231,8 @@ export interface ResolvedWidget {
   error?: string;
   metric?: string;
   reason?: string;
+  /** Per un KPI calcolato: perché il risultato non c'è (divisione per zero, dato mancante). */
+  nonDisponibile?: string;
 }
 
 export interface ResolveDashboardResult {

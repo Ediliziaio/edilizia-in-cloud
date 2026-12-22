@@ -23,9 +23,13 @@ import type { ListinoPrezzo, TipoImpianto, TipoIntervento } from "../types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function ListinoDialog({
-  open, onClose, editing, companyId, tipiImpianto, tipiIntervento, onSaved,
+  open, onClose, editing, companyId, tipiImpianto, tipiIntervento, onSaved, incrocio, onDelete,
 }: {
   open: boolean; onClose: () => void; editing: ListinoPrezzo | null;
+  /** Dalla griglia: impianto e intervento dell'incrocio cliccato, già scelti. */
+  incrocio?: { impiantoId: string; interventoId: string };
+  /** Se c'è, la finestra di un prezzo esistente ha anche «Elimina». */
+  onDelete?: () => void;
   companyId: string;
   tipiImpianto: TipoImpianto[];
   tipiIntervento: TipoIntervento[];
@@ -36,8 +40,8 @@ export function ListinoDialog({
   const focusReturn = useDialogFocusReturn();
   const pendingRef = useRef(false);
   const handleClose = () => { if (!pendingRef.current) onClose(); };
-  const [impiantoId, setImpiantoId] = useState(editing?.tipo_impianto_id ?? "");
-  const [interventoId, setInterventoId] = useState(editing?.tipo_intervento_id ?? "");
+  const [impiantoId, setImpiantoId] = useState(editing?.tipo_impianto_id ?? incrocio?.impiantoId ?? "");
+  const [interventoId, setInterventoId] = useState(editing?.tipo_intervento_id ?? incrocio?.interventoId ?? "");
   const [prezzo, setPrezzo] = useState(String(editing?.prezzo_base ?? ""));
   const [iva, setIva] = useState(String(editing?.iva_percentuale ?? "22"));
   const [unita, setUnita] = useState(editing?.unita ?? "intervento");
@@ -174,6 +178,11 @@ export function ListinoDialog({
           </div>
         </fieldset>
         <DialogFooter>
+          {editing && onDelete && (
+            <Button variant="ghost" disabled={saving} onClick={onDelete} className="text-destructive hover:text-destructive sm:mr-auto">
+              {tr("Elimina prezzo")}
+            </Button>
+          )}
           <Button variant="outline" disabled={saving} onClick={handleClose}>{tr("Annulla")}</Button>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? tr("Salvataggio...") : tr("Salva")}

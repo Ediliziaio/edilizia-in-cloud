@@ -135,3 +135,30 @@ it("modifica il limite di un'eccezione esistente senza ricrearla se è stata rim
   await vi.waitFor(() => expect(demo.update).toHaveBeenCalledWith("company_feature_overrides", expect.objectContaining({ limit_value: 8 })));
   expect(demo.upsert).not.toHaveBeenCalled();
 });
+
+it("conta le aziende che hanno davvero la funzionalità e chiede conferma prima di cambiare il valore di base", async () => {
+  open();
+  // «Preventivi» è attiva di base: nessuna eccezione, ma la hanno entrambe le aziende.
+  expect(await screen.findByText("2 di 2")).toBeTruthy();
+  expect(screen.getByText("2 di base")).toBeTruthy();
+  fireEvent.click(screen.getByRole("switch", { name: "Attiva di base Preventivi" }));
+  const alert = await screen.findByRole("alertdialog");
+  expect(alert.textContent).toContain("2 aziende su 2 la perderanno subito");
+  expect(demo.update).not.toHaveBeenCalled();
+  fireEvent.click(within(alert).getByRole("button", { name: "Disattiva di base" }));
+  await vi.waitFor(() => expect(demo.update).toHaveBeenCalledWith("platform_feature_flags", { default_value: false }));
+});
+
+it("salva la scadenza solo all'uscita dal campo e vale per tutto il giorno", async () => {
+  demo.updateResult = { id: "override-b" };
+  open();
+  fireEvent.click((await screen.findAllByRole("button", { name: "Gestisci aziende" }))[0]);
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getAllByRole("button", { name: "Avanzate" })[1]);
+  const scadenza = within(dialog).getByLabelText("Scadenza");
+  fireEvent.change(scadenza, { target: { value: "2098-05-20" } });
+  expect(demo.update).not.toHaveBeenCalled();
+  fireEvent.blur(scadenza);
+  await vi.waitFor(() => expect(demo.update).toHaveBeenCalledWith("company_feature_overrides",
+    expect.objectContaining({ expires_at: new Date("2098-05-20T23:59:59").toISOString() })));
+});

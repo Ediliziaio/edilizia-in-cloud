@@ -1238,7 +1238,7 @@ function ScadenzaCell({ iso, chiuso = false }: { iso: string | null | undefined;
   if (chiuso) return <span className="text-sm tabular-nums text-muted-foreground">{formatScadenza(iso)}</span>;
   const styles: Record<ScadenzaBucket, string> = {
     scaduto: "bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300",
-    oggi: "bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-950 dark:text-orange-300",
+    oggi: "bg-allerta-100 text-allerta-800 border-allerta-300 dark:bg-allerta-950 dark:text-allerta-300",
     settimana: "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/50 dark:text-amber-300",
     futuro: "bg-muted text-muted-foreground border-transparent",
     nessuna: "",
@@ -1297,7 +1297,7 @@ function BadgeMerceRichiami({ ticket }: { ticket: Record<string, unknown> }) {
         </Badge>
       )}
       {merceStato === "da_ordinare" && (
-        <Badge className="bg-orange-100 text-orange-800 border border-orange-200 text-[10px] px-1.5 py-0">
+        <Badge className="bg-allerta-100 text-allerta-800 border border-allerta-200 text-[10px] px-1.5 py-0">
           Materiale da ordinare
         </Badge>
       )}
@@ -1414,7 +1414,7 @@ function DesktopTicketRow({
   const bucketS = bucketScadenza(scadenza);
   const isOverdue = (bucketS === "scaduto" || bucketS === "oggi") && !TICKET_STATI_CHIUSI.includes(ticket.status as never);
   return (
-    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10", isOverdue && !isUrgent && "bg-orange-50/50 dark:bg-orange-950/10")}>
+    <TableRow tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && e.key==="Enter") apri(ticket.id)}} onClick={() => apri(ticket.id)} className={cn("cursor-pointer", isUrgent && "bg-red-50/50 dark:bg-red-950/10", isOverdue && !isUrgent && "bg-amber-50/50 dark:bg-amber-950/10")}>
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Checkbox checked={selected} onCheckedChange={onToggleSelected} aria-label={t("Seleziona {subject}", { subject: String(ticket.subject ?? "") })} />
       </TableCell>

@@ -1,1 +1,1 @@
-export const BANKING_QUERY_KEYS = ["bank-movimenti-workspace", "bank-workspace-accounts", "bank-connections", "bank-accounts", "bank-transactions", "treasury", "cashflow", "bank-account-selection", "bank-sync-runs"];
+export const BANKING_QUERY_KEYS = ["costi-bank-saldi", "costi-bank-debits", "costi-verifica-banca", "bank-movimenti-workspace", "bank-workspace-accounts", "bank-connections", "bank-accounts", "bank-transactions", "treasury", "cashflow", "bank-account-selection", "bank-sync-runs"];

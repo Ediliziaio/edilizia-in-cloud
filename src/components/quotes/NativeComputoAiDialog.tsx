@@ -18,7 +18,7 @@ export type NativeComputoAiContext = {
 function NativeDraftPreview({ context, document, rows, error }: { context: NativeComputoAiContext; document: ChatDocument; rows: NativeComputoRow[]; error?: string }) {
   const t = useT();
   return <section className="rounded-2xl border bg-white p-4" aria-label={t("Anteprima modello {modulo}", { modulo: context.module })}><h2 className="font-semibold text-blue-950">{context.title}</h2><p className="mb-3 mt-1 text-xs text-slate-500">{t("PDF del modello già selezionato · anteprima della bozza, nessun salvataggio")}</p>
-    {error ? <p role="alert" className="text-sm text-orange-800">{error}</p> : <div className="h-[65dvh] min-h-[320px]"><PdfBlobLivePreviewPanel
+    {error ? <p role="alert" className="text-sm text-amber-800">{error}</p> : <div className="h-[65dvh] min-h-[320px]"><PdfBlobLivePreviewPanel
       renderBlobUrl={() => nativeComputoPreview(context.module, { progetto: context.project, computo: rows, template: context.template, media: context.media })}
       depsKey={JSON.stringify([context, rows])} debounceMs={1000} downloadFileName={`Bozza-${context.module}.pdf`} /></div>}
     <p className="mt-3 text-xs text-slate-500">{t("{n} proposte fuori dal documento. Cliente, IVA e condizioni restano quelli del wizard.", { n: document.lines.filter(row => !chatDraftLineSelected(row)).length })}</p>

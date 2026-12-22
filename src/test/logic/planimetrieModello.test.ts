@@ -113,3 +113,15 @@ describe("modello della planimetria", () => {
     expect(originePeggiore()).toBe("rilevata");
   });
 });
+
+it("rifiuta note malformate prima che entrino nel prospetto o nel PDF", () => {
+  const p = stanzaSemplice();
+  const locale = p.livelli[0].fatto.locali[0];
+  locale.finiture = { noteMestieri: { idraulico: "Controllare lo scarico" } };
+  expect(validaPlanimetria(p).ok).toBe(true);
+  const casiNonValidi: unknown[] = [[], { idraulico: 12 }, { altro: "test" }, null];
+  for (const noteMestieri of casiNonValidi) {
+    Object.assign(locale.finiture, { noteMestieri });
+    expect(validaPlanimetria(p).ok).toBe(false);
+  }
+});

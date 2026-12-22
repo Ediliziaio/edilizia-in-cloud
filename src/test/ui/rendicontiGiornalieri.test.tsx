@@ -482,6 +482,16 @@ it("commessa appena creata con tariffa solo del committente, conserva il riferim
   }));
 });
 
+it("Mendicino recupera 35 euro anche con gruppo posa senza confondere le ditte", async () => {
+  const { tariffaOreIniziale, campiDaPredefinita } = await import("@/lib/rendiconti/rendicontiGiornalieri");
+  const voce = {categoria:"posa",descrizione:"Ore in economia operai",tariffa_id:"ore",unita:"h",prezzo:35,fonte:"generale"};
+  const ditte = Array.from({length:5},(_,i)=>({...voce,descrizione:"Ore in economia subappaltatore - "+i,tariffa_id:String(i)}));
+  for (const [voci, atteso] of [[[voce,...ditte],35], [ditte,null], [[voce,{...voce,tariffa_id:"altra",prezzo:40}],null]] as const) {
+    m.rpc.mockResolvedValueOnce({data:[]}).mockResolvedValueOnce({data:voci});
+    expect(campiDaPredefinita(await tariffaOreIniziale("o","2026-12-16")).prezzo_unitario).toBe(atteso);
+  }
+});
+
 it("non indovina la tariffa tra più prezzi di manodopera", async () => {
   const { tariffaOreIniziale } = await import("@/lib/rendiconti/rendicontiGiornalieri");
   m.rpc.mockResolvedValueOnce({ data: [25, 32].map(prezzo => ({ tipo: "manodopera", prezzo, appalto_tariffa_id: String(prezzo) })) });

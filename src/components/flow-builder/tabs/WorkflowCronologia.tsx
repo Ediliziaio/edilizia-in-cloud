@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { format, formatDistanceToNow } from "date-fns";
 import { statoRegistro } from "@/lib/automazioniRegistro";
+import { ACTION_MAP } from "@/lib/flow-node-catalog";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -44,10 +46,22 @@ const NODE_ICON: Record<string, React.ReactNode> = {
   end:       <XCircle className="h-3 w-3 text-muted-foreground" />,
 };
 
-function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
+const NOME_PASSO: Record<string, string> = {
+  trigger: "Partenza", action: "Azione", condition: "Condizione", delay: "Attesa", goal: "Obiettivo", end: "Fine",
+};
+
+/** Il nome dell'azione eseguita («Crea attività»), non il tipo tecnico del passo. */
+function nomePasso(step: { node_type?: string; input_json?: { config?: Record<string, unknown> } }): string {
+  const config = step.input_json?.config;
+  const azione = step.node_type === "action" ? ACTION_MAP[String(config?.item_id ?? config?.action_type ?? "")] : undefined;
+  return azione?.label ?? NOME_PASSO[step.node_type ?? ""] ?? "Passo";
+}
+
+/** `aggiornato`: quando l'iscrizione avanza, il percorso già aperto si rilegge. */
+function ContactJourney({ enrollmentId, aggiornato }: { enrollmentId: string; aggiornato?: string | null }) {
   const t = useT();
   const { data: steps = [], isLoading } = useQuery({
-    queryKey: ["enrollment-journey", enrollmentId],
+    queryKey: ["enrollment-journey", enrollmentId, aggiornato ?? ""],
     queryFn: async () => {
       const { data } = await (supabase as any)
         .from("automation_execution_log")
@@ -93,7 +107,7 @@ function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
               </div>
               <div className="flex-1 min-w-0 pb-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-medium capitalize">{step.node_type}</span>
+                  <span className="text-xs font-medium">{t(nomePasso(step))}</span>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
                     step.status === "success"
                       ? "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400"
@@ -112,9 +126,6 @@ function ContactJourney({ enrollmentId }: { enrollmentId: string }) {
                   <p className={`text-[10px] mt-0.5 truncate ${statoRegistro(step.status).tono === "errore" ? "text-destructive" : "text-muted-foreground"}`}>
                     {step.error_message}
                   </p>
-                )}
-                {step.output_json?.action && (
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{t("Azione: {action}", { action: String(step.output_json.action ?? "") })}</p>
                 )}
               </div>
             </div>
@@ -231,7 +242,7 @@ export function EnrollContactDialog({
       queryClient.invalidateQueries({ queryKey: ["flow-enrollment-count", flowId] });
       handleClose();
     } catch (e: any) {
-      toast.error("Errore iscrizione: " + e.message);
+      toast.error("Iscrizione non riuscita", { description: messaggioErrore(e) });
     } finally {
       enrollLock.current = false;
       setEnrolling(false);
@@ -260,7 +271,7 @@ export function EnrollContactDialog({
         <div className="space-y-4 pt-1">
           {!triggerEvent && (
             <div className="rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
-              {t("Nessun trigger configurato — il flusso deve avere un trigger per poter iscrivere contatti.")}
+              {t("Nessuna partenza scelta — senza, il flusso non può far entrare contatti.")}
             </div>
           )}
           {triggerEvent&&!manualAllowed&&<p role="status" className="text-xs text-muted-foreground">{t("Questo flusso richiede un evento operativo reale. Non può essere avviato iscrivendo un contatto a mano.")}</p>}
@@ -445,7 +456,7 @@ export function WorkflowCronologia({ flowId }: Props) {
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments-stats", flowId] });
       queryClient.invalidateQueries({ queryKey: ["flow-enrollment-count", flowId] });
     },
-    onError: (e: any) => toast.error("Errore: " + e.message),
+    onError: (e: any) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 
   // Bulk pause mutation
@@ -463,7 +474,7 @@ export function WorkflowCronologia({ flowId }: Props) {
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments", flowId] });
       queryClient.invalidateQueries({ queryKey: ["flow-enrollments-stats", flowId] });
     },
-    onError: (e: any) => toast.error("Errore: " + e.message),
+    onError: (e: any) => toast.error("Operazione non riuscita", { description: messaggioErrore(e) }),
   });
 
   const rows = data?.rows ?? [];
@@ -710,7 +721,7 @@ export function WorkflowCronologia({ flowId }: Props) {
                     {isExpanded && (
                       <TableRow key={`${row.id}-journey`} className="bg-muted/10 hover:bg-muted/10">
                         <TableCell colSpan={7} className="p-0">
-                          <ContactJourney enrollmentId={row.id} />
+                          <ContactJourney enrollmentId={row.id} aggiornato={row.updated_at} />
                         </TableCell>
                       </TableRow>
                     )}

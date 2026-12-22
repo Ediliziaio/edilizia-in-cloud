@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ScegliUnita } from "./ComputoUnitaCampo";
 import { Calculator, ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Pencil, Plus, Ruler, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -196,7 +197,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
                     <span className="text-[10px] tabular-nums text-slate-400 max-md:hidden">{String(c.numero).padStart(2, "0")}</span>
                     <h4 className="min-w-0 flex-1 break-words text-left text-sm font-semibold md:truncate md:text-[13px]" title={c.nome}>{c.nome}</h4>
                     <span className="shrink-0 text-left text-xs font-normal text-slate-500 max-md:col-start-2 max-md:row-start-2">
-                      {c.righe.length} {c.righe.length === 1 ? t("voce") : t("voci")}{parziale && <span className="ml-1 text-amber-700">{t("· Parziale")}</span>}
+                      {c.righe.length} {c.righe.length === 1 ? t("voce") : t("voci")}{parziale && <span className="ml-1 text-amber-700">{t("· da completare")}</span>}
                     </span>
                     <strong className="pr-1 text-right text-xs tabular-nums max-md:col-span-2 max-md:col-start-3 max-md:row-start-2 md:min-w-[85px]">{formatEuro(totaleCapitolo(c))} €</strong>
                     <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-slate-500 max-md:col-start-3 max-md:row-start-1 max-md:h-9 max-md:w-9" title={t("Rinomina capitolo")} aria-label={t("Rinomina capitolo {nome}", { nome: String(c.nome ?? "") })} onClick={() => apri(c.nome)}><Pencil className="h-3.5 w-3.5" /></Button>
@@ -238,7 +239,10 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
                         </td>
                         <td className="min-w-0 align-middle md:p-1">
                           <span aria-hidden="true" className={ETICHETTA_CAMPO}>U.M.</span>
-                          <Input aria-label={t("Unità voce {indice}", { indice: indice + 1 })} maxLength={40} className={CAMPO_VOCE} value={voce.unita} placeholder="U.M." onChange={e => onModifica(voce.id, { unita: e.target.value, corpo: ["corpo", "a corpo"].includes(e.target.value.trim().toLowerCase()) })} />
+                          <div className="group/um relative">
+                            <Input aria-label={t("Unità voce {indice}", { indice: indice + 1 })} maxLength={40} className={`${CAMPO_VOCE} pr-6`} value={voce.unita} placeholder="U.M." onChange={e => onModifica(voce.id, { unita: e.target.value, corpo: ["corpo", "a corpo"].includes(e.target.value.trim().toLowerCase()) })} />
+                            <ScegliUnita etichetta={t("Scegli unità voce {indice}", { indice: indice + 1 })} valore={voce.unita} onScegli={unita => onModifica(voce.id, { unita, corpo: ["corpo", "a corpo"].includes(unita) })} />
+                          </div>
                         </td>
                         <td className="min-w-0 align-middle md:p-1">
                           <span aria-hidden="true" className={ETICHETTA_CAMPO}>{t("Quantità")}</span>

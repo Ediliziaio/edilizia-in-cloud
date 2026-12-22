@@ -1,6 +1,7 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { openWarehouseDocument } from "@/lib/magazzino/allegatiMagazzino";
 import { useState } from "react";
+import { DocumentiInPopupSeServe } from "@/components/orders/DocumentiInPopup";
 import { useQuery } from "@tanstack/react-query";
 import { formatCurrency } from "@/lib/formatters";
 import { Link } from "react-router-dom";
@@ -327,7 +328,8 @@ export default function WarehouseItemDetailDialog({
         : null;
 
   return (
-    <>
+    // «Apri DDT» e il numero dell'ordine portavano via e chiudevano la scheda: ora si aprono sopra (18/12/2026).
+    <DocumentiInPopupSeServe>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-2xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
           {/* Header sticky */}
@@ -695,6 +697,6 @@ export default function WarehouseItemDetailDialog({
           />
         </>
       )}
-    </>
+    </DocumentiInPopupSeServe>
   );
 }

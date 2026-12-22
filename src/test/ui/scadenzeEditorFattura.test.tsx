@@ -4,6 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorPagamentoSection } from '@/pages/azienda/fatturazione/editor/EditorPagamentoSection';
 import { editorReducer, useEditorState, type EditorState } from '@/pages/azienda/fatturazione/editor/useEditorState';
 import type { DocumentoFiscale } from '@/types/fatturazione';
+import { generateXML } from '../../../supabase/functions/_shared/generateXML';
+import { ogniXmlNelloSchema } from '../helpers/xsdSuOgniXml';
+
+// Ogni XML generato qui passa dallo schema XSD ufficiale FatturaPA 1.2.2.
+vi.mock('../../../supabase/functions/_shared/generateXML', async (originale) =>
+  (await import('../helpers/xsdSuOgniXml')).conRegistro(await originale()));
+ogniXmlNelloSchema();
 
 const fake = vi.hoisted(() => ({ salva: vi.fn() }));
 vi.mock('@/hooks/useAnagraficaAzienda', () => ({ useAnagraficaAzienda: (): { data: null } => ({ data: null }) }));
@@ -34,6 +41,27 @@ describe('scadenze nell’editor fatture',()=>{
   fireEvent.click(screen.getByRole('button',{name:/^30\/60$/}));
   expect(leggi().scadenze_pagamento?.map(r=>[r.data_scadenza,r.importo])).toEqual([['2027-01-03',50.01],['2027-02-02',50]]);
   expect(leggi().data_scadenza).toBe('2027-01-03');
+ });
+ it('60/90 fa due rate a 60 e 90 giorni dalla fattura, ripartite ai centesimi',()=>{
+  const leggi=monta({totale_da_pagare:100.01});
+  fireEvent.click(screen.getByRole('button',{name:/^60\/90$/}));
+  expect(leggi().scadenze_pagamento?.map(r=>[r.data_scadenza,r.importo])).toEqual([['2027-02-02',50.01],['2027-03-04',50]]);
+  expect(leggi().data_scadenza).toBe('2027-02-02');
+ });
+ it('le rate del 60/90 arrivano nell’XML: bonifico a rate (TP01), due scadenze con date e importi, conto su entrambe',()=>{
+  const leggi=monta({totale_da_pagare:122,iban_pagamento:'IT60X0542811101000000123456',nome_banca:'Banca sintetica'});
+  fireEvent.click(screen.getByRole('button',{name:/^60\/90$/}));
+  const doc=leggi();
+  const xml=generateXML({...doc,
+    riepilogo_iva:[{aliquota:'22',imponibile:100,imposta:22,esigibilita:'I'}],
+    cliente_snapshot:{ragione_sociale:'Cliente sintetico',partita_iva:'01234567890',indirizzo_nazione:'IT',indirizzo_via:'Via Verdi 1',indirizzo_cap:'00100',indirizzo_comune:'Roma'}},
+   {ragione_sociale:'Impresa sintetica',partita_iva:'09876543210',regime_fiscale:'RF01',indirizzo_via:'Via Roma 1',indirizzo_cap:'00100',indirizzo_comune:'Roma'},'00001');
+  const pagamento=xml.slice(xml.indexOf('<DatiPagamento>'),xml.lastIndexOf('</DatiPagamento>'));
+  expect(pagamento.match(/<DatiPagamento>/g)).toHaveLength(1);
+  expect(pagamento).toContain('<CondizioniPagamento>TP01</CondizioniPagamento>');
+  expect([...pagamento.matchAll(/<DataScadenzaPagamento>([^<]+)<\/DataScadenzaPagamento>\s*<ImportoPagamento>([^<]+)</g)].map(r=>[r[1],r[2]])).toEqual([['2027-02-02','61.00'],['2027-03-04','61.00']]);
+  expect(pagamento.match(/<ModalitaPagamento>MP05<\/ModalitaPagamento>/g)).toHaveLength(2);
+  expect(pagamento.match(/<IBAN>IT60X0542811101000000123456<\/IBAN>/g)).toHaveLength(2);
  });
  it('aggiungere una scadenza usa il residuo, non di nuovo l’intero documento',()=>{
   const leggi=monta({ scadenze_pagamento:[{numero_rata:1,data_scadenza:'2027-01-03',importo:50,metodo_pagamento:'MP05',pagato:false}] });

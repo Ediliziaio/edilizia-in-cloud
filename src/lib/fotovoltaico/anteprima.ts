@@ -161,8 +161,7 @@ function detrazioneDelCalcolo(scenario: Record<string, unknown>): DetrazioneAnte
   };
 }
 
-export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaFv): AnteprimaPreventivo {
-  const oggi = opzioni.oggi ?? new Date();
+export function economiaOffertaFv(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaFv) {
   const ivaAliquota = aliquotaIvaFv(d.iva_aliquota);
 
   const componenti = righeComponentiFv(d, opzioni.listino);
@@ -188,6 +187,13 @@ export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAntepr
     margineMinPct: regole.margineMinPct,
     ivaAliquota,
   });
+
+  return { ivaAliquota, componenti, manodopera, servizi, haQualcosaDaSommare, prezzo };
+}
+
+export function anteprimaFotovoltaico(d: DatiAnteprimaFv, opzioni: OpzioniAnteprimaFv): AnteprimaPreventivo {
+  const oggi = opzioni.oggi ?? new Date();
+  const { ivaAliquota, componenti, manodopera, servizi, haQualcosaDaSommare, prezzo } = economiaOffertaFv(d, opzioni);
 
   // ── righe ──
   const impianto = componenti.filter((r) => !(r.categoria === "altro" && r.unita_misura !== "kit"));

@@ -99,7 +99,7 @@ export function TriggerConditionBuilder({ triggerCategory, filters, onChange, er
     return (
       <div className="space-y-2">
         {customError&&<p role="alert" className="text-xs text-destructive">{t("Impossibile leggere i campi personalizzati. Riprova prima di pubblicare.")}</p>}
-        <p className="text-xs text-muted-foreground">{t("Nessun filtro configurato. Aggiungi una condizione per filtrare quando il trigger si attiva.")}</p>
+        <p className="text-xs text-muted-foreground">{t("Nessun filtro. Aggiungi una condizione per scegliere in quali casi il flusso parte.")}</p>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="text-xs h-7" onClick={addCondition}>
             <Plus className="h-3 w-3 mr-1" /> {t("Aggiungi Filtro")}

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+import { chiaveAffidamenti } from "@/lib/subappaltatori/affidamentiCommessa";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getCachedTokens } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,12 +26,63 @@ function registroNelBrowser(chiave: string) {
   }
 }
 
+// Una sola sottoscrizione per commessa anche con più finestre aperte.
+// Il segnale non contiene dati di lavoro. Le letture passano sempre per RPC e RLS.
+type Canale = ReturnType<typeof supabase.channel>;
+const canali = new Map<string, {
+  channel: Canale;
+  connesso: boolean;
+  ascoltatori: Set<() => void>;
+}>();
+
 export function useRegistroSubappaltoLocale(companyId: string, orderId: string, userId: string | undefined) {
   const disponibile = !!userId;
   const demoIsolata = import.meta.env.DEV && import.meta.env.VITE_CANTIERE_ISOLATO === "true";
   const chiave = ["registro-subappalto-locale", companyId, orderId, userId] as const;
   const chiavePrecedente = `eic:subappalto:v1:${userId}:${companyId}:${orderId}`;
   const qc = useQueryClient();
+
+  const versione = useRef<number | undefined>(undefined);
+  const topic = `subappalto:${companyId}:${orderId}`;
+
+  useEffect(() => {
+    versione.current = undefined;
+    if (!disponibile || !companyId || !orderId || demoIsolata || typeof supabase.channel !== "function") return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ricevi = () => {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void qc.invalidateQueries({queryKey: ["registro-subappalto-locale", companyId, orderId, userId]});
+        void qc.invalidateQueries({queryKey: ["affida-contratto-commessa", companyId, orderId]});
+        void qc.invalidateQueries({queryKey: chiaveAffidamenti(orderId)});
+      }, 180);
+    };
+    let gruppo = canali.get(topic);
+    if (!gruppo) {
+      const channel = supabase.channel(topic);
+      const entry = {channel, connesso:false, ascoltatori:new Set<typeof ricevi>()};
+      gruppo = entry;
+      canali.set(topic, entry);
+      const refresh = () => entry.ascoltatori.forEach(fn => fn());
+      channel.on("broadcast", {event:"aggiornato"}, refresh)
+        .on("postgres_changes", {event:"*", schema:"public", table:"contratti_subappalto", filter:`order_id=eq.${orderId}`}, refresh)
+        .on("postgres_changes", {event:"*", schema:"public", table:"subappalto_segnali", filter:`ordine=eq.${orderId}`}, refresh)
+        .subscribe(status => {
+          entry.connesso = status === "SUBSCRIBED";
+          refresh();
+        });
+    }
+    gruppo.ascoltatori.add(ricevi);
+    return () => {
+      clearTimeout(timer);
+      gruppo.ascoltatori.delete(ricevi);
+      if (!gruppo.ascoltatori.size) {
+        canali.delete(topic);
+        void supabase.removeChannel(gruppo.channel);
+      }
+    };
+  }, [topic, companyId, orderId, userId, disponibile, demoIsolata, qc]);
 
   async function richiesta(op?: OperazioneSubappalto): Promise<ArchivioSubappalto> {
     if (!demoIsolata) {
@@ -63,6 +116,7 @@ export function useRegistroSubappaltoLocale(companyId: string, orderId: string, 
 
   const query = useQuery({
     queryKey: chiave, enabled: disponibile, retry: false, staleTime: 5000,
+    refetchInterval: () => canali.get(topic)?.connesso ? 30000 : 5000,
     refetchOnWindowFocus: "always", meta: { volatile: true },
     structuralSharing: (precedente: ArchivioSubappalto | undefined, nuova: ArchivioSubappalto) =>
       precedente && precedente.versione > nuova.versione ? precedente : nuova,
@@ -79,10 +133,24 @@ export function useRegistroSubappaltoLocale(companyId: string, orderId: string, 
     },
   });
 
+  useEffect(() => {
+    const corrente = query.data?.versione;
+    if (corrente === undefined) return;
+    if (versione.current !== undefined && corrente !== versione.current) {
+      void qc.invalidateQueries({queryKey: ["affida-contratto-commessa", companyId, orderId]});
+      void qc.invalidateQueries({queryKey: chiaveAffidamenti(orderId)});
+    }
+    versione.current = corrente;
+  }, [query.data?.versione, companyId, orderId, qc]);
+
   const modifica = useMutation({
     mutationFn: richiesta,
-    onSuccess: (dati) => qc.setQueryData<ArchivioSubappalto>(chiave, (precedente) =>
-      precedente && precedente.versione > dati.versione ? precedente : dati),
+    onSuccess: (dati) => {
+      const gruppo = canali.get(topic);
+      if (gruppo?.connesso) void gruppo.channel.send({type:"broadcast", event:"aggiornato", payload:{}}).catch((): void => { /* recupero con la lettura periodica */ });
+      qc.setQueryData<ArchivioSubappalto>(chiave, (precedente) =>
+      precedente && precedente.versione > dati.versione ? precedente : dati);
+    },
     onError: (e) => { if (e instanceof ErroreArchivio && e.stato === 409) void qc.invalidateQueries({ queryKey: chiave }); },
   });
   return {

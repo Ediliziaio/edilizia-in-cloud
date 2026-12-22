@@ -153,6 +153,7 @@ async function anteprimaRendicontoAppalto(config: ModelloPdf, company: AziendaDo
         name: company.business_name || company.name,
         logo_url: company.logo_url ?? null,
         colore: company.brand_primary_color ?? null,
+        coloreSecondario: company.brand_secondary_color ?? null,
       },
       committente: {
         ragione_sociale: "Committente di esempio S.r.l.",
@@ -226,6 +227,7 @@ export async function anteprimaModello(
       branding: {
         logoUrl: company.logo_url ?? undefined,
         primaryColor: company.brand_primary_color || branding.primaryColor,
+        secondaryColor: company.brand_secondary_color ?? null,
         hidePoweredBy: branding.hidePoweredBy,
         platformName: branding.platformName,
       },

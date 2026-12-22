@@ -11,6 +11,9 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  *   - «Importa da costi e fornitori» aggiunge le categorie usate ma mancanti dall'elenco, senza toccare i costi.
  *   - La modifica segue la visibilità di «Costi» (modificaSegueVisibilita): in sola lettura non ci sono comandi.
  *   - Gli errori sono sempre in italiano: mai il testo del database.
+ *   - Ogni conto ha la sua «Voce del conto economico del cantiere» (18/12/2026): materiali, noleggi,
+ *     struttura… La proposta di serie si vede nella tendina; si salva una riga (conti_costo_voce_cantiere)
+ *     solo quando l'azienda sceglie altro. Anche i conti usati nei costi ma non in elenco si abbinano qui.
  */
 
 import { useState, useMemo, useCallback } from "react";
@@ -46,6 +49,8 @@ import { puoModificareCosti } from "@/lib/permessi/modificaSegueVisibilita";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { SceltaVoceCantiere } from "@/components/costi/SceltaVoceCantiere";
+import { useSalvaVoceCantiere, useVociCantiereAzienda } from "@/hooks/useVociCantiereAzienda";
 
 interface CostCategory {
   id: string;
@@ -101,6 +106,12 @@ export default function SettingsCostCategories() {
   const [sortMode, setSortMode] = useState<SortMode>("name");
   const [importOpen, setImportOpen] = useState(false);
   const [regoleAperte, setRegoleAperte] = useState(false);
+  const vociCantiere = useVociCantiereAzienda(companyId);
+  const salvaVoce = useSalvaVoceCantiere(companyId);
+  const sceltaVoce = (conto: string) => (
+    <SceltaVoceCantiere conto={conto} mappa={vociCantiere.mappa} modifica={puoModificare} tabellaPresente={vociCantiere.tabellaPresente}
+      salvando={salvaVoce.isPending} onSalva={(voce) => salvaVoce.mutateAsync({ conto, voce })} />
+  );
 
   const {
     data: categories = [],
@@ -423,6 +434,9 @@ export default function SettingsCostCategories() {
             {t("Le categorie con cui dividi i costi (affitto, utenze, marketing…). Le scegli quando registri un costo e servono a leggerli nei report.")}
           </p>
           {riepilogo && <p className="text-sm font-medium">{riepilogo}</p>}
+          <p className="text-xs text-muted-foreground">
+            {t("La voce del conto economico del cantiere dice dove va ogni conto nel conto economico delle commesse. «Struttura» vuol dire che non è un costo di cantiere.")}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {companyId && <Button variant="outline" size="sm" disabled={isLoading || categoriesIsError} onClick={() => setRegoleAperte(true)}>{t("Regole fornitori")}</Button>}
@@ -615,6 +629,7 @@ export default function SettingsCostCategories() {
                 <TableRow>
                   <TableHead>{t("Nome")}</TableHead>
                   <TableHead className="text-center w-24">{t("Utilizzi")}</TableHead>
+                  <TableHead className="w-[17rem]">{t("Voce del conto economico del cantiere")}</TableHead>
                   {puoModificare && <TableHead className="w-[140px] text-right">{t("Azioni")}</TableHead>}
                 </TableRow>
               </TableHeader>
@@ -671,6 +686,7 @@ export default function SettingsCostCategories() {
                           {usageKnown ? usage : "–"}
                         </Badge>
                       </TableCell>
+                      <TableCell className="col-span-2 p-1 md:p-4">{sceltaVoce(cat.name)}</TableCell>
                       {puoModificare && (
                         <TableCell className="col-span-2 p-1 text-right md:p-4">
                           {isEditing ? (
@@ -714,6 +730,25 @@ export default function SettingsCostCategories() {
           )}
         </CardContent>
       </Card>
+
+      {!categoriesIsError && usageKnown && historicalMissingCategories.length > 0 && (
+        <Card>
+          <CardContent className="pt-5 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold">{t("Conti usati nei costi ma non nell'elenco")}</h3>
+              <p className="text-xs text-muted-foreground">{t("Anche questi finiscono nel conto economico delle commesse: scegli a quale voce appartengono.")}</p>
+            </div>
+            <ul className="divide-y">
+              {historicalMissingCategories.map(([name, usage]) => (
+                <li key={name} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className="min-w-0 break-words text-sm">{name} <span className="text-xs text-muted-foreground">· {t(usage === 1 ? "{n} costo" : "{n} costi", { n: usage })}</span></span>
+                  {sceltaVoce(name)}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Delete confirmation — fix: passa `open` a onOpenChange per chiusura corretta */}
       {regoleAperte && companyId && <RegoleContoFornitore key={companyId} companyId={companyId} categorie={categories}

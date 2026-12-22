@@ -1,3 +1,4 @@
+import { ritardoBanca } from "@/lib/banking/diagnostica";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -15,7 +16,7 @@ export function TreasuryChecks({companyId,refreshKey}:{companyId:string;refreshK
     queryFn:()=>loadBankApertiVecchi(companyId,30), retry:false,enabled:!!companyId && perms.canViewTesoreria,
   });
   const pending=banks.data?.filter(b=>b.status==="pending").length;
-  const attention=banks.data?.filter(b=>contoDaRicollegare(b)||b.error_message).length;
+  const attention=banks.data?.filter(b=>contoDaRicollegare(b)||b.error_message||ritardoBanca(b,banks.dataUpdatedAt)).length;
   const action="rounded-lg border bg-background px-3 py-2 text-left hover:border-primary";
   return <section className="space-y-2 xl:col-span-2" aria-label="Controlli aziendali">
     <h2 className="text-sm font-semibold">Da verificare in azienda</h2>

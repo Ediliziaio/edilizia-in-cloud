@@ -125,6 +125,7 @@ export function useMacrocategorieMutations() {
   // macrocategorie (lista, picker preventivo serramenti). Usata per update
   // di campi cosmetici (nome/descrizione/immagine/verticali/pagina-pdf).
   const invalidateLight = () => {
+    void qc.invalidateQueries({ queryKey: ["prodotti-listino-computo", companyId] });
     void qc.invalidateQueries({ queryKey: ["listino-macrocategorie", companyId] });
     void qc.invalidateQueries({ queryKey: ["catalog", "aree", companyId] });
     void qc.invalidateQueries({ queryKey: ["sr-listino-macrocategorie"] });

@@ -5,6 +5,7 @@
  * La cita la dichiarazione che chi firma accetta (`_shared/firmaAvanzata.ts`).
  */
 import { Link } from "react-router-dom";
+import { useSEO } from "@/hooks/useSEO";
 import { Shield } from "lucide-react";
 
 const SEZIONI: { titolo: string; testo: string[] }[] = [
@@ -64,6 +65,11 @@ const SEZIONI: { titolo: string; testo: string[] }[] = [
 ];
 
 export default function FirmaAvanzataInfo() {
+  useSEO({
+    title: "Firma elettronica avanzata: come funziona",
+    description: "Scopri come firmare un documento, richiedere una copia della dichiarazione, revocare l’adesione e verificare una firma in Edilizia in Cloud.",
+    canonical: "/firma-elettronica-avanzata/",
+  });
   return (
     <div className="min-h-screen bg-gray-50 px-4 py-10">
       <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl bg-white shadow-lg">

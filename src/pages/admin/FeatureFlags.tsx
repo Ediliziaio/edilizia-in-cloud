@@ -12,31 +12,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Loader2, Search, Eye, EyeOff, Bot, MessageCircle, BarChart3, MessageSquare,
+  Loader2, Search, Eye, Bot, MessageCircle, BarChart3, MessageSquare,
   Cpu, Mail, Zap, Percent, Plus, Pencil, Trash2, Flag, Users2, Sparkles,
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { cn } from "@/lib/utils";
+import {
+  accessoEffettivo, CATEGORIE_FUNZIONALITA, eccezioneScaduta as isOverrideExpired, livelloDi, nomeCategoria,
+  type AccessoEffettivo, type LivelloAccesso,
+} from "@/lib/admin/funzionalitaEffettive";
+import { fineGiornata, perInputData } from "@/lib/admin/dataOraLocale";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   Bot, MessageCircle, BarChart3, MessageSquare, Cpu, Mail, Zap,
 };
 
-const CATEGORY_STYLES: Record<string, { label: string; variant: string; className: string }> = {
-  core: { label: "Core", variant: "outline", className: "text-blue-600 border-blue-300 bg-blue-50 dark:bg-blue-950 dark:text-blue-400 dark:border-blue-700" },
-  addon: { label: "Addon", variant: "outline", className: "text-violet-600 border-violet-300 bg-violet-50 dark:bg-violet-950 dark:text-violet-400 dark:border-violet-700" },
-  beta: { label: "Beta", variant: "outline", className: "text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-700" },
-  enterprise: { label: "Enterprise", variant: "outline", className: "text-indigo-600 border-indigo-300 bg-indigo-50 dark:bg-indigo-950 dark:text-indigo-400 dark:border-indigo-700" },
-};
-
 const ICON_OPTIONS = ["Bot", "MessageCircle", "BarChart3", "MessageSquare", "Cpu", "Mail", "Zap"] as const;
-const CATEGORY_OPTIONS = ["core", "addon", "beta", "enterprise"] as const;
+// Nell'elenco delle scelte ogni nome compare una volta sola (operativo e operativa sono la stessa voce).
+const CATEGORY_OPTIONS = Object.keys(CATEGORIE_FUNZIONALITA)
+  .filter((cat, i, tutte) => tutte.findIndex((c) => nomeCategoria(c) === nomeCategoria(cat)) === i);
+const NOMI_CATEGORIE = [...new Set(Object.values(CATEGORIE_FUNZIONALITA))];
+const NOME_LIVELLO: Record<LivelloAccesso, string> = { enabled: "attiva", preview: "in anteprima", disabled: "non attiva" };
 const QUERY_PAGE_SIZE = 500;
 
 async function readCatalogPages<T>(loadPage: (from: number, to: number) =>
@@ -83,6 +84,24 @@ interface FlagRow {
 interface CompanyRow {
   id: string;
   name: string;
+  subscription_plan_id: string | null;
+}
+
+interface PlanRuleRow {
+  id: string;
+  plan_id: string;
+  feature_key: string;
+  access_level: string | null;
+  is_enabled: boolean | null;
+}
+
+/** Quante aziende hanno davvero la funzionalità, e da dove arriva. */
+interface Copertura {
+  attive: number;
+  anteprima: number;
+  daEccezione: number;
+  daPiano: number;
+  daBase: number;
 }
 
 interface OverrideRow {
@@ -126,11 +145,6 @@ const EMPTY_FLAG_FORM: FlagForm = {
   sort_order: 0,
 };
 
-/** Override scaduto: resolve_company_feature lo ignora (expires_at <= now()). */
-function isOverrideExpired(o: { expires_at: string | null }, now = Date.now()): boolean {
-  return o.expires_at != null && new Date(o.expires_at).getTime() <= now;
-}
-
 export default function FeatureFlags() {
   const queryClient = useQueryClient();
   const [catalogTime, setCatalogTime] = useState(() => Date.now());
@@ -142,6 +156,7 @@ export default function FeatureFlags() {
   const [searchTerm, setSearchTerm] = useState("");
   const [flagsSearch, setFlagsSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [defaultConfirm, setDefaultConfirm] = useState<{ flag: FlagRow; value: boolean } | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [bulkConfirm, setBulkConfirm] = useState<{ flagKey: string; flagName: string; value: boolean; enableCount: number; disableCount: number } | null>(null);
   const [rolloutPct, setRolloutPct] = useState<number>(0);
@@ -168,13 +183,13 @@ export default function FeatureFlags() {
   });
 
   const { data: companies = [], isLoading: companiesLoading, isError: companiesError, refetch: reloadCompanies } = useQuery<CompanyRow[]>({
-    queryKey: [...queryKeys.admin.ffCompanies, "catalogo-completo"],
+    queryKey: [...queryKeys.admin.ffCompanies, "catalogo-con-piano"],
     queryFn: () => readCatalogPages<CompanyRow>((from, to) => supabase.from("companies")
-      .select("id, name").order("name").order("id").range(from, to)),
+      .select("id, name, subscription_plan_id").order("name").order("id").range(from, to)),
     staleTime: 10 * 60 * 1000,
   });
 
-  const { data: plans = [] } = useQuery<PlanSlugRow[]>({
+  const { data: plans = [], isLoading: plansLoading, isError: plansError, refetch: reloadPlans } = useQuery<PlanSlugRow[]>({
     queryKey: ["admin-plans-slugs"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -187,6 +202,15 @@ export default function FeatureFlags() {
     staleTime: 10 * 60 * 1000,
   });
 
+  // Le impostazioni dei piani vincono su «piani inclusi» e su «attiva di base»:
+  // senza leggerle il catalogo racconta una cosa e le aziende ne vedono un'altra.
+  const { data: planRules = [], isLoading: planRulesLoading, isError: planRulesError, refetch: reloadPlanRules } = useQuery<PlanRuleRow[]>({
+    queryKey: [queryKeys.admin.planFeatureDefaults("")[0], "tutti-i-piani"],
+    queryFn: () => readCatalogPages<PlanRuleRow>((from, to) => supabase.from("plan_feature_defaults")
+      .select("id, plan_id, feature_key, access_level, is_enabled").order("id").range(from, to)),
+    staleTime: 60 * 1000,
+  });
+
   const { data: allOverrides = [], isLoading: overridesLoading, isError: overridesError, refetch: reloadOverrides } = useQuery<OverrideRow[]>({
     queryKey: [...queryKeys.admin.featureOverrides, "catalogo-completo"],
     queryFn: () => readCatalogPages<OverrideRow>((from, to) => supabase.from("company_feature_overrides")
@@ -195,25 +219,6 @@ export default function FeatureFlags() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // OPTIMIZATION — precompute overrides per-flag map (was O(n) filter per render).
-  // allOverrides ha 1 row per (company, flag): con 50 flags × 1000 company =
-  // 50k rows max. Scorrere l'array a ogni render per ogni flag è O(flags × overrides).
-  // Precomputing in un Map dà O(1) lookup per flag.
-  const overridesByFlag = useMemo(() => {
-    const m = new Map<string, Set<string>>();
-    for (const o of allOverrides) {
-      // Stessa regola di resolve_company_feature: un override scaduto
-      // (expires_at passato) non vale più → non conta come attivo.
-      if (isOverrideExpired(o, catalogTime)) continue;
-      // "enabled" reale: access_level è la fonte di verità (is_enabled solo fallback).
-      const on = o.access_level ? o.access_level === "enabled" : o.is_enabled;
-      if (!on) continue;
-      if (!m.has(o.feature_key)) m.set(o.feature_key, new Set());
-      m.get(o.feature_key)!.add(o.company_id);
-    }
-    return m;
-  }, [allOverrides, catalogTime]);
-
   // Lookup O(1) dell'override completo per (flag, company): serve al controllo
   // tri-stato e ai campi avanzati (limite/prezzo/scadenza) nel dialog per-azienda.
   const overrideByFlagCompany = useMemo(() => {
@@ -221,6 +226,43 @@ export default function FeatureFlags() {
     for (const o of allOverrides) m.set(`${o.feature_key}::${o.company_id}`, o);
     return m;
   }, [allOverrides]);
+
+  const pianiPerId = useMemo(() => new Map(plans.map((p) => [p.id, p])), [plans]);
+  const nomePiano = useMemo(() => new Map(plans.map((p) => [p.slug, p.name])), [plans]);
+  const regolePiano = useMemo(
+    () => new Map(planRules.map((regola) => [`${regola.feature_key}::${regola.plan_id}`, regola])),
+    [planRules],
+  );
+
+  const accessoAzienda = useCallback((flag: FlagRow, company: CompanyRow): AccessoEffettivo => accessoEffettivo({
+    flag,
+    eccezione: overrideByFlagCompany.get(`${flag.key}::${company.id}`),
+    regolaPiano: company.subscription_plan_id ? regolePiano.get(`${flag.key}::${company.subscription_plan_id}`) : null,
+    pianoSlug: company.subscription_plan_id ? pianiPerId.get(company.subscription_plan_id)?.slug : null,
+    adesso: catalogTime,
+  }), [overrideByFlagCompany, regolePiano, pianiPerId, catalogTime]);
+
+  const coperturaPerFlag = useMemo(() => {
+    const m = new Map<string, Copertura>();
+    for (const flag of flags) {
+      const c: Copertura = { attive: 0, anteprima: 0, daEccezione: 0, daPiano: 0, daBase: 0 };
+      for (const company of companies) {
+        const { livello, fonte } = accessoAzienda(flag, company);
+        if (livello === "preview") c.anteprima++;
+        if (livello !== "enabled") continue;
+        c.attive++;
+        if (fonte === "eccezione") c.daEccezione++;
+        else if (fonte === "piano") c.daPiano++;
+        else c.daBase++;
+      }
+      m.set(flag.key, c);
+    }
+    return m;
+  }, [flags, companies, accessoAzienda]);
+
+  // «Attiva di base» tocca solo chi non ha né eccezione né piano che decide.
+  const aziendeToccateDalBase = (flag: FlagRow) =>
+    companies.filter((company) => accessoAzienda(flag, company).fonte === "base").length;
 
   const overrideCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -234,17 +276,18 @@ export default function FeatureFlags() {
     defaultOnCount: flags.filter((flag) => flag.default_value).length,
     betaFlagsCount: flags.filter((flag) => flag.is_beta).length,
     byCategory: flags.reduce((counts, flag) => {
-      counts[flag.category] = (counts[flag.category] ?? 0) + 1;
+      const nome = nomeCategoria(flag.category);
+      counts[nome] = (counts[nome] ?? 0) + 1;
       return counts;
     }, {} as Record<string, number>),
   }), [flags, overrideCounts]);
-  const catalogError = flagsError || companiesError || overridesError;
-  const isInitialLoading = flagsLoading || companiesLoading || overridesLoading;
+  const catalogError = flagsError || companiesError || overridesError || plansError || planRulesError;
+  const isInitialLoading = flagsLoading || companiesLoading || overridesLoading || plansLoading || planRulesLoading;
 
   const confirmBulk = (flag: FlagRow, enable: boolean) => {
     setBulkConfirm({
       flagKey: flag.key, flagName: flag.name, value: enable,
-      enableCount: companies.length - (overridesByFlag.get(flag.key)?.size ?? 0),
+      enableCount: companies.length - (coperturaPerFlag.get(flag.key)?.daEccezione ?? 0),
       disableCount: overrideCounts.get(flag.key) ?? 0,
     });
   };
@@ -314,6 +357,7 @@ export default function FeatureFlags() {
     onSuccess: async (_, vars) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureOverrides });
       invalidaCacheAziende();
+      toast.success(vars.level === "inherit" ? "Eccezione rimossa: ora decide il piano" : "Accesso aggiornato");
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user?.id) {
         await supabase.from("admin_audit_log").insert({
@@ -344,7 +388,7 @@ export default function FeatureFlags() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureOverrides });
       invalidaCacheAziende();
-      toast.success("Override aggiornato");
+      toast.success("Eccezione aggiornata");
     },
     onError: (error) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureOverrides });
@@ -371,9 +415,9 @@ export default function FeatureFlags() {
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureOverrides });
       invalidaCacheAziende();
-      toast.success(vars.enabled ? "Attivato per tutte le aziende" : "Override rimossi per tutte le aziende");
+      toast.success(vars.enabled ? "Attivata per tutte le aziende" : "Eccezioni rimosse da tutte le aziende");
     },
-    onError: () => toast.error("Errore nell'operazione bulk"),
+    onError: () => toast.error("Errore nella modifica di tutte le aziende"),
   });
 
   const previewRollout = (flagKey: string, pct: number): RolloutPreview => {
@@ -472,26 +516,35 @@ export default function FeatureFlags() {
     onSuccess: (_, form) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags });
       queryClient.invalidateQueries({ queryKey: queryKeys.featureFlags.platform });
+      invalidaCacheAziende();
       setEditDialogOpen(false);
-      toast.success(form.id ? "Feature flag aggiornata" : "Feature flag creata");
+      toast.success(form.id ? "Funzionalità aggiornata" : "Funzionalità creata");
     },
     onError: (err: Error) => toast.error(`Errore: ${err.message}`),
   });
 
   const deleteFlagMutation = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, key }: { id: string; key: string }) => {
       const { error } = await supabase
         .from("platform_feature_flags")
         .delete()
         .eq("id", id);
       if (error) throw error;
+      // Le regole dei piani spariscono con la funzionalità, le eccezioni delle aziende no
+      // (nessuna chiave esterna): rimaste lì continuerebbero a tenerla accesa.
+      const { error: erroreEccezioni } = await supabase
+        .from("company_feature_overrides")
+        .delete()
+        .eq("feature_key", key);
+      if (erroreEccezioni) toast.warning("Funzionalità eliminata, ma le eccezioni delle aziende sono rimaste.");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureFlags });
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.featureOverrides });
       queryClient.invalidateQueries({ queryKey: queryKeys.featureFlags.platform });
+      invalidaCacheAziende();
       setDeleteConfirmFlag(null);
-      toast.success("Feature flag eliminata");
+      toast.success("Funzionalità eliminata");
     },
     onError: (err: Error) => toast.error(`Errore: ${err.message}`),
   });
@@ -522,7 +575,7 @@ export default function FeatureFlags() {
   const filteredFlags = useMemo(() => {
     const q = flagsSearch.trim().toLowerCase();
     return flags.filter((f) => {
-      if (categoryFilter !== "all" && f.category !== categoryFilter) return false;
+      if (categoryFilter !== "all" && nomeCategoria(f.category) !== categoryFilter) return false;
       if (statusFilter === "default" && !f.default_value) return false;
       if (statusFilter === "overrides" && !overrideCounts.has(f.key)) return false;
       if (statusFilter === "beta" && !f.is_beta) return false;
@@ -536,9 +589,9 @@ export default function FeatureFlags() {
   }, [flags, categoryFilter, flagsSearch, statusFilter, overrideCounts]);
 
   const gruppiFlag = useMemo(() => {
-    const cats = [...new Set([...CATEGORY_OPTIONS, ...filteredFlags.map((f) => f.category)])];
-    return cats
-      .map((cat) => ({ cat, flags: filteredFlags.filter((f) => f.category === cat) }))
+    const nomi = [...new Set([...NOMI_CATEGORIE, ...filteredFlags.map((f) => nomeCategoria(f.category))])];
+    return nomi
+      .map((nome) => ({ nome, flags: filteredFlags.filter((f) => nomeCategoria(f.category) === nome) }))
       .filter((g) => g.flags.length > 0);
   }, [filteredFlags]);
 
@@ -570,7 +623,7 @@ export default function FeatureFlags() {
       {/* Global stats KPI */}
       {catalogError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-card p-4">
         <p className="text-sm">Alcuni dati del catalogo non sono disponibili. Le operazioni sulle aziende sono sospese.</p>
-        <Button size="sm" variant="outline" onClick={() => { void reloadFlags(); void reloadCompanies(); void reloadOverrides(); }}>Riprova</Button>
+        <Button size="sm" variant="outline" onClick={() => { void reloadFlags(); void reloadCompanies(); void reloadOverrides(); void reloadPlans(); void reloadPlanRules(); }}>Riprova</Button>
       </div>}
 
       {!catalogError && <StatsRow
@@ -584,7 +637,7 @@ export default function FeatureFlags() {
       />}
 
       {/* Search + Tabs */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative w-full sm:max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -604,28 +657,15 @@ export default function FeatureFlags() {
             <SelectItem value="beta">In sperimentazione</SelectItem>
           </SelectContent>
         </Select>
-        <Tabs value={categoryFilter} onValueChange={setCategoryFilter}>
-          <TabsList className="max-w-full justify-start overflow-x-auto whitespace-nowrap [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
-            <TabsTrigger value="all">
-              Tutti
-              {globalStats.totalFlags > 0 && (
-                <span className="ml-1.5 rounded bg-muted-foreground/15 px-1.5 text-[10px] font-medium">
-                  {globalStats.totalFlags}
-                </span>
-              )}
-            </TabsTrigger>
-            {CATEGORY_OPTIONS.map((cat) => (
-              <TabsTrigger key={cat} value={cat}>
-                {CATEGORY_STYLES[cat].label}
-                {(globalStats.byCategory[cat] ?? 0) > 0 && (
-                  <span className="ml-1.5 rounded bg-muted-foreground/15 px-1.5 text-[10px] font-medium">
-                    {globalStats.byCategory[cat]}
-                  </span>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger className="h-9 sm:w-60" aria-label="Filtra per categoria"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutte le categorie ({globalStats.totalFlags})</SelectItem>
+            {[...new Set([...NOMI_CATEGORIE, ...Object.keys(globalStats.byCategory)])]
+              .filter((nome) => globalStats.byCategory[nome])
+              .map((nome) => <SelectItem key={nome} value={nome}>{nome} ({globalStats.byCategory[nome]})</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
       {!isInitialLoading && !flagsError && flags.length > 0 && (
@@ -636,8 +676,8 @@ export default function FeatureFlags() {
 
       {/* Loading skeleton */}
       {isInitialLoading && (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-36 rounded-lg" />)}
+        <div className="space-y-2">
+          {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
         </div>
       )}
 
@@ -651,58 +691,85 @@ export default function FeatureFlags() {
         <Card>
           <CardContent className="py-12 flex flex-col items-center gap-2 text-center">
             <AlertCircle className="h-8 w-8 text-muted-foreground/40" />
-            <p className="text-sm font-medium">Nessuna feature corrisponde ai filtri</p>
+            <p className="text-sm font-medium">Nessuna funzionalità corrisponde ai filtri</p>
             <p className="text-xs text-muted-foreground">
-              {flagsSearch && `"${flagsSearch}" in categoria "${categoryFilter === "all" ? "tutti" : CATEGORY_STYLES[categoryFilter]?.label}"`}
+              {flagsSearch && `"${flagsSearch}" in ${categoryFilter === "all" ? "tutte le categorie" : `«${categoryFilter}»`}`}
             </p>
             <Button variant="outline" size="sm" className="mt-2" onClick={() => { setFlagsSearch(""); setCategoryFilter("all"); setStatusFilter("all"); }}>
-              Reset filtri
+              Azzera filtri
             </Button>
           </CardContent>
         </Card>
       )}
 
-      {/* Flag cards — raggruppate per categoria (core, add-on, beta, enterprise),
-          due colonne su schermo largo. Con un filtro attivo resta un solo gruppo. */}
-      <div className="space-y-6">
+      {/* Righe compatte raggruppate per categoria: 64 voci si leggono scorrendo poco. */}
+      <div className="space-y-5">
         {!isInitialLoading && gruppiFlag.map((g) => (
-        <section key={g.cat} className="space-y-2">
-          {categoryFilter === "all" && (
+          <section key={g.nome} className="space-y-2">
             <h2 className="text-sm font-semibold text-muted-foreground">
-              {CATEGORY_STYLES[g.cat]?.label ?? g.cat} <span className="font-normal">· {g.flags.length}</span>
+              {g.nome} <span className="font-normal">· {g.flags.length}</span>
             </h2>
-          )}
-        <div className="grid gap-4 xl:grid-cols-2">
-        {g.flags.map((flag) => (
-          <FlagCard
-            key={flag.id}
-            flag={flag}
-            totalCompanies={companies.length}
-            overrideCompanyIds={overridesByFlag.get(flag.key) ?? new Set()}
-            manualOverrideCount={overrideCounts.get(flag.key) ?? 0}
-            companyActionsDisabled={catalogError}
-            onToggleDefault={(value) => toggleDefaultMutation.mutate({ flagId: flag.id, value })}
-            toggleDefaultPending={toggleDefaultMutation.isPending}
-            onEdit={() => openEditFlag(flag)}
-            onDelete={() =>
-              setDeleteConfirmFlag({
-                id: flag.id,
-                key: flag.key,
-                name: flag.name,
-                overridesCount: overrideCounts.get(flag.key) ?? 0,
-              })
-            }
-            onManageCompanies={() => {
-              const cur = overridesByFlag.get(flag.key)?.size ?? 0;
-              setRolloutPct(companies.length > 0 ? Math.round((cur / companies.length) * 100) : 0);
-              setDialogFlagKey(flag.key);
-            }}
-          />
-        ))}
-        </div>
-        </section>
+            <ul className="divide-y rounded-lg border bg-card">
+              {g.flags.map((flag) => (
+                <FlagRiga
+                  key={flag.id}
+                  flag={flag}
+                  nomePiano={nomePiano}
+                  totalCompanies={companies.length}
+                  copertura={catalogError ? null : coperturaPerFlag.get(flag.key) ?? null}
+                  companyActionsDisabled={catalogError}
+                  onToggleDefault={(value) => setDefaultConfirm({ flag, value })}
+                  toggleDefaultPending={toggleDefaultMutation.isPending}
+                  onEdit={() => openEditFlag(flag)}
+                  onDelete={() =>
+                    setDeleteConfirmFlag({
+                      id: flag.id,
+                      key: flag.key,
+                      name: flag.name,
+                      overridesCount: overrideCounts.get(flag.key) ?? 0,
+                    })
+                  }
+                  onManageCompanies={() => {
+                    const cur = coperturaPerFlag.get(flag.key)?.daEccezione ?? 0;
+                    setRolloutPct(companies.length > 0 ? Math.round((cur / companies.length) * 100) : 0);
+                    setDialogFlagKey(flag.key);
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
+
+      {/* «Attiva di base» vale subito per le aziende in produzione: si conferma sapendo quante tocca. */}
+      <AlertDialog open={!!defaultConfirm} onOpenChange={(open) => { if (!open) setDefaultConfirm(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {defaultConfirm?.value ? "Attivare" : "Disattivare"} di base «{defaultConfirm?.flag.name}»?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {defaultConfirm && (() => {
+                const toccate = aziendeToccateDalBase(defaultConfirm.flag);
+                return toccate === 0
+                  ? "Oggi non cambia niente per nessuna azienda: decidono già il piano o un'eccezione. Varrà per i piani senza una loro impostazione."
+                  : <><strong>{toccate}</strong> {toccate === 1 ? "azienda" : "aziende"} su {companies.length} {defaultConfirm.value ? "la riceveranno" : "la perderanno"} subito. Le altre seguono il piano o un'eccezione e non cambiano.</>;
+              })()}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={catalogError || toggleDefaultMutation.isPending}
+              onClick={() => {
+                if (defaultConfirm) toggleDefaultMutation.mutate({ flagId: defaultConfirm.flag.id, value: defaultConfirm.value });
+              }}
+            >
+              {defaultConfirm?.value ? "Attiva di base" : "Disattiva di base"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* ====== SINGLE Per-company dialog (before: N Dialog componenti nel loop) ====== */}
       <Dialog
@@ -730,7 +797,7 @@ export default function FeatureFlags() {
               <div className="space-y-2 p-3 rounded-lg border bg-muted/30">
                 <div className="flex items-center gap-2">
                   <Percent className="h-4 w-4 text-muted-foreground shrink-0" />
-                  <span className="text-sm font-medium">Rollout graduale</span>
+                  <span className="text-sm font-medium">Distribuzione graduale</span>
                   <span className="ml-auto text-sm font-bold">{rolloutPct}%</span>
                   <span className="text-xs text-muted-foreground">
                     · {Math.round((rolloutPct / 100) * companies.length)}/{companies.length} az.
@@ -801,20 +868,26 @@ export default function FeatureFlags() {
                 {filteredDialogCompanies.map((company) => {
                   const ov = overrideByFlagCompany.get(`${activeDialogFlag.key}::${company.id}`);
                   const expired = ov ? isOverrideExpired(ov, catalogTime) : false;
-                  const level = ov && !expired ? (ov.access_level ?? (ov.is_enabled ? "enabled" : "disabled")) : "inherit";
+                  const level = ov && !expired ? livelloDi(ov) : "inherit";
+                  const effettivo = accessoAzienda(activeDialogFlag, company);
+                  const piano = company.subscription_plan_id ? pianiPerId.get(company.subscription_plan_id)?.name : null;
                   const expanded = expandedCompany === company.id;
                   return (
                     <div key={company.id} className="rounded-md border px-3 py-2">
                       <div className="flex items-center gap-2">
                         <div className="min-w-0 flex-1"><p className="truncate text-sm">{company.name}</p>
-                          {expired && <span className="text-xs text-muted-foreground">Eccezione scaduta</span>}
+                          <p className="truncate text-xs text-muted-foreground">
+                            {expired && <><span>Eccezione scaduta</span>{" · "}</>}
+                            {piano ?? "Nessun piano"}
+                            {level === "inherit" && <> · {NOME_LIVELLO[effettivo.livello]} {effettivo.fonte === "piano" ? "dal piano" : "di base"}</>}
+                          </p>
                         </div>
                         <Select value={level} onValueChange={(v) => setAccessMutation.mutate({ companyId: company.id, flagKey: activeDialogFlag.key, level: v as "inherit" | "disabled" | "preview" | "enabled" })} disabled={catalogError || setAccessMutation.isPending || rolloutMutation.isPending || bulkOverrideMutation.isPending}>
                           <SelectTrigger aria-label={`Accesso di ${company.name}`} className="h-8 w-[7.5rem] text-xs"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="inherit">Eredita</SelectItem>
                             <SelectItem value="disabled">Disabilitato</SelectItem>
-                            {activeDialogFlag.supports_preview && <SelectItem value="preview">Preview</SelectItem>}
+                            {activeDialogFlag.supports_preview && <SelectItem value="preview">Anteprima</SelectItem>}
                             <SelectItem value="enabled">Abilitato</SelectItem>
                           </SelectContent>
                         </Select>
@@ -836,7 +909,7 @@ export default function FeatureFlags() {
                               }} />
                           </div>
                           <div className="grid gap-1">
-                            <Label htmlFor={`price-${ov.id}`} className="text-[11px] text-muted-foreground">Prezzo € (override)</Label>
+                            <Label htmlFor={`price-${ov.id}`} className="text-[11px] text-muted-foreground">Prezzo € al mese</Label>
                             <Input id={`price-${ov.id}`} type="number" min={0} step={0.01} className="h-8" key={ov.price_override ?? "none"} defaultValue={ov.price_override ?? ""} placeholder="—"
                               onBlur={({ currentTarget: input }) => {
                                 const value = input.value === "" ? null : input.valueAsNumber;
@@ -850,8 +923,17 @@ export default function FeatureFlags() {
                           </div>
                           <div className="grid gap-1">
                             <Label htmlFor={`expiry-${ov.id}`} className="text-[11px] text-muted-foreground">Scadenza</Label>
-                            <Input id={`expiry-${ov.id}`} type="date" className="h-8" defaultValue={ov.expires_at ? ov.expires_at.slice(0, 10) : ""}
-                              onChange={(e) => setOverrideFieldMutation.mutate({ overrideId: ov.id, patch: { expires_at: e.target.value === "" ? null : new Date(e.target.value + "T00:00:00").toISOString() } })} />
+                            {/* Si salva all'uscita dal campo: a ogni tasto l'anno a metà («0002») faceva scadere subito l'eccezione. */}
+                            <Input id={`expiry-${ov.id}`} type="date" className="h-8" key={ov.expires_at ?? "none"} min={perInputData(new Date().toISOString())} defaultValue={perInputData(ov.expires_at)}
+                              onBlur={({ currentTarget: input }) => {
+                                if (input.value === perInputData(ov.expires_at)) return;
+                                if (!input.validity.valid) {
+                                  input.value = perInputData(ov.expires_at);
+                                  toast.error("Scegli una scadenza da oggi in poi.");
+                                  return;
+                                }
+                                setOverrideFieldMutation.mutate({ overrideId: ov.id, patch: { expires_at: input.value ? fineGiornata(input.value) : null } });
+                              }} />
                           </div>
                         </div>
                       )}
@@ -871,7 +953,7 @@ export default function FeatureFlags() {
       <AlertDialog open={!!rolloutConfirm} onOpenChange={(open) => { if (!open && !rolloutMutation.isPending) setRolloutConfirm(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Conferma rollout graduale</AlertDialogTitle>
+            <AlertDialogTitle>Conferma distribuzione graduale</AlertDialogTitle>
             <AlertDialogDescription>
               {rolloutConfirm && (
                 <>
@@ -911,16 +993,16 @@ export default function FeatureFlags() {
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingFlag.id ? "Modifica feature" : "Nuova feature"}</DialogTitle>
+            <DialogTitle>{editingFlag.id ? "Modifica funzionalità" : "Nuova funzionalità"}</DialogTitle>
             <DialogDescription>
-              Configura la definizione della feature nel catalogo piattaforma.
+              Nome, categoria, prezzo e piani nel catalogo della piattaforma.
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="ff-key">Chiave (key) *</Label>
+                <Label htmlFor="ff-key">Chiave *</Label>
                 <Input
                   id="ff-key"
                   placeholder="es. ai_assistant"
@@ -929,7 +1011,7 @@ export default function FeatureFlags() {
                   disabled={!!editingFlag.id}
                 />
                 <p className="text-xs text-muted-foreground">
-                  {editingFlag.id ? "Immutabile. Per un'altra key crea una nuova feature." : "snake_case, usata dal codice."}
+                  {editingFlag.id ? "Non si cambia: la usa il codice." : "Minuscole e trattini bassi. La usa il codice."}
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -948,7 +1030,7 @@ export default function FeatureFlags() {
               <Textarea
                 id="ff-desc"
                 rows={2}
-                placeholder="Descrizione della feature"
+                placeholder="A cosa serve, in una frase"
                 value={editingFlag.description}
                 onChange={(e) => setEditingFlag({ ...editingFlag, description: e.target.value })}
               />
@@ -965,8 +1047,9 @@ export default function FeatureFlags() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CATEGORY_OPTIONS.map((c) => (
-                      <SelectItem key={c} value={c}>{CATEGORY_STYLES[c]?.label ?? c}</SelectItem>
+                    {/* La categoria già salvata resta tra le scelte anche se è un doppione o una chiave nuova. */}
+                    {[...CATEGORY_OPTIONS.filter((c) => nomeCategoria(c) !== nomeCategoria(editingFlag.category)), editingFlag.category].map((c) => (
+                      <SelectItem key={c} value={c}>{nomeCategoria(c)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -1029,7 +1112,7 @@ export default function FeatureFlags() {
                 />
               </div>
               <div className="flex items-center justify-between pt-6 rounded-md border px-3">
-                <Label htmlFor="ff-default" className="cursor-pointer">Default on</Label>
+                <Label htmlFor="ff-default" className="cursor-pointer">Attiva di base</Label>
                 <Switch
                   id="ff-default"
                   checked={editingFlag.default_value}
@@ -1041,11 +1124,12 @@ export default function FeatureFlags() {
             <div className="space-y-2 pt-2 border-t">
               <Label className="text-base font-semibold">Piani inclusi</Label>
               <p className="text-xs text-muted-foreground">
-                Seleziona i piani che includono automaticamente questa feature.
+                La spunta vale solo per i piani senza una loro impostazione. Dove è scritto «decide il piano» si cambia dalla scheda del piano.
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {plans.map((p) => {
                   const checked = editingFlag.plans_included.includes(p.slug);
+                  const regola = regolePiano.get(`${editingFlag.key}::${p.id}`);
                   return (
                     <label
                       key={p.id}
@@ -1063,7 +1147,11 @@ export default function FeatureFlags() {
                         }
                       />
                       <span className="text-sm font-medium">{p.name}</span>
-                      <code className="text-xs text-muted-foreground ml-auto">{p.slug}</code>
+                      {regola && (
+                        <a href={`/admin/piani/${p.id}`} target="_blank" rel="noreferrer" className="ml-auto text-right text-xs text-muted-foreground underline-offset-2 hover:underline">
+                          decide il piano: {NOME_LIVELLO[livelloDi(regola)]}
+                        </a>
+                      )}
                     </label>
                   );
                 })}
@@ -1087,7 +1175,7 @@ export default function FeatureFlags() {
               }
             >
               {saveFlagMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {editingFlag.id ? "Salva modifiche" : "Crea feature"}
+              {editingFlag.id ? "Salva modifiche" : "Crea funzionalità"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1097,22 +1185,22 @@ export default function FeatureFlags() {
       <AlertDialog open={!!deleteConfirmFlag} onOpenChange={(open) => { if (!open) setDeleteConfirmFlag(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Eliminare feature "{deleteConfirmFlag?.name}"?</AlertDialogTitle>
+            <AlertDialogTitle>Eliminare «{deleteConfirmFlag?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
-              Questa azione rimuove permanentemente la feature <code className="mx-1">{deleteConfirmFlag?.key}</code> dal catalogo
+              Questa azione rimuove per sempre la funzionalità <code className="mx-1">{deleteConfirmFlag?.key}</code> dal catalogo
               {(deleteConfirmFlag?.overridesCount ?? 0) > 0 && (
-                <> e i suoi <strong>{deleteConfirmFlag?.overridesCount}</strong> override aziendali (cascade)</>
+                <> e le sue <strong>{deleteConfirmFlag?.overridesCount}</strong> eccezioni aziendali</>
               )}.
-              Operazione irreversibile.
+              {" "}Non si può annullare: le parti del gestionale che usano questa chiave risulteranno spente.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => deleteConfirmFlag && deleteFlagMutation.mutate(deleteConfirmFlag.id)}
+              onClick={() => deleteConfirmFlag && deleteFlagMutation.mutate(deleteConfirmFlag)}
             >
-              Elimina feature
+              Elimina funzionalità
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1210,7 +1298,7 @@ function StatsRow({
         icon={<Eye className="h-4 w-4" />}
         label="Attive di base"
         value={defaultOnCount}
-        subtitle={totalFlags > 0 ? `${Math.round((defaultOnCount / totalFlags) * 100)}% delle feature` : "—"}
+        subtitle={totalFlags > 0 ? `${Math.round((defaultOnCount / totalFlags) * 100)}% del catalogo` : "—"}
         accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
       />
       <StatPill
@@ -1267,134 +1355,106 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
           <Flag className="h-8 w-8 text-primary" />
         </div>
         <div className="max-w-sm">
-          <h3 className="text-lg font-semibold">Nessuna feature flag configurata</h3>
+          <h3 className="text-lg font-semibold">Nessuna funzionalità nel catalogo</h3>
           <p className="text-sm text-muted-foreground mt-1">
-            Le feature flag permettono di attivare/disattivare moduli selettivamente per azienda o in rollout graduale.
+            Da qui accendi e spegni i moduli per piano, per singola azienda o un po' alla volta.
           </p>
         </div>
         <Button onClick={onCreate}>
           <Plus className="h-4 w-4 mr-2" />
-          Crea la prima feature
+          Crea la prima funzionalità
         </Button>
       </CardContent>
     </Card>
   );
 }
 
-function FlagCard({
-  flag, totalCompanies, overrideCompanyIds, manualOverrideCount, companyActionsDisabled,
+function FlagRiga({
+  flag, nomePiano, totalCompanies, copertura, companyActionsDisabled,
   onToggleDefault, toggleDefaultPending, onEdit, onDelete, onManageCompanies,
 }: {
   flag: FlagRow;
+  nomePiano: Map<string, string>;
   totalCompanies: number;
-  overrideCompanyIds: Set<string>;
+  /** null = dati incompleti: meglio nessun numero che uno sbagliato. */
+  copertura: Copertura | null;
   onToggleDefault: (v: boolean) => void;
   toggleDefaultPending: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onManageCompanies: () => void;
-  manualOverrideCount: number;
   companyActionsDisabled: boolean;
 }) {
   const IconComp = (flag.icon && ICON_MAP[flag.icon]) || Zap;
-  const catStyle = CATEGORY_STYLES[flag.category] || CATEGORY_STYLES.core;
-  const activeCount = overrideCompanyIds.size;
-  const noneActive = activeCount === 0 && !flag.default_value;
-  const StatusIcon = noneActive ? EyeOff : Eye;
-  const coveragePct = totalCompanies > 0 ? Math.round((activeCount / totalCompanies) * 100) : 0;
+  const pct = copertura && totalCompanies > 0 ? Math.round((copertura.attive / totalCompanies) * 100) : 0;
+  const origine = copertura
+    ? [
+      copertura.daPiano > 0 && `${copertura.daPiano} dal piano`,
+      copertura.daBase > 0 && `${copertura.daBase} di base`,
+      copertura.daEccezione > 0 && `${copertura.daEccezione} con eccezione`,
+      copertura.anteprima > 0 && `${copertura.anteprima} in anteprima`,
+    ].filter(Boolean).join(" · ")
+    : "";
 
   return (
-    <Card>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 md:px-6 py-3 border-b bg-muted/40 rounded-t-lg">
-        <div className="flex items-center gap-2 flex-wrap">
-          <IconComp className="h-4 w-4 text-primary" />
-          <span className="font-semibold text-sm">{flag.name}</span>
-          <code className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono">{flag.key}</code>
-          <Badge variant="outline" className={`text-xs ${catStyle.className}`}>
-            {catStyle.label}
-          </Badge>
-          {flag.is_beta && (
-            <Badge variant="outline" className="text-xs text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-700">
-              BETA
-            </Badge>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <StatusIcon className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">
-            {activeCount > 0
-              ? `${activeCount} abilitate con eccezione`
-              : manualOverrideCount > 0 ? "Eccezioni salvate" : "Nessuna eccezione"}
-          </span>
-          {totalCompanies > 0 && activeCount > 0 && (
-            <span className="flex items-center gap-0.5 font-medium text-primary shrink-0">
-              <Percent className="h-3 w-3" />
-              {coveragePct}%
-            </span>
+    <li className="grid gap-x-5 gap-y-2 px-4 py-2.5 lg:grid-cols-[minmax(0,1fr)_15rem_auto] lg:items-center">
+      <div className="flex min-w-0 items-start gap-2.5">
+        <IconComp className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="text-sm font-medium">{flag.name}</span>
+            <code className="font-mono text-[11px] text-muted-foreground">{flag.key}</code>
+            {flag.is_beta && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Beta</Badge>}
+            {flag.price_per_month != null && Number(flag.price_per_month) > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {Number(flag.price_per_month).toLocaleString("it-IT", { style: "currency", currency: "EUR" })}/mese
+              </span>
+            )}
+          </div>
+          {flag.description && <p className="line-clamp-1 text-xs text-muted-foreground" title={flag.description}>{flag.description}</p>}
+          {(flag.plans_included?.length ?? 0) > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Piani inclusi: {flag.plans_included!.map((p) => nomePiano.get(p) ?? `${p} (non esiste più)`).join(", ")}
+            </p>
           )}
         </div>
       </div>
 
-      <CardContent className="pt-4">
-        <div className="flex flex-col items-start justify-between gap-4 md:flex-row">
-          <div className="space-y-2 flex-1 min-w-0">
-            {flag.description && <p className="text-sm text-muted-foreground">{flag.description}</p>}
-            <div className="flex items-center gap-4 flex-wrap">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">Attiva di base</span>
-                <Switch
-                  checked={flag.default_value}
-                  aria-label={`Attiva di base ${flag.name}`}
-                  onCheckedChange={onToggleDefault}
-                  disabled={toggleDefaultPending}
-                />
-              </div>
-              {flag.plans_included && flag.plans_included.length > 0 && (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-xs text-muted-foreground">Piani:</span>
-                  {flag.plans_included.map((p) => (
-                    <Badge key={p} variant="secondary" className="text-xs capitalize">{p}</Badge>
-                  ))}
-                </div>
-              )}
-              {flag.price_per_month != null && (
-                <span className="text-xs text-muted-foreground">€{flag.price_per_month}/mese</span>
-              )}
+      <div className="min-w-0">
+        {copertura ? (
+          <>
+            <p className="text-xs"><span className="font-medium tabular-nums">{copertura.attive} di {totalCompanies}</span> aziende</p>
+            <div className="my-1 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
             </div>
+            <p className="truncate text-[11px] text-muted-foreground" title={origine}>{origine || "Nessuna azienda la usa"}</p>
+          </>
+        ) : <p className="text-xs text-muted-foreground">Dati non disponibili</p>}
+      </div>
 
-            {/* Progress bar coverage (visibile se ci sono override) */}
-            {totalCompanies > 0 && activeCount > 0 && (
-              <div className="pt-2">
-                <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{ width: `${coveragePct}%` }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
-            <Button variant="ghost" size="icon" onClick={onEdit} aria-label={`Modifica ${flag.name}`} title="Modifica funzionalità">
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onDelete}
-              aria-label={`Elimina ${flag.name}`} title="Elimina funzionalità" disabled={companyActionsDisabled}
-              className="text-destructive hover:text-destructive"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={onManageCompanies} disabled={companyActionsDisabled}>
-              Gestisci aziende
-            </Button>
-
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="flex items-center gap-1">
+        <label className="mr-2 flex items-center gap-2 text-xs text-muted-foreground">
+          Di base
+          <Switch
+            checked={!!flag.default_value}
+            aria-label={`Attiva di base ${flag.name}`}
+            onCheckedChange={onToggleDefault}
+            disabled={toggleDefaultPending || companyActionsDisabled}
+          />
+        </label>
+        <Button variant="outline" size="sm" className="h-8" onClick={onManageCompanies} disabled={companyActionsDisabled}>
+          Gestisci aziende
+        </Button>
+        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} aria-label={`Modifica ${flag.name}`} title="Modifica funzionalità">
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"
+          onClick={onDelete} aria-label={`Elimina ${flag.name}`} title="Elimina funzionalità" disabled={companyActionsDisabled}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    </li>
   );
 }

@@ -1,3 +1,4 @@
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import CompanyWhatsappLocalAutomations from "@/components/whatsapp-locale/CompanyWhatsappLocalAutomations";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -90,7 +91,7 @@ function HostedAutomazioniUnified() {
       toast({ title: t("Cartella creata") });
       setFolderDialogOpen(false);
     },
-    onError: (err: any) => toast({ title: t("Errore"), description: err.message, variant: "destructive" }),
+    onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
 
   return (
@@ -171,8 +172,8 @@ function HostedAutomazioniUnified() {
         <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label={vistaTemplates ? t("Cerca template") : t("Cerca flusso")}
-            placeholder={vistaTemplates ? t("Cerca template...") : t("Cerca flusso...")}
+            aria-label={vistaTemplates ? t("Cerca modello") : t("Cerca flusso")}
+            placeholder={vistaTemplates ? t("Cerca modello") : t("Cerca flusso...")}
             className="h-8 pl-8 text-xs"
             value={vistaTemplates ? cercaTemplate : searchQuery}
             onChange={(e) => (vistaTemplates ? setCercaTemplate : setSearchQuery)(e.target.value)}

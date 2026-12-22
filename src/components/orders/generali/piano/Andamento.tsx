@@ -37,6 +37,7 @@ import {
 } from "@/hooks/useGeneralePiano";
 import type { FotografiaPiano } from "@/lib/orders/generali/pianoLettura";
 import { asseEuro } from "@/lib/orders/generali/cassaLettura";
+import { scostamentoUtile, utilePrevisto, utileStimato } from "@/lib/orders/generali/utileMensile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -50,9 +51,9 @@ type Metrica = "margine" | "costi" | "capitale";
 function valoreFoto(f: FotografiaPiano, k: string): number | string | null {
   switch (k) {
     case "mese": return f.mese;
-    case "margine_previsto": return f.ricaviPrevisti - f.costiPrevisti;
-    case "margine_stimato": return f.ricaviStima - f.costiStima;
-    case "scostamento": return f.ricaviStima - f.costiStima - f.ricaviPrevisti + f.costiPrevisti;
+    case "margine_previsto": return utilePrevisto(f);
+    case "margine_stimato": return utileStimato(f);
+    case "scostamento": return scostamentoUtile(f);
     case "costi_registrati": return f.costiReali;
     case "capitale": return f.capitaleInvestito;
     default: return null;
@@ -104,13 +105,13 @@ export function Andamento({
     etichetta: nomeMese(f.mese),
     previsto:
       metrica === "margine"
-        ? f.ricaviPrevisti - f.costiPrevisti
+        ? utilePrevisto(f)
         : metrica === "costi"
           ? f.costiPrevisti
           : f.capitaleMassimoPrevisto,
     rilevato:
       metrica === "margine"
-        ? f.ricaviStima - f.costiStima
+        ? utileStimato(f)
         : metrica === "costi"
           ? f.costiStima
           : f.capitaleInvestito,
@@ -163,7 +164,7 @@ export function Andamento({
           <Camera aria-hidden="true" />
           <h3>{t("Lo storico parte dalla prima fotografia")}</h3>
           <p>
-            {t("L’ultimo giorno di ogni mese viene rilevato il piano. Puoi aggiornare la fotografia del mese corrente con «Fotografa adesso»; i valori correnti non vengono trasformati in rilevazioni dei mesi passati.")}
+            {t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.")}
           </p>
           {onInvestitori && (
             <Button variant="outline" onClick={() => onInvestitori()}>
@@ -257,7 +258,7 @@ export function Andamento({
               </div>
               {/* Con un mese solo il grafico era un punto: compare dal secondo (07/12/2026). */}
               {visibili.length < 2 ? (
-                <p className="text-xs text-muted-foreground">{t("Il grafico compare dal secondo mese: l'ultimo giorno di ogni mese il piano si salva da solo.")}</p>
+                <p className="text-xs text-muted-foreground">{t("Il grafico compare dal secondo mese.")}{" "}{t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.")}</p>
               ) : <div className="generale-panel">
                 <header className="generale-panel-heading">
                   <div className="generale-panel-title">

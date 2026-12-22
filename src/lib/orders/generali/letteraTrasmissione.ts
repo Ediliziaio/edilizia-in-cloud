@@ -79,6 +79,8 @@ export interface AziendaLettera {
   telefono: string | null;
   logoUrl: string | null;
   colore: string | null;
+  /** Il secondario dell'azienda, se scelto: il filetto della testata. */
+  coloreSecondario?: string | null;
 }
 
 export interface CommessaLettera {
@@ -283,6 +285,7 @@ export function htmlLettera(l: LetteraTrasmissione, n: NumeriLettera, azienda: A
   const word = opzioni.formato === "word";
   const pubblico = opzioni.pubblico !== false;
   const colore = /^#[0-9a-f]{6}$/i.test(azienda?.colore ?? "") ? azienda!.colore! : "#1f2937";
+  const filetto = /^#[0-9a-f]{6}$/i.test(azienda?.coloreSecondario ?? "") ? azienda!.coloreSecondario! : colore;
   const intestazione = azienda ? [
     `<b>${esc(azienda.nome)}</b>`,
     azienda.indirizzo ? esc(azienda.indirizzo) : null,
@@ -340,7 +343,7 @@ export function htmlLettera(l: LetteraTrasmissione, n: NumeriLettera, azienda: A
     ${word ? "@page Section1 { size: 595.3pt 841.9pt; margin: 50pt 56pt 50pt 56pt; } div.Section1 { page: Section1; }" : "@page { size: A4; margin: 16mm 18mm 18mm; }"}
     body { font-family: Helvetica, Arial, sans-serif; font-size: ${word ? "10.5pt" : "10pt"}; line-height: 1.4; color: #111; }
     .testata td { vertical-align: middle; }
-    .testata { width: 100%; border-collapse: collapse; border-bottom: 1.5pt solid ${colore}; margin-bottom: 14pt; }
+    .testata { width: 100%; border-collapse: collapse; border-bottom: 1.5pt solid ${filetto}; margin-bottom: 14pt; }
     .testata .dati { text-align: right; font-size: 8.5pt; line-height: 1.35; color: #333; padding-bottom: 6pt; }
     .destinatario { margin: 4pt 0 14pt 52%; }
     .oggetto { font-weight: bold; margin: 12pt 0; }

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CampoDataFiltro } from "@/components/fatturazione/CampoDataFiltro";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export const FILTRI_EMESSE_VUOTI = { sdi: "all", incasso: "all", cliente: "", commessa: "", dal: "", al: "", conNote: false, conAllegati: false };
@@ -27,8 +28,8 @@ function CampiAltriFiltri({ valore, cambia, compatto }: PropsFiltriEmesse & { co
       <div className="space-y-1"><Label htmlFor={id + "-cliente"}>{t("Cliente")}</Label><Input id={id + "-cliente"} placeholder={t("Nome o ragione sociale")} value={valore.cliente} onChange={e => cambia({ cliente: e.target.value })} /></div>
       <div className="space-y-1"><Label htmlFor={id + "-commessa"}>{t("Commessa o lavoro")}</Label><Input id={id + "-commessa"} placeholder={t("Codice o descrizione")} value={valore.commessa} onChange={e => cambia({ commessa: e.target.value })} /></div>
       <div className={cn("grid gap-2", compatto ? "min-[380px]:grid-cols-2" : "grid-cols-2")}>
-        <div className="min-w-0 space-y-1"><Label htmlFor={id + "-dal"}>{t("Emessa dal")}</Label><Input id={id + "-dal"} type="date" value={valore.dal} max={valore.al || undefined} onChange={e => cambia({ dal: e.target.value })} /></div>
-        <div className="min-w-0 space-y-1"><Label htmlFor={id + "-al"}>{t("Emessa fino al")}</Label><Input id={id + "-al"} type="date" value={valore.al} min={valore.dal || undefined} onChange={e => cambia({ al: e.target.value })} /></div>
+        <div className="min-w-0 space-y-1"><Label htmlFor={id + "-dal"}>{t("Emessa dal")}</Label><CampoDataFiltro id={id + "-dal"} valore={valore.dal} onCambia={v => cambia({ dal: v })} /></div>
+        <div className="min-w-0 space-y-1"><Label htmlFor={id + "-al"}>{t("Emessa fino al")}</Label><CampoDataFiltro id={id + "-al"} valore={valore.al} onCambia={v => cambia({ al: v })} /></div>
       </div>
       {([["conNote", "Solo con note"], ["conAllegati", "Solo con allegati"]] as const).map(([campo, testo]) => (
         <label key={campo} className={cn("flex items-center gap-2 text-sm", compatto && "min-h-11")}>

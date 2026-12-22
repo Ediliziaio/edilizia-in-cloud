@@ -32,7 +32,7 @@ export function TaskConfigPanel({ config, onChange, companyId }: TaskConfigPanel
               placeholder="{{task.id}}"
               className="h-8 text-xs"
             />
-            <p className="text-[10px] text-muted-foreground">{t("Di solito la variabile {variabile} dal trigger task.", { variabile: "{{task.id}}" })}</p>
+            <p className="text-[10px] text-muted-foreground">{t("Di solito la variabile {variabile} dell'attività che ha fatto partire il flusso.", { variabile: "{{task.id}}" })}</p>
           </div>
         </EvidenzaObbligatoria>
       )}

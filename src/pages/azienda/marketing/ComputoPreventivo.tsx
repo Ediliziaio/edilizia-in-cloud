@@ -113,7 +113,7 @@ export default function ComputoPreventivo() {
   const editorProps = { storageKey: key, consentiListini: true,
     consentiRiuso: permessi.canViewPreventivi && permessi.canEditPreventivi && !permessi.solaLettura,
     ai: consentiPreventivoConversazionale(effectiveCompany.id) ? { companyId: effectiveCompany.id, draftId: id } : undefined, azienda: effectiveCompany.business_name || effectiveCompany.name,
-    dettagliAzienda: dettagli, colore: effectiveCompany.brand_primary_color ?? undefined, fase,
+    dettagliAzienda: dettagli, colore: effectiveCompany.brand_primary_color ?? undefined, coloreSecondario: effectiveCompany.brand_secondary_color ?? undefined, fase,
     datiAzienda: { partitaIva: effectiveCompany.vat_number, indirizzo: [effectiveCompany.legal_address, effectiveCompany.legal_city].filter(Boolean).join(", "), email: effectiveCompany.email, telefono: effectiveCompany.phone },
     modello: modello.data?.modello ? conCondizioniDellArchivio(modello.data.modello, archivio.modelli) : undefined,
     datiIniziali: prefillPianta.data ? { ...prefill.data, ...prefillPianta.data.bozza } : prefill.data,
@@ -128,18 +128,16 @@ export default function ComputoPreventivo() {
     firmaOnline: cloudAttivo ? { companyId: effectiveCompany.id, draftId: id, userId: user.id,
       onApriCommessa: (quoteId: string) => { void navigate(`/azienda/ordini/nuovo?quote_id=${quoteId}`); } } : undefined,
     onFaseChange: (n: number) => { const next = new URLSearchParams(params); next.set("fase", String(n + 1)); setParams(next); },
-    onBack: () => { void navigate("/azienda/marketing/preventivi"); } };
-  const collegamenti = <CollegamentiComputoNativo companyId={effectiveCompany.id} draftId={id} />;
+    onBack: () => { void navigate("/azienda/marketing/preventivi"); },
+    azioniCollegate: <CollegamentiComputoNativo companyId={effectiveCompany.id} draftId={id} /> };
   return <div className={`mx-auto w-full min-w-0 ${fase === 2 ? "max-w-none" : "max-w-[1440px]"} space-y-2 md:flex md:h-full md:min-h-full md:flex-col`}>
     {prefill.error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("{message} Puoi selezionare il destinatario nel passo Dati.", { message: String(prefill.error.message ?? "") })}</p>}
     {daPianta && !attesaPianta && (!puoCollegarePianta || prefillPianta.error || prefillPianta.data?.errorePianta) &&
       <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{prefillPianta.error?.message ?? prefillPianta.data?.errorePianta ?? t("Il collegamento richiede l’accesso alle planimetrie e la modifica dei preventivi.")}</p>}
     {cloudAttivo ? (
       <ComputoCloudEditor key={key} {...editorProps} companyId={effectiveCompany.id} draftId={id}
-        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento}>
-        {collegamenti}
-      </ComputoCloudEditor>
-    ) : <>{collegamenti}<ComputoNativoEditor key={key} {...editorProps} companyId={effectiveCompany.id} /></>}
+        completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento} />
+    ) : <ComputoNativoEditor key={key} {...editorProps} companyId={effectiveCompany.id} />}
     {daPlanimetria && puoUsarePlanimetria && <ComputoDaVarianteDialog companyId={effectiveCompany.id} userId={user.id}
       onChiudi={()=>setDaPlanimetria(false)} onApri={bozzaId=>{
         setDaPlanimetria(false);

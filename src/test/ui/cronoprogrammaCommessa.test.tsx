@@ -140,12 +140,14 @@ describe("Cronoprogramma", () => {
     expect(screen.getByText("Nessun ritardo aperto rilevato")).toBeInTheDocument();
   });
 
-  it("le fasi senza date sono elencate a parte, con la strada per aggiungerle", () => {
+  it("le fasi senza date restano nel grafico anche in lettura", () => {
     const vai = vi.fn();
     render(<CronoprogrammaCommessa orderId="o" order={ordine} onOpenLavorazioni={vai} />);
-    expect(screen.queryByRole("button", { name: /^Finiture/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Senza date previste/)).toHaveTextContent("Finiture");
-    fireEvent.click(screen.getByRole("button", { name: "Vai alle lavorazioni" }));
+    const grafico = screen.getByRole("region", {name:/Grafico delle fasi/});
+    expect(grafico).toHaveTextContent("Finiture");
+    expect(grafico).toHaveTextContent("Senza date");
+    expect(screen.queryByText(/Storico e dati da verificare/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name:"Gestisci fasi e date"}));
     expect(vai).toHaveBeenCalled();
   });
 

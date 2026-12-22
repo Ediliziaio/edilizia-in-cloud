@@ -242,7 +242,8 @@ export async function importaContatti(ctx: ContestoContatti, rows: Record<string
       // Solo i contatti nuovi prendono il venditore scelto, a turno se sono più d'uno.
       const righe = lotto.map((p) => {
         const assegnato = assegnaATurno(nuoviAssegnati++, opzioni.assegnatari);
-        return assegnato ? { ...p.data, assigned_to: assegnato } : p.data;
+        // Il registro sulla riga: le automazioni sanno subito che il contatto viene da un'importazione.
+        return { ...p.data, ...(assegnato ? { assigned_to: assegnato } : {}), ...(registro ? { importazione_id: registro } : {}) };
       });
       const { data, error } = await ctx.db.from("marketing_contacts").insert(righe).select("id");
       if (error) {

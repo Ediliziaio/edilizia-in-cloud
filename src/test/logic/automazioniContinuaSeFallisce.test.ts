@@ -31,10 +31,12 @@ describe("passo che fallisce: continua solo se il flusso lo chiede", () => {
     expect(aiuto).not.toContain('status: "failed"');
   });
 
-  it("vale per tutte e tre le uscite di errore: disiscritto/rimbalzo, rinvii finiti, tentativi finiti", () => {
+  it("vale per le quattro uscite di errore: piano scaduto, disiscritto/rimbalzo, rinvii finiti, tentativi finiti", () => {
     // La definizione è «const proseguiDopoFallimento = async (…)»: le chiamate sono solo gli usi.
     const usi = ciclo.match(/await proseguiDopoFallimento\(/g) ?? [];
-    expect(usi.length).toBe(3);
+    expect(usi.length).toBe(4);
+    expect(ciclo).toContain('continuaComunque && result.output?.action === "send_email"');
+    expect(ciclo).toContain('result.output.pianoMarketingScaduto === true');
     expect(ciclo).toContain("result.fermaIscrizione && continuaComunque");
     expect(ciclo).toContain("deferCount > 48 && continuaComunque");
     expect(ciclo).toContain("else if (continuaComunque)");
@@ -48,8 +50,8 @@ describe("passo che fallisce: continua solo se il flusso lo chiede", () => {
     expect(ciclo).toContain('status: "canceled"');
   });
 
-  it("i tentativi si fanno comunque prima di andare avanti (nessuno scarto al primo errore)", () => {
-    const retry = ciclo.indexOf("if (attempts < item.max_attempts)");
+  it("gli errori temporanei usano tutti i tentativi prima di andare avanti", () => {
+    const retry = ciclo.indexOf("if (result.permanentFailure !== true && attempts < item.max_attempts)");
     const prosegui = ciclo.indexOf("else if (continuaComunque)");
     expect(retry).toBeGreaterThan(0);
     expect(prosegui).toBeGreaterThan(retry);

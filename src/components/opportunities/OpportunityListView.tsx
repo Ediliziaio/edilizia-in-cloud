@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { OpportunityDetailDialog } from "./OpportunityDetailDialog";
 import { LossReasonDialog } from "./LossReasonDialog";
 import { DealHealthBadge } from "./DealHealthBadge";
+import { azioneScaduta } from "./OpportunityStatsStrip";
 import { RichiestaRipetutaBadge } from "./RichiestaRipetutaBadge";
 import { cn } from "@/lib/utils";
 import { formatCount } from "@/lib/formatters";
@@ -29,9 +30,9 @@ import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 // La testata e le righe virtuali condividono le stesse larghezze.
 const COLONNE = [
   ["", 62], ["Nome opportunità", 256], ["Contatto", 208], ["Fase", 268],
-  ["Valore", 148], ["Stato", 120], ["Venditore", 190], ["Salute", 84],
-  ["Città", 166], ["Telefono", 162], ["Email", 250], ["Prossima azione", 220],
-  ["Scadenza azione", 148], ["Chiusura prevista", 152], ["Etichette", 200],
+  ["Telefono", 162], ["Prossima azione", 220], ["Scadenza azione", 148],
+  ["Valore", 128], ["Stato", 110], ["Venditore", 190], ["Salute", 84],
+  ["Città", 166], ["Email", 250], ["Chiusura prevista", 152], ["Etichette", 200],
   ["Fonte", 160], ["Creato il", 132], ["Aggiornato", 132],
 ] as const;
 const griglia = { gridTemplateColumns: COLONNE.map(([, w]) => w + "px").join(" ") };
@@ -307,7 +308,7 @@ export const OpportunityListView = memo(function OpportunityListView({
                     giorniFermo == null ? null : giorniFermo === 0 ? "oggi" : giorniFermo === 1 ? "ieri" : `${giorniFermo} gg fa`,
                   ].filter(Boolean).join(" · ") || undefined}
                   // formatCount: punto delle migliaia anche a 4 cifre («6.800», non «6800»).
-                  valore={commercialValueVisible(opp) ? `€ ${formatCount(Math.round(Number(opp.value || 0)))}` : t("Valore riservato")}
+                  valore={commercialValueVisible(opp) ? (Number(opp.value) ? `€ ${formatCount(Math.round(Number(opp.value)))}` : undefined) : t("Valore riservato")}
                   stato={opp.status !== "open" ? <span className={coloreStato}>{t(statusInfo.label)}</span> : undefined}
                 />
               );
@@ -486,7 +487,7 @@ export const OpportunityListView = memo(function OpportunityListView({
                   : opp.name;
                 const fase = stageMap[opp.stage_id] || "—";
                 const valore = commercialValueVisible(opp)
-                  ? Number(opp.value || 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" })
+                  ? Number(opp.value) ? Number(opp.value).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : "—"
                   : t("Valore riservato");
 
                 // Venditore prima; se manca, il call center (come nella scheda kanban).
@@ -560,6 +561,14 @@ export const OpportunityListView = memo(function OpportunityListView({
                         </button>
                       ) : fase}
                     </div>
+                    {/* Le colonne per lavorare la trattativa stanno vicino al nome: chi chiamare, cosa fare, entro quando. */}
+                    <div className="tabular-nums" title={contact?.phone}>
+                      {contact?.phone
+                        ? <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="hover:underline" onClick={(e) => e.stopPropagation()}>{contact.phone}</a>
+                        : "—"}
+                    </div>
+                    <div title={opp.next_action}>{opp.next_action || "—"}</div>
+                    <div className={cn(azioneScaduta(opp) && "font-semibold text-red-600")}>{dataBreve(opp.next_action_date)}</div>
                     <div className="text-right font-medium tabular-nums" title={valore}>{valore}</div>
                     <div>
                       <Badge className={cn("text-[10px] font-medium border-0", statusInfo.className)}>
@@ -588,10 +597,7 @@ export const OpportunityListView = memo(function OpportunityListView({
                       )}
                     </div>
                     <div title={contact?.city}>{contact?.city || "—"}</div>
-                    <div className="tabular-nums" title={contact?.phone}>{contact?.phone || "—"}</div>
                     <div title={contact?.email}>{contact?.email || "—"}</div>
-                    <div title={opp.next_action}>{opp.next_action || "—"}</div>
-                    <div>{dataBreve(opp.next_action_date)}</div>
                     <div>{dataBreve(opp.expected_close_date)}</div>
                     {/* Etichette */}
                     <div title={tags.join(", ")}>

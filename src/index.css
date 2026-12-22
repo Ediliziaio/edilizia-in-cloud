@@ -439,6 +439,39 @@ html { scroll-behavior: smooth; }
   clip-path: polygon(0 15%, 100% 0, 100% 100%, 0 100%);
 }
 
+/* Su tablet mantieni la barra fissa su un livello separato mentre scorrono
+   le scene sottostanti. Restano invariati sfocatura e cambio di sfondo. */
+@media (pointer: coarse) and (min-width: 768px) {
+  nav[data-sito-pubblico] { will-change: transform; transform: translateZ(0) }
+  /* Isola solo i diagrammi animati e la lavagna dimostrativa, senza
+     creare un livello per ogni nodo o cambiare il ritmo delle scene. */
+  .ib-diagram, .wb-root[data-vetrina="true"], .silvio-rete { will-change: transform }
+}
+
+/* Nel CSS condiviso: il build elimina le regole inline senza elementi nello shell. */
+@media (max-width: 767px) {
+  /* Non rinviare la pittura di sezioni intere durante lo scorrimento. */
+  .cv-auto,.cv-auto-short,.cv-auto-tall { content-visibility:visible; contain:none; contain-intrinsic-size:none }
+  :where(div:has(> nav[data-sito-pubblico])) :is(nav,section,footer) [class*="backdrop-blur"],
+  nav[data-sito-pubblico] { -webkit-backdrop-filter:none!important; backdrop-filter:none!important }
+}
+
+/* Aloni decorativi del sito. Una maschera radiale evita il filtro da 120px
+   che su WebKit può lasciare riquadri neri in fase di composizione. */
+:where(div:has(> nav[data-sito-pubblico])) section .absolute.rounded-full[class*="blur-"]:empty:not([class*="backdrop-"]) {
+  pointer-events: none;
+  filter: none;
+  scale: 2;
+  -webkit-mask-image: radial-gradient(closest-side, #000b, #0006 48%, transparent);
+  mask-image: radial-gradient(closest-side, #000b, #0006 48%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-animazione-ferma] * { animation-play-state: paused !important }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-animazione-ferma] * { animation: none !important }
+}
+
 /* ── Mobile performance: disabilita animazioni non composite ──────────
    PageSpeed mobile flaggava 7 elementi con box-shadow (pulse-glow) e
    background-position-x (shimmer) come "animazioni non composite" che

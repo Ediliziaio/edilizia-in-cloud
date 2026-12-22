@@ -52,9 +52,9 @@ describe("filtri delle uscite senza fattura", () => {
   });
   it("il CSV ha le colonne giuste e gli importi all'italiana", () => {
     const righe = csvUscite(filtraUscite(dati, f({ origine: "banca" })), (id) => id).split("\r\n");
-    expect(righe[0]).toBe("Data;Descrizione;Conto di costo;Imponibile;Fornitore o ente;Commesse;Mezzo;Riferimento;Origine;Pagamento");
+    expect(righe[0]).toBe("Data;Descrizione;Conto di costo;Imponibile;Fornitore o ente;Commesse;Mezzo;Riferimento;Origine;Pagamento;Protocollo interno;IVA;Totale;Scadenza;Pagata il;Competenza;Prima nota;Saldo prima nota;Contabilità generale;Prot. cantiere;Pagato;Residuo;Modalità;Stato;Lettura;Verifica;Allegati;Scritture");
     expect(righe).toHaveLength(3);
-    expect(righe[1]).toBe("2026-12-10;Commissioni bonifico;spese_bancarie;0,50;;;;;Banca;Pagata");
+    expect(righe[1]).toBe("2026-12-10;Commissioni bonifico;spese_bancarie;0,50;;;;;Banca;Pagata;;0,00;0,50;2026-12-10;;;;;;;;;;;;;;");
     expect(righe[2]).toContain("o1 + o2");
   });
   it("le commissioni di banca con codici diversi sono «simili»", () => {
@@ -94,4 +94,14 @@ it("segnala solo fatture coincidenti, senza contare storni o fornitori diversi",
   const u = { ...dati[0], id: "c", supplier_id: "s", vat_rate: 22 };
   const doc = { numero_fattura: "7", totale_documento: 0.61, data_fattura: u.due_date, fornitore_id: "s", tipo_documento: "TD01", stato: "ricevuta" };
   expect(confrontaDocumenti([u], [doc,{ ...doc, fornitore_id: "b" },{ ...doc, tipo_documento: "TD04" },{ ...doc, totale_documento: 0.62 }]).get("c")).toEqual(["7"]);
+});
+
+it("isola le colonne per profilo e recupera impostazioni non valide", async () => {
+  const {leggiColonneUscite,ordineUscite} = await import("@/lib/costi/colonneUscite");
+  localStorage.setItem("profilo-a",JSON.stringify({ordine:[...ordineUscite].reverse(),nascoste:[3]}));
+  expect(leggiColonneUscite("profilo-a").nascoste).toEqual([3]);
+  expect(leggiColonneUscite("profilo-b").ordine).toEqual(ordineUscite);
+  localStorage.setItem("profilo-a",JSON.stringify({ordine:ordineUscite,nascoste:[0]}));
+  expect(leggiColonneUscite("profilo-a").nascoste).not.toContain(0);
+  localStorage.removeItem("profilo-a");
 });

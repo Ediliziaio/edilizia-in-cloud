@@ -170,26 +170,26 @@ export function ContoEconomicoMacroVoci({ baseSal, conto, mostraMargini, mezziSt
           </thead>
           <tbody>
             <Totale label={t("Ricavi")} nota={baseSal !== undefined ? t("Ultimo SAL confermato") : avanzamento != null ? t("Maturato al {percentuale}%: {importo}", { percentuale: avanzamento.toLocaleString(intlCampo(), { maximumFractionDigits: 0 }), importo: formatCurrency(conto.ricavoMaturato) }) : t("Contratto e varianti approvate")}
-              prev={conto.ricavi} prevPct={100} cons={baseSal === null ? null : conto.ricavoMaturato} consPct={baseSal === null ? null : 100} forte />
+              prev={conto.ricaviBudget ?? conto.ricavi} prevPct={100} cons={baseSal === null ? null : conto.ricavoMaturato} consPct={baseSal === null ? null : 100} forte />
             {diretti.map((r) => <Riga key={r.key} r={r} nota={r.key === "noleggi" ? notaMezzi : undefined} dettaglio={dettagli?.[r.key]} />)}
             {commerciali.length > 0 && commerciali.map((r) => <Riga key={r.key} r={r} dettaglio={dettagli?.[r.key]} />)}
-            <Totale label={t("Totale costi della commessa")} prev={conto.haPreventivo ? conto.costiPreventivo : null} prevPct={conto.haPreventivo ? pctSu(conto.costiPreventivo, conto.ricavi) : null}
+            <Totale label={t("Totale costi della commessa")} prev={conto.haPreventivo ? conto.costiPreventivo : null} prevPct={conto.haPreventivo ? pctSu(conto.costiPreventivo, conto.ricaviBudget ?? conto.ricavi) : null}
               cons={conto.costiConsuntivo} consPct={pctSu(conto.costiConsuntivo, conto.ricavoMaturato)} />
             {mostraMargini && <>
               <Totale label={t("Margine lordo")} nota={t("Ricavi meno materiali, ditte e costi variabili")} tono="margine"
-                prev={conto.margineContribuzione.preventivo} prevPct={pctSu(conto.margineContribuzione.preventivo, conto.ricavi)}
+                prev={conto.margineContribuzione.preventivo} prevPct={pctSu(conto.margineContribuzione.preventivo, conto.ricaviBudget ?? conto.ricavi)}
                 cons={conto.margineContribuzione.maturato} consPct={pctSu(conto.margineContribuzione.maturato, conto.ricavoMaturato)} />
               <Totale label={t("La tua squadra sul cantiere")} nota={t("Ore degli operai interni, alla loro tariffa")}
-                prev={conto.risorseDedicate.preventivo} prevPct={pctSu(conto.risorseDedicate.preventivo, conto.ricavi)}
+                prev={conto.risorseDedicate.preventivo} prevPct={pctSu(conto.risorseDedicate.preventivo, conto.ricaviBudget ?? conto.ricavi)}
                 cons={conto.risorseDedicate.consuntivo} consPct={pctSu(conto.risorseDedicate.consuntivo, conto.ricavoMaturato)} />
               <Totale label={t("Margine diretto")} nota={t("Dopo i materiali, le ditte e la tua squadra, sul lavoro fatto finora")} tono="margine" forte
-                prev={conto.haPreventivo ? conto.marginePreventivo : null} prevPct={conto.haPreventivo ? pctSu(conto.marginePreventivo, conto.ricavi) : null}
+                prev={conto.haPreventivo ? conto.marginePreventivo : null} prevPct={conto.haPreventivo ? pctSu(conto.marginePreventivo, conto.ricaviBudget ?? conto.ricavi) : null}
                 cons={conto.margineMaturato} consPct={pctSu(conto.margineMaturato, conto.ricavoMaturato)} />
               <Totale label={t("Costi di struttura (quota)")} nota={t("Costi generali e ufficio divisi sui cantieri attivi, per i mesi della commessa")}
-                prev={conto.struttura.preventivo} prevPct={pctSu(conto.struttura.preventivo, conto.ricavi)}
+                prev={conto.struttura.preventivo} prevPct={pctSu(conto.struttura.preventivo, conto.ricaviBudget ?? conto.ricavi)}
                 cons={conto.struttura.consuntivo} consPct={pctSu(conto.struttura.consuntivo, conto.ricavoMaturato)} />
               <Totale label={t("Margine dopo struttura (stima)")} tono="margine" forte
-                prev={conto.margineNettoPreventivo} prevPct={pctSu(conto.margineNettoPreventivo, conto.ricavi)}
+                prev={conto.margineNettoPreventivo} prevPct={pctSu(conto.margineNettoPreventivo, conto.ricaviBudget ?? conto.ricavi)}
                 cons={conto.margineNettoMaturato} consPct={pctSu(conto.margineNettoMaturato, conto.ricavoMaturato)} />
             </>}
           </tbody>

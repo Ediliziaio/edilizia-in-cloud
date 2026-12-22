@@ -143,7 +143,7 @@ export default function AgentiAIPage() {
               .map(({ key, label, labelBreve, icon }) => ({ id: key, label: tr(label), shortLabel: labelBreve ? tr(labelBreve) : undefined, icon }))} />
         </div>
 
-        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
+        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
         {/* Stats bar — only on Agenti tab */}
         {activeTab === "agenti" && (
           statsError ? <div role="alert" className="mb-3 rounded-lg border border-amber-200 p-3 text-sm">

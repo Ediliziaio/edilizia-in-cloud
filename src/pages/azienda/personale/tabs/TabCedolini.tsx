@@ -1,4 +1,6 @@
 import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
+import { BusteSospese } from "@/components/personale/BusteSospese";
+import { PrimaNotaMese } from "@/components/personale/PrimaNotaMese";
 import { useState } from "react";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -33,6 +35,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Un documento ricavato dal PDF del consulente (hr_paghe_documenti). */
 interface DocumentoPaghe {
+  dati?:unknown;
   id: string;
   tipo: TipoDocumentoPaghe;
   per_dipendente: boolean;
@@ -95,25 +98,65 @@ const emptyForm = (): CedolinoForm => ({
   note: "",
 });
 
+function useCedoliniAnno(companyId: string | undefined, filterYear: string, isRestricted: boolean) {
+  return useQuery({
+    queryKey: ["cedolini", companyId, filterYear],
+    queryFn: async ({ signal }) => {
+      const data = await readAllPages((from, to) => supabase
+        .from("cedolini")
+        .select("*")
+        .eq("company_id", companyId!)
+        .eq("anno", parseInt(filterYear))
+        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
+      return data || [];
+    },
+    enabled: !!companyId && !isRestricted,
+  });
+}
+function useDocumentiAnno(companyId: string | undefined, filterYear: string, isRestricted: boolean) {
+  return useQuery({
+    queryKey: ["paghe-documenti", companyId, filterYear],
+    queryFn: async ({ signal }) => {
+      const data = await readAllPages((from, to) => supabase
+        .from("hr_paghe_documenti" as never)
+        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto, dati")
+        .eq("company_id", companyId!)
+        .eq("anno", parseInt(filterYear))
+        .is("sostituito_da", null)
+        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
+      return (data ?? []) as unknown as DocumentoPaghe[];
+    },
+    enabled: !!companyId && !isRestricted,
+  });
+}
 type PeriodoIniziale = { annoIniziale?: string | null; meseIniziale?: string | null };
 
 export function TabCedolini(periodo: PeriodoIniziale = {}) {
   const t = useT();
-  const [view,setView]=useState<'cedolini'|'versamenti'|'benefit'|'registers'>('cedolini');
+  const [view,setView]=useState<'primaNota'|'cedolini'|'versamenti'|'benefit'|'registers'>('cedolini');
   const permissions=usePermissions();
   const { effectiveCompany } = useAuth();
   const [per, setPer] = useState<PeriodoPaghe>(() => ({
     anno: periodo.annoIniziale && /^\d{4}$/.test(periodo.annoIniziale) ? periodo.annoIniziale : annoCorrente(),
-    mese: periodo.meseIniziale && /^(?:[1-9]|1[0-2])$/.test(periodo.meseIniziale) ? periodo.meseIniziale : String(new Date().getMonth() + 1),
+    mese: periodo.meseIniziale && /^(?:0?[1-9]|1[0-2])$/.test(periodo.meseIniziale) ? String(Number(periodo.meseIniziale)) : String(new Date().getMonth() + 1),
   }));
+  const [ultimoMese, setUltimoMese] = useState(per.mese);
+  const riservato = permissions.isLoading || (!permissions.isAdmin && !permissions.canViewBilling);
+  const paghe = useCedoliniAnno(effectiveCompany?.id, per.anno, riservato);
+  const documenti = useDocumentiAnno(effectiveCompany?.id, per.anno, riservato);
   const conTutti = view === 'cedolini' || view === 'versamenti';
   const cambiaScheda = (key: typeof view) => {
     setView(key);
-    if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: String(new Date().getMonth() + 1) });
+    if (per.mese === 'tutti' && key !== 'cedolini' && key !== 'versamenti') setPer({ ...per, mese: ultimoMese });
   };
   return <div className="mt-4 space-y-4"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-2"><nav aria-label={t("Sezioni paghe")} className="flex flex-wrap gap-1">
-    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
-  </nav><SelettorePeriodo periodo={per} onChange={setPer} conTutti={conTutti} /></div>{view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
+    {([['cedolini','Cedolini'],['versamenti','F24 e Cassa Edile'],['primaNota','Prima nota paghe'],['benefit','Benefit e rimborsi'],['registers','TFR e welfare']] as const).map(([key,label])=><Button key={key} size="sm" aria-pressed={view===key} variant={view===key?'default':'ghost'} disabled={key!=='cedolini'&&key!=='versamenti'&&(!permissions.isAdmin||permissions.isLoading)} onClick={()=>cambiaScheda(key)}>{label}</Button>)}
+  </nav></div>
+  {!riservato && effectiveCompany?.id && <SelettorePeriodo periodo={per} onChange={p => {
+    if (p.mese !== "tutti") setUltimoMese(p.mese);
+    setPer(p);
+  }} conTutti={conTutti} paghe={paghe.data} documenti={documenti.data} errore={paghe.isError || documenti.isError} />}
+  {view==='primaNota' ? (effectiveCompany?.id && permissions.isAdmin && !permissions.isLoading && <PrimaNotaMese key={[effectiveCompany.id,per.anno,per.mese].join("-")} company={effectiveCompany.id} anno={Number(per.anno)} mese={Number(per.mese)} />) : view==='cedolini'?<CedoliniArchivio key={effectiveCompany?.id} anno={per.anno} mese={per.mese} />:view==='versamenti'?<VersamentiPaghe anno={per.anno} mese={per.mese} />:<PagheWorkspace key={view} area={view} month={`${per.anno}-${per.mese.padStart(2,'0')}`}/>}</div>;
 }
 
 /** F24 del consulente e Cassa Edile: i versamenti che nascono dalle paghe, in una scheda a parte. */
@@ -129,7 +172,7 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
 
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
   const t = useT();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany,userRoles } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
   const permissions = usePermissions();
@@ -142,7 +185,21 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const canEdit = !permissions.isLoading && !permissions.solaLettura && !isRestricted;
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [form, setForm] = useState<CedolinoForm>(emptyForm());
+  const nuovoModulo = () => ({
+    ...emptyForm(), anno: filterYear,
+    mese: filterMese === "tutti" ? String(new Date().getMonth()+1) : filterMese,
+  });
+  const [form, setForm] = useState<CedolinoForm>(nuovoModulo);
+  function apriModulo() {
+    const nuovo = nuovoModulo();
+    if (form.anno !== filterYear || (filterMese !== "tutti" && form.mese !== filterMese)) {
+      const vuoto = { ...emptyForm(), anno: form.anno, mese: form.mese };
+      if (JSON.stringify(form) !== JSON.stringify(vuoto) &&
+          !window.confirm(t("Hai modifiche non salvate") + " (" + form.mese + "/" + form.anno + "). " + t("Scartare le scelte fatte?"))) return;
+      setForm(nuovo);
+    }
+    setDialogOpen(true);
+  }
   const [isExporting, setIsExporting] = useState(false);
   const [exportingId, setExportingId] = useState<string | null>(null);
   const [printHtml, setPrintHtml] = useState<string | null>(null);
@@ -152,20 +209,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
   // I documenti caricati dal consulente nell'anno: il PDF vero di ogni busta,
   // la consegna (pubblicata / aperta) e i documenti che restano all'azienda.
-  const { data: documenti = [], isError: documentsError, refetch: retryDocuments } = useQuery({
-    queryKey: ["paghe-documenti", companyId, filterYear],
-    queryFn: async ({ signal }) => {
-      const data = await readAllPages((from, to) => supabase
-        .from("hr_paghe_documenti" as never)
-        .select("id, tipo, per_dipendente, cedolino_id, caricamento_id, titolo, anno, mese, pubblicato_at, visto_at, employee_id, hr_profilo_id, nome_letto")
-        .eq("company_id", companyId!)
-        .eq("anno", parseInt(filterYear))
-        .is("sostituito_da", null)
-        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
-      return (data ?? []) as unknown as DocumentoPaghe[];
-    },
-    enabled: !!companyId && !isRestricted,
-  });
+  const { data: documenti = [], isError: documentsError, refetch: retryDocuments } = useDocumentiAnno(companyId,filterYear,isRestricted);
   // I nomi: sulla riga del cedolino può mancare (la lettura del PDF non lo scrive), l'anagrafica no.
   const { data: profiliNomi = [] } = useQuery({
     queryKey: ["paghe-profili-nomi", companyId],
@@ -199,19 +243,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     try { await apriDocumentoPaghe(documentoId); } catch { toast.error(t("Non riesco ad aprire il documento. Riprova tra poco.")); }
   };
 
-  const { data: cedolini = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["cedolini", companyId, filterYear],
-    queryFn: async ({ signal }) => {
-      const data = await readAllPages((from, to) => supabase
-        .from("cedolini")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("anno", parseInt(filterYear))
-        .order("mese", { ascending: false }).order("id").range(from, to).abortSignal(signal));
-      return data || [];
-    },
-    enabled: !!companyId && !isRestricted,
-  });
+  const { data: cedolini = [], isLoading, isError, refetch } = useCedoliniAnno(companyId,filterYear,isRestricted);
 
   const peopleQuery = useQuery({
     queryKey: ["hr-payroll-people", companyId], enabled: !!companyId && canEdit && dialogOpen,
@@ -409,7 +441,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       toast.success(t("Prospetto interno salvato in bozza: non è una busta paga validata"));
       queryClient.invalidateQueries({ queryKey: ["cedolini", companyId] });
       setDialogOpen(false);
-      setForm(emptyForm());
+      setForm(nuovoModulo());
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -494,9 +526,12 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     .sort((a, b) => (b.mese ?? 0) - (a.mese ?? 0) || a.nome.localeCompare(b.nome));
   const inizio = Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20;
   const pagina = righePaghe.slice(inizio, inizio + 20);
+  const altri = (d: DocumentoPaghe) => d.tipo !== "cedolino" && d.tipo !== "presenze";
+  const mostraAltri = righePaghe.some(r => r.docs.some(altri));
   const selezione = pagina.flatMap(r => r.docs)
     .filter(d => d.per_dipendente && d.hr_profilo_id && !d.pubblicato_at && d.caricamento_id);
   const daPubblicare = selezione.length;
+  const sospese=documenti.filter(d=>d.tipo==="cedolino"&&!d.cedolino_id&&(filterMese==="tutti"||d.mese===Number(filterMese))).map(d=>({...d,anno:d.anno??Number(filterYear),mese:d.mese??0,employee_id:d.employee_id??null,hr_profilo_id:d.hr_profilo_id??null,cedolino_id:d.cedolino_id,dati:d.dati,nome_letto:d.nome_letto??null}));
   const documentiAziendaVisibili = documentiAzienda.filter((d) => filterMese === "tutti" || d.mese === Number(filterMese));
 
   // Render gated DOPO tutti gli hook → Rules of Hooks rispettate (i ristretti
@@ -511,22 +546,35 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
   return (
     <div className="space-y-4 mt-4">
+
       {documentsError && <HrQueryError label={t("Documenti e stato di consegna non disponibili")} onRetry={retryDocuments} />}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className="flex items-center justify-between gap-3 whitespace-nowrap overflow-x-auto [&>*]:shrink-0">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-primary" aria-hidden="true" />
           <h3 className="font-semibold">{t("Cedolini Paga")}</h3>
           <Badge variant="secondary">{righePaghe.length}</Badge>
-          <span className="text-xs text-muted-foreground" title={t("Carica il PDF del consulente per archivio e consegna. Gli inserimenti a mano e i calcoli automatici sono bozze indicative: non ricostruiscono tutte le voci, i fondi o i conguagli. Ore mancanti non autorizzano trattenute.")}>{t("Busta paga originale e prospetto interno sono documenti diversi")}</span>
+          <span className="sr-only" title={t("Carica il PDF del consulente per archivio e consegna. Gli inserimenti a mano e i calcoli automatici sono bozze indicative: non ricostruiscono tutte le voci, i fondi o i conguagli. Ore mancanti non autorizzano trattenute.")}>{t("Busta paga originale e prospetto interno sono documenti diversi")}</span>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Cerca dipendente")} className="h-8 w-44 pl-7 text-sm" />
           </div>
-          <Button disabled={!canEdit} size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
+          <Button disabled={!canEdit} size="sm" variant="outline" onClick={apriModulo}>
             <Plus className="h-4 w-4 mr-1" aria-hidden="true" /> {t("Nuovo prospetto")}
           </Button>
+      {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
+        <div className="flex items-center">
+          <Button variant="outline" title={t("Documenti da pubblicare in questa pagina · {n}", { n: String(daPubblicare) })} size="sm" onClick={() => {
+            if (window.confirm(t("Pubblicare i documenti di questa pagina? Totale {n}", { n: String(daPubblicare) }))) {
+              pubblicaMutation.mutate(selezione.map(d => d.id));
+            }
+          }} disabled={pubblicaMutation.isPending}>
+            {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}<span>{t("Pubblica ora")}</span><span className="ml-1 rounded bg-blue-50 text-blue-800 px-1.5">{daPubblicare}</span>
+          </Button>
+        </div>
+      )}
+
           {/* Caricare e pubblicare è del titolare (così le regole del database). */}
           {canEdit && permissions.isAdmin && (
             <Button size="sm" onClick={() => setCaricaOpen(true)}>
@@ -536,19 +584,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         </div>
       </div>
 
-      {daPubblicare > 0 && !isLoading && !isError && canEdit && permissions.isAdmin && !documentsError && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span>{t("Documenti da pubblicare in questa pagina · {n}", { n: String(daPubblicare) })}</span>
-          <Button size="sm" onClick={() => {
-            if (window.confirm(t("Pubblicare i documenti di questa pagina? Totale {n}", { n: String(daPubblicare) }))) {
-              pubblicaMutation.mutate(selezione.map(d => d.id));
-            }
-          }} disabled={pubblicaMutation.isPending}>
-            {pubblicaMutation.isPending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Send className="h-4 w-4 mr-1" />}{t("Pubblica ora")}
-          </Button>
-        </div>
-      )}
-
+      {companyId&&!documentsError&&sospese.length>0&&<BusteSospese docs={sospese} company={companyId} edit={canEdit&&permissions.isAdmin&&!userRoles?.includes("super_admin")}/>}
       {isLoading ? (
         <div className="space-y-2">
           {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
@@ -564,16 +600,19 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
         </Card>
       ) : (
         <div className="border rounded-lg overflow-hidden bg-white">
-          <Table>
+          <Table className="whitespace-nowrap tabular-nums [&_td]:py-1.5 [&_td]:px-2 [&_th]:px-2 [&_th]:h-9 [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
             <TableHeader>
               <TableRow>
-                <TableHead>{t("Dipendente")}</TableHead>
+                <TableHead className="md:sticky md:left-0 bg-white">{t("Dipendente")}</TableHead>
+                {filterMese === "tutti" && <TableHead>{t("Periodo")}</TableHead>}
                 <TableHead className="text-right">{t("Lordo")}</TableHead>
-                <TableHead className="text-right hidden lg:table-cell">{t("Contributi")}</TableHead>
-                <TableHead className="text-right hidden lg:table-cell">IRPEF</TableHead>
+                <TableHead className="text-right">{t("Contributi")}</TableHead>
+                <TableHead className="text-right">IRPEF</TableHead>
                 <TableHead className="text-right">{t("Netto")}</TableHead>
-                <TableHead>{t("Documenti")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("Consegna")}</TableHead>
+                <TableHead>{t("Busta paga")}</TableHead>
+                <TableHead>{t("Presenze")}</TableHead>
+                {mostraAltri && <TableHead>{t("Altri documenti")}</TableHead>}
+                <TableHead>{t("Consegna")}</TableHead>
                 <TableHead>{t("Stato")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -582,33 +621,41 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
                 const c = r.cedolino;
                 const doc = (c ? docPerCedolino.get(c.id) : undefined) ?? r.docs.find((d) => d.tipo === "cedolino");
                 const importo = (v: number | null | undefined) => (v == null ? <span className="text-muted-foreground">—</span> : formatCurrency(v));
+                const documentiRiga = (files: DocumentoPaghe[], prospetto = false) => (
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      {!files.length && !prospetto && <span className="text-muted-foreground">—</span>}
+                      {files.map((d, index) => {
+                        const label = t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo);
+                        const titolo = [t("Scarica"), label, r.nome, files.length > 1 ? index + 1 : null].filter(Boolean).join(" · ");
+                        return (
+                          <Button key={d.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => apri(d.id)} disabled={documentsError} title={titolo} aria-label={titolo}>
+                            <Download className="h-3 w-3" aria-hidden="true" />{altri(d) ? label : "PDF"}{files.length > 1 && " " + (index + 1)}
+                          </Button>
+                        );
+                      })}
+                      {prospetto && c && (
+                        <Button variant="ghost" title={t("Prospetto interno · non validato")} size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => handleExportPdf(c)} disabled={isExporting && exportingId === c.id}>
+                          {isExporting && exportingId === c.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" aria-hidden="true" />}{t("Prospetto interno · non validato")}
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                );
                 return (
                   <TableRow key={r.key}>
-                    <TableCell className="font-medium">
-                      {r.nome}
-                      <p className="mt-0.5 text-xs font-normal text-muted-foreground">{t(MESI[(r.mese ?? 1) - 1])} {r.anno}{c && !doc ? ` · ${t("Prospetto interno · non validato")}` : ""}</p>
-                    </TableCell>
+                    <TableCell className="font-medium bg-white md:sticky md:left-0">{r.nome}</TableCell>
+                    {filterMese === "tutti" && <TableCell className="text-xs text-muted-foreground">{r.mese ? t(MESI[r.mese - 1]) : "—"} {r.anno}</TableCell>}
                     <TableCell className="text-right text-sm">{importo(c?.lordo)}</TableCell>
-                    <TableCell className="text-right text-sm hidden lg:table-cell">{importo(c?.contributi_dipendente)}</TableCell>
-                    <TableCell className="text-right text-sm hidden lg:table-cell">{importo(c?.ritenute_irpef)}</TableCell>
+                    <TableCell className="text-right text-sm">{importo(c?.contributi_dipendente)}</TableCell>
+                    <TableCell className="text-right text-sm">{importo(c?.ritenute_irpef)}</TableCell>
                     <TableCell className="text-right font-semibold text-primary">{importo(c?.netto)}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {r.docs.map((d) => (
-                          <Button key={d.id} variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => apri(d.id)} disabled={documentsError} title={t("Scarica") + " · " + t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}>
-                            <Download className="h-3 w-3" aria-hidden="true" />{t(TIPI_DOCUMENTO[d.tipo]?.label ?? d.tipo)}
-                          </Button>
-                        ))}
-                        {c && !doc && (
-                          <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => handleExportPdf(c)} disabled={isExporting && exportingId === c.id}>
-                            {isExporting && exportingId === c.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" aria-hidden="true" />}{t("Prospetto")}
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell text-xs">
+                    {documentiRiga(r.docs.filter(d => d.tipo === "cedolino"), !!c && !doc)}
+                    {documentiRiga(r.docs.filter(d => d.tipo === "presenze"))}
+                    {mostraAltri && documentiRiga(r.docs.filter(altri))}
+                    <TableCell className="text-xs">
                       {!doc ? <span className="text-muted-foreground">—</span>
-                        : !doc.pubblicato_at ? <span className="text-amber-700">{t("Non pubblicata")}</span>
+                        : !doc.pubblicato_at ? <span className="text-slate-600">{t("Non pubblicata")}</span>
                         : doc.visto_at ? <span className="inline-flex items-center gap-1 text-green-700"><CheckCircle2 className="h-3.5 w-3.5" />{t("Aperta il")} {dataBreve(doc.visto_at)}</span>
                         : <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" />{t("Non ancora aperta")}</span>}
                     </TableCell>
@@ -638,7 +685,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
 
       {/* I documenti dell'azienda (riepilogo, F24, Cassa Edile…): una riga sola, non arrivano mai ai dipendenti. */}
       {documentiAziendaVisibili.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white px-3 py-2">
+        <div className="flex overflow-x-auto whitespace-nowrap items-center gap-2 rounded-lg border bg-white px-3 py-2">
           <Building2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="text-sm font-medium">{t("Documenti dell'azienda")}</span>
           {documentiAziendaVisibili.map((d) => (
@@ -740,7 +787,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("Annulla")}</Button>
-            <Button variant="outline" disabled={isFetchingOre || createMutation.isPending} onClick={() => setForm(emptyForm())}>{t("Azzera")}</Button>
+            <Button variant="outline" disabled={isFetchingOre || createMutation.isPending} onClick={() => setForm(nuovoModulo())}>{t("Azzera")}</Button>
             <Button onClick={() => createMutation.mutate()} disabled={!canEdit || isFetchingOre || createMutation.isPending}>
               {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Salva prospetto in bozza")}
             </Button>

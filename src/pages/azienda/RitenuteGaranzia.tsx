@@ -454,7 +454,7 @@ function RitenuteContent() {
                   return (
                     <TableRow
                       key={r.id}
-                      className={scaduta ? "bg-orange-50/60" : undefined}
+                      className={scaduta ? "bg-amber-50/60" : undefined}
                     >
                       {colonneRit.celle({
                         controparte: (
@@ -501,7 +501,7 @@ function RitenuteContent() {
                         svincolo: (
                       <TableCell
                         className={
-                          scaduta ? "font-medium text-orange-700" : undefined
+                          scaduta ? "font-medium text-amber-700" : undefined
                         }
                       >
                         {r.data_svincolo_prevista

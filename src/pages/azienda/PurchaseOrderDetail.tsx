@@ -126,6 +126,7 @@ function ContenutoPurchaseOrderDetail() {
   const { updateStatus, update } = usePurchaseOrders();
 
   const [ordineFiltroResidui, setOrdineFiltroResidui] = useState<string | null>(null);
+  const [corpo, setCorpo] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   // Telefono: gli articoli si leggono in elenco; la tabella completa si apre per modificarli.
   const [tabellaSuTelefono, setTabellaSuTelefono] = useState(false);
@@ -557,6 +558,47 @@ function ContenutoPurchaseOrderDetail() {
                 onClick={() => setOrdineFiltroResidui(soloResidui ? null : order.id)}>
                 {t("Solo righe da ricevere")}
               </Button>}
+              {isEditable && order.status !== "ricevuto" && <>
+                <Button size="sm" variant="outline" disabled={documentBusy} onClick={() => setCorpo(true)}>+ Fornitura a corpo</Button>
+                <Dialog open={corpo} onOpenChange={v => { if (!addItem.isPending) setCorpo(v); }}>
+                  <DialogContent>
+                    <DialogHeader><DialogTitle>Fornitura a corpo</DialogTitle>
+                      <DialogDescription>Un solo importo per tutte le voci. Per registrare i pezzi separatamente scrivi una quantità e un articolo per riga, ad esempio 7 travi.</DialogDescription>
+                    </DialogHeader>
+                    <form className="grid gap-4" onSubmit={async e => {
+                      e.preventDefault();
+                      if (addItem.isPending) return;
+                      const form = new FormData(e.currentTarget);
+                      const description = String(form.get("voci") ?? "").trim();
+                      const prezzo = Number(String(form.get("totale")).replace(",", "."));
+                      if (!description || !(prezzo > 0) || !Number.isFinite(prezzo)) return;
+                      try {
+                        const base = {purchase_order_id:order.id, description, quantity:1,
+                          unit_of_measure:"corpo",unit_price:prezzo,price_pending:false,
+                          vat_rate: documentoInvio.inversioneContabile ? 0 : Number(form.get("iva")),
+                          sort_order: Math.max(0,...items.map(i=>i.sort_order ?? 0))+1};
+                        if (form.has("separa")) {
+                          const righe = description.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.match(/^([1-9]\d{0,5})\s+(.+)$/));
+                          if (righe.some(r=>!r)) {
+                            toast.error("Indica su ogni riga prima il numero intero di pezzi e poi il materiale.");
+                            return;
+                          }
+                          await addItem.mutateAsync([{...base,description:"Fornitura a corpo · materiali sotto elencati"},
+                            ...righe.map((r,i)=>({...base,description:r![2],quantity:Number(r![1]),unit_of_measure:"pz",
+                              unit_price:0,sort_order:base.sort_order+i+1,notes:"Prezzo incluso nella fornitura a corpo"}))]);
+                        } else await addItem.mutateAsync(base);
+                        setCorpo(false);
+                      } catch { /* Il messaggio viene mostrato dalla mutation. */ }
+                    }}>
+                      <label>Articoli e quantità<textarea name="voci" required rows={6} className="block w-full rounded-md border p-2" placeholder={"7 travi HEB 140\n2 tubolari\n4 piastre da saldare"} /></label>
+                      <label><input type="checkbox" name="separa" /> Crea righe separate per i materiali a prezzo incluso, oltre alla riga con il totale</label>
+                      <label>Totale imponibile (€)<input name="totale" inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="390,00" className="block w-full rounded-md border p-2" /></label>
+                      {!documentoInvio.inversioneContabile && <label>IVA (%)<input type="number" name="iva" min="0" max="100" step="0.01" required defaultValue="22" className="block w-full rounded-md border p-2" /></label>}
+                      <Button disabled={addItem.isPending}>{t("Aggiungi")}</Button>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              </>}
               {isEditable && order.status !== "ricevuto" && (
                 <Button
                   size="sm"

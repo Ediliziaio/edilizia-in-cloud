@@ -1,5 +1,6 @@
+import {raggruppaBanche,ritardoBanca,guidaBanca,intervalliVuoti} from "@/lib/banking/diagnostica";
 import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
-import { isNativeFree } from "../../../shared/freemium";
+import { blocksBankConnection } from "../../../shared/freemium";
 import { useAuth as useCompanyAuth } from "@/contexts/AuthContext";
 import { BankConsentScreen } from "./BankConsentScreen";
 import { isNative } from "@/lib/mobile/platform";
@@ -100,7 +101,7 @@ export function useConnessioniBanca(abilitato = true) {
       return (data ?? []) as BankConnection[];
     },
     select: rows => rows.filter(c => c.provider_slug === "distyra"),
-    refetchInterval: query => query.state.data?.some(c => c.provider_slug === "distyra" && c.status === "pending" && c.created_at && Date.now() - Date.parse(c.created_at) < 15 * 60000) ? 5000 : false,
+    refetchInterval: query => query.state.data?.some(c => c.provider_slug === "distyra" && c.status === "pending" && c.created_at && Date.now() - Date.parse(c.created_at) < 15 * 60000) ? 5000 : 300000,
   });
 }
 
@@ -119,7 +120,7 @@ function nomeConto(a: BankAccount): string {
 export default function BankConnectionsCard(props: BankConnectionsCardProps = {}) {
   const companyId = useEffectiveCompanyId();
   const { effectiveCompany } = useCompanyAuth();
-  if (isNativeFree(effectiveCompany)) return <FreeUpgrade feature="bank_psd2" />;
+  if (blocksBankConnection(effectiveCompany)) return <FreeUpgrade feature="bank_psd2" />;
   return <CompanyBankConnections key={companyId} {...props} />;
 }
 
@@ -135,6 +136,7 @@ function CompanyBankConnections({
   const [connecting, setConnecting] = useState(false);
   const [renewBank, setRenewBank] = useState<BankConnection | null>(null);
   const [starting,setStarting]=useState(false);
+  const [retryBank,setRetryBank]=useState<string>();
   const [external,setExternal]=useState<{url:string;id:string;renewal:boolean;company:string}|null>(null);
   const startingRef=useRef(false);
   const currentCompany=useRef(companyId);
@@ -153,6 +155,21 @@ function CompanyBankConnections({
   };
 
   const { data: connections = [] } = useConnessioniBanca(canViewTesoreria);
+  const [ora,aggiornaOra]=useState(()=>Date.now());
+  useEffect(()=>{
+    const scadenze=connections.flatMap(c=>{
+      if(c.status!=="pending" || !c.created_at)return [];
+      const avvio=Date.parse(c.created_at);
+      return [avvio+60000,avvio+900000].filter(t=>t>ora);
+    });
+    if(!scadenze.length)return;
+    const timer=window.setTimeout(()=>aggiornaOra(Date.now()),Math.max(1,Math.min(...scadenze)-Date.now()));
+    return ()=>window.clearTimeout(timer);
+  },[connections,ora]);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>aggiornaOra(Date.now()),300000);
+    return ()=>window.clearInterval(timer);
+  },[]);
   const syncVersion = connections.map(c => `${c.id}:${c.status}:${c.last_sync_at}`).join("|");
   useEffect(() => {
     if (observedSync.current !== null && observedSync.current !== syncVersion) {
@@ -249,20 +266,16 @@ function CompanyBankConnections({
   }
 
   // Un unico canale attivo per tutti i pulsanti: Distyra.
+  const tentativi = connections.filter(c=>c.status==="pending");
+  const recente = tentativi.some(c=>c.created_at && ora-Date.parse(c.created_at)<60000);
   const pulsanteCollega = (
-    <Button size="sm" onClick={() => setStarting(true)} disabled={connecting || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
-      <Plus className="h-4 w-4 mr-1" /> {tr("Collega conto")}
+    <Button size="sm" onClick={() => {setRetryBank(undefined);setStarting(true);}} disabled={connecting || recente || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
+      <Plus className="h-4 w-4 mr-1" /> {recente ? tr("Tentativo appena avviato") : tr("Collega conto")}
     </Button>
   );
 
-  const elenco = connections.length === 0 ? (
-    <p className="text-sm text-muted-foreground">
-      {senzaCornice
-        ? tr("Nessun conto collegato.")
-        : tr("Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
-    </p>
-  ) : (
-    [...connections].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map((c) => {
+  const {principali,storico}=raggruppaBanche(connections,ora);
+  const mostraBanca=(c:BankConnection)=>{
       const attesa = c.status === "pending";
       const st = STATUS_LABEL[c.status==="linked" && giorniAllaScadenza(c)<=0 ? "expired" : c.status ?? ""] ?? { label: c.status ?? "—", cls: "bg-muted text-muted-foreground" };
       const accs = accounts.filter((a) => a.connection_id === c.id);
@@ -294,6 +307,18 @@ function CompanyBankConnections({
 
             </div>
           </div>
+          {attesa && /banco\s*bpm/i.test(c.institution_name??"") && <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 space-y-2">
+            <strong>{tr("Banco BPM · Controlla YouApp")}</strong>
+            <p>{tr("Apri YouApp manualmente. Per i movimenti oltre 90 giorni potrebbe esserci una seconda autorizzazione. Torna nella scheda della banca e attendi la conferma.")}</p>
+            {c.created_at && ora-Date.parse(c.created_at)>=900000 && <p>{tr("Verifica automatica terminata. Controlla il collegamento prima di riprovare.")}</p>}
+            <p className="text-xs">{tr("Per l’assistenza indica l’orario del tentativo e l’ultima schermata, oscurando dati e codici bancari.")}</p>
+            {canEditSettingsIntegrations && canViewBankBalances && !recente && tentativi.find(t=>/banco\s*bpm/i.test(t.institution_name??""))?.id===c.id &&
+              <Button size="sm" variant="outline" disabled={connecting||!!syncingId} onClick={()=>{setRetryBank(c.institution_name ?? undefined);setStarting(true);}}>{tr("Riprova collegamento")}</Button>}
+          </div>}
+          {c.status==="linked" && canViewBankBalances && companyId && accs.length>0 && <StoricoBanca azienda={companyId} conti={accs.map(a=>a.id)} sync={c.last_sync_at}/>}
+          {attesa && !/banco\s*bpm/i.test(c.institution_name??"") && <p className="text-sm">{tr(guidaBanca(c.institution_name))}</p>}
+          {ritardoBanca(c,ora) && <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-950">{tr(c.last_sync_at?"Nessun aggiornamento da almeno 24 ore. Aggiorna i movimenti e verifica il consenso se il problema continua.":"Prima importazione non confermata. Controlla i conti selezionati e aggiorna i movimenti.")}</p>}
+          {c.status==="error" && <p className="text-sm">{tr("Verifica il consenso esistente prima di creare un nuovo collegamento.")}</p>}
           {c.error_message && (
             <p className="flex items-start gap-1.5 text-[11px] text-rose-600">
               <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
@@ -328,12 +353,26 @@ function CompanyBankConnections({
           )}
         </div>
       );
-    })
+  };
+  const elenco = connections.length === 0 ? (
+    <p className="text-sm text-muted-foreground">
+      {senzaCornice
+        ? tr("Nessun conto collegato.")
+        : tr("Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
+    </p>
+  ) : (
+    <>{tentativi.length>1 && <p className="text-sm text-muted-foreground">{tentativi.length} {tr("tentativi in attesa. Verifica il più recente della tua banca prima di iniziarne un altro. Rimuovi solo quelli che riconosci come superati.")}</p>}
+    {[...principali].sort((a,b)=>Number(a.status==="pending")-Number(b.status==="pending")).map(mostraBanca)}
+    {storico.length>0 && <details className="space-y-2 rounded-lg border p-3">
+      <summary className="cursor-pointer text-sm font-medium">{tr("Cronologia tentativi in attesa")} · {storico.length}</summary>
+      <p className="text-xs">{tr("Tentativi precedenti o senza banca da oltre 24 ore. Nessun collegamento è stato eliminato.")}</p>
+      {storico.map(mostraBanca)}
+    </details>}</>
   );
 
   const dialoghi = (
     <>
-      {(starting || renewBank) && <BankConsentScreen bank={renewBank?.institution_name ?? undefined}
+      {(starting || renewBank) && <BankConsentScreen retryBank={starting ? retryBank : undefined} bank={renewBank?.institution_name ?? undefined}
         busy={connecting} retry={starting && connections.some(c=>c.status==="pending")}
         onClose={()=>{setStarting(false);setRenewBank(null);}}
         onContinue={()=>void collegaConDistyra(renewBank ?? undefined)} />}
@@ -404,4 +443,57 @@ function CompanyBankConnections({
       {dialoghi}
     </Card>
   );
+}
+
+function StoricoBanca({azienda,conti,sync}:{azienda:string;conti:string[];sync:string|null}){
+  const tr=useT();
+  const [aperto,mostra]=useState(false);
+  const storico=useQuery({
+    queryKey:["bank-coverage",azienda,conti,sync], enabled:aperto, retry:false,
+    queryFn:async()=>{
+      const estremi=await Promise.all([true,false].map(ascending=>supabase.from("bank_transactions")
+        .select("booking_date").eq("company_id",azienda).in("account_id",conti).not("booking_date","is",null)
+        .order("booking_date",{ascending}).limit(1)));
+      if(estremi.some(r=>r.error))throw Error("Storico non disponibile");
+      return estremi.map(r=>r.data?.[0]?.booking_date?.slice(0,10).split("-").reverse().join("/"));
+    }
+  });
+  return <details onToggle={e=>mostra(e.currentTarget.open)} className="text-xs text-muted-foreground">
+    <summary className="cursor-pointer">{tr("Periodo dei movimenti presenti")}</summary>
+    {aperto && conti.map((id,i)=><PeriodiConto key={id} azienda={azienda} id={id} indice={i+1} sync={sync}/>)}
+    {aperto && (storico.isError?tr("Storico non disponibile"):!storico.data?tr("Caricamento…"):storico.data[0]?
+      tr("Dal {dal} al {al}. Le date non garantiscono la continuità dello storico.",{dal:storico.data[0],al:storico.data[1]??""}):tr("Nessun movimento datato."))}
+  </details>;
+}
+
+function PeriodiConto({azienda,id,indice,sync}:{azienda:string;id:string;indice:number;sync:string|null}){
+  const tr=useT();
+  const controllo=useQuery({
+    queryKey:["bank-gap-check",azienda,id,sync],retry:false,staleTime:300000,
+    queryFn:async({signal})=>{
+      const date:string[]=[];
+      const inizio=new Date(Date.now()-365*86400000).toISOString().slice(0,10);
+      let dopo="";
+      for(;;){
+        let q=supabase.from("bank_transactions").select("booking_date").eq("company_id",azienda)
+          .eq("account_id",id).gte("booking_date",inizio).order("booking_date").limit(500);
+        if(dopo)q=q.gt("booking_date",dopo);
+        const {data,error}=await q.abortSignal(signal);
+        if(error)throw error;
+        for(const row of data??[])if(row.booking_date)date.push(row.booking_date);
+        if(!data?.length||data.length<500)break;
+        const ultima=date.at(-1);
+        if(!ultima||ultima<=dopo)throw Error("Pagina non valida");
+        dopo=ultima;
+      }
+      return {giorni:new Set(date).size,vuoti:intervalliVuoti(date)};
+    }
+  });
+  const dati=controllo.data;
+  return <div className="my-2 rounded-md border p-2">
+    <strong>{tr("Conto")} {indice} · {tr("Ultimi 365 giorni")}</strong>
+    <p>{controllo.isError?tr("Verifica non disponibile"):!dati?tr("Verifica in corso…"):dati.giorni<2?tr("Dati insufficienti per confrontare le date."):dati.vuoti.length?
+      tr("Almeno 14 giorni senza movimenti tra due registrazioni. Confronta con l’estratto conto, potrebbe essere normale inattività."):tr("Nessuna pausa interna di almeno 14 giorni.")}</p>
+    {dati?.vuoti.map(v=><p key={v}>{v}</p>)}
+  </div>;
 }

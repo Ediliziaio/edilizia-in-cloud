@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
-import { QUOTE_STATUS_CONFIG, type QuoteStatus } from "@/lib/quoteStatus";
+import { configStatoPreventivo } from "@/lib/quoteStatus";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { RIGHE_SENZA_COSTO } from "@/hooks/usePreventivoCosti";
 import { ricavoNettoPreventivo } from "@/lib/preventivi/ricavoNetto";
@@ -183,8 +183,7 @@ export function QuoteQuickViewSheet({ quoteId, open, onOpenChange }: Props) {
     && !(Number(it.prezzo_acquisto) > 0),
   ).length;
 
-  const status = (quote?.status as QuoteStatus) || "bozza";
-  const statusCfg = QUOTE_STATUS_CONFIG[status] ?? QUOTE_STATUS_CONFIG.bozza;
+  const statusCfg = configStatoPreventivo(quote?.status);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

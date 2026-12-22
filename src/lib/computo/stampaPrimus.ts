@@ -5,7 +5,7 @@ import type { IntestazioneComputo } from "./esportaComputo";
 import { nomeFontModello } from "./assetModello";
 import { alberoComputo, numeroVoce, tariffaVoce, type MisuraComputo, type NodoComputo, type VoceComputo } from "./alberoComputo";
 import { formatEuro } from "./computoStrutturato";
-import { calcolaIvaComputo } from "./ivaComputo";
+import { calcolaIvaComputo, righeIvaDocumento } from "./ivaComputo";
 import { calcolaSconto } from "./scontoComputo";
 import { testoPianoPagamenti } from "./pianoPagamentiPdf";
 import { creaTema } from "@/components/preventivi/pdf/temaDocumento";
@@ -32,7 +32,7 @@ import { disegnaPlanimetriaComputo } from "./stampaPlanimetria";
 export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: IntestazioneComputo): jsPDF {
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const m = 28, destra = W - m, larghezza = W - m * 2, fondo = H - 42;
-  const t = creaTema({ primario: i.colore });
+  const t = creaTema({ primario: i.colore, secondario: i.veste?.coloreSecondario || i.coloreSecondario });
   const conPrezzi = !i.senzaPrezzi && i.mostraImporti !== false;
   const conUnitari = conPrezzi && i.mostraPrezziUnitari !== false;
   const conMisure = i.dettaglioMisure !== false;
@@ -139,7 +139,7 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
       if (i.dettagliAzienda) { font(7, "normal", t.bianco); doc.text(accorcia(i.dettagliAzienda, larghezza - (logo ? 160 : 0)), m, 44); }
     }
     y = banda + 26;
-    font(7, "bold", t.inchiostroMarca);
+    font(7, "bold", t.inchiostroSecondario);
     doc.text((conPrezzi ? "COMPUTO METRICO ESTIMATIVO" : "COMPUTO METRICO").split("").join(" "), m, y);
     if (i.numero || i.revisione) {
       font(7, "normal", t.grigio);
@@ -225,7 +225,7 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
     segnaVoceComputoPdf(doc, v.id, y);
     const inizio = y;
     const pagina = doc.getNumberOfPages();
-    font(7.5, "bold", t.inchiostroMarca); doc.text(numero, xNumero, y);
+    font(7.5, "bold", t.inchiostroSecondario); doc.text(numero, xNumero, y);
     righeTariffa.forEach((r, n) => { font(6.2, "normal", t.grigio); doc.text(r, xNumero, y + 8 + n * 7.5); });
     for (const r of righe) {
       // Una descrizione più lunga di una pagina continua sulla successiva, col «segue».
@@ -234,7 +234,7 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
     }
     // La colonna dei codici può essere più alta della descrizione; conta solo se la voce non ha cambiato pagina.
     if (doc.getNumberOfPages() === pagina) y = Math.max(y, inizio + 10 + righeTariffa.length * 7.5);
-    if (marcatori.length) { font(6.3, "italic", t.inchiostroMarca); doc.text(marcatori.join("  ·  "), xDesc, y); y += 9; }
+    if (marcatori.length) { font(6.3, "italic", t.inchiostroSecondario); doc.text(marcatori.join("  ·  "), xDesc, y); y += 9; }
     voceInCorso = { numero, descrizione };
     misure.forEach((mis, n) => disegnaMisura(mis, n === misure.length - 1, v));
 
@@ -269,8 +269,8 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
         font(8, "bold", t.bianco); doc.text(`${codice}   ${accorcia(nodo.nome.toUpperCase(), largDesc + 150)}`, m + 6, y + 1);
         y += 16;
       } else if (livello === 1) {
-        font(7.5, "bold", t.inchiostroMarca); doc.text(`${codice}  ${accorcia(nodo.nome, largDesc + 120)}`, xDesc, y);
-        y += 4; filetto(xDesc, fineDesc, t.tintaForte, 0.6); y += 9;
+        font(7.5, "bold", t.inchiostroSecondario); doc.text(`${codice}  ${accorcia(nodo.nome, largDesc + 120)}`, xDesc, y);
+        y += 4; filetto(xDesc, fineDesc, t.tintaSecondariaForte, 0.6); y += 9;
       } else {
         font(7, "italic", t.grigio); doc.text(`${codice}  ${accorcia(nodo.nome, largDesc + 100)}`, xDesc, y);
         y += 10;
@@ -280,10 +280,10 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
     nodo.figli.forEach((f, k) => disegnaNodo(f, livello + 1, k + 1));
     if (reale && conPrezzi && livello <= 1) {
       serve(18);
-      if (livello === 0) { doc.setFillColor(t.tinta); doc.rect(m, y - 8, larghezza, 13, "F"); }
-      font(livello === 0 ? 7.5 : 7, "bold", livello === 0 ? t.inchiostroMarca : t.grigio);
+      if (livello === 0) { doc.setFillColor(t.tintaSecondaria); doc.rect(m, y - 8, larghezza, 13, "F"); }
+      font(livello === 0 ? 7.5 : 7, "bold", livello === 0 ? t.inchiostroSecondario : t.grigio);
       doc.text(accorcia(`Totale ${codice} · ${nodo.nome}`, fineDesc - xDesc), xDesc, y);
-      numeroA(formatEuro(nodo.importo), c.imp, 70, livello === 0 ? 8 : 7.5, "bold", livello === 0 ? t.inchiostroMarca : t.grigio);
+      numeroA(formatEuro(nodo.importo), c.imp, 70, livello === 0 ? 8 : 7.5, "bold", livello === 0 ? t.inchiostroSecondario : t.grigio);
       y += livello === 0 ? 16 : 12;
     }
   };
@@ -313,7 +313,7 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
         doc.text(`${r.codice}  ${accorcia(r.nome, xBarra - x - 34)}`, x, y);
         if (r.livello === 0) {
           doc.setFillColor(t.filetto); doc.rect(xBarra, y - 5, largBarra, 4, "F");
-          doc.setFillColor(t.marca); doc.rect(xBarra, y - 5, Math.max(0.6, largBarra * Math.min(1, Math.abs(r.perc) / 100)), 4, "F");
+          doc.setFillColor(t.secondario); doc.rect(xBarra, y - 5, Math.max(0.6, largBarra * Math.min(1, Math.abs(r.perc) / 100)), 4, "F");
         }
         font(6.8, "normal", t.grigio); doc.text(`${decimale(r.perc)} %`, xBarra + largBarra + 34, y, { align: "right" });
         numeroA(formatEuro(r.importo), c.imp, 80, r.livello ? 7 : 7.5, r.livello ? "normal" : "bold", r.livello ? t.grigio : t.inchiostro);
@@ -338,9 +338,9 @@ export function disegnaComputoPrimus(doc: jsPDF, voci: VoceComputo[], i: Intesta
     }
     const iva = calcolaIvaComputo(totale - sconto.importo, i);
     if (iva.modalita === "applicata" && iva.iva !== null && iva.totale !== null) {
-      riga(`IVA ${decimale(iva.aliquota ?? 0).replace(",00", "")} %`, `${formatEuro(iva.iva)} €`);
+      for (const [etichetta, importo] of righeIvaDocumento(iva, n => `${decimale(n).replace(",00", "")} `)) riga(etichetta, `${formatEuro(importo)} €`);
       serve(30); y += 4;
-      doc.setFillColor(t.fondo); doc.rect(c.u - 168, y - 11, destra - (c.u - 168), 22, "F");
+      doc.setFillColor(t.fondoSecondario); doc.rect(c.u - 168, y - 11, destra - (c.u - 168), 22, "F");
       font(8, "bold", t.bianco); doc.text("TOTALE IVA INCLUSA", c.u - 160, y + 3);
       font(11, "bold", t.bianco); doc.text(`${formatEuro(iva.totale)} €`, c.imp - 4, y + 4, { align: "right" });
       y += 24;
