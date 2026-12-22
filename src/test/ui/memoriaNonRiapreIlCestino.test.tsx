@@ -29,7 +29,7 @@ const apri = (url: string) => render(
   <MemoryRouter initialEntries={[url]}><Elenco /></MemoryRouter>,
 );
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 afterEach(cleanup);
 
 describe("la memoria dell'elenco non riapre il cestino", () => {

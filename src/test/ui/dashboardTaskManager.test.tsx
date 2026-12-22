@@ -47,6 +47,8 @@ function page(props = {}) {
   return render(<MemoryRouter><QueryClientProvider client={client}><Page {...props} /></QueryClientProvider></MemoryRouter>);
 }
 beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 9, 14, 12));
   state.tasks = [task("today"), task("old", { due_date: "2026-10-13" }), task("other", { assigned_to: "other" })];
   state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.mailCount = 0; state.reportPermission = false; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
@@ -560,4 +562,33 @@ it("mostra il cliente nella riga compatta e nel riepilogo anche a sezione chiusa
   expect(screen.getByText("Anna Rossi")).toBeVisible();
   fireEvent.click(screen.getByRole("button",{name:"riscontro"}));
   expect(screen.getByText("Anna Rossi",{selector:"summary span"})).toBeVisible();
+});
+
+it("ricorda la larghezza e il pannello chiuso passando da Attività a Opportunità", () => {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  function Navigation() {
+    const navigate = useNavigate();
+    return <>
+      <button onClick={() => navigate("/opportunita")}>Vai alle opportunità</button>
+      <button onClick={() => navigate("/attivita")}>Torna alle attività</button>
+      <Routes>
+        <Route path="/attivita" element={<AttivitaStaff />} />
+        <Route path="/opportunita" element={<div />} />
+      </Routes>
+    </>;
+  }
+  render(<MemoryRouter initialEntries={["/attivita"]}><QueryClientProvider client={client}><Navigation /></QueryClientProvider></MemoryRouter>);
+  const toggle = () => within(screen.getByRole("navigation",{name:"Attività"})).getByRole("button",{name:"Calendario"});
+  const visit = () => {
+    fireEvent.click(screen.getByText("Vai alle opportunità"));
+    fireEvent.click(screen.getByText("Torna alle attività"));
+  };
+  fireEvent.change(screen.getByLabelText("Larghezza calendario"), {target:{value:"44"}});
+  visit();
+  expect(screen.getByLabelText("Larghezza calendario")).toHaveValue("44");
+  fireEvent.click(toggle());
+  visit();
+  expect(toggle()).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(toggle());
+  expect(screen.getByLabelText("Larghezza calendario")).toHaveValue("44");
 });
