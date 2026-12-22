@@ -285,6 +285,21 @@ describe("dopo la conferma", () => {
     expect(apri).toHaveBeenCalledWith(3);
   });
 
+  it("dal percorso guidato si apre il periodo chiesto, e si può richiedere di nuovo", async () => {
+    s.anno = [confermata()];
+    s.righi = { calcolabile: true, trimestre: 1, righi };
+    const dimentica = vi.fn(), qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const pagina = (periodo: number | null) => <QueryClientProvider client={qc}><LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} periodoRichiesto={periodo} onPeriodoAperto={dimentica} /></QueryClientProvider>;
+    const riga = () => screen.findByRole("button", { name: /1° trimestre/ });
+    const { rerender } = render(pagina(null));
+    expect(await riga()).toHaveAttribute("aria-expanded", "false"); // è già confermato: si apre il prossimo
+    rerender(pagina(1));
+    await waitFor(async () => expect(await riga()).toHaveAttribute("aria-expanded", "true"));
+    expect(dimentica).not.toHaveBeenCalled();
+    fireEvent.click(await riga());
+    expect(dimentica).toHaveBeenCalledTimes(1);
+  });
+
   it("confermare rinfresca percorso guidato e giroconto", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }), rileggi = vi.spyOn(qc, "invalidateQueries");
     render(<QueryClientProvider client={qc}><LiquidazioniIVA anno={2026} onApriImpostazioni={vi.fn()} /></QueryClientProvider>);

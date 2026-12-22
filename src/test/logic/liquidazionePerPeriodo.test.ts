@@ -58,6 +58,35 @@ describe("LIPE confermate ma non ancora registrate", () => {
     expect([feb!.saldo, feb!.compensato, feb!.da_versare]).toEqual([100, 50, 50]);
   });
 
+  // Prima di registrare gennaio, il suo debito copriva sul saldo cumulato il credito di febbraio: marzo risultava
+  // da versare per intero e, registrato gennaio, cambiava da solo.
+  it("il credito passa da un mese all'altro anche se quelli prima hanno un debito non ancora registrato", () => {
+    const daRegistrare = importiPerPeriodo([lipe(100, 40, 100, 40), e(160, 113), e(260, 163), e(260, 163)]);
+    expect(daRegistrare.map((x) => [x!.compensato, x!.da_versare, x!.a_credito])).toEqual([[0, 60, 0], [0, 0, 13], [13, 37, 0], [0, 0, 0]]);
+    const registrato = importiPerPeriodo([lipe(100, 40, 0, 0, { gia_liquidato: true, registrata_iva_vendite: 100, registrata_iva_acquisti: 40 }), e(60, 73), e(160, 123), e(160, 123)]);
+    expect(registrato.map((x) => [x!.compensato, x!.da_versare, x!.a_credito])).toEqual(daRegistrare.map((x) => [x!.compensato, x!.da_versare, x!.a_credito]));
+    // Il credito a fine anno: il debito dei mesi prima si versa, non si scala dal credito di quelli dopo.
+    const fine = [lipe(100, 40, 100, 40), e(110, 95)];
+    expect(creditoResiduo(importiPerPeriodo(fine))).toBe(45);
+    expect(creditoResiduo(importiPerPeriodo([...fine, e(110, 95)]))).toBe(45); // un mese vuoto lo porta avanti
+  });
+
+  it("due LIPE confermate di fila: il credito della prima copre la seconda prima ancora di registrarle", () => {
+    const [, feb] = importiPerPeriodo([lipe(50, 80, 50, 80, { lipe_a_credito: 30 }), lipe(100, 40, 150, 120, { lipe_a_credito: 0 })]);
+    expect([feb!.iva_vendite, feb!.compensato, feb!.da_versare]).toEqual([100, 30, 30]);
+  });
+
+  it("trimestrale: l'1% è sull'IVA del trimestre, non su quella di tutto l'anno", () => {
+    const [, secondo, terzo] = importiPerPeriodo([e(1000, 0, { interessi: 10 }), e(1500, 0, { interessi: 15 }), e(1560, 0, { interessi: 15.6 })]);
+    expect([secondo!.da_versare, secondo!.interessi]).toEqual([500, 5]);
+    expect([terzo!.da_versare, terzo!.interessi]).toEqual([60, 0]); // sotto i 100 € si versa col periodo dopo
+  });
+
+  it("LIPE riaperta dopo la registrazione: il dovuto resta quello della scrittura", () => {
+    const [gen] = importiPerPeriodo([e(440, 440, { gia_liquidato: true, lipe_da_riconfermare: true, registrata_iva_vendite: 1010, registrata_iva_acquisti: 704, credito_precedente: 6 })]);
+    expect([gen!.iva_vendite, gen!.iva_acquisti, gen!.compensato, gen!.da_versare]).toEqual([1010, 704, 6, 300]);
+  });
+
   it("il credito che resta è quello dell'ultimo periodo, non la somma", () => {
     expect(creditoResiduo([])).toBe(0);
     expect(creditoResiduo([e(0, 50), e(30, 0, { credito_precedente: 50, compensato: 30, da_versare: 0 })])).toBe(20);

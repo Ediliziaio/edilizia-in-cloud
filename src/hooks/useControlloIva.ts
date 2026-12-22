@@ -74,7 +74,7 @@ export function useControlloIva(companyId: string, anno: number) {
     queryKey: ["contabilita-generale", companyId, "controllo-iva", anno],
     queryFn: async ({ signal }): Promise<StatoControlloIva> => {
       const dal = `${anno}-01-01`, al = `${anno}-12-31`;
-      const [impostazioni, ricezione, emesse, ricevute, lipe, f24DaPagare, f24Pagati] = await Promise.all([
+      const [impostazioni, ricezione, emesse, ricevute, lipe, f24] = await Promise.all([
         db.from("fiscalita_impostazioni_iva").select("anno, periodicita").eq("company_id", companyId).eq("anno", anno).maybeSingle(),
         db.from("fatture_ricevute").select("id", { count: "exact", head: true }).eq("company_id", companyId)
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
@@ -86,10 +86,8 @@ export function useControlloIva(companyId: string, anno: number) {
         leggiLipe(companyId, anno),
         // I versamenti dei periodi. Acconto (6013, 6035) e saldo annuale (6099) non sono una LIPE: contarli
         // faceva sparire dal conteggio altrettanti F24 periodici mai preparati.
-        db.from("f24_entries").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("anno", anno)
-          .in("tributo_code", TRIBUTI_IVA_PERIODICI).eq("stato", "da_pagare"),
-        db.from("f24_entries").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("anno", anno)
-          .in("tributo_code", TRIBUTI_IVA_PERIODICI).eq("stato", "pagato"),
+        db.from("f24_entries").select("tributo_code, stato").eq("company_id", companyId).eq("anno", anno)
+          .in("tributo_code", TRIBUTI_IVA_PERIODICI).in("stato", ["da_pagare", "pagato"]),
       ]);
       if (impostazioni.error) throw impostazioni.error;
       if (ricezione.error) throw ricezione.error;
@@ -100,7 +98,7 @@ export function useControlloIva(companyId: string, anno: number) {
         acquistiSenzaRicezione: ricezione.count ?? 0,
         lipe: lipe.lipe,
         lipeRegistrate: lipe.registrate,
-        f24Iva: f24DaPagare.error || f24Pagati.error ? null : { daPagare: f24DaPagare.count ?? 0, pagati: f24Pagati.count ?? 0 },
+        f24Iva: f24.error ? null : ((f24.data ?? []) as Array<{ tributo_code: string; stato: string }>).map((x) => ({ codice: x.tributo_code, pagato: x.stato === "pagato" })),
         senzaImporti: [
           ...emesse.map((r) => ({
             data: r.data_emissione, lato: "emesse" as const, numero: r.numero ?? null,

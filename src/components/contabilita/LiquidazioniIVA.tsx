@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, ChevronDown, FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { toast } from "sonner";
@@ -459,8 +459,12 @@ function DettaglioPeriodo({ company, anno, periodo, mensile, confermata, puoScri
   );
 }
 
-export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onApriF24 }: {
+export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onApriF24, periodoRichiesto, onPeriodoAperto }: {
   anno: number; onApriImpostazioni: () => void; onApriRegistro?: () => void; onApriF24?: (mese: number) => void;
+  /** Il periodo da aprire, chiesto dal percorso guidato («Crea l'F24 di febbraio»). */
+  periodoRichiesto?: number | null;
+  /** Il periodo richiesto non serve più: chi l'ha chiesto lo dimentica, così si può richiedere di nuovo. */
+  onPeriodoAperto?: () => void;
 }) {
   const tr = useT();
   const company = useEffectiveCompanyId();
@@ -471,7 +475,12 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro, onAp
   const { impostazioni, isLoading, isError, refetch } = useImpostazioniIVA(anno);
   const intestazione = useIntestazioneAzienda();
   // undefined = segue il primo periodo da confermare; null = chiuso a mano.
-  const [aperto, setAperto] = useState<number | null | undefined>(undefined);
+  const [aperto, segnaAperto] = useState<number | null | undefined>(undefined);
+  useEffect(() => { if (periodoRichiesto) segnaAperto(periodoRichiesto); }, [periodoRichiesto]);
+  const setAperto = (periodo: number | null | undefined) => {
+    segnaAperto(periodo);
+    if (periodoRichiesto) onPeriodoAperto?.();
+  };
   const [stampa, setStampa] = useState<string | null>(null);
 
   const lista = useQuery({

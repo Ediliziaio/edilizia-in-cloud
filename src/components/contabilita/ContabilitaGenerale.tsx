@@ -1826,11 +1826,12 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
     sottoPrima.current = sotto;
     void rileggiPercorso();
   }, [sotto, rileggiPercorso]);
-  const vai = (dove: DestinazionePasso) => p.set(
+  const vai = (dove: DestinazionePasso, periodo?: number) => p.set(
     dove === "impostazioni" ? { iva: "liquidazione", iva_vista: "impostazioni_iva" }
     : dove === "ricezione" ? { iva: "registri", registro: "acquisti" }
-    : dove === "lipe" ? { iva: "liquidazione", iva_vista: "iva" }
-    : dove === "f24" ? { iva: "liquidazione", iva_vista: "f24" }
+    : dove === "lipe" ? { iva: "liquidazione", iva_vista: "iva", iva_periodo: String(periodo ?? "") }
+    // Il registro F24 è filtrato per mese: senza dirglielo si apriva sul mese di oggi, vuoto.
+    : dove === "f24" ? { iva: "liquidazione", iva_vista: "f24", ...(periodo ? { mese: String(periodo) } : {}) }
     : { iva: "contabile" });
   if (controllo.isPending) return <p role="status">{t("Caricamento…")}</p>;
   if (controllo.isError) return <div className="space-y-3"><div role="alert">{t("Dati fiscali non disponibili: riprova prima di proseguire.")} <Button variant="outline" onClick={() => void controllo.refetch()}>{t("Riprova")}</Button></div>{String((controllo.error as { message?: string } | null)?.message ?? "").includes("Documenti potenzialmente sovrapposti") && <VerificaCollisioniFatture />}</div>;
@@ -1902,7 +1903,7 @@ function LiquidazioneIva({ companyId, anno, puoScrivere, senzaImporti = [], peri
   const mostrati = useMemo(() => esiti.data ? importiPerPeriodo(esiti.data) as EsitoLiquidazione[] : undefined, [esiti.data]);
   // Quanta IVA dei periodi prima è ancora sui conti: senza toglierla, ogni mese pareva diverso dalla sua LIPE.
   const arretrati = useMemo(() => arretratiIva(esiti.data ?? []), [esiti.data]);
-  const credito = useMemo(() => creditoResiduo(esiti.data ?? []), [esiti.data]);
+  const credito = useMemo(() => creditoResiduo(mostrati ?? []), [mostrati]);
   const registra = useMutation({
     mutationFn: async (per: { dal: string; al: string; aggiorna?: boolean }) => {
       const { data, error } = await db.rpc("contabilita_liquida_iva", { p_company: companyId, p_dal: per.dal, p_al: per.al, p_anteprima: false });
@@ -1995,13 +1996,13 @@ function LiquidazioneIva({ companyId, anno, puoScrivere, senzaImporti = [], peri
                     </td>
                     <td className="p-2 text-right tabular-nums">{euro(r.iva_vendite)}</td>
                     <td className="p-2 text-right tabular-nums">{euro(r.iva_acquisti)}</td>
-                    <td className="p-2 text-right tabular-nums text-muted-foreground">{!r.gia_liquidato && r.compensato ? euro(r.compensato) : ""}</td>
+                    <td className="p-2 text-right tabular-nums text-muted-foreground">{r.compensato ? euro(r.compensato) : ""}</td>
                     <td className="p-2 text-right font-medium tabular-nums">
-                      {!r.gia_liquidato && r.da_versare ? euro(r.da_versare + (r.interessi ?? 0)) : ""}
-                      {!r.gia_liquidato && r.interessi ? <span className="block text-[11px] font-normal text-muted-foreground">{t("di cui interessi 1%: {interessi}", { interessi: euro(r.interessi) })}</span> : null}
+                      {r.da_versare ? euro(r.da_versare + (r.interessi ?? 0)) : ""}
+                      {r.interessi ? <span className="block text-[11px] font-normal text-muted-foreground">{t("di cui interessi 1%: {interessi}", { interessi: euro(r.interessi) })}</span> : null}
                       {!r.gia_liquidato && dallaLipe && r.sotto_minimo ? <span className="block text-[11px] font-normal text-muted-foreground">{t("sotto la soglia: si versa col periodo dopo")}</span> : null}
                     </td>
-                    <td className="p-2 text-right tabular-nums">{!r.gia_liquidato && r.a_credito ? euro(r.a_credito) : ""}</td>
+                    <td className="p-2 text-right tabular-nums">{r.a_credito ? euro(r.a_credito) : ""}</td>
                     <td className="p-2 text-right">
                       {r.gia_liquidato && r.da_aggiornare && puoScrivere ? (
                         <Button size="sm" variant="outline" disabled={registra.isPending} onClick={() => registra.mutate({ dal: per.dal, al: per.al, aggiorna: true })}>{t("Aggiorna la registrazione")}</Button>

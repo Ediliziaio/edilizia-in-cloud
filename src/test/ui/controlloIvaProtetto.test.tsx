@@ -15,7 +15,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   if (nome === "contabilita_liquida_iva") return Promise.resolve({ data: { gia_liquidato: true }, error: null });
   return Promise.resolve({ data: null, error: null });
  },
- from() { const q: Record<string, unknown> = {}; for (const n of ["select", "eq", "gte", "lte", "neq", "is", "or", "order", "range", "like", "maybeSingle"]) q[n] = () => q; q.in = (colonna: string, valori: unknown) => { state.tributi.push([colonna, valori]); return q; }; q.then = (ok: (x: unknown) => void) => Promise.resolve({ data: [], count: 0, error: null }).then(ok); return q; },
+ from(tabella: string) { const q: Record<string, unknown> = {}; for (const n of ["select", "eq", "gte", "lte", "neq", "is", "or", "order", "range", "like", "maybeSingle"]) q[n] = () => q; q.in = (colonna: string, valori: unknown) => { state.tributi.push([colonna, valori]); return q; }; q.then = (ok: (x: unknown) => void) => Promise.resolve({ data: tabella === "f24_entries" ? [{ tributo_code: "6002", stato: "da_pagare" }, { tributo_code: "6003", stato: "pagato" }] : [], count: 0, error: null }).then(ok); return q; },
 } }));
 import { useControlloIva } from "@/hooks/useControlloIva";
 function apri() { return renderHook(() => useControlloIva("azienda", 2026), { wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider> }); }
@@ -35,12 +35,11 @@ describe("Controllo IVA protetto", () => {
   const { result } = apri(); await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(state.calls.filter((c) => c.nome === "contabilita_liquida_iva").map((c) => (c.args as { p_dal: string }).p_dal)).toEqual(["2026-02-01", "2026-03-01"]);
   expect(result.current.data).toMatchObject({ lipeRegistrate: 2, lipe: [{ senzaIva: true }, { senzaIva: false }, { senzaIva: false }] });
-  expect(state.tributi).toHaveLength(2);
-  for (const [colonna, valori] of state.tributi as Array<[string, string[]]>) {
-   expect(colonna).toBe("tributo_code");
-   expect(valori).toContain("6001");
-   expect(valori).not.toContain("6035");
-  }
+  const filtri = Object.fromEntries(state.tributi as Array<[string, string[]]>);
+  expect(filtri.tributo_code).toContain("6001");
+  expect(filtri.tributo_code).not.toContain("6035");
+  expect(filtri.stato).toEqual(["da_pagare", "pagato"]); // un annullato non è un versamento
+  expect(result.current.data?.f24Iva).toEqual([{ codice: "6002", pagato: false }, { codice: "6003", pagato: true }]);
  });
  it("non interpreta una collisione come elenco vuoto", async () => {
   state.collisione = true; const { result } = apri(); await waitFor(() => expect(result.current.isError).toBe(true));

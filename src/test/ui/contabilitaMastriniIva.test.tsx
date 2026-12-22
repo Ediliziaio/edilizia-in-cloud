@@ -185,7 +185,7 @@ it("scritture: «Stampa registri IVA» porta ai registri", async () => {
 
 it("vista IVA: il percorso guidato dice il passo da fare e porta dove si fa (23/11/2026)", async () => {
   controllo.stato = {
-    impostazioniCompilate: false, periodicita: null, acquistiSenzaRicezione: 732, lipe: [], lipeRegistrate: 0, f24Iva: { daPagare: 0, pagati: 0 },
+    impostazioniCompilate: false, periodicita: null, acquistiSenzaRicezione: 732, lipe: [], lipeRegistrate: 0, f24Iva: [],
     senzaImporti: [{ data: "2026-01-10", lato: "emesse" }, { data: "2026-07-03", lato: "ricevute" }],
   };
   apri("iva&iva=contabile");

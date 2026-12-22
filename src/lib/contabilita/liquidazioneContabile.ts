@@ -49,7 +49,17 @@ const diversi = (a: number | null | undefined, b: number | null | undefined) => 
  */
 export function importiPeriodo(e: EsitoLiquidazione): EsitoLiquidazione {
   if (!e.gia_liquidato || e.registrata_iva_vendite == null || e.registrata_iva_acquisti == null) return e;
-  return { ...e, iva_vendite: e.registrata_iva_vendite, iva_acquisti: e.registrata_iva_acquisti };
+  if (!diversi(e.registrata_iva_vendite, e.iva_vendite) && !diversi(e.registrata_iva_acquisti, e.iva_acquisti)) return e;
+  // LIPE riaperta o cambiata dopo la registrazione: anche il dovuto è quello della scrittura, non il saldo rimasto sui conti.
+  return dovuto({ ...e, interessi: e.fonte === "lipe" ? e.interessi : 0 }, e.registrata_iva_vendite, e.registrata_iva_acquisti, e.credito_precedente);
+}
+
+/** L'esito con questi importi: il credito di prima copre il debito, quello che manca si versa. */
+function dovuto(e: EsitoLiquidazione, vendite: number, acquisti: number, credito: number): EsitoLiquidazione {
+  const saldo = (cent(vendite) - cent(acquisti)) / 100;
+  const compensato = Math.min(credito, Math.max(saldo, 0));
+  return { ...e, iva_vendite: vendite, iva_acquisti: acquisti, saldo, credito_precedente: credito, compensato,
+    da_versare: (cent(Math.max(saldo, 0)) - cent(compensato)) / 100, a_credito: Math.max(-saldo, 0) };
 }
 
 /**
@@ -134,27 +144,33 @@ export function arretratiIva(esiti: readonly (EsitoLiquidazione | undefined)[]):
  * è il SALDO dei conti IVA a fine periodo: dopo altri periodi non registrati contiene anche quelli
  * (novembre mostrava ottobre + novembre, e dicembre lo ripeteva). Qui si toglie quello che resta dai
  * periodi prima, LIPE confermate e non ancora registrate comprese, così ogni riga dice solo il suo.
+ *
+ * Anche il credito passa da una riga all'altra (22/12/2026): si leggeva dal saldo cumulato, dove il
+ * debito di gennaio copriva il credito di marzo, e aprile risultava da versare per intero.
  */
 export function importiPerPeriodo(esiti: readonly (EsitoLiquidazione | undefined)[]): (EsitoLiquidazione | undefined)[] {
   const arretrati = arretratiIva(esiti);
-  return esiti.map((e, i) => {
-    if (!e) return e;
+  const uno: (EsitoLiquidazione | undefined)[] = [];
+  esiti.forEach((e, i) => {
     const prima = arretrati[i];
     // Un periodo senza movimenti resta a zero: non è un saldo da cui togliere il precedente.
-    if (e.gia_liquidato || e.fonte === "lipe" || senzaMovimenti(e) || (prima.vendite === 0 && prima.acquisti === 0)) return importiPeriodo(e);
-    const vendite = (cent(e.iva_vendite) - prima.vendite) / 100;
-    const acquisti = (cent(e.iva_acquisti) - prima.acquisti) / 100;
-    const saldo = cent(vendite - acquisti) / 100;
-    // Il credito nato in un periodo non ancora registrato copre lo stesso il debito di questo.
-    const compensato = Math.min(creditoResiduo(esiti.slice(0, i)), Math.max(saldo, 0));
-    return { ...e, iva_vendite: vendite, iva_acquisti: acquisti, saldo, compensato, interessi: 0,
-      da_versare: Math.max(cent(saldo - compensato), 0) / 100, a_credito: Math.max(-saldo, 0) };
+    if (!e || e.gia_liquidato || senzaMovimenti(e) || (prima.vendite === 0 && prima.acquisti === 0)) {
+      uno.push(e && importiPeriodo(e));
+      return;
+    }
+    // La LIPE confermata dice già i soli importi del suo periodo; il saldo delle scritture è cumulato.
+    const r = e.fonte === "lipe"
+      ? dovuto(e, e.iva_vendite, e.iva_acquisti, creditoResiduo(uno))
+      : dovuto(e, (cent(e.iva_vendite) - prima.vendite) / 100, (cent(e.iva_acquisti) - prima.acquisti) / 100, creditoResiduo(uno));
+    // Trimestrale: gli interessi erano sull'IVA di tutto l'anno, qui vanno su quella da versare nel periodo.
+    uno.push(e.fonte !== "lipe" && e.interessi ? { ...r, interessi: r.da_versare > (e.soglia ?? 100) ? cent(r.da_versare * 0.01) / 100 : 0 } : r);
   });
+  return uno;
 }
 
 /**
- * Il credito IVA che resta alla fine: lo dice l'ultimo periodo, col credito di prima meno quello usato più
- * quello nato. Sommare i «crediti» dei singoli periodi conterebbe due volte quelli già compensati.
+ * Il credito IVA che resta alla fine: lo dice l'ultimo periodo di `importiPerPeriodo` (non l'esito del
+ * database, che è cumulato), col credito di prima meno quello usato più quello nato. Sommare i «crediti» dei singoli periodi conterebbe due volte quelli già compensati.
  */
 export function creditoResiduo(esiti: readonly (EsitoLiquidazione | undefined)[]): number {
   const ultimo = [...esiti].reverse().find((e) => !!e);
