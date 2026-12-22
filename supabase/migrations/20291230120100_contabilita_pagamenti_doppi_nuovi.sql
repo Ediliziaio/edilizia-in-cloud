@@ -1,4 +1,14 @@
 -- Pagamenti doppi: da qui in avanti non ne restano più.
+--
+-- 1. Il doppione nasce così: il pagamento della fattura e il movimento di prima nota sono già tutti e due nel
+--    giornale, e solo dopo il movimento viene collegato al costo di quella fattura. Restavano vivi entrambi.
+--    Ora, a importo identico, quello della fattura si storna da solo al giro successivo.
+--    I doppioni che ci sono già al momento dell'applicazione NON si toccano: finiscono in un elenco
+--    (private.contabilita_doppi_sospesi) e restano com'erano finché non si svuota l'elenco.
+-- 2. Incassi da documento, ritenute subite e F24 cancellati escono dal giornale con uno storno, come il
+--    resto. Al 22/12/2026 riguarda una sola scrittura, nell'azienda demo.
+-- Si può rilanciare.
+
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '60s';
 
@@ -39,12 +49,15 @@ $elenco$;
 
 DO $contabilita_doppi$
 DECLARE
-  v_oid constant text := 'public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure::oid::text;
-  v_def text; x record; v_dove text;
+  v_def text; x record; v_dove text; v_n text;
 BEGIN
+ -- Il numero delle copie interne cambia da un database all'altro: si legge dalla funzione pubblica.
+ v_n := substring(pg_get_functiondef('public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure)
+                  from 'commercial_[a-z]+_rpc_([0-9]+)');
  -- Le due copie della funzione e quella da cui il controllo commerciale la ricostruisce restano uguali.
- FOREACH v_dove IN ARRAY ARRAY['private.commercial_raw_rpc_' || v_oid || '(uuid,integer,uuid)',
-                               'private.commercial_rls_rpc_' || v_oid || '(uuid,integer,uuid)', 'originale'] LOOP
+ FOREACH v_dove IN ARRAY CASE WHEN v_n IS NULL THEN ARRAY['public.contabilita_genera_da_documenti(uuid,integer,uuid)']
+   ELSE ARRAY[format('private.commercial_raw_rpc_%s(uuid,integer,uuid)', v_n),
+              format('private.commercial_rls_rpc_%s(uuid,integer,uuid)', v_n), 'originale'] END LOOP
   IF v_dove = 'originale' THEN
     SELECT original_definition INTO v_def FROM private.commercial_rpc_versions
      WHERE signature = 'contabilita_genera_da_documenti(uuid,integer,uuid)';

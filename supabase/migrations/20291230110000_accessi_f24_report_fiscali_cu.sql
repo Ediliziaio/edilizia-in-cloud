@@ -40,14 +40,17 @@ CREATE POLICY fiscal_reports_cancellazione ON public.fiscal_reports AS RESTRICTI
 
 DO $cu$
 DECLARE
-  v_oid constant text := 'public.cu_componi(uuid,integer)'::regprocedure::oid::text;
-  f text; v_def text;
+  f regprocedure; v_def text; v_n text;
   c_prima CONSTANT text := 'IF public.user_can_access_company(p_company_id) IS NOT TRUE THEN';
   c_dopo CONSTANT text := 'IF public.user_can_access_company(p_company_id) IS NOT TRUE
      OR (coalesce(auth.role(), '''') <> ''service_role'' AND private.fisco_puo_scrivere(p_company_id) IS NOT TRUE) THEN';
 BEGIN
-  FOREACH f IN ARRAY ARRAY['private.commercial_raw_rpc_' || v_oid || '(uuid,integer)', 'private.commercial_rls_rpc_' || v_oid || '(uuid,integer)'] LOOP
-    v_def := pg_get_functiondef(f::regprocedure);
+  -- Il numero delle copie interne cambia da un database all'altro: si legge dalla funzione pubblica.
+  v_n := substring(pg_get_functiondef('public.cu_componi(uuid,integer)'::regprocedure) from 'commercial_[a-z]+_rpc_([0-9]+)');
+  FOREACH f IN ARRAY CASE WHEN v_n IS NULL THEN ARRAY['public.cu_componi(uuid,integer)'::regprocedure]
+    ELSE ARRAY[format('private.commercial_raw_rpc_%s(uuid,integer)', v_n)::regprocedure,
+               format('private.commercial_rls_rpc_%s(uuid,integer)', v_n)::regprocedure] END LOOP
+    v_def := pg_get_functiondef(f);
     IF strpos(v_def, 'fisco_puo_scrivere') > 0 THEN CONTINUE; END IF;
     IF (length(v_def) - length(replace(v_def, c_prima, ''))) / length(c_prima) <> 1 THEN
       RAISE EXCEPTION 'cu_componi: in % il controllo da sostituire non c''è una volta sola', f;
