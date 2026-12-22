@@ -79023,5 +79023,6 @@ const dizionario: Dizionario = {
   "Conguaglio rispetto ai SAL precedenti": "Rregullim ndaj SAL-eve të mëparshme",
   "Un SAL successivo è già emesso. Non emettere questa bozza retroattivamente: eliminala e prepara un verbale nuovo.": "Një SAL i mëvonshëm është lëshuar tashmë. Mos e lësho këtë draft me efekt prapaveprues: fshije dhe përgatit një procesverbal të ri.",
   "Prima verifica le bozze SAL con un numero precedente: emettile oppure annulla quelle non necessarie.": "Kontrollo më parë draftet SAL me numër të mëparshëm: lëshoji ose anulo ato të panevojshme.",
+  "Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.": "Këstet nuk u ngarkuan. Derisa mungojnë, SAL dhe faturat mbeten të ndalura: paradhënia për t'u rikuperuar do të dilte zero.",
 };
 export default dizionario;

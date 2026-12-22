@@ -433,3 +433,15 @@ it.each(['incerto','errore'])('non crea fatture quando il piano rate è %s',asyn
  expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
  expect(mocks.crea).not.toHaveBeenCalled();
 });
+
+// Le rate sulla commessa non si sono lette (22/12/2026): la fattura nasceva senza la sua rata, sugli importi vecchi dell'ordine.
+it.each([['errore',true],['in_caricamento',false]] as const)('con le rate «%s» la fattura non si crea',async(statoRate,avvisa)=>{
+ render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter>
+  <CreaFatturaDialog open onOpenChange={vi.fn()} orderId="o1" orderCode="ORD-1" orderDescription="Lavori" totalAmount={30000} vatRate={10} customerId={null} customerName="Rossi" installments={[]} statoRate={statoRate} />
+ </MemoryRouter></QueryClientProvider>);
+ // Il resto è arrivato: se il comando è spento, è per le rate.
+ await screen.findByRole('button',{name:'Fasi',pressed:true});
+ expect(screen.getByRole('button',{name:/Crea fattura ·/})).toBeDisabled();
+ if(avvisa) expect(await screen.findByRole('alert')).toHaveTextContent('Il piano rate è da verificare');
+ else expect(screen.queryByRole('alert')).toBeNull();
+});

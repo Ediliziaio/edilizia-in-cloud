@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Installment } from "@/lib/orderUtils";
 
@@ -61,12 +62,12 @@ const rate = (altro: Partial<Installment> = {}): Installment[] => [
 ];
 const creaFattura = vi.fn();
 const apriVarianti = vi.fn();
-const disegna = (installments: Installment[] = rate(), contratto = 20000) =>
+const disegna = (installments: Installment[] = rate(), contratto = 20000, altro: Partial<ComponentProps<typeof SalTab>> = {}) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <SalTab orderId="o1" companyId="c1" orderTotalAmount={contratto} vatRate={22} installments={installments}
-          showPaymentProgress={false} onCreaFattura={creaFattura} onApriVarianti={apriVarianti} />
+          showPaymentProgress={false} onCreaFattura={creaFattura} onApriVarianti={apriVarianti} {...altro} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -184,6 +185,42 @@ describe("Una bozza alla volta", () => {
     expect(screen.getByRole("button", { name: "Nuovo verbale" })).toHaveAttribute("title", "Elimina prima la bozza del SAL n. 1");
     fireEvent.click(within(vecchia).getByRole("button", { name: "Elimina SAL" }));
     await waitFor(() => expect(stato.cancella).toHaveBeenCalledWith("sal_records"));
+  });
+});
+
+describe("Le rate non lette", () => {
+  // Prima si comportava come se non ce ne fossero: acconto da recuperare a zero, e la fattura fuori dalla sua rata.
+  it("se la lettura fallisce lo dice, ferma SAL e fatture, e si riprova da lì", async () => {
+    stato.sal = [verbale(1, "emesso", { installment_id: "r1" })];
+    const riprova = vi.fn();
+    disegna([], 20000, { statoRate: "errore", onRiprovaRate: riprova });
+    const avviso = await screen.findByRole("alert");
+    expect(avviso).toHaveTextContent("Le rate non si sono caricate");
+    await scheda(1);
+    expect(screen.getByRole("button", { name: "Nuovo verbale" })).toBeDisabled();
+    apriMenu(await scheda(1));
+    expect(await screen.findByRole("menuitem", { name: "Lettera di trasmissione" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Crea fattura" })).toBeNull();
+    fireEvent.click(within(avviso).getByRole("button", { name: "Riprova", hidden: true }));
+    expect(riprova).toHaveBeenCalledOnce();
+  });
+
+  it("mentre arrivano si aspetta, senza avvisi; quando ci sono si lavora", async () => {
+    stato.sal = [verbale(1, "emesso", { installment_id: "r1" })];
+    disegna([], 20000, { statoRate: "in_caricamento" });
+    await scheda(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Nuovo verbale" })).toBeDisabled();
+    cleanup();
+    disegna(rate());
+    expect(within(await scheda(1)).getByRole("button", { name: "Crea fattura" })).toBeEnabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Nuovo verbale" })).toBeEnabled());
+  });
+
+  it("una bozza aperta aspetta anche lei", async () => {
+    stato.sal = [verbale(1, "bozza")];
+    disegna([], 20000, { statoRate: "errore" });
+    expect(await screen.findByRole("button", { name: "Continua la bozza n. 1" })).toBeDisabled();
   });
 });
 

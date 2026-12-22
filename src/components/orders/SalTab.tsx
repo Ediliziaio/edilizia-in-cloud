@@ -95,6 +95,9 @@ interface SalTabProps {
   /** Piano rate della commessa: se presente mostra l'avanzamento incassi in
       cima alla sezione (stesso riepilogo impostato in creazione/modifica). */
   installments?: Installment[];
+  /** Com'è andata la lettura delle rate: non lette non vuol dire che non ci sono, e senza l'acconto da recuperare risulterebbe zero. */
+  statoRate?: "pronto" | "in_caricamento" | "errore";
+  onRiprovaRate?: () => void;
   vatRate?: number;
   /** Costo finanziaria già "gated" dal chiamante (0 se non financing). */
   financingCost?: number;
@@ -138,7 +141,7 @@ const emptyVoce = (): VoceForm => ({
   note: "",
 });
 
-export function SalTab({ orderId, companyId, orderTotalAmount, installments, vatRate = 22, financingCost = 0, financingCostMode, showPaymentProgress = true, onApriBozzaFattura, onCreaFattura, onApriVarianti }: SalTabProps) {
+export function SalTab({ orderId, companyId, orderTotalAmount, installments, statoRate = "pronto", onRiprovaRate, vatRate = 22, financingCost = 0, financingCostMode, showPaymentProgress = true, onApriBozzaFattura, onCreaFattura, onApriVarianti }: SalTabProps) {
   const tr = useT();
   const fraseOltre = useFraseOltreContratto();
   const queryClient = useQueryClient();
@@ -574,7 +577,8 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const contrattualeVoci = voci.reduce((c, v) => c + Math.round((salNumber(v.importo_contrattuale) ?? 0) * 100), 0) / 100;
 
   const listIssues=salListIssues(salList);
-  const blocked=isLoading || isError || isFetching || listIssues.length>0;
+  const ratePronte=statoRate==="pronto";
+  const blocked=isLoading || isError || isFetching || listIssues.length>0 || !ratePronte;
   const refreshSal=()=>{
     void queryClient.invalidateQueries({queryKey:["sal-records",orderId]});
     void queryClient.invalidateQueries({queryKey:["sal-presenza",orderId]});
@@ -747,7 +751,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
   const certificatiEmessi = salList.filter((s) => s.stato !== "bozza").flatMap((s) => certificatoDelSal(s.sal_certificati) ?? []);
   const nettoCertificati = certificatiEmessi.reduce((c, x) => c + Math.round(Number(x.netto) * 100), 0) / 100;
   const ritenutaAOggi = Number(certificatiEmessi[0]?.ritenuta) || 0;
-  const rateAttese = rateSalDaEmettere(installments ?? [], salList);
+  const rateAttese = ratePronte ? rateSalDaEmettere(installments ?? [], salList) : [];
 
   return (
     <div className="commessa-cost-workspace commessa-sal">
@@ -784,6 +788,13 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
         <p role="note" className="sal-avviso">
           {tr("I SAL li prepara ed emette chi ha il permesso «Venduto e importi»: qui li vedi con le percentuali, senza importi.")}
         </p>
+      )}
+
+      {statoRate === "errore" && vedeImporti && (
+        <div role="alert" className="sal-avviso">
+          <span>{tr("Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.")}</span>
+          {onRiprovaRate && <Button type="button" variant="outline" size="sm" onClick={onRiprovaRate}>{tr("Riprova")}</Button>}
+        </div>
       )}
 
       {/* Avanzamento incassi: riporta qui il piano rate della commessa (lo
@@ -938,7 +949,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, vat
                 rata, saldoFinale: isSaldoFinale(rata), importoMostrato: importoRata, nettoDaFatturare: daPagareOra, aliquotaIva: vatRate,
               }) : null;
               const fatturaDiversa = !!fatturaId && !fatturaBozza && sal.stato !== "bozza" && Math.abs(importoRata - daSal) > 1;
-              const daFatturare = permissions.canViewBilling && !!onCreaFattura && maturato && !fatturaId && !rata?.invoice_id && daPagareOra > 0;
+              const daFatturare = ratePronte && permissions.canViewBilling && !!onCreaFattura && maturato && !fatturaId && !rata?.invoice_id && daPagareOra > 0;
               const statiRata = rata ? [
                 fatturaId ? fatturaBozza ? tr("fattura in bozza") : rata.fattura?.numero ? tr("fatturata n. {numero}", { numero: rata.fattura.numero }) : tr("fatturata") : "",
                 rata.is_paid ? tr("incassata") : maturato ? tr("da incassare") : "",

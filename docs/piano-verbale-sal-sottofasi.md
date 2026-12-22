@@ -84,6 +84,9 @@ Difetti visti su una commessa vera con computo a misura, da sistemare insieme:
     resta contratto più varianti approvate), ma il verbale li mostra col loro valore e porta alle varianti.
   - **Certificato approvato o firmato:** non si modifica (lo vieta `sal_certificati_controlla`); la voce
     «Modifica certificato» resta nel menu, spenta, col motivo.
+  - **Rate non lette** (`statoRate`, da `OrderDetail`): se la lettura delle rate fallisce non è «nessuna
+    rata». Prima l'acconto da recuperare diventava zero e il SAL lo fatturava una seconda volta. Ora SAL e
+    fattura restano fermi, con l'avviso e «Riprova»; mentre le rate arrivano si aspetta, senza avvisi.
 
 ## Lotti
 

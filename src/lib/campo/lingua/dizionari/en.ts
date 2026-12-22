@@ -78746,5 +78746,6 @@ const dizionario: Dizionario = {
   "Conguaglio rispetto ai SAL precedenti": "Adjustment against the previous SALs",
   "Un SAL successivo è già emesso. Non emettere questa bozza retroattivamente: eliminala e prepara un verbale nuovo.": "A later SAL has already been issued. Don't issue this draft retroactively: delete it and prepare a new certificate.",
   "Prima verifica le bozze SAL con un numero precedente: emettile oppure annulla quelle non necessarie.": "First check the SAL drafts with an earlier number: issue them or cancel the ones you don't need.",
+  "Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.": "The instalments did not load. Until they do, SAL and invoices stay on hold: the advance to recover would show as zero.",
 };
 export default dizionario;

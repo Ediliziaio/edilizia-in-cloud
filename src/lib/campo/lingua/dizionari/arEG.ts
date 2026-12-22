@@ -78746,5 +78746,6 @@ const dizionario: Dizionario = {
   "Conguaglio rispetto ai SAL precedenti": "تسوية مع الـ SAL اللي قبل كده",
   "Un SAL successivo è già emesso. Non emettere questa bozza retroattivamente: eliminala e prepara un verbale nuovo.": "فيه SAL بعده طلع خلاص. ماتطلّعش المسودة دي بأثر رجعي: امسحها وجهّز محضر جديد.",
   "Prima verifica le bozze SAL con un numero precedente: emettile oppure annulla quelle non necessarie.": "راجع الأول مسودات SAL اللي رقمها أقدم: طلّعها أو الغي اللي مش محتاجه.",
+  "Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.": "الأقساط ماتحمّلتش. طول ما هي ناقصة، SAL والفواتير واقفين: المقدم اللي المفروض يتخصم هيبان صفر.",
 };
 export default dizionario;

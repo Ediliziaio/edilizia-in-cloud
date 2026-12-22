@@ -78746,5 +78746,6 @@ const dizionario: Dizionario = {
   "Conguaglio rispetto ai SAL precedenti": "Régularisation par rapport aux SAL précédents",
   "Un SAL successivo è già emesso. Non emettere questa bozza retroattivamente: eliminala e prepara un verbale nuovo.": "Un SAL suivant est déjà émis. N’émets pas ce brouillon rétroactivement : supprime-le et prépare un nouveau procès-verbal.",
   "Prima verifica le bozze SAL con un numero precedente: emettile oppure annulla quelle non necessarie.": "Vérifie d’abord les brouillons de SAL avec un numéro précédent : émets-les ou annule ceux qui ne servent pas.",
+  "Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.": "Les échéances n’ont pas été chargées. Tant qu’elles manquent, SAL et factures restent bloqués : l’acompte à récupérer apparaîtrait à zéro.",
 };
 export default dizionario;

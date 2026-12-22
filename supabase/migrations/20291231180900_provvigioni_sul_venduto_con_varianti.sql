@@ -21,11 +21,16 @@ declare
   v_ricalcolo oid := 'public.refresh_order_salespeople_commissions(uuid)'::regprocedure;
   f regprocedure;
   v_def text;
+  v_impronta text;
   c_prima constant text := 'RETURN ROUND(COALESCE(v_order.total_amount, 0) * COALESCE(p_commission_value, 0) / 100, 2);';
   c_dopo  constant text := 'RETURN ROUND((COALESCE(v_order.total_amount, 0) + public.commessa_varianti_approvate(p_order_id)) * COALESCE(p_commission_value, 0) / 100, 2);';
   r_prima constant text := 'WHERE os.order_id = p_order_id;';
   r_dopo  constant text := 'WHERE os.order_id = p_order_id AND NOT os.is_paid;';
 begin
+  -- Chi legge importi delle commesse sta in private.commessa_importi_lettori_verificati con l'impronta del suo corpo:
+  -- se il corpo cambia e l'impronta no, zz_commessa_importi_guardia rifiuta a tutti il salvataggio dell'accesso
+  -- commerciale (20291227150100). Si aggiorna solo l'impronta che fino a qui era giusta: la lettura in più è la somma
+  -- delle varianti approvate, coi diritti di chi chiama e dopo lo stesso controllo «Venduto e importi».
   foreach f in array array[
     format('private.commercial_raw_rpc_%s(uuid,uuid,text,numeric)', v_calcolo)::regprocedure,
     format('private.commercial_rls_rpc_%s(uuid,uuid,text,numeric)', v_calcolo)::regprocedure] loop
@@ -34,7 +39,13 @@ begin
     if (length(v_def) - length(replace(v_def, c_prima, ''))) <> length(c_prima) then
       raise exception 'Calcolo della provvigione diverso da quello atteso: %', f;
     end if;
+    select md5(prosrc) into strict v_impronta from pg_proc where oid = f;
     execute replace(v_def, c_prima, c_dopo);
+    update private.commessa_importi_lettori_verificati v
+       set body_md5 = md5(p.prosrc), verificato_il = current_date,
+           motivo = '20291231180900: la provvigione conta anche le varianti approvate, letture coi diritti di chi chiama.'
+      from pg_proc p
+     where p.oid = f and v.funzione = 'private.' || p.proname and v.body_md5 = v_impronta;
   end loop;
 
   foreach f in array array[
@@ -45,7 +56,13 @@ begin
     if (length(v_def) - length(replace(v_def, r_prima, ''))) <> length(r_prima) then
       raise exception 'Ricalcolo delle provvigioni diverso da quello atteso: %', f;
     end if;
+    select md5(prosrc) into strict v_impronta from pg_proc where oid = f;
     execute replace(v_def, r_prima, r_dopo);
+    update private.commessa_importi_lettori_verificati v
+       set body_md5 = md5(p.prosrc), verificato_il = current_date,
+           motivo = '20291231180900: il ricalcolo salta le provvigioni già pagate, letture invariate.'
+      from pg_proc p
+     where p.oid = f and v.funzione = 'private.' || p.proname and v.body_md5 = v_impronta;
   end loop;
 
   -- Il ricalcolo si chiama per nome interno, come fanno già i trigger su commessa e rate.

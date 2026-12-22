@@ -665,7 +665,7 @@ function OrderDetailInner() {
   const variantiDatate = useMemo(() => variantiApprovateDatate(variations.data ?? []), [variations.data]);
 
   // Fetch order installments from DB
-  const { data: dbInstallments = [], isPending: installmentsPending, isError: installmentsError } = useQuery({
+  const { data: dbInstallments = [], isPending: installmentsPending, isError: installmentsError, isLoadingError: rateNonLette, refetch: rileggiRate } = useQuery({
     queryKey: [...queryKeys.orders.installments(id), "quote-v1"],
     queryFn: async () => {
       // Con la fattura interna della rata: numero e stato, per mostrarla.
@@ -685,6 +685,9 @@ function OrderDetailInner() {
     staleTime: 120_000,
     gcTime: 10 * 60 * 1000,
   });
+
+  // Una lettura fallita non è «nessuna rata»: SAL e fatture aspettano, invece di ripiegare sugli importi vecchi dell'ordine.
+  const statoRate = rateNonLette ? "errore" : installmentsPending ? "in_caricamento" : "pronto";
 
   // «SAL al cliente» solo dove serve (15/11/2026): vedi mostraSalAlCliente.
   const salDellaCommessa = useQuery({
@@ -2126,7 +2129,7 @@ function OrderDetailInner() {
                     setSalDaFatturare(salId); setRataDaFatturare(rataId); setCreaFatturaOpen(true);
                   } : undefined}
                   onApriVarianti={() => navigateTo({ tab: "finanza", economiaView: "varianti" })}
-                  installments={displayInstallments} vatRate={aliquotaSal}
+                  installments={displayInstallments} statoRate={statoRate} onRiprovaRate={() => void rileggiRate()} vatRate={aliquotaSal}
                   financingCostMode={order.financing_cost_mode}
                   financingCost={order.payment_type === "financing" ? (order.financing_cost ?? 0) : 0} />}
             </div>}
@@ -2615,6 +2618,7 @@ function OrderDetailInner() {
             : "Cliente sconosciuto"
         }
         installments={displayInstallments}
+        statoRate={statoRate}
       />
       <FatturazioneSpentaDialog open={fatturazioneSpenta} onOpenChange={setFatturazioneSpenta} puoAttivare={permissions.isAdmin} />
       {fatturaInEditor && <EditorFatturaCommessa key={fatturaInEditor} id={fatturaInEditor} onChiudi={chiudiEditorFattura} />}

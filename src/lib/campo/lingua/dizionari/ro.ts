@@ -79043,5 +79043,6 @@ const dizionario: Dizionario = {
   "Conguaglio rispetto ai SAL precedenti": "Regularizare față de SAL-urile anterioare",
   "Un SAL successivo è già emesso. Non emettere questa bozza retroattivamente: eliminala e prepara un verbale nuovo.": "Un SAL ulterior este deja emis. Nu emite retroactiv această ciornă: șterge-o și pregătește un proces-verbal nou.",
   "Prima verifica le bozze SAL con un numero precedente: emettile oppure annulla quelle non necessarie.": "Verifică mai întâi ciornele SAL cu un număr anterior: emite-le sau anulează-le pe cele inutile.",
+  "Le rate non si sono caricate. Finché mancano, SAL e fatture restano fermi: l'acconto da recuperare risulterebbe zero.": "Ratele nu s-au încărcat. Cât timp lipsesc, SAL și facturile rămân blocate: avansul de recuperat ar apărea zero.",
 };
 export default dizionario;

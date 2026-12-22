@@ -169,6 +169,8 @@ interface CreaFatturaDialogProps {
   customerId: string | null;
   customerName: string;
   installments: Installment[];
+  /** Finché le rate non si sono lette la fattura non si crea: nascerebbe senza la sua rata. */
+  statoRate?: "pronto" | "in_caricamento" | "errore";
   /** Il cantiere: nelle fatture vere sta nella descrizione. */
   indirizzoLavori?: string | null;
   /** La rata da cui si è cliccato «Crea fattura» (id, o `pos-N`): senza, la prima ancora da fatturare. */
@@ -326,6 +328,7 @@ export function CreaFatturaDialog({
   customerId,
   customerName,
   installments,
+  statoRate = "pronto",
   indirizzoLavori,
   rataIniziale,
   salIniziale,
@@ -339,7 +342,7 @@ export function CreaFatturaDialog({
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const pianoRateVerifica = usePianoRateVerificato(companyId, orderId, open);
-  const pianoRateAffidabile = pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
+  const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
   // 0 è un'aliquota vera (reverse charge, esente): non diventa 22.
   const defaultVat = Number.isFinite(vatRate) && vatRate >= 0 ? vatRate : 22;
   const { data: aziendaFiscale } = useAnagraficaAzienda();
@@ -1470,7 +1473,7 @@ export function CreaFatturaDialog({
           ) : (
             <>
               {/* Fatture già fatte senza dettaglio: le quote di fasi e SAL non possono saperlo. */}
-              {!pianoRateAffidabile && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
+              {!pianoRateAffidabile && statoRate !== "in_caricamento" && !pianoRateVerifica.isPending && !pianoRateVerifica.isFetching && <p role="alert" className="text-xs text-amber-700">{tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli.")}</p>}
               {documentiErrore && (
                 <p className="flex items-start gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 leading-snug">
                   <AlertTriangle className="h-3 w-3 mt-0.5 shrink-0" />
