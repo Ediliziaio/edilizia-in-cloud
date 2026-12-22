@@ -15,7 +15,9 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "demo" }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: () => {
-    const esito = s.erroreRpc ? { data: null, error: { message: "Rete assente" } } : { data: [], error: null };
+    const esito = s.erroreRpc
+      ? { data: null as unknown, error: { message: "Rete assente" } as unknown }
+      : { data: [] as unknown, error: null as unknown };
     return Object.assign(Promise.resolve(esito), { abortSignal: () => Promise.resolve(esito) });
   },
   from: (tabella: string) => {
