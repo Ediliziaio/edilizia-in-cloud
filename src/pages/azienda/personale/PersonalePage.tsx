@@ -130,6 +130,7 @@ function PersonaleContent() {
     const next = new URLSearchParams(searchParams);
     // Il filtro vale solo per il collegamento che lo ha portato: cambiando scheda si riparte dall'elenco normale.
     next.delete("filtro");
+    next.delete("chiudi_mese");
     if (value === "regia") next.delete("tab");
     else next.set("tab", value);
     if (value === "presenze" && isMobile && !presenzeDelPeriodo) next.set("vista_presenze", "mensile");

@@ -4,6 +4,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { supabase } from "@/integrations/supabase/client";
 import { oggiRoma } from "@/hooks/useOperai";
 import { readAllPages } from "@/lib/personale/readAllPages";
+import { chiTimbraDiSolito } from "@/lib/personale/attesiOggi";
 import { istanteRoma, usciteDimenticate, type TimbraturaGiorno, type UscitaDimenticata } from "@/lib/personale/usciteDimenticate";
 
 const GIORNI = 31;
@@ -35,7 +36,8 @@ export function useUsciteDimenticate(enabled = true) {
   const uscite = useMemo(() => q.data ? usciteDimenticate(
     q.data.timbrature.map((r) => ({ ...r, nome: [r.hr_profili?.nome, r.hr_profili?.cognome].filter(Boolean).join(" ") || "—", orarioFine: r.hr_profili?.orario_fine })),
     oggi, new Set(q.data.sistemate.map((g) => `${g.profilo_id}|${g.data}`)), new Set(q.data.mesi)) : [], [q.data, oggi]);
-  return { uscite, isLoading: q.isLoading, isError: q.isError, refetch: q.refetch };
+  const timbranti = useMemo(() => chiTimbraDiSolito(q.data?.timbrature ?? [], oggi), [q.data, oggi]);
+  return { uscite, timbranti, isLoading: q.isLoading, isError: q.isError, refetch: q.refetch };
 }
 
 /** Aggiunge la timbratura che manca: ore e pausa le ricalcola il database, e resta scritto chi l'ha messa. */

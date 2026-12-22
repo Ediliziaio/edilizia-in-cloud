@@ -17,8 +17,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { RegistraAssenzaPresenze } from "./RegistraAssenzaPresenze";
 
 type Persona = { id: string; nome: string; cognome: string; reparto: string | null; attivo: boolean | null; data_assunzione: string | null; data_cessazione: string | null };
-export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, modoIniziale = "presenza" }: {
-  modoIniziale?: "presenza" | "assenza";
+export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, modoIniziale = "presenza", personaIniziale = "" }: {
+  modoIniziale?: "presenza" | "assenza"; personaIniziale?: string;
   dataIniziale: string; oggi: string; onClose: () => void; onSaved: (giorno: string) => void;
 }) {
   const t = useT();
@@ -26,7 +26,7 @@ export function RegistraPresenzaDialog({ dataIniziale, oggi, onClose, onSaved, m
   const permissions = usePermissions();
   const allowed = !!companyId && !permissions.isLoading && !permissions.solaLettura && permissions.canEditPersone;
   const [giorno, setGiorno] = useState(dataIniziale > oggi ? oggi : dataIniziale);
-  const [persona, setPersona] = useState("");
+  const [persona, setPersona] = useState(personaIniziale);
   const [modo, setModo] = useState(modoIniziale);
   const [pending, setPending] = useState(false);
   const valida = giornoPresenzeValido(giorno) && giorno <= oggi;

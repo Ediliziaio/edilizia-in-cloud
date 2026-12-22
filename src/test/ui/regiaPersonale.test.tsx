@@ -10,7 +10,7 @@ import { easterSunday } from "@/lib/personale/calendarioLavorativo";
 const m = vi.hoisted(() => ({
   profili: [] as Record<string, unknown>[], uscite: [] as unknown[], documenti: [] as unknown[], richieste: [] as unknown[],
   regole: { presenze_da_orario_dal: null as string | null, presenze_esclusi: [] as string[], contratti_giorni_preavviso: 30 },
-  disponibile: true, salva: vi.fn(), aggiungi: vi.fn(), sola: false,
+  attesi: [] as unknown[], disponibile: true, salva: vi.fn(), aggiungi: vi.fn(), sola: false,
 }));
 const q = (data: unknown) => ({ data, isLoading: false, isError: false, refetch: vi.fn() });
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-12-22" }));
@@ -22,6 +22,7 @@ vi.mock("@/hooks/useTimbratura", () => ({ useLiveStatus: () => q([]) }));
 vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeAzienda: () => q(m.documenti) }));
 vi.mock("@/hooks/useDatiRichiesti", () => ({ useDatiRichiesti: () => ({ richiesti: [] as string[] }) }));
 vi.mock("@/hooks/useUsciteDimenticate", () => ({ useUsciteDimenticate: () => ({ uscite: m.uscite, isLoading: false, isError: false, refetch: vi.fn() }), useAggiungiUscita: () => ({ mutate: m.aggiungi, isPending: false }) }));
+vi.mock("@/hooks/useAttesiOggi", () => ({ useAttesiOggi: () => ({ persone: m.attesi, isLoading: false, isError: false, refetch: vi.fn() }), useGiornateDiOggi: () => q([]) }));
 vi.mock("@/hooks/useRegolePersonale", () => ({ useRegolePersonale: () => ({ disponibile: m.disponibile, regole: m.regole, salva: { mutate: m.salva, isPending: false } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const b: Record<string, unknown> = {};
@@ -35,14 +36,18 @@ const vai = vi.fn();
 const mostra = (el: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{el}</MemoryRouter></QueryClientProvider>);
 beforeEach(() => {
   vi.clearAllMocks();
-  Object.assign(m, { profili: [persona("A")], uscite: [], documenti: [], richieste: [], disponibile: true, sola: false, regole: { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30 } });
+  Object.assign(m, { profili: [persona("A")], uscite: [], attesi: [], documenti: [], richieste: [], disponibile: true, sola: false, regole: { presenze_da_orario_dal: null, presenze_esclusi: [], contratti_giorni_preavviso: 30 } });
 });
 afterEach(cleanup);
 
 it("dice che cosa fare, a chi tocca, e apre solo quelle persone", async () => {
   m.profili = [persona("A", { data_assunzione: null }), persona("B", { tipo_contratto: "determinato", data_cessazione: "2027-01-10" }), persona("C", { tipo_contratto: "determinato" }), persona("D", { tipo_contratto: "determinato", data_cessazione: "2027-06-30" }), persona("E", { attivo: false, data_assunzione: null, data_cessazione: "2026-12-01" })];
   m.documenti = [{ persona: "Persona A", stato: "scaduto", attivo: true }, { persona: "Persona E", stato: "scaduto", attivo: false }];
+  m.attesi = [{ id: "A", nome: "Persona", cognome: "A", gruppo: "manca" }, { id: "B", nome: "Persona", cognome: "B", gruppo: "riposo" }];
   mostra(<TabRegiaHr onNavigate={vai} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Apri: Attesi, non hanno ancora timbrato" }));
+  expect(vai).toHaveBeenLastCalledWith("timbrature", undefined);
+  expect(within(screen.getByText("Attesi, non hanno ancora timbrato").closest("li")!).getByText("1")).toBeTruthy();
   fireEvent.click(await screen.findByRole("button", { name: "Apri: Contratti in scadenza" }));
   expect(vai).toHaveBeenLastCalledWith("profili", { filtro: "contratti" });
   const riga = screen.getByText("Contratti in scadenza").closest("li")!;

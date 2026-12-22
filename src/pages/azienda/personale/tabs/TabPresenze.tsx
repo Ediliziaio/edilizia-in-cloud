@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, HardHat, Table2, UsersRound, MoreHorizontal, Clock3, Plus } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Download, HardHat, Table2, UsersRound, MoreHorizontal, Clock3, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DailyHoursPanel } from "@/components/personale/DailyHoursPanel";
@@ -18,6 +18,7 @@ import { PresenzeDownloadContext } from "@/components/personale/PresenzeDownload
 
 const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then(module => ({ default: module.RegistraPresenzaDialog })));
 const PresenzeAutomaticheDialog = lazy(() => import("@/components/personale/PresenzeAutomaticheDialog").then(module => ({ default: module.PresenzeAutomaticheDialog })));
+const ChiudiMeseDialog = lazy(() => import("@/components/personale/ChiudiMeseDialog").then(module => ({ default: module.ChiudiMeseDialog })));
 const HrMensileWorkspace = lazy(() => import("@/components/personale/HrMensileWorkspace").then(module => ({
   default: module.HrMensileWorkspace,
 })));
@@ -33,7 +34,7 @@ export function TabPresenze() {
   const puoAutomatiche = regola.disponibile && !permissions.isLoading && !!permissions.canEditPersone && !permissions.solaLettura && !!profili;
   const [registrazioneOpen, setRegistrazioneOpen] = useState(false);
   const [modoRegistrazione, setModoRegistrazione] = useState<"presenza" | "assenza">("presenza");
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState<string | null>(null);
   const [controlloOpen, setControlloOpen] = useState(false);
   const [downloadTarget, setDownloadTarget] = useState<HTMLDivElement | null>(null);
   const [params, setParams] = useSearchParams();
@@ -55,6 +56,16 @@ export function TabPresenze() {
     const next = new URLSearchParams(params);
     next.set("periodo_presenze", value); next.set("vista_presenze", "hr");
     next.set("presenze_giorno", giorno);
+    setParams(next, { replace: true });
+  };
+  // Si chiude solo un mese finito: guardando quello in corso si propone il precedente.
+  const puoChiudere = !permissions.isLoading && !!permissions.isAdmin && !permissions.solaLettura;
+  const meseDaChiudere = mese < oggi.slice(0, 7) ? mese : spostaMese(oggi.slice(0, 7), -1);
+  const chiudiUrl = params.get("chiudi_mese") ?? "";
+  const chiusura = puoChiudere && meseValido(chiudiUrl) && chiudiUrl < oggi.slice(0, 7) ? chiudiUrl : null;
+  const apriChiusura = (value: string | null) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set("chiudi_mese", value); else next.delete("chiudi_mese");
     setParams(next, { replace: true });
   };
   const giornoOre = params.get("ore_giorno");
@@ -80,12 +91,13 @@ export function TabPresenze() {
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           {!permissions.isLoading && permissions.canEditPersone && !permissions.solaLettura && <Button className="min-h-11 gap-2" onClick={() => {setModoRegistrazione("presenza");setRegistrazioneOpen(true);}}><Plus aria-hidden="true" className="size-4" />{t("Registra presenza")}</Button>}
           {!permissions.isLoading && permissions.canEditPersone && !permissions.solaLettura && <Button variant="outline" className="min-h-11" onClick={() => {setModoRegistrazione("assenza");setRegistrazioneOpen(true);}}>{t("Ferie e permessi")}</Button>}
-          {vista === "hr" && <Button variant="outline" className="min-h-11 gap-2" onClick={() => setExportOpen(true)}><Download aria-hidden="true" className="size-4" />{t("Scarica")}</Button>}
+          {vista === "hr" && <Button variant="outline" className="min-h-11 gap-2" onClick={() => setExportOpen(mese)}><Download aria-hidden="true" className="size-4" />{t("Scarica")}</Button>}
+          {puoChiudere && <Button variant="outline" className="min-h-11 gap-2" onClick={() => apriChiusura(meseDaChiudere)}><CalendarCheck aria-hidden="true" className="size-4" />{t("Chiudi il mese")}</Button>}
           <div ref={setDownloadTarget} />
           <DropdownMenu><DropdownMenuTrigger asChild><Button aria-label={t("Altro")} variant="ghost" className="min-h-11 gap-1.5"><MoreHorizontal aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("Altro")}</span></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {puoAutomatiche && <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setAutomaticheOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t("Presenze di chi non timbra")}</DropdownMenuItem>}
-              <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setExportOpen(true)}><Download className="size-4" aria-hidden="true" />{t("Altri prospetti per consulente e ufficio")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setExportOpen(mese)}><Download className="size-4" aria-hidden="true" />{t("Altri prospetti per consulente e ufficio")}</DropdownMenuItem>
               {!permissions.isLoading && permissions.canViewPersone && <DropdownMenuItem className="min-h-11 gap-2" onSelect={() => setControlloOpen(true)}><UsersRound className="size-4" aria-hidden="true" />{t("Controlla anagrafiche")}</DropdownMenuItem>}
               <DropdownMenuItem asChild className="min-h-11 gap-2"><Link to="/azienda/personale?tab=timbrature"><Clock3 className="size-4" aria-hidden="true" />{t("Apri timbrature")}</Link></DropdownMenuItem>
             </DropdownMenuContent>
@@ -161,8 +173,11 @@ export function TabPresenze() {
         }} />
       </Suspense>}
       {exportOpen && <Suspense fallback={<p role="status">{t("Preparazione esportazione…")}</p>}>
-        <HrExportDialog mese={mese} initialDestination={vista === "cantieri" ? "cantiere" : "consulente"} onClose={() => setExportOpen(false)}
-          onControllaAnagrafiche={() => { setExportOpen(false); setControlloOpen(true); }} />
+        <HrExportDialog mese={exportOpen} initialDestination={vista === "cantieri" ? "cantiere" : "consulente"} onClose={() => setExportOpen(null)}
+          onControllaAnagrafiche={() => { setExportOpen(null); setControlloOpen(true); }} />
+      </Suspense>}
+      {chiusura && !exportOpen && <Suspense fallback={null}>
+        <ChiudiMeseDialog key={chiusura} mese={chiusura} onClose={() => apriChiusura(null)} onScarica={() => setExportOpen(chiusura)} />
       </Suspense>}
       {automaticheOpen && profili && <Suspense fallback={null}><PresenzeAutomaticheDialog regola={regola} profili={profili} onClose={() => setAutomaticheOpen(false)} /></Suspense>}
       {controlloOpen && <Suspense fallback={<p role="status">{t("Preparazione controllo anagrafiche…")}</p>}><HrAnagraficheControllo onClose={() => setControlloOpen(false)} /></Suspense>}

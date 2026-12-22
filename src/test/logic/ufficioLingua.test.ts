@@ -2245,6 +2245,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/personale/tabs/TabRegiaHr.tsx",
     "src/components/personale/PresenzeAutomaticheDialog.tsx",
     "src/components/personale/UsciteDimenticate.tsx",
+    "src/components/personale/ChiudiMeseDialog.tsx",
+    "src/hooks/useChiusuraMese.ts",
     "src/pages/azienda/personale/tabs/TabRichieste.tsx",
     "src/components/personale/richieste/AltreDate.tsx",
     "src/components/personale/richieste/ChiApprovaDialog.tsx",

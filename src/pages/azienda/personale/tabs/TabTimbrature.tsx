@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useQuery } from "@tanstack/react-query";
-import { useTimbratureAdmin, useLiveStatus, scaricaTimbratureAdmin, LIMITE_ELENCO_TIMBRATURE, type LiveStatusProfilo, type TimbraturaAdminRow } from "@/hooks/useTimbratura";
-import { useRichieste } from "@/hooks/useRichieste";
+import { useTimbratureAdmin, scaricaTimbratureAdmin, LIMITE_ELENCO_TIMBRATURE, type TimbraturaAdminRow } from "@/hooks/useTimbratura";
+import { useAttesiOggi } from "@/hooks/useAttesiOggi";
+import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { PannelloPresenze } from "./PannelloPresenze";
 import { HrQueryError } from "@/components/hr/HrQueryError";
@@ -36,6 +37,7 @@ const TIPO_ICONS: Record<string, { icon: typeof LogIn; label: string; color: str
 };
 
 const TUTTI = "__tutti__";
+const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then((m) => ({ default: m.RegistraPresenzaDialog })));
 
 /** La riga di hr_timbrature nel formato dei filtri e dell'esportazione. */
 function aRiga(t: TimbraturaAdminRow): RigaTimbratura {
@@ -47,12 +49,6 @@ function aRiga(t: TimbraturaAdminRow): RigaTimbratura {
     cantiere_codice: t.cantiere_codice, cantiere_descrizione: t.cantiere_descrizione,
   };
 }
-
-const ETICHETTA_ASSENZA: Record<string, string> = {
-  ferie: "In ferie", permesso: "In permesso", malattia: "In malattia", rol: "In permesso (ROL)",
-  infortunio: "Infortunio", maternita: "Maternità", paternita: "Paternità", lutto: "Lutto",
-  smart_working: "Smart working", trasferta: "In trasferta", formazione: "In formazione",
-};
 
 // Timbrature dal cantiere che il trigger DB non ha potuto specchiare nel
 // registro HR (l'operaio non ha un profilo HR collegato). Non spariscono in
@@ -78,10 +74,8 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
   const [filtroRuolo, setFiltroRuolo] = useState(TUTTI);
   const [filtroTipo, setFiltroTipo] = useState(TUTTI);
   const [esportando, setEsportando] = useState(false);
-  // Mobile: date in un pannello dal basso; chi non ha timbrato sta in una riga
-  // che si apre (prima diciotto riquadri prima della lista).
+  // Mobile: date in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
-  const [mostraAssenti, setMostraAssenti] = useState(false);
   const ieri = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }); })();
   const settimana = (() => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }); })();
   const periodoMobile = dateFrom === today && dateTo === today ? "oggi"
@@ -93,7 +87,10 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
   const rangeTo = dateFrom <= dateTo ? dateTo : dateFrom;
 
   const { data: timbrature = [], isLoading, isError, error, refetch, isFetching } = useTimbratureAdmin(rangeFrom, rangeTo);
-  const { data: liveStatus = [], isError: liveError, isLoading: liveLoading, refetch: retryLive } = useLiveStatus();
+  const attesi = useAttesiOggi();
+  const permessi = usePermissions();
+  const scrive = !permessi.isLoading && !!permessi.canEditPersone && !permessi.solaLettura;
+  const [daRegistrare, setDaRegistrare] = useState<string | null>(null);
 
   const { data: orfane = [], isLoading: loadingOrfane } = useQuery({
     queryKey: ["campo-timbrature-orfane", companyId, rangeFrom, rangeTo],
@@ -146,17 +143,6 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
     { chiave: "note", titolo: tr("Note"), valore: (t) => t.note, classe: "hidden lg:table-cell" },
   ]);
 
-  // Ferie e permessi approvati che coprono oggi: chi non ha timbrato per questo non è «assente».
-  const { data: richieste = [] } = useRichieste();
-  const assentiGiustificati = useMemo(() => {
-    const m: Record<string, string> = {};
-    for (const r of richieste) {
-      if (r.stato !== "approvata" || !r.profilo_id) continue;
-      if (r.data_inizio <= today && today <= r.data_fine) m[r.profilo_id] = ETICHETTA_ASSENZA[r.tipo] ?? "Assente giustificato";
-    }
-    return m;
-  }, [richieste, today]);
-
   const impostaPeriodo = (da: string, a: string) => { setDateFrom(da); setDateTo(a); };
   const inizioMese = (offset: number) => {
     const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offset);
@@ -193,61 +179,15 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale }: { giornoInizi
     return operaio.includes(normalizedFilter) || cantiere.includes(normalizedFilter);
   });
 
-  const presenti = (liveStatus as LiveStatusProfilo[]).filter((p) => p.is_present);
-  const assenti = (liveStatus as LiveStatusProfilo[]).filter((p) => !p.is_present);
-  const rigaPersona = (p: LiveStatusProfilo) => (
-    <div key={p.id} className="flex items-center gap-2.5 px-3 py-2">
-      <div className="relative shrink-0">
-        <div
-          className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white"
-          style={{ backgroundColor: p.colore_avatar || "#0EA5E9" }}
-        >
-          {p.nome?.[0]}{p.cognome?.[0]}
-        </div>
-        <div className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background ${p.is_present ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
-      </div>
-      <p className="min-w-0 flex-1 truncate text-[13px] font-medium">{p.nome} {p.cognome}</p>
-      {/* Chi non ha timbrato non ripete «Non timbrato» su ogni riga: lo dice il pallino grigio. */}
-      {p.last_tipo && (
-        <span className="shrink-0 text-[11px] text-muted-foreground">
-          {`${tr(TIPO_ICONS[p.last_tipo]?.label || p.last_tipo)} ${p.last_ora?.slice(0, 5) || ""}`}
-        </span>
-      )}
-    </div>
-  );
-
   return (
     <div className="space-y-4 max-sm:space-y-3">
       {profilo && <Button variant="outline" size="sm" onClick={() => setProfilo(null)}>{tr("Mostra tutte le persone del giorno")}</Button>}
-      {/* Live Status Panel (desktop) */}
-      <div className="max-sm:hidden">
-        {liveError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={retryLive} /> : liveLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p> : <PannelloPresenze persone={liveStatus as LiveStatusProfilo[]} assentiGiustificati={assentiGiustificati} />}
-      </div>
-
-      {/* Mobile: chi è presente a righe, chi non ha timbrato in una riga che si
-          apre. Dopo il riquadro del desktop: da primo figlio nascosto lo sposterebbe. */}
-      {liveError && <div className="sm:hidden"><HrQueryError label={tr("Presenze live non disponibili")} onRetry={retryLive} /></div>}
-      {!liveError && liveStatus.length > 0 && (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden max-sm:!mt-0">
-          <div className="flex items-center justify-between px-3 py-2">
-            <span className="text-[13px] font-semibold">{tr("In azienda ora")}</span>
-            <span className="text-[13px] font-semibold tabular-nums text-emerald-600">{presenti.length}<span className="font-normal text-muted-foreground">{" "}{tr("su {n}", { n: liveStatus.length })}</span></span>
-          </div>
-          {presenti.map(rigaPersona)}
-          {assenti.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setMostraAssenti((v) => !v)}
-              className="tap-compact flex w-full items-center justify-between px-3 py-2 text-left text-[12px] text-muted-foreground"
-            >
-              {/* «Non in azienda» e non «non hanno timbrato»: qui c'è anche chi è già uscito. */}
-              <span>{tr("{n} non in azienda", { n: assenti.length })}</span>
-              <ChevronDown className={`h-4 w-4 transition-transform ${mostraAssenti ? "rotate-180" : ""}`} />
-            </button>
-          )}
-          {mostraAssenti && assenti.map(rigaPersona)}
-        </div>
-      )}
+      {attesi.isError ? <HrQueryError label={tr("Presenze live non disponibili")} onRetry={attesi.refetch} />
+        : attesi.isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Aggiornamento presenze…")}</p>
+        : <PannelloPresenze persone={attesi.persone} onRegistra={scrive ? setDaRegistrare : undefined} />}
+      {daRegistrare && <Suspense fallback={null}>
+        <RegistraPresenzaDialog personaIniziale={daRegistrare} modoIniziale="assenza" dataIniziale={today} oggi={today} onClose={() => setDaRegistrare(null)} onSaved={() => setDaRegistrare(null)} />
+      </Suspense>}
 
       {/* Mobile: ricerca per nome e bottone delle date. */}
       <CercaConFiltri

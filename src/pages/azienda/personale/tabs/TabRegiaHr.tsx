@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { HrQueryError } from "@/components/hr/HrQueryError";
+import { useAttesiOggi, useGiornateDiOggi } from "@/hooks/useAttesiOggi";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useHrScadenzeAzienda } from "@/hooks/useHrDocumenti";
@@ -27,9 +28,9 @@ import { formatDateShort } from "@/lib/formatters";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { buildOrgTree, orgLinksToReview } from "@/lib/personale/organizzazione";
-import { readAllPages } from "@/lib/personale/readAllPages";
 import { contrattoInScadenza, contrattoSenzaFine, saldoSottoZero, senzaOrario } from "@/lib/personale/regolePersonale";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { spostaMese } from "@/lib/personale/presenze";
+import { useT, dateFnsCampo, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const PresenzeAutomaticheDialog = lazy(() => import("@/components/personale/PresenzeAutomaticheDialog").then((m) => ({ default: m.PresenzeAutomaticheDialog })));
 
@@ -57,12 +58,23 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
   const [presenzeAperte, setPresenzeAperte] = useState(false);
   const [registroAperto, setRegistroAperto] = useState(false);
 
-  const giornateQ = useQuery({
-    queryKey: ["hr-giornate", companyId, "regia", oggi],
-    enabled: !!companyId,
-    staleTime: 60 * 1000,
-    queryFn: ({ signal }) => readAllPages<{ profilo_id: string; stato: string }>((da, a) => supabase.from("hr_giornate").select("profilo_id, stato")
-      .eq("company_id", companyId!).eq("data", oggi).order("id").range(da, a).abortSignal(signal)),
+  const giornateQ = useGiornateDiOggi();
+  const attesiQ = useAttesiOggi();
+  // Il mese scorso ancora aperto si ricorda solo a chi usa le presenze: se non ce n'è nessuna, non c'è niente da chiudere.
+  const meseScorso = spostaMese(oggi.slice(0, 7), -1);
+  const daChiudereQ = useQuery({
+    queryKey: ["hr-month-closure", companyId, meseScorso, "da-chiudere"],
+    enabled: !!companyId && scrive && !!permessi.isAdmin,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async () => {
+      const [giornate, chiusura] = await Promise.all([
+        supabase.from("hr_giornate").select("id").eq("company_id", companyId!).gte("data", `${meseScorso}-01`).lt("data", `${oggi.slice(0, 7)}-01`).limit(1),
+        supabase.from("hr_chiusure_mensili" as never).select("stato").eq("company_id", companyId!).eq("mese", `${meseScorso}-01`).eq("stato", "chiuso").limit(1),
+      ]);
+      if (giornate.error) throw giornate.error;
+      if (chiusura.error) throw chiusura.error;
+      return !!giornate.data?.length && !(chiusura.data as unknown[] | null)?.length;
+    },
   });
   const sediQ = useQuery({
     queryKey: ["hr-regia-sedi", companyId],
@@ -113,8 +125,11 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
     const conSedi = (sediQ.data ?? []).some((s) => s.attiva !== false);
     const pieni = (elenco: Cosa[]) => elenco.filter((x) => x.quante > 0);
     return [pieni([
+      { ...persone("mancano", t("Attesi, non hanno ancora timbrato"), UserRoundX, attesiQ.persone.filter((p) => p.gruppo === "manca")), tab: "timbrature", parametri: undefined },
       cosa("richieste", t("Richieste da decidere"), (richieste ?? []).map((r) => nomeDi(r.profilo ?? {})), CalendarCheck, "richieste"),
       cosa("uscite", t("Uscite non timbrate"), usciteQ.uscite.map((u) => u.nome), AlarmClock, "timbrature"),
+      ...(daChiudereQ.data ? [{ chiave: "mese", titolo: t("Mese da chiudere"), quante: 1, icona: CalendarCheck, tab: "presenze", parametri: { chiudi_mese: meseScorso },
+        nomi: [new Date(`${meseScorso}-15T12:00:00`).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" })] }] : []),
       cosa("scaduti", t("Documenti scaduti"), docs.filter((d) => d.stato === "scaduto").map((d) => d.persona), FileWarning, "documenti", { filtro: "scaduto" }),
       persone("contratti", t("Contratti in scadenza"), CalendarClock, attivi.filter((p) => contrattoInScadenza(p, oggi, preavviso)).sort((a, b) => a.data_cessazione!.localeCompare(b.data_cessazione!))),
       cosa("in_scadenza", t("Documenti in scadenza"), docs.filter((d) => d.stato === "in_scadenza").map((d) => d.persona), FileClock, "documenti", { filtro: "in_scadenza" }),
@@ -127,9 +142,9 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
       ...(conSedi ? [persone("senzaSede", t("Senza sede"), Building2, attivi.filter((p) => !p.sede_id))] : []),
       cosa("organigramma", t("Collegamenti dell'organigramma da correggere"), orgLinksToReview(attivi, buildOrgTree(attivi)).map(() => ""), Network, "organigramma"),
     ])];
-  }, [t, richieste, usciteQ.uscite, documenti, attivi, oggi, preavviso, richiesti, daOrario, sediQ.data]);
+  }, [t, richieste, attesiQ.persone, daChiudereQ.data, meseScorso, usciteQ.uscite, documenti, attivi, oggi, preavviso, richiesti, daOrario, sediQ.data]);
 
-  const letture = [profiliQ, richiesteQ, liveQ, documentiQ, usciteQ, giornateQ, sediQ];
+  const letture = [profiliQ, richiesteQ, liveQ, documentiQ, usciteQ, giornateQ, sediQ, attesiQ, daChiudereQ];
   const errore = letture.some((q) => q.isError);
   const carica = !companyId || letture.some((q) => q.isLoading);
   const num = (n: number, q: { isLoading: boolean; isError: boolean }[]) => !companyId || q.some((x) => x.isLoading || x.isError) ? "—" : n;
