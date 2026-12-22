@@ -1,4 +1,4 @@
-import { useReducer } from "react";
+import { useReducer, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -588,6 +588,28 @@ it("salvataggio pianta: una sola creazione, nome bloccato e disegno libero finch
   expect(seconda).toMatchObject({ planimetriaId: "nuova-protetta", versioneAttesa: 1 });
   expect(seconda.documento.livelli[0].fatto.locali.map((l: { nome: string }) => l.nome)).toContain("Camera ospiti");
   expect(archivio.creaPlanimetria).toHaveBeenCalledTimes(1);
+});
+
+it("mentre il documento si rilegge non si salva, e mentre si salva non si rilegge", async () => {
+  let finish!: (id: string) => void;
+  archivio.creaPlanimetria.mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }));
+  const Pagina = () => {
+    const [attesa, setAttesa] = useState<string | undefined>("Rilettura in corso…");
+    return <><button onClick={() => setAttesa(undefined)}>Lettura finita</button>
+      <EditorConSalvataggio companyId="azienda-1" titoloPagina="Nuova planimetria" titoloProposto="Casa" iniziale={bilocale as never} bloccoSalvataggio={attesa} sopra={<button>Rileggi</button>} /></>;
+  };
+  monta(<Pagina />, "/n", "/n");
+  const salva = screen.getByRole("button", { name: "Salva" });
+  expect(salva).toBeDisabled();
+  expect(salva).toHaveAttribute("title", "Rilettura in corso…");
+  fireEvent.click(screen.getByRole("button", { name: "Lettura finita" }));
+  expect(screen.getByRole("button", { name: "Rileggi" })).toBeEnabled();
+  fireEvent.click(salva);
+  await waitFor(() => expect(archivio.creaPlanimetria).toHaveBeenCalledOnce());
+  expect(screen.getByRole("button", { name: "Rileggi" })).toBeDisabled();
+  await act(async () => finish("nuova-3"));
+  await restaNellEditor("Casa", "nuova-3");
+  expect(screen.queryByRole("button", { name: "Rileggi" })).toBeNull();
 });
 
 it("a schermo intero Esc serve prima al disegno, e solo dopo riduce la finestra", async () => {

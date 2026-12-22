@@ -248,6 +248,22 @@ describe("preparazione del documento", () => {
     expect(api.invoke.mock.calls[1][1].body.nota).toContain("Conserva entrambe le profondità");
     expect(screen.queryByText("Lettura editor: Prima lettura")).not.toBeInTheDocument();
   });
+  it("mentre rilegge non si salva: la nuova lettura sostituirebbe la pianta appena salvata", async () => {
+    const risposta = (titolo: string) => ({ data: { success: true, planimetria: { ...nuovaPlanimetria(), titolo }, origine_versione: "ai_foto", generazione: { ingresso: "documento", scala: null as number | null, avvisi: [] as string[] } }, error: null as Error | null });
+    const attesa = () => api.editor.mock.lastCall?.[0].bloccoSalvataggio;
+    let finisci!: (r: ReturnType<typeof risposta>) => void;
+    api.prepara.mockResolvedValue({ file: new Blob(["png"], { type: "image/png" }), mime: "image/png", larghezza: 1200, altezza: 1200 });
+    api.invoke.mockResolvedValueOnce(risposta("Prima lettura")).mockImplementationOnce(() => new Promise((r) => { finisci = r; }));
+    fireEvent.click(await monta());
+    await screen.findByText("Lettura editor: Prima lettura");
+    expect(attesa()).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Rileggi il documento · 1 credito" }));
+    await waitFor(() => expect(api.invoke).toHaveBeenCalledTimes(2));
+    expect(attesa()).toBe("Rilettura in corso…");
+    await act(async () => finisci(risposta("Seconda lettura")));
+    await screen.findByText("Lettura editor: Seconda lettura");
+    expect(attesa()).toBeUndefined();
+  });
   it("mostra il rimborso della rilettura fallita e conserva la prima bozza", async () => {
     const foto = new File(["jpeg"], "tavola.jpg", { type: "image/jpeg" });
     api.prepara.mockResolvedValue({ file: foto, mime: foto.type, larghezza: 1200, altezza: 1200 });

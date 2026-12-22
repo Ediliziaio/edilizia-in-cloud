@@ -1035,6 +1035,7 @@ function PiantaGenerata({ companyId, generata, onAggiorna, per, onSalvata }: {
       titoloProposto={per.titolo || generata.titolo}
       origine={generata.origine}
       onSalvata={onSalvata && (esito => onSalvata(esito.id))}
+      bloccoSalvataggio={rileggendo ? "Rilettura in corso…" : undefined}
       avvisi={[
         t("Le misure in viola con «≈» sono stimate: controllale e correggile toccandole."),
       ]}

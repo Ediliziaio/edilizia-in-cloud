@@ -20,9 +20,9 @@ beforeEach(()=>{
   vi.stubGlobal("ResizeObserver",class {observe(){} unobserve(){} disconnect(){}});
 });
 const pulsante=(name:string)=>screen.getByRole("button",{name});
-function prepara(){
+function prepara(bloccoSalvataggio?:string){
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/n"]}><Routes>
-    <Route path="/n" element={<EditorConSalvataggio companyId="ditta" titoloPagina="Nuova" titoloProposto="Sala" indietro="/" />} />
+    <Route path="/n" element={<EditorConSalvataggio companyId="ditta" titoloPagina="Nuova" titoloProposto="Sala" indietro="/" bloccoSalvataggio={bloccoSalvataggio} />} />
     <Route path="/azienda/marketing/preventivi/computo" element={<p>Editor del computo</p>}/>
   </Routes></MemoryRouter></QueryClientProvider>);
   fireEvent.click(pulsante("Scrivi le misure"));
@@ -48,6 +48,12 @@ it.each(["altra azienda","senza permesso"])("nasconde il passaggio economico per
   expect(screen.queryByText("Salva e apri il computo")).toBeNull();
   expect(screen.queryByText("Salva e verifica i costi")).toBeNull();
   expect(f.apri).not.toHaveBeenCalled();
+});
+it("mentre il documento si rilegge non si passa ai costi, e si dice perché",()=>{
+  prepara("Rilettura in corso…");
+  expect(pulsante("Salva e apri il computo")).toBeDisabled();
+  expect(within(screen.getByRole("dialog")).getByText("Rilettura in corso…")).toBeInTheDocument();
+  expect(f.crea).not.toHaveBeenCalled();
 });
 it("un errore di salvataggio non apre una bozza e lascia riprovare",async()=>{
   f.crea.mockRejectedValueOnce(new Error("offline"));

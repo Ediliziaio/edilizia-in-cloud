@@ -63,6 +63,8 @@ interface Props {
   collegamenti?: AssociazioniPlanimetria;
   /** Da dove viene la pianta (per la prima versione salvata). */
   origine?: OrigineVersione;
+  /** Perché adesso non si salva (es. la rilettura del documento, che sta per sostituire questo disegno). */
+  bloccoSalvataggio?: string;
   /** Frasi da mostrare sopra il disegno (es. «controlla le misure del bagno»). */
   avvisi?: string[];
   /** Un riquadro sopra il disegno, per esempio la conferma della scala. */
@@ -97,6 +99,7 @@ export function EditorConSalvataggio({
   origine = "manuale",
   avvisi: avvisiPassati,
   sopra,
+  bloccoSalvataggio,
   sorgenteDocumento,
   tavoleDaRicalcare,
   onSalvata,
@@ -246,7 +249,7 @@ export function EditorConSalvataggio({
   };
 
   const salva = async (destinazione?: "studio" | "computo") => {
-    if (!documento.current || salvataggioInCorso.current || !puoModificareDisegno || anteprimaChat || conflitto) return;
+    if (!documento.current || salvataggioInCorso.current || !puoModificareDisegno || anteprimaChat || conflitto || bloccoSalvataggio) return;
     salvataggioInCorso.current = true;
     setSalvando(true);
     const idPianta = idSalvata.current;
@@ -359,6 +362,7 @@ export function EditorConSalvataggio({
   // Dal totale e dagli interventi si va ai costi con lo stesso salvataggio e gli stessi motivi di attesa.
   const passaggioCosti: PassaggioCosti | undefined = effectiveCompany?.id === companyId && !nelComputo && !onSalvata && puoModificareDisegno && canViewPreventivi && canEditPreventivi && user ? {
     blocco: conflitto ? "Ricarica la versione aggiornata prima di continuare."
+      : bloccoSalvataggio ? bloccoSalvataggio
       : salvando ? "Salvataggio in corso…"
       : nuova && !titolo.trim() ? "Torna alla pianta e dai un nome al progetto prima di continuare."
       : undefined,
@@ -391,8 +395,8 @@ export function EditorConSalvataggio({
         <Box className="h-4 w-4" aria-hidden="true" /> <span className="max-md:hidden">{tr("Anteprima 3D")}</span>
       </Button>
       {nelComputo?.annulla && modificata && <Button type="button" variant="ghost" size="sm" className="max-md:min-h-10" disabled={salvando || anteprimaChat} onClick={nelComputo.annulla}>{tr("Annulla modifiche")}</Button>}
-      {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={salvando || !!conflitto || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
-        title={anteprimaChat ? tr("Applica o scarta la proposta prima di salvare") : undefined}>
+      {puoModificareDisegno && !nelComputo?.onRivediNelComputo && <Button size="sm" className="max-md:min-h-10" onClick={() => void salva()} disabled={salvando || !!conflitto || !!bloccoSalvataggio || anteprimaChat || (!modificata && !nuova) || (nuova && !titolo.trim())}
+        title={anteprimaChat ? tr("Applica o scarta la proposta prima di salvare") : bloccoSalvataggio ? tr(bloccoSalvataggio) : undefined}>
         {salvando ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Save className="h-4 w-4" />}
         {nelComputo ? tr("Salva pianta") : tr("Salva")}
       </Button>}
@@ -437,7 +441,8 @@ export function EditorConSalvataggio({
         <p className="mt-2 max-h-28 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{iniziale.riferimenti.note}</p>
       </details>}
 
-      {!creataQui && sopra}
+      {/* Rileggere o confermare la scala riapre l'editor da capo: mentre si salva non si può, o la pianta nascerebbe due volte. */}
+      {!creataQui && sopra && <fieldset disabled={salvando} className="contents">{sopra}</fieldset>}
 
       <EditorPlanimetria menuDiFianco={!nelComputo && !intero} impiantiIniziali={impiantiIniziali} companyId={companyId} planimetriaId={planimetriaId} className={nelComputo ? "quote-wizard-ai-project-canvas h-[min(56dvh,575px)] min-h-[440px]" : "min-h-0 flex-1 md:min-h-[480px]"} piantaIniziale={iniziale} livelloIniziale={livelloIniziale} propostaIniziale={propostaIniziale}
         verificaIniziale={verificaIniziale} muroIniziale={muroIniziale} vistaIniziale={vistaIniziale}
