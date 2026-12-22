@@ -1,6 +1,6 @@
 -- Le assenze dettate a Silvio diventano richieste «in attesa» (hr_richieste), come quelle fatte dall'app:
 -- compaiono in Personale > Richieste, avvisano chi approva e, una volta approvate, aggiornano saldo e Presenze.
--- Serve prima 20291228100000 (tipi Legge 104, sciopero, congedo studio).
+-- Serve prima 20291228095000 (tipi Legge 104, sciopero, congedo studio).
 -- Prima finivano in hr_assenze, che nessuna pagina legge (0 righe al 22/12/2026: niente da spostare).
 CREATE OR REPLACE FUNCTION public.silvio_tool_registra_assenza(
   p_company_id uuid, p_user_id uuid, p_employee_id uuid, p_data_inizio date, p_data_fine date,

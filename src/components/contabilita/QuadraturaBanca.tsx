@@ -3,6 +3,7 @@ import { Landmark } from "lucide-react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
+import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const db = supabase as any;
@@ -32,6 +33,8 @@ export function QuadraturaBanca({ companyId }: { companyId: string | undefined }
       return data as Quadratura;
     },
   });
+  // Un controllo che non è riuscito non è un controllo superato: prima l'errore faceva sparire il riquadro.
+  if (q.isError) return <FiscalQueryState loading={false} error onRetry={() => void q.refetch()} />;
   const d = q.data;
   if (!d || d.conti.length === 0) return null;
 

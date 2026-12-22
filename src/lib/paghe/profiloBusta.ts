@@ -52,3 +52,48 @@ export function profiloBusta<T extends Persona>(
     return null;
   return { persona, esatto };
 }
+
+/**
+ * Il codice letto sulla busta si può copiare sul profilo proposto solo se l'indizio regge anche
+ * senza il nome: un solo profilo dell'azienda con quel prefisso, nessuno con quel codice.
+ * È la stessa regola di `paghe_completa_cf_da_busta`, che la ricontrolla sul server.
+ */
+export function completabileDaBusta<T extends Persona>(
+  profili: T[],
+  proposta: { persona: T; esatto: boolean } | null,
+  cf: string | null | undefined,
+) {
+  const codice = cf?.trim().toUpperCase();
+  if (!proposta || proposta.esatto || !codice || proposta.persona.codice_fiscale?.trim()) return false;
+  if (profili.some((p) => p.codice_fiscale?.trim().toUpperCase() === codice)) return false;
+  return (
+    profili.filter((p) => parte(p.cognome || "") + parte(p.nome || "", true) === codice.slice(0, 6)).length === 1
+  );
+}
+
+const CONTRATTI_DA_DIPENDENTE = new Set([
+  "indeterminato",
+  "determinato",
+  "apprendistato",
+  "part_time",
+  "stagionale",
+  "interinale",
+]);
+
+/**
+ * Una busta con un lordo e senza contributi del dipendente è il prospetto di un collaboratore o di
+ * un amministratore: su un profilo con contratto da dipendente è quasi sempre la persona sbagliata,
+ * oppure il contratto del profilo da correggere. Solo un avviso: non blocca l'abbinamento.
+ */
+export function incoerenzaBusta(
+  dati: unknown,
+  tipoContratto: string | null | undefined,
+): string | null {
+  if (!tipoContratto || !CONTRATTI_DA_DIPENDENTE.has(tipoContratto)) return null;
+  const d = (dati && typeof dati === "object" ? dati : {}) as Record<string, unknown>;
+  const lordo = Number(d.lordo),
+    contributi = Number(d.contributi_dipendente ?? 0);
+  if (!Number.isFinite(lordo) || lordo <= 0) return null;
+  if (Number.isFinite(contributi) && contributi > 0) return null;
+  return "La busta non ha contributi a carico del dipendente: sembra il prospetto di un collaboratore o di un amministratore, ma il profilo ha un contratto da dipendente. Controlla la persona o il contratto del profilo.";
+}

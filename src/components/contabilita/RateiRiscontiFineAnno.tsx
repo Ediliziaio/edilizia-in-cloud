@@ -20,6 +20,7 @@ import { leggiImportoItaliano } from "@/lib/orders/salCertificato";
 import { ContiPerRuolo, useContiMovimentabili, type RuoloConto } from "./ContiPerRuolo";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { MessaggioPerUtente, righeToccate } from "@/lib/impostazioni/erroriPerUtente";
 
 const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
 const dataIt = (d: string) => d.split("-").reverse().join("/");
@@ -122,8 +123,9 @@ export function RateiRiscontiFineAnno({ companyId, anno, chiuso }: { companyId: 
   });
   const togli = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("contabilita_ratei_risconti").delete().eq("id", id).eq("company_id", companyId);
+      const { data, error } = await supabase.from("contabilita_ratei_risconti").delete().eq("id", id).eq("company_id", companyId).select("id");
       if (error) throw error;
+      if (righeToccate(data) === 0) throw new MessaggioPerUtente(tTesto("Salvataggio non riuscito: controlla i permessi o riprova."));
     },
     onSuccess: aggiorna,
     onError: errore(tTesto("Voce non tolta")),

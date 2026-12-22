@@ -28,3 +28,12 @@ it("rapportini: si ordinano col clic sulla testa e le colonne si scelgono", () =
   expect(cantieri()).toEqual(["Rossi", "Verdi", "Bianchi"]);
   expect(screen.getByRole("button", { name: /Colonne/ })).toBeInTheDocument();
 });
+
+it("sotto «Cantiere» c'è il codice della commessa, il cliente ha la sua colonna, la descrizione dei lavori si accende", () => {
+  const riga = rapportino("a", "2026-12-05", "", "Massetto");
+  riga.riga.order = { order_code: "HOTEL CENTRALE - TAORMINA", client_name: null, cliente_scheda: "Alberghi Srl", description: "Realizzazione impianti" } as RapportinoRiga["order"] as never;
+  render(<MemoryRouter><TabellaDocumentiCantiere righe={[riga]} onApri={vi.fn()} onPdf={vi.fn()} pdfInCorso={null} giornoLungo={(g) => g} /></MemoryRouter>);
+  const celle = [...within(screen.getByRole("table")).getAllByRole("row")[1].querySelectorAll("td")].map((c) => c.textContent);
+  expect(celle.slice(2, 5)).toEqual(["HOTEL CENTRALE - TAORMINA", "Alberghi Srl", "Massetto"]);
+  expect(celle).not.toContain("Realizzazione impianti");
+});

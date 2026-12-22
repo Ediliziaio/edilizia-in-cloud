@@ -1,3 +1,9 @@
+import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
+import { getTaskStatusEventType, getTaskStatusTransitionDescription } from "@/lib/taskStatuses";
+import { TaskCorrelationPicker, type RelatedPatch } from "@/components/attivita/TaskCorrelationPicker";
+import { useTaskMailbox } from "@/hooks/useTaskMailbox";
+import {TaskWorkspaceDialog,TaskWindowTools} from "@/components/attivita/TaskWorkspaceDialog";
+import { taskViewButton } from "@/components/attivita/taskViewStyles";
 import { useTaskDraft } from "@/lib/attivita/useTaskDraft";
 import {TaskCommands} from "@/components/attivita/TaskCommands";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
@@ -15,7 +21,7 @@ import type {Extra} from "@/components/attivita/TaskDocuments";
  *
  * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
-import { List, FolderKanban, Columns3, Link2, MessageSquare, Maximize2, Minimize2 } from "lucide-react";
+import { FolderKanban, Columns3, Link2, MessageSquare } from "lucide-react";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -51,7 +57,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
+  DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -86,7 +92,7 @@ import { taskAssignment } from "@/lib/attivita/taskAssignment";
 import { TaskOrderLink } from "@/components/tasks/TaskOrderLink";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
-import { dashboardTaskOptions, useDashboardTasks } from "@/hooks/useDashboardTasks";
+import { useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { teamWorkload } from "@/lib/attivita/teamWorkload";
 import { dashboardDateKey, dashboardTasksForAssignee, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, type DashboardTask, type DashboardTaskFilter } from "@/lib/attivita/dashboardTasks";
@@ -100,7 +106,10 @@ import { EccezioniOperative } from "@/components/operazioni/EccezioniOperative";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 // Lazy load delle sotto-pagine
 const TaskInbox=lazy(()=>import("@/components/attivita/TaskInbox"));
+const TaskChangeLog = lazy(() => import("@/components/attivita/TaskMore").then(m=>({default:m.TaskChangeLog})));
+const TaskMore = lazy(() => import("@/components/attivita/TaskMore"));
 const TaskDiscussion=lazy(()=>import("@/components/attivita/TaskDiscussion"));
+const TaskLinks=lazy(()=>import("@/components/attivita/TaskLinks").then(m=>({default:m.TaskLinks})));
 const TaskContext=lazy(()=>import("@/components/attivita/TaskDocuments").then(m=>({default:m.TaskContext})));
 const ProjectPicker=lazy(()=>import("@/components/attivita/ProgettiInterni").then(m=>({default:m.ProjectPicker})));
 const caricaViste = () => import("@/components/attivita/VisteLavoro").then(m=>({default:m.VisteLavoro}));
@@ -330,12 +339,12 @@ function collegamentoDelTask(t: any): CollegamentoAttivita | null {
     return {
       tipo: "opportunita",
       id: t.opportunity_id,
-      etichetta: t.opportunita?.name || "Opportunità",
+      etichetta: t.opportunita?.name || t.opportunity?.name || "Opportunità",
       contactId: t.contact_id ?? null,
     };
   }
   if (t?.contact_id) {
-    const nome = [t.contatto?.first_name, t.contatto?.last_name].filter(Boolean).join(" ");
+    const nome = [(t.contatto ?? t.contact)?.first_name, (t.contatto ?? t.contact)?.last_name].filter(Boolean).join(" ");
     return { tipo: "contatto", id: t.contact_id, etichetta: nome || "Contatto" };
   }
   return null;
@@ -366,7 +375,22 @@ function useRitornoElenco() {
   return { initial: initial?.key === scope ? initial : undefined, scope };
 }
 
-export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { focusRequest?: number; vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+
+type EditorOptions = {
+  filteredTasks: DashboardTask[];
+  taskStatuses: ReturnType<typeof useTaskStatuses>["statuses"];
+  ricorda?: (id: string) => void;
+  busy?: boolean;
+  external?: { onSaved?: () => void; task: any; onClose: () => void };
+};
+
+export function ExistingTaskEditor({ task, onClose, onSaved }: NonNullable<EditorOptions["external"]>) {
+  const { statuses } = useTaskStatuses(task.company_id, [task.status]);
+  const { dialog } = useTaskEditor({filteredTasks: [], taskStatuses: statuses, external: {task, onClose, onSaved}});
+  return dialog;
+}
+
+function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: EditorOptions) {
   const { user, effectiveCompany, role, isImpersonating } = useAuth();
   const tr = useT();
   const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
@@ -374,7 +398,442 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const regia = platform ? "/admin/attivita?tab=regia" : "/azienda/attivita?tab=regia";
   const { isLoading: loadingAccess, canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders: orders, canEditOrders, isAdmin: adminAccess } = usePermissions();
   const isAdmin = role === "company_admin" || (role === "super_admin" && (platform || isImpersonating) && adminAccess);
-  const canViewOrders = !platform && orders;
+  const canViewOrders = !platform && (orders || isAdmin);
+  const seesTeamTasks = isAdmin || canViewTeamTasks;
+  const companyId = effectiveCompany?.id;
+  const queryClient = useQueryClient();
+  const [collaboration,setCollaboration]=useState(false);
+  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
+  const [dialogExpanded,setExpanded]=useState(false);
+  const [dialogOpen, setOpen] = useState(false);
+  const closeExternal = external?.onClose;
+  const setDialogOpen = useCallback((open: boolean) => {
+    if (!open && closeExternal) closeExternal();
+    else setOpen(open);
+  }, [closeExternal]);
+  const [editingTask, setEditingTask] = useState<any>(null);
+  // ── Form state ──
+  const [formTitle, setFormTitle] = useState("");
+  const [formNotes, setFormNotes] = useState("");
+  const [formPriority, setFormPriority] = useState("normale");
+  const [formDueDate, setFormDueDate] = useState("");
+  const [formCategory, setFormCategory] = useState("altro");
+  const [formStatus, setFormStatus] = useState("da_fare");
+  const [formAssignedTo, setFormAssignedTo] = useState("");
+  const [formOffice, setFormOffice] = useState("");
+  const [extra,setExtra]=useState<Extra>({});
+  const [internal,setInternal]=useState<string|undefined>();
+  const [formOrder, setFormOrder] = useState("");
+  const canLinkOrder = !platform && (isAdmin || canEditOrders);
+  const taskSaveRef = useRef(false);
+  const offices = useUfficiAttivi(companyId);
+  const availableOffices = offices.data.filter(o => isAdmin || o.membri.includes(user?.id ?? ""));
+  // A chi è attaccata l'attività: cliente o opportunità (23/09/2026).
+  const [formCollegamento, setFormCollegamento] = useState<CollegamentoAttivita | null>(null);
+
+  const { data: teamMembers = [] } = useCompanyStaffUsers(isAdmin ? companyId : null);
+  const checkWrite = () => { if (loadingAccess || !companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
+
+  const invalidate = async () => {
+    await Promise.all([invalidateOfficeWorkspace(queryClient),
+      queryClient.invalidateQueries({queryKey:["task-mail", companyId]}),
+      queryClient.invalidateQueries({queryKey:["task-children"]}),
+      queryClient.invalidateQueries({queryKey:["task-activity-log",companyId]}),
+    ]);
+  };
+  const [related, setRelated] = useState<RelatedPatch>({});
+  const createTask = useMutation({
+    mutationFn: async (task: { requestId?: string; title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; extra?:Extra; collegamento?: CollegamentoAttivita | null }) => {
+      checkWrite();
+      if (task.order_id && !canLinkOrder) throw new Error(tr("Non puoi collegare attività a questa commessa."));
+      const { data, error } = await supabase.from("tasks").insert({
+        ...(task.requestId ? {id:task.requestId} : {}),
+        company_id: companyId!, ...taskAssignment({ officeId: task.ufficio_id, assigneeId: task.assigned_to, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }), created_by: user!.id,
+        title: task.title, notes: task.notes || null,
+        priority: task.priority, due_date: task.due_date || null,
+        category: task.category, status: "da_fare",
+        ...(isAdmin && task.internal_project_id && !task.order_id ? {internal_project_id:task.internal_project_id}:{}),
+        order_id: task.order_id || null,
+        activity_scope: task.order_id ? "ufficio" : "generale",
+        ...(task.order_id ? { office_stage: "altro" } : {}),
+        ...collegamentiDelModulo(task.collegamento),...task.extra,
+      } as any).select("id").single();
+      if (error?.code === "23505" && task.requestId) {
+        // La risposta precedente potrebbe essersi persa dopo il commit.
+        const existing = await supabase.from("tasks").select("id")
+          .eq("company_id", companyId!).eq("created_by", user!.id).eq("id", task.requestId).maybeSingle();
+        if (existing.data?.id === task.requestId) return existing.data;
+      }
+      if (error) throw error;
+      if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
+      return data;
+    },
+    onSuccess: () => {
+      toast.success(tr("Attività creata"));
+      // L'inserimento è confermato. Aggiornare le liste senza trattenere il modulo.
+      void invalidate();
+    },
+    onSettled: () => { taskSaveRef.current = false; },
+    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
+  });
+
+  const updateTask = useMutation({
+    mutationFn: async ({ id, version, ...updates }: any) => {
+      checkWrite();
+      const source = editingTask?.id === id ? editingTask : null;
+      if (source?.status === "in_attesa" && (source.bloccata_da_task_id || source.attende_fase_id)
+          && updates.status && updates.status !== source.status) throw new Error(tr("Completa prima la dipendenza indicata."));
+      let q = supabase.from("tasks").update(updates).eq("id", id).eq("company_id", companyId!);
+      if (!isAdmin) q = q.eq("assigned_to", user!.id);
+
+      if (version) q = q.eq("updated_at", version);
+      const { error } = await q.select("id").single();
+      if (error) throw error;
+      if (source) {
+        const changes = Object.fromEntries(Object.entries(updates as Record<string, import("@/integrations/supabase/types").Json>).filter(([field,value]) => value !== source[field]));
+        const changed = source.status !== updates.status && !!updates.status;
+        void logTaskActivity({
+          companyId: companyId!, userId: user!.id, taskId: id, taskTitle: updates.title ?? source.title,
+          eventType: changed ? getTaskStatusEventType(source.status,updates.status,taskStatuses) : "task_updated",
+          description: changed ? getTaskStatusTransitionDescription(source.status,updates.status,taskStatuses) : describeTaskChanges(changes),
+          changes, beforeSnapshot: Object.fromEntries(Object.keys(changes).map(key=>[key, source[key] ?? null])), afterSnapshot: changes,
+        });
+      }
+    },
+    onSuccess: async () => { toast.success(tr("Attività aggiornata")); await invalidate(); },
+    onSettled: () => { taskSaveRef.current = false; },
+    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
+  });
+
+  const removeTask = useMutation({
+    mutationFn: async () => {
+      checkWrite();
+      if (!editingTask?.updated_at || !isAdmin) throw new Error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare."));
+      const {error} = await supabase.from("tasks").delete().eq("company_id",companyId!)
+        .eq("id",editingTask.id).eq("updated_at",editingTask.updated_at).select("id").single();
+      if (error) throw error;
+      await logTaskActivity({companyId:companyId!,userId:user!.id,taskId:editingTask.id,
+        taskTitle:editingTask.title,eventType:"task_deleted",description:"ha eliminato l'attività",
+        beforeSnapshot:editingTask,importance:"high"});
+    },
+    onSuccess: async () => {
+      await invalidate();
+      external?.onSaved?.();
+      setDialogOpen(false);
+    },
+    onError: () => toast.error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare.")),
+    onSettled: () => { taskSaveRef.current=false; },
+  });
+  const [moveTo,setMoveTo]=useState("");
+  const moveTask=useMutation({
+    mutationFn:async () => {
+      checkWrite();
+      if(!isAdmin || !editingTask?.order_id || !moveTo || !editingTask.updated_at) throw new Error();
+      const {data,error}=await supabase.rpc("attivita_sposta",{
+        p_company:companyId,p_task:editingTask.id,p_from:editingTask.order_id,p_to:moveTo,p_version:editingTask.updated_at,
+      });
+      if(error || data!==editingTask.id) throw error ?? new Error();
+    },
+    onSuccess:async()=>{
+      await invalidate();
+      external?.onSaved?.();
+      setDialogOpen(false);
+      toast.success(tr("Attività aggiornata"));
+    },
+    onError:()=>toast.error(tr("Non puoi collegare attività a questa commessa.")),
+    onSettled:()=>{taskSaveRef.current=false;},
+  });
+  const mutationBusy = moveTask.isPending || removeTask.isPending || !!busy || createTask.isPending || updateTask.isPending;
+  const readOnlyDialog = loadingAccess || solaLettura || !!(editingTask && !isAdmin && (editingTask.assigned_to !== user?.id || editingTask.ufficio_id && editingTask.created_by !== user?.id));
+
+  const defaultAssignee = user?.id;
+
+  // ── Helpers ──
+  const openCreate = useCallback((dueDate?: string) => {
+    // In sola lettura la policy su tasks rifiuta l'inserimento: niente modulo.
+    if (solaLettura) return;
+    setEditingTask(null);
+    setFormTitle(""); setFormNotes(""); setFormPriority("normale");
+    setFormDueDate(dueDate ?? ""); setFormCategory("altro"); setFormStatus("da_fare");
+    setFormAssignedTo(defaultAssignee ?? "");
+    setFormCollegamento(null);
+    setFormOffice("");
+    setMoveTo(""); setRelated({}); setExtra({});setInternal(undefined); setFormOrder("");
+    setCollaboration(false); setExpanded(false);
+    setDialogOpen(true);
+  }, [solaLettura, defaultAssignee, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
+
+  const openEdit = useCallback((t: any) => {
+    setEditingTask({ ...t, assignee: t.assignee ?? t.assigned_profile ?? t.assigned });
+    setFormTitle(t.title); setFormNotes(t.notes ?? "");
+    setFormPriority(t.priority ?? "normale");
+    setFormDueDate(t.due_date?.slice(0,10) ?? ""); setFormCategory(t.category ?? "altro");
+    setFormStatus(t.status ?? "da_fare");
+    setFormAssignedTo(t.assigned_to ?? "");
+    setFormOffice(t.ufficio_id ?? "");
+    setMoveTo(""); setRelated({}); setExtra({});setInternal(undefined); setFormOrder(t.order_id ?? "");
+    setFormCollegamento(collegamentoDelTask(t));
+    setCollaboration(false); setExpanded(false);
+    setDialogOpen(true);
+  }, [setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
+
+  if (external && !editingTask) openEdit(external.task);
+  const handleSave = () => {
+    if (readOnlyDialog || mutationBusy || taskSaveRef.current) return;
+    if (!formTitle.trim()) { toast.error(tr("Inserisci un titolo")); return; }
+    if (formTitle.trim().length > 250) { toast.error(tr("Il titolo può contenere al massimo 250 caratteri")); return; }
+    const assignmentChanged = !editingTask || (editingTask.assigned_to ?? "") !== formAssignedTo;
+    if (assignmentChanged && (offices.isLoading || offices.isError)) { toast.error(tr("Attendi il caricamento delle aree o riprova.")); return; }
+    if (assignmentChanged) {
+      try { taskAssignment({ officeId: formOffice, assigneeId: formAssignedTo, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }); }
+      catch (error) { toast.error(error instanceof Error ? error.message : tr("Assegnazione non disponibile")); return; }
+    }
+    if ((extra.planned_start && formDueDate && extra.planned_start>formDueDate)||[extra.estimated_hours,extra.actual_hours].some(x=>x!=null&&x<0)){toast.error("Controlla date e ore di lavoro");return;}
+    taskSaveRef.current = true;
+    if (editingTask) {
+      const updates: any = { ...extra,...related,id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
+      if (isAdmin && (internal!==undefined || formOrder)) updates.internal_project_id=formOrder?null:internal||null;
+      if (canLinkOrder && formOrder !== (editingTask.order_id ?? "")) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
+      if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
+      if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
+      updateTask.mutate(updates, { onSuccess: () => { external?.onSaved?.(); setDialogOpen(false); } });
+    } else {
+      createTask.mutate({ extra:{...extra,...related},internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
+    }
+  };
+  const taskBase = platform ? "/admin/attivita" : "/azienda/attivita";
+  async function copyTaskLink(id: string) {
+    const url = new URL(taskBase, window.location.origin);
+    url.searchParams.set("tab", "posta");
+    url.searchParams.set("scheda", id);
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast.success(tr("Link copiato"));
+    } catch {
+      toast.error(tr("Impossibile copiare il link"));
+    }
+  }
+  const dirty=!!editingTask && (formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
+      formPriority!==(editingTask.priority??"normale") || formStatus!==editingTask.status ||
+      formDueDate!==(editingTask.due_date?.slice(0,10)??"") || formOrder!==(editingTask.order_id??"") ||
+      formOffice!==(editingTask.ufficio_id??"") || formAssignedTo!==(editingTask.assigned_to??"") ||
+      formCategory!==(editingTask.category??"altro") || Object.keys(related).length>0 || Object.keys(extra).length>0 || internal!==undefined ||
+      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask)));
+  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
+  function stepTask(step:number){
+    const target=filteredTasks[position+step];
+    if(!target||!editingTask||mutationBusy)return;
+    if((dirty || !!document.querySelector(".task-workspace-body > section textarea:not(:placeholder-shown)")) &&
+      !window.confirm("Lasciare la scheda e scartare le modifiche non salvate?")) return;
+    openEdit(target);
+  }
+  const getAssigneeName = (t: any) => {
+    if (!seesTeamTasks || t.assigned_to === user?.id) return null;
+    const a = t.assignee ?? teamMembers.find(member=>member.id===t.assigned_to);
+    return a ? `${a.first_name || ""} ${a.last_name || ""}`.trim() : null;
+  };
+
+  const dialog = (
+      <TaskWorkspaceDialog open={dialogOpen} editing={!!editingTask} expanded={dialogExpanded} chat={collaboration}
+        onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
+          <DialogHeader className={editingTask ? "sr-only" : undefined}>
+            <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
+            <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
+          </DialogHeader>
+          {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
+            {position>=0 && filteredTasks.length>1 && <div className="flex items-center rounded-lg border text-xs tabular-nums">
+              <button type="button" disabled={!position||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività precedente" onClick={()=>stepTask(-1)}>↑</button>
+              {position+1} / {filteredTasks.length}
+              <button type="button" disabled={position===filteredTasks.length-1||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività successiva" onClick={()=>stepTask(1)}>↓</button>
+            </div>}
+            <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
+              {tr("Attività")}
+              {editingTask.order?.order_code && <span className="ms-2 text-primary">/ {editingTask.order.order_code}</span>}
+              {collaboration && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{formTitle}</strong>}
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                <span aria-hidden className={cn("size-1.5 rounded-full", editingTask.completed_at ? "bg-emerald-500" : "bg-slate-400")} />
+                {tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
+                <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
+                {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask) || (editingTask.assigned_to ? tr("Responsabile assegnato") : tr("Da assegnare"))}
+              </span>
+              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>
+                <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
+                {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
+              </span>
+            </div>
+            <TaskWindowTools onCopy={()=>void copyTaskLink(editingTask.id)} {...{dialogExpanded,setExpanded,collaboration,setCollaboration}}/>
+          </div>}
+          <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
+          <div className="task-editor-main min-w-0 space-y-3"><form className="min-w-0 space-y-3" id="attivita-modulo"
+            onKeyDown={event => {
+              if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              const submit = event.currentTarget.ownerDocument.querySelector<HTMLButtonElement>('button[form="attivita-modulo"][type="submit"]');
+              if (submit && !submit.disabled) submit.click();
+            }} onSubmit={e => { e.preventDefault(); handleSave(); }}>
+          <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
+            <div className="space-y-1.5">
+              <Label className={editingTask ? "sr-only" : undefined} htmlFor="task-title">{tr("Titolo *")}</Label>
+              {editingTask ? (
+                <Textarea id="task-title" rows={1} required maxLength={250} value={formTitle}
+                  className="border-transparent bg-transparent px-1 py-1 font-semibold tracking-tight shadow-none hover:border-input"
+                  onChange={e => setFormTitle(e.target.value.replace(/[\r\n]+/g, " "))}
+                  onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); document.getElementById("task-notes")?.focus(); } }} />
+              ) : (
+                <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus />
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
+              <Textarea id="task-notes" placeholder={tr("Aggiungi dettagli, link, note...")} value={formNotes} onChange={e => setFormNotes(e.target.value)} rows={2} className="resize-none" />
+            </div>
+            {companyId&&user&&!readOnlyDialog&&<TaskExtras key={[companyId,user.id,formCategory,editingTask?.id].join(":")} scope={companyId+":"+user.id} category={formCategory} notes={formNotes} setNotes={setFormNotes}/>}
+            <TaskAssignmentFields offices={availableOffices}
+              people={[
+                ...(user ? [{ id: user.id, name: tr("Me stesso") }] : []),
+                ...teamMembers.filter(m => m.id !== user?.id).map(m => ({ id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(" ") || tr("Nome non disponibile") })),
+                ...(editingTask?.assigned_to && editingTask.assigned_to !== user?.id && !teamMembers.some(m => m.id === editingTask.assigned_to)
+                  ? [{ id: editingTask.assigned_to as string, name: [editingTask.assignee?.first_name, editingTask.assignee?.last_name].filter(Boolean).join(" ") || tr("Responsabile assegnato") }] : []),
+              ]}
+              manageOffices={isAdmin && !platform} userId={user?.id} officeId={formOffice} assigneeId={formAssignedTo}
+              onOfficeChange={office => { setFormOffice(office); setFormAssignedTo(office ? "" : user?.id ?? ""); }}
+              onAssigneeChange={setFormAssignedTo} officeDisabled={!!editingTask}
+              canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
+              onRetry={() => { void offices.refetch(); }} />
+            <div className={cn("grid gap-3",editingTask?"sm:grid-cols-3":"sm:grid-cols-2")}>
+                {editingTask && <div className="space-y-1.5">
+                  <Label htmlFor="task-status">{tr("Stato")}</Label>
+                  <OfficeSelect id="task-status" label={tr("Stato")} disabled={isTaskBlockedStatus(editingTask.status, taskStatuses)}
+                    value={formStatus} onValueChange={setFormStatus} options={taskStatuses.map(v => ({ value: v.value, label: tr(v.label) }))} />
+                </div>}
+              <div className="space-y-1.5">
+                <Label htmlFor="task-priority">{tr("Priorità")}</Label>
+                <OfficeSelect id="task-priority" label={tr("Priorità")} value={formPriority} onValueChange={setFormPriority}
+                  options={Object.entries(PRIORITY_CONFIG).map(([value, config]) => ({ value, label: tr(config.label) }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="task-due">{tr("Scadenza")}</Label>
+                <Input id="task-due" type="date" value={formDueDate} onChange={e => setFormDueDate(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-1">
+              {[0, 1, 7].map(offset => {
+                const due = format(addDays(new Date(), offset), "yyyy-MM-dd");
+                return <Button key={offset} type="button" className="h-7 rounded-full px-3 text-xs" aria-pressed={formDueDate === due}
+                  variant={formDueDate === due ? "default" : "outline"} onClick={() => setFormDueDate(formDueDate === due ? "" : due)}>
+                  {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(new Date(), 7), "EEE d MMM", { locale: dateFnsCampo() })}
+                </Button>;
+              })}
+            </div>
+            </fieldset>
+            {editingTask && <div ref={setSummaryTarget} />}
+            <fieldset disabled={readOnlyDialog || mutationBusy} className="min-w-0 space-y-3">
+            <details open={!editingTask} className="rounded-xl border p-3" onInvalidCapture={e => { e.currentTarget.open = true; }}>
+              <summary className="cursor-pointer text-sm font-medium">{tr("Pianificazione")}</summary>
+              <div className="mt-3">
+              {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
+              </div>
+            </details>
+            <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
+            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}
+              {formCollegamento && <span className="ml-2 break-words text-primary">{formCollegamento.etichetta}</span>}
+            </summary>
+            <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
+              {companyId && dialogOpen && <Suspense fallback={null}><TaskLinks key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra}/></Suspense>}
+              {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
+              {canViewOrders && <div className="sm:col-span-2">
+                <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
+                  disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
+                {isAdmin && editingTask?.order_id && editingTask.activity_scope==="ufficio" && !readOnlyDialog &&
+                  <details key={editingTask.id} className="mt-2 text-xs">
+                    <summary className="cursor-pointer text-primary">Sposta in un’altra commessa</summary>
+                    <p className="my-2 text-muted-foreground">Solo per attività autonome senza dipendenze o documenti. Salva prima eventuali modifiche.</p>
+                    <TaskOrderLink companyId={companyId} value={moveTo} disabled={dirty} onChange={setMoveTo}/>
+                    <Button type="button" className="mt-2" size="sm" variant="outline" disabled={dirty||!moveTo||moveTo===editingTask.order_id}
+                      onClick={()=>{
+                        if(!taskSaveRef.current && window.confirm("Spostare subito l’attività nella commessa selezionata?")){
+                          taskSaveRef.current=true;
+                          moveTask.mutate();
+                        }
+                      }}>Conferma spostamento</Button>
+                  </details>}
+              </div>}
+            {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
+                nella scheda del cliente né in quella dell'opportunità. */}
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="task-link">{tr("Cliente / Opportunità")}</Label>
+
+              <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} allowContacts={isAdmin || canViewMarketingContacts} allowOpportunities={isAdmin || canViewMarketingOpportunities} onChange={setFormCollegamento} />
+              {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
+                <Link to={linkOpportunita(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                  <ExternalLink className="h-3 w-3" />
+                  {tr("Apri l'opportunità")}
+                </Link>
+              )}
+              {formCollegamento?.tipo === "contatto" && canViewMarketingContacts && (
+                <Link to={linkContatto(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                  <ExternalLink className="h-3 w-3" />
+                  {tr("Apri il contatto")}
+                </Link>
+              )}
+            </div>
+              <div className="contents">
+                <div className="space-y-1.5">
+                  <Label htmlFor="task-category">{tr("Categoria")}</Label>
+                  <OfficeSelect id="task-category" label={tr("Categoria")} value={formCategory} onValueChange={setFormCategory}
+                    options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: tr(c.label) }))} />
+                </div>
+
+              </div>
+              {companyId && !platform && <TaskCorrelationPicker company={companyId} taskId={editingTask?.id}
+                patch={related} onChange={setRelated} disabled={readOnlyDialog || mutationBusy} />}
+            </section>
+            </details>
+          </fieldset>
+          </form>
+          {editingTask && dialogOpen && !readOnlyDialog && companyId && <Suspense fallback={null}>
+            <TaskMore key={editingTask.id} task={editingTask} companyId={companyId}/>
+          </Suspense>}
+          </div>
+
+          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion
+            changeLog={!readOnlyDialog && <TaskChangeLog task={editingTask} companyId={companyId} statusOptions={taskStatuses}/>}
+            summary={{target:summaryTarget, base:taskBase, reveal:()=>setCollaboration(true)}} completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskDoneStatus(editingTask.status,taskStatuses)||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog} commentsReadOnly={external ? !!solaLettura : readOnlyDialog}/></Suspense>}
+          </div>
+          <DialogFooter className="gap-2">
+            {editingTask?.updated_at && isAdmin && !readOnlyDialog &&
+              <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" disabled={mutationBusy}
+                onClick={() => {
+                  if (!taskSaveRef.current && window.confirm(tr("Eliminare l’attività?")+" "+editingTask.title)) {
+                    taskSaveRef.current=true;
+                    removeTask.mutate();
+                  }
+                }}>{tr("Elimina")}</Button>}
+            <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
+            {editingTask && ricorda && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs max-sm:hidden"><Link to={`${regia}&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => { ricorda(editingTask.id); setDialogOpen(false); }}><ExternalLink className="h-3 w-3" />{tr("Apri {nome}", { nome: tr("Attività del team") })}</Link></Button>}
+            {!readOnlyDialog && <Button type="submit" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Invio" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
+              {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              {editingTask ? tr("Salva modifiche") : tr("Crea attività")}
+            </Button>}
+          </DialogFooter>
+      </TaskWorkspaceDialog>
+  );
+  return { dialog, openCreate, openEdit, mutationBusy, createTask, updateTask, setCollaboration,
+    setFormDueDate, setFormTitle, setFormNotes, setFormOrder, setFormCategory, setInternal,
+    setFormAssignedTo, setFormPriority, taskSaveRef, defaultAssignee, copyTaskLink };
+}
+
+export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { calendarDrag?: React.MutableRefObject<((date: string) => void) | null>; teamScope?: boolean; focusRequest?: number; vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+  const { user, effectiveCompany, role, isImpersonating } = useAuth();
+  const tr = useT();
+  const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
+  const crmBase = platform ? "/admin/marketing" : "/azienda/marketing";
+  const { isLoading: loadingAccess, canViewTeamTasks, solaLettura, canViewMarketingContacts, canViewMarketingOpportunities, canViewOrders, canEditOrders, isAdmin: adminAccess } = usePermissions();
+  const isAdmin = role === "company_admin" || (role === "super_admin" && (platform || isImpersonating) && adminAccess);
   const creaTitle = solaLettura ? tr("Sei in sola lettura") : undefined;
   // La lista è sempre personale. Il permesso team abilita il passaggio alla
   // Regia, dove la lettura segue i permessi e la visibilità assegnata.
@@ -385,11 +844,6 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const [localFilter, setLocalFilter] = useState<TaskFilter>(initial?.filter ?? "tutte");
   const filter = controlledFilter ?? localFilter;
   const setFilter = (next: TaskFilter) => { setLocalFilter(next); onFilterChange?.(next); };
-  const [collaboration,setCollaboration]=useState(false);
-  const [summaryTarget, setSummaryTarget] = useState<HTMLDivElement | null>(null);
-  const [dialogExpanded,setExpanded]=useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingTask, setEditingTask] = useState<any>(null);
 
   const quickAddRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
@@ -406,7 +860,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
-  const [compact, setCompact] = useState(initial?.compact ?? (vista === "elenco"));
+  const [compact, setCompact] = useState(initial?.compact ?? (vista === "elenco" || vista==="agenda"));
   // Modalità selezione multipla: di default la card mostra SOLO il cerchio
   // "completa"; il checkbox di selezione compare unicamente in questa modalità,
   // così l'utente non vede mai due controlli (cerchio + quadrato) insieme.
@@ -416,20 +870,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   // Mobile: le opzioni di raggruppamento stanno in un pannello.
   const [filtriAperti, setFiltriAperti] = useState(false);
 
-  // ── Form state ──
-  const [formTitle, setFormTitle] = useState("");
-  const [formNotes, setFormNotes] = useState("");
-  const [formPriority, setFormPriority] = useState("normale");
-  const [formDueDate, setFormDueDate] = useState("");
-  const [formCategory, setFormCategory] = useState("altro");
-  const [formStatus, setFormStatus] = useState("da_fare");
-  const [formAssignedTo, setFormAssignedTo] = useState("");
-  const [formOffice, setFormOffice] = useState("");
-  const [extra,setExtra]=useState<Extra>({});
-  const [internal,setInternal]=useState<string|undefined>();
-  const [formOrder, setFormOrder] = useState("");
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
-  const taskSaveRef = useRef(false);
 
   const [areaView, setAreaView] = useState(initial?.areaView ?? "all");
   const draft = useTaskDraft(JSON.stringify([scope,areaView,calendarDate,solaLettura]));
@@ -446,12 +887,8 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   const [claimingTaskId, setClaimingTaskId] = useState<string | null>(null);
   const offices = useUfficiAttivi(companyId);
   const availableOffices = offices.data.filter(o => isAdmin || o.membri.includes(user?.id ?? ""));
-  // A chi è attaccata l'attività: cliente o opportunità (23/09/2026).
-  const [formCollegamento, setFormCollegamento] = useState<CollegamentoAttivita | null>(null);
 
-  const { data: teamMembers = [] } = useCompanyStaffUsers(isAdmin ? companyId : null);
 
-  useTaskRefresh(companyId,user?.id);
   const { data: allTasks = [], isLoading, isError, error, refetch } = useDashboardTasks();
   const observedStatuses = useMemo(() => [...new Set(allTasks.map(t => t.status))], [allTasks]);
   const { statuses: taskStatuses } = useTaskStatuses(companyId, observedStatuses);
@@ -562,55 +999,6 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   };
   const checkWrite = () => { if (loadingAccess || !companyId || !user?.id || solaLettura) throw new Error(tr("Non puoi modificare le attività in questo momento.")); };
 
-  const createTask = useMutation({
-    mutationFn: async (task: { requestId?: string; title: string; notes?: string; priority: string; due_date?: string; category: string; assigned_to?: string; ufficio_id?: string; order_id?: string; internal_project_id?:string; extra?:Extra; collegamento?: CollegamentoAttivita | null }) => {
-      checkWrite();
-      if (task.order_id && !canLinkOrder) throw new Error(tr("Non puoi collegare attività a questa commessa."));
-      const { data, error } = await supabase.from("tasks").insert({
-        ...(task.requestId ? {id:task.requestId} : {}),
-        company_id: companyId!, ...taskAssignment({ officeId: task.ufficio_id, assigneeId: task.assigned_to, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }), created_by: user!.id,
-        title: task.title, notes: task.notes || null,
-        priority: task.priority, due_date: task.due_date || null,
-        category: task.category, status: "da_fare",
-        ...(isAdmin && task.internal_project_id && !task.order_id ? {internal_project_id:task.internal_project_id}:{}),
-        order_id: task.order_id || null,
-        activity_scope: task.order_id ? "ufficio" : "generale",
-        ...(task.order_id ? { office_stage: "altro" } : {}),
-        ...collegamentiDelModulo(task.collegamento),...task.extra,
-      } as any).select("id").single();
-      if (error?.code === "23505" && task.requestId) {
-        // La risposta precedente potrebbe essersi persa dopo il commit.
-        const existing = await supabase.from("tasks").select("id")
-          .eq("company_id", companyId!).eq("created_by", user!.id).eq("id", task.requestId).maybeSingle();
-        if (existing.data?.id === task.requestId) return existing.data;
-      }
-      if (error) throw error;
-      if (!data?.id) throw new Error(tr("Creazione dell’attività non confermata."));
-      return data;
-    },
-    onSuccess: () => {
-      toast.success(tr("Attività creata"));
-      // L'inserimento è confermato. Aggiornare le liste senza trattenere il modulo.
-      void invalidate();
-    },
-    onSettled: () => { taskSaveRef.current = false; },
-    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
-  });
-
-  const updateTask = useMutation({
-    mutationFn: async ({ id, version, ...updates }: any) => {
-      checkWrite();
-      let q = supabase.from("tasks").update(updates).eq("id", id).eq("company_id", companyId!);
-      if (!isAdmin) q = q.eq("assigned_to", user!.id);
-
-      if (version) q = q.eq("updated_at", version);
-      const { error } = await q.select("id").single();
-      if (error) throw error;
-    },
-    onSuccess: async () => { toast.success(tr("Attività aggiornata")); await invalidate(); },
-    onSettled: () => { taskSaveRef.current = false; },
-    onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
-  });
 
   const deleteTask = useMutation({
     mutationFn: async ({ id: taskId, updated_at: version }: { id: string; updated_at?: string }) => {
@@ -675,43 +1063,16 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
       const { error } = await q.select("id").single();
       if (error) throw error;
     },
-    onSuccess: async () => { toast.success(tr("Scadenza posticipata di 7 giorni")); await invalidate(); },
+    onSuccess: async () => { toast.success(tr("Scadenza aggiornata")); await invalidate(); },
     onError: (err: any) => { toast.error(tr("Errore: {messaggio}", { messaggio: err.message ?? tr("Riprovare") })); void invalidate(); },
   });
 
-  const mutationBusy = createTask.isPending || updateTask.isPending || deleteTask.isPending || bulkUpdateStatus.isPending || bulkDelete.isPending || postponeMutation.isPending;
-  const readOnlyDialog = loadingAccess || solaLettura || !!(editingTask && !isAdmin && (editingTask.assigned_to !== user?.id || editingTask.ufficio_id && editingTask.created_by !== user?.id));
-
-  const defaultAssignee = user?.id;
-
-  // ── Helpers ──
-  const openCreate = useCallback((dueDate?: string) => {
-    // In sola lettura la policy su tasks rifiuta l'inserimento: niente modulo.
-    if (solaLettura) return;
-    setEditingTask(null);
-    setFormTitle(""); setFormNotes(""); setFormPriority("normale");
-    setFormDueDate(dueDate ?? ""); setFormCategory("altro"); setFormStatus("da_fare");
-    setFormAssignedTo(defaultAssignee ?? "");
-    setFormCollegamento(null);
-    setFormOffice("");
-    setExtra({});setInternal(undefined); setFormOrder("");
-    setCollaboration(false); setExpanded(false);
-    setDialogOpen(true);
-  }, [solaLettura, defaultAssignee, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
-
-  const openEdit = useCallback((t: any) => {
-    setEditingTask(t);
-    setFormTitle(t.title); setFormNotes(t.notes ?? "");
-    setFormPriority(t.priority ?? "normale");
-    setFormDueDate(t.due_date?.slice(0,10) ?? ""); setFormCategory(t.category ?? "altro");
-    setFormStatus(t.status ?? "da_fare");
-    setFormAssignedTo(t.assigned_to ?? (t.ufficio_id ? "" : user?.id ?? ""));
-    setFormOffice(t.ufficio_id ?? "");
-    setExtra({});setInternal(undefined); setFormOrder(t.order_id ?? "");
-    setFormCollegamento(collegamentoDelTask(t));
-    setCollaboration(false); setExpanded(false);
-    setDialogOpen(true);
-  }, [user?.id, setEditingTask, setFormTitle, setFormNotes, setFormPriority, setFormDueDate, setFormCategory, setFormStatus, setFormAssignedTo, setFormCollegamento, setFormOffice, setFormOrder, setDialogOpen]);
+  const { dialog, openCreate, openEdit, mutationBusy, createTask, updateTask, setCollaboration,
+    setFormDueDate, setFormTitle, setFormNotes, setFormOrder, setFormCategory, setInternal,
+    setFormAssignedTo, setFormPriority, taskSaveRef, defaultAssignee, copyTaskLink } = useTaskEditor({
+      filteredTasks, taskStatuses, ricorda,
+      busy: deleteTask.isPending || bulkUpdateStatus.isPending || bulkDelete.isPending || postponeMutation.isPending,
+    });
 
   const openedRequest = useRef<number | null>(null);
   useEffect(() => {
@@ -729,29 +1090,6 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
     return () => { cancelled = true; };
   }, [initialDueDate, openCreate]);
 
-  const handleSave = () => {
-    if (readOnlyDialog || mutationBusy || taskSaveRef.current) return;
-    if (!formTitle.trim()) { toast.error(tr("Inserisci un titolo")); return; }
-    if (formTitle.trim().length > 250) { toast.error(tr("Il titolo può contenere al massimo 250 caratteri")); return; }
-    const assignmentChanged = !editingTask || (editingTask.assigned_to ?? "") !== formAssignedTo;
-    if (assignmentChanged && (offices.isLoading || offices.isError)) { toast.error(tr("Attendi il caricamento delle aree o riprova.")); return; }
-    if (assignmentChanged) {
-      try { taskAssignment({ officeId: formOffice, assigneeId: formAssignedTo, userId: user!.id, offices: availableOffices, canAssignOthers: isAdmin }); }
-      catch (error) { toast.error(error instanceof Error ? error.message : tr("Assegnazione non disponibile")); return; }
-    }
-    if ((extra.planned_start && formDueDate && extra.planned_start>formDueDate)||[extra.estimated_hours,extra.actual_hours].some(x=>x!=null&&x<0)){toast.error("Controlla date e ore di lavoro");return;}
-    taskSaveRef.current = true;
-    if (editingTask) {
-      const updates: any = { ...extra,id: editingTask.id, version: editingTask.updated_at, title: formTitle.trim(), notes: formNotes.trim() || null, priority: formPriority, due_date: formDueDate || null, category: formCategory, status: formStatus, ...collegamentiDelModulo(formCollegamento) };
-      if (isAdmin && (internal!==undefined || formOrder)) updates.internal_project_id=formOrder?null:internal||null;
-      if (canLinkOrder) Object.assign(updates, { order_id: formOrder || null, ...(formOrder ? { activity_scope: "ufficio" } : {}) });
-      if (isAdmin && assignmentChanged) updates.assigned_to = formAssignedTo || null;
-      if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
-      updateTask.mutate(updates, { onSuccess: () => setDialogOpen(false) });
-    } else {
-      createTask.mutate({ extra,internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
-    }
-  };
 
   const pendingDelete = usePendingDelete(JSON.stringify([companyId,user?.id,role,solaLettura]));
   const {literal,setLiteral}=draft;
@@ -829,32 +1167,6 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
   };
   const signals=useTaskSignals(companyId,user?.id,JSON.stringify([role,seesTeamTasks,solaLettura]),visibleTasks.map(t=>t.id),
     columns.activity&&!platform&&!loadingAccess&&!isError&&!isLoading&&(vista==="elenco"||vista==="agenda"));
-  const taskBase = platform ? "/admin/attivita" : "/azienda/attivita";
-  async function copyTaskLink(id: string) {
-    const url = new URL(taskBase, window.location.origin);
-    url.searchParams.set("tab", "posta");
-    url.searchParams.set("scheda", id);
-    try {
-      await navigator.clipboard.writeText(url.href);
-      toast.success(tr("Link copiato"));
-    } catch {
-      toast.error(tr("Impossibile copiare il link"));
-    }
-  }
-  const position=filteredTasks.findIndex(r=>r.id===editingTask?.id);
-  function stepTask(step:number){
-    const target=filteredTasks[position+step];
-    if(!target||!editingTask||mutationBusy)return;
-    const dirty=formTitle!==editingTask.title || formNotes!==(editingTask.notes??"") ||
-      formPriority!==(editingTask.priority??"normale") || formStatus!==editingTask.status ||
-      formDueDate!==(editingTask.due_date?.slice(0,10)??"") || formOrder!==(editingTask.order_id??"") ||
-      formOffice!==(editingTask.ufficio_id??"") || formAssignedTo!==(editingTask.assigned_to??(editingTask.ufficio_id?"":user?.id??"")) ||
-      formCategory!==(editingTask.category??"altro") || Object.keys(extra).length>0 || internal!==undefined ||
-      JSON.stringify(formCollegamento)!==JSON.stringify(collegamentoDelTask(editingTask));
-    if((dirty || !!document.querySelector(".task-workspace-body > section textarea:not(:placeholder-shown)")) &&
-      !window.confirm("Lasciare la scheda e scartare le modifiche non salvate?")) return;
-    openEdit(target);
-  }
   const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)}>{renderRow(t)}</TaskBranch>;
   const renderRow = (t: any) => {
     const indicators=<TaskSignals row={signals.get(t.id)} open={()=>{openEdit(t);setCollaboration(true)}}/>;
@@ -906,8 +1218,26 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
               {isDone ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
             </button>
           )}
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
           {/* Title */}
-          <button ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" className={`min-w-0 flex-1 break-words py-1 text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          <button draggable={!!calendarDrag && canManage && !isDone && !blocked && (isAdmin || !t.ufficio_id || t.created_by === user?.id)}
+            onDragStart={event => {
+              if (!calendarDrag || !event.currentTarget.draggable) return;
+              event.dataTransfer.setData("application/x-eic-task", "date");
+              event.dataTransfer.effectAllowed = "move";
+              calendarDrag.current = newDate => {
+                if (newDate !== t.due_date) postponeMutation.mutate({id:t.id,version:t.updated_at,newDate});
+              };
+            }}
+            onDragEnd={() => { if (calendarDrag) calendarDrag.current = null; }}
+            ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" className={`min-w-0 flex-1 break-words py-1 text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          {collegata && (hrefCollegata ? (
+            <Link to={hrefCollegata} onClick={e => { e.stopPropagation(); ricorda(t.id); }}
+              className="max-w-[52%] truncate text-xs font-medium text-primary hover:underline" title={collegata.testo}>
+              {collegata.testo}
+            </Link>
+          ) : <span className="max-w-[52%] truncate text-xs text-muted-foreground" title={collegata.testo}>{collegata.testo}</span>)}
+          </div>
           {indicators}
           {columns.order&&<span style={{width:columns.width}} className="hidden min-w-0 truncate text-xs text-muted-foreground lg:block" title={t.order?.order_code}>{t.order?.order_code || (t.order_id ? tr("Commessa") : "—")}</span>}
           {columns.status&&<span className={cn("hidden w-24 rounded-md border py-1 text-center text-xs sm:block",stCfg.className)}>{tr(stCfg.label)}</span>}
@@ -1046,6 +1376,10 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             {/* Mobile: «Modifica» è il tocco sulla card e «Segna come fatta» il cerchio. */}
             {!isMobile && <DropdownMenuItem onClick={() => openEdit(t)}><Pencil className="h-3.5 w-3.5 mr-2" />{tr("Modifica")}</DropdownMenuItem>}
             {!isDone && !blocked && !isMobile && <DropdownMenuItem onClick={() => markDone(t)}><CheckCircle2 className="h-3.5 w-3.5 mr-2" />{tr("Passa a {stato}", { stato: tr(nextStatus.label) })}</DropdownMenuItem>}
+            {canManage && !isDone && !blocked && (isAdmin || !t.ufficio_id || t.created_by === user?.id) &&
+              <DropdownMenuItem onClick={() => postponeMutation.mutate({id:t.id,version:t.updated_at,newDate:format(addDays(today,1),"yyyy-MM-dd")})}>
+                <CalendarClock className="me-2 size-4"/>{tr("Scadenza")} · {tr("Domani")}
+              </DropdownMenuItem>}
             {scaduta && <DropdownMenuItem onClick={() => postponeMutation.mutate({ id: t.id, version: t.updated_at, newDate: format(addDays(new Date(), 7), "yyyy-MM-dd") })}><CalendarClock className="h-3.5 w-3.5 mr-2" />{tr("Posticipa +7 giorni")}</DropdownMenuItem>}
             {t.status === "da_fare" && <DropdownMenuItem onClick={() => updateTask.mutate({ id: t.id, version: t.updated_at, status: "in_corso" })}><PlayCircle className="h-3.5 w-3.5 mr-2" />{tr("Inizia (In corso)")}</DropdownMenuItem>}
             {(!isMobile || scaduta || t.status === "da_fare") && <DropdownMenuSeparator />}
@@ -1082,7 +1416,7 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
     <>
       {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
         <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={priorityFilter !== "all" || areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
-          admin={isAdmin} team={seesTeamTasks} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
+          admin={isAdmin} team={teamScope && seesTeamTasks && !loadingAccess} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
           planDrop={solaLettura||mutationBusy?undefined:(row,target,value)=>{
             openEdit(row);
             if(target==="day")setFormDueDate(value);
@@ -1117,7 +1451,14 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
             <div className="flex items-center gap-1.5 shrink-0">
               {window.location.pathname.includes("/attivita")&&<TaskCommands rows={allTasks} open={openEdit} describe={r=>[getAssigneeName(r),r.order?.order_code].filter(Boolean).join(" · ")} create={solaLettura||mutationBusy?undefined:text=>{const parsed=quickIntent(text,format(today,"yyyy-MM-dd"));openCreate(parsed.due||undefined);setFormTitle(parsed.title);setFormPriority(parsed.priority)}}/>}
               <button
-                onClick={() => window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft: `Cosa conta ora? Ho ${stats.overdue > 0 ? `${stats.overdue} attività scadute` : "alcune attività aperte"} — dimmi cosa prioritizzare oggi.` } }))}
+                onClick={() => {
+                  const active = filteredTasks.filter(row => !isTaskDoneStatus(row.status, taskStatuses));
+                  const urgent = active.filter(row => row.priority === "urgente").length;
+                  const overdue = active.filter(row => row.due_date && row.due_date.slice(0,10) < format(today,"yyyy-MM-dd")).length;
+                  const undated = active.filter(row => !row.due_date).length;
+                  const draft = `Nella selezione ho ${active.length} attività aperte, di cui ${overdue} scadute, ${urgent} urgenti e ${undated} senza data. Le categorie possono sovrapporsi. Proponi tre passi per organizzare oggi, evidenzia cosa verificare prima di delegare e quali scadenze rivedere. Solo suggerimenti, senza eseguire azioni.`;
+                  window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
+                }}
                 className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border text-xs font-medium bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 transition-colors dark:bg-orange-950/20 dark:text-orange-300 dark:border-orange-900/40"
                 title={tr("Chiedi a Silvio come prioritizzare")}
               >
@@ -1369,170 +1710,13 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
                 <div className={compact ? "space-y-1" : "space-y-2"}>{visibleTasks.map(renderTask)}</div>
               )}
               </div>
-              {filteredTasks.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"><p role="status" className="text-xs text-muted-foreground">{tr("{da}–{a} di {totale} attività", { da: (currentPage - 1) * 20 + 1, a: Math.min(currentPage * 20, filteredTasks.length), totale: filteredTasks.length })}</p><div className={pageCount > 1 ? "flex gap-1" : "hidden"}><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === 1} onClick={() => { setPage(currentPage - 1); setSelectedIds(new Set()); }}>{tr("Precedenti")}</Button><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedIds(new Set()); }}>{tr("Successive")}</Button></div></div>}
+              {pageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"><p role="status" className="text-xs text-muted-foreground">{tr("{da}–{a} di {totale} attività", { da: (currentPage - 1) * 20 + 1, a: Math.min(currentPage * 20, filteredTasks.length), totale: filteredTasks.length })}</p><div className="flex gap-1"><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === 1} onClick={() => { setPage(currentPage - 1); setSelectedIds(new Set()); }}>{tr("Precedenti")}</Button><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === pageCount} onClick={() => { setPage(currentPage + 1); setSelectedIds(new Set()); }}>{tr("Successive")}</Button></div></div>}
             </div>
           )}
         </CardContent>
       </Card>}
 
-      {/* ── Dialog crea/modifica task ── */}
-      <Dialog open={dialogOpen} onOpenChange={next => { if (!taskSaveRef.current && !mutationBusy) setDialogOpen(next); }}>
-        <DialogContent ampiezza={editingTask?"spazio":"modulo"} struttura="scorrevole" className={cn("task-editor-dialog gap-4",editingTask&&"task-workspace-dialog",dialogExpanded&&"task-expanded",editingTask&&collaboration&&"task-chat-open")}>
-          <DialogHeader className={editingTask ? "sr-only" : undefined}>
-            <DialogTitle>{readOnlyDialog ? tr("Dettagli attività") : editingTask ? tr("Modifica attività") : tr("Nuova attività")}</DialogTitle>
-            <DialogDescription className={editingTask?"sr-only":undefined}>{readOnlyDialog ? tr("Consulta assegnazione, scadenza e collegamenti dell’attività.") : editingTask ? tr("Aggiorna dettagli, responsabile e scadenza dell’attività.") : tr("Organizza il lavoro, scegli l’area e il responsabile.")}</DialogDescription>
-          </DialogHeader>
-          {editingTask&&<div className="flex flex-wrap items-center gap-2 border-b pb-3 pe-8 text-sm">
-            {position>=0 && filteredTasks.length>1 && <div className="flex items-center rounded-lg border text-xs tabular-nums">
-              <button type="button" disabled={!position||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività precedente" onClick={()=>stepTask(-1)}>↑</button>
-              {position+1} / {filteredTasks.length}
-              <button type="button" disabled={position===filteredTasks.length-1||mutationBusy} className="size-9 disabled:opacity-30" aria-label="Attività successiva" onClick={()=>stepTask(1)}>↓</button>
-            </div>}
-            <div className="me-auto min-w-0 text-xs font-medium text-muted-foreground">
-              {tr("Attività")}
-              {editingTask.order?.order_code && <span className="ms-2 text-primary">/ {editingTask.order.order_code}</span>}
-              {collaboration && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{formTitle}</strong>}
-            </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
-                <span aria-hidden className={cn("size-1.5 rounded-full", editingTask.completed_at ? "bg-emerald-500" : "bg-slate-400")} />
-                {tr(getTaskStatusDefinition(editingTask.status,taskStatuses).label)}
-              </span>
-              <span className="flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere]">
-                <UserIcon size={15} aria-hidden className="shrink-0 text-muted-foreground" />
-                {editingTask.assigned_to===user?.id?tr("Io"):getAssigneeName(editingTask)??tr("Da assegnare")}
-              </span>
-              <span className={cn("inline-flex items-center gap-1.5 tabular-nums", editingTask.due_date && !isTaskDoneStatus(editingTask.status,taskStatuses) && editingTask.due_date.slice(0,10) < format(new Date(), "yyyy-MM-dd") && "font-medium text-destructive")}>
-                <CalendarDays size={15} aria-hidden className="text-muted-foreground" />
-                {editingTask.due_date?.slice(0,10).split("-").reverse().join("/")??tr("Senza data")}
-              </span>
-            </div>
-            <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted"
-              onClick={() => void copyTaskLink(editingTask.id)}>
-              <Link2 size={15} aria-hidden />{tr("Copia link")}
-            </button>
-            <button type="button" className="ms-2 hidden items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium hover:bg-muted lg:flex" onClick={()=>setExpanded(!dialogExpanded)}>
-              {dialogExpanded ? <Minimize2 size={14} aria-hidden/> : <Maximize2 size={14} aria-hidden/>}
-              {dialogExpanded?tr("Riduci"):tr("Espandi")}
-            </button>
-            <div className="flex w-full gap-1 rounded-xl bg-muted p-1 lg:hidden">{["Dettagli","Collaborazione"].map((label,i)=><button type="button" key={label} aria-pressed={!!i===collaboration} className="min-h-11 flex-1 rounded-lg text-muted-foreground aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm aria-pressed:font-semibold" onClick={()=>setCollaboration(!!i)}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</button>)}</div>
-          </div>}
-          <div className={cn("space-y-4",editingTask&&"task-workspace-body",editingTask&&collaboration&&"show-collaboration")}>
-          <form className="min-w-0 space-y-3" id="attivita-modulo" onSubmit={e => { e.preventDefault(); handleSave(); }}>
-          <fieldset disabled={readOnlyDialog || mutationBusy} aria-busy={mutationBusy} className="min-w-0 space-y-3">
-            <div className="space-y-1.5">
-              <Label className={editingTask ? "sr-only" : undefined} htmlFor="task-title">{tr("Titolo *")}</Label>
-              {editingTask ? (
-                <Textarea id="task-title" rows={1} required maxLength={250} value={formTitle}
-                  className="border-transparent bg-transparent px-1 py-1 font-semibold tracking-tight shadow-none hover:border-input"
-                  onChange={e => setFormTitle(e.target.value.replace(/[\r\n]+/g, " "))}
-                  onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); document.getElementById("task-notes")?.focus(); } }} />
-              ) : (
-                <Input className="h-12 text-base font-medium md:text-base" id="task-title" placeholder={tr("Es. Confermare l’ordine al fornitore")} required maxLength={250} value={formTitle} onChange={e => setFormTitle(e.target.value)} autoFocus />
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
-              <Textarea id="task-notes" placeholder={tr("Aggiungi dettagli, link, note...")} value={formNotes} onChange={e => setFormNotes(e.target.value)} rows={2} className="resize-none" />
-            </div>
-            {companyId&&user&&!readOnlyDialog&&<TaskExtras key={[companyId,user.id,formCategory,editingTask?.id].join(":")} scope={companyId+":"+user.id} category={formCategory} id={isAdmin?editingTask?.id:undefined} notes={formNotes} setNotes={setFormNotes}/>}
-            <TaskAssignmentFields offices={availableOffices}
-              people={[
-                ...(user ? [{ id: user.id, name: tr("Me stesso") }] : []),
-                ...teamMembers.filter(m => m.id !== user?.id).map(m => ({ id: m.id, name: [m.first_name, m.last_name].filter(Boolean).join(" ") || tr("Nome non disponibile") })),
-                ...(editingTask?.assigned_to && editingTask.assigned_to !== user?.id && !teamMembers.some(m => m.id === editingTask.assigned_to)
-                  ? [{ id: editingTask.assigned_to as string, name: [editingTask.assignee?.first_name, editingTask.assignee?.last_name].filter(Boolean).join(" ") || tr("Responsabile assegnato") }] : []),
-              ]}
-              manageOffices={isAdmin && !platform} userId={user?.id} officeId={formOffice} assigneeId={formAssignedTo}
-              onOfficeChange={office => { setFormOffice(office); setFormAssignedTo(office ? "" : user?.id ?? ""); }}
-              onAssigneeChange={setFormAssignedTo} officeDisabled={!!editingTask}
-              canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
-              onRetry={() => { void offices.refetch(); }} />
-            <div className={cn("grid gap-3",editingTask?"sm:grid-cols-3":"sm:grid-cols-2")}>
-                {editingTask && <div className="space-y-1.5">
-                  <Label htmlFor="task-status">{tr("Stato")}</Label>
-                  <OfficeSelect id="task-status" label={tr("Stato")} disabled={isTaskBlockedStatus(editingTask.status, taskStatuses)}
-                    value={formStatus} onValueChange={setFormStatus} options={taskStatuses.map(v => ({ value: v.value, label: tr(v.label) }))} />
-                </div>}
-              <div className="space-y-1.5">
-                <Label htmlFor="task-priority">{tr("Priorità")}</Label>
-                <OfficeSelect id="task-priority" label={tr("Priorità")} value={formPriority} onValueChange={setFormPriority}
-                  options={Object.entries(PRIORITY_CONFIG).map(([value, config]) => ({ value, label: tr(config.label) }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="task-due">{tr("Scadenza")}</Label>
-                <Input id="task-due" type="date" value={formDueDate} onChange={e => setFormDueDate(e.target.value)} />
-              </div>
-            </div>
-            <div className="flex flex-wrap justify-end gap-1">
-              {[0, 1, 7].map(offset => {
-                const due = format(addDays(new Date(), offset), "yyyy-MM-dd");
-                return <Button key={offset} type="button" className="h-7 rounded-full px-3 text-xs" aria-pressed={formDueDate === due}
-                  variant={formDueDate === due ? "default" : "outline"} onClick={() => setFormDueDate(formDueDate === due ? "" : due)}>
-                  {offset === 0 ? tr("Oggi") : offset === 1 ? tr("Domani") : format(addDays(new Date(), 7), "EEE d MMM", { locale: dateFnsCampo() })}
-                </Button>;
-              })}
-            </div>
-            </fieldset>
-            {editingTask && <div ref={setSummaryTarget} />}
-            <fieldset disabled={readOnlyDialog || mutationBusy} className="min-w-0 space-y-3">
-            <details open={!editingTask} className="rounded-xl border p-3" onInvalidCapture={e => { e.currentTarget.open = true; }}>
-              <summary className="cursor-pointer text-sm font-medium">{tr("Pianificazione")}</summary>
-              <div className="mt-3">
-              {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate}/></Suspense>}
-              </div>
-            </details>
-            <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
-            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
-            <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
-              {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
-              {canViewOrders && <div className="sm:col-span-2">
-                <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
-                  disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
-              </div>}
-            {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
-                nella scheda del cliente né in quella dell'opportunità. */}
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="task-link">{tr("Cliente / Opportunità")}</Label>
-
-              <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} onChange={setFormCollegamento} />
-              {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
-                <Link to={linkOpportunita(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                  <ExternalLink className="h-3 w-3" />
-                  {tr("Apri l'opportunità")}
-                </Link>
-              )}
-              {formCollegamento?.tipo === "contatto" && canViewMarketingContacts && (
-                <Link to={linkContatto(crmBase, formCollegamento.id)} onClick={() => setDialogOpen(false)} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                  <ExternalLink className="h-3 w-3" />
-                  {tr("Apri il contatto")}
-                </Link>
-              )}
-            </div>
-              <div className="contents">
-                <div className="space-y-1.5">
-                  <Label htmlFor="task-category">{tr("Categoria")}</Label>
-                  <OfficeSelect id="task-category" label={tr("Categoria")} value={formCategory} onValueChange={setFormCategory}
-                    options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: tr(c.label) }))} />
-                </div>
-
-              </div>
-            </section>
-            </details>
-          </fieldset>
-          </form>
-          {editingTask&&companyId&&dialogOpen&&<Suspense fallback={<TabFallback/>}><TaskDiscussion summary={{target:summaryTarget, base:taskBase, reveal:()=>setCollaboration(true)}} completed={isTaskDoneStatus(editingTask.status,taskStatuses)} orderId={editingTask.order_id} estimate={extra.estimated_hours??editingTask.estimated_hours} disabled={!!editingTask.completed_at||isTaskBlockedStatus(editingTask.status,taskStatuses)} key={editingTask.id} id={editingTask.id} company={companyId} title={editingTask.title} assignee={editingTask.assigned_to} name={getAssigneeName(editingTask)||"assegnatario"} readOnly={readOnlyDialog}/></Suspense>}
-          </div>
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => setDialogOpen(false)}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
-            {editingTask && seesTeamTasks && <Button asChild variant="outline" className="gap-1 text-xs max-sm:hidden"><Link to={`${regia}&attivita=${encodeURIComponent(editingTask.id)}`} onClick={() => { ricorda(editingTask.id); setDialogOpen(false); }}><ExternalLink className="h-3 w-3" />{tr("Gestione completa")}</Link></Button>}
-            {!readOnlyDialog && <Button type="submit" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
-              {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              {editingTask ? tr("Salva modifiche") : tr("Crea attività")}
-            </Button>}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {dialog}
 
       {/* ── Conferma eliminazione singola ── */}
       <AlertDialog open={!!taskToDelete} onOpenChange={(o) => !o && setTaskToDelete(null)}>
@@ -1625,44 +1809,41 @@ export function MieAttivita({ focusRequest, vista, initialDueDate, calendarDate,
 // ─────────────────────────────────────────────────────────────────────────────
 // Tab content — Attività (Dashboard Widget)
 // ─────────────────────────────────────────────────────────────────────────────
-export function TabAttivita() {
+export function TabAttivita({ openTeam, teamContent }: {
+  openTeam?: () => void;
+  teamContent?: React.ReactNode;
+} = {}) {
   const { initial } = useRitornoElenco();
   const [focusRequest, setFocusRequest] = useState(0);
   const { user, effectiveCompany } = useAuth();
   const tr = useT();
-  const isMobile = useIsMobile();
   const [addTaskDate, setAddTaskDate] = useState<AddTaskRequest | null>(null);
   const [calendarDate, setCalendarDate] = useState<string | null>(initial?.calendarDate ?? null);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>(initial?.filter ?? "tutte");
   const [openTaskRequest, setOpenTaskRequest] = useState<{ id: string; requestId: number } | null>(null);
   const [paramsVista, cambiaVista] = useSearchParams();
-  const viste = [["elenco","Elenco",List],["progetti","Progetti",FolderKanban],["pipeline","Pipeline",Columns3],["gantt","Gantt",CalendarDays],["agenda","Agenda personale",CalendarDays],["squadra","Squadra",Users]] as const;
-
-  const [mobileAgenda, setMobileAgenda] = useState(false);
-  const [mobileTeam, setMobileTeam] = useState(false);
+  const viste = [
+    ["agenda","Agenda personale",CalendarDays],
+    ["progetti","Progetti",FolderKanban],
+    ["team","Attività del team",Users],
+    ["pipeline","Bacheca",Columns3],
+  ] as const;
+  const teamActive = !!openTeam && !!teamContent;
+  const calendarDrag = useRef<((date: string) => void) | null>(null);
+  const teamProjects = teamActive && !paramsVista.has("attivita") &&
+    (paramsVista.get("vista") === "gantt" || paramsVista.get("vista") === "progetti");
+  const [calendarWidth, setCalendarWidth] = useState(34);
+  const [mobileAgenda, setMobileAgenda] = useState(true);
   const [approvareAperto, setApprovareAperto] = useState(false);
   const requestSequence = useRef(0);
-  const permissions = usePermissions();
   const taskQuery = useDashboardTasks();
   const observedStatuses = useMemo(() => [...new Set((taskQuery.data ?? []).map(t => t.status))], [taskQuery.data]);
   const { statuses } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
   const agendaTasks = dashboardTasksForAssignee(taskQuery.data ?? [], "me", user?.id);
-  const seesTeam = !permissions.isLoading && (permissions.isAdmin || permissions.canViewTeamTasks);
-  const disponibili=viste.filter(([key])=>(key!=="squadra"&&key!=="gantt")||seesTeam);
-  const vista=disponibili.find(([key])=>key===paramsVista.get("vista"))?.[0]??"elenco";
-
-  // Carica codice e dati insieme, anche entrando da un link diretto.
-  // La stessa chiave di VisteLavoro accorpa hover, focus e apertura in una sola richiesta.
-  const client = useQueryClient();
-  const companyId = effectiveCompany?.id;
-  const userId = user?.id;
-  const loadingPermissions = permissions.isLoading;
+  const vista = teamActive ? "team" : viste.find(([key]) => key !== "team" && key === paramsVista.get("vista"))?.[0] ?? "agenda";
   const preparaVista = useCallback((key: string) => {
-    if (key !== "progetti" && key !== "pipeline") return;
-    void caricaViste().catch((): void => { /* Il caricamento al clic gestisce gli errori. */ });
-    if (!seesTeam || !userId || !companyId) return;
-    void client.prefetchQuery(dashboardTaskOptions("projects", userId, companyId, seesTeam, loadingPermissions));
-  }, [client, companyId, userId, seesTeam, loadingPermissions]);
+    if (key === "progetti" || key === "pipeline") void caricaViste().catch((): void => {});
+  }, []);
   useEffect(() => { preparaVista(vista); }, [vista, preparaVista]);
 
   // Striscia «focus del giorno»: colpo d'occhio su cosa fare, con le attività
@@ -1683,24 +1864,67 @@ export function TabAttivita() {
 
   return (
     <div className="space-y-4">
-      <nav className="flex items-center gap-1 overflow-x-auto border-b" aria-label={tr("Attività")}>
-        {disponibili.map(([key,label,Icon])=><button type="button" key={key} aria-pressed={vista===key}
+      <nav className="flex flex-wrap items-center gap-1 border-b" aria-label={tr("Attività")}>
+        {viste.filter(([key]) => key !== "pipeline" && (key !== "team" || openTeam)).map(([key,label,Icon])=><button type="button" key={key} aria-label={tr(label)} aria-pressed={teamProjects ? key === "progetti" : vista===key || (key==="progetti" && vista==="pipeline")}
           onPointerEnter={() => preparaVista(key)} onFocus={() => preparaVista(key)}
           onClick={()=>{
+          if (key === "team") {
+            if (teamProjects) {
+              const next = new URLSearchParams(paramsVista);
+              next.set("tab","regia");
+              next.delete("vista");
+              next.delete("progetto");
+              cambiaVista(next);
+            } else if (!teamActive) openTeam?.();
+            return;
+          }
           preparaVista(key);
-          const next=new URLSearchParams(paramsVista);next.set("vista",key);cambiaVista(next);setCalendarDate(null);setMobileAgenda(true);
-        }} className={cn("inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium",vista===key?"border-primary text-primary":"border-transparent text-muted-foreground hover:bg-muted")}>
+          const next = new URLSearchParams(paramsVista);
+          if (teamActive) {
+            next.delete("tab");
+            next.delete("attivita");
+            next.delete("progetto");
+            next.delete("commenti");
+            next.delete("vistaRegia");
+          }
+          next.set("vista", key);
+          cambiaVista(next);
+          setCalendarDate(null);
+          setMobileAgenda(true);
+        }} className={taskViewButton}>
           <Icon className="size-4"/>{tr(label)}
-          {key==="elenco"&&<span className="rounded-full bg-primary/10 px-2 text-xs text-primary">{focus.total}</span>}
+          {key==="agenda"&&<span className="rounded-full bg-primary/10 px-2 text-xs text-primary">{focus.total}</span>}
         </button>)}
+        {vista === "agenda" && <div className="ms-auto hidden items-center gap-2 xl:flex">
+          {calendarWidth > 0 && <input type="range" min={30} max={48} aria-label="Larghezza calendario"
+            className="w-20 accent-primary" value={calendarWidth} onChange={e => setCalendarWidth(Number(e.target.value))}/>}
+          <button type="button" className={taskViewButton} aria-expanded={calendarWidth > 0}
+            onClick={() => setCalendarWidth(w => w ? 0 : 34)}><CalendarDays className="size-4"/>{tr("Calendario")}</button>
+        </div>}
       </nav>
+      {(vista === "progetti" || vista === "pipeline" || teamProjects) && <div className="flex flex-wrap gap-1" role="group" aria-label={tr("Vista")}>
+        {([["progetti","Elenco"],["pipeline","Bacheca"],["team","Team"],["gantt","Cronoprogramma"]] as const)
+          .filter(([mode]) => openTeam || (mode !== "team" && mode !== "gantt"))
+          .map(([mode,label]) => <button key={mode} type="button" className={taskViewButton}
+            aria-pressed={teamProjects ? mode === (paramsVista.get("vista") === "gantt" ? "gantt" : "team") : vista === mode}
+            onClick={() => {
+              const next = new URLSearchParams(paramsVista);
+              const shared = mode === "team" || mode === "gantt";
+              if (shared !== teamProjects) next.delete("progetto");
+              if (shared) next.set("tab","regia");
+              else next.delete("tab");
+              next.set("vista", mode === "team" ? "progetti" : mode);
+              cambiaVista(next);
+            }}>{mode === "pipeline" && <Columns3 className="size-4"/>}{tr(label)}</button>)}
+      </div>}
+      {vista === "team" ? teamContent : <>
       {/* La timbratura è nella barra in alto (TimbraHeaderButton), raggiungibile
           da ogni pagina, non più qui nel corpo di Attività. */}
 
       {/* Focus del giorno: cosa aspetta l'utente, in un colpo d'occhio. */}
       {/* Sul telefono una riga sola (decisione del founder, 23/11/2026, come nel calendario):
           i tre riquadri ripetevano le pillole «Scadute · Oggi · 7 giorni» dell'elenco qui sotto. */}
-      <p hidden={vista!=="elenco"&&vista!=="agenda"} className={cn("flex-wrap items-center gap-x-1 text-[13px] text-muted-foreground sm:hidden",vista==="elenco"||vista==="agenda"?"flex":"hidden")} aria-busy={taskQuery.isLoading}>
+      <p hidden={vista!=="agenda"} className={cn("flex-wrap items-center gap-x-1 text-[13px] text-muted-foreground sm:hidden",vista==="agenda"?"flex":"hidden")} aria-busy={taskQuery.isLoading}>
         {taskQuery.isLoading || taskQuery.isError ? "Attività…" : focusTiles.map((t, i) => (
           <Fragment key={t.key}>
             {i > 0 && <span aria-hidden="true">·</span>}
@@ -1727,10 +1951,10 @@ export function TabAttivita() {
           Da tablet due colonne con le attività a larghezza fissa: a un terzo
           di pagina, a 1024px, il pannello restava di 210px e tagliava
           ricerca e filtri; sotto i 1024 finiva in fondo, dopo il calendario. */}
-      <div className={cn("grid grid-cols-1 items-start gap-4",vista==="agenda" && "lg:grid-cols-[minmax(0,1fr)_420px]")}>
+      <div className={cn("grid grid-cols-1 items-start gap-4",vista==="agenda" && calendarWidth > 0 && "xl:grid-cols-[minmax(0,1fr)_minmax(340px,var(--agenda-width))]")} style={{"--agenda-width":calendarWidth+"%"} as React.CSSProperties}>
         {/* Primaria: le mie attività — è quello che si usa ogni giorno, quindi in colonna larga. */}
         <div id="le-mie-attivita" className="min-w-0 space-y-4 scroll-mt-20">
-          <MieAttivita vista={vista} focusRequest={focusRequest}
+          <MieAttivita calendarDrag={calendarWidth ? calendarDrag : undefined} vista={vista} focusRequest={focusRequest}
             filter={taskFilter}
             onFilterChange={setTaskFilter}
             initialDueDate={addTaskDate}
@@ -1739,22 +1963,28 @@ export function TabAttivita() {
             openTaskRequest={openTaskRequest}
           />
         </div>
-        {/* Secondaria: meteo compatto, agenda (parte da «Giorno») e priorità del team. */}
-        <div className="min-w-0 space-y-3 sm:space-y-4">
-          {vista==="agenda"&&<>
-          <MeteoWidget compatto />
-          {isMobile && <Button variant="outline" className="w-full justify-between" onClick={() => setMobileAgenda(v => !v)} aria-expanded={mobileAgenda}><span className="flex items-center gap-2"><CalendarDays className="h-4 w-4" />{tr("Agenda personale")}</span><ChevronDown className={cn("h-4 w-4", mobileAgenda && "rotate-180")} /></Button>}
-          {(!isMobile || mobileAgenda) && <DashboardAgenda
+        {vista==="agenda" && <aside className={cn("min-w-0 space-y-3 max-xl:order-first xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto", !calendarWidth && "xl:hidden")}>
+          <button type="button" className="flex min-h-11 w-full items-center gap-2 rounded-xl border bg-card px-3 text-sm font-medium xl:hidden" onClick={()=>setMobileAgenda(v=>!v)} aria-expanded={mobileAgenda}>
+            <CalendarDays className="size-4"/>{tr("Agenda personale")}
+            <ChevronDown className={cn("ms-auto size-4",mobileAgenda&&"rotate-180")} />
+          </button>
+          <div className={mobileAgenda?"space-y-3":"hidden xl:block xl:space-y-3"}>
+          <DashboardAgenda
+            onTaskDrop={date => {
+              const reschedule = calendarDrag.current;
+              calendarDrag.current = null;
+              reschedule?.(date);
+            }}
             tasks={agendaTasks} tasksLoading={taskQuery.isLoading} tasksError={taskQuery.isError} onTasksRetry={() => taskQuery.refetch()}
             statuses={statuses} selectedDate={calendarDate} onDateSelect={setCalendarDate}
             onAddTask={date => setAddTaskDate({ date, requestId: ++requestSequence.current })}
             onTaskOpen={id => setOpenTaskRequest({ id, requestId: ++requestSequence.current })}
-          />}
-          </>}
-          {seesTeam && (vista==="elenco"||vista==="agenda") && (isMobile ? <div className="space-y-3"><Button variant="outline" className="w-full justify-between" onClick={() => setMobileTeam(v => !v)} aria-expanded={mobileTeam}><span className="flex items-center gap-2"><Users className="h-4 w-4" />{tr("Priorità del team")}</span><ChevronDown className={cn("h-4 w-4", mobileTeam && "rotate-180")} /></Button>{mobileTeam && <TeamTaskPulse compact />}</div> : <TeamTaskPulse compact />)}
-        </div>
+          />
+          <div className="hidden xl:block"><MeteoWidget compatto /></div>
+          </div>
+        </aside>}
       </div>
-
+      </>}
     </div>
   );
 }
@@ -1807,15 +2037,15 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
 
   return (
     <Card role="region" aria-label={t("Priorità del team")}>
-      {/* Telefono: il titolo c'è già sul bottone che apre il riquadro; qui resta solo «Apri regia». */}
-      <CardHeader className="pb-3 max-sm:hidden">
+      {/* Telefono: il titolo c'è già sul bottone che apre il riquadro; qui resta solo «Apri Attività del team». */}
+      <CardHeader className="pb-3 max-sm:p-3 max-sm:pb-0">
         <div className="flex flex-wrap items-center justify-between gap-3 max-sm:justify-end">
           <CardTitle className="flex items-center gap-2 text-base max-sm:hidden">
-            <ArrowUpCircle className="h-4 w-4" />{compact ? t("Priorità del team") : t("Regia rapida")}
+            <ArrowUpCircle className="h-4 w-4" />{t("Priorità del team")}
           </CardTitle>
           <Button variant="outline" size="sm" className="h-8 gap-1.5" asChild>
             <Link to={regia}>
-              {t("Apri regia")} <ExternalLink className="h-3.5 w-3.5" />
+              {t("Apri {nome}", { nome: t("Attività del team") })} <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </Button>
         </div>
@@ -1823,7 +2053,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
       <CardContent className="max-sm:p-3">
         {isError ? (
           <InlineLoadError
-            title={t("Errore nel caricamento della regia")}
+            title={t("Errore nel caricamento attività")}
             description={error instanceof Error ? error.message : t("Non riesco a leggere le attività aziendali in questo momento.")}
             onRetry={() => refetch()}
           />
@@ -1842,7 +2072,6 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
               {metrics.filter((m) => m.value > 0).map((m, i) => (
                 <Fragment key={m.label}>{i > 0 && " · "}<span className={cn("font-semibold tabular-nums", m.label === "Scadute" ? "text-red-700" : "text-foreground")}>{m.value}</span> {t(m.label).toLowerCase()}</Fragment>
               ))}
-              <span className="sm:hidden">{" · "}<Link to={regia} className="font-medium text-primary underline-offset-2 hover:underline">{t("Vai alla regia")}</Link></span>
             </p>
             <details className="rounded-lg border px-3">
               <summary className="cursor-pointer py-3 text-sm font-medium">{t("Carico delle attività aperte")}</summary>
@@ -1942,16 +2171,26 @@ export default function AttivitaStaff() {
 
 const RegistroGiornata = lazy(() => import("@/components/attivita/RegistroGiornata"));
 
+function PostaBadge() {
+  const { list } = useTaskMailbox();
+  const t = useT();
+  const count = list.isSuccess ? list.data[0]?.total : 0;
+  return count ? <span aria-live="polite" className="rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 tabular-nums text-primary-foreground">
+    {count}<span className="sr-only"> {t("da leggere")}</span>
+  </span> : null;
+}
+
 function AttivitaAzienda({ companyId }: { companyId: string }) {
   const { role, user } = useAuth();
   const t = useT();
+  useTaskRefresh(companyId,user?.id);
   const isAdmin = role === "company_admin";
   // La Regia è lo strumento "di team": la vede l'admin e chi ha il permesso
   // esplicito "Attività del team" (che già vedeva i filtri per persona nella
   // Dashboard ma non aveva la pagina per lavorarci). La RLS resta il confine.
   const { canViewTeamTasks, canViewOrders, canManageSuppliers, canManagePayments, isLoading: permessiInCaricamento } = usePermissions();
-  const seesRegia = isAdmin || canViewTeamTasks;
-  const vedeEccezioni = isAdmin || canViewOrders || canManageSuppliers || canManagePayments;
+  const seesRegia = isAdmin || (!permessiInCaricamento && canViewTeamTasks);
+  const vedeEccezioni = isAdmin || (!permessiInCaricamento && (canViewOrders || canManageSuppliers || canManagePayments));
   const [searchParams, setSearchParams] = useSearchParams();
   const accesso = useQuery({
     queryKey: ["registro-accesso", companyId, user?.id, role],
@@ -1962,14 +2201,17 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
       return !error && data === true;
     },
   });
-  const delegato = role === "company_staff" && accesso.data === true;
-  const requestedTab = searchParams.get("tab") || "attivita";
+  const delegato = role === "company_staff" && accesso.data === true && !accesso.isError;
+  const teamMode = searchParams.get("vista");
+  const legacyTeam = (!searchParams.has("tab") || searchParams.get("tab")==="attivita") && (teamMode === "squadra" || teamMode === "gantt");
+  const requestedTab = legacyTeam && seesRegia ? "regia" : searchParams.get("tab") || "attivita";
   const allowedTabs = ["attivita","posta"];
   if (seesRegia) allowedTabs.push("regia");
   if (isAdmin || delegato) allowedTabs.push("registro");
   if (vedeEccezioni) allowedTabs.push("eccezioni");
   const activeTab = allowedTabs.includes(requestedTab) ? requestedTab : "attivita";
   useEffect(() => {
+    if (requestedTab==="regia" && permessiInCaricamento) return;
     if ((requestedTab === "registro" && !isAdmin && (!role || accesso.isFetching)) || requestedTab === activeTab || (requestedTab === "eccezioni" && permessiInCaricamento)) return;
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -1984,7 +2226,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const handleTabChange = (tab: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      // Elenco personale e Regia hanno viste diverse (anche due agende distinte).
+      // Rientrando nelle attività personali si riparte sempre dall’agenda.
       if (activeTab === "attivita" || activeTab === "regia") {
         const saved = activeTab === "attivita" ? "vistaPersonale" : "vistaRegia";
         if (prev.has("vista")) next.set(saved, prev.get("vista")!);
@@ -1993,12 +2235,20 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
       }
       if (tab === "attivita" || tab === "regia") {
         const saved = tab === "attivita" ? "vistaPersonale" : "vistaRegia";
-        if (next.has(saved)) next.set("vista", next.get(saved)!);
+        if (tab==="attivita") next.set("vista","agenda");
+        else if (next.has(saved)) next.set("vista", next.get(saved)!);
         else next.delete("vista");
         next.delete(saved);
       }
+      if (tab !== "regia") next.delete("attivita");
       if(tab!=="posta")next.delete("scheda");
-      if(tab!=="registro")next.delete("persona");
+      if (activeTab === "registro" && tab !== "registro") {
+        for (const key of ["persona", "periodo", "inizioRegistro", "giorno", "riepilogo"]) next.delete(key);
+      }
+      if (tab !== activeTab) {
+        next.delete("commenti");
+        next.delete("progetto");
+      }
       if (tab === "attivita") next.delete("tab");
       else next.set("tab", tab);
       return next;
@@ -2009,22 +2259,31 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
     // Il margine lo da' gia' <main> (12px su telefono, 24 da tablet): un
     // padding anche qui lo raddoppiava, 48px per lato sul desktop.
     <div>
-      <Tabs value={activeTab} onValueChange={handleTabChange}>
+      <Tabs value={activeTab === "regia" ? "attivita" : activeTab} onValueChange={handleTabChange}>
         {/* Saluto e linguette su una riga quando ci stanno: sotto il saluto
             restava una fascia vuota larga quanto la pagina. Su telefono il
             saluto non c'e' e restano le linguette da sole. */}
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <AttivitaHeader />
           <TabsList className="flex h-auto max-w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/60 p-1 [&>button]:min-h-9 [&>button]:shrink-0 [&>button]:rounded-lg [&>button[data-state=active]]:text-primary">
-            <TabsTrigger value="attivita" className="gap-1.5 text-xs"><ClipboardCheck className="h-4 w-4" />{t("Le mie attività")}</TabsTrigger>
-            <TabsTrigger value="posta" className="gap-1.5 text-xs"><Inbox className="h-4 w-4"/>{t("Posta attività")}</TabsTrigger>
-            {seesRegia && <TabsTrigger value="regia" className="gap-1.5 text-xs"><Users className="h-4 w-4" />{t("Regia")}</TabsTrigger>}
+            <TabsTrigger value="attivita" className="gap-1.5 text-xs"><ClipboardCheck className="h-4 w-4" />{t("Attività")}</TabsTrigger>
+            <TabsTrigger value="posta" className="gap-1.5 text-xs"><Inbox className="h-4 w-4"/>{t("Posta")}<PostaBadge/></TabsTrigger>
             {vedeEccezioni && <TabsTrigger value="eccezioni" className="gap-1.5 text-xs"><AlertCircle className="h-4 w-4" />{t("Eccezioni")}</TabsTrigger>}
-            {(isAdmin || delegato) && <TabsTrigger value="registro" className="gap-1.5 text-xs"><Clock className="h-4 w-4" />{t("Registro")}</TabsTrigger>}
+            {(isAdmin || delegato) && <TabsTrigger value="registro" className="gap-1.5 text-xs"><Clock className="h-4 w-4" />{t("Report")}</TabsTrigger>}
           </TabsList>
         </div>
         <TabsContent value="posta" className="mt-4"><Suspense fallback={<TabFallback/>}><TaskInbox key={companyId+user?.id}/></Suspense></TabsContent>
-        <TabsContent value="attivita" className="mt-3 sm:mt-4"><TabAttivita /></TabsContent>
+        <TabsContent value="attivita" className="mt-3 sm:mt-4">
+          {(activeTab === "attivita" || activeTab === "regia") && <TabAttivita
+            openTeam={seesRegia ? () => handleTabChange("regia") : undefined}
+            teamContent={activeTab === "regia" && seesRegia ? (
+            <Suspense fallback={<TabFallback />}>
+              {!searchParams.has("attivita") && (teamMode === "gantt" || teamMode === "progetti")
+                ? <MieAttivita teamScope vista={teamMode} />
+                : <UnifiedTasks embedded initialTab="all" teamView={<MieAttivita teamScope vista="squadra" />} />}
+            </Suspense>
+          ) : null} />}
+        </TabsContent>
         {vedeEccezioni && (
           <TabsContent value="eccezioni" className="mt-3 sm:mt-4">
             <EccezioniOperative companyId={companyId} />
@@ -2032,16 +2291,12 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
         )}
         {(isAdmin || delegato) && (
           <TabsContent value="registro" className="mt-4">
+            {seesRegia && <Link className="mb-3 hidden w-fit items-center gap-2 text-sm text-primary hover:underline md:flex"
+              to="?tab=regia&vista=stats"><ExternalLink className="size-4"/>{t("Analisi")} · {t("Attività del team")}</Link>}
             <Suspense fallback={<TabFallback />}><RegistroGiornata canOpenTeam={seesRegia} canOpenOrders={isAdmin || canViewOrders} key={companyId + user?.id} companyId={companyId} /></Suspense>
           </TabsContent>
         )}
-        {seesRegia && (
-          <TabsContent value="regia" className="mt-3 sm:mt-4">
-            <Suspense fallback={<TabFallback />}>
-              <UnifiedTasks embedded initialTab="all" />
-            </Suspense>
-          </TabsContent>
-        )}
+
       </Tabs>
     </div>
   );

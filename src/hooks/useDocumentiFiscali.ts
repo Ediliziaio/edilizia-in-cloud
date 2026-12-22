@@ -1,6 +1,7 @@
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { queryKeys } from "@/lib/queryKeys";
 import { createTimeoutSignal, withAbortableClientTimeout, withClientTimeout } from "@/lib/query-timeout";
@@ -648,7 +649,7 @@ export function useDeleteDocumento() {
       }
 
       // Soft delete: annul + mark as deleted (hidden from all views)
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("documenti_fiscali" as never)
         .update({
           stato: "annullata",
@@ -656,9 +657,11 @@ export function useDeleteDocumento() {
           updated_at: new Date().toISOString(),
         } as never)
         .eq("id", id)
-        .eq("company_id", companyId!);
+        .eq("company_id", companyId!)
+        .select("id");
 
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });

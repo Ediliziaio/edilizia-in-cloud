@@ -23,12 +23,13 @@ interface Props {
   onTasksRetry: () => void;
   statuses: TaskStatusDefinition[];
   selectedDate: string | null;
+  onTaskDrop?: (date: string) => void;
   onDateSelect: (date: string | null) => void;
   onAddTask: (date: string) => void;
   onTaskOpen: (id: string) => void;
 }
 
-export function DashboardAgenda({ tasks, tasksLoading, tasksError, onTasksRetry, statuses, selectedDate, onDateSelect, onAddTask, onTaskOpen }: Props) {
+export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, onTasksRetry, statuses, selectedDate, onDateSelect, onAddTask, onTaskOpen }: Props) {
   const { user, effectiveCompany } = useAuth();
   const t = useT();
   const userId = user?.id;
@@ -74,6 +75,22 @@ export function DashboardAgenda({ tasks, tasksLoading, tasksError, onTasksRetry,
     setLayers(next);
     try { localStorage.setItem(prefKey, JSON.stringify([...next])); } catch { /* Preferenza locale facoltativa. */ }
   };
+  const dateTarget = (key: string) => ({
+    onDragOver(event: React.DragEvent<HTMLButtonElement>) {
+      if (!onTaskDrop || !event.dataTransfer.types.includes("application/x-eic-task")) return;
+      event.preventDefault();
+      event.currentTarget.classList.add("ring-2", "ring-primary");
+    },
+    onDragLeave(event: React.DragEvent<HTMLButtonElement>) {
+      event.currentTarget.classList.remove("ring-2", "ring-primary");
+    },
+    onDrop(event: React.DragEvent<HTMLButtonElement>) {
+      event.currentTarget.classList.remove("ring-2", "ring-primary");
+      if (event.dataTransfer.getData("application/x-eic-task") !== "date") return;
+      event.preventDefault();
+      onTaskDrop?.(key);
+    },
+  });
   const select = (date: Date) => { setCursor(date); onDateSelect(format(date, "yyyy-MM-dd")); };
   const navigate = (direction: -1 | 1) => {
     const next = view === "mese" ? addMonths(cursor, direction) : addDays(anchor, direction * (view === "settimana" ? 7 : 1));
@@ -103,6 +120,22 @@ export function DashboardAgenda({ tasks, tasksLoading, tasksError, onTasksRetry,
         <div className="flex rounded-lg bg-muted p-1" aria-label={t("Vista dell’agenda")}>{(["giorno", "settimana", "mese"] as const).map(v => <button key={v} aria-pressed={view === v} className={cn("rounded-md px-2.5 py-1.5 text-xs capitalize", view === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground")} onClick={() => setView(v)}>{t(v)}</button>)}</div>
         <div className="flex items-center gap-1">{azienda && p.canViewCalendar && <Button asChild size="icon" variant="ghost" className="h-8 w-8 sm:hidden" aria-label={t("Apri il calendario lavori")}><Link to="/azienda/calendario"><ExternalLink className="h-4 w-4" /></Link></Button>}<Button size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => select(new Date())}>{t("Oggi")}</Button><Button size="icon" variant="ghost" className="h-8 w-8" aria-label={t("Periodo precedente")} onClick={() => navigate(-1)}><ChevronLeft className="h-4 w-4" /></Button><p className="min-w-0 px-1 text-center text-sm font-semibold capitalize" aria-live="polite">{label}</p><Button size="icon" variant="ghost" className="h-8 w-8" aria-label={t("Periodo successivo")} onClick={() => navigate(1)}><ChevronRight className="h-4 w-4" /></Button></div>
       </div>
+      {view==="giorno" && <div role="group" aria-label={t("settimana")} className="grid grid-cols-7 gap-1 rounded-xl border bg-muted/20 p-1">
+        {Array.from({length:7},(_,i)=>{
+          const day=addDays(startOfWeek(anchor,{weekStartsOn:1}),i);
+          const key=format(day,"yyyy-MM-dd");
+          const selected=selectedDate===key;
+          return <button key={key} {...dateTarget(key)} type="button" aria-pressed={selected}
+            aria-label={format(day,"EEEE d MMMM yyyy",{locale:dateFnsCampo()})}
+            aria-current={isToday(day)?"date":undefined}
+            onClick={()=>selected?onDateSelect(null):select(day)}
+            className={cn("flex min-h-12 flex-col items-center justify-center rounded-lg text-xs capitalize hover:bg-muted",
+              isToday(day)&&"font-semibold text-primary",selected&&"bg-primary text-primary-foreground hover:bg-primary/90")}>
+            <span>{format(day,"EEEEEE",{locale:dateFnsCampo()})}</span>
+            <strong className="text-sm tabular-nums">{format(day,"d")}</strong>
+          </button>
+        })}
+      </div>}
       <div className="flex flex-wrap gap-1.5" aria-label={t("Fonti dell’agenda")}>{visible.map(layer => <button key={layer} aria-pressed={layers.has(layer)} onClick={() => toggle(layer)} className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium", layers.has(layer) ? AGENDA_LAYERS[layer].tone : "border-border text-muted-foreground")}><span className={cn("h-1.5 w-1.5 rounded-full", layers.has(layer) ? AGENDA_LAYERS[layer].dot : "bg-muted-foreground/40")} />{t(AGENDA_LAYERS[layer].label)}</button>)}</div>
       <details className="text-xs text-muted-foreground max-sm:hidden"><summary className="cursor-pointer font-medium">{t("Da dove arrivano questi eventi?")}</summary><div className="mt-2 space-y-1.5 rounded-lg border bg-muted/20 p-3"><p>{t("Qui vedi le attività e gli appuntamenti assegnati a te, insieme alle tue assenze approvate. Vale anche se sei amministratore.")}</p><p>{t("Le mie commesse comprende le commesse di cui sei responsabile e quelle assegnate a te tramite squadre o fasi di lavoro. Le date sono quelle della commessa; le pose indicano gli intervalli programmati.")}</p><p>{t("Le chiusure aziendali sono comuni a tutti. Le priorità del team sono separate e visibili con il permesso di vedere le attività del team.")}</p>{azienda && p.canViewScadenzario && <p>{scadenzarioPrima}<Link to="/azienda/scadenzario" className="font-medium text-primary underline">{t("scadenzario aziendale")}</Link>{scadenzarioDopo}</p>}</div></details>
     </CardHeader>
@@ -118,7 +151,7 @@ export function DashboardAgenda({ tasks, tasksLoading, tasksError, onTasksRetry,
             const count = items.filter(i => i.layer === "task").length;
             const poses = calendar.poses.get(key) ?? 0;
             const selected = selectedDate === key;
-            return <button key={key} onClick={() => select(day)} aria-pressed={selected} aria-label={poses ? t("{data}: {n} attività, {altri} altri eventi, {pose} pose nel periodo", { data: format(day, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }), n: count, altri: items.length - count, pose: poses }) : t("{data}: {n} attività, {altri} altri eventi", { data: format(day, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }), n: count, altri: items.length - count })} className={cn("tap-compact flex h-24 min-w-0 flex-col overflow-hidden rounded-lg border p-1.5 text-left", selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border/60 hover:bg-muted/40", !isSameMonth(day, cursor) && "opacity-40", day.getDay() % 6 === 0 && !selected && "bg-muted/30")}>
+            return <button key={key} {...dateTarget(key)} onClick={() => select(day)} aria-pressed={selected} aria-label={poses ? t("{data}: {n} attività, {altri} altri eventi, {pose} pose nel periodo", { data: format(day, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }), n: count, altri: items.length - count, pose: poses }) : t("{data}: {n} attività, {altri} altri eventi", { data: format(day, "EEEE d MMMM yyyy", { locale: dateFnsCampo() }), n: count, altri: items.length - count })} className={cn("tap-compact flex h-24 min-w-0 flex-col overflow-hidden rounded-lg border p-1.5 text-left", selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border/60 hover:bg-muted/40", !isSameMonth(day, cursor) && "opacity-40", day.getDay() % 6 === 0 && !selected && "bg-muted/30")}>
               <span className={cn("mb-1 inline-flex h-6 w-6 shrink-0 items-center justify-center self-start rounded-full text-xs font-medium", isToday(day) && "bg-primary text-primary-foreground")}>{format(day, "d")}</span>
               <div className="min-h-0 flex-1 space-y-1 overflow-hidden">{items.slice(0, mobile ? 0 : 2).map(item => <p key={item.id} title={item.title} className="flex items-center gap-1 text-[10px] leading-tight"><span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", AGENDA_LAYERS[item.layer].dot)} /><span className="truncate">{item.time && `${item.time} `}{item.title}</span></p>)}{mobile && items.length > 0 && <span className="text-xs font-medium text-primary">{items.length}</span>}{items.length > 2 && !mobile && <span className="block text-[10px] text-muted-foreground">{t("+{n} eventi", { n: items.length - 2 })}</span>}</div>
               {poses > 0 && <span className="mt-1 truncate text-[9px] text-emerald-700">{t(poses === 1 ? "{n} posa" : "{n} pose", { n: poses })}</span>}

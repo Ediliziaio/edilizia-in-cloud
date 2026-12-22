@@ -14,7 +14,7 @@ function catena(): Record<string, unknown> {
     select: () => c, eq: () => c, in: () => c, is: () => c, neq: () => c,
     limit: async (): Promise<{ data: unknown[]; error: null }> => ({ data: db.fatturaEsistente ? [db.fatturaEsistente] : [], error: null }),
     single: async (): Promise<{ data: unknown; error: null }> => ({ data: db.proforma, error: null }),
-    update: (u: Record<string, unknown>) => { db.aggiornamenti.push(u); return { eq: async (): Promise<{ error: null }> => ({ error: null }) }; },
+    update: (u: Record<string, unknown>) => { db.aggiornamenti.push(u); return { eq: () => ({ select: async (): Promise<{ data: Array<{ id: string }>; error: null }> => ({ data: [{ id: "p" }], error: null }) }) }; },
   };
   return c;
 }

@@ -5,6 +5,7 @@ import { QuadraturaBanca } from "./QuadraturaBanca";
 import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { TabellaContabile } from "./TabellaContabile";
+import { CostiSenzaConto } from "./CostiSenzaConto";
 import { RiepilogoConti } from "./RiepilogoConti";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -28,6 +29,8 @@ import { toast } from "sonner";
 import { Download, FileInput, FileSpreadsheet, Lock, Plus, Printer, ReceiptText, Search, Trash2, Undo2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CatalogoCosti } from "./CatalogoCosti";
+import { PagheScoperte } from "@/components/personale/PagheScoperte";
+import { usePagheScoperte } from "@/hooks/usePagheScoperte";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiscalPeriod } from "@/hooks/useFiscalPeriod";
 import { useFiltriUrl } from "@/hooks/useFiltriUrl";
@@ -247,7 +250,10 @@ function RiepilogoContiCaricato({ companyId, anno, conti }: { companyId: string;
   const scritture = useScritture(companyId, anno);
   const qc = useQueryClient();
   if (scritture.isLoading || scritture.isError) return <FiscalQueryState loading={scritture.isLoading} error={scritture.isError} onRetry={() => void scritture.refetch()} />;
-  return <RiepilogoConti key={`${companyId}:${anno}`} scritture={scritture.data ?? []} conti={conti} anno={anno} onRiprova={() => { void scritture.refetch(); void qc.invalidateQueries({ queryKey: chiave(companyId, "conti") }); }} />;
+  return <div className="space-y-4">
+    <CostiSenzaConto companyId={companyId} anno={anno} conti={conti} />
+    <RiepilogoConti key={`${companyId}:${anno}`} scritture={scritture.data ?? []} conti={conti} anno={anno} onRiprova={() => { void scritture.refetch(); void qc.invalidateQueries({ queryKey: chiave(companyId, "conti") }); }} />
+  </div>;
 }
 
 function PianoVuoto({ companyId }: { companyId: string }) {
@@ -2016,6 +2022,7 @@ function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) 
 /**
  * Un'azienda che inizia la partita doppia a metà vita non ha l'apertura: i saldi di banca, crediti e debiti
  * dell'anno prima non ci sono, e il bilancio mostra solo i flussi dell'anno senza dirlo.
+ * Lo stesso vale se l'anno prima ha scritture ma non è mai stato chiuso: i saldi non sono stati riportati.
  */
 function AperturaMancante({ companyId, anno, scritture }: { companyId: string | undefined; anno: number; scritture: readonly Scrittura[] }) {
   const tr = useT();
@@ -2029,11 +2036,13 @@ function AperturaMancante({ companyId, anno, scritture }: { companyId: string | 
       return count ?? 0;
     },
   });
-  if (scritture.length === 0 || annoPrima.data !== 0) return null;
+  if (scritture.length === 0 || annoPrima.data === undefined) return null;
   if (scritture.some((s) => s.origine === "apertura")) return null;
   return (
     <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
-      {tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
+      {annoPrima.data > 0
+        ? tr("Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.", { anno, prima: anno - 1 })
+        : tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
     </div>
   );
 }
@@ -2133,6 +2142,8 @@ function StampaDefinitiva({ open, onOpenChange, companyId, anno, onStampa }: {
 
 interface EsitoFineAnno {
   totale_ammortamenti: number; retribuzioni: number; tfr: number;
+  /** Quanto del TFR dell'anno è già accantonato dalle prime note mensili: `tfr` è solo il resto. */
+  tfr_mensile?: number;
   ammortamenti_registrati: boolean; ammortamenti_da_aggiornare?: boolean; tfr_registrato: boolean; tfr_da_aggiornare?: boolean;
   conti_mancanti_tfr?: string[];
 }
@@ -2182,6 +2193,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
       return data as EsitoChiusura;
     },
   });
+  const scoperti = usePagheScoperte(companyId, anno, !chiuso).data?.scoperti.length ?? 0;
   const aggiorna = (): void => { void qc.invalidateQueries({ queryKey: chiave(companyId) }); };
   const registraFine = useMutation({
     mutationFn: async () => {
@@ -2270,8 +2282,9 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
           ) : null;
         })()}
         <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={chiuso} />
-        <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) - Number(f.retribuzioni) / 13.5) > 0.02
-          ? t("Il TFR è la somma delle quote calcolate dal consulente nei cedolini. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
+        {Number(f.tfr_mensile) > 0 && <p className="text-xs text-muted-foreground">{t("Le prime note mensili hanno già accantonato {importo}: qui c'è solo il resto dell'anno.", { importo: euro(Number(f.tfr_mensile)) })}</p>}
+        <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) + Number(f.tfr_mensile ?? 0) - Number(f.retribuzioni) / 13.5) > 0.02
+          ? t("Il TFR somma le quote del consulente nei cedolini e, dove mancano, la stima sul lordo. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
           : t("Il TFR è un tredicesimo e mezzo delle retribuzioni lorde dei cedolini ({retribuzioni}), senza rivalutazione.", { retribuzioni: euro(f.retribuzioni) })}</p>
       </section>
 
@@ -2318,10 +2331,11 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
                 {chiusura.data!.imposte_da_stanziare ? <li>{t("Le imposte dell'esercizio (IRES e IRAP) non sono stanziate: l'utile è prima delle imposte.")}</li> : null}
               </ul>
             ) : null}
+            <PagheScoperte companyId={companyId} anno={anno} />
             <p className="text-xs text-muted-foreground">
               {t("Prima di chiudere: tutto generato dai documenti, liquidazioni IVA registrate, ammortamenti, TFR e rimanenze registrati, ratei e risconti scritti. Dopo, l'anno è bloccato: per correggere si riapre.")}
             </p>
-            <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>
+            <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || scoperti > 0 || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>
           </div>
         )}
       </section>

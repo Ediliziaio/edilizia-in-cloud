@@ -64,6 +64,8 @@ export function ConvertiInCommessaCard({ modulo, progettoId, ordineId, bloccoMot
   });
   const ordineAperto = ordineId ?? contratto?.ordine_id ?? null;
   const motivo = bloccoMotivo ?? bloccoDelContratto(contratto);
+  // Pronto per la commessa: firmato, oppure vinto senza firma (il contratto su carta resta facoltativo).
+  const pronto = !!contratto && (contratto.firmato || !!contratto.vinto);
   const offriCarta = !!contratto && !contratto.firmato && !contratto.famiglia && !!companyId;
   const [inCorso, setInCorso] = useState(false);
   const [riepilogo, setRiepilogo] = useState<AnteprimaConversioneModulo | null>(null);
@@ -150,15 +152,15 @@ export function ConvertiInCommessaCard({ modulo, progettoId, ordineId, bloccoMot
         <HardHat className="h-5 w-5 shrink-0 text-orange-600 max-md:hidden" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-orange-900 dark:text-orange-200 max-md:truncate max-md:text-[13px]">
-            {!contratto ? t("Verifica della firma…") : contratto.firmato
-              ? motivo ? t("Commessa da verificare") : t("Crea la commessa") : (firmaInAttesa || contratto.quote_status === "inviata") ? t("In attesa della firma") : t("Firma necessaria")}
+            {!contratto ? t("Verifica della firma…") : pronto
+              ? motivo ? t("Commessa da verificare") : t("Crea la commessa") : (firmaInAttesa || contratto.quote_status === "inviata") ? t("In attesa della firma") : t("Preventivo non ancora vinto")}
           </p>
           <p className={cn("text-xs text-orange-800/80 dark:text-orange-300/80", !bloccoMotivo && !contratto?.famiglia && "max-md:hidden")}>
             {motivo ?? t("Verifica lavorazioni, materiali e rate.")}
           </p>
-          {contratto?.firmato && fasiPianificate > 0 && <p className="mt-1 text-xs">{t("Mantiene le {fasiPianificate} fasi pianificate nel preventivo, con le loro sottofasi.", { fasiPianificate: String(fasiPianificate ?? "") })}</p>}
+          {pronto && fasiPianificate > 0 && <p className="mt-1 text-xs">{t("Mantiene le {fasiPianificate} fasi pianificate nel preventivo, con le loro sottofasi.", { fasiPianificate: String(fasiPianificate ?? "") })}</p>}
           {offriFasi && !bloccoMotivo && (
-            <label className={cn("mt-1.5 flex min-h-11 items-center gap-2 text-xs text-orange-900 dark:text-orange-200", !contratto?.firmato && "max-lg:hidden")}>
+            <label className={cn("mt-1.5 flex min-h-11 items-center gap-2 text-xs text-orange-900 dark:text-orange-200", !pronto && "max-lg:hidden")}>
               <Checkbox checked={fasiCapitoli} onCheckedChange={(v) => setFasiCapitoli(v === true)} aria-label={t("Una fase per ogni capitolo")} />
               {t("Una fase per capitolo ({n})", { n: capitoli })}
             </label>

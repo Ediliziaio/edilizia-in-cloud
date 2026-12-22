@@ -28,7 +28,7 @@ async function prepara() {
   for (const f of ["20290901462000_hr_assenze_da_presenze.sql", "20290901463000_hr_presenze_da_orario.sql", "20291228090000_presenze_leggono_assenze_scheda.sql"]) await db.exec(sql(f));
   await db.exec("set check_function_bodies=off");
   await db.exec(sql("20291212100000_verifiche_mese_reali.sql"));
-  await db.exec(sql("20291228100000_richieste_legge104_sciopero_studio.sql"));
+  await db.exec(sql("20291228095000_richieste_legge104_sciopero_studio.sql"));
   const nuova = sql("20300101090000_presenze_automatiche_e_avviso_contratti.sql");
   await db.exec(`begin;${nuova};commit`);
   await db.exec(`begin;${nuova};commit`); // si può rilanciare

@@ -21,7 +21,7 @@ it("Legge 104, sciopero e studio approvati diventano assenze, senza toccare i sa
     // Le funzioni della chiusura mese: qui interessa che l'aggiornamento riconosca il loro testo.
     await db.exec("set check_function_bodies=off");
     await db.exec(sql("20291212100000_verifiche_mese_reali.sql"));
-    await db.exec(sql("20291228100000_richieste_legge104_sciopero_studio.sql"));
+    await db.exec(sql("20291228095000_richieste_legge104_sciopero_studio.sql"));
     const definizione = (await db.query<{ d: string }>("select pg_get_functiondef('private.hr_verifica_mese(uuid,date)'::regprocedure) d")).rows[0].d;
     expect(definizione).toContain("q.tipo in ('permesso','rol','legge_104','sciopero','congedo_studio')");
 

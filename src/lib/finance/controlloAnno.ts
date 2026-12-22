@@ -7,6 +7,7 @@ export type CedolinoVerifica = {
   stato: string | null;
   lordo: number | null;
   contributi_datore: number | null;
+  mensilita?: string | null;
 };
 function cent(v: unknown) {
   if (v == null || v === "" || !Number.isFinite(Number(v)))
@@ -57,7 +58,9 @@ export function controlloBozze(righe: CedolinoVerifica[], mese: number) {
     (r) => r.stato === "emesso" || r.stato === "pagato",
   );
   const bozze = delMese.filter((r) => r.stato === "bozza");
-  const persone = new Set(definitivi.map((r) => r.employee_id));
+  // La tredicesima è un'altra busta: si confronta con la sua, non con lo stipendio dello stesso mese.
+  const busta = (r: CedolinoVerifica) => `${r.employee_id}|${r.mensilita ?? "ordinaria"}`;
+  const persone = new Set(definitivi.map(busta));
   let incompleto = false,
     lordo = 0,
     oneri = 0,
@@ -65,7 +68,7 @@ export function controlloBozze(righe: CedolinoVerifica[], mese: number) {
   for (const r of bozze) {
     if (
       !r.employee_id ||
-      persone.has(r.employee_id) ||
+      persone.has(busta(r)) ||
       r.lordo == null ||
       r.contributi_datore == null ||
       !Number.isFinite(r.lordo) ||
@@ -76,7 +79,7 @@ export function controlloBozze(righe: CedolinoVerifica[], mese: number) {
       incompleto = true;
       continue;
     }
-    persone.add(r.employee_id);
+    persone.add(busta(r));
     lordo += cent(r.lordo);
     oneri += cent(r.contributi_datore);
     tfr += Math.round((cent(r.lordo) * 2) / 27);

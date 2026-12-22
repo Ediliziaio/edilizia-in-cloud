@@ -6,7 +6,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useState, lazy, Suspense } from "react";
-import { profiloBusta } from "@/lib/paghe/profiloBusta";
+import {
+  completabileDaBusta,
+  incoerenzaBusta,
+  profiloBusta,
+} from "@/lib/paghe/profiloBusta";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { supabase } from "@/integrations/supabase/client";
@@ -192,12 +196,48 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
   });
   const proposta = profiloBusta(profili, codice.data, d.nome_letto);
   const scelto = profili.find((p) => p.id === id);
+  const copiaCf =
+    !!scelto &&
+    proposta?.persona.id === scelto.id &&
+    completabileDaBusta(profili, proposta, codice.data);
+  const incoerenza = scelto
+    ? incoerenzaBusta(d.dati, scelto.tipo_contratto)
+    : null;
   const verificato =
     proposta?.esatto &&
     proposta.persona.id === id &&
     !codice.isError &&
     !isError;
   const client = useQueryClient();
+  async function completaCf() {
+    const cf = codice.data?.trim().toUpperCase();
+    if (
+      busy ||
+      !copiaCf ||
+      !scelto ||
+      !cf ||
+      !window.confirm(
+        `Scrivere il codice fiscale ${cf} letto sulla busta nel profilo di ${scelto.cognome ?? ""} ${scelto.nome ?? ""}? Controllalo prima sul PDF: diventa il codice della persona.`,
+      )
+    )
+      return;
+    B(true);
+    try {
+      const { error } = await supabase.rpc(
+        "paghe_completa_cf_da_busta" as never,
+        { p_company: company, p_documento: d.id, p_profilo: scelto.id } as never,
+      );
+      if (error) throw error;
+      toast.success(
+        "Codice fiscale scritto nel profilo. Ora puoi confermare l’associazione.",
+      );
+    } catch (e) {
+      toast.error((e as Error).message || "Profilo non aggiornato");
+    } finally {
+      await refetch();
+      B(false);
+    }
+  }
   async function save() {
     if (
       busy ||
@@ -307,10 +347,26 @@ function Scelta({ company, d }: { company: string; d: Doc }) {
             : "Completa profilo"
           : "Nuovo profilo"}
       </button>
+      {copiaCf && (
+        <button
+          type="button"
+          disabled={busy}
+          className="text-primary underline"
+          onClick={completaCf}
+        >
+          Completa il profilo con il CF letto
+        </button>
+      )}
       {scelto && !scelto.codice_fiscale?.trim() && (
         <span>
-          Codice fiscale assente. Verificalo sul PDF e completa il profilo
-          esistente.
+          {copiaCf
+            ? "Codice fiscale assente sul profilo. Se sul PDF è quello giusto, copialo dalla busta."
+            : "Codice fiscale assente. Verificalo sul PDF e completa il profilo esistente."}
+        </span>
+      )}
+      {incoerenza && (
+        <span role="alert" className="basis-full text-amber-700">
+          {incoerenza}
         </span>
       )}
       {scelto?.codice_fiscale?.trim() && !verificato && (

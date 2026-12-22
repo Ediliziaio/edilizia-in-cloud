@@ -114,7 +114,7 @@ const BAGNI: BagnoVero[] = [
     catene: [{ parete: "basso", valori_cm: [70, 8, 80, 8, 30], apertura_indice: 1 }],
     punti: [
       { tipo: "termosifone", posizione_cm: [0, 203.5], parete: "sinistra", distanza_angolo_cm: 9, riferimento: "bordo", larghezza_cm: 35, nota: "A/R" },
-      { tipo: "attacco_lavatrice", posizione_cm: [0, 31], parete: "sinistra", distanza_angolo_cm: 31, riferimento: "asse", quota_cm: 60, nota: "LVC" },
+      { tipo: "attacco_lavatrice", posizione_cm: [0, 31], parete: "sinistra", distanza_angolo_cm: 31, riferimento: "asse", quota_cm: 60, nota: "lavatr." },
       { tipo: "colonna_scarico", posizione_cm: [180, 12], parete: "destra", distanza_angolo_cm: 12, riferimento: "asse", nota: "col. Ø110" },
     ],
     sanitari: [

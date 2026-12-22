@@ -16,6 +16,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { toast } from "sonner";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -173,12 +174,14 @@ export function AbbinaFattureCommesseDialog({ open, onOpenChange, companyId }: P
     rataId: string | null,
     origine: "codice" | "cliente" | "importo" | "manuale",
   ) => {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("invoices")
       .update({ order_id: commessaId, order_match_origine: origine } as never)
       .eq("id", fatturaId)
-      .eq("company_id", companyId);
+      .eq("company_id", companyId)
+      .select("id");
     if (error) throw error;
+    pretendiRigheToccate(data);
 
     // La rata è il legame sugli IMPORTI: da lì in poi, quando la fattura
     // risulta pagata, la rata diventa incassata da sola e il flusso riparte.

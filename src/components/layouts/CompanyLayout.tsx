@@ -1837,7 +1837,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
                 menu personale. Le azioni richiedono un profilo HR attivo. */}
-            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname}/>}
+            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname} search={location.search}/>}
             <TimbraHeaderButton />
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}

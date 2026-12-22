@@ -28,3 +28,11 @@ export function motivoDelRifiuto(errore: unknown, fallback: string): string {
 export function righeToccate(dati: unknown): number {
   return Array.isArray(dati) ? dati.length : dati ? 1 : 0;
 }
+
+/**
+ * Dopo un update o un delete con `.select("id")`: se non è cambiata nessuna riga si ferma, altrimenti la pagina
+ * direbbe «salvato» o «eliminato» per una cosa rimasta com'era (sola lettura, permesso tolto, riga già cancellata).
+ */
+export function pretendiRigheToccate(dati: unknown): void {
+  if (righeToccate(dati) === 0) throw new MessaggioPerUtente("Salvataggio non riuscito: controlla i permessi o riprova.");
+}

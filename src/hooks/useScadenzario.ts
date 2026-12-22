@@ -4,6 +4,8 @@ import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { type GruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
@@ -335,14 +337,15 @@ export function useScadenzario(page: number = 1, pageSize: number = 50, filters:
     mutationFn: async ({ id, notes }: { id: string; notes: string | null }) => {
       const riga = scadenzeQuery.data?.data.find(s => s.id === id);
       if (riga && scadenzaDaFonte(riga)) throw new Error("Modifica la nota dalla fonte di questa scadenza.");
-      const { error } = await supabase.from("scadenze").update({ notes }).eq("id", id);
+      const { data, error } = await supabase.from("scadenze").update({ notes }).eq("id", id).select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => {
       toast.success("Nota salvata");
       queryClient.invalidateQueries({ queryKey: queryKeys.scadenzario.all });
     },
-    onError: (e) => toast.error("Nota non salvata", { description: String(e) }),
+    onError: (e) => toast.error("Nota non salvata", { description: messaggioErrore(e) }),
   });
 
   return {

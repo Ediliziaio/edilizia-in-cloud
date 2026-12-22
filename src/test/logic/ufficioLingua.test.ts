@@ -109,6 +109,51 @@ it("voce del conto economico del cantiere per conto di costo: tutte le frasi son
   }
 });
 
+it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per variabile, sono tradotte", async () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/personale/PrimaNotaMese.tsx",
+    "src/components/personale/primaNota/PassiPrimaNota.tsx",
+    "src/components/personale/primaNota/PassoVoci.tsx",
+    "src/components/personale/primaNota/PassoConti.tsx",
+    "src/components/personale/primaNota/PassoAnteprima.tsx",
+    "src/components/personale/primaNota/PassoConferma.tsx",
+    "src/components/personale/primaNota/MessaggioServer.tsx",
+  ])).toEqual([]);
+  // Spiegazioni dei blocchi, etichette dei controlli e motivi di attesa arrivano a t() da variabile.
+  const { REGOLE_BLOCCHI } = await import("@/lib/paghe/spiegaBlocchi");
+  const { quadratureModello } = await import("@/lib/paghe/modelloPrimaNota");
+  const conferma = readFileSync("src/components/personale/primaNota/PassoConferma.tsx", "utf8");
+  const inizio = conferma.indexOf("= {", conferma.indexOf("const ETICHETTE"));
+  const etichette = conferma.slice(inizio, conferma.indexOf("};", inizio));
+  const pagina = readFileSync("src/components/personale/PrimaNotaMese.tsx", "utf8");
+  const frasi = [
+    ...REGOLE_BLOCCHI.flatMap((r) => [r.messaggio, ...(r.azione ? [r.azione] : [])]),
+    ...[...etichette.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string),
+    ...[...pagina.matchAll(/motivo: "((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string),
+    // Lotto 5: i nomi delle quadrature del modello Excel.
+    ...quadratureModello((await import("@/test/fixtures/paghe/notaSettembre")).nota()).map((q) => q.nome),
+  ];
+  expect(frasi.length).toBeGreaterThan(40);
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map((m) => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
+it("esporta i dati: elenchi, gruppi e periodi arrivano a t() da variabile e sono tradotti", async () => {
+  expect(frasiSenzaTraduzione(["src/pages/azienda/settings/SettingsEsportaDati.tsx", "src/components/settings/ArchivioCompleto.tsx"])).toEqual([]);
+  const { TABELLE_EXPORT, GRUPPI_EXPORT } = await import("@/lib/export/esportaDatiAzienda");
+  const { PERIODI_EXPORT } = await import("@/lib/export/periodoEsportazione");
+  const frasi = [...TABELLE_EXPORT.map((x) => x.etichetta), ...GRUPPI_EXPORT, ...PERIODI_EXPORT.map((x) => x.etichetta),
+    // Gli errori che la pagina riceve dalla edge function `esporta-tutto`.
+    "Il servizio che prepara l'archivio non risponde. Riprova fra poco.", "Operazione non riuscita. Riprova fra poco.",
+    "Archivio non più disponibile", "Solo un amministratore dell'azienda può preparare l'archivio completo"];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
 /** I file dell'ufficio già tradotti, blocco per blocco. */
 it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi sono tradotte", () => {
   expect(frasiSenzaTraduzione([
@@ -1979,6 +2024,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/scadenzario/ModificaScadenzaDialog.tsx",
     "src/components/scadenzario/NewScadenzaDialog.tsx",
     "src/components/scadenzario/PagaRataDialog.tsx",
+    "src/components/scadenzario/DaPagare.tsx",
+    "src/components/scadenzario/MovimentoInBanca.tsx",
     "src/components/scadenzario/ScadenzaDettaglio.tsx",
     "src/components/scadenzario/ScadenzarioTable.tsx",
     "src/components/tesoreria/AvvisoImportBanca.tsx",
@@ -2270,6 +2317,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",
+    "src/components/settings/ModelliDelMarchio.tsx",
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",

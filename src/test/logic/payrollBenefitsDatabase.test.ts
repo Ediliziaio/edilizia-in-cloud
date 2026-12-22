@@ -7,7 +7,7 @@ const company = "10000000-0000-4000-8000-000000000001",
   other = "20000000-0000-4000-8000-000000000001";
 async function setup() {
   const db = new PGlite();
-  await db.exec(`create schema private;create schema auth;create role authenticated;create role anon;create type app_role as enum('super_admin');
+  await db.exec(`create schema private;create schema auth;create role authenticated;create role anon;create role service_role;create type app_role as enum('super_admin');
  create function auth.uid() returns uuid language sql stable as $$select '${user}'::uuid$$;
  create function e_amministratore_di(uuid) returns boolean language sql stable as $$select $1='${company}'::uuid and coalesce(current_setting('test.admin',true),'yes')='yes'$$;
  create function has_role(uuid,app_role) returns boolean language sql stable as $$select false$$;

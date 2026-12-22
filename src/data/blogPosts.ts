@@ -53,6 +53,150 @@ export { FLO_AVATAR };
 
 const blogPostsBase: BlogPost[] = [
 {
+  "id": "eic-20261221-scelte-cliente-finiture",
+  "slug": "scadenze-scelte-cliente-finiture-ordine-cantiere",
+  "title": "Scelte del cliente in cantiere: quando confermare le finiture",
+  "excerpt": "Calcola a ritroso la data utile per approvare una finitura: dalla posa al controllo della consegna e all’ordine, con un esempio in giorni di lavoro.",
+  "category": "Gestione Cantieri",
+  "tags": [
+    "guida generale",
+    "scelte del cliente",
+    "finiture cantiere",
+    "pianificazione commessa"
+  ],
+  "publishedAt": "2026-12-22",
+  "readTime": 11,
+  "author": {
+    "name": "Florin Andriciuc",
+    "role": "Fondatore di Edilizia in Cloud",
+    "avatar": FLO_AVATAR
+  },
+  "coverImage": "/blog/covers/scadenze-scelte-cliente-finiture-ordine-cantiere.jpg",
+  "content": [
+    {
+      "type": "callout",
+      "body": "Testo di questa guida generato con intelligenza artificiale. Commessa, tempi e date dell’esempio sono ipotetici."
+    },
+    {
+      "type": "intro",
+      "body": "La scadenza per far scegliere una finitura al cliente non è il giorno in cui la squadra deve posarla. Si calcola tornando indietro dalla posa e sottraendo, nell’ordine, il tempo per ricevere e controllare il materiale, il termine confermato dal fornitore e i giorni che servono all’impresa per trasformare la scelta in un ordine completo. Scrivi la data di decisione accanto alla variante o al campione preciso da approvare. Se la risposta non arriva, prepara in anticipo cosa si può continuare a fare e cosa resta fermo: non dare per approvato ciò che il cliente non ha scelto."
+    },
+    {
+      "type": "image",
+      "src": "/blog/covers/scadenze-scelte-cliente-finiture-ordine-cantiere.jpg",
+      "alt": "Due campioni di piastrella da confrontare su un banco di cantiere, vicino a una tavola arrotolata.",
+      "caption": "Illustrazione originale generata con IA. Non raffigura un cantiere reale.",
+      "width": 1200,
+      "height": 630
+    },
+    {
+      "type": "section",
+      "body": "Il punto non è riempire il cliente di solleciti. È far vedere due scadenze diverse: quella in cui la decisione permette ancora di rispettare il programma e quella in cui la scelta diventa irrevocabile verso il fornitore. In alcune commesse coincidono quasi; in altre c’è il tempo per confermare il campione, correggere la quantità o spostare la finestra se il materiale non arriva. Un’impresa che ha una sola casella «attesa cliente» non sa se è ferma una stanza, un ordine o l’intera squadra. Con una riga per decisione, invece, sa a chi chiedere cosa e può discutere alternative prima di spostare il lavoro."
+    },
+    {
+      "type": "section",
+      "body": "Prendi una zona del cantiere, non tutta la commessa. Per la posa di un rivestimento, chiediti quali dati devono essere certi nel momento in cui l’ufficio emette l’ordine: finitura, formato, quantità, eventuali pezzi speciali compatibili, ambiente e riferimento della scelta. Non tutte le decisioni hanno lo stesso peso. Se due finiture hanno caratteristiche e tempi diversi, la decisione può cambiare sia la consegna sia il pacchetto da ordinare. Se una tinta di un accessorio non condiziona l’ordine principale e può essere confermata dopo, tenerla sullo stesso blocco può ritardare inutilmente una fornitura già definita.",
+      "heading": "Parti da ciò che non può iniziare senza una scelta"
+    },
+    {
+      "type": "section",
+      "body": "Separerei tre elementi. La scelta è il risultato richiesto, ad esempio un campione approvato per il bagno al piano terra. Il vincolo è ciò che impedisce di andare avanti, ad esempio la mancata verifica con la scheda del prodotto. La conseguenza è il lavoro che perderebbe la sua data se quel vincolo non si risolve. Non è sempre l’attività che per prima compare sotto la scelta in un elenco: una partita arrivata in ritardo può bloccare una squadra assegnata anche a un’altra commessa, mentre la preparazione di una zona indipendente potrebbe non dipendere affatto dalla finitura. Scriverlo riduce gli allarmi generici."
+    },
+    {
+      "type": "section",
+      "body": "Il [Lean Construction Institute](https://leanconstruction.org/lean-topics/last-planner-system/) distingue le attività previste da quelle che sono state messe nelle condizioni di partire, attraverso la verifica anticipata dei vincoli. È un riferimento metodologico, non l’obbligo di applicare un sistema completo. Per una piccola impresa basta partire da una domanda concreta: che cosa deve essere disponibile e confermato prima di promettere a una squadra che il lavoro sarà eseguibile? La risposta comprende la scelta del cliente, ma anche i dati tecnici e gli impegni degli altri che servono per rispettarla."
+    },
+    {
+      "type": "section",
+      "body": "Nell’esempio fittizio, il rivestimento deve iniziare il giorno lavorativo 20 della commessa. Il giorno 19 è riservato al controllo dei colli e della corrispondenza con l’ordine; la merce deve materialmente arrivare entro la fine del giorno 18. Il fornitore indica, solo per il modello dell’esempio, dodici giorni lavorativi dopo aver ricevuto un ordine completo. Con questa convenzione, ordine completo entro la fine del giorno 6 significa arrivo entro la fine del giorno 18. L’impresa impiega altri due giorni lavorativi dopo la scelta per controllare distinta, quantità e condizioni e mandare l’ordine, quindi deve ottenere una scelta completa entro il giorno 4.",
+      "heading": "Come calcolare la data a ritroso con un esempio semplice"
+    },
+    {
+      "type": "section",
+      "body": "Se la scelta completa arriva soltanto il giorno 7, l’ordine slitta al giorno 9, la consegna attesa al 21 e la verifica al 22. In assenza di ogni altro vincolo la prima nuova data utile per iniziare è il 23, tre giorni lavorativi dopo l’obiettivo. Non significa che la squadra sia libera il giorno 23 o che tutto il cantiere ritardi automaticamente di tre giorni. Se la squadra ha già una seconda commessa o se una fase successiva dipende dalla stessa posa, bisogna verificare il calendario reale. Il calcolo indica una data tecnica da cui ripartire, non una nuova promessa al cliente."
+    },
+    {
+      "type": "section",
+      "body": "Ho usato giorni numerati per rendere leggibile il conto: nella pratica l’ufficio deve usare i calendari che valgono per la ditta, il trasportatore e il fornitore. Se il fornitore non riceve ordini il venerdì pomeriggio, la sua scadenza operativa può anticiparsi anche se il numero di giorni non cambia. Se il termine comincia dopo conferma scritta, dopo acconto o dopo un rilievo, annota quale evento lo attiva. Una data ottenuta sottraendo dodici giorni a un calendario sbagliato sembra precisa, ma non è più utile di una stima a voce. Considera anche se la ricezione del materiale richieda accesso autorizzato o una persona disponibile al controllo."
+    },
+    {
+      "type": "section",
+      "body": "La [guida del Government Accountability Office alla pianificazione](https://www.gao.gov/assets/gao-16-89g.pdf#page=44) spiega il calcolo a ritroso delle date tardive partendo dalle dipendenze del programma. Il piccolo esempio sopra prende in prestito quel principio e lo applica a un solo ordine. Non calcola il percorso critico dell’intera commessa: per farlo servono gli altri lavori, le loro sequenze e un calendario coerente. Se vuoi un margine di sicurezza, mettilo come passaggio visibile, con una motivazione. Per esempio, un giorno addizionale fa anticipare il termine obiettivo dal giorno 4 al 3; non rende vero un tempo di consegna ancora da confermare."
+    },
+    {
+      "type": "section",
+      "body": "Per iniziare non occorre costruire un cronoprogramma separato per tutte le stanze. Scegli qualche decisione che può bloccare un ordine o una squadra. In una riga annota commessa e zona, oggetto esatto, opzioni compatibili che il cliente può davvero valutare, documento con versione, responsabile della risposta, data massima e prossimo passo. Affianca alla scelta una colonna «stato acquisto»: non disponibile, preventivato, ordinabile dopo conferma, ordinato, oppure ricevuto e verificato. Sono stati pratici, non un catalogo universale. La persona che prepara l’ordine deve poter distinguere una preferenza espressa al telefono da una decisione tracciata sulla versione giusta.",
+      "heading": "Una tabella di decisioni che serve anche a chi ordina"
+    },
+    {
+      "type": "section",
+      "body": "La domanda che invii vorrebbe risolversi in una risposta corta. «Va bene il bagno?» non identifica nulla. «Per il bagno del piano terra, confermi il campione B della scheda revisione 2, quello opaco, per le superfici segnate?» individua ambiente, supporto e scelta. Puoi riportare l’ultima data utile, dire che cosa cade oltre quella data e indicare come restituire la conferma. Se una successiva comunicazione cambia anche prezzo, quantità o perimetro del lavoro, non cancellare la precedente. A quel punto serve la procedura concordata per [registrare una variante di cantiere](/blog/registro-varianti-cantiere-versioni-costi/), non una semplice spunta nella tabella delle decisioni."
+    },
+    {
+      "type": "section",
+      "body": "Chi controlla l’ordine ha bisogno di qualcosa di diverso da chi sceglie. La finitura piacevole nella foto non prova che il codice ordinato sia quello corretto. In una revisione assegna esplicitamente chi controlla le quantità e chi verifica con il fornitore che prodotto, lotti e accessori richiesti siano disponibili nella finestra. Non tutti i lavori richiedono le stesse verifiche: fai indicare dal responsabile quelle pertinenti alla commessa. Quando chiude la riga, conserva il riferimento dell’ordine trasmesso e la conferma ricevuta separatamente. La mail spedita non è, da sola, la conferma che il fornitore abbia accettato prezzo, quantità e data."
+    },
+    {
+      "type": "section",
+      "body": "Prima che manchi la risposta, individua ciò che il capocantiere può realmente eseguire senza anticipare una scelta. Per esempio, la squadra potrebbe completare lavorazioni già approvate in un altro ambiente, ma soltanto se accessi, materiali, sequenze e condizioni necessarie sono confermati. Spostare una squadra dove «c’è qualcosa da fare» può produrre una visita in più o interrompere un’altra impresa. Anche l’alternativa ha un costo e richiede un riferimento concreto. Tienila nel programma come seconda opzione, non come lavoro promesso, fino a quando chi gestisce capacità e dipendenze la convalida.",
+      "heading": "Se la scadenza passa, non bloccare per forza tutto il cantiere"
+    },
+    {
+      "type": "section",
+      "body": "Valuta cosa è reversibile. Mettere in riserva una finestra di consegna, se il fornitore lo consente a condizioni chiare, non è lo stesso che ordinare materiale realizzato per quella commessa. È un fatto da verificare prima di presentare l’opzione, non un’ipotesi da usare come garanzia in chat. Spostare la posa può risultare meno oneroso che lanciare un ordine non modificabile sulla base di un «credo vadano bene». Se una preferenza cambia mentre l’ordine è già in lavorazione, chiedi che il fornitore indichi conseguenze e disponibilità prima di ipotizzare penali o sostituzioni. Non serve attribuire costi o responsabilità senza una base verificabile."
+    },
+    {
+      "type": "section",
+      "body": "Nell’esempio, un promemoria al giorno 2 lascia ancora due giorni prima della soglia del giorno 4. Se alla fine del giorno 4 la decisione è in sospeso, puoi avvisare che il giorno 20 non è più garantito e chiedere la scelta tra una nuova data da concordare o una finitura alternativa tra quelle già autorizzate per la valutazione. Non sostituire materiali o prestazioni autonomamente. L’impresa verifica l’alternativa, non la promette: potrebbe avere una fornitura rapida ma non essere comparabile per dimensioni, aspetto o prezzo. Il cliente può decidere solo su opzioni abbastanza definite da capirne le conseguenze."
+    },
+    {
+      "type": "section",
+      "body": "Una volta alla settimana apri l’elenco delle decisioni e guardane poche: quelle che hanno un ordine vicino, quelle che dipendono da più di un fornitore e quelle che portano a uno spostamento della squadra. Per ognuna verifica se la conferma esiste, se è sulla revisione corrente e se quella revisione è passata alla persona che deve fare l’ordine. Le tre risposte possono essere diverse. Se una scelta è confermata ma manca il riepilogo delle quantità, non va riportata allo stato «attesa cliente»: bisogna far avanzare il compito interno e assegnare la persona giusta.",
+      "heading": "Come usare il registro nel giro settimanale della squadra"
+    },
+    {
+      "type": "section",
+      "body": "Non serve copiare integralmente i messaggi nel registro. Un riferimento rintracciabile alla scheda e alla conferma, con data e persona responsabile, è sufficiente per rileggere il percorso. In un file condiviso o in un gestionale puoi mettere la scheda accanto alla commessa, alla data della squadra e alla richiesta d’acquisto. Non trattare una spunta come conferma del cliente e non inviare ordini da un’automazione che legge soltanto lo stato della tabella. Se scatta un promemoria, fallo arrivare a una persona che può controllare l’evidenza. Se la richiesta è già stata risolta, evita di sollecitare ancora."
+    },
+    {
+      "type": "section",
+      "body": "A fine mese scegli due righe che hanno causato uno spostamento. Ricostruisci dove è saltata la sequenza: il cliente ha ricevuto tardi le opzioni, il fornitore ha confermato un termine diverso, oppure la squadra non era più disponibile dopo l’aggiornamento? Migliora il passaggio più frequente, non aggiungere campi a tutte le commesse. Per i casi in cui il vero limite è la disponibilità delle squadre, confronta anche la guida sulla [capacità effettiva di avvio delle commesse](/blog/capacita-squadre-nuove-commesse-budget-pubblicita/). Il registro delle scelte non crea giorni liberi: li rende visibili prima di assegnarli una seconda volta."
+    },
+    {
+      "type": "section",
+      "body": "Scegli una posa già pianificata e una sola decisione che la condiziona. Scrivi data di posa e data di consegna necessaria, ottieni dal fornitore il tempo utile e sottrai i giorni davvero necessari per preparare l’ordine. Verifica poi che la scelta possa essere fatta con le informazioni che il cliente ha già. Se gli manca un campione o un’opzione documentata, quella è la prima scadenza da mettere nel calendario: anticipare la data di risposta senza rendere disponibile ciò che serve a decidere aggiunge soltanto pressione.",
+      "heading": "La prima applicazione su una commessa reale"
+    },
+    {
+      "type": "section",
+      "body": "Prima della riunione, prepara una riga di piano alternativo con l’attività che può proseguire e il punto oltre il quale serve una nuova decisione. Se il materiale arriva, controlla cosa è stato consegnato prima di liberare la posa. Se arriva dopo, confronta l’effetto sulle lavorazioni dipendenti, non soltanto sulla data nel foglio. Un registro è riuscito quando chi legge sa quale decisione serve, entro quale giorno, a chi compete e che cosa accade oltre quella data. È così che una telefonata in meno può valere più di cinque promemoria automatici."
+    },
+    {
+      "type": "section",
+      "body": "Proverei il foglio anche con due decisioni dal peso diverso. Per una finitura prodotta su richiesta, oltre all’ultima data utile è importante sapere quale conferma rende impegnativo l’ordine. Il punto delicato è dichiarare la scelta completa prima di aver controllato lo stesso campione riportato nel preventivo. Per un articolo sostituibile, invece, il problema può essere la disponibilità reale dei pezzi dalla stessa consegna, non la possibilità teorica di reperirli a catalogo: anche qui serve un riscontro. Il registro deve distinguere queste due differenze, altrimenti le righe sembrano uguali ma il piano alternativo non lo è.",
+      "heading": "Verifica il metodo su due tipi di scelta"
+    },
+    {
+      "type": "section",
+      "body": "Nella prima settimana lascia visibili anche le decisioni chiuse che hanno subito uno spostamento. Riguarda la data iniziale, la data rivista e il motivo; puoi poi annotare se il problema ha toccato il fornitore, il cliente o la tua organizzazione. Non sostituire la data iniziale con quella nuova: senza le due date non sai neppure se stai migliorando la preparazione. Una scadenza anticipata che genera soltanto richiami non è un risultato. Un esito più utile è una decisione formulata bene, con opzioni verificabili e un ordine che parte con i dati completi. È quello che confronti tra le prossime commesse, prima di estendere il metodo a tutto il programma."
+    }
+  ],
+  "faqs": [
+    {
+      "q": "Qual è la scadenza per scegliere le finiture in cantiere?",
+      "a": "È l’ultimo giorno in cui una scelta completa consente ancora di emettere l’ordine, ricevere e controllare il materiale entro la posa prevista. Usa i tempi e i calendari confermati per la specifica fornitura."
+    },
+    {
+      "q": "Se il cliente risponde in ritardo devo fermare tutto?",
+      "a": "No. Individua quali lavorazioni dipendono davvero dalla scelta e, se possibile, convalida un’attività indipendente. Non ordinare né sostituire una finitura senza una conferma valida."
+    },
+    {
+      "q": "Un ordine inviato conferma anche la consegna?",
+      "a": "Non da solo. Serve verificare che il fornitore abbia ricevuto l’ordine completo e confermato data e condizioni, incluso l’evento da cui decorre il termine."
+    }
+  ]
+},
+{
   "id": "eic-20261220-fatture-rate-xml",
   "slug": "fatture-rate-scadenze-importazione-xml-gestionale-edile",
   "publishedAt": "2026-12-20",
