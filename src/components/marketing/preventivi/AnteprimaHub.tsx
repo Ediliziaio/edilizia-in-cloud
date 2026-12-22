@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MenuStatoCommerciale } from "@/components/moduli/MenuStatoCommerciale";
@@ -27,6 +28,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ContrattoFirmatoCard, FirmatoSuCartaDialog } from "./FirmatoSuCarta";
 import { StampaPdf, type DocumentoFirmato } from "./StampaPdf";
 import { openAttachmentInTab } from "@/components/orders/filePreviewUtils";
+import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { statoDocumentoFv } from "@/hooks/useFirmeFvRichieste";
 import { conFirmaDigitale, documentoFirmato, modoFirma, NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
 import type { PreventivoTipo, UnifiedRow, UnifiedStato } from "./UnifiedPreventiviList";
 import { pianoRiaperturaComputo, pianoSpostamentoPreventivo, type SpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
@@ -171,7 +175,7 @@ function Sezione({ titolo, azione, children, className }: { titolo: string; azio
 
 function Numero({ label, valore, nota, tono }: { label: string; valore: ReactNode; nota?: ReactNode; tono?: "attenzione" }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className={cn("min-w-0 bg-background px-4 py-3 max-sm:flex-[1_1_45%] max-sm:py-2", valore === "—" && "max-sm:hidden")}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 truncate text-lg font-semibold tabular-nums">{valore}</dd>
       {nota && <dd className={cn("text-xs", tono === "attenzione" ? "text-amber-700" : "text-muted-foreground")}>{nota}</dd>}
@@ -371,6 +375,7 @@ export function AnteprimaHub({
       ? (costoQuote && q?.total && q.margine_totale_percentuale != null ? q.margine_totale_percentuale : (p?.marginePct ?? null))
       : (p?.marginePct ?? null);
   const caricaCosti = caricaQuote || progetto.isLoading;
+  const telefonino = useIsMobile(640);
   // L'ora di apertura del popup, letta una volta: il calcolo dei giorni resta stabile fra un disegno e l'altro.
   const [aperturaMs] = useState(() => Date.now());
   const giorniAllaScadenza = r.scadenza ? Math.ceil((new Date(r.scadenza).getTime() - aperturaMs) / 86_400_000) : null;
@@ -414,7 +419,7 @@ export function AnteprimaHub({
       ? (d === "in_corso" ? pianoRiaperturaComputo(q?.status ? { status: q.status, signed_at: q.signed_at, refused_at: q.refused_at } : null) : null)
       : pianoSpostamentoPreventivo(riga, d);
   const statoPerFase =
-    r.tipo === "classico" ? q?.status : r.tipo === "computo" ? r.stato_raw : statoBase === "in_corso" ? "inviata" : "bozza";
+    r.tipo === "classico" ? q?.status : r.tipo === "computo" ? r.stato_raw : r.tipo === "fotovoltaico" ? statoDocumentoFv(r.stato_raw, r.inviatoIl, !!r.firmaIgnota) : statoDocumentoModulo(r.stato_raw, q);
   const puoiCambiareFase =
     modifica && ["bozza", "in_corso"].includes(statoBase) && !q?.signed_at && !!statoPerFase &&
     (r.tipo === "classico" || r.tipo === "computo" || !!modulo);
@@ -471,6 +476,21 @@ export function AnteprimaHub({
   const [nota, scriviNota] = useState<string | null>(null);
   const [salvaNota, salvataggioNota] = useState(false);
   const notaCambiata = nota != null && nota !== notaSalvata;
+  const [notaAperta, apriNota] = useState(false);
+  const [erroreNota, segnaErroreNota] = useState<string | null>(null);
+  const bottoneNota = useRef<HTMLButtonElement>(null);
+  const campoNota = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const campo = campoNota.current;
+    if (notaAperta && campo) campo.setSelectionRange(campo.value.length, campo.value.length);
+  }, [notaAperta]);
+  const chiudiNota = () => {
+    scriviNota(null);
+    segnaErroreNota(null);
+    apriNota(false);
+    // Il cursore torna su «Modifica», non si perde nella pagina.
+    setTimeout(() => bottoneNota.current?.focus(), 0);
+  };
 
   // Appunti condivisi con l'opportunità (o col contatto). Il testo sta qui per la conferma di chiusura.
   const [appunto, scriviAppunto] = useState("");
@@ -500,9 +520,37 @@ export function AnteprimaHub({
 
   const cliente = [r.referente, r.clienteTipo && r.clienteTipo !== "privato" ? r.fiscale : null].filter(Boolean).join(" · ");
   const creato = q?.created_at ?? p?.creato ?? null;
+  // Lo stesso menu a colori della testata dei preventivatori.
+  const statoVista = menuStato ? (
+      <MenuStatoCommerciale
+        stato={r.stato_unif}
+        firmaDigitale={letture ? firmaDigitale : r.firmaDigitale}
+        statoDocumento={r.scaduto ? "inviata" : statoPerFase ?? "bozza"}
+        fase={fasiSalvate.data?.get(r.id)}
+        caricamento={caricaQuote}
+        occupato={spostando || salvaFase.isPending || fasiSalvate.isLoading}
+        onFase={puoiCambiareFase && !fasiSalvate.isError ? (f) => salvaFase.mutate(f) : undefined}
+        onVinto={puoiVincere ? () => apriVinto(true) : undefined}
+        nomeVinto={pianoVinto ? undefined : t("Segna come vinto")}
+        onPerso={perdi ? () => scegliMossa("perso") : undefined}
+        onRiapri={riapri ? () => scegliMossa("in_corso") : undefined}
+        nota={r.tipo === "computo" && !chiuso && !q ? t("Per segnarlo vinto o perso apri il preventivo.") : undefined}
+        altre={[
+          ...(cartaDopoVinto
+            ? [{ chiave: "carta", nome: t("Registra il contratto firmato su carta…"), icona: <FileSignature className="size-4 text-primary" />, onSelect: () => possoUscire() && apriCarta(true) }]
+            : []),
+          ...altreMosse.map(({ d, piano }) => ({ chiave: d, nome: t(piano.descrizione), onSelect: () => scegliMossa(d) })),
+        ]}
+      />
+    ) : targaStato && (
+      <Badge variant="outline" className={cn("font-medium", targaStato.className)}>
+        {r.stato_unif === "vinto" && letture ? t(firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza) : t(targaStato.label)}
+      </Badge>
+    );
+
   const andamento = [
     [t("Creato"), momento(creato)],
-    [t("Inviato"), momento(q?.sent_at)],
+    [t("Inviato"), momento(q?.sent_at ?? r.inviatoIl)],
     [t("Aperto dal cliente"), momento(q?.viewed_at ?? r.apertoIl)],
     [t("Firmato"), momento(q?.signed_at) ?? giorno(p?.firmatoIl)],
     [t("Ultima modifica"), momento(r.data)],
@@ -518,7 +566,8 @@ export function AnteprimaHub({
       >
         <DialogContent
           struttura="scorrevole"
-          className="sm:w-[94vw] sm:max-w-6xl"
+          // Altezza fissa da tablet in su: mentre arrivano i dati i bottoni non si spostano.
+          className="sm:h-[min(44rem,92dvh)] sm:w-[94vw] sm:max-w-6xl [&>button]:right-2 [&>button]:top-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center max-sm:[&>button]:right-0"
           // Esc mentre si corregge un appunto annulla la correzione, non chiude il popup.
           onEscapeKeyDown={(e) => {
             if (e.target instanceof Element && e.target.closest("[data-nota-in-modifica]")) e.preventDefault();
@@ -533,8 +582,8 @@ export function AnteprimaHub({
           }}
         >
           <DialogHeader className="pr-8 text-left [overflow-wrap:anywhere]">
-            <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-              <div className="min-w-0 space-y-1">
+            <div className="flex items-start justify-between gap-x-8 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
+              <div className="min-w-0 space-y-1 max-sm:w-full">
                 <div className="flex flex-wrap items-center gap-2">
                   {targaTipo && (
                     <Badge variant="outline" className={cn("font-medium", targaTipo.className)}>
@@ -542,43 +591,19 @@ export function AnteprimaHub({
                     </Badge>
                   )}
                   <span className="font-mono text-xs text-muted-foreground">{r.numero}</span>
-                  {r.commerciale_nome && <span className="text-xs text-muted-foreground">· {r.commerciale_nome}</span>}
-                  {/* Lo stesso menu a colori della testata dei preventivatori. */}
-                  {menuStato ? (
-                    <MenuStatoCommerciale
-                      stato={r.stato_unif}
-                      firmaDigitale={letture ? firmaDigitale : r.firmaDigitale}
-                      statoDocumento={r.scaduto ? "inviata" : statoPerFase ?? "bozza"}
-                      fase={fasiSalvate.data?.get(r.id)}
-                      caricamento={caricaQuote}
-                      occupato={spostando || salvaFase.isPending || fasiSalvate.isLoading}
-                      onFase={puoiCambiareFase && !fasiSalvate.isError ? (f) => salvaFase.mutate(f) : undefined}
-                      onVinto={puoiVincere ? () => apriVinto(true) : undefined}
-                      nomeVinto={pianoVinto ? undefined : t("Segna come vinto")}
-                      onPerso={perdi ? () => scegliMossa("perso") : undefined}
-                      onRiapri={riapri ? () => scegliMossa("in_corso") : undefined}
-                      nota={r.tipo === "computo" && !chiuso && !q ? t("Per segnarlo vinto o perso apri il preventivo.") : undefined}
-                      altre={[
-                        ...(cartaDopoVinto
-                          ? [{ chiave: "carta", nome: t("Registra il contratto firmato su carta…"), icona: <FileSignature className="size-4 text-primary" />, onSelect: () => possoUscire() && apriCarta(true) }]
-                          : []),
-                        ...altreMosse.map(({ d, piano }) => ({ chiave: d, nome: t(piano.descrizione), onSelect: () => scegliMossa(d) })),
-                      ]}
-                    />
-                  ) : targaStato && (
-                    <Badge variant="outline" className={cn("font-medium", targaStato.className)}>
-                      {r.stato_unif === "vinto" && letture ? t(firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza) : t(targaStato.label)}
-                    </Badge>
-                  )}
+                  {r.commerciale_nome && <span className="text-xs text-muted-foreground max-sm:hidden">· {r.commerciale_nome}</span>}
+                  {!telefonino && statoVista}
                 </div>
-                <DialogTitle className="text-2xl leading-tight">{r.cliente}</DialogTitle>
-                <DialogDescription className="line-clamp-2">{r.titolo || t("Preventivo")}</DialogDescription>
+                <DialogTitle className="text-2xl leading-tight max-sm:text-lg">{r.cliente}</DialogTitle>
+                <DialogDescription className={cn("line-clamp-2 max-sm:line-clamp-1", !r.titolo && "max-sm:sr-only")}>{r.titolo || t("Preventivo")}</DialogDescription>
               </div>
-              <div className="text-left sm:text-right">
-                <p className="text-xs text-muted-foreground">{t("Totale IVA inclusa")}</p>
-                <p className="text-3xl font-semibold tabular-nums tracking-tight">{totale == null ? "—" : eur(totale)}</p>
+              {/* Sul telefono stato e totale stanno sulla stessa riga: resta più spazio per il contenuto. */}
+              {telefonino && statoVista}
+              <div className={cn("shrink-0 text-right max-sm:-mr-8 max-sm:ml-auto", totale == null && "max-sm:sr-only")}>
+                <p className="text-xs text-muted-foreground max-sm:sr-only">{t("Totale IVA inclusa")}</p>
+                <p className="text-3xl font-semibold tabular-nums tracking-tight max-sm:text-lg max-sm:leading-tight">{totale == null ? "—" : eur(totale)}</p>
                 {r.scadenza && (
-                  <p className={cn("text-xs", giorniAllaScadenza != null && giorniAllaScadenza <= 7 && notaScadenza ? "text-amber-700" : "text-muted-foreground")}>
+                  <p className={cn("text-xs max-sm:hidden", giorniAllaScadenza != null && giorniAllaScadenza <= 7 && notaScadenza ? "text-amber-700" : "text-muted-foreground")}>
                     {t("Valido fino al {data}", { data: giorno(r.scadenza) ?? "" })}
                     {notaScadenza ? ` · ${notaScadenza}` : ""}
                   </p>
@@ -602,7 +627,9 @@ export function AnteprimaHub({
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
               <div className="min-w-0 space-y-6">
-                <dl className="grid grid-cols-2 rounded-lg border sm:grid-cols-4 [&>div:nth-child(n+2)]:border-l max-sm:[&>div:nth-child(3)]:border-l-0 max-sm:[&>div:nth-child(n+3)]:border-t">
+                {/* Sul telefono si vedono solo i numeri che ci sono: gli appunti restano più vicini. */}
+                <dl className={cn("gap-px overflow-hidden rounded-lg border bg-border max-sm:flex max-sm:flex-wrap sm:grid sm:grid-cols-4",
+                  !caricaCosti && (costo == null || !perm.canViewCosts) && (marginePct == null || !perm.canViewMargins) && q?.revision_number == null && !r.scadenza && "max-sm:hidden")}>
                   <Numero
                     label={t("Costo")}
                     valore={!perm.canViewCosts || caricaCosti ? "—" : costo == null ? "—" : eur(costo)}
@@ -663,7 +690,9 @@ export function AnteprimaHub({
                   <Sezione titolo={t("Collegamenti")}>
                     <div className="space-y-1.5">
                       {caricaIds || schede.isLoading ? (
-                        <p className="text-muted-foreground">{t("Caricamento…")}</p>
+                        <div role="status" aria-label={t("Caricamento…")} className="space-y-2">
+                          {["w-3/4", "w-full", "w-1/2", "w-2/3"].map((w) => <Skeleton key={w} className={cn("h-4", w)} />)}
+                        </div>
                       ) : (
                         <>
                           <Collegamento icona={UserRound} etichetta={t("Contatto")} nome={contatto?.nome || (contatto ? r.cliente : null)} vai={linkContatto} vuoto={t("Nessun contatto collegato")} />
@@ -717,23 +746,24 @@ export function AnteprimaHub({
                   <Sezione
                     titolo={t("Note interne")}
                     azione={
-                      notaCambiata && doveNota ? (
+                      (notaCambiata || notaAperta) && doveNota ? (
                         <div className="flex gap-2">
-                          <Button size="sm" variant="ghost" disabled={salvaNota} onClick={() => scriviNota(null)}>
+                          <Button size="sm" variant="ghost" disabled={salvaNota} onClick={chiudiNota}>
                             {t("Annulla")}
                           </Button>
                           <Button
                             size="sm"
-                            disabled={salvaNota}
+                            disabled={salvaNota || !notaCambiata}
                             onClick={async () => {
                               salvataggioNota(true);
+                              segnaErroreNota(null);
                               try {
                                 await salvaNotaInterna(company, doveNota, nota ?? "");
                                 await client.invalidateQueries({ queryKey: [notaDelDocumento ? "hub-documento" : "hub-progetto", company, r.tipo, r.id] });
-                                scriviNota(null);
+                                chiudiNota();
                                 toast.success(t("Nota salvata"));
                               } catch (e) {
-                                toast.error(t("Nota non salvata"), { description: e instanceof Error ? t(e.message) : undefined });
+                                segnaErroreNota(e instanceof Error ? t(e.message) : t("Nota non salvata"));
                               } finally {
                                 salvataggioNota(false);
                               }
@@ -742,12 +772,19 @@ export function AnteprimaHub({
                             {salvaNota ? t("Salvataggio…") : t("Salva nota")}
                           </Button>
                         </div>
+                      ) : scriveAppunti && !notaAperta && doveNota && modifica ? (
+                        <Button ref={bottoneNota} size="sm" variant="ghost" onClick={() => apriNota(true)}>{t("Modifica")}</Button>
                       ) : undefined
                     }
                   >
-                    {!mostraCampoNota ? null : doveNota && modifica ? (
+                    {!mostraCampoNota ? null : doveNota && modifica && (!scriveAppunti || notaAperta || notaCambiata) ? (
                       <Textarea
                         aria-label={t("Note interne")}
+                        autoFocus={notaAperta}
+                        // Aperta con «Modifica»: si riprende dalla fine, ed Esc annulla la correzione.
+                        data-nota-in-modifica={notaAperta || undefined}
+                        ref={campoNota}
+                        onKeyDown={(e) => { if (e.key === "Escape" && notaAperta && !salvaNota) chiudiNota(); }}
                         rows={3}
                         placeholder={t("Solo per l'ufficio: il cliente non la vede.")}
                         value={nota ?? notaSalvata}
@@ -756,6 +793,7 @@ export function AnteprimaHub({
                     ) : (
                       <p className="whitespace-pre-line">{notaSalvata || "—"}</p>
                     )}
+                    {erroreNota && <p role="alert" className="text-xs text-destructive">{erroreNota}</p>}
                     {notaOmbra && (
                       <p className="whitespace-pre-line rounded-md bg-muted/50 p-2 text-muted-foreground">
                         <span className="block text-xs font-medium">{t("Sul documento inviato")}</span>
@@ -770,7 +808,7 @@ export function AnteprimaHub({
                     {firma && <ContrattoFirmatoCard quote={firma} />}
                     {cartaDopoVinto && !contratto && (
                       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3">
-                        <p className="min-w-0 flex-1 text-muted-foreground">{t("Se hai il contratto firmato su carta puoi caricarlo: resta salvato qui. Non è obbligatorio.")}</p>
+                        <p className="min-w-0 flex-1 max-sm:basis-full text-muted-foreground">{t("Se hai il contratto firmato su carta puoi caricarlo: resta salvato qui. Non è obbligatorio.")}</p>
                         <Button size="sm" variant="outline" onClick={() => possoUscire() && apriCarta(true)}>
                           <FileSignature className="mr-1.5 size-4" />{t("Carica il contratto firmato")}
                         </Button>
@@ -833,7 +871,7 @@ export function AnteprimaHub({
                 ) : (
                   <Sezione titolo={t("Invii e firma")}>
                     <p className="text-muted-foreground">
-                      {t("Questo preventivo non è ancora stato preparato per l'invio: invii, aperture e firma compaiono qui dopo il primo invio.")}
+                      {r.firmaIgnota ? t("Da qui non si vede se la firma è già stata chiesta al cliente.") : r.inviatoIl ? t("Firma chiesta al cliente il {data}.", { data: giorno(r.inviatoIl) ?? "" }) : t("Questo preventivo non è ancora stato preparato per l'invio: invii, aperture e firma compaiono qui dopo il primo invio.")}
                     </p>
                   </Sezione>
                 )}

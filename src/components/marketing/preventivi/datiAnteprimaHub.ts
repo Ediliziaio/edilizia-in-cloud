@@ -98,7 +98,8 @@ export function useDatiProgetto(r: UnifiedRow, company: string, abilitato: boole
       }
       const imponibile = num(p.totale_imponibile);
       const marginePct =
-        num(p.margine_pct) ?? (costo != null && imponibile ? Math.round(((imponibile - costo) / imponibile) * 1000) / 10 : null);
+        // Solo il fotovoltaico lo salva, come frazione: 0,124 vuol dire 12,4%.
+        (num(p.margine_pct) != null ? Math.round(num(p.margine_pct)! * 1000) / 10 : null) ?? (costo != null && imponibile ? Math.round(((imponibile - costo) / imponibile) * 1000) / 10 : null);
       return {
         creato: (p.created_at as string) ?? null,
         firmatoIl: (p.firmato_il as string) ?? null,

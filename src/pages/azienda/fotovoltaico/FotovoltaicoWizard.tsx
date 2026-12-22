@@ -1,4 +1,5 @@
 import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { clientePrivatoFv } from "../../../../supabase/functions/_shared/fvDetrazione";
 import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
@@ -483,6 +484,7 @@ function FotovoltaicoWizard() {
   const { data: fvTemplate } = useTemplatePdf();
   const { data: serviziCatalogo = [] } = useServiziCatalogo();
   const { data: progettoEsistente, refetch: rileggiProgetto } = useProgetto(progettoId ?? undefined);
+  const { richieste: firmeFv, ignota: firmaIgnota } = useFirmeFvRichieste(progettoEsistente?.company_id, progettoId ?? null);
   const modelloSalvato = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: progettoEsistente ? leggiModelloPreventivo("fotovoltaico", progettoEsistente.modello_snapshot, progettoEsistente.company_id) : null, error: null }; }
     catch (error) { return { snapshot: null, error: error instanceof Error ? error.message : "Modello non valido" }; }
@@ -2008,7 +2010,7 @@ function FotovoltaicoWizard() {
       ? t("Firmato")
       : (progettoEsistente as { stato?: string } | undefined)?.stato === "annullato"
         ? t("Annullato")
-        : t("Emesso")
+        : t("PDF pronto")
     : progettoId
       ? t("In compilazione")
       : t("Bozza");
@@ -2378,7 +2380,7 @@ function FotovoltaicoWizard() {
             <>
             {effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && !readOnlyMode &&
               !["firmato", "annullato"].includes(progettoEsistente?.stato ?? "") &&
-              <FaseCommerciale companyId={effectiveCompanyId} id={progettoId} modulo="fv" status="bozza" disabilitato={salvando} />}
+              <FaseCommerciale companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente?.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
             {effectiveCompanyId && progettoId && user && <ControlloFotovoltaico
               companyId={effectiveCompanyId} progettoId={progettoId} utente={user.id}
               abilitato={permessi.canEditPreventivi && !readOnlyMode && !salvando}

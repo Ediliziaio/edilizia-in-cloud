@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import type { ComponentProps } from "react";
 import { MenuStatoCommerciale } from "@/components/moduli/MenuStatoCommerciale";
 import { useFasiCommerciali, useSalvaFaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import type { PreventivoTipo, UnifiedRow, UnifiedStato } from "@/components/marketing/preventivi/UnifiedPreventiviList";
@@ -8,6 +9,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { ModuloCommessa } from "@/lib/moduli/convertiInCommessa";
 import { getModuleQuote, type ModuleQuoteRow } from "@/lib/moduli/quoteBridge";
+import { statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { conFirmaDigitale } from "@/lib/preventivi/contrattoFirmato";
 import { salvaSpostamentoPreventivo } from "@/lib/preventivi/salvaSpostamentoPipeline";
 import { pianoRiaperturaComputo, pianoSpostamentoPreventivo } from "@/lib/preventivi/spostamentoPipeline";
@@ -22,6 +24,8 @@ type Props = {
   companyId: string; modulo: Exclude<ModuloCommessa, "fv"> | "computo"; progettoId: string; statoProgetto?: string; onCambiato?: () => void;
   /** Solo il computo: crea il documento del cliente quando non c'è ancora. L'esito (vinto o perso) sta lì. */
   prepara?: () => Promise<string>;
+  /** Altre mosse del mestiere (consegnato a mano, archivia…): stanno nello stesso menu. */
+  altre?: ComponentProps<typeof MenuStatoCommerciale>["altre"];
 };
 
 /**
@@ -29,7 +33,7 @@ type Props = {
  * trattativa e l'esito (vinto anche senza firma, perso, riapri) in un solo menu, da ogni passo.
  * Non invia niente al cliente: l'invio e la firma restano nel passo PDF.
  */
-export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoProgetto: delProgetto = "bozza", onCambiato, prepara }: Props) {
+export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoProgetto: delProgetto = "bozza", onCambiato, prepara, altre }: Props) {
   const computo = modulo === "computo";
   const t = useT();
   const conferma = useConfirm();
@@ -59,7 +63,7 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
     onError: (e) => toast.error(t("Stato non cambiato"), { description: e instanceof Error ? t(e.message) : undefined }),
   });
 
-  if (!permessi.canEditPreventivi || permessi.solaLettura || documento.isError) return null;
+  if (!permessi.canEditPreventivi || permessi.solaLettura || (documento.isError && !altre)) return null;
   const quote = documento.data ?? null;
   // Il computo non ha uno stato suo: vale quello del documento del cliente, che nasce al primo invio.
   const statoProgetto = computo ? quote?.status ?? "bozza" : delProgetto;
@@ -72,6 +76,12 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
     id: computo ? quote?.id ?? progettoId : progettoId, tipo: modulo === "computo" ? "classico" : TIPO[modulo], numero: "", cliente: "", commerciale_id: null, commerciale_nome: null,
     stato_unif: stato, stato_raw: statoProgetto, senzaFirma: stato === "vinto" && !quote?.signed_at, totale: null, data: "", href: "",
   };
+
+  // Documento non letto: lo stato del progetto si vede lo stesso, ma fase ed esito non si toccano alla cieca.
+  if (documento.isError) return (
+    <MenuStatoCommerciale className="max-md:hidden" stato={stato} statoDocumento={statoDocumentoModulo(statoProgetto)} altre={altre}
+      nota={t("Stato non aggiornato: ricarica la pagina per cambiare fase o esito.")} />
+  );
 
   const aperto = stato === "bozza" || stato === "in_corso";
   const occupato = salvaFase.isPending || esito.isPending || documento.isLoading || fasiSalvate.isLoading;
@@ -88,7 +98,7 @@ export function StatoCommercialeModulo({ companyId, modulo, progettoId, statoPro
     if (ok) esito.mutate({ riga, destinazione });
   };
   return (
-    <MenuStatoCommerciale className="max-md:hidden" stato={stato} firmaDigitale={conFirmaDigitale(quote)} statoDocumento={scaduto ? "inviata" : quote?.status ?? "bozza"}
+    <MenuStatoCommerciale className="max-md:hidden" altre={altre} stato={stato} firmaDigitale={conFirmaDigitale(quote)} statoDocumento={scaduto ? "inviata" : computo ? statoProgetto : statoDocumentoModulo(statoProgetto, quote)}
       fase={fasiSalvate.data?.get(progettoId)} occupato={occupato} caricamento={documento.isLoading}
       onFase={(f) => salvaFase.mutate(f)}
       onVinto={vinci ? () => void chiedi("vinto") : undefined}

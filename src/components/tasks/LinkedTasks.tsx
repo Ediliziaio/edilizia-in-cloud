@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -109,7 +109,7 @@ export function LinkedTasks({
 }: LinkedTasksProps) {
   const tr = useT();
   const title = titoloProp ?? tr("Attività");
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, user } = useAuth();
   const companyId = propCompanyId || effectiveCompany?.id;
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -310,8 +310,10 @@ export function LinkedTasks({
     return peso(a) - peso(b);
   });
 
-  const handleAddTask = () => {
+  const apertaDa = useRef<HTMLElement | null>(null);
+  const handleAddTask = (e: React.MouseEvent<HTMLElement>) => {
     if (!editable) return;
+    apertaDa.current = e.currentTarget;
     setEditingTask(null);
     setDialogOpen(true);
   };
@@ -674,7 +676,11 @@ export function LinkedTasks({
 
       <TaskDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(v) => {
+          setDialogOpen(v);
+          // Chiusa la finestra si resta sul bottone che l'ha aperta, non si torna in cima alla pagina.
+          if (!v && !editingTask) setTimeout(() => apertaDa.current?.focus(), 0);
+        }}
         task={editingTask || (dialogOpen ? attivitaNuova : null)}
         onSaved={() => {
           queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
@@ -692,6 +698,8 @@ export function LinkedTasks({
         defaultContactId={contactId}
         defaultOpportunityId={opportunityId}
         defaultTicketId={ticketId}
+        // Nel commerciale l'attività nasce di chi la scrive; commesse e assistenza restano da assegnare.
+        defaultAssignedTo={opportunityId || contactId ? user?.id : undefined}
       />
     </>
   );

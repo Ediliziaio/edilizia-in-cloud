@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { pagineArchivio } from "@/lib/computo/pagineArchivio";
-import { fasi, situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCommerciale";
+import { faseAutomatica, fasi, situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCommerciale";
 
 type Riga = { company_id: string; documento_id: string; computo_id: string | null; quote_id: string | null; fase: Fase };
 type Db = { public: { Tables: { preventivi_fasi: {
@@ -60,16 +60,16 @@ export function FaseCommerciale({ companyId, id, computo = false, modulo, status
   const query = useFasiCommerciali(companyId,id);
   const corrente = query.data?.get(id);
   const salva = useSalvaFaseCommerciale({ companyId, id, computo, modulo });
-  const automatico = situazioneCommerciale(status);
-  if (!["bozza","in_corso"].includes(automatico.stato_unif)) return null;
+  const automatico = faseAutomatica(status);
+  if (!["bozza","in_corso"].includes(situazioneCommerciale(status).stato_unif)) return null;
   const scelta = query.isError ? <button type="button" className="text-sm underline" onClick={() => void query.refetch()}>{t("Stato non disponibile. Riprova")}</button> :
       <select aria-label={t("Stato commerciale")}
         className="min-h-11 max-w-full rounded-md border bg-background px-3 text-sm"
         disabled={!query.data || salva.isPending || disabilitato}
-        value={(corrente === "pronto" || corrente === "inviato") && automatico.fase ? "automatico" : corrente ?? "automatico"}
+        value={automatico.superata(corrente) ? "automatico" : corrente ?? "automatico"}
         onChange={e => salva.mutate(e.target.value as Fase)}>
-        <option value="automatico">{t(automatico.fase ? "Inviato al cliente (automatico)" : "Bozza (automatico)")}</option>
-        {Object.entries(fasi).map(([k,label]) => automatico.fase && (k==="pronto" || k==="inviato") ? null :
+        <option value="automatico">{t(`${automatico.nome} (automatico)`)}</option>
+        {Object.entries(fasi).map(([k,label]) => automatico.superata(k as Fase) ? null :
           <option key={k} value={k}>{t(label)}</option>)}
       </select>;
   return <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">

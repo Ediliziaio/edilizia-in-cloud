@@ -149,7 +149,7 @@ it("«Assegna come attività» passa titolo, note e collegamenti, sempre lo stes
   fireEvent.click(screen.getByRole("button", { name: "Assegna come attività" }));
   expect(finti.attivita[0]).toMatchObject({
     title: "Richiamare lunedì per lo sconto", notes: testo,
-    opportunity_id: "o1", contact_id: "c2", category: "opportunita",
+    opportunity_id: "o1", contact_id: "c2", category: "opportunita", assigned_to: "u",
   });
   fireEvent.click(screen.getByRole("button", { name: "salva attività finta" }));
   expect(c).toHaveValue("");
@@ -196,7 +196,17 @@ it("la nota interna già scritta resta, e si può modificare", async () => {
   finti.righe.quotes = { id: "q1", status: "bozza", internal_notes: "Sconto concordato" };
   monta();
   await campo();
+  // Un campo solo dove scrivere: la nota già scritta si legge, e si apre con «Modifica».
+  expect(screen.queryByRole("textbox", { name: "Note interne" })).toBeNull();
+  expect(screen.getByText("Sconto concordato")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
   expect(screen.getByRole("textbox", { name: "Note interne" })).toHaveValue("Sconto concordato");
+  // «Annulla» c'è subito, ed Esc chiude la correzione senza chiudere il popup.
+  expect(screen.getByRole("button", { name: "Annulla" })).toBeEnabled();
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Note interne" }), { key: "Escape" });
+  expect(screen.queryByRole("textbox", { name: "Note interne" })).toBeNull();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Modifica" }));
 });
 
 it("chiudendo con un appunto non salvato chiede conferma", async () => {

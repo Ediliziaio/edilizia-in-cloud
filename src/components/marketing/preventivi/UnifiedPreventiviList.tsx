@@ -1,5 +1,6 @@
 import { useFasiCommerciali } from "./FaseCommerciale";
-import { fasi, situazioneCommerciale } from "@/lib/preventivi/faseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
+import { fasi, situazioneCommerciale, statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { leggiPagine } from "@/lib/preventivi/hubAnalisi";
 import { AnteprimaHub } from "./AnteprimaHub";
 import { SilvioPreventivi } from "./SilvioPreventivi";
@@ -129,6 +130,10 @@ export interface UnifiedRow {
   commerciale_id: string | null;
   commerciale_nome: string | null;
   fase?: keyof typeof fasi;
+  /** Fotovoltaico: quando è stata chiesta la firma al cliente (gli altri mestieri lo tengono nel documento). */
+  inviatoIl?: string | null;
+  /** Fotovoltaico: chi guarda non può sapere se la firma è stata chiesta. */
+  firmaIgnota?: boolean;
   stato_unif: UnifiedStato;
   stato_raw: string;
   /** Vinto senza la firma del cliente nel sistema (accordo a voce, contratto fuori dall'app). */
@@ -153,7 +158,9 @@ export const targaStato = (r: UnifiedRow) => r.stato_unif === "vinto" ? { ...STA
 /** Stato di un preventivo di modulo: comanda il documento di firma, altrimenti il progetto. */
 function statoModulo(progetto: UnifiedStato, grezzo: string, firma?: FirmaModulo) {
   const stato_unif = statoConFirma(progetto, firma);
-  return { stato_unif, scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta", firmaDigitale: conFirmaDigitale(firma) };
+  // La stessa fase automatica del popup e della testata del preventivo.
+  const fase = stato_unif === "in_corso" ? situazioneCommerciale(statoDocumentoModulo(grezzo, firma)).fase : undefined;
+  return { stato_unif, ...(fase ? { fase } : {}), scaduto: normalizzaStatoPreventivo(stato_unif === progetto ? grezzo : firma?.status) === "scaduta", firmaDigitale: conFirmaDigitale(firma) };
 }
 
 type FirmaModulo = { status: string; sent_at: string | null; signed_at?: string | null; firma_modo?: string | null };
@@ -435,6 +442,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
   });
 
   // Lo stato dei preventivi di modulo lo dice il loro documento di firma, come nella pagina del preventivo.
+  const { richieste: firmeFv, ignota: firmeFvIgnote } = useFirmeFvRichieste(companyId);
   const { data: firme = FIRME_VUOTE } = useQuery({
     queryKey: ["unified-prev-firme-moduli", companyId],
     enabled: !!companyId,
@@ -821,6 +829,9 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
         commerciale_id: f.created_by,
         commerciale_nome: f.created_by ? commercialeNameById.get(f.created_by) ?? null : null,
         stato_unif: mapFotovoltaicoStato(f.stato),
+        ...(mapFotovoltaicoStato(f.stato) === "in_corso" ? { fase: situazioneCommerciale(statoDocumentoFv(f.stato, firmeFv?.get(f.id), firmeFvIgnote)).fase } : {}),
+        inviatoIl: firmeFv?.get(f.id) ?? null,
+        firmaIgnota: f.stato === "emesso" && firmeFvIgnote,
         firmaDigitale: conFirmaDigitale({ signed_at: f.firmato_il, firma_modo: f.firma_modo }),
         stato_raw: f.stato,
         totale: f.importo != null ? Number(f.importo) : null,
@@ -986,7 +997,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     for (const r of rows) {
       if (r.tipo === "classico" || r.tipo === "computo" || !["bozza","in_corso"].includes(r.stato_unif)) continue;
       const fase = fasiSalvate?.get(r.id);
-      if (fase && fase !== "automatico") {
+      if (fase && fase !== "automatico" && !(r.fase === "inviato" && fase === "pronto")) {
         r.statoBase = r.stato_unif;
         r.fase = fase;
         r.stato_unif = "in_corso";
@@ -994,9 +1005,13 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
     }
     // «Scaduto» non è uno stato (decisione del founder, 22/12/2026): la validità passata è un'informazione,
     // il preventivo resta aperto e lo stato si cambia come per gli altri (vinto, perso, riapertura).
-    for (const r of rows) if (r.scaduto && r.stato_unif === "perso") r.stato_unif = "in_corso";
+    for (const r of rows) {
+      if (!r.scaduto || r.stato_unif !== "perso") continue;
+      r.stato_unif = "in_corso";
+      r.fase = situazioneCommerciale("inviata", fasiSalvate?.get(r.id)).fase;
+    }
     return rows;
-  }, [fasiSalvate, canEditPreventivi, firme, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
+  }, [fasiSalvate, canEditPreventivi, firme, firmeFv, firmeFvIgnote, computoData, quotesData, serramentiData, fvData, ristrutturazioneData, bagniData, tettiData, climatizzazioneData, elettricoData, termoidraulicoData, pavimentiData, piscineData, commercialeNameById]);
   /** Stessa mossa della pipeline: usata dalla pipeline e dal popup del preventivo. */
   const spostaPreventivo = async (riga: UnifiedRow, destinazione: UnifiedStato, piano?: SpostamentoPreventivo) => {
     if (!companyId || !canEditPreventivi) throw new Error(tr("Spostamento non disponibile"));
@@ -1516,7 +1531,7 @@ export function UnifiedPreventiviList({ onApriCestino }: { onApriCestino?: () =>
               ) : (
               <div className="hidden lg:block">
                 <BarraScorrimentoOrizzontale contenitore={scrollTabella} className="mx-3 my-2" />
-                <Table wrapperRef={setScrollTabella} className="w-full text-xs [&_td]:px-3 [&_th]:px-3 [&_td]:py-2">
+                <Table wrapperRef={setScrollTabella} className="w-full text-xs [&_td]:px-2 [&_th]:px-2 [&_td]:py-2">
                   <TableHeader><TableRow className="bg-slate-50/60">
                     <TableHead className="w-10"><Checkbox checked={pageRows.length > 0 && pageRows.every(r => sel.isSelected(`${r.tipo}:${r.id}`))} onCheckedChange={() => sel.toggleAll(pageRows.map(r => `${r.tipo}:${r.id}`))} aria-label={tr("Seleziona pagina")} /></TableHead>
                     {colonne.colonne.map(col => {

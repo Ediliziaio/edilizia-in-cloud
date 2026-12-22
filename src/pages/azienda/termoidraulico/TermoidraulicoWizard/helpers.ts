@@ -35,7 +35,7 @@ export const IDR_WIZARD_STEPS: readonly IdrWizardStepDef[] = [
 /** Etichette + classi badge per ciascuno stato del progetto. */
 export const IDR_STATI_LABEL: Record<IdrStato, { label: string; className: string }> = {
   bozza: { label: "Bozza", className: "border-slate-300 bg-slate-50 text-slate-700" },
-  da_consegnare: { label: "Da consegnare", className: "border-blue-300 bg-blue-50 text-blue-700" },
+  da_consegnare: { label: "Pronto da inviare", className: "border-blue-300 bg-blue-50 text-blue-700" },
   consegnato: { label: "Consegnato", className: "border-indigo-300 bg-indigo-50 text-indigo-700" },
   in_valutazione: { label: "In valutazione", className: "border-amber-300 bg-amber-50 text-amber-700" },
   accettato: { label: "Accettato", className: "border-emerald-300 bg-emerald-50 text-emerald-700" },

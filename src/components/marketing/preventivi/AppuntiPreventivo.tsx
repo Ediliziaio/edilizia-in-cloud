@@ -18,10 +18,11 @@ import { NotaModificabile } from "@/components/marketing/NotaModificabile";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 
 /** L'attività che nasce da un testo: la prima riga fa da titolo, il resto non va perso. */
-function attivitaDa(testo: string, opportunitaId: string | null, contattoId: string | null) {
+function attivitaDa(testo: string, opportunitaId: string | null, contattoId: string | null, persona: string | null) {
   const completo = testo.trim();
   const riga = completo.split("\n")[0].trim();
   const title = riga.length > 110 ? `${riga.slice(0, 107)}...` : riga;
@@ -31,7 +32,7 @@ function attivitaDa(testo: string, opportunitaId: string | null, contattoId: str
     status: "da_fare",
     priority: "normale",
     due_date: null as string | null,
-    assigned_to: null as string | null,
+    assigned_to: persona, // di partenza è di chi la scrive: si cambia nella finestra
     order_id: null as string | null,
     stock_item_id: null as string | null,
     cost_id: null as string | null,
@@ -67,7 +68,7 @@ export function AppuntiPreventivo({
 
   const pronto = !inCaricamento && !errore;
   const note = useOpportunityNotes(pronto ? opportunitaId : null, pronto ? contattoId : null);
-  const salvataggio = useAddOpportunityNote({ messaggioErrore: t("Nota non salvata") });
+  const salvataggio = useAddOpportunityNote({ erroreSulPosto: true });
 
   const { puoModificare, puoAnnotare } = accesso;
   const vedeAttivita = perm.isAdmin || perm.canViewMarketingActivities;
@@ -105,7 +106,10 @@ export function AppuntiPreventivo({
           <Button type="button" variant="outline" size="sm" onClick={riprova}>{t("Riprova")}</Button>
         </div>
       ) : inCaricamento ? (
-        <p role="status" className="text-muted-foreground">{t("Caricamento appunti…")}</p>
+        <div role="status" aria-label={t("Caricamento appunti…")} className="space-y-2">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="ml-auto h-9 w-48" />
+        </div>
       ) : (
         <>
           {puoAnnotare ? (
@@ -130,7 +134,7 @@ export function AppuntiPreventivo({
                 <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">{t("Ctrl o ⌘ + Invio per salvare")}</span>
                 {vedeAttivita && (
                   <Button type="button" size="sm" variant="outline" className="max-sm:flex-1" disabled={occupato || !testo.trim()}
-                    onClick={() => apriAttivita(attivitaDa(testo, opportunitaId, contattoId))}>
+                    onClick={() => apriAttivita(attivitaDa(testo, opportunitaId, contattoId, user?.id ?? null))}>
                     {t("Assegna come attività")}
                   </Button>
                 )}

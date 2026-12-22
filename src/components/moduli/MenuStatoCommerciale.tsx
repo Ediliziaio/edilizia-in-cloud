@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { NOME_VINTA } from "@/lib/preventivi/contrattoFirmato";
-import { fasi, situazioneCommerciale, type Fase } from "@/lib/preventivi/faseCommerciale";
+import { faseAutomatica, fasi, type Fase } from "@/lib/preventivi/faseCommerciale";
 import type { UnifiedStato } from "@/lib/preventivi/statoUnificato";
 import { cn } from "@/lib/utils";
 
@@ -44,11 +44,11 @@ type Props = {
 export function MenuStatoCommerciale({ stato, firmaDigitale, statoDocumento, fase, occupato, caricamento, onFase, onVinto, nomeVinto, onPerso, onRiapri, nota, altre = [], className }: Props) {
   const t = useT();
   const aperto = stato === "bozza" || stato === "in_corso";
-  const automatico = situazioneCommerciale(statoDocumento);
-  const faseVista: Fase = (fase === "pronto" || fase === "inviato") && automatico.fase ? "automatico" : fase ?? "automatico";
-  const chiaveVista = !aperto ? stato : faseVista === "automatico" ? (automatico.fase ? "inviato" : "bozza") : faseVista;
+  const automatico = faseAutomatica(statoDocumento);
+  const faseVista: Fase = automatico.superata(fase) ? "automatico" : fase ?? "automatico";
+  const chiaveVista = !aperto ? stato : faseVista === "automatico" ? (automatico.auto ?? "bozza") : faseVista;
   const etichetta = stato === "vinto" ? (firmaDigitale == null ? t("Vinto") : t(firmaDigitale ? NOME_VINTA.digitale : NOME_VINTA.senza)) : stato === "perso" ? t("Perso") : stato === "altro" ? t("Altro")
-    : faseVista === "automatico" ? t(automatico.fase ? "Inviato al cliente" : "Bozza") : t(fasi[faseVista as keyof typeof fasi]);
+    : faseVista === "automatico" ? t(automatico.nome) : t(fasi[faseVista as keyof typeof fasi]);
   const testoNota = nota && <p className="px-2 pb-2 text-xs text-muted-foreground">{nota}</p>;
   const voceFase = (valore: Fase, nome: string, pallino: string) => (
     <DropdownMenuItem key={valore} disabled={occupato} onSelect={() => valore !== faseVista && onFase?.(valore)} className="gap-2">
@@ -64,7 +64,7 @@ export function MenuStatoCommerciale({ stato, firmaDigitale, statoDocumento, fas
         <Button type="button" variant="outline" size="sm" disabled={caricamento}
           className={cn("h-8 gap-2 rounded-full pl-2.5 pr-2 text-xs font-medium", className)} aria-label={t("Stato commerciale: {stato}", { stato: etichetta })}>
           {occupato ? <Loader2 className="size-3.5 animate-spin" /> : <span className={cn("size-2 rounded-full", PALLINO[chiaveVista] ?? "bg-slate-400")} />}
-          <span className="text-muted-foreground">{t("Stato")}:</span>
+          <span className="text-muted-foreground max-sm:hidden">{t("Stato")}:</span>
           <span className="max-w-[14rem] truncate">{etichetta}</span>
           <ChevronDown className="size-3.5 text-muted-foreground" />
         </Button>
@@ -73,8 +73,8 @@ export function MenuStatoCommerciale({ stato, firmaDigitale, statoDocumento, fas
         {aperto && <>
           {onFase && <>
             <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Fase della trattativa")}</DropdownMenuLabel>
-            {voceFase("automatico", t(automatico.fase ? "Inviato al cliente (automatico)" : "Bozza (automatico)"), automatico.fase ? "inviato" : "bozza")}
-            {Object.entries(fasi).map(([k, nome]) => automatico.fase && (k === "pronto" || k === "inviato") ? null : voceFase(k as Fase, t(nome), k))}
+            {voceFase("automatico", t(`${automatico.nome} (automatico)`), automatico.auto ?? "bozza")}
+            {Object.entries(fasi).map(([k, nome]) => automatico.superata(k as Fase) ? null : voceFase(k as Fase, t(nome), k))}
             <DropdownMenuSeparator />
           </>}
           {(onVinto || onPerso || nota) && <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Esito")}</DropdownMenuLabel>}

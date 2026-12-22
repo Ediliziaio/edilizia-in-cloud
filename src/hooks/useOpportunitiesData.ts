@@ -1060,7 +1060,8 @@ export function useOpportunityNotes(opportunityId: string | null, contactId?: st
   });
 }
 
-export function useAddOpportunityNote(opzioni?: { messaggioErrore?: string }) {
+/** `erroreSulPosto`: chi salva mostra l'errore accanto al campo, quindi niente avvisi a comparsa. */
+export function useAddOpportunityNote(opzioni?: { erroreSulPosto?: boolean }) {
   const queryClient = useQueryClient();
   const { effectiveCompany, user } = useAuth();
 
@@ -1083,7 +1084,8 @@ export function useAddOpportunityNote(opzioni?: { messaggioErrore?: string }) {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       toast.success("Nota aggiunta");
     },
-    onError: (e: any) => toast.error(opzioni?.messaggioErrore ?? e.message),
+    meta: opzioni?.erroreSulPosto ? { silent: true } : undefined,
+    onError: (e: any) => { if (!opzioni?.erroreSulPosto) toast.error(e.message); },
   });
 }
 

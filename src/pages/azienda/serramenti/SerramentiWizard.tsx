@@ -614,6 +614,13 @@ export default function SerramentiWizard() {
   // AnteprimaPdfLive). L'impresa la vede solo chi può vedere i margini: la stessa
   // regola dello step Economia.
   const permissions = usePermissions();
+  // Da computer lo stato è uno solo, a destra: queste mosse stanno nel suo menu. Vinto, perso e riapri ci sono già.
+  const statoInAlto = permissions.canEditPreventivi && !permissions.solaLettura;
+  const altreMosse = [
+    ...(["accettato", "rifiutato"].includes(currentStato) ? [] : transizioniDisponibili.filter((m) => !["accettato", "rifiutato", "da_consegnare"].includes(m.next)))
+      .map((m) => ({ chiave: m.next, nome: tr(m.label), onSelect: () => { void handleChangeStato(m.next); } })),
+    ...(currentStato === "archiviato" ? [] : [{ chiave: "archiviato", nome: tr("Archivia"), onSelect: () => { void handleChangeStato("archiviato"); } }]),
+  ];
   const puoVedereImpresa = permissions.canViewMargins || permissions.canViewCosts;
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
   const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
@@ -889,7 +896,7 @@ export default function SerramentiWizard() {
                     <button
                       type="button"
                       // tap-compact: senza, la regola dei 44px lo gonfiava a un riquadro giallo alto il doppio.
-                      className={`tap-compact text-[10px] h-5 px-1.5 rounded border inline-flex items-center gap-0.5 hover:opacity-80 transition-opacity max-md:order-2 max-md:h-6 max-md:rounded-full max-md:px-2 max-md:text-[11px] ${statoMeta.className}`}
+                      className={`${statoInAlto ? "md:hidden" : ""} tap-compact text-[10px] h-5 px-1.5 rounded border inline-flex items-center gap-0.5 hover:opacity-80 transition-opacity max-md:order-2 max-md:h-6 max-md:rounded-full max-md:px-2 max-md:text-[11px] ${statoMeta.className}`}
                       title={tr("Cambia stato preventivo")}
                     >
                       {tr(statoMeta.label)}
@@ -926,7 +933,7 @@ export default function SerramentiWizard() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : !isNew && detail ? (
-                <Badge variant="outline" className={`text-[10px] max-md:order-2 max-md:text-[11px] ${statoMeta.className}`}>
+                <Badge variant="outline" className={`${statoInAlto ? "md:hidden" : ""} text-[10px] max-md:order-2 max-md:text-[11px] ${statoMeta.className}`}>
                   {tr(statoMeta.label)}
                 </Badge>
               ) : null}
@@ -966,7 +973,7 @@ export default function SerramentiWizard() {
               ) : null}
             </div>
           </div>
-          {!isNew && detail && <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="sr" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} />}
+          {!isNew && detail && <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="sr" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} altre={altreMosse} />}
           {modelloDelPreventivo}
           {/* Duplica come revisione: crea copia del preventivo come nuova
               revisione (parent_id linked). Utile per "Cliente vuole 3 offerte

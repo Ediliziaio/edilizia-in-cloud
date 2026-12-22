@@ -74,7 +74,7 @@ const STATUS_LABELS: Record<string, { label: string; className: string }> = {
 
 const SR_STATO_LABELS: Record<string, string> = {
   bozza: "Bozza",
-  da_consegnare: "Da consegnare",
+  da_consegnare: "Pronto da inviare",
   consegnato: "Consegnato",
   in_valutazione: "In valutazione",
   accettato: "Accettato",
