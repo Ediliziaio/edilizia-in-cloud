@@ -6,6 +6,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 
 export type TipoMovimentoTfr = "liquidazione" | "anticipo";
@@ -77,11 +78,13 @@ export function useAnnullaMovimentoTfr() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await db
+      const { data, error } = await db
         .from("cg_tfr_movimenti")
         .update({ annullato_il: new Date().toISOString() })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => invalidaCg(qc),
   });

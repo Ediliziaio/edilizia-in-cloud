@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, addMonths, addQuarters, addYears, differenceInMonths } from "date-fns";
 import { it } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { toast } from "@/hooks/use-toast";
 import { calculateNetFromGross } from "@/lib/vatUtils";
 import { queryKeys } from "@/lib/queryKeys";
@@ -265,8 +267,9 @@ export function useCompanyCostsMutations({
       };
 
       if (editingCostId) {
-        const { error } = await supabase.from("company_costs").update({ ...basePayload, due_date: normalized.dueDate }).eq("id", editingCostId);
+        const { data: modificate, error } = await supabase.from("company_costs").update({ ...basePayload, due_date: normalized.dueDate }).eq("id", editingCostId).select("id");
         if (error) throw error;
+        pretendiRigheToccate(modificate);
 
         // Generate missing future occurrences — bulk INSERT (1 query check + 1 INSERT)
         let additionalCreated = 0;
@@ -382,12 +385,16 @@ export function useCompanyCostsMutations({
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("company_costs").delete().eq("id", id);
+      const { data, error } = await supabase.from("company_costs").delete().eq("id", id).select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => {
       invalidateCosts();
       toast({ title: "Costo eliminato" });
+    },
+    onError: (error) => {
+      toast({ title: "Errore nell'eliminazione", description: messaggioErrore(error), variant: "destructive" });
     },
   });
 
@@ -413,9 +420,11 @@ export function useCompanyCostsMutations({
 
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error } = await supabase.from("company_costs").delete().in("id", ids);
+      const { data, error } = await supabase.from("company_costs").delete().in("id", ids).select("id");
       if (error) throw error;
-      return ids.length;
+      pretendiRigheToccate(data);
+      // Quelli davvero eliminati: alcuni possono restare perché protetti.
+      return data.length;
     },
     onSuccess: (count) => {
       invalidateCosts();
