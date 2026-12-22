@@ -277,6 +277,15 @@ export default function StepComputo({ progettoId, initialComputo, initialDirty =
             ].filter(Boolean).join(" · ")}
           </span>
           <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={scriviDalLocale}>{t("Scrivi le quantità")}</Button>
+          {/* Prima di scrivere si vede dove: una voce presa per sbaglio si nota qui, non nel totale. */}
+          <span className="w-full space-y-0.5 text-emerald-900">
+            {dalLocale.map((q) => (
+              <span key={q.id} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate">{computo.find((v) => v.id === q.id)?.descrizione}</span>
+                <span className="shrink-0 font-medium tabular-nums">{numeroLocale(q.quantita)} m²</span>
+              </span>
+            ))}
+          </span>
         </p>
       )}
 

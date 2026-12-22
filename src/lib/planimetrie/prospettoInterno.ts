@@ -38,7 +38,7 @@ export interface PareteLocale {
   dir: Punto;
   interno: Punto;
   muriId: string[];
-  /** Non parallela agli assi della pianta. */
+  /** Né parallela né perpendicolare alle altre pareti: un bagno disegnato girato di 10° resta squadrato. */
   obliqua: boolean;
 }
 
@@ -144,6 +144,8 @@ export interface ProspettoParete {
   /** Altezza del rivestimento del locale, se c'è. */
   altezzaRivestimento?: number;
   altezzaStimata: boolean;
+  /** Ciò che oggi sta su questa parete e il progetto toglie: sanitari da smontare, attacchi da eliminare, vani da chiudere. */
+  daTogliere?: { elementi: ElementoInParete[]; punti: PuntoInParete[]; aperture: Array<AperturaInParete & { sostituita: boolean }> };
 }
 
 export interface OpzioniProspettoInterno {
@@ -185,6 +187,36 @@ function latoDelMuro(m: Muro, a: Punto, dir: Punto, L: number): [number, number]
   return fino - da > 1 ? [da, fino] : null;
 }
 
+/** Quanto l'asse del muro sta dentro la stanza (cm): il perimetro è a zero o fuori, un muretto addossato è dentro. */
+const dentroLaStanza = (m: Muro, a: Punto, dir: Punto) => { const r = meno(m.p1, a); return r.x * dir.y - r.y * dir.x; };
+
+/**
+ * I muri che FANNO la parete: quelli sulla linea del contorno. Un muretto o una controparete addossati
+ * dentro la stanza sono un'altra cosa (li elenca `muretti`): non ne cambiano né l'altezza né i m².
+ */
+function muriDelContorno(muri: Muro[], a: Punto, dir: Punto): Muro[] {
+  const sulFilo = muri.filter(m => dentroLaStanza(m, a, dir) <= 2);
+  return sulFilo.length ? sulFilo : muri;
+}
+
+/** Sotto questa altezza è un gradino, non una parete (cm). */
+const ALTEZZA_GRADINO = 60;
+
+/**
+ * L'altezza della parete è quella dei muri che ne coprono la parte più lunga. Il gradino di una
+ * doccia che prosegue un risvolto non lo abbassa: conta solo se lì non c'è nient'altro.
+ */
+function altezzaDellaParete(muri: Muro[], a: Punto, dir: Punto, L: number, massima: number): number {
+  const lunghezze = new Map<number, number>();
+  for (const m of muri) {
+    const t = latoDelMuro(m, a, dir, L);
+    if (t && m.altezza > 0) lunghezze.set(m.altezza, (lunghezze.get(m.altezza) ?? 0) + t[1] - t[0]);
+  }
+  const pareti = [...lunghezze].filter(([h]) => h >= ALTEZZA_GRADINO);
+  const scelta = (pareti.length ? pareti : [...lunghezze]).sort((x, y) => y[1] - x[1] || y[0] - x[0])[0]?.[0];
+  return scelta ? Math.min(massima, scelta) : massima;
+}
+
 /** Le pareti del locale, già ordinate e nominate. */
 export function paretiDelLocale(locale: Locale, stato: Pick<StatoPianta, "muri" | "aperture">): PareteLocale[] {
   const pts = contornoOrario(locale.contorno);
@@ -203,14 +235,18 @@ export function paretiDelLocale(locale: Locale, stato: Pick<StatoPianta, "muri" 
     const c = (l.a.y + l.b.y) / 2 - (lati[m].a.y + lati[m].b.y) / 2;
     return c > 0.5 || (Math.abs(c) <= 0.5 && l.a.x + l.b.x < lati[m].a.x + lati[m].b.x) ? i : m;
   }, 0);
+  // La squadra del locale: la direzione su cui (o a 90° dalla quale) corre più parete.
+  const inSquadra = (d: Punto, e: Punto) => Math.abs(dot(d, e)) < 0.02 || Math.abs(d.x * e.y - d.y * e.x) < 0.02;
+  const squadra = lati.map(l => ({ dir: l.dir, cm: lati.reduce((s, x) => s + (inSquadra(l.dir, x.dir) ? x.lunghezza : 0), 0) }))
+    .reduce((m, x) => x.cm > m.cm + 0.5 || (Math.abs(x.cm - m.cm) <= 0.5 && inSquadra(x.dir, { x: 1, y: 0 }) && !inSquadra(m.dir, { x: 1, y: 0 })) ? x : m).dir;
   return lati.map((_, k) => {
-    const l = lati[(primo + k) % lati.length];
+    const l = lati[(primo + k) % lati.length], contorno = muriDelContorno(l.muri, l.a, l.dir);
     return {
       indice: k, lettera: lettera(k), a: l.a, b: l.b, lunghezza: r1(l.lunghezza), dir: l.dir,
       interno: { x: l.dir.y, y: -l.dir.x },
-      altezza: Math.min(locale.altezza, ...l.muri.map(m => m.altezza).filter(h => h > 0)) || locale.altezza,
-      muriId: l.muri.map(m => m.id),
-      obliqua: Math.abs(l.dir.x) > 0.02 && Math.abs(l.dir.y) > 0.02,
+      altezza: altezzaDellaParete(contorno, l.a, l.dir, l.lunghezza, locale.altezza),
+      muriId: contorno.map(m => m.id),
+      obliqua: !inSquadra(l.dir, squadra),
     };
   });
 }
@@ -350,6 +386,22 @@ const SANITARI_CON_ATTACCHI = new Set(["lavabo", "wc", "bidet", "doccia", "vasca
 /** Tutti i prospetti del locale, uno per parete. */
 export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: OpzioniProspettoInterno = {}): ProspettoParete[] {
   const pareti = paretiDelLocale(locale, stato);
+  const esito = alzatiDellePareti(locale, stato, opzioni, pareti);
+  // Un muro da demolire porta via i suoi vani: qui contano solo quelli da chiudere in un muro che resta.
+  const vivi = new Set(stato.muri.filter(m => m.stato !== "da_demolire").map(m => m.id));
+  const elementi = stato.elementi.filter(e => e.stato === "da_demolire").map((e): Elemento => ({ ...e, stato: "esistente" }));
+  const aperture = stato.aperture.filter(a => a.stato === "da_demolire" && vivi.has(a.muroId)).map((a): Apertura => ({ ...a, stato: "esistente" }));
+  if (!elementi.length && !aperture.length) return esito;
+  const prima = alzatiDellePareti(locale, { ...stato, elementi, aperture, superficiFiniture: [] }, { soloPuntiEspliciti: true }, pareti);
+  return esito.map((p, k) => {
+    const via = { elementi: prima[k].elementi.filter(e => !e.diProfilo && e.appoggiato !== false), punti: prima[k].punti,
+      // Un vano nuovo sopra quello vecchio è una sostituzione, non una chiusura.
+      aperture: prima[k].aperture.map(a => ({ ...a, sostituita: p.aperture.some(n => Math.min(n.u2, a.u2) - Math.max(n.u1, a.u1) > 1) })) };
+    return via.elementi.length || via.punti.length || via.aperture.length ? { ...p, daTogliere: via } : p;
+  });
+}
+
+function alzatiDellePareti(locale: Locale, stato: StatoPianta, opzioni: OpzioniProspettoInterno, pareti: PareteLocale[]): ProspettoParete[] {
   const elementi = elementiDelLocale(locale, stato);
   const ingombri = elementi.filter(e => !tipoPuntoDi(e)), simboli = elementi.filter(e => tipoPuntoDi(e));
   const hRiv = opzioni.altezzaRivestimentoCm ?? locale.finiture?.rivestimento?.altezza;
@@ -383,9 +435,11 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
 
   return pareti.map((parete, k) => {
     const L = parete.lunghezza;
+    /** Il muro della parete, o la controparete che la copre: porte, finestre e piastrelle possono stare su entrambi. */
+    const sullaParete = (m: Muro) => parete.muriId.includes(m.id) || (m.stato !== "da_demolire" && !!latoDelMuro(m, parete.a, parete.dir, L));
     const aperture: AperturaInParete[] = [];
     for (const m of stato.muri) {
-      if (!parete.muriId.includes(m.id)) continue;
+      if (!sullaParete(m)) continue;
       for (const ap of stato.aperture) {
         if (ap.muroId !== m.id || ap.stato === "da_demolire") continue;
         const t = tratto(ap, m, parete.a, parete.dir, L);
@@ -469,9 +523,9 @@ export function prospettiDelLocale(locale: Locale, stato: StatoPianta, opzioni: 
     }
     // Le superfici di finitura a parete (formato, fuga, verso) sono zone con piastrella propria.
     for (const s of stato.superficiFiniture ?? []) {
-      if (s.tipo !== "parete" || !parete.muriId.includes(s.muroId)) continue;
+      if (s.tipo !== "parete") continue;
       const m = stato.muri.find(x => x.id === s.muroId);
-      if (!m) continue;
+      if (!m || !sullaParete(m)) continue;
       // La faccia deve essere quella che guarda dentro il locale.
       const sinistra = { x: -(m.p2.y - m.p1.y), y: m.p2.x - m.p1.x };
       if ((dot(sinistra, parete.interno) > 0) !== (s.faccia === "sinistra")) continue;

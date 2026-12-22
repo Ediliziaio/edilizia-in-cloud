@@ -182,6 +182,8 @@ export function ricostruisciLocali(muri: Muro[], tolleranza = TOLLERANZA_CM): Co
   const assi = validi.map(m => ({ p1: { ...m.p1 }, p2: { ...m.p2 } }));
   for (let i = 0; i < validi.length; i++) {
     for (const capo of ["p1", "p2"] as const) {
+      // Un capo già sull'asse di un altro muro è a posto: in uno scalino di pochi centimetri due capi vicini si scambierebbero il posto.
+      if (validi.some((o, j) => j !== i && distanzaPuntoSegmento(validi[i][capo], o.p1, o.p2) <= tolleranza)) continue;
       for (let j = 0; j < validi.length; j++) {
         if (i === j) continue;
         const { punto } = proiezioneSulSegmento(assi[i][capo], validi[j].p1, validi[j].p2);
