@@ -77599,7 +77599,6 @@ const dizionario: Dizionario = {
   "Puoi incollarlo tutto in una clausola o dividerlo in più parti. I punti vuoti, come «____», diventano campi da riempire su ogni documento.": "Îl poți lipi tot într-o clauză sau îl poți împărți în mai multe părți. Locurile goale, ca „____”, devin câmpuri de completat pe fiecare document.",
   "Inizia a scrivere": "Începe să scrii",
   "Come esce, con dati d'esempio. I {n} campi da compilare escono come righe vuote.": "Cum arată, cu date de exemplu. Cele {n} câmpuri de completat apar ca linii goale.",
-  "Indirizzo del cliente": "Adresa clientului",
   "Nome della tua azienda": "Numele firmei tale",
   "Partita IVA della tua azienda": "Codul de TVA al firmei tale",
   "Indirizzo della tua azienda": "Adresa firmei tale",

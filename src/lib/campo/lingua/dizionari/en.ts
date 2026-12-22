@@ -77302,7 +77302,6 @@ const dizionario: Dizionario = {
   "Puoi incollarlo tutto in una clausola o dividerlo in più parti. I punti vuoti, come «____», diventano campi da riempire su ogni documento.": "You can paste it all into one clause or split it into several. Blanks such as “____” become fields to fill in on each document.",
   "Inizia a scrivere": "Start writing",
   "Come esce, con dati d'esempio. I {n} campi da compilare escono come righe vuote.": "How it looks, with sample data. The {n} fields to fill in appear as blank lines.",
-  "Indirizzo del cliente": "Customer address",
   "Nome della tua azienda": "Your company name",
   "Partita IVA della tua azienda": "Your company VAT number",
   "Indirizzo della tua azienda": "Your company address",

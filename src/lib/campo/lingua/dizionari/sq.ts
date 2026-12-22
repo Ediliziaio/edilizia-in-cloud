@@ -77579,7 +77579,6 @@ const dizionario: Dizionario = {
   "Puoi incollarlo tutto in una clausola o dividerlo in più parti. I punti vuoti, come «____», diventano campi da riempire su ogni documento.": "Mund ta ngjitësh të gjithën në një klauzolë ose ta ndash në disa pjesë. Vendet bosh, si «____», bëhen fusha për t'u plotësuar në çdo dokument.",
   "Inizia a scrivere": "Fillo të shkruash",
   "Come esce, con dati d'esempio. I {n} campi da compilare escono come righe vuote.": "Si del, me të dhëna shembull. {n} fushat për t'u plotësuar dalin si vija bosh.",
-  "Indirizzo del cliente": "Adresa e klientit",
   "Nome della tua azienda": "Emri i firmës sate",
   "Partita IVA della tua azienda": "NIPT-i i firmës sate",
   "Indirizzo della tua azienda": "Adresa e firmës sate",

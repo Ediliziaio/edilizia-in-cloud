@@ -77302,7 +77302,6 @@ const dizionario: Dizionario = {
   "Puoi incollarlo tutto in una clausola o dividerlo in più parti. I punti vuoti, come «____», diventano campi da riempire su ogni documento.": "Puedes pegarlo entero en una cláusula o dividirlo en varias partes. Los huecos, como «____», se convierten en campos para rellenar en cada documento.",
   "Inizia a scrivere": "Empezar a escribir",
   "Come esce, con dati d'esempio. I {n} campi da compilare escono come righe vuote.": "Cómo sale, con datos de ejemplo. Los {n} campos por rellenar salen como líneas en blanco.",
-  "Indirizzo del cliente": "Dirección del cliente",
   "Nome della tua azienda": "Nombre de tu empresa",
   "Partita IVA della tua azienda": "NIF de tu empresa",
   "Indirizzo della tua azienda": "Dirección de tu empresa",
