@@ -262,6 +262,9 @@ export function useF24(anno?: number) {
       return data.versione;
     },
     canEdit,
+    // Chiudere e riaprire un mese resta dell'amministratore (fiscalita_verifica_scrittura). Lo studio tiene il
+    // registro ma non legge lo stato dei mesi: gli si diceva «Aperto» anche per un mese chiuso.
+    canCloseMonth: canEdit && permissions.isAdmin,
     isError: f24Query.isError,
     refetch: f24Query.refetch,
     isLoading: f24Query.isLoading,

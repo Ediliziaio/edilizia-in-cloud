@@ -324,6 +324,16 @@ it("chi può solo leggere non vede pulsanti che gli darebbero errore", async () 
   expect(screen.queryByRole("button", { name: "Elimina scrittura" })).toBeNull();
 });
 
+it("l'indirizzo che apre una scrittura nuova non la apre a chi può solo leggere", async () => {
+  apri("scritture&nuova=scrittura");
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  cleanup();
+  state.puoScrivere = false;
+  apri("scritture&nuova=scrittura");
+  expect(await screen.findByText(/Hai la sola consultazione/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
 it("se il permesso non risponde i pulsanti restano: decide il server", async () => {
   state.puoScrivere = null;
   apri("scritture");

@@ -857,7 +857,7 @@ function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyI
           }
           setStampa(htmlLibroGiornale({ azienda: intestazione, scritture: lette.data, conti, dal, al, definitiva: true }));
         }} />
-      <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
+      <NuovaScrittura key={rettifica?.id ?? "nuova"} open={puoScrivere && (nuova || !!rettifica)} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
         dataProposta={dataPropostaScrittura(anno, esercizio, oggi())}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
       <StornaScrittura key={storno?.id ?? "nessuna"} scrittura={storno} esercizio={esercizio} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}

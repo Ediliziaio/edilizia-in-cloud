@@ -135,7 +135,7 @@ function Content({
           key={`${f.companyId}:${p.anno}:${p.mese}`}
           anno={p.anno}
           mese={p.mese}
-          canManage={f.canEdit}
+          canManage={f.canCloseMonth}
         />
       )}
       {view === "ritenute_bancarie" ? (

@@ -119,6 +119,7 @@ import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudi
 import { useAccountantRevocationWatch } from "@/hooks/accountant/useAccountantRevocationWatch";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementMode";
+import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Voci del menu laterale (25/11/2026): righe da 28px, testo 11,5px, icone 14px, per
@@ -359,41 +360,6 @@ const COMMERCIALISTA_ALLOWED_AREA_IDS = new Set([
   "area_cantieri",
   "area_finanza",
   "area_persone",
-]);
-
-const COMMERCIALISTA_ALLOWED_URLS = new Set([
-  // Cruscotto
-  "/azienda",
-  "/azienda/cruscotto",
-  // Controllo gestione
-  "/azienda/controllo-gestione",
-  // Cantieri & Lavori
-  "/azienda/ordini",
-  "/azienda/magazzino",
-  "/azienda/clienti",
-  "/azienda/subappaltatori",
-  // Manodopera e Mezzi: al commercialista resta la sola scheda Subappaltatori
-  // (operai e mezzi sono spenti nei suoi permessi).
-  "/azienda/manodopera",
-  // "/azienda/firma-elettronica" rimosso — richiede ora canViewFirmaElettronica (non per il commercialista).
-  "/azienda/assistenza",
-  "/azienda/manutenzione",
-  "/azienda/calendario",
-  "/azienda/sicurezza-cantiere",
-  "/azienda/giornale-lavori",
-  // Finanza
-  "/azienda/documenti",
-  "/azienda/fatturazione",
-  "/azienda/scadenzario",
-  "/azienda/prima-nota",
-  "/azienda/contabilita-generale",
-  "/azienda/tesoreria",
-  "/azienda/costi",
-  "/azienda/previsionale",
-  // Persone & HR
-  "/azienda/personale",
-  // NB: "/azienda/personale/portale" rimosso — la gestione Portale corsi richiede
-  // ora canManagePortal (il commercialista esterno non deve gestirla).
 ]);
 
 /* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
@@ -1558,16 +1524,7 @@ function useCompanyLayoutTenantSetup(){
   useEffect(() => {
     if (!isCommercialistaMode) return;
     const path = location.pathname;
-    // Match esatto sull'URL principale (ignora query string + sotto-segmenti
-    // appartenenti alla stessa pagina)
-    const baseUrl = path.split("?")[0];
-    const isAllowed =
-      COMMERCIALISTA_ALLOWED_URLS.has(baseUrl) ||
-      // Sotto-pagine consentite (es. /azienda/ordini/123 → ok perché /azienda/ordini è in lista)
-      Array.from(COMMERCIALISTA_ALLOWED_URLS).some(
-        (allowed) => baseUrl.startsWith(allowed + "/") && allowed !== "/azienda",
-      );
-    if (!isAllowed) {
+    if (!paginaApertaAlCommercialista(path)) {
       // commercialistaSearch è ricalcolato via useMemo: usiamo il valore
       // corrente leggendo da location.search direttamente per evitare
       // false-positive double-fire del useEffect.
