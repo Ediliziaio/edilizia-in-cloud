@@ -1,3 +1,4 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { describeTaskChanges, logTaskActivity } from "@/lib/taskActivityLog";
 import { getTaskStatusEventType, getTaskStatusTransitionDescription } from "@/lib/taskStatuses";
 import { TaskCorrelationPicker, type RelatedPatch } from "@/components/attivita/TaskCorrelationPicker";
@@ -26,6 +27,7 @@ import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
   format, isToday, isBefore, startOfDay, addDays, differenceInCalendarDays,
@@ -739,7 +741,9 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
               </div>
             </details>
             <details open={!editingTask && !!(internal || formOrder || formCollegamento)} className="rounded-xl border bg-muted/20 p-3">
-            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}</summary>
+            <summary className="cursor-pointer text-sm font-medium">{tr("Collegamenti e organizzazione")}
+              {formCollegamento && <span className="ml-2 break-words text-primary">{formCollegamento.etichetta}</span>}
+            </summary>
             <section className="mt-3 grid gap-3 sm:grid-cols-2" aria-label={tr("Collegamenti e organizzazione")}>
               {companyId && dialogOpen && <Suspense fallback={null}><TaskLinks key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra}/></Suspense>}
               {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
@@ -853,27 +857,27 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     flushSync(() => setAggiuntaAperta(true));
     quickAddRef.current?.focus();
   };
-  const [priorityFilter, setPriorityFilter] = useState(initial?.priorityFilter ?? "all");
+  const [priorityFilter, setPriorityFilter] = useViewPreference<string>("agenda.priority", "all", undefined, initial?.priorityFilter);
   const [searchQuery, setSearchQuery] = useState(initial?.searchQuery ?? "");
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
-  const [compact, setCompact] = useState(initial?.compact ?? (vista === "elenco" || vista==="agenda"));
+  const [compact, setCompact] = useViewPreference<boolean>("agenda.compact", vista === "elenco" || vista==="agenda", undefined, initial?.compact);
   // Modalità selezione multipla: di default la card mostra SOLO il cerchio
   // "completa"; il checkbox di selezione compare unicamente in questa modalità,
   // così l'utente non vede mai due controlli (cerchio + quadrato) insieme.
   const [selectionMode, setSelectionMode] = useState(false);
-  const [groupBy, setGroupBy] = useState<GroupBy>(initial?.groupBy ?? "none");
+  const [groupBy, setGroupBy] = useViewPreference<GroupBy>("agenda.group", "none", GROUP_OPTIONS.map(g => g.value), initial?.groupBy);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   // Mobile: le opzioni di raggruppamento stanno in un pannello.
   const [filtriAperti, setFiltriAperti] = useState(false);
 
   const canLinkOrder = !platform && (isAdmin || canEditOrders);
 
-  const [areaView, setAreaView] = useState(initial?.areaView ?? "all");
+  const [areaView, setAreaView] = useViewPreference<string>("agenda.area", "all", undefined, initial?.areaView);
   const draft = useTaskDraft(JSON.stringify([scope,areaView,calendarDate,solaLettura]));
   const {text:quickAddTitle, edit:setQuickAddTitle} = draft;
-  const [ordering, setOrdering] = useState(initial?.ordering ?? "priority");
+  const [ordering, setOrdering] = useViewPreference<string>("agenda.order", "priority", ["priority","due","order"], initial?.ordering);
   const [lastFocus, setLastFocus] = useState(focusRequest);
   if (lastFocus !== focusRequest) {
     setLastFocus(focusRequest);
@@ -1216,6 +1220,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               {isDone ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
             </button>
           )}
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
           {/* Title */}
           <button draggable={!!calendarDrag && canManage && !isDone && !blocked && (isAdmin || !t.ufficio_id || t.created_by === user?.id)}
             onDragStart={event => {
@@ -1228,6 +1233,13 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             }}
             onDragEnd={() => { if (calendarDrag) calendarDrag.current = null; }}
             ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" className={`min-w-0 flex-1 break-words py-1 text-left ${isDone ? "line-through text-muted-foreground" : ""}`} onClick={() => openEdit(t)}>{t.title}</button>
+          {collegata && (hrefCollegata ? (
+            <Link to={hrefCollegata} onClick={e => { e.stopPropagation(); ricorda(t.id); }}
+              className="max-w-[52%] truncate text-xs font-medium text-primary hover:underline" title={collegata.testo}>
+              {collegata.testo}
+            </Link>
+          ) : <span className="max-w-[52%] truncate text-xs text-muted-foreground" title={collegata.testo}>{collegata.testo}</span>)}
+          </div>
           {indicators}
           {columns.order&&<span style={{width:columns.width}} className="hidden min-w-0 truncate text-xs text-muted-foreground lg:block" title={t.order?.order_code}>{t.order?.order_code || (t.order_id ? tr("Commessa") : "—")}</span>}
           {columns.status&&<span className={cn("hidden w-24 rounded-md border py-1 text-center text-xs sm:block",stCfg.className)}>{tr(stCfg.label)}</span>}
@@ -1809,7 +1821,7 @@ export function TabAttivita({ openTeam, teamContent }: {
   const tr = useT();
   const [addTaskDate, setAddTaskDate] = useState<AddTaskRequest | null>(null);
   const [calendarDate, setCalendarDate] = useState<string | null>(initial?.calendarDate ?? null);
-  const [taskFilter, setTaskFilter] = useState<TaskFilter>(initial?.filter ?? "tutte");
+  const [taskFilter, setTaskFilter] = useViewPreference<TaskFilter>("agenda.filter", "tutte", ["tutte","oggi","scadute","settimana","senza-data","completate","attesa","revisione"], initial?.filter);
   const [openTaskRequest, setOpenTaskRequest] = useState<{ id: string; requestId: number } | null>(null);
   const [paramsVista, cambiaVista] = useSearchParams();
   const viste = [
@@ -1822,8 +1834,9 @@ export function TabAttivita({ openTeam, teamContent }: {
   const calendarDrag = useRef<((date: string) => void) | null>(null);
   const teamProjects = teamActive && !paramsVista.has("attivita") &&
     (paramsVista.get("vista") === "gantt" || paramsVista.get("vista") === "progetti");
-  const [calendarWidth, setCalendarWidth] = useState(34);
-  const [mobileAgenda, setMobileAgenda] = useState(true);
+  const [calendarWidth, setCalendarWidth] = useViewPreference<number>("agenda.width", 34, n => n === 0 || (n >= 30 && n <= 48));
+  const [lastWidth, setLastWidth] = useViewPreference<number>("agenda.lastWidth", 34, n => n >= 30 && n <= 48);
+  const [mobileAgenda, setMobileAgenda] = useViewPreference<boolean>("agenda.mobile", true);
   const [approvareAperto, setApprovareAperto] = useState(false);
   const requestSequence = useRef(0);
   const taskQuery = useDashboardTasks();
@@ -1887,9 +1900,9 @@ export function TabAttivita({ openTeam, teamContent }: {
         </button>)}
         {vista === "agenda" && <div className="ms-auto hidden items-center gap-2 xl:flex">
           {calendarWidth > 0 && <input type="range" min={30} max={48} aria-label="Larghezza calendario"
-            className="w-20 accent-primary" value={calendarWidth} onChange={e => setCalendarWidth(Number(e.target.value))}/>}
+            className="w-20 accent-primary" value={calendarWidth} onChange={e => { setCalendarWidth(Number(e.target.value)); setLastWidth(Number(e.target.value)); }}/>}
           <button type="button" className={taskViewButton} aria-expanded={calendarWidth > 0}
-            onClick={() => setCalendarWidth(w => w ? 0 : 34)}><CalendarDays className="size-4"/>{tr("Calendario")}</button>
+            onClick={() => setCalendarWidth(w => w ? 0 : lastWidth)}><CalendarDays className="size-4"/>{tr("Calendario")}</button>
         </div>}
       </nav>
       {(vista === "progetti" || vista === "pipeline" || teamProjects) && <div className="flex flex-wrap gap-1" role="group" aria-label={tr("Vista")}>
@@ -2182,6 +2195,9 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const seesRegia = isAdmin || (!permessiInCaricamento && canViewTeamTasks);
   const vedeEccezioni = isAdmin || (!permessiInCaricamento && (canViewOrders || canManageSuppliers || canManagePayments));
   const [searchParams, setSearchParams] = useSearchParams();
+  useOperationalViewMemory("attivita", [
+    "tab", "vista", "vistaPersonale", "vistaRegia", "attivita", "commenti", "scheda", "progetto", "persona", "giorno",
+  ], { nonRicordare: ["attivita", "commenti", "scheda", "progetto", "persona", "giorno"] });
   const accesso = useQuery({
     queryKey: ["registro-accesso", companyId, user?.id, role],
     enabled: role === "company_staff" && !!user?.id,
@@ -2216,7 +2232,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
   const handleTabChange = (tab: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      // Rientrando nelle attività personali si riparte sempre dall’agenda.
+      // Mantieni distinta la vista personale da quella del team.
       if (activeTab === "attivita" || activeTab === "regia") {
         const saved = activeTab === "attivita" ? "vistaPersonale" : "vistaRegia";
         if (prev.has("vista")) next.set(saved, prev.get("vista")!);
@@ -2225,8 +2241,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
       }
       if (tab === "attivita" || tab === "regia") {
         const saved = tab === "attivita" ? "vistaPersonale" : "vistaRegia";
-        if (tab==="attivita") next.set("vista","agenda");
-        else if (next.has(saved)) next.set("vista", next.get(saved)!);
+        if (next.has(saved)) next.set("vista", next.get(saved)!);
         else next.delete("vista");
         next.delete(saved);
       }

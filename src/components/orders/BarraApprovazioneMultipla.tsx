@@ -11,15 +11,20 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { approvaRapportini, type EsitoApprovazione } from "@/lib/campo/approvaMolti";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
 export type RapportinoScelto = { id: string; orderId: string; etichetta: string };
 
-export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }: {
+export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito, onInCorso, inFondo = false }: {
   scelti: RapportinoScelto[];
   onSvuota: () => void;
   onApri: (id: string) => void;
   /** Dopo ogni lotto: rilegge l'elenco. */
   onFinito: () => void;
+  /** Chi la contiene non deve chiudersi, né lasciar cambiare le scelte, a metà lotto. */
+  onInCorso?: (inCorso: boolean) => void;
+  /** In fondo a un pop-up: il pulsante sta a destra e il bordo sopra. */
+  inFondo?: boolean;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -37,6 +42,7 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }
     fermo.current = false;
     setEsiti(null);
     setAvanzamento({ fatti: 0, totale: lotto.length });
+    onInCorso?.(true);
     const fatti: EsitoApprovazione[] = [];
     // Uno alla volta: «Ferma» ha effetto prima del prossimo, quello in corso si conclude.
     for (const r of lotto) {
@@ -50,14 +56,17 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }
     setEsiti({ esiti: fatti, fermato: fermo.current && fatti.length < lotto.length, nomi: new Map(lotto.map((r) => [r.id, r.etichetta])) });
     onSvuota();
     onFinito();
+    onInCorso?.(false);
   };
+  const bordo = inFondo ? "rounded-lg border" : "border-b";
 
+  // «Ferma» non sta dove c'era «Approva»: un doppio clic fermerebbe il lotto appena partito.
   if (avanzamento) {
     return (
-      <div role="status" className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+      <div role="status" className={cn("flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900", bordo, inFondo && "flex-row-reverse justify-end")}>
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
         <span className="font-medium tabular-nums">{t("Fatti {fatti} di {totale}", { fatti: n(avanzamento.fatti), totale: n(avanzamento.totale) })}</span>
-        <Button type="button" size="sm" variant="outline" className="ml-auto h-8" onClick={() => { fermo.current = true; }}>{t("Ferma")}</Button>
+        <Button type="button" size="sm" variant="outline" className={cn("h-8", !inFondo && "ml-auto")} onClick={() => { fermo.current = true; }}>{t("Ferma")}</Button>
       </div>
     );
   }
@@ -67,7 +76,7 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }
   return (
     <>
       {esiti && (
-        <div role="status" className="space-y-1.5 border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+        <div role="status" className={cn("space-y-1.5 border-slate-200 bg-slate-50 px-3 py-2 text-sm", bordo)}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t("{n} approvati", { n: n(approvati) })}</span>
             {saltati.length > 0 && <span className="inline-flex items-center gap-1.5 font-medium text-amber-700"><TriangleAlert className="h-4 w-4" aria-hidden="true" />{t("{n} lasciati in attesa", { n: n(saltati.length) })}</span>}
@@ -90,11 +99,11 @@ export function BarraApprovazioneMultipla({ scelti, onSvuota, onApri, onFinito }
         </div>
       )}
       {scelti.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-blue-50/60 px-3 py-2">
-          <Button type="button" size="sm" className="h-8" onClick={() => void avvia()}>
+        <div className={inFondo ? "flex flex-row-reverse items-center gap-2" : "flex flex-wrap items-center gap-2 border-b border-slate-200 bg-blue-50/60 px-3 py-2"}>
+          <Button type="button" size={inFondo ? "default" : "sm"} className={inFondo ? undefined : "h-8"} onClick={() => void avvia()}>
             {scelti.length === 1 ? t("Approva 1 rapportino") : t("Approva {n} rapportini", { n: n(scelti.length) })}
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="h-8" onClick={onSvuota}>{t("Togli la selezione")}</Button>
+          {!inFondo && <Button type="button" size="sm" variant="ghost" className="h-8" onClick={onSvuota}>{t("Togli la selezione")}</Button>}
         </div>
       )}
     </>

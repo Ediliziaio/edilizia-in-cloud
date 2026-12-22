@@ -35560,7 +35560,9 @@ var bozzaComputoSchema = external_exports.object({
     pagamenti: external_exports.boolean().default(true),
     detrazione: external_exports.boolean().default(true),
     contrattuali: external_exports.boolean().default(true),
-    firme: external_exports.boolean().default(true)
+    firme: external_exports.boolean().default(true),
+    /** Note, inclusioni, esclusioni e tempi (22/12/2026): prima si spegnevano solo insieme a rate e contratto, con `mostraCondizioni`. */
+    note: external_exports.boolean().default(true)
   }).prefault({}),
   capitoliEsclusiPdf: external_exports.array(external_exports.string().max(300)).max(200).default([]),
   detrazione: external_exports.object({

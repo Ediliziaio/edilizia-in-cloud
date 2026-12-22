@@ -1,7 +1,9 @@
-import { anomalieCella, periodoMensile, type RigaMensile } from "./hrMensile";
+import { anomalieCella, causaleGiornata, periodoMensile, type RigaMensile } from "./hrMensile";
 import type { DailyHoursLine, DailyHoursUnassigned } from "@/lib/orders/dailyHours";
 import type { OstacoloHrMensile } from "@/hooks/useHrMensile";
 import type { HrExportPackage, HrExportColumn, HrExportTable } from "./hrExportDocuments";
+import type { Holiday } from "./calendarioLavorativo";
+import { preparaFoglioPresenze } from "./hrFoglioPresenze";
 import { statoPresenzaHr } from "./presenze";
 
 export type DestinatarioHrExport = "consulente" | "commercialista" | "cantiere" | "anagrafica";
@@ -19,6 +21,8 @@ export interface InputPacchettoHr {
   unassigned: DailyHoursUnassigned[]; orders: Map<string, string>; sites: Map<string, string>;
   canReadSites: boolean; canReadCosts: boolean; obstacles: OstacoloHrMensile[];
   preflightComplete: boolean;
+  /** Calendario dell'azienda: patrono e chiusure in grigio sul foglio presenze. */
+  festivita?: readonly Holiday[];
 }
 
 export function preparaPacchettoHr(input: InputPacchettoHr): HrExportPackage {
@@ -114,11 +118,11 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
     const cantiereAttesa = arrotonda(cella.oreCantiere.filter(x => x.pending).reduce((n, x) => n + x.hours, 0));
     giornate.push({ profiloId: r.persona.id, cognome: r.persona.cognome, nome: r.persona.nome,
       data, ordinarie: valido ? Math.round((totale - extra) * 100) / 100 : null,
-      straordinarie: extra, totale, causale: g ? statoPresenzaHr(g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
+      straordinarie: extra, totale, causale: g ? statoPresenzaHr(causaleGiornata(cella) ?? g.stato).label : richieste.map(x => statoPresenzaHr(x.tipo).label).join(", ") || "Da consolidare",
       oreCausale: richiestaSingola.length === 1 ? numero(richiestaSingola[0].ore_richieste) : null,
       cantiere: cella.oreCantiere.length ? cantiereApprovate : null,
       cantiereAttesa: cella.oreCantiere.length ? cantiereAttesa : null,
-      fonte: g ? "Giornata HR consolidata" : cella.oreCantiere.length ? "Rilevata dai rapportini di cantiere" : "Da consolidare",
+      fonte: g ? g.source === "campo" ? "Rapportino approvato" : "Giornata HR consolidata" : cella.oreCantiere.length ? "Rilevata dai rapportini di cantiere" : "Da consolidare",
       verifica: [...new Set(motivi)].join(" · "),
       registrata: g ? 1 : 0, rilevata: 1, segnalata: motivi.length ? 1 : 0 });
   }
@@ -199,7 +203,12 @@ function costruisciPacchetto(input: InputPacchettoHr): HrExportPackage {
       col("data", "Data", "date", 16), col("commessa", "Commessa", "text", 45)], rows: verifiche });
     if (!input.preflightComplete) notes.push("Il controllo completo di chiusura non è disponibile o è parziale. Le informazioni esportate non attestano la validazione del mese.");
   }
+  const foglio = recipient !== "consulente" ? undefined : preparaFoglioPresenze({
+    month: input.month, rows, oggi, controlloCompleto: input.preflightComplete, festivita: input.festivita,
+    codici: new Map(people.map(p => [p.id, p.matricola?.trim() || p.codice_fiscale?.trim() || ""])),
+    mancanti: new Set(input.obstacles.filter(o => o.tipo === "giornata_mancante" && o.profilo_id && o.data).map(o => `${o.profilo_id}|${o.data}`)),
+  });
   const destinatari: Record<DestinatarioHrExport, string> = { consulente: "Consulente del lavoro", commercialista: "Commercialista — manodopera", cantiere: "Responsabile di cantiere", anagrafica: "Anagrafica del personale" };
   return { companyName: input.companyName, month: input.month, state: input.state, revision: input.revision,
-    recipient: destinatari[recipient], generatedAt: input.generatedAt, notes, tables };
+    recipient: destinatari[recipient], generatedAt: input.generatedAt, notes, tables, ...(foglio ? { foglio } : {}) };
 }

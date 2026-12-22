@@ -55,14 +55,24 @@ describe("manutenzione e lavoro", () => {
     expect(JSON.stringify(r)).not.toContain("{{");
   });
   it("il canone esce solo a chi può vedere gli importi", () => {
-    const contratto = { nome_contratto: "Caldaia", data_inizio: "2027-01-10", data_scadenza: null as string | null, importo_canone: 120, tipo_fatturazione: "annuale", rinnovo_automatico: false };
+    const contratto = { nome_contratto: "Caldaia", data_inizio: "2027-01-10", data_scadenza: null as string | null, importo_canone: 120 as number | null, tipo_fatturazione: "annuale", rinnovo_automatico: false };
     const impianto = { tipo_impianto: "Caldaia", marca: null as string | null, modello: null as string | null, matricola: null as string | null, customer: { first_name: "Mario", last_name: "Rossi" } };
     expect(datiContrattoManutenzione({ contratto, impianto, conImporto: true }).documento.economico.righe[0].valore).toContain("120");
     expect(datiContrattoManutenzione({ contratto, impianto, conImporto: false }).documento.economico.righe[0].valore).toBe("__________");
     expect(datiContrattoManutenzione({ contratto, impianto, conImporto: false }).iniziali).toEqual({ data_inizio: "2027-01-10" });
+    // Un canone non ancora scritto resta da riempire: «0,00 €» su un contratto da firmare direbbe che è gratis.
+    const senzaCanone = datiContrattoManutenzione({ contratto: { ...contratto, importo_canone: null }, impianto, conImporto: true });
+    expect(senzaCanone.documento.economico.righe[0].valore).toBe("__________");
+    expect(senzaCanone.iniziali).toEqual({ data_inizio: "2027-01-10" });
     expect(datiContrattoLavoro({ nome: "Anna", cognome: "Bianchi", codice_fiscale: "CF", data_assunzione: "2027-01-11" }).iniziali)
       .toEqual({ codice_fiscale: "CF", codice_fiscale_lavoratore: "CF", data_assunzione: "2027-01-11", data_inizio: "2027-01-11" });
     expect(datiContrattoLavoro({ nome: "Anna", cognome: "Bianchi" }).documento.committente.nome).toBe("Anna Bianchi");
+  });
+  it("del rinnovo dice solo che è previsto, come la spunta della scheda: mai che è automatico", () => {
+    const contratto = { nome_contratto: "Caldaia", data_inizio: "2027-01-10", data_scadenza: "2028-01-09", importo_canone: 120, tipo_fatturazione: "annuale" };
+    const righe = (rinnovo_automatico: boolean) => datiContrattoManutenzione({ contratto: { ...contratto, rinnovo_automatico }, impianto: null, conImporto: true }).documento.cantiere;
+    expect(righe(true)).toContainEqual(["Rinnovo", "previsto"]);
+    expect(righe(false).map(([nome]) => nome)).not.toContain("Rinnovo");
   });
 });
 

@@ -58,8 +58,29 @@ export function perScadenza<R extends RigaExport>(righe: readonly R[]): Array<{ 
   }));
 }
 
-/** Il residuo si aggiunge solo se una rata è già pagata in parte: se no sono due colonne uguali. */
-export const colonneRiba = (righe: readonly RigaExport[], conModalita = false): ChiaveExport[] => [
-  "data", "controparte", "numero", "cantiere", "lavorazione", ...(conModalita ? ["modalita" as const] : []), "importo",
-  ...(righe.some(r => r.residuo !== r.importo) ? ["residuo" as const] : []), "stato",
-];
+/** Dalle colonne in vista nell'elenco a quelle del file. */
+const NEL_FILE: Record<string, ChiaveExport> = {
+  scadenza: "data", fornitore: "controparte", fattura: "numero", cantiere: "cantiere", lavorazione: "lavorazione",
+  modalita: "modalita", importo: "importo", residuo: "importo", stato: "stato", note: "note",
+};
+const DI_SERIE = ["scadenza", "fornitore", "fattura", "cantiere", "lavorazione", "residuo", "stato"];
+
+/**
+ * Il file ha le colonne dell'elenco, nello stesso ordine. Il residuo si aggiunge solo se una rata è
+ * già pagata in parte: se no sono due colonne uguali.
+ */
+export function colonneRiba(righe: readonly RigaExport[], inVista: readonly string[] = DI_SERIE): ChiaveExport[] {
+  const parziali = righe.some(r => r.residuo !== r.importo);
+  const fuori = inVista.flatMap(k => k === "residuo" && parziali ? ["importo" as const, "residuo" as const] : NEL_FILE[k] ?? []);
+  return [...new Set(fuori)];
+}
+
+/** Le parole cercate, tutte, in qualunque punto della riga. */
+export function cercaRighe<R extends RigaExport>(righe: readonly R[], testo: string): R[] {
+  const parole = testo.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!parole.length) return [...righe];
+  return righe.filter(r => {
+    const dove = [r.controparte, r.numero, r.cantiere, r.lavorazione, r.note, r.modalita, r.importo.toFixed(2).replace(".", ","), r.residuo.toFixed(2).replace(".", ",")].join(" ").toLowerCase();
+    return parole.every(p => dove.includes(p));
+  });
+}

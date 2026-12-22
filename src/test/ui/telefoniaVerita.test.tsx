@@ -1,295 +1,322 @@
 /**
- * Telefonia: dice perché «Acquista» è spento, parla in euro e in italiano (10/10/2026).
+ * Telefonia: chi può comprare, cosa costa e cosa succede quando qualcosa va storto (10/10/2026, rifatta il 22/12/2026).
  *
- * Prima «Acquista Numero» era spento senza una parola (solo un title che su tablet non si vede) e la scheda che lo sblocca stava
- * in mezzo alla pagina, dopo due scorciatoie e un riquadro; il titolo «Telefonia» era ripetuto in un h2 sotto quello della
- * testata; nella finestra d'acquisto gli importi erano «$12.00/USD/mese» mentre la tabella era in euro; «Voice» e le
- * funzionalità crude («sms», «voice»); «Importa numeri Telnyx» (il nome del fornitore sparso nei testi); il cestino non aveva un
- * nome. NON si è toccato chi può comprare, rilasciare e importare (solo l'amministratore: telefoniaSoloAdminRestoSeguePermesso).
+ * Le risposte del fornitore sono finte ma hanno la forma vera di Telnyx (`cost_information`, `features: [{ name }]`): la
+ * prova di prima ne usava una inventata, e così nessuno si era accorto che il prezzo non compariva mai e che la conferma
+ * si rompeva. NON si è toccato chi può comprare, rilasciare e importare (telefoniaSoloAdminRestoSeguePermesso).
  */
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+type Risposta = { data: unknown; error: unknown };
 const stato = vi.hoisted(() => ({
   admin: true,
-  compliance: "approvato" as string | "errore",
+  compliance: "approvato" as string,
   numeri: [] as Array<Record<string, unknown>>,
   numeriAi: [] as Array<Record<string, unknown>> | "errore",
   consuntivo: null as unknown,
-  risultati: [] as Array<Record<string, unknown>>,
-  rilascia: vi.fn(),
+  risultati: [] as unknown[],
+  /** Tabelle su cui scrivere fallisce, o non tocca nessuna riga. */
+  rifiuta: new Set<string>(),
+  zeroRighe: new Set<string>(),
+  funzioneKo: null as null | { status?: number; error: string },
+  scritture: [] as Array<{ tabella: string; op: string; dati: Record<string, unknown> }>,
+  chiamate: [] as Array<{ nome: string; body: Record<string, unknown> }>,
 }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-1" }, role: "company_admin" }) }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda-1" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: stato.admin }) }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock("@/hooks/usePhoneNumbers", () => ({
-  usePhoneNumbers: () => ({ data: stato.numeri, isLoading: false, isError: false }),
-  useSearchAvailableNumbers: () => ({ results: stato.risultati, isSearching: false, search: async () => stato.risultati, setResults: vi.fn() }),
-  usePurchaseNumber: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useReleaseNumber: () => ({ mutate: stato.rilascia }),
-}));
-vi.mock("@/components/telephony/TelephonyComplianceCard", () => ({ TelephonyComplianceCard: () => <div>scheda dei dati normativi</div> }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string): unknown => {
-    const proxy: unknown = new Proxy(
-      {},
-      {
-        get(_t, metodo: string) {
-          if (metodo === "then") {
-            return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => {
-              let risposta: { data: unknown; error: unknown };
-              if (tabella === "company_telephony_compliance") {
-                risposta = stato.compliance === "errore" ? { data: null, error: { message: "boom" } } : { data: { stato: stato.compliance }, error: null };
-              } else if (tabella === "ai_phone_numbers_v2") {
-                risposta = stato.numeriAi === "errore" ? { data: null, error: { message: "boom" } } : { data: stato.numeriAi, error: null };
-              } else {
-                risposta = { data: [], error: null };
-              }
-              return Promise.resolve(risposta).then(ok, ko);
-            };
+    let scrittura = false;
+    const risposta = (): Risposta => {
+      if (scrittura) {
+        if (stato.rifiuta.has(tabella)) return { data: null, error: { message: "rifiutato" } };
+        return { data: stato.zeroRighe.has(tabella) ? [] : [{ id: "x" }], error: null };
+      }
+      if (tabella === "company_telephony_compliance") {
+        if (stato.compliance === "errore") return { data: null, error: { message: "boom" } };
+        return { data: stato.compliance === "assente" ? null : { stato: stato.compliance, ragione_sociale: "Edile Srl", note_revisione: "Visura scaduta" }, error: null };
+      }
+      if (tabella === "companies") {
+        return { data: { name: "Edile", business_name: "Edile Rossi Srl", vat_number: "IT0123", fiscal_code: null, email: "a@b.it", legal_address: "Via Roma 12", legal_city: "Milano", legal_postal_code: "20100", legal_province: "MI" }, error: null };
+      }
+      if (tabella === "virtual_phone_numbers") return { data: stato.numeri, error: null };
+      if (tabella === "ai_phone_numbers_v2") return stato.numeriAi === "errore" ? { data: null, error: { message: "boom" } } : { data: stato.numeriAi, error: null };
+      return { data: [], error: null };
+    };
+    const proxy: unknown = new Proxy({}, {
+      get(_t, metodo: string) {
+        if (metodo === "then") return (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) => Promise.resolve(risposta()).then(ok, ko);
+        return (dati: Record<string, unknown>) => {
+          if (["insert", "update", "upsert"].includes(metodo)) {
+            scrittura = true;
+            stato.scritture.push({ tabella, op: metodo, dati });
           }
-          return () => proxy;
-        },
+          return proxy;
+        };
       },
-    );
+    });
     return proxy;
   };
   return {
     supabase: {
-      from: (tabella: string) => catena(tabella),
-      rpc: async (): Promise<{ data: unknown; error: unknown }> => ({ data: stato.consuntivo, error: null }),
+      from: catena,
+      rpc: async (): Promise<Risposta> => ({ data: stato.consuntivo, error: null }),
+      functions: {
+        invoke: async (nome: string, { body }: { body: Record<string, unknown> }): Promise<Risposta> => {
+          stato.chiamate.push({ nome, body });
+          if (stato.funzioneKo) {
+            const { status, error } = stato.funzioneKo;
+            return { data: null, error: { message: "Edge Function returned a non-2xx status code", context: { status, json: async () => ({ error }) } } };
+          }
+          if (body.action === "list_available_numbers") return { data: { numbers: stato.risultati }, error: null };
+          return { data: { order: { phone_numbers: [{ id: "t9" }] } }, error: null };
+        },
+      },
     },
   };
 });
 
 import SettingsPhoneNumbers from "@/pages/azienda/settings/SettingsPhoneNumbers";
+import { leggiNumeroDisponibile } from "@/lib/telefonia/numeri";
 
 const nbsp = (testo: string | null) => (testo ?? "").replace(/\u00a0/g, " ");
 
-function monta() {
+function monta(indirizzo = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[indirizzo]}>
         <SettingsPhoneNumbers />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+const DEL_FORNITORE = {
+  record_type: "available_phone_number", phone_number: "+39067654321",
+  cost_information: { upfront_cost: "1.00", monthly_cost: "12.00", currency: "USD" },
+  features: [{ name: "sms" }, { name: "voice" }],
+};
 const numero = (extra: Record<string, unknown> = {}) => ({
-  id: "n1",
-  phone_number: "+39 02 1234567",
-  friendly_name: "Reception",
-  capabilities: { sms: true, voice: true },
-  monthly_cost_eur: 12,
-  telnyx_phone_id: "t1",
-  ...extra,
+  id: "n1", phone_number: "+39 02 1234567", friendly_name: "Reception", capabilities: { sms: true, voice: true },
+  monthly_cost_eur: 12, telnyx_phone_id: "t1", ...extra,
 });
 
 beforeEach(() => {
-  stato.admin = true;
-  stato.compliance = "approvato";
-  stato.numeri = [numero()];
-  stato.numeriAi = [];
-  stato.consuntivo = null;
-  stato.risultati = [];
-  stato.rilascia.mockReset();
+  Object.assign(stato, { admin: true, compliance: "approvato", numeri: [numero()], numeriAi: [], consuntivo: null, risultati: [DEL_FORNITORE], funzioneKo: null });
+  stato.rifiuta.clear();
+  stato.zeroRighe.clear();
+  stato.scritture.length = 0;
+  stato.chiamate.length = 0;
+  Object.values(toast).forEach((f) => f.mockReset());
 });
 afterEach(() => cleanup());
 
-describe("la testata", () => {
-  it("niente titolo «Telefonia» ripetuto: una frase che dice cosa si fa qui", async () => {
-    monta();
-    await screen.findAllByText("Reception");
-    expect(screen.queryByRole("heading", { level: 2, name: "Telefonia" })).toBeNull();
-    expect(screen.getByText("Numeri per SMS, chiamate e agenti vocali. Per comprare un numero italiano servono prima i dati dell'azienda, approvati.")).toBeTruthy();
-    expect(screen.queryByText(/Sistema telefonico aziendale/)).toBeNull();
-  });
+const sezione = (nome: string) => screen.getByRole("heading", { level: 2, name: nome }).closest("section") as HTMLElement;
+const primaDi = (a: HTMLElement, b: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it("le due scorciatoie e il riquadro sono una riga con tre collegamenti", async () => {
-    monta();
-    await screen.findAllByText("Reception");
-    const riga = screen.getByText(/Dove li usi:/);
-    expect(riga.tagName).toBe("P");
-    expect(within(riga).getByRole("link", { name: "Centralino" }).getAttribute("href")).toBe("/azienda/centralino");
-    expect(within(riga).getByRole("link", { name: "Agenti AI → Telefonia" }).getAttribute("href")).toBe("/azienda/agenti-ai?tab=telefonia");
-    expect(within(riga).getByRole("link", { name: "Crediti" }).getAttribute("href")).toBe("/azienda/impostazioni/abbonamento?tab=portafoglio");
-    expect(riga.textContent).toContain("I numeri sono gestiti da Telnyx per conto della piattaforma; il credito SMS è in Crediti.");
-    expect(screen.queryByText(/Chiama e parla dal browser/)).toBeNull();
-  });
-});
+async function cerca() {
+  monta();
+  const acquista = await screen.findByRole("button", { name: "Acquista un numero" });
+  await waitFor(() => expect(acquista).toBeEnabled());
+  fireEvent.click(acquista);
+  const finestra = await screen.findByRole("dialog");
+  fireEvent.click(within(finestra).getByRole("button", { name: "Cerca" }));
+  return finestra;
+}
+async function compra() {
+  const finestra = await cerca();
+  fireEvent.click(await within(finestra).findByRole("button", { name: /\+39067654321/ }));
+  fireEvent.click(within(finestra).getByRole("button", { name: "Conferma l'acquisto" }));
+}
 
-describe("«Acquista un numero»", () => {
-  it("con i dati normativi da approvare è spento, e una riga dice perché, col collegamento alla scheda che sta in cima", async () => {
+describe("i dati per comprare", () => {
+  it("da compilare: «Acquista» è spento, si dice perché, e i dati stanno in cima, chiusi", async () => {
     stato.compliance = "da_compilare";
     monta();
-    const acquista = await screen.findByRole("button", { name: "Acquista un numero" });
-    expect(acquista).toBeDisabled();
-    const motivo = await screen.findByText(/Prima compila e fai approvare «Dati normativi azienda»/);
-    expect(within(motivo).getByRole("link", { name: "vai alla scheda" }).getAttribute("href")).toBe("#dati-normativi");
-    // La scheda che sblocca l'acquisto sta sopra le tabelle.
-    const scheda = screen.getByText("scheda dei dati normativi");
-    expect(scheda.closest("#dati-normativi")).toBeTruthy();
-    const tabella = screen.getByText("Numeri aziendali (SMS e voce)");
-    expect(scheda.compareDocumentPosition(tabella) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(acquista.getAttribute("title")).toBeNull();
+    await screen.findByRole("heading", { level: 2, name: "Dati per comprare un numero" });
+    expect(screen.getByRole("button", { name: "Acquista un numero" })).toBeDisabled();
+    expect(screen.getByText("Per comprare un numero servono prima i dati dell'azienda, approvati.")).toBeTruthy();
+    expect(primaDi(sezione("Dati per comprare un numero"), sezione("Numeri aziendali (SMS e voce)"))).toBe(true);
+    expect(screen.queryByLabelText("Ragione sociale *")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Compila" }));
+    expect(await screen.findByLabelText("Ragione sociale *")).toHaveValue("Edile Srl");
   });
 
-  it("approvati i dati, il pulsante è acceso, non c'è la riga e la scheda scende sotto le tabelle", async () => {
+  it("dal rimando «#dati-normativi» si arriva col modulo già aperto", async () => {
+    stato.compliance = "da_compilare";
+    monta("/#dati-normativi");
+    expect(await screen.findByLabelText("Ragione sociale *")).toBeTruthy();
+  });
+
+  it("la prima volta parte da quello che c'è nel Profilo aziendale", async () => {
+    stato.compliance = "assente";
+    monta("/#dati-normativi");
+    expect(await screen.findByLabelText("Ragione sociale *")).toHaveValue("Edile Rossi Srl");
+    expect(screen.getByLabelText("Partita IVA *")).toHaveValue("IT0123");
+    expect(screen.getByLabelText("Civico")).toHaveValue("12");
+    expect(screen.getByLabelText("Città *")).toHaveValue("Milano");
+  });
+
+  it("salvare la bozza non riscrive lo stato della revisione", async () => {
+    stato.compliance = "rifiutato";
+    monta("/#dati-normativi");
+    fireEvent.change(await screen.findByLabelText("Città *"), { target: { value: "Roma" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva bozza" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Salvato"));
+    const { dati } = stato.scritture[0];
+    expect(dati.citta).toBe("Roma");
+    expect(dati).not.toHaveProperty("stato");
+    expect(dati).not.toHaveProperty("note_revisione");
+  });
+
+  it("approvati, scendono in fondo e «Acquista» è acceso", async () => {
     monta();
-    const acquista = await screen.findByRole("button", { name: "Acquista un numero" });
-    await waitFor(() => expect(acquista).toBeEnabled());
-    expect(screen.queryByText(/Prima compila e fai approvare/)).toBeNull();
-    // Approvati, i dati normativi scendono in fondo: dopo le tabelle e il consuntivo.
-    const scheda = await screen.findByText("scheda dei dati normativi");
-    const tabella = screen.getByText("Numeri aziendali (SMS e voce)");
-    const consuntivo = screen.getByText("Consuntivo chiamate");
-    expect(tabella.compareDocumentPosition(scheda) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(consuntivo.compareDocumentPosition(scheda) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Acquista un numero" })).toBeEnabled());
+    expect(primaDi(sezione("Numeri aziendali (SMS e voce)"), sezione("Dati per comprare un numero"))).toBe(true);
   });
 
-  it("se i dati normativi non si riescono a leggere non dice «compila»: dice che non riesce a controllare", async () => {
+  it("se non si leggono non dice «servono i dati»: dice che non riesce a controllare", async () => {
     stato.compliance = "errore";
     monta();
-    expect(await screen.findByText("Non riesco a controllare i dati normativi dell'azienda: riprova tra poco.")).toBeTruthy();
-    expect(screen.queryByText(/Prima compila e fai approvare/)).toBeNull();
+    expect(await screen.findByText(/Non riesco a controllare i dati normativi/)).toBeTruthy();
+    expect(screen.queryByText(/servono prima i dati/)).toBeNull();
   });
 
-  it("chi non amministra non vede il pulsante, né il motivo, né il cestino, né «Porta qui…»", async () => {
+  it("chi non amministra non vede dati, acquisto, cestino né «Aggiungi»", async () => {
     stato.admin = false;
     stato.compliance = "da_compilare";
     monta();
-    await screen.findAllByText("Reception");
-    expect(screen.queryByRole("button", { name: "Acquista un numero" })).toBeNull();
-    expect(screen.queryByText(/Prima compila e fai approvare/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Rilascia il numero/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Porta qui i numeri/ })).toBeNull();
-  });
-
-  it("la finestra d'acquisto: titoli e campi in italiano, importi «12,00 USD al mese», funzionalità «SMS» e «Voce»", async () => {
-    stato.risultati = [{ phone_number: "+39 06 7654321", features: ["sms", "voice"], monthly_cost: { amount: "12.00", currency: "USD" } }];
-    monta();
-    const acquista = await screen.findByRole("button", { name: "Acquista un numero" });
-    await waitFor(() => expect(acquista).toBeEnabled());
-    fireEvent.click(acquista);
-    const finestra = await screen.findByRole("dialog");
-    expect(within(finestra).getByRole("heading", { name: "Cerca numeri disponibili" })).toBeTruthy();
-    expect(within(finestra).getByLabelText("Paese")).toBeTruthy();
-    expect(within(finestra).getByLabelText("Prefisso (facoltativo)")).toBeTruthy();
-    expect(finestra.textContent).not.toMatch(/Telnyx|Cerca Numeri Disponibili/);
-
-    fireEvent.click(within(finestra).getByRole("button", { name: "Cerca" }));
-    const risultato = await within(finestra).findByRole("button", { name: /\+39 06 7654321/ });
-    expect(nbsp(risultato.textContent)).toContain("12,00 USD al mese");
-    expect(risultato.textContent).toContain("SMS");
-    expect(risultato.textContent).toContain("Voce");
-    expect(risultato.textContent).not.toMatch(/Voice|\$12|\/mese/);
-
-    fireEvent.click(risultato);
-    expect(within(finestra).getByRole("heading", { name: "Conferma l'acquisto" })).toBeTruthy();
-    expect(nbsp(finestra.textContent)).toContain("12,00 USD al mese");
-    expect(within(finestra).getByRole("button", { name: "Conferma l'acquisto" })).toBeTruthy();
-    expect(within(finestra).getByLabelText("Etichetta (facoltativa)")).toBeTruthy();
-    // Le funzionalità sono parole, non «sms»/«voice» crudi.
-    expect(within(finestra).getAllByText(/^(SMS|Voce)$/).length).toBeGreaterThan(0);
-    expect(within(finestra).queryByText(/^(sms|voice)$/)).toBeNull();
-  });
-});
-
-describe("la tabella dei numeri", () => {
-  it("«Costo al mese (€)», importo all'italiana, funzionalità «SMS» e «Voce»", async () => {
-    monta();
-    await screen.findAllByText("Reception");
-    const riga = screen.getAllByText("Reception")[0].closest("tr") as HTMLElement;
-    const intestazioni = within(screen.getAllByRole("table")[0]).getAllByRole("columnheader").map((h) => h.textContent);
-    expect(intestazioni).toContain("Costo al mese (€)");
-    expect(intestazioni).not.toContain("Costo/mese");
-    expect(within(riga).getByText("12,00")).toBeTruthy();
-    expect(riga.textContent).not.toContain("€12.00");
-    expect(within(riga).getAllByText("SMS").length).toBeGreaterThan(0);
-    expect(within(riga).getAllByText("Voce").length).toBeGreaterThan(0);
-    expect(within(riga).queryByText("Voice")).toBeNull();
-    expect(screen.getByText("Numeri aziendali (SMS e voce)")).toBeTruthy();
-    // Un numero solo non è «1 numeri attivi».
-    expect(screen.getByText("1 numero attivo · acquisto, etichetta e rilascio")).toBeTruthy();
-  });
-
-  it("sul telefono etichetta e funzionalità stanno sotto il numero, e costo e cestino restano in vista", async () => {
-    monta();
-    await screen.findAllByText("Reception");
-    const tabella = screen.getAllByRole("table")[0];
-    const riga = screen.getAllByText("Reception")[0].closest("tr") as HTMLElement;
-    const celle = within(riga).getAllByRole("cell");
-    // Le colonne «Etichetta» e «Funzionalità» spariscono sotto i 640 px…
-    const intestazioni = within(tabella).getAllByRole("columnheader");
-    for (const nome of ["Etichetta", "Funzionalità"]) {
-      const colonna = intestazioni.find((h) => h.textContent === nome) as HTMLElement;
-      expect(colonna.className).toMatch(/hidden/);
-      expect(colonna.className).toMatch(/sm:table-cell/);
+    await screen.findByText("Reception");
+    for (const nome of ["Acquista un numero", /Rilascia il numero/, "Aggiungi i numeri che hai già", "Compila"]) {
+      expect(screen.queryByRole("button", { name: nome })).toBeNull();
     }
-    // …e quello che dicevano sta nella cella del numero, visibile solo lì.
-    const cellaNumero = celle[0];
-    expect(within(cellaNumero).getByText("Reception")).toBeTruthy();
-    expect(within(cellaNumero).getByText("SMS")).toBeTruthy();
-    expect(within(cellaNumero).getByText("Voce")).toBeTruthy();
-    expect((within(cellaNumero).getByText("Reception").parentElement as HTMLElement).className).toMatch(/sm:hidden/);
-    // Costo e cestino non sono nascosti sotto i 640 px.
-    const costo = within(riga).getByText("12,00").closest("td") as HTMLElement;
-    expect(costo.className).not.toMatch(/hidden/);
-    const cestino = within(riga).getByRole("button", { name: /Rilascia il numero/ }).closest("td") as HTMLElement;
-    expect(cestino.className).not.toMatch(/hidden/);
-  });
-
-  it("il cestino ha il nome del numero, è da 44 px sul telefono, e la finestra dice «Rilasciare il numero?»", async () => {
-    monta();
-    const cestino = await screen.findByRole("button", { name: "Rilascia il numero +39 02 1234567" });
-    expect(cestino.className).toMatch(/max-md:h-11/);
-    expect(cestino.className).toMatch(/max-md:w-11/);
-    fireEvent.click(cestino);
-    const finestra = await screen.findByRole("alertdialog");
-    expect(within(finestra).getByText("Rilasciare il numero?")).toBeTruthy();
-    expect(finestra.textContent).toContain("Non si può annullare: il numero non sarà più disponibile.");
-    expect(finestra.textContent).not.toMatch(/irreversibile|Rilascia Numero/);
-    fireEvent.click(within(finestra).getByRole("button", { name: "Rilascia il numero" }));
-    expect(stato.rilascia).toHaveBeenCalledWith({ id: "n1", telnyx_phone_id: "t1" });
+    expect(screen.queryByText("Dati per comprare un numero")).toBeNull();
   });
 });
 
-describe("numeri per le chiamate AI e consuntivo", () => {
-  it("«Porta qui i numeri che usi già per gli SMS» al posto di «Importa numeri Telnyx»", async () => {
-    monta();
-    expect(await screen.findByRole("button", { name: "Porta qui i numeri che usi già per gli SMS" })).toBeTruthy();
-    expect(screen.queryByText(/Importa numeri Telnyx/)).toBeNull();
-    expect(screen.getByText(/Nessun numero per le chiamate AI\. Premi/)).toBeTruthy();
+describe("comprare", () => {
+  it("legge il prezzo e le funzioni come li manda il fornitore, e quelli di prima", () => {
+    expect(leggiNumeroDisponibile(DEL_FORNITORE)).toEqual({ numero: "+39067654321", tipo: "local", funzioni: ["sms", "voice"], costo: { importo: 12, valuta: "USD" } });
+    expect(leggiNumeroDisponibile({ phone_number: "+1", features: ["sms"], monthly_cost: { amount: "3", currency: "EUR" } }))
+      .toMatchObject({ funzioni: ["sms"], costo: { importo: 3, valuta: "EUR" } });
+    expect(leggiNumeroDisponibile({ phone_number: "+1" })?.costo).toBeNull();
+    expect(leggiNumeroDisponibile({})).toBeNull();
   });
 
-  it("sul telefono il pulsante lungo va sotto il testo e può andare a capo (non esce dalla pagina)", async () => {
-    monta();
-    const pulsante = await screen.findByRole("button", { name: "Porta qui i numeri che usi già per gli SMS" });
-    expect(pulsante.className).toMatch(/max-md:whitespace-normal/);
-    expect(pulsante.className).toMatch(/max-md:min-h-11/);
-    const intestazione = pulsante.parentElement as HTMLElement;
-    expect(intestazione.className).toMatch(/flex-col/);
-    expect(intestazione.className).toMatch(/sm:flex-row/);
+  it("mostra prezzo e funzioni nell'elenco e nella conferma, e registra SMS e voce", async () => {
+    const finestra = await cerca();
+    const risultato = await within(finestra).findByRole("button", { name: /\+39067654321/ });
+    expect(nbsp(risultato.textContent)).toContain("SMS · Voce · 12,00 USD al mese");
+    fireEvent.click(risultato);
+    expect(nbsp(finestra.textContent)).toContain("12,00 USD al mese");
+    fireEvent.click(within(finestra).getByRole("button", { name: "Conferma l'acquisto" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Numero acquistato"));
+    expect(stato.scritture[0]).toMatchObject({ tabella: "virtual_phone_numbers", dati: { capabilities: { sms: true, voice: true }, telnyx_phone_id: "t9" } });
+    // Dodici dollari non sono dodici euro.
+    expect(stato.scritture[0].dati.monthly_cost_eur).toBeNull();
   });
 
-  it("se i numeri per le chiamate AI non si leggono non dice «nessun numero»", async () => {
+  it("comprato ma non registrato: dice di non ricomprarlo", async () => {
+    stato.rifiuta.add("virtual_phone_numbers");
+    await compra();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Non ricomprarlo")));
+    expect(toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("compra per l'azienda aperta nella pagina", async () => {
+    await compra();
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(stato.chiamate.at(-1)?.body).toMatchObject({ action: "buy_number", company_id: "azienda-1" });
+  });
+
+  it("senza risposta non si sa se è comprato: dice di non ricomprarlo, invece di far controllare l'elenco", async () => {
+    const finestra = await cerca();
+    fireEvent.click(await within(finestra).findByRole("button", { name: /\+39067654321/ }));
+    stato.funzioneKo = { error: "Failed to send a request" };
+    fireEvent.click(within(finestra).getByRole("button", { name: "Conferma l'acquisto" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("non ricomprare il numero")));
+    expect(stato.scritture).toHaveLength(0);
+  });
+
+  it("se la ricerca non riesce non dice «nessun numero», e l'errore non è in inglese", async () => {
+    stato.funzioneKo = { status: 500, error: "Telnyx API error 500: boom" };
+    const finestra = await cerca();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast.error.mock.calls[0][0]).not.toMatch(/Telnyx|Edge Function/);
+    expect(within(finestra).queryByText(/Nessun numero trovato/)).toBeNull();
+    expect(within(finestra).getByRole("button", { name: "Cerca" })).toBeTruthy();
+  });
+});
+
+describe("i numeri dell'azienda", () => {
+  it("una riga con nome, funzioni e costo; il cestino da 44 px sul telefono dice quale numero", async () => {
+    monta();
+    const riga = (await screen.findByText("Reception")).closest("[data-numero]") as HTMLElement;
+    expect(nbsp(riga.textContent)).toContain("SMS · Voce · 12,00 € al mese");
+    expect(within(riga).getByRole("button", { name: "Rilascia il numero +39 02 1234567" }).className).toMatch(/max-md:h-11/);
+  });
+
+  const rilascia = async () => {
+    monta();
+    await screen.findByText("Reception");
+    if (Array.isArray(stato.numeriAi) && stato.numeriAi.length) await screen.findByText("Collegato");
+    fireEvent.click(screen.getByRole("button", { name: /Rilascia il numero/ }));
+    const finestra = await screen.findByRole("alertdialog");
+    const testo = finestra.textContent;
+    fireEvent.click(within(finestra).getByRole("button", { name: "Rilascia il numero" }));
+    return testo;
+  };
+
+  it("rilasciandolo si spegne anche fra i numeri delle chiamate AI, e prima lo dice", async () => {
+    stato.numeriAi = [{ id: "a1", numero: "+39021234567", nome_etichetta: null, agent_id: "g1", elevenlabs_phone_id: "e1", attivo: true }];
+    const testo = await rilascia();
+    expect(testo).toContain("Lo usa anche un agente AI, che smetterà di rispondere.");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Numero rilasciato"));
+    expect(stato.scritture.map((w) => w.tabella)).toEqual(["virtual_phone_numbers", "ai_phone_numbers_v2"]);
+  });
+
+  it("senza riferimento del fornitore non finge di averlo disdetto: il canone continuerebbe", async () => {
+    stato.numeri = [numero({ telnyx_phone_id: null })];
+    await rilascia();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("non si può disdire da qui")));
+    expect(stato.scritture).toHaveLength(0);
+    expect(stato.chiamate).toHaveLength(0);
+  });
+
+  it("disdetto ma rimasto nell'elenco: lo dice", async () => {
+    stato.zeroRighe.add("virtual_phone_numbers");
+    await rilascia();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("qui risulta ancora")));
+  });
+});
+
+describe("chiamate AI e consuntivo", () => {
+  it("se i numeri non si leggono non dice «nessun numero», e non lascia aggiungere doppioni", async () => {
     stato.numeriAi = "errore";
     monta();
-    expect(await screen.findByText("Non riesco a leggere i numeri per le chiamate AI. Riprova tra poco.")).toBeTruthy();
-    expect(screen.queryByText(/Nessun numero per le chiamate AI/)).toBeNull();
+    await within(await screen.findByRole("region", { name: "Numeri per chiamate AI (voce)" })).findByText(/Non riesco a leggere/);
+    expect(screen.queryByText("Nessun numero per le chiamate AI.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Aggiungi i numeri che hai già" })).toBeDisabled();
+    // Senza sapere se lo usa un agente AI, rilasciarlo lo lascerebbe «Collegato» lì.
+    expect(screen.getByRole("button", { name: /Rilascia il numero/ })).toBeDisabled();
   });
 
-  it("il consuntivo scrive gli euro all'italiana", async () => {
-    stato.consuntivo = { chiamate: 4, minuti: 18, costo_cliente: 12.5, costo_wholesale: 8, margine: 4.5 };
+  it("il consuntivo c'è solo con almeno una chiamata, con gli euro all'italiana", async () => {
+    monta();
+    await screen.findByText("Reception");
+    expect(screen.queryByText("Consuntivo chiamate")).toBeNull();
+    cleanup();
+    stato.consuntivo = { chiamate: 4, minuti: 18, costo_cliente: 12.5, costo_wholesale: null, margine: null };
     monta();
     expect(nbsp((await screen.findByText(/12,50/)).textContent)).toBe("12,50 €");
-    expect(nbsp(screen.getByText(/Costo Telnyx:/).textContent)).toContain("8,00 €");
-    expect(nbsp(screen.getByText(/Margine:/).textContent)).toContain("4,50 €");
-    expect(document.body.textContent).not.toMatch(/€12\.50/);
   });
 });

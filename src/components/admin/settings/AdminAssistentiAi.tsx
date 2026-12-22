@@ -24,7 +24,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ChatGptLogo, ClaudeLogo } from "@/components/integrations/brand-logos";
+import { ChatGptLogo, ClaudeLogo, GeminiLogo } from "@/components/integrations/brand-logos";
 import {
   MCP_ENDPOINT, PASSI_CHATGPT, PASSI_CLAUDE_CONNETTORE, assistenteDelClient, statoCollegamentoAi,
   type AssistenteAi,
@@ -254,7 +254,7 @@ export default function AdminAssistentiAi() {
             <div className="divide-y rounded-md border">
               {collegamenti.map((c) => {
                 const chi = assistenteDelClient(c.client_name);
-                const Logo = chi === "chatgpt" ? ChatGptLogo : chi === "claude" ? ClaudeLogo : null;
+                const Logo = chi ? { chatgpt: ChatGptLogo, claude: ClaudeLogo, gemini: GeminiLogo }[chi] : null;
                 return (
                   <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                     {Logo ? <Logo className="h-4 w-4" /> : <span className="h-4 w-4" />}

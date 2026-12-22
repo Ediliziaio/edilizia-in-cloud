@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter } from "@/components/ui/dialog";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-type ClosureProps = { month: string; ready: boolean };
+type ClosureProps = { month: string; ready: boolean; /** Motivo già scritto per la chiusura, modificabile. */ motivoProposto?: string };
 type Controller = ReturnType<typeof useHrMonthClosure>;
 
 export function HrMonthClosure({ controller, ...props }: ClosureProps & { controller?: Controller }) {
@@ -20,7 +20,7 @@ function ConnectedClosure(props: ClosureProps) {
   return <ClosureContent {...props} controller={controller} />;
 }
 
-function ClosureContent({month,ready,controller}:{month:string;ready:boolean;controller:Controller}) {
+function ClosureContent({month,ready,controller,motivoProposto=""}:ClosureProps & {controller:Controller}) {
   const t = useT();
   const {query,history,canEdit,change}=controller;
   const [open,setOpen]=useState(false),[reason,setReason]=useState("");
@@ -32,7 +32,7 @@ function ClosureContent({month,ready,controller}:{month:string;ready:boolean;con
       <Badge variant="outline">{closed?t("Mese HR chiuso"):t("Mese HR aperto")}{query.data?` · ${t("revisione {revisione}", { revisione: String(query.data.revisione ?? "") })}`:""}</Badge>
       <p className="mt-2 text-xs text-muted-foreground">{closed?t("Per rettificare giornate, timbrature, richieste e ore di cantiere del periodo occorre una riapertura autorizzata con motivo."):t("La chiusura richiede un mese concluso e registrazioni verificate.")}</p>
     </div>
-    {canEdit && <Button size="sm" variant={closed?"outline":"default"} disabled={change.isPending || (!closed && !ready)} onClick={()=>{setReason("");setOpen(true);}}>{closed?t("Riapri mese HR"):t("Chiudi mese HR")}</Button>}
+    {canEdit && <Button size="sm" variant={closed?"outline":"default"} disabled={change.isPending || (!closed && !ready)} onClick={()=>{setReason(closed?"":motivoProposto);setOpen(true);}}>{closed?t("Riapri mese HR"):t("Chiudi mese HR")}</Button>}
     </div>
     {history.isError && <HrQueryError label={t("Storico chiusure non disponibile")} onRetry={history.refetch}/>}
     {!!history.data?.length && <details><summary className="cursor-pointer text-sm font-medium">{t("Storico chiusure e riaperture · ultime 50")}</summary>

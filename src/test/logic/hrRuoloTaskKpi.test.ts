@@ -43,7 +43,7 @@ describe("HR Ruolo/Task/KPI — migration schema", () => {
 describe("HR Ruolo/Task/KPI — UI wiring", () => {
   it("HrProfiloSheet monta il tab Ruolo (obiettivi)", () => {
     const src = readFileSync(SHEET, "utf8");
-    expect(src).toContain('value="ruolo"');
+    expect(src).toMatch(/pannello\("ruolo"\)/);
     expect(src).toContain("HrRuoloObiettiviTab");
     // La tab è etichettata "Ruolo" (icona Target) dopo il polish del header/tab.
     // L'etichetta può passare dal sistema di traduzione: va bene sia il letterale sia t("Ruolo").

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bozzaVuota, voceVuota, bozzaComputoSchema } from "@/lib/computo/editorNativo";
+import { bozzaVuota, voceVuota, bozzaComputoSchema, type BozzaComputo } from "@/lib/computo/editorNativo";
 import { testoPianoPagamenti } from "@/lib/computo/pianoPagamentiPdf";
-import { analizzaEconomia, eventoPerCommessa, giornoIncasso, pianiPredefiniti, rateDaModelloPagamento } from "@/lib/computo/economiaComputo";
+import { analizzaEconomia, eventoPerCommessa, giornoIncasso, pianiPredefiniti, pianoConAcconto, rataVuota, rateDaModelloPagamento } from "@/lib/computo/economiaComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
 import { generaComputoPdf } from "@/lib/computo/esportaComputo";
 import { vociDaBozza } from "@/lib/computo/editorNativo";
@@ -58,7 +58,36 @@ describe("il momento della rata verso la commessa", () => {
   });
 });
 
+/** L'acconto consigliato deve davvero azzerare gli anticipi, e quello del 5% più basso no. */
+function verificaAcconto(b: BozzaComputo, acconto: number) {
+  const conAcconto = (n: number) => {
+    const rate = pianoConAcconto(b.pianoPagamenti.rate, n, analizzaEconomia(b).quotaAMisura);
+    return analizzaEconomia({ ...b, pianoPagamenti: { ...b.pianoPagamenti, rate } });
+  };
+  expect(conAcconto(acconto).errorePiano).toBe("");
+  expect(conAcconto(acconto).esposizioneMassima).toBeGreaterThan(-0.05);
+  expect(conAcconto(acconto - 5).esposizioneMassima).toBeLessThan(-0.05);
+}
+
 describe("piano dei pagamenti e cassa", () => {
+  it("con un acconto già scritto il consiglio lo alza, non lo abbassa mai", () => {
+    const fasi = [{ id: "1", nome: "Scavi", inizio: 1, durata: 5, nota: "" }, { id: "2", nome: "Manto", inizio: 6, durata: 15, nota: "" }];
+    for (const ritenuta of [senzaRitenuta, { percentuale: "10", su: "tutte" as const, svincolo: "collaudo" as const, mesi: 12 }]) {
+      const b = { ...base(), cronoprogramma: { dataInizio: "", nota: "", fasi }, pianoPagamenti: { ritenuta, rate: [
+        { ...rataVuota("Caparra concordata"), percentuale: "20", evento: "firma_contratto" as const },
+        { ...rataVuota("Metà"), percentuale: "20", evento: "sal_numero" as const, numero: 1 },
+        { ...rataVuota("Saldo"), percentuale: "60", evento: "fine_lavori" as const }] } };
+      const a = analizzaEconomia(b);
+      expect(a.esposizioneMassima).toBeLessThan(0);
+      expect(a.accontoConsigliato).toBeGreaterThan(20);
+      verificaAcconto(b, a.accontoConsigliato!);
+      const rate = pianoConAcconto(b.pianoPagamenti.rate, 50);
+      expect(rate.map(r => [r.descrizione, r.percentuale])).toEqual([["Caparra concordata", "50"], ["Metà", "12,5"], ["Saldo", "37,5"]]);
+    }
+    const conZero = [["Acconto", "40"], ["A", "20"], ["B", "20"], ["C", "20"], ["Omaggio", "0"]].map(([nome, p], i) =>
+      ({ ...rataVuota(nome), percentuale: p, evento: i ? "fine_lavori" as const : "firma_contratto" as const }));
+    expect(pianoConAcconto(conZero, 35).map(r => r.percentuale)).toEqual(["35", "21,67", "21,67", "21,66", "0"]);
+  });
   it("le rate devono fare 100%", () => {
     const b = { ...base(), pianoPagamenti: { rate: pianiPredefiniti(20)[0].rate().map((r, k) => k === 2 ? { ...r, percentuale: "20" } : r), ritenuta: senzaRitenuta } };
     expect(analizzaEconomia(b).errorePiano).toMatch(/90%/);
@@ -69,6 +98,7 @@ describe("piano dei pagamenti e cassa", () => {
     const a = analizzaEconomia(b);
     expect(a.esposizioneMassima).toBeCloseTo(-2566.67, 1); // il giorno 19: il saldo entra il giorno 20
     expect(a.accontoConsigliato).toBe(65);
+    verificaAcconto(b, 65);
     expect(a.rischi.some(r => r.livello === "alto" && /Anticipi/.test(r.testo))).toBe(true);
   });
   it("con l'acconto alla firma la cassa parte in positivo", () => {

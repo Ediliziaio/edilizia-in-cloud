@@ -163,7 +163,7 @@ describe("Superadmin: gestione pipeline interna", () => {
     fireEvent.change(await screen.findByDisplayValue("Lead nuovo"), { target: { value: "Da chiamare" } });
     state.denyWrite = true;
     fireEvent.click(screen.getByRole("button", { name: "Salva le fasi" }));
-    await waitFor(() => expect(state.error).toHaveBeenCalledWith("Scrittura negata"));
+    await waitFor(() => expect(state.error).toHaveBeenCalledWith("Operazione non riuscita. Riprova."));
     expect(state.success).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue("Da chiamare")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salva le fasi" })).toBeEnabled();

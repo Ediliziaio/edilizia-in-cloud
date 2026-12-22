@@ -24,7 +24,7 @@ vi.mock("@/hooks/useDashboardTasks", () => ({ useDashboardTasks: () => ({ data: 
 vi.mock("@/hooks/useTaskStatuses", () => ({ useTaskStatuses: () => ({ statuses: [...DEFAULT_TASK_STATUS_DEFINITIONS, ...state.extraStatuses] }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/components/warehouse/OrderSelectCombobox", () => ({ OrderSelectCombobox: ({ value, onChange, disabled, id }: { id?: string; value?: string; disabled?: boolean; onChange: (id: string) => void }) => <button type="button" id={id} role="combobox" aria-label="Commessa" disabled={disabled} onClick={() => onChange("order-demo")}>{value || "Scegli commessa"}</button> }));
-vi.mock("@/components/tasks/CollegaAttivitaPicker", () => ({ CollegaAttivitaPicker: () => <div>Collegamento attività</div>, etichettaCollegamento: () => null as null }));
+vi.mock("@/components/tasks/CollegaAttivitaPicker", () => ({ CollegaAttivitaPicker: () => <div>Collegamento attività</div>, etichettaCollegamento: (t: {contatto?: {first_name:string;last_name:string}}) => t.contatto ? {testo: t.contatto.first_name+" "+t.contatto.last_name,icona:"contatto"} : null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { state.calls.push({method: "rpc",args}); return Promise.resolve(state.fail ? {error:{message:"Già in carico"}} : {data:args[0] === "registro_accesso" ? state.reportPermission : args[0] === "attivita_posta" && state.mailCount ? [{total:state.mailCount}] : args[0] === "attivita_posta" || args[0] === "operazioni_eccezioni_elenco" ? [] : "task",error:null}); }, from: () => {
   const builder: Record<string, unknown> = {};
   for (const method of ["insert", "update", "delete", "eq", "in", "select"]) builder[method] = (...args: unknown[]) => { state.calls.push({ method, args }); return builder; };
@@ -47,6 +47,8 @@ function page(props = {}) {
   return render(<MemoryRouter><QueryClientProvider client={client}><Page {...props} /></QueryClientProvider></MemoryRouter>);
 }
 beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 9, 14, 12));
   state.tasks = [task("today"), task("old", { due_date: "2026-10-13" }), task("other", { assigned_to: "other" })];
   state.role = "company_admin"; state.readonly = false; state.teamPermission = true; state.mailCount = 0; state.reportPermission = false; state.permissionsLoading = false; state.fail = false; state.calls = []; state.extraStatuses = []; state.success.mockClear(); state.error.mockClear();
@@ -551,4 +553,42 @@ it("il modulo condiviso protegge attività di altre aziende e la sola lettura",a
   const dialog=await screen.findByRole("dialog");
   expect(within(dialog).getByLabelText("Titolo *")).toBeDisabled();
   expect(within(dialog).queryByRole("button",{name:"Salva modifiche"})).toBeNull();
+});
+
+it("mostra il cliente nella riga compatta e nel riepilogo anche a sezione chiusa", () => {
+  state.tasks = [task("crm", { title:"riscontro", contact_id:"persona", contatto:{id:"persona",first_name:"Anna",last_name:"Rossi"} })];
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  render(<MemoryRouter><QueryClientProvider client={client}><MieAttivita vista="agenda" /></QueryClientProvider></MemoryRouter>);
+  expect(screen.getByText("Anna Rossi")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"riscontro"}));
+  expect(screen.getByText("Anna Rossi",{selector:"summary span"})).toBeVisible();
+});
+
+it("ricorda la larghezza e il pannello chiuso passando da Attività a Opportunità", () => {
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  function Navigation() {
+    const navigate = useNavigate();
+    return <>
+      <button onClick={() => navigate("/opportunita")}>Vai alle opportunità</button>
+      <button onClick={() => navigate("/attivita")}>Torna alle attività</button>
+      <Routes>
+        <Route path="/attivita" element={<AttivitaStaff />} />
+        <Route path="/opportunita" element={<div />} />
+      </Routes>
+    </>;
+  }
+  render(<MemoryRouter initialEntries={["/attivita"]}><QueryClientProvider client={client}><Navigation /></QueryClientProvider></MemoryRouter>);
+  const toggle = () => within(screen.getByRole("navigation",{name:"Attività"})).getByRole("button",{name:"Calendario"});
+  const visit = () => {
+    fireEvent.click(screen.getByText("Vai alle opportunità"));
+    fireEvent.click(screen.getByText("Torna alle attività"));
+  };
+  fireEvent.change(screen.getByLabelText("Larghezza calendario"), {target:{value:"44"}});
+  visit();
+  expect(screen.getByLabelText("Larghezza calendario")).toHaveValue("44");
+  fireEvent.click(toggle());
+  visit();
+  expect(toggle()).toHaveAttribute("aria-expanded","false");
+  fireEvent.click(toggle());
+  expect(screen.getByLabelText("Larghezza calendario")).toHaveValue("44");
 });

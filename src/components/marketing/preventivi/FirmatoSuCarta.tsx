@@ -144,9 +144,9 @@ export function ContrattoFirmatoCard({ quote }: {
     <Card>
       <CardContent className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 text-sm">
         <FileSignature className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
-        <span className="font-medium text-foreground">{modo ? ETICHETTA_FIRMA[modo] : t("Contratto firmato")}</span>
+        <span className="font-medium text-foreground">{modo ? t(ETICHETTA_FIRMA[modo]) : t("Contratto firmato")}</span>
         <span className="text-muted-foreground">
-          {[giorno && `il ${giorno}`, quote.signed_by_name && `da ${quote.signed_by_name}`].filter(Boolean).join(" ")}
+          {[giorno && t("il {giorno}", { giorno }), quote.signed_by_name && t("da {nome}", { nome: quote.signed_by_name })].filter(Boolean).join(" ")}
         </span>
         {documento && (
           <Button size="sm" variant="outline" className="ml-auto h-8" onClick={() => openAttachmentInTab(documento.path, documento.bucket)}>

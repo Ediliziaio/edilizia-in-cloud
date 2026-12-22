@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useDisfaRegistrazione } from "@/hooks/useRegistrazioneAutomatica";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function DisfaRegistrazione({ fatturaId, companyId }: { fatturaId: string; companyId: string | undefined }) {
+export function DisfaRegistrazione({ fatturaId, companyId, descrizione }: { fatturaId: string; companyId: string | undefined; descrizione?: string }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -25,7 +25,7 @@ export function DisfaRegistrazione({ fatturaId, companyId }: { fatturaId: string
   return (
     <Popover open={aperto} onOpenChange={(v) => { setAperto(v); if (!v) setMotivo(""); }}>
       <PopoverTrigger asChild>
-        <Button variant="link" size="sm" className="h-auto min-h-0 min-w-0 gap-1 p-0 text-xs">
+        <Button variant="link" size="sm" aria-label={descrizione && `${t("Disfa")}: ${descrizione}`} className="h-auto min-h-0 min-w-0 gap-1 p-0 text-xs">
           <Undo2 className="h-3 w-3" aria-hidden />
           {t("Disfa")}
         </Button>

@@ -464,29 +464,35 @@ function CardDetailRows({ opportunity, contact, activeFields, layout }: {
       appointment_date: () => {
         const appt = opportunity.next_appointment;
         if (!appt) return { label: "Appuntamento", value: "—" };
-        const d = new Date(appt.date);
+        const d = new Date(appt.date + "T12:00:00");
         const dayMonth = d.toLocaleDateString(intlCampo(), { day: "numeric", month: "short" });
         const time = appt.time ? appt.time.slice(0, 5) : "";
-        return { label: "📅 Appuntamento", value: time ? `${dayMonth}, ${time}` : dayMonth, highlight: true };
+        return { label: t("Appuntamento"), value: time ? `${dayMonth}, ${time}` : dayMonth, highlight: true };
       },
     };
 
-    for (const key of activeFields) {
+    const fields = opportunity.next_appointment
+      ? ["appointment_date", ...activeFields.filter(key => key !== "appointment_date")]
+      : activeFields;
+    for (const key of fields) {
       if (key === "opp_name" || key === "tags" || key === "owner") continue;
       const gen = fieldMap[key];
       const row = gen?.();
       if (row) r.push(row);
     }
     return r;
-  }, [opportunity, contact, activeFields]);
+  }, [opportunity, contact, activeFields, t, motiviPerdita]);
 
   if (rows.length === 0) return null;
 
   return (
     // 25/11/2026: righe a 10px e senza spazio tra l'una e l'altra anche da computer (erano 11px con 2px in mezzo).
     <div className="space-y-0">
-      {rows.map((row) => (
-        <p key={row.label} className="text-[10px] leading-tight truncate">
+      {rows.map((row, i) => (
+        <p key={row.label} title={i === 0 && opportunity.next_appointment ? t("Appuntamento") + " · " + t("Contatto") : undefined} className={cn("leading-tight truncate", i === 0 && opportunity.next_appointment ? "text-xs mb-1" : "text-[10px]")}>
+          {i === 0 && opportunity.next_appointment && (
+            <Clock aria-label={t("Contatto")} className="mr-1 inline size-3 text-primary" />
+          )}
           {layout !== "no-label" && (
             <span className="text-muted-foreground">{row.label}: </span>
           )}

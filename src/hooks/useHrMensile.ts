@@ -5,6 +5,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useGiornate } from "@/hooks/useGiornate";
 import { useRichieste } from "@/hooks/useRichieste";
+import { useHrAssenzePeriodo } from "@/hooks/useHrAssenze";
 import { useDailyHours } from "@/hooks/useDailyHours";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { periodoMensile, type PersonaMensile, type TimbraturaMensile } from "@/lib/personale/hrMensile";
@@ -42,6 +43,7 @@ export function useHrMensile(mese: string, options?: { includeHr?: boolean; incl
   const includeHr = options?.includeHr !== false;
   const giornate = useGiornate(inizio, fine, { enabled: enabled && includeHr });
   const richieste = useRichieste({ meseAnno: mese }, { enabled: enabled && includeHr });
+  const assenzeScheda = useHrAssenzePeriodo(companyId, inizio, fine, enabled && includeHr);
   const timbrature = useQuery({
     queryKey: ["hr-timbrature", companyId, inizio, fine, "mensile"],
     enabled: enabled && includeHr,
@@ -65,6 +67,6 @@ export function useHrMensile(mese: string, options?: { includeHr?: boolean; incl
       return leggiControlloHrMese(data, companyId!, mese);
     },
   });
-  return { companyId, allowed: enabled, permissionsLoading: p.isLoading, persone, sedi, giornate, richieste, timbrature, cantiere, verifiche,
+  return { companyId, allowed: enabled, permissionsLoading: p.isLoading, persone, sedi, giornate, richieste, assenzeScheda, timbrature, cantiere, verifiche,
     isAdmin: p.isAdmin, puoRettificare: enabled && !p.solaLettura && (p.isAdmin || p.canEditPersone) };
 }

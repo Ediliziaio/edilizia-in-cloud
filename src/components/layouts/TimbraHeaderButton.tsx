@@ -20,6 +20,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { calcolaOreLavorate, riepilogoMese, useMyHrProfilo, useMyTimbratureMese, useMyTodayTimbrature, useTimbra } from "@/hooks/useTimbratura";
 import { useMyCedolini } from "@/hooks/useMyCedolini";
 import type { TimbraturaTipo } from "@/types/hr";
+import { mostraIlMioStato } from "@/lib/personale/ruoliPersonali";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -95,9 +96,6 @@ function RiepilogoStato({ onApri }: { onApri: (s: SchedaStato) => void }) {
   );
 }
 
-/** Gli stessi ruoli che le pagine personali (Ore, Ferie, Cedolini) lasciano entrare. */
-const RUOLI_CON_STATO = ["company_staff", "company_admin"];
-
 export function TimbraHeaderButton() {
   const t = useT();
   const companyId = useEffectiveCompanyId();
@@ -113,7 +111,7 @@ export function TimbraHeaderButton() {
   const daLink = searchParams.get("stato");
   // Timbrare: chiunque abbia un profilo HR. «Il mio stato»: solo i ruoli a cui le
   // pagine personali (Ore, Ferie, Cedolini) si aprono, altrimenti schede bloccate.
-  const conStato = !!role && RUOLI_CON_STATO.includes(role);
+  const conStato = mostraIlMioStato(role, !!profilo);
   const scheda: SchedaStato | null = !conStato ? null
     : schedaScelta ?? (VOCI_STATO.some((v) => v.scheda === daLink) ? (daLink as SchedaStato) : null);
   const setScheda = (s: SchedaStato | null) => {

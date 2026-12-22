@@ -14,7 +14,9 @@ import { Calculator, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { usePermissions } from "@/hooks/usePermissions";
+import { percorsoNuovaRistrutturazione } from "@/lib/ristrutturazione/catenaSopralluogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -52,17 +54,29 @@ export function DocumentoDalRilievo({ detail, disabled }: { detail: SurveyDetail
           <FileText className="h-4 w-4" />Apri preventivo
         </Button>
       )}
-      {preventivoGenerico && (
-        <Button variant="outline" className="min-h-10 gap-2 rounded-xl" disabled={disabled} onClick={() => setModo("preventivo")}>
-          <FileText className="h-4 w-4" />Crea preventivo
-        </Button>
-      )}
+      {preventivoGenerico && (detail.template.category === "ristrutturazione"
+        ? <PreventivoRistrutturazione detail={detail} disabled={disabled} altrimenti={() => setModo("preventivo")} />
+        : <PulsantePreventivo disabled={disabled} onClick={() => setModo("preventivo")} />)}
       <Button variant="outline" className="min-h-10 gap-2 rounded-xl" disabled={disabled} onClick={() => setModo("computo")}>
         <Calculator className="h-4 w-4" />Crea computo
       </Button>
       {modo && <DocumentoDalRilievoDialog detail={detail} modo={modo} onClose={() => setModo(null)} />}
     </>
   );
+}
+
+const PulsantePreventivo = ({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) => (
+  <Button variant="outline" className="min-h-10 gap-2 rounded-xl" disabled={disabled} onClick={onClick}>
+    <FileText className="h-4 w-4" />Crea preventivo
+  </Button>
+);
+
+/** Ristrutturazione: il preventivatore legge misure, lavorazioni e foto. Se l'azienda non ce l'ha, resta il preventivo a righe. */
+function PreventivoRistrutturazione({ detail, disabled, altrimenti }: { detail: SurveyDetail; disabled?: boolean; altrimenti: () => void }) {
+  const navigate = useNavigate();
+  const { isFeatureEnabled, isLoading } = useFeatureFlags();
+  return <PulsantePreventivo disabled={disabled || isLoading}
+    onClick={() => (isFeatureEnabled("modulo_ristrutturazione_attivo") ? navigate(percorsoNuovaRistrutturazione(detail.survey)) : altrimenti())} />;
 }
 
 function DocumentoDalRilievoDialog({ detail, modo, onClose }: { detail: SurveyDetail; modo: Modo; onClose: () => void }) {

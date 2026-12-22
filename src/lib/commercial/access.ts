@@ -6,7 +6,7 @@ export type CommercialGrant = {subject_type:'user'|'team';subject_id:string;effe
 export type CommercialPolicy = {mode:CommercialMode;grants:CommercialGrant[];protect_values:boolean};
 export type CommercialCapabilities = Record<CommercialAction,boolean>;
 export const COMMERCIAL_ACTION_LABELS:Record<CommercialAction,string> = {view:'Visualizzare la risorsa',view_opportunities:'Visualizzare le opportunità',create:'Creare opportunità',edit:'Modificare opportunità',delete:'Eliminare opportunità',assign:'Assegnare opportunità',move:'Spostare opportunità',export:'Esportare dati',view_values:'Visualizzare valori economici',view_stats:'Visualizzare statistiche',manage_automations:'Gestire automazioni',configure:'Modificare la configurazione'};
-export const COMMERCIAL_MODE_LABELS:Record<CommercialMode,string> = {company:'Aziendale',teams:'Team specifici',users:'Utenti specifici',admin:'Riservata agli amministratori',custom:'Personalizzata'};
+export const COMMERCIAL_MODE_LABELS:Record<CommercialMode,string> = {company:'Tutta l’azienda',teams:'Team specifici',users:'Utenti specifici',admin:'Riservata agli amministratori',custom:'Personalizzata'};
 export const DENIED_COMMERCIAL_CAPABILITIES:CommercialCapabilities = Object.fromEntries(COMMERCIAL_ACTIONS.map(a=>[a,false])) as CommercialCapabilities;
 export const LEGACY_COMMERCIAL_CAPABILITIES:CommercialCapabilities = Object.fromEntries(COMMERCIAL_ACTIONS.map(a=>[a,true])) as CommercialCapabilities;
 export function isCommercialFunctionMissing(error:unknown):boolean {return !!error&&typeof error==='object'&&'code' in error&&error.code==='PGRST202';}

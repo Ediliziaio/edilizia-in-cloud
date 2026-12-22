@@ -19,7 +19,10 @@
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
 
-create or replace function private.commercial_rls_rpc_1152716(p_order_id uuid)
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_rls_rpc_@ID@(p_order_id uuid)
 returns table(rapportino_id uuid, chiave text, data_lavoro date, nome text, quantita numeric, unita text, fase_id text, fornitore text, provenienza text)
 language plpgsql stable set search_path to '' as $$
 declare v_company uuid;
@@ -54,9 +57,14 @@ begin
      where not exists (select 1 from public.rapportino_materiali_regolarizzati x
                         where x.rapportino_id = g.rid and x.chiave = g.k)
      order by g.dl, g.nome;
-end; $$;
+end; $$
+$def$, '@ID@', ('public.materiali_da_regolarizzare(uuid)'::regprocedure::oid)::text);
+end $migr$;
 
-create or replace function private.commercial_raw_rpc_1152716(p_order_id uuid)
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_raw_rpc_@ID@(p_order_id uuid)
 returns table(rapportino_id uuid, chiave text, data_lavoro date, nome text, quantita numeric, unita text, fase_id text, fornitore text, provenienza text)
 language plpgsql stable security definer set search_path to '' as $$
 declare v_company uuid;
@@ -91,4 +99,6 @@ begin
      where not exists (select 1 from public.rapportino_materiali_regolarizzati x
                         where x.rapportino_id = g.rid and x.chiave = g.k)
      order by g.dl, g.nome;
-end; $$;
+end; $$
+$def$, '@ID@', ('public.materiali_da_regolarizzare(uuid)'::regprocedure::oid)::text);
+end $migr$;

@@ -17,9 +17,11 @@ type Scrittura = { table: string; op: string; payload?: unknown };
 const TETTO = 1000;
 const state = vi.hoisted(() => ({
   edit: true,
+  vedeTutto: true,
   usageError: false,
   readError: false,
   writeError: false,
+  zeroRighe: false,
   writes: [] as Array<{ table: string; op: string; payload?: unknown }>,
   chiamateFunzione: [] as Array<{ funzione: string; argomenti: unknown }>,
   intervalliOpportunita: [] as Array<[number, number]>,
@@ -30,7 +32,7 @@ const state = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company-1" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, isLoading: false, canEditSettingsCustomization: state.edit }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, isLoading: false, canEditSettingsCustomization: state.edit, canViewMarketingContacts: true, canViewMarketingOpportunities: true, onlyAssigned: !state.vedeTutto }) }));
 vi.mock("sonner", () => ({ toast: { success: state.success, error: state.error } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -48,7 +50,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       let intervallo: [number, number] | null = null;
       const result = () => {
         if (write) {
-          return { data: null as unknown, count: null as number | null, error: state.writeError ? { message: "errore simulato" } : null };
+          return { data: (state.zeroRighe ? [] : [{ id: "t1" }]) as unknown, count: null as number | null, error: state.writeError ? { message: "errore simulato" } : null };
         }
         if (table === "marketing_tags") {
           return {
@@ -106,9 +108,11 @@ const scritture = (): Scrittura[] => state.writes;
 
 beforeEach(() => {
   state.edit = true;
+  state.vedeTutto = true;
   state.usageError = false;
   state.readError = false;
   state.writeError = false;
+  state.zeroRighe = false;
   state.writes.length = 0;
   state.chiamateFunzione.length = 0;
   state.intervalliOpportunita.length = 0;
@@ -121,6 +125,20 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Tag: permessi, bozze e dati", () => {
+  it("chi vede solo i suoi contatti non legge «Non usato» e non elimina: il tag può essere dei colleghi", async () => {
+    state.vedeTutto = false;
+    open();
+    const elimina = await screen.findByRole("button", { name: "Elimina tag cliente caldo" });
+    expect(await screen.findByText(/Non vedi tutti i contatti e le opportunità/)).toBeInTheDocument();
+    expect(elimina).toBeDisabled();
+    expect(screen.queryByText(/on usat[oi]/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Modifica tag cliente caldo" }));
+    fireEvent.change(screen.getByLabelText("Nome tag"), { target: { value: "altro nome" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    await waitFor(() => expect(state.error).toHaveBeenCalled());
+    expect(state.writes).toHaveLength(0);
+  });
+
   it("in sola lettura non propone modifica, eliminazione, creazione né aggiunta dei tag mancanti", async () => {
     state.edit = false;
     state.contattiPerTag = [
@@ -134,7 +152,7 @@ describe("Tag: permessi, bozze e dati", () => {
     expect(screen.queryByLabelText("Nuovo tag")).toBeNull();
     // I tag fuori elenco si vedono (è consultare), ma nessun pulsante per aggiungerli.
     expect(await screen.findByText("Tag usati ma non in elenco")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Aggiungi i tag mancanti" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Aggiungi tutti/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Aggiungi all'elenco/ })).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Stai solo consultando");
     expect(scritture()).toHaveLength(0);
@@ -142,28 +160,29 @@ describe("Tag: permessi, bozze e dati", () => {
   it("un errore di lettura blocca creazione e aggiunta dei tag mancanti", async () => {
     state.readError = true;
     open();
-    await screen.findByText("Tag non disponibili");
+    await screen.findByText(/Non riesco a leggere i tag/);
     expect(screen.getByLabelText("Nuovo tag")).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Aggiungi i tag mancanti" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Aggiungi tutti/ })).toBeNull();
   });
   it("non identifica come inutilizzati i tag con conteggi non disponibili", async () => {
     state.usageError = true;
     open();
-    await screen.findByText("Utilizzi non aggiornati");
+    await screen.findByText(/Non riesco a contare dove sono usati i tag/);
     // Nessun «0 non usati» inventato: lo dice, e non lascia eliminare.
-    expect(screen.getByText(/non riesco a contare quanti sono usati/)).toBeInTheDocument();
-    expect(screen.queryByText(/non usati$/)).toBeNull();
+    expect(screen.queryByText(/non usati:/)).toBeNull();
+    expect(screen.queryByText("Non usato")).toBeNull();
     expect(screen.getByRole("button", { name: "Elimina tag cliente caldo" })).toBeDisabled();
   });
   it("richiede conferma prima di aggiungere i tag mancanti", async () => {
     state.contattiPerTag = [
       { valore: "cliente caldo", etichetta: "cliente caldo", contatti: 3 },
       { valore: "dvs ai", etichetta: "dvs ai", contatti: 1586 },
+      { valore: "fiera", etichetta: "fiera", contatti: 2 },
     ];
     open();
     await screen.findByText("cliente caldo");
-    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi i tag mancanti" }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("modifica i dati dell'azienda");
+    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi tutti (2)" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("I contatti e le opportunità restano come sono");
     expect(scritture()).toHaveLength(0);
   });
   it("un errore di creazione mantiene il nome da correggere", async () => {
@@ -182,8 +201,8 @@ describe("Tag: conteggi oltre le 1.000 righe", () => {
   it("i contatti si contano nel database: 21.880 contatti sono 21.880, non 1.000", async () => {
     state.contattiPerTag = [{ valore: "cliente caldo", etichetta: "cliente caldo", contatti: 21880 }];
     open();
-    const riga = (await screen.findByText("cliente caldo")).closest("tr") as HTMLElement;
-    await waitFor(() => expect(within(riga).getByText("21.880 tot.")).toBeInTheDocument());
+    const riga = (await screen.findByText("cliente caldo")).closest("[data-tag]") as HTMLElement;
+    await waitFor(() => expect(within(riga).getByText("21.880 contatti")).toBeInTheDocument());
     expect(state.chiamateFunzione).toContainEqual({
       funzione: "marketing_valori_filtro_contatti",
       argomenti: { p_company: "company-1", p_campo: "tags" },
@@ -196,8 +215,8 @@ describe("Tag: conteggi oltre le 1.000 righe", () => {
       { valore: "cliente  caldo", etichetta: "cliente  caldo", contatti: 5 },
     ];
     open();
-    const riga = (await screen.findByText("cliente caldo")).closest("tr") as HTMLElement;
-    await waitFor(() => expect(within(riga).getByText("15 tot.")).toBeInTheDocument());
+    const riga = (await screen.findByText("cliente caldo")).closest("[data-tag]") as HTMLElement;
+    await waitFor(() => expect(within(riga).getByText("15 contatti")).toBeInTheDocument());
     // Sono lo stesso tag: non finiscono fra «i tag fuori elenco».
     expect(screen.queryByText("Tag usati ma non in elenco")).toBeNull();
   });
@@ -205,9 +224,9 @@ describe("Tag: conteggi oltre le 1.000 righe", () => {
   it("le opportunità si leggono a pagine fino alla fine: 2500 opportunità sono 2500", async () => {
     state.opportunita = righeOpportunita(2500, () => ["Cliente caldo"]);
     open();
-    const riga = (await screen.findByText("cliente caldo")).closest("tr") as HTMLElement;
+    const riga = (await screen.findByText("cliente caldo")).closest("[data-tag]") as HTMLElement;
     // In italiano il punto delle migliaia c'è da cinque cifre in su (2500, 21.880), come nei filtri dei Contatti.
-    await waitFor(() => expect(within(riga).getByText("2500 tot.")).toBeInTheDocument());
+    await waitFor(() => expect(within(riga).getByText("2500 opportunità")).toBeInTheDocument());
     // Tre pagine da mille, non una sola.
     expect(state.intervalliOpportunita).toEqual([[0, 999], [1000, 1999], [2000, 2999]]);
   });
@@ -238,6 +257,18 @@ describe("Tag: conteggi oltre le 1.000 righe", () => {
     await waitFor(() => expect(state.error).toHaveBeenCalledOnce());
     expect(state.error.mock.calls[0][0]).toMatch(/ancora su 1500 tra contatti e opportunità/);
     expect(scritture().filter((w) => w.op === "delete")).toHaveLength(0);
+  });
+
+  it("se il database non tocca nessuna riga non dice «Tag eliminato»", async () => {
+    state.contattiPerTag = [];
+    state.zeroRighe = true;
+    open();
+    const elimina = await screen.findByRole("button", { name: "Elimina tag cliente caldo" });
+    await waitFor(() => expect(elimina).toBeEnabled());
+    fireEvent.click(elimina);
+    fireEvent.click(await screen.findByRole("button", { name: "Elimina" }));
+    await waitFor(() => expect(state.error).toHaveBeenCalledOnce());
+    expect(state.success).not.toHaveBeenCalled();
   });
 
   it("un tag che nessuno usa si elimina", async () => {
@@ -281,16 +312,17 @@ describe("Tag: quelli che contatti e opportunità hanno già ma non sono nell'el
     const sezione = (await screen.findByRole("heading", { level: 2, name: "Tag usati ma non in elenco" })).closest("section") as HTMLElement;
     expect(within(sezione).getByText("dvs ai")).toBeInTheDocument();
     expect(within(sezione).getByText("fiera milano")).toBeInTheDocument();
-    expect(within(sezione).getAllByText("Non in elenco")).toHaveLength(2);
-    expect(screen.getByText(/Altri 2 tag sono sui contatti o sulle opportunità ma non in questo elenco/)).toBeInTheDocument();
+    expect(within(sezione).getByText("1586 contatti")).toBeInTheDocument();
+    // Il fatto che non siano in elenco si dice una volta sola, nel titolo.
+    expect(screen.getAllByText(/non in elenco/i)).toHaveLength(1);
     // La riga di riepilogo, una sola: quanti tag e quanti non usati.
     expect(screen.queryByText("Tag catalogo")).toBeNull();
     expect(screen.queryByText("Tag non usati")).toBeNull();
   });
 
-  it("«Aggiungi i tag mancanti» scrive solo nell'elenco dei tag, mai sui contatti né sulle opportunità", async () => {
+  it("«Aggiungi tutti» scrive solo nell'elenco dei tag, mai sui contatti né sulle opportunità", async () => {
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi i tag mancanti" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi tutti (2)" }));
     fireEvent.click(await screen.findByRole("button", { name: "Sì, aggiungili" }));
     await waitFor(() => expect(state.success).toHaveBeenCalledWith("2 tag aggiunti all'elenco"));
     expect(scritture().map((w) => `${w.table}:${w.op}`)).toEqual(["marketing_tags:upsert"]);
@@ -321,7 +353,7 @@ describe("Tag: quelli che contatti e opportunità hanno già ma non sono nell'el
     state.contattiPerTag = [];
     state.opportunita = [];
     open();
-    expect(await screen.findByText("Nessun tag creato. Aggiungi il primo tag qui sopra.")).toBeInTheDocument();
+    expect(await screen.findByText("Nessun tag creato.")).toBeInTheDocument();
     expect(screen.queryByText("Tag usati ma non in elenco")).toBeNull();
   });
 });
@@ -343,7 +375,7 @@ describe("Tag: testi e accessibilità", () => {
     open();
     await screen.findByText("cliente caldo");
     await waitFor(() => expect(screen.getByRole("button", { name: "Modifica tag cliente caldo" })).toBeEnabled());
-    await screen.findByText("12 tot.");
+    await screen.findByText("12 contatti");
     fireEvent.click(screen.getByRole("button", { name: "Modifica tag cliente caldo" }));
     expect(await screen.findByText(/Questo tag è su 12 tra contatti e opportunità: per rinominarlo toglilo prima da lì/)).toBeInTheDocument();
     expect(screen.getByText(/Il colore lo puoi cambiare quando vuoi/)).toBeInTheDocument();

@@ -14,6 +14,7 @@ import {
   type BozzaModello, type FaseModello, type PayloadModello, type SottofaseModello,
 } from "@/lib/orders/modelliFasi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { traduciMessaggio } from "@/lib/campo/lingua/traduciMessaggio";
 
 interface ModelloFasiEditorProps {
   aperto: boolean;
@@ -29,13 +30,13 @@ function Comandi({ etichetta, indice, totale, onSu, onGiu, onElimina, eliminaDis
   const t = useT();
   return (
     <>
-      <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={t("Sposta su {etichetta}", { etichetta: String(etichetta ?? "") })} disabled={indice === 0} onClick={onSu}>
+      <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={t("Sposta su {etichetta}", { etichetta: String(etichetta ?? "") })} disabled={indice === 0} onClick={onSu}>
         <ArrowUp className="h-4 w-4" />
       </Button>
-      <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={t("Sposta giù {etichetta}", { etichetta: String(etichetta ?? "") })} disabled={indice === totale - 1} onClick={onGiu}>
+      <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={t("Sposta giù {etichetta}", { etichetta: String(etichetta ?? "") })} disabled={indice === totale - 1} onClick={onGiu}>
         <ArrowDown className="h-4 w-4" />
       </Button>
-      <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0 text-rose-600" aria-label={t("Elimina {etichetta}", { etichetta: String(etichetta ?? "") })} disabled={eliminaDisabilitato} onClick={onElimina}>
+      <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-rose-600" aria-label={t("Elimina {etichetta}", { etichetta: String(etichetta ?? "") })} disabled={eliminaDisabilitato} onClick={onElimina}>
         <Trash2 className="h-4 w-4" />
       </Button>
     </>
@@ -63,7 +64,7 @@ function EditorAperto({ bozzaIniziale, salvataggio, onChiudi, onSalva }: Omit<Mo
     if (salvataggio) return;
     const esito = validaBozza(bozza);
     // Con strictNullChecks spento `!esito.ok` non restringe il tipo: si confronta con false.
-    if (esito.ok === false) { toast.error(esito.errore); return; }
+    if (esito.ok === false) { toast.error(traduciMessaggio(esito.errore, t)); return; }
     onSalva(esito.payload);
   };
 
@@ -73,7 +74,7 @@ function EditorAperto({ bozzaIniziale, salvataggio, onChiudi, onSalva }: Omit<Mo
         <DialogHeader>
           <DialogTitle>{bozza.id ? t("Modifica il modello") : t("Nuovo modello di fasi")}</DialogTitle>
           <DialogDescription>
-            {t("Le fasi che compaiono quando scegli questo modello in una commessa. Le sottofasi misurano l'avanzamento della fase: più pesano, più contano. Con i giorni, nella commessa si mettono in fila da sole.")}
+            {t("Le sottofasi misurano l'avanzamento: più pesano, più contano. Con i giorni si mettono in fila da sole.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -112,11 +113,14 @@ function EditorAperto({ bozzaIniziale, salvataggio, onChiudi, onSalva }: Omit<Mo
                         value={s.nome} maxLength={160} placeholder={t("Sottofase")} aria-label={t("Nome sottofase {i}.{j}", { i: i + 1, j: j + 1 })}
                         onChange={(e) => cambiaSotto(i, sostituisci(fase.sottofasi, j, { nome: e.target.value }))} className="h-9 min-w-[120px] flex-1 basis-full text-sm sm:basis-auto"
                       />
-                      <Input
-                        type="number" min={1} max={100} value={s.peso} aria-label={t("Peso sottofase {i}.{j}", { i: i + 1, j: j + 1 })}
-                        title={t("Quanto pesa nell'avanzamento della fase")}
-                        onChange={(e) => cambiaSotto(i, sostituisci(fase.sottofasi, j, { peso: Number(e.target.value) }))} className="h-8 w-16 shrink-0 text-sm"
-                      />
+                      <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                        {t("Peso")}
+                        <Input
+                          type="number" min={1} max={100} value={s.peso} aria-label={t("Peso sottofase {i}.{j}", { i: i + 1, j: j + 1 })}
+                          title={t("Quanto pesa nell'avanzamento della fase")}
+                          onChange={(e) => cambiaSotto(i, sostituisci(fase.sottofasi, j, { peso: Number(e.target.value) }))} className="h-8 w-16 shrink-0 text-sm"
+                        />
+                      </label>
                       <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                         <Input
                           type="number" min={1} max={3650} placeholder="—" value={s.giorni ?? ""} aria-label={t("Giorni sottofase {i}.{j}", { i: i + 1, j: j + 1 })}

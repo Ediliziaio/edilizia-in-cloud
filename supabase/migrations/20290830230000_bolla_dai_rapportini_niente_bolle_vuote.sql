@@ -9,7 +9,10 @@
 --
 -- I due corpi della catena restano identici, come sempre.
 
-create or replace function private.commercial_raw_rpc_1151778(p_order_id uuid, p_righe jsonb, p_azione text, p_supplier_id uuid default null, p_numero text default null, p_data date default null)
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_raw_rpc_@ID@(p_order_id uuid, p_righe jsonb, p_azione text, p_supplier_id uuid default null, p_numero text default null, p_data date default null)
 returns uuid
 language plpgsql security definer set search_path to '' as $fn$declare
   v_company uuid; v_ddt uuid; v_riga record; v_pos integer := 0; v_tutte record;
@@ -71,9 +74,14 @@ begin
   end if;
   return v_ddt;
 end;
-$fn$;
+$fn$
+$def$, '@ID@', ('public.materiali_regolarizza(uuid,jsonb,text,uuid,text,date)'::regprocedure::oid)::text);
+end $migr$;
 
-create or replace function private.commercial_rls_rpc_1151778(p_order_id uuid, p_righe jsonb, p_azione text, p_supplier_id uuid default null, p_numero text default null, p_data date default null)
+do $migr$ begin
+  -- Il numero è l'OID della funzione pubblica: cambia da database a database, quindi si calcola.
+  execute replace($def$
+create or replace function private.commercial_rls_rpc_@ID@(p_order_id uuid, p_righe jsonb, p_azione text, p_supplier_id uuid default null, p_numero text default null, p_data date default null)
 returns uuid
 language plpgsql security invoker set search_path to '' as $fn$declare
   v_company uuid; v_ddt uuid; v_riga record; v_pos integer := 0; v_tutte record;
@@ -135,5 +143,7 @@ begin
   end if;
   return v_ddt;
 end;
-$fn$;
+$fn$
+$def$, '@ID@', ('public.materiali_regolarizza(uuid,jsonb,text,uuid,text,date)'::regprocedure::oid)::text);
+end $migr$;
 

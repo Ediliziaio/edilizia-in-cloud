@@ -433,9 +433,10 @@ export function InviaFirmaCard(props: PropsInvio) {
     );
   }
 
+  // Da computer lo stato commerciale sta nella testata (StatoCommercialeModulo); dal telefono il computo lo tiene qui.
   return (
     <>
-    {faseCommerciale}
+    {props.moduleKey === "computo" && isMobile && faseCommerciale}
     <Card className="border-emerald-200 bg-emerald-50/40">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">

@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, format, parseISO } from "date-fns";
 import { oggiRoma } from "@/lib/opportunitaAgenda";
 import { supabase } from "@/integrations/supabase/client";
+import { haManutenzioniNelleCommesse, senzaManutenzioni } from "@/hooks/useCommesseGenerali";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { TIPO_ALTRO } from "@/lib/email-ai/documentiDaConfermare";
@@ -107,10 +108,11 @@ export function useRegiaOperativa() {
   // Same native work-lifecycle reader/classifier as useCruscottoWorkOrders, scoped to this identity.
   const lavori = useQuery({ ...queryOptions, queryKey: [...baseKey, "commesse"], enabled: accessReady && allowed.lavoro,
     queryFn: async ({signal}) => {
+      const manutenzioni = await haManutenzioniNelleCommesse(companyId!, signal);
       const [orders, statuses] = await Promise.all([
-        readAllOrderRows<WorkOrder>((from,to) => supabase.from("orders")
+        readAllOrderRows<WorkOrder>((from,to) => senzaManutenzioni(supabase.from("orders")
           .select("id, current_status_id, status, fulfillment_status, work_start_date, work_end_date, expected_date, order_code, description")
-          .eq("company_id",companyId!).is("deleted_at",null).or("workflow_kind.neq.generale")
+          .eq("company_id",companyId!).is("deleted_at",null).or("workflow_kind.neq.generale"), manutenzioni)
           .order("id").range(from,to).setHeader("x-azienda-scheda",companyId!).abortSignal(signal)),
         supabase.from("order_statuses").select("id, name, position, is_support_phase").eq("company_id",companyId!)
           .order("position").setHeader("x-azienda-scheda",companyId!).abortSignal(signal),
