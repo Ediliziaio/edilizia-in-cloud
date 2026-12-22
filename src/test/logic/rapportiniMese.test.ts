@@ -167,7 +167,7 @@ it("conserva il quarto d'ora fra riga, aggregazioni, mappa e CSV", () => {
 });
 
 describe("il nome del cantiere scritto nel codice commessa", () => {
-  const hotel = { order_code: "HOTEL CENTRALE - TAORMINA", description: "Realizzazione impianti tecnologici", client_name: null };
+  const hotel = { order_code: "HOTEL CENTRALE - TAORMINA", description: "Realizzazione impianti tecnologici", client_name: null as string | null };
 
   it("distingue un nome da un numero di commessa", () => {
     for (const c of ["HOTEL CENTRALE - TAORMINA", "DI ROSSI MARIO", "UNIVERSITA' CENTRALE", "12-Rossi-Milano", "MAGAZZINO"]) expect(codiceParlante(c), c).toBe(true);
