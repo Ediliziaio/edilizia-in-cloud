@@ -151,4 +151,12 @@ describe("la migrazione e la pagina", () => {
     expect(pagina).toMatch(/const avvisoQuoteFatture = incassiRiservati \? <p role="status"/);
     expect(pagina).toContain(": incassiRiservati ? null : !incassiAffidabili ? avvisoQuoteFatture : inAppalto ?");
   });
+
+  // Il contratto arriva vuoto e le varianti no: «Saldo di 3.904,00 € era previsto il…» era la sola variante con l'IVA.
+  it("chi non vede gli importi: nessun contratto, nessuna rata e nessuna scadenza calcolati sulle sole varianti", () => {
+    const pagina = leggi("src/pages/azienda/OrderDetail.tsx");
+    expect(pagina).toContain("const agreedAmount = permissions.canViewOrderAmounts ? agreedContractValue(order?.total_amount ?? 0, variations.data ?? []) : 0;");
+    expect(pagina).toContain("if (!order || !permissions.canViewOrderAmounts) return [];");
+    expect(pagina).toContain("const contestoVarianti = { currentNet: permissions.canViewOrderAmounts ? agreedAmount : undefined,");
+  });
 });

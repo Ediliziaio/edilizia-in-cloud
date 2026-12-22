@@ -1566,9 +1566,9 @@ export function CreaFatturaDialog({
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span>
-                      {tr("Contratto {importo}", { importo: fmt(contratto) })}
-                      {selectedInstallment && (
-                        <> · {tr("rata prevista {importo}", { importo: fmt(selectedInstallment.amount || 0) })}
+                      {contratto > 0 && tr("Contratto {importo}", { importo: fmt(contratto) })}
+                      {!!selectedInstallment?.amount && (
+                        <>{contratto > 0 && " · "}{tr("rata prevista {importo}", { importo: fmt(selectedInstallment.amount) })}
                           {contratto > 0 && ` (${scriviPercentuale(((selectedInstallment.amount || 0) / contratto) * 100)}%)`}</>
                       )}
                     </span>

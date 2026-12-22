@@ -33,6 +33,14 @@ describe("Composizione della variante",()=>{
     expect(mock.request.mock.calls[0][2].content).toMatchObject({title:"TEST extra",internalNotes:"INTERNO",amount:"120,50"});
     expect(mock.insert).not.toHaveBeenCalled();expect(mock.invoke).not.toHaveBeenCalled();
   });
+  it("a chi non vede gli importi della commessa il contratto resta «—», mai zero o la sola variante",()=>{
+    mock.rows=[{id:"ok",status:"approvato",titolo:"Massetto",descrizione:"Extra",impatto_economico:3200,numero_odv:1}];
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OdVSection orderId="order" companyId="company" context={{currentNet:undefined}}/></QueryClientProvider>);
+    for(const titolo of ["Contratto iniziale","Contratto aggiornato"]){
+      const cella=screen.getByText(titolo).parentElement;
+      expect(cella).toHaveTextContent("—");expect(cella).not.toHaveTextContent("€");
+    }
+  });
   it("permessi di sola lettura non espongono la creazione",()=>{mock.canEdit=false;draw();expect(screen.queryByRole("button",{name:"Nuova variante"})).not.toBeInTheDocument();});
   it("un conflitto mantiene i dati digitati e non prepara il PDF",async()=>{
     mock.request.mockRejectedValue(new Error("Bozza modificata da un altro utente. Riaprila"));

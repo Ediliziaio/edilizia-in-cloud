@@ -130,7 +130,10 @@ Deno.serve(async req => {
       const valid=validateVariationWorkspace(body.content,body.context);
       const {data:approved,error}=await admin.from("ordini_variazione").select("impatto_economico").eq("order_id",order.id).eq("company_id",order.company_id).eq("status","approvato");
       if(error||(approved??[]).length>=1000)throw new Error("Valore del contratto non verificabile");
-      valid.context.currentNet=Number(order.total_amount)+(approved??[]).reduce((sum:number,row:{impatto_economico:number})=>sum+Number(row.impatto_economico),0);
+      // Chi non ha «Venduto e importi» legge il contratto vuoto: Number(null) fa zero, e il documento da firmare diceva
+      // «Valore concordato prima della proposta 0,00 €». Un contratto che non si legge non si scrive (23/12/2026).
+      if(order.total_amount==null)delete valid.context.currentNet;
+      else valid.context.currentNet=Number(order.total_amount)+(approved??[]).reduce((sum:number,row:{impatto_economico:number})=>sum+Number(row.impatto_economico),0);
       valid.context.vatRate=order.vat_rate??undefined;valid.context.orderCode=order.order_code??order.id;
       const data=await invoke("save",{...valid,terms:variationDraftPublicTerms(valid.content)});
       return await response(data.variation,data.workspace,null);

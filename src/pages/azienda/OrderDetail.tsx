@@ -661,7 +661,9 @@ function OrderDetailInner() {
   const vedeGiornale = permissions.canViewGiornaleLavori && (accessoCantieriAvanzati.isLoading || accessoCantieriAvanzati.isEnabled || accessoCantieriAvanzati.isPreview);
   const visteNascoste = useMemo<ReadonlySet<CantiereView>>(() => new Set(vedeGiornale ? [] : ["giornale" as const]), [vedeGiornale]);
   const vistaCantiere = (isMobile && VISTE_SOLO_SCHERMO_GRANDE.has(activeCantiereView)) || visteNascoste.has(activeCantiereView) ? "lavorazioni" : activeCantiereView;
-  const agreedAmount = agreedContractValue(order?.total_amount ?? 0, variations.data ?? []);
+  // Senza «Venduto e importi» il contratto arriva vuoto: sommarci le sole varianti approvate dava un totale inventato
+  // (rata scaduta in Panoramica, contratto nelle varianti e in «Crea fattura»).
+  const agreedAmount = permissions.canViewOrderAmounts ? agreedContractValue(order?.total_amount ?? 0, variations.data ?? []) : 0;
   const variantiDatate = useMemo(() => variantiApprovateDatate(variations.data ?? []), [variations.data]);
 
   // Fetch order installments from DB
@@ -1200,7 +1202,7 @@ function OrderDetailInner() {
   }));
 
   const resolvedInstallments = useMemo(() => {
-    if (!order) return [];
+    if (!order || !permissions.canViewOrderAmounts) return [];
     // Stessa matematica delle card rate: l'ULTIMA rata 'balance' vale il
     // residuo calcolato, le intermedie il loro importo. Senza questa mappa
     // l'alert diceva una cifra e la lista Pagamenti un'altra.
@@ -1232,7 +1234,7 @@ function OrderDetailInner() {
       }) ?? i.expected_date,
     }));
     return conDataEffettiva;
-  }, [order, displayInstallments, agreedAmount]);
+  }, [order, displayInstallments, agreedAmount, permissions.canViewOrderAmounts]);
   const orderAlerts = useMemo(() => order ? getOrderAlerts(t, order, displayItems, resolvedInstallments) : [], [t, order, displayItems, resolvedInstallments]);
 
   const handleAttachmentsRefresh = () => { refetchAttachments(); };
@@ -1645,7 +1647,7 @@ function OrderDetailInner() {
 
   // Lo stesso contesto per le varianti in Economia e per il popup «Lavori extra» delle Lavorazioni.
   const puoImportareNellaCommessa = permissions.canEditOrders && permissions.canViewOrderAmounts && !permissions.solaLettura && !operationalIntervention && !interna;
-  const contestoVarianti = { currentNet: agreedAmount, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
+  const contestoVarianti = { currentNet: permissions.canViewOrderAmounts ? agreedAmount : undefined, vatRate: order.vat_rate ?? undefined, customerName: [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" "), customerEmail: order.customer?.email ?? undefined, orderCode: order.order_code, companyName: effectiveCompany?.name, customerAddress: order.customer?.address ?? undefined, siteAddress: order.indirizzo_lavori || order.work_address || undefined };
   const contoProps = {
     aperturaConto,
     quoteId: order.quote_id,
