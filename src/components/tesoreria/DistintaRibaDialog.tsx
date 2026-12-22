@@ -39,7 +39,7 @@ import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import {
-  differenza, impedimento, sceltePredefinite, sommaScelte,
+  differenza, giaCollegato, impedimento, rateDaMostrare, sceltePredefinite, sommaScelte,
   type PropostaDistinta,
 } from "@/lib/finance/distintaRiba";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -77,6 +77,8 @@ export function DistintaRibaDialog({
     staleTime: 0,
   });
   const p = proposta.data;
+  const collegato = giaCollegato(p);
+  const rate = rateDaMostrare(p);
 
   // Quanti documenti ci sono su questo addebito: con almeno uno, l'elenco delle
   // rate diventa il confronto a tre colonne, che dice la stessa cosa e di più.
@@ -192,12 +194,12 @@ export function DistintaRibaDialog({
             {conDocumenti ? (
               <div className="flex shrink-0 items-baseline justify-between gap-2 border-b bg-card px-4 py-2">
                 <span className="text-xs text-muted-foreground">{t("La banca ha addebitato")}</span>
-                <span className="text-base font-semibold tabular-nums">{formatCurrency(p.residuo)}</span>
+                <span className="text-base font-semibold tabular-nums">{formatCurrency(p.importo_banca)}</span>
               </div>
             ) : (
             <div className="grid shrink-0 grid-cols-3 gap-px border-b bg-border text-center">
               <div className="bg-card px-2 py-2">
-                <p className="text-[11px] text-muted-foreground">{t("La banca ha addebitato")}</p>
+                <p className="text-[11px] text-muted-foreground">{collegato > 0 ? t("Resta da collegare") : t("La banca ha addebitato")}</p>
                 <p className="text-base font-semibold tabular-nums">{formatCurrency(p.residuo)}</p>
               </div>
               <div className="bg-card px-2 py-2">
@@ -214,6 +216,12 @@ export function DistintaRibaDialog({
                 </p>
               </div>
             </div>
+            )}
+
+            {collegato > 0 && (
+              <p className="shrink-0 border-b bg-muted/20 px-4 py-1.5 text-[11px] text-muted-foreground">
+                {t("La banca ha addebitato {totale}: {importo} sono già collegati e non vanno riscelti.", { totale: formatCurrency(p.importo_banca), importo: formatCurrency(collegato) })}
+              </p>
             )}
 
             {p.altri_addebiti_quel_giorno > 0 && (
@@ -240,12 +248,14 @@ export function DistintaRibaDialog({
               {t("Oppure scegli a mano le rate che la banca ha ritirato")}
             </p>
             <div className="min-h-0 flex-1 divide-y overflow-y-auto">
-              {p.rate.length === 0 && (
+              {rate.length === 0 && p.residuo > 0 && (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                  {t("Nessuna rata risulta per questa scadenza: è tutto da capire prima di abbinare.")}
+                  {collegato > 0
+                    ? t("Nessuna rata libera per la parte che resta: manca una fattura, o è stata chiusa con un altro movimento.")
+                    : t("Nessuna rata risulta per questa scadenza: è tutto da capire prima di abbinare.")}
                 </p>
               )}
-              {p.rate.map((r) => {
+              {rate.map((r) => {
                 const puo = r.via !== null && r.importo_proposto != null;
                 const presa = scelte.has(r.rata_id);
                 return (

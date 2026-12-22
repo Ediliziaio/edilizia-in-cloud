@@ -2009,6 +2009,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/scadenzario/ModificaScadenzaDialog.tsx",
     "src/components/scadenzario/NewScadenzaDialog.tsx",
     "src/components/scadenzario/PagaRataDialog.tsx",
+    "src/components/scadenzario/DaPagare.tsx",
+    "src/components/scadenzario/MovimentoInBanca.tsx",
     "src/components/scadenzario/ScadenzaDettaglio.tsx",
     "src/components/scadenzario/ScadenzarioTable.tsx",
     "src/components/tesoreria/AvvisoImportBanca.tsx",

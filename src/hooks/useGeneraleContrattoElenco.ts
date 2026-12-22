@@ -194,6 +194,8 @@ export interface RigaSenzaVoce {
   quantita: number; unita: string; motivo: string;
 }
 export interface EsitoRendiconti {
+  accordoUnitario?: boolean;
+  localita?: { id: string; nome: string; righe: number; base: number; ribassato: number }[];
   applicato: boolean; al: string;
   nuove: number; aggiornate: number; invariate: number; tolte: number; giaInSal: number;
   importoNetto: number; coefficiente: number; ribassoPct: number; prezzoAnalisi: number;
@@ -206,6 +208,10 @@ export function leggiEsitoRendiconti(d: unknown): EsitoRendiconti {
   const num = (v: unknown) => Number(v) || 0;
   const lista = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
   return {
+    accordoUnitario: r.accordo_unitario === true,
+    localita: lista(r.localita).map((x) => ({
+      id: String(x.id), nome: String(x.nome ?? ""), righe: num(x.righe), base: num(x.base), ribassato: num(x.ribassato),
+    })),
     applicato: r.applicato === true, al: String(r.al ?? ""),
     nuove: num(r.nuove), aggiornate: num(r.aggiornate), invariate: num(r.invariate), tolte: num(r.tolte), giaInSal: num(r.gia_in_sal),
     importoNetto: num(r.importo_netto), coefficiente: Number(r.coefficiente ?? 1), ribassoPct: num(r.ribasso_pct), prezzoAnalisi: num(r.prezzo_analisi),

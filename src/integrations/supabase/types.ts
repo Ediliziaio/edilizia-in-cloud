@@ -162516,6 +162516,10 @@ export type Database = {
         }
         Returns: string
       }
+      contabilita_costi_senza_conto: {
+        Args: { p_anno: number; p_company: string }
+        Returns: Json
+      }
       contabilita_data_utile: {
         Args: { p_company: string; p_data: string }
         Returns: string
