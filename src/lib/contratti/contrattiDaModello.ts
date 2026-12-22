@@ -15,27 +15,28 @@ const scritti = (v: Record<string, string | null | undefined>): Record<string, s
   Object.fromEntries(Object.entries(v).map(([k, x]) => [k, testo(x)] as const).filter(([, x]) => x));
 
 export function datiContrattoManutenzione({ contratto: c, impianto: i, conImporto }: {
-  contratto: { nome_contratto: string; data_inizio: string; data_scadenza: string | null; importo_canone: number; tipo_fatturazione: string | null; rinnovo_automatico: boolean | null };
+  contratto: { nome_contratto: string; data_inizio: string; data_scadenza: string | null; importo_canone: number | null; tipo_fatturazione: string | null; rinnovo_automatico: boolean | null };
   impianto: { tipo_impianto: string; marca: string | null; modello: string | null; matricola: string | null; customer?: Record<string, unknown> | null } | null | undefined;
-  /** Il canone esce solo se chi stampa può vedere gli importi; altrimenti resta la riga da riempire. */
+  /** Il canone esce solo se c'è e se chi stampa può vedere gli importi; altrimenti resta la riga da riempire. */
   conImporto: boolean;
 }): Uscita {
   const cliente = committenteDa(i?.customer);
+  const canone = conImporto && c.importo_canone != null ? Number(c.importo_canone) : null;
   return {
     documento: {
       titolo: "Contratto di manutenzione", sottotitolo: [c.nome_contratto, giorno(c.data_inizio) && `dal ${giorno(c.data_inizio)}`].filter(Boolean).join("  ·  "),
       etichettaImpresa: "MANUTENTORE", etichettaControparte: "Cliente", committente: cliente,
-      cantiere: righe([["Impianto", [i?.tipo_impianto, i?.marca, i?.modello].map(testo).filter(Boolean).join(" ")], ["Matricola", testo(i?.matricola)],
+      cantiere: righe([["Impianto", [i?.tipo_impianto?.replace(/_/g, " "), i?.marca, i?.modello].map(testo).filter(Boolean).join(" ")], ["Matricola", testo(i?.matricola)],
         ["Durata", [giorno(c.data_inizio) && `dal ${giorno(c.data_inizio)}`, giorno(c.data_scadenza) && `al ${giorno(c.data_scadenza)}`].filter(Boolean).join(" ")],
-        ["Rinnovo", c.rinnovo_automatico ? "automatico" : ""]]),
-      economico: { titolo: "Canone", righe: [{ label: ["Canone", testo(c.tipo_fatturazione)].filter(Boolean).join(" "), valore: conImporto ? euroContratto(Number(c.importo_canone)) : "__________", forte: true }] },
+        ["Rinnovo", c.rinnovo_automatico ? "previsto" : ""]]),
+      economico: { titolo: "Canone", righe: [{ label: ["Canone", testo(c.tipo_fatturazione)].filter(Boolean).join(" "), valore: canone === null ? "__________" : euroContratto(canone), forte: true }] },
       firme: { sinistra: "Il Manutentore", destra: "Il Cliente" },
     },
     dati: { quote: { client_name: cliente.nome, client_address: cliente.indirizzo, created_at: undefined } },
     noti: { cliente_codice_fiscale: cliente.codiceFiscale },
     iniziali: scritti({
       data_inizio: c.data_inizio?.slice(0, 10), data_scadenza: c.data_scadenza?.slice(0, 10), data_fine: c.data_scadenza?.slice(0, 10),
-      matricola: i?.matricola, importo_canone: conImporto ? String(c.importo_canone ?? "") : null,
+      matricola: i?.matricola, importo_canone: canone === null ? null : String(canone),
     }),
   };
 }
