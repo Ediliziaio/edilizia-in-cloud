@@ -14,7 +14,7 @@ beforeAll(async()=>{await db.setup();await db.pg.exec(`
  CREATE FUNCTION public.is_super_admin(uuid) RETURNS boolean LANGUAGE sql AS $$SELECT current_setting('test.admin',true)='true'$$;
  `);await db.pg.exec(await readFile("supabase/migrations/20290316130000_bank_account_choice_and_schedule.sql","utf8"));
  await db.pg.exec("ALTER TABLE companies ADD COLUMN IF NOT EXISTS deleted_at timestamptz, ADD COLUMN IF NOT EXISTS name text; ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS error_message text, ADD COLUMN IF NOT EXISTS last_sync_at timestamptz, ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now()");
- await db.pg.exec(await readFile("supabase/migrations/20291231152000_banca_aggiornamento_automatico_per_tutti.sql","utf8"));},30000);
+ await db.pg.exec(await readFile("supabase/migrations-pending/20291231152000_banca_aggiornamento_automatico_per_tutti.sql","utf8"));},30000);
 afterAll(()=>db.pg.close());
 beforeEach(async()=>{await db.pg.exec(`reset role;set test.blocked='false';set test.denied='false';set test.admin='false';TRUNCATE bank_sync_runs,bank_account_choices,bank_sync_settings,bank_accounts,bank_connections,net.requests CASCADE;
  INSERT INTO bank_sync_settings(company_id,account_limit,automatic_sync) VALUES('${c}',3,true);
