@@ -19,7 +19,19 @@ export interface PassoIva {
   azione?: { etichetta: string; vai: DestinazionePasso };
 }
 
-export interface LipeConfermata { dal: string; al: string; daVersare: boolean }
+export interface LipeConfermata {
+  dal: string;
+  al: string;
+  daVersare: boolean;
+  /** Nessuna IVA a debito né a credito: non ha una scrittura da fare. */
+  senzaIva?: boolean;
+}
+
+/** I codici tributo dei versamenti periodici: 6001-6012 per i mesi, 6031-6034 per i trimestri. */
+export const TRIBUTI_IVA_PERIODICI: string[] = [
+  ...Array.from({ length: 12 }, (_, i) => String(6001 + i)),
+  ...[1, 2, 3, 4].map((q) => String(6030 + q)),
+];
 
 export interface DatiPercorsoIva {
   impostazioniCompilate: boolean;
@@ -87,7 +99,7 @@ export function percorsoIva(d: DatiPercorsoIva, anno: number, oggi: string): Pas
   }
 
   const nLipe = d.lipe?.length ?? 0;
-  const daRegistrare = Math.max(0, nLipe - d.lipeRegistrate);
+  const daRegistrare = Math.max(0, (d.lipe ?? []).filter((l) => !l.senzaIva).length - d.lipeRegistrate);
   passi.push(nLipe === 0
     ? { chiave: "contabilita", titolo: "Registrazione in contabilità", stato: "in_attesa", dettaglio: "Si registra la LIPE confermata" }
     : daRegistrare > 0

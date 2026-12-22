@@ -11,15 +11,44 @@ import {
   codiceNuovoConto,
   type ContoContabile,
 } from "@/lib/contabilita/libroGiornale";
+import { vociDiDettaglio } from "@/lib/contabilita/bilancioCee";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NATURE } from "./natureContabili";
+
+/** La sezione del bilancio del mastro: quella scritta, altrimenti quella della sua natura. */
+const sezioneDelMastro = (m: ContoContabile) =>
+  m.sezione_cee ?? NATURE.find((n) => n.value === m.natura)!.sezione;
+
+/**
+ * La voce di bilancio da proporre: quella precisa del mastro o, se il mastro ne ha una generica («D» debiti),
+ * la più usata dai suoi conti. Con la sola voce generica l'importo entrava nel totale della sezione senza una
+ * riga che lo spiegasse.
+ */
+function voceProposta(m: ContoContabile, tutti: ContoContabile[]): string {
+  const voci = vociDiDettaglio(sezioneDelMastro(m), m.voce_cee).map((v) => v.codice);
+  if (!voci.length) return m.voce_cee ?? "";
+  const usate = tutti
+    .filter((c) => c.mastro_id === m.id && c.movimentabile && voci.includes(c.voce_cee ?? ""))
+    .map((c) => c.voce_cee!);
+  return [...voci].sort(
+    (a, b) => usate.filter((v) => v === b).length - usate.filter((v) => v === a).length,
+  )[0];
+}
+
+/** Nel conto economico la natura segue la voce: sotto «Proventi e oneri finanziari» ci sono gli uni e gli altri. */
+function naturaDelConto(m: ContoContabile, voce: string): ContoContabile["natura"] {
+  if (sezioneDelMastro(m) !== "CE") return m.natura;
+  if (voce === "C.16" || /^A(\.|$)/.test(voce)) return "ricavo";
+  return /^(B|C\.17|20)(\.|$)/.test(voce) ? "costo" : m.natura;
+}
+
 /**
  * Un conto nuovo dalla scrittura (24/11/2026): la cliente registrava gli stipendi e mancavano i conti
- * delle addizionali, «non so come crearli». Basta il nome e il mastro: codice, natura e voce CEE
- * vengono dal mastro, come gli altri conti sotto di lui.
+ * delle addizionali, «non so come crearli». Basta il nome e il mastro: codice e natura vengono dal mastro,
+ * la voce di bilancio è proposta e si può cambiare.
  */
 export function NuovoContoVeloce({
   companyId,
@@ -54,6 +83,7 @@ export function NuovoContoVeloce({
   const [mastroId, setMastroId] = useState("");
   const [cercaMastro, setCercaMastro] = useState("");
   const mastro = mastri.find((m) => m.id === mastroId);
+  const dettaglio = mastro ? vociDiDettaglio(sezioneDelMastro(mastro), mastro.voce_cee) : [];
   const [codice, setCodice] = useState("");
   const [voce, setVoce] = useState("");
   const duplicato =
@@ -82,15 +112,13 @@ export function NuovoContoVeloce({
       if (solaLettura || !mastro || duplicato)
         throw new Error(t("Conto non creato"));
       const m = mastro;
-      const sezione =
-        m.sezione_cee ?? NATURE.find((n) => n.value === m.natura)!.sezione;
       const { data, error } = await supabase.rpc("contabilita_crea_conto", {
         p_company: companyId,
         p_codice: codice.trim(),
         p_descrizione: descrizione.trim(),
-        p_natura: m.natura,
-        p_sezione_cee: sezione,
-        p_voce_cee: naturaPaghe ? voce.trim() : (m.voce_cee ?? ""),
+        p_natura: naturaDelConto(m, voce.trim()),
+        p_sezione_cee: sezioneDelMastro(m),
+        p_voce_cee: voce.trim(),
         p_mastro: m.id,
       });
       if (error) throw error;
@@ -198,7 +226,7 @@ export function NuovoContoVeloce({
                       setVoce(
                         modello && descrizione === modello.nome.toUpperCase()
                           ? modello.voce
-                          : (m.voce_cee ?? ""),
+                          : voceProposta(m, tutti),
                       );
                       setCodice(codiceNuovoConto(m, tutti));
                     }}
@@ -232,6 +260,22 @@ export function NuovoContoVeloce({
                 value={voce}
                 onChange={(e) => setVoce(e.target.value)}
               />
+            </div>
+          ) : dettaglio.length ? (
+            <div className="space-y-1">
+              <Label htmlFor="conto-veloce-voce">{t("Voce CEE")}</Label>
+              <select
+                id="conto-veloce-voce"
+                className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
+                value={voce}
+                onChange={(e) => setVoce(e.target.value)}
+              >
+                {dettaglio.map((v) => (
+                  <option key={v.codice} value={v.codice}>
+                    {v.codice} · {v.etichetta}
+                  </option>
+                ))}
+              </select>
             </div>
           ) : (
             <p className="self-end pb-2 text-xs text-muted-foreground">

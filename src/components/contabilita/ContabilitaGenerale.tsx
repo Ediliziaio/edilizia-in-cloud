@@ -49,7 +49,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { eseguiPerRiga, messaggioErroreOperazione } from "@/lib/operazioniPerRiga";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
-import { percheScritturaNonCorreggibile, percheScritturaNonRettificabile, scritturaProvvisoria } from "@/lib/contabilita/rettificaScrittura";
+import { dataPropostaStorno, dopoLAnnullo, doveSiAnnulla, percheScritturaNonCorreggibile, percheScritturaNonRettificabile, scritturaProvvisoria } from "@/lib/contabilita/rettificaScrittura";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { scaricaCsv } from "@/lib/csv";
 import { FiscalSectionHeader } from "@/components/fatturazione/FiscalSectionLayout";
@@ -74,7 +74,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { FattureSenzaImporti } from "./FattureSenzaImporti";
-import { COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE, csvLiquidazioneContabile, differenzaLipe, htmlLiquidazioneContabile, importiPerPeriodo, righeExcelLiquidazioneContabile, righeLiquidazione, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
+import { arretratiIva, COLONNE_EXCEL_LIQUIDAZIONE_CONTABILE, creditoResiduo, csvLiquidazioneContabile, differenzaLipe, htmlLiquidazioneContabile, importiPerPeriodo, righeExcelLiquidazioneContabile, righeLiquidazione, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
 import { avvisoPeriodo, incompletiPerPeriodo, type DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
 import { useControlloIva } from "@/hooks/useControlloIva";
 import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
@@ -83,12 +83,14 @@ import type { DestinazionePasso } from "@/lib/contabilita/percorsoIva";
 // Gli stessi strumenti IVA di Fatture → Fiscalità (23/11/2026): registri, liquidazione e LIPE, F24, impostazioni.
 const RegistroIVA = lazy(() => import("@/pages/azienda/fatturazione/RegistroIVA"));
 const LiquidazioneIvaEF24 = lazy(() => import("@/pages/azienda/ContabilitaFiscale").then((m) => ({ default: m.LiquidazioneIvaEF24 })));
-import { bilancioASezioni, bilancioCee, bilancioDiVerifica, htmlBilancioCee, htmlBilancioSezioni, htmlBilancioVerifica, ricaviECostiPerMese, saldiPerConto, type LatoBilancio } from "@/lib/contabilita/bilancioCee";
+import { bilancioASezioni, bilancioCee, bilancioDiVerifica, htmlBilancioCee, htmlBilancioSezioni, htmlBilancioVerifica, ricaviECostiPerMese, saldiPerConto, type LatoBilancio, type MastroInBilancio, type ParteBilancio } from "@/lib/contabilita/bilancioCee";
 import { RiquadroNumero } from "@/components/dashboard/RiquadroNumero";
 import { GraficoRicaviCosti } from "@/components/charts/grafici/GraficoRicaviCosti";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AziendaIntestazione } from "@/lib/contabilita/documentoContabile";
-import { contoAPartite, htmlMastrino, mastrino, partitario } from "@/lib/contabilita/mastrini";
+import { conSoggetti, contoAPartite, htmlMastrino, mastrino, partitario, type EsitoPartite } from "@/lib/contabilita/mastrini";
+import { leggiPianoDeiConti } from "@/lib/contabilita/leggiConti";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import {
   controllaBozza,
   costruisciGiornale,
@@ -103,6 +105,7 @@ import {
   type Scrittura,
 } from "@/lib/contabilita/libroGiornale";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { italiano, type Traduttore } from "@/lib/campo/lingua/traduttore";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 // Le tabelle sono nuove: i tipi generati non le conoscono ancora.
@@ -113,6 +116,8 @@ const db = supabase as any;
 const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
 const dataIt = (d: string) => d.split("-").reverse().join("/");
 const oggi = () => new Date().toLocaleDateString("en-CA");
+/** Il giorno in Italia di un'ora scritta in UTC: chiuso alle 00:30 del 16, il primo pezzo del testo dice ancora 15. */
+const giornoItaliano = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 const rigaVuota = (): RigaBozza => ({ conto_id: "", dare: "", avere: "", descrizione: "" });
 
 const CAUSALI = [
@@ -137,9 +142,7 @@ function useConti(companyId: string | undefined) {
     queryKey: chiave(companyId, "conti"),
     enabled: !!companyId,
     queryFn: async () => {
-      const { data, error } = await db.from("contabilita_conti").select("*").eq("company_id", companyId).order("codice");
-      if (error) throw error;
-      return (data ?? []) as ContoContabile[];
+      return await leggiPianoDeiConti(companyId!);
     },
   });
 }
@@ -149,19 +152,21 @@ function useScritture(companyId: string | undefined, anno: number) {
     queryKey: chiave(companyId, "scritture", anno),
     enabled: !!companyId,
     queryFn: async () => {
-      // PostgREST restituisce al più mille righe per chiamata: un esercizio di un'impresa
-      // vera ne ha migliaia (Bonarrigo 2025: oltre 3.500), e giornale e bilancio senza le
-      // altre sarebbero sbagliati senza dirlo. Si legge a pagine finché non finiscono.
+      // PostgREST restituisce al più mille righe per chiamata: un esercizio di un'impresa vera ne ha
+      // migliaia, e giornale e bilancio senza le altre sarebbero sbagliati senza dirlo. Si legge a pagine
+      // finché non finiscono, ripartendo dall'ultimo numero letto e non da «salta le prime N»: per
+      // saltarle il database le ricalcolava tutte, righe comprese, e dalla quarta pagina superava il
+      // tempo massimo, così l'esercizio più grande non si apriva. Il numero è unico nell'esercizio.
       const PAGINA = 1000;
       const tutte: Scrittura[] = [];
-      for (let da = 0; ; da += PAGINA) {
-        const { data, error } = await db
+      for (;;) {
+        let lettura = db
           .from("contabilita_scritture")
           .select("id, esercizio, numero, data_registrazione, causale, descrizione, documento_numero, documento_data, origine, origine_id, storno_di, revisione, a_mano, contabilita_righe(riga, conto_id, dare, avere, descrizione)")
           .eq("company_id", companyId)
-          .eq("esercizio", anno)
-          .order("numero", { ascending: false })
-          .range(da, da + PAGINA - 1);
+          .eq("esercizio", anno);
+        if (tutte.length > 0) lettura = lettura.lt("numero", tutte[tutte.length - 1].numero);
+        const { data, error } = await lettura.order("numero", { ascending: false }).limit(PAGINA);
         if (error) throw error;
         tutte.push(...((data ?? []) as Scrittura[]));
         if ((data ?? []).length < PAGINA) break;
@@ -191,6 +196,7 @@ export default function ContabilitaGenerale() {
   const vista = richiesta === "riepilogo" || richiesta === "conti" || richiesta === "giornale" || richiesta === "bilancio" || richiesta === "mastrini" || richiesta === "iva" || richiesta === "fine"
     ? richiesta : "scritture";
   const conti = useConti(companyId);
+  const puoScrivere = useContabilitaPuoScrivere(companyId);
 
   return (
     <div className="space-y-4">
@@ -226,37 +232,37 @@ export default function ContabilitaGenerale() {
       {!companyId ? <FiscalQueryState loading error={false} onRetry={() => void conti.refetch()} /> : conti.isLoading || conti.isError ? (
         <FiscalQueryState loading={conti.isLoading} error={conti.isError} onRetry={() => void conti.refetch()} />
       ) : (conti.data ?? []).length === 0 ? (
-        <PianoVuoto companyId={companyId!} />
+        <PianoVuoto companyId={companyId!} puoScrivere={puoScrivere} />
       ) : vista === "riepilogo" ? (
-        <RiepilogoContiCaricato companyId={companyId} anno={p.anno} conti={conti.data!} />
+        <RiepilogoContiCaricato companyId={companyId} anno={p.anno} conti={conti.data!} puoScrivere={puoScrivere} />
       ) : vista === "conti" ? (
-        <PianoDeiConti companyId={companyId!} conti={conti.data!} />
+        <PianoDeiConti companyId={companyId!} conti={conti.data!} puoScrivere={puoScrivere} />
       ) : vista === "mastrini" ? (
-        <Mastrini companyId={companyId!} anno={p.anno} conti={conti.data!} />
+        <Mastrini companyId={companyId!} anno={p.anno} conti={conti.data!} puoScrivere={puoScrivere} />
       ) : vista === "iva" ? (
-        <IvaContabilita companyId={companyId!} anno={p.anno} />
+        <IvaContabilita companyId={companyId!} anno={p.anno} puoScrivere={puoScrivere} />
       ) : vista === "fine" ? (
-        <FineAnno companyId={companyId!} anno={p.anno} />
+        <FineAnno companyId={companyId!} anno={p.anno} puoScrivere={puoScrivere} />
       ) : vista === "bilancio" ? (
-        <Bilancio companyId={companyId!} anno={p.anno} conti={conti.data!} />
+        <Bilancio companyId={companyId!} anno={p.anno} conti={conti.data!} puoScrivere={puoScrivere} />
       ) : (
-        <Scritture companyId={companyId!} anno={p.anno} conti={conti.data!} giornale={vista === "giornale"} />
+        <Scritture companyId={companyId!} anno={p.anno} conti={conti.data!} giornale={vista === "giornale"} puoScrivere={puoScrivere} />
       )}
     </div>
   );
 }
 
-function RiepilogoContiCaricato({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
+function RiepilogoContiCaricato({ companyId, anno, conti, puoScrivere }: { companyId: string; anno: number; conti: ContoContabile[]; puoScrivere: boolean }) {
   const scritture = useScritture(companyId, anno);
   const qc = useQueryClient();
   if (scritture.isLoading || scritture.isError) return <FiscalQueryState loading={scritture.isLoading} error={scritture.isError} onRetry={() => void scritture.refetch()} />;
   return <div className="space-y-4">
-    <CostiSenzaConto companyId={companyId} anno={anno} conti={conti} />
+    <CostiSenzaConto companyId={companyId} anno={anno} conti={conti} puoScrivere={puoScrivere} />
     <RiepilogoConti key={`${companyId}:${anno}`} scritture={scritture.data ?? []} conti={conti} anno={anno} onRiprova={() => { void scritture.refetch(); void qc.invalidateQueries({ queryKey: chiave(companyId, "conti") }); }} />
   </div>;
 }
 
-function PianoVuoto({ companyId }: { companyId: string }) {
+function PianoVuoto({ companyId, puoScrivere }: { companyId: string; puoScrivere: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const carica = useMutation({
@@ -277,14 +283,22 @@ function PianoVuoto({ companyId }: { companyId: string }) {
       <p className="text-muted-foreground">
         {t("Carica il piano standard per l'edilizia: mastri e conti già collegati alle voci del bilancio CEE (artt. 2424 e 2425 del codice civile). Dopo puoi aggiungere i conti che ti servono.")}
       </p>
-      <Button size="sm" onClick={() => carica.mutate()} disabled={carica.isPending}>
-        {carica.isPending ? t("Caricamento…") : t("Carica il piano standard")}
-      </Button>
+      {puoScrivere ? (
+        <Button size="sm" onClick={() => carica.mutate()} disabled={carica.isPending}>
+          {carica.isPending ? t("Caricamento…") : t("Carica il piano standard")}
+        </Button>
+      ) : <SoloConsultazione />}
     </div>
   );
 }
 
-function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoContabile[] }) {
+/** Chi può solo leggere lo sa subito, invece di premere un pulsante e ricevere un divieto. */
+function SoloConsultazione() {
+  const t = useT();
+  return <p className="text-xs text-muted-foreground">{t("Hai la sola consultazione: per registrare o correggere serve chi amministra l'azienda.")}</p>;
+}
+
+function PianoDeiConti({ companyId, conti, puoScrivere }: { companyId: string; conti: ContoContabile[]; puoScrivere: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const [apri, setApri] = useState(false);
@@ -338,8 +352,10 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
         <div className="ml-auto flex items-center gap-2">
           <span className="text-xs text-muted-foreground">{t("{n} conti", { n: visibili.length })}</span>
           <Button size="sm" variant="outline" onClick={() => scaricaCsv("piano-dei-conti", csvPianoDeiConti(conti))}><Download className="mr-1 h-4 w-4" />{t("Esporta")}</Button>
-          <CatalogoCosti key={companyId} companyId={companyId} conti={conti} />
-          <Button size="sm" onClick={() => setApri(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo conto")}</Button>
+          {puoScrivere ? <>
+            <CatalogoCosti key={companyId} companyId={companyId} conti={conti} />
+            <Button size="sm" onClick={() => setApri(true)}><Plus className="mr-1 h-4 w-4" />{t("Nuovo conto")}</Button>
+          </> : null}
         </div>
       </div>
       <TabellaContabile>
@@ -357,9 +373,9 @@ function PianoDeiConti({ companyId, conti }: { companyId: string; conti: ContoCo
                   {c.codice_standard ? <span className="ml-2 rounded bg-blue-50 px-1.5 text-xs font-normal text-blue-800" title={t("Lo usano le scritture dai documenti")}>{t("ruolo {codice_standard}", { codice_standard: String(c.codice_standard ?? "") })}</span> : null}
                   {c.nota ? <p className="text-xs font-normal text-amber-700">{c.nota}</p> : null}
                 </td>
-                <td className="p-2 text-muted-foreground">{c.natura}</td>
+                <td className="p-2 text-muted-foreground">{t(NATURE.find((n) => n.value === c.natura)?.label ?? c.natura)}</td>
                 <td className="p-2 text-muted-foreground">{c.sezione_cee ? `${c.sezione_cee === "SPA" ? t("Attivo") : c.sezione_cee === "SPP" ? t("Passivo") : "C.E."} ${c.voce_cee ?? ""}` : ""}</td>
-                <td className="p-2 text-right"><Button size="sm" variant="ghost" onClick={() => setModifica(c)}>{t("Modifica")}</Button></td>
+                <td className="p-2 text-right">{puoScrivere ? <Button size="sm" variant="ghost" onClick={() => setModifica(c)}>{t("Modifica")}</Button> : null}</td>
               </tr>
             ))}
           </tbody>
@@ -431,7 +447,7 @@ interface DocumentoEscluso {
   created_at: string;
 }
 
-function Scritture({ companyId, anno, conti, giornale }: { companyId: string; anno: number; conti: ContoContabile[]; giornale: boolean }) {
+function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyId: string; anno: number; conti: ContoContabile[]; giornale: boolean; puoScrivere: boolean }) {
   const tTesto = useT();
   const periodo = useFiscalPeriod();
   const qc = useQueryClient();
@@ -540,11 +556,12 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
         r.avvisi?.length ? tTesto("{n} cose da guardare (elenco sopra le scritture)", { n: r.avvisi.length }) : "",
       ].filter(Boolean).join(" · ");
       (r.errori.length || r.avvisi?.length ? toast.warning : toast.success)(tTesto("{n} scritture generate", { n: nuove }), { description: dettagli, duration: 12000 });
+      // Ora ed esito di questo aggiornamento si vedono subito; poi si rilegge quello che ha scritto il database.
+      // Prima l'ordine era al contrario: la rilettura annullava la risposta appena mostrata e tornava la vecchia.
+      qc.setQueryData<StatoEsercizioRiga | null>(chiave(companyId, "esercizio", anno),
+        (e) => e ? { ...e, generato_il: new Date().toISOString(), generato_esito: { ...(e.generato_esito ?? {}), errore: undefined, avvisi: r.avvisi ?? [], errori: r.errori, saltate_solo_testata: r.saltate_solo_testata } } : e);
       // Tutta la contabilità: scritture, liquidazioni, fine anno e chiusura leggono le stesse scritture.
       void qc.invalidateQueries({ queryKey: chiave(companyId) });
-      // L'ora dell'ultimo aggiornamento la scrive il giro automatico; quello a mano la mostra subito.
-      qc.setQueryData<StatoEsercizioRiga | null>(chiave(companyId, "esercizio", anno),
-        (e) => e ? { ...e, generato_il: new Date().toISOString(), generato_esito: { ...(e.generato_esito ?? {}), avvisi: r.avvisi ?? [], errori: r.errori, saltate_solo_testata: r.saltate_solo_testata } } : e);
     },
     onError: (e) => {
       const conflitto = (e as { code?: string } | null)?.code === "40001";
@@ -558,6 +575,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const elenco = scritture.data ?? [];
   const elencoVisibile = giornale || mostraStorico ? elenco : elenco.filter(s => !s.storno_di && !stornate.has(s.id));
   const dettaglio = elenco.find(s => s.id === dettaglioId);
+  const altrove = dettaglio ? doveSiAnnulla(dettaglio, tTesto) : null;
   const q = cerca.trim().toLowerCase();
   const filtrate = !q && !mese ? elencoVisibile : elencoVisibile.filter((s) => {
     if (mese && s.data_registrazione.slice(5, 7) !== mese) return false;
@@ -582,7 +600,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   const selezione = useSelezioneRighe(visibili.slice(0, mostra), JSON.stringify([companyId, anno, filtro, mese, cerca, mostra, giornale]));
   const stornabili = selezione.selezionate.filter((s) => !percheScritturaNonRettificabile(s, stornate));
   const escluse = selezione.selezionate.flatMap((s) => {
-    const motivo = percheScritturaNonRettificabile(s, stornate);
+    const motivo = percheScritturaNonRettificabile(s, stornate, tTesto);
     return motivo ? [{ nome: etichetta(s), motivo }] : [];
   });
   const stornaSelezionate = useMutation({
@@ -599,6 +617,12 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       else toast.error(tTesto("Nessuna scrittura stornata"));
     },
   });
+  /** Una data sola per tutti gli storni: quella giusta per la più recente fra le scritture scelte. */
+  const apriStorni = () => {
+    const recente = stornabili.reduce((m, s) => (s.data_registrazione > m ? s.data_registrazione : m), stornabili[0]?.data_registrazione ?? oggi());
+    setDataStorni(dataPropostaStorno({ esercizio: anno, data_registrazione: recente }, esercizio, oggi()));
+    setStorniAperti(true);
+  };
   const quante = (k: GruppoOrigine) => (k === "tutte" ? filtrate.length : filtrate.filter((s) => gruppoDi(s.origine) === k).length);
   // Per i riquadri: ultima data registrata e quante scritture per mese (fino al mese dell'ultima).
   const ultima = elenco.reduce<string | null>((u, s) => (!u || s.data_registrazione > u ? s.data_registrazione : u), null);
@@ -627,7 +651,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
           title={tTesto("Libro giornale — anteprima di stampa")} fileName={`libro-giornale-${anno}`} soloPdf />
       )}
       <DaGuardare esito={esercizio?.generato_esito} />
-      <AperturaMancante companyId={companyId} anno={anno} scritture={elenco} />
+      <AperturaMancante companyId={companyId} anno={anno} scritture={elenco} conti={conti} puoScrivere={puoScrivere} />
       <QuadraturaBanca companyId={companyId} />
       {/* 14/11/2026: i numeri dell'esercizio in riquadri, con le scritture mese per mese. */}
       {!giornale && elenco.length > 0 && (
@@ -681,24 +705,27 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
                 <Button size="sm" variant="outline" onClick={() => apriStampa(true)}>{tTesto("Stampa vista filtrata")}</Button>
                 <Button size="sm" variant="outline" onClick={() => scaricaCsv(`libro-giornale-${anno}-filtrato`, csvGiornale(elenco, conti, filtroGiornale))}>{tTesto("Esporta vista filtrata")}</Button>
               </>}
-              <Button size="sm" variant="outline" onClick={() => setDefinitiva(true)}><Lock className="mr-1 h-4 w-4" />{tTesto("Stampa definitiva")}</Button>
+              {puoScrivere && <Button size="sm" variant="outline" onClick={() => setDefinitiva(true)}><Lock className="mr-1 h-4 w-4" />{tTesto("Stampa definitiva")}</Button>}
               <Button size="sm" variant="outline" onClick={() => scaricaCsv(`libro-giornale-${anno}`, csvGiornale(elenco, conti))}
                 title={tTesto("Una riga per movimento, col codice del conto: per il programma dello studio")}>
                 <Download className="mr-1 h-4 w-4" />{tTesto("Esporta esercizio")}
               </Button>
             </>
           ) : null}
-          <Button size="sm" variant="outline" onClick={() => genera.mutate()} disabled={genera.isPending}>
-            <FileInput className="mr-1 h-4 w-4" />{genera.isPending ? tTesto("Aggiornamento…") : tTesto("Aggiorna adesso")}
-          </Button>
-          <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1 h-4 w-4" />{tTesto("Nuova scrittura")}</Button>
+          {puoScrivere && <>
+            <Button size="sm" variant="outline" onClick={() => genera.mutate()} disabled={genera.isPending}>
+              <FileInput className="mr-1 h-4 w-4" />{genera.isPending ? tTesto("Aggiornamento…") : tTesto("Aggiorna adesso")}
+            </Button>
+            <Button size="sm" onClick={() => setNuova(true)}><Plus className="mr-1 h-4 w-4" />{tTesto("Nuova scrittura")}</Button>
+          </>}
         </div>
       </div>
+      {!puoScrivere && <SoloConsultazione />}
 
       {(escluseDocumenti.data?.length ?? 0) > 0 && (
         <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
           <p className="font-medium">{tTesto("Documenti tenuti fuori dal giornale ({n})", { n: escluseDocumenti.data?.length ?? 0 })}</p>
-          <p className="text-muted-foreground">{tTesto("La loro scrittura è stata eliminata: l’aggiornamento automatico non li registra più. «Riprendi» li rimette dentro al prossimo aggiornamento.")}</p>
+          <p className="text-muted-foreground">{tTesto("La loro scrittura è stata eliminata o stornata: l’aggiornamento automatico non li registra più. «Riprendi» li rimette dentro al prossimo aggiornamento.")}</p>
           <ul className="space-y-1">
             {(escluseDocumenti.data ?? []).map((d) => (
               <li key={`${d.origine}-${d.origine_id}`} className="flex flex-wrap items-center justify-between gap-2 border-t pt-1">
@@ -707,7 +734,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
                   {d.descrizione ? ` · ${d.descrizione}` : ""}
                   <span className="text-muted-foreground">{` · ${d.motivo}`}</span>
                 </span>
-                <Button size="sm" variant="outline" disabled={riprendi.isPending} onClick={() => riprendi.mutate(d)}>{tTesto("Riprendi")}</Button>
+                {puoScrivere && <Button size="sm" variant="outline" disabled={riprendi.isPending} onClick={() => riprendi.mutate(d)}>{tTesto("Riprendi")}</Button>}
               </li>
             ))}
           </ul>
@@ -715,12 +742,12 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       )}
       {!giornale && <label className="flex items-center gap-2 text-sm text-muted-foreground"><Checkbox checked={mostraStorico} onCheckedChange={v => setMostraStorico(v === true)} />{tTesto("Mostra anche storni e scritture stornate")}</label>}
       {(giornale || mostraStorico) && elenco.some(s => s.storno_di) && <p className="rounded-lg border p-3 text-sm text-muted-foreground">{tTesto("Uno storno inverte una registrazione precedente. Se segue una nuova scrittura della stessa fattura, resta il saldo della versione aggiornata. Il libro giornale conserva la sequenza; nell’elenco delle scritture puoi consultare solo quelle attive.")}</p>}
-      {!giornale && visibili.length > 0 && <BarraSelezioneRighe nome={tTesto("le scritture")} selezionate={selezione.selezionate.length} consentite={stornabili.length}
+      {puoScrivere && !giornale && visibili.length > 0 && <BarraSelezioneRighe nome={tTesto("le scritture")} selezionate={selezione.selezionate.length} consentite={stornabili.length}
         tutte={selezione.tutte} parziale={selezione.parziale}
         entrate={stornabili.reduce((n, s) => n + s.contabilita_righe.reduce((t, r) => t + Number(r.dare || 0), 0), 0)}
         uscite={stornabili.reduce((n, s) => n + s.contabilita_righe.reduce((t, r) => t + Number(r.avere || 0), 0), 0)}
         entrateLabel={tTesto("Dare")} usciteLabel={tTesto("Avere")} azione={tTesto("Storna selezionate")} inCorso={stornaSelezionate.isPending}
-        escluse={escluse} onPagina={selezione.pagina} onAzione={() => setStorniAperti(true)} />}
+        escluse={escluse} onPagina={selezione.pagina} onAzione={apriStorni} />}
       <ErroriOperazioneRighe errori={erroriStorni} />
       {giornale ? (
         <TabellaContabile>
@@ -773,7 +800,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
             <table className="w-full whitespace-nowrap text-sm">
               <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                 <tr>
-                  <th className="relative w-10 p-2"><span className="sr-only">{tTesto("Selezione")}</span></th>
+                  {puoScrivere && <th className="relative w-10 p-2"><span className="sr-only">{tTesto("Selezione")}</span></th>}
                   {colonneScritture.colonne.map(c => <th key={c.chiave}
                     className={`p-2 ${SCRITTURE_A_DESTRA.has(c.chiave) ? "text-right" : ""}`}
                     title={SCRITTURE_TITOLI[c.chiave] ? tTesto(SCRITTURE_TITOLI[c.chiave]) : undefined}>
@@ -786,7 +813,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
                   e.currentTarget.querySelector<HTMLButtonElement>("button[aria-haspopup]")?.focus();
                   setDettaglioId(s.id);
                 }}>
-                  <td className="px-2" onClick={e => e.stopPropagation()}><Checkbox aria-label={tTesto("Seleziona scrittura {numero}/{esercizio}", { numero: String(s.numero ?? ""), esercizio: String(s.esercizio ?? "") })} checked={selezione.ids.has(s.id)} disabled={stornaSelezionate.isPending} onCheckedChange={() => selezione.alterna(s.id)} /></td>
+                  {puoScrivere && <td className="px-2" onClick={e => e.stopPropagation()}><Checkbox aria-label={tTesto("Seleziona scrittura {numero}/{esercizio}", { numero: String(s.numero ?? ""), esercizio: String(s.esercizio ?? "") })} checked={selezione.ids.has(s.id)} disabled={stornaSelezionate.isPending} onCheckedChange={() => selezione.alterna(s.id)} /></td>}
                   {(() => {
                     const celle: Record<string, { nodo: React.ReactNode; classe?: string }> = {
                       numero: { nodo: <><button type="button" aria-haspopup="dialog" aria-label={tTesto("Apri scrittura {numero}/{esercizio}", { numero: String(s.numero ?? ""), esercizio: String(s.esercizio ?? "") })} className="py-2 font-mono text-xs text-primary hover:underline">{nGiornale.get(s.id) ?? s.numero}/{s.esercizio}</button>{(nGiornale.get(s.id) ?? s.numero) !== s.numero ? <span className="block text-[10px] text-muted-foreground" title={tTesto("Numero d'inserimento: l'ordine in cui è stata registrata")}>{tTesto("ins. n. {numero}", { numero: String(s.numero) })}</span> : null}</> },
@@ -819,19 +846,29 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
       <DettaglioScrittura dettaglio={dettaglio} nota={notaStorico} companyId={companyId} nomi={nomi} numeroGiornale={dettaglio ? nGiornale.get(dettaglio.id) : undefined}
         onClose={() => setDettaglioId(null)}
         onConto={conto => periodo.set({ vista: "mastrini", conto, anno: String(anno) })}
-        onStorno={dettaglio && !dettaglio.storno_di && !stornate.has(dettaglio.id) ? setStorno : undefined}
+        onStorno={puoScrivere && dettaglio && !altrove && !dettaglio.storno_di && !stornate.has(dettaglio.id) ? setStorno : undefined}
+        altrove={puoScrivere && !dettaglio?.storno_di && !stornate.has(dettaglio?.id ?? "") ? altrove : null}
         modificabile={!!dettaglio && scritturaProvvisoria(dettaglio, esercizio)}
-        onElimina={dettaglio && dettaglio.origine !== "storno" && scritturaProvvisoria(dettaglio, esercizio) ? setDaEliminare : undefined}
-        onRiallinea={dettaglio?.a_mano ? () => riallinea.mutate(dettaglio.id) : undefined}
-        onRettifica={dettaglio && !percheScritturaNonCorreggibile(dettaglio, stornate, esercizio) ? setRettifica : undefined} />
+        onElimina={puoScrivere && dettaglio && !altrove && dettaglio.origine !== "storno" && scritturaProvvisoria(dettaglio, esercizio) ? setDaEliminare : undefined}
+        onRiallinea={puoScrivere && dettaglio?.a_mano ? () => riallinea.mutate(dettaglio.id) : undefined}
+        onRettifica={puoScrivere && dettaglio && !percheScritturaNonCorreggibile(dettaglio, stornate, esercizio) ? setRettifica : undefined} />
       <StampaDefinitiva open={definitiva} onOpenChange={setDefinitiva} companyId={companyId} anno={anno}
-        onStampa={(dal, al) => setStampa(htmlLibroGiornale({ azienda: intestazioneDa(anagrafica.data), scritture: elenco, conti, dal, al, definitiva: true }))} />
+        onStampa={async (dal, al) => {
+          // Il foglio definitivo si fa con le scritture di adesso, non con quelle lette aprendo la pagina: quelle
+          // registrate nel frattempo erano già bloccate e contate, ma sulla carta mancavano.
+          const lette = await scritture.refetch();
+          if (lette.isError || !lette.data) {
+            toast.error(tTesto("Il giornale è bloccato, ma la stampa non si è aperta"), { description: tTesto("Aprila con «Stampa libro giornale».") });
+            return;
+          }
+          setStampa(htmlLibroGiornale({ azienda: intestazioneDa(anagrafica.data), scritture: lette.data, conti, dal, al, definitiva: true }));
+        }} />
       <NuovaScrittura key={rettifica?.id ?? "nuova"} open={nuova || !!rettifica} onOpenChange={(v) => { setNuova(v); if (!v) { setRettifica(null); if (periodo.params.get("nuova")) periodo.set({ nuova: "" }); } }} companyId={companyId} conti={conti} daRettificare={rettifica} modificaProvvisoria={!!rettifica && scritturaProvvisoria(rettifica, esercizio)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
-      <StornaScrittura scrittura={storno} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}
+      <StornaScrittura key={storno?.id ?? "nessuna"} scrittura={storno} esercizio={esercizio} etichetta={storno ? etichetta(storno) : undefined} onClose={() => setStorno(null)}
         onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} />
       <Dialog open={!!daEliminare} onOpenChange={(v) => { if (!v && !elimina.isPending) { setDaEliminare(null); setMotivoEliminazione(""); } }}><DialogContent>
-        <DialogHeader><DialogTitle>{tTesto("Elimina scrittura provvisoria")}</DialogTitle><DialogDescription>{tTesto("La scrittura {numero}/{esercizio} verrà rimossa e i saldi seguiranno le registrazioni rimaste. Il motivo e la copia precedente restano nello storico delle revisioni.", { numero: String(daEliminare ? (nGiornale.get(daEliminare.id) ?? daEliminare.numero) : ""), esercizio: String(daEliminare?.esercizio ?? "") })}{daEliminare && daEliminare.origine !== "manuale" ? ` ${tTesto("Nasce da un documento: quel documento resta fuori dal giornale finché non lo riprendi da «Documenti tenuti fuori».")}` : ""}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{tTesto("Elimina scrittura provvisoria")}</DialogTitle><DialogDescription>{tTesto("La scrittura {numero}/{esercizio} verrà rimossa e i saldi seguiranno le registrazioni rimaste. Il motivo e la copia precedente restano nello storico delle revisioni.", { numero: String(daEliminare ? (nGiornale.get(daEliminare.id) ?? daEliminare.numero) : ""), esercizio: String(daEliminare?.esercizio ?? "") })}{daEliminare && daEliminare.origine !== "manuale" ? ` ${dopoLAnnullo(daEliminare, "eliminazione", tTesto)}` : ""}</DialogDescription></DialogHeader>
         <Label htmlFor="motivo-eliminazione-scrittura">{tTesto("Motivo dell’eliminazione")}</Label><Input id="motivo-eliminazione-scrittura" value={motivoEliminazione} disabled={elimina.isPending} onChange={e => setMotivoEliminazione(e.target.value)} />
         <DialogFooter><Button variant="outline" disabled={elimina.isPending} onClick={() => { setDaEliminare(null); setMotivoEliminazione(""); }}>{tTesto("Annulla")}</Button><Button variant="destructive" disabled={elimina.isPending || !motivoEliminazione.trim()} onClick={() => elimina.mutate()}>{elimina.isPending ? tTesto("Eliminazione…") : tTesto("Elimina scrittura")}</Button></DialogFooter>
       </DialogContent></Dialog>
@@ -845,7 +882,7 @@ function Scritture({ companyId, anno, conti, giornale }: { companyId: string; an
   );
 }
 
-function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, onClose, onConto, onStorno, onRettifica, onElimina, onRiallinea, modificabile }: {
+function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, onClose, onConto, onStorno, onRettifica, onElimina, onRiallinea, modificabile, altrove }: {
   dettaglio: Scrittura | undefined;
   /** Il numero nel libro giornale (ordine di data): può differire da quello di registrazione. */
   numeroGiornale?: number;
@@ -860,6 +897,8 @@ function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, 
   onRiallinea?: () => void;
   modificabile?: boolean;
   nota?: string | null;
+  /** Per le scritture che si annullano da un'altra parte: dove, al posto dei pulsanti che darebbero errore. */
+  altrove?: string | null;
 }) {
   const tTesto = useT();
   return (
@@ -897,6 +936,7 @@ function DettaglioScrittura({ dettaglio, nota, companyId, nomi, numeroGiornale, 
               </tr></tfoot>
             </table>
           </TabellaContabile>
+          {altrove && <p className="text-sm text-muted-foreground">{altrove}</p>}
           {dettaglio.origine === "manuale" && !dettaglio.storno_di && (
             <RaccordoControlloGestione companyId={companyId} scritturaId={dettaglio.id} puoScrivere={!!onRettifica || !!onStorno} />
           )}
@@ -999,7 +1039,7 @@ function VersamentoCollegato({ companyId, id }: { companyId: string; id: string 
   if (!q.data) return <span>{t("Versamento F24 non disponibile")}</span>;
   const f = q.data;
   return <details><summary className="cursor-pointer text-primary">{t("Versamento F24 · {tributo_code}", { tributo_code: String(f.tributo_code ?? "") })}</summary>
-    <p className="mt-2">{f.tributo_descrizione} · {euro(f.importo)} · {f.stato}{f.data_pagamento && ` · ${dataIt(f.data_pagamento)}`}</p>
+    <p className="mt-2">{f.tributo_descrizione} · {euro(f.importo)} · {f.stato === "pagato" ? t("pagato") : f.stato === "annullato" ? t("annullato") : t("da pagare")}{f.data_pagamento && ` · ${dataIt(f.data_pagamento)}`}</p>
   </details>;
 }
 
@@ -1047,23 +1087,33 @@ function SceltaConto({ conti, value, onChange, companyId, tutti }: { conti: Cont
   );
 }
 
-function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRettificare, modificaProvvisoria = false }: {
+function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRettificare, modificaProvvisoria = false, apertura }: {
   open: boolean; onOpenChange: (v: boolean) => void; companyId: string; conti: ContoContabile[]; onFatto: () => void; daRettificare?: Scrittura | null; modificaProvvisoria?: boolean;
+  /** L'anno di cui si scrivono i saldi iniziali: data e causale sono fisse e si usano solo i conti del patrimonio. */
+  apertura?: number;
 }) {
   const t = useT();
   const [data, setData] = useState(daRettificare?.data_registrazione ?? oggi());
   const [causale, setCausale] = useState(daRettificare?.causale ?? "Giroconto");
   const [descrizione, setDescrizione] = useState(daRettificare?.descrizione ?? "");
   const [docNumero, setDocNumero] = useState(daRettificare?.documento_numero ?? "");
-  const [righe, setRighe] = useState<RigaBozza[]>(() => daRettificare ? [...daRettificare.contabilita_righe].sort((a,b) => a.riga-b.riga).map((r) => ({ conto_id: r.conto_id, dare: Number(r.dare) ? String(r.dare) : "", avere: Number(r.avere) ? String(r.avere) : "", descrizione: r.descrizione ?? "" })) : [rigaVuota(), rigaVuota()]);
-  const movimentabili = conti.filter((c) => c.movimentabile && c.attivo);
-  const esito = controllaBozza(righe, conti);
+  const [righe, setRighe] = useState<RigaBozza[]>(() => daRettificare ? [...daRettificare.contabilita_righe].sort((a,b) => a.riga-b.riga).map((r) => ({ conto_id: r.conto_id, dare: Number(r.dare) ? String(r.dare) : "", avere: Number(r.avere) ? String(r.avere) : "", descrizione: r.descrizione ?? "" })) : apertura ? [rigaVuota(), rigaVuota(), rigaVuota(), rigaVuota()] : [rigaVuota(), rigaVuota()]);
+  const movimentabili = conti.filter((c) => c.movimentabile && c.attivo && (!apertura || c.natura === "attivo" || c.natura === "passivo"));
+  const esito = controllaBozza(righe, conti, t);
   const reset = () => { setData(oggi()); setCausale("Giroconto"); setDescrizione(""); setDocNumero(""); setRighe([rigaVuota(), rigaVuota()]); };
   const cambia = (i: number, k: keyof RigaBozza, v: string) => setRighe((rr) => rr.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
 
   const registra = useMutation({
     mutationFn: async () => {
       const usate = righe.filter((r) => r.conto_id || r.dare.trim() || r.avere.trim());
+      if (apertura) {
+        const { error } = await db.rpc("contabilita_registra_apertura", {
+          p_company: companyId, p_anno: apertura, p_descrizione: descrizione || null,
+          p_righe: usate.map((r) => ({ conto_id: r.conto_id, dare: importo(r.dare), avere: importo(r.avere), descrizione: r.descrizione || null })),
+        });
+        if (error) throw error;
+        return;
+      }
       const { error } = await db.rpc(daRettificare ? modificaProvvisoria ? "contabilita_modifica_scrittura" : "contabilita_rettifica_scrittura" : "contabilita_registra_scrittura", {
         ...(daRettificare && modificaProvvisoria ? { p_revisione: daRettificare.revisione ?? 1 } : {}),
         ...(daRettificare ? { p_scrittura: daRettificare.id } : { p_company: companyId }), p_data: data, p_causale: causale, p_descrizione: descrizione || null,
@@ -1072,16 +1122,17 @@ function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRetti
       });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success(daRettificare ? modificaProvvisoria ? t("Scrittura provvisoria modificata") : t("Scrittura rettificata: originale stornato e nuova registrazione salvata") : t("Scrittura registrata")); reset(); onOpenChange(false); onFatto(); },
+    onSuccess: () => { toast.success(apertura ? t("Saldi iniziali registrati") : daRettificare ? modificaProvvisoria ? t("Scrittura provvisoria modificata") : t("Scrittura rettificata: originale stornato e nuova registrazione salvata") : t("Scrittura registrata")); reset(); onOpenChange(false); onFatto(); },
     onError: (e) => toast.error(t("Scrittura non registrata"), { description: messaggioErroreOperazione(e) }),
   });
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!registra.isPending) onOpenChange(v); }}>
       <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{daRettificare ? modificaProvvisoria ? t("Modifica scrittura provvisoria") : t("Rettifica scrittura") : t("Nuova scrittura Dare/Avere")}</DialogTitle><DialogDescription>{daRettificare ? modificaProvvisoria ? t("La scrittura conserva il suo numero. La versione precedente resta nello storico delle revisioni.") : t("La scrittura {numero}/{esercizio} viene stornata e sostituita con questa registrazione.", { numero: String(daRettificare.numero ?? ""), esercizio: String(daRettificare.esercizio ?? "") }) : t("Registra anche stipendi, costi senza fattura, ratei, risconti e altre rilevazioni di competenza. Le righe Dare e Avere devono quadrare; il documento è facoltativo.")}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{apertura ? t("Saldi iniziali al 01/01/{anno}", { anno: apertura }) : daRettificare ? modificaProvvisoria ? t("Modifica scrittura provvisoria") : t("Rettifica scrittura") : t("Nuova scrittura Dare/Avere")}</DialogTitle><DialogDescription>{apertura ? t("Quanto c'era il 1° gennaio: in dare banca, cassa, crediti e beni; in avere debiti, fondi, capitale e utili. Costi e ricavi partono da zero. Di solito sono i saldi del bilancio dell'anno prima, dallo studio.") : daRettificare ? modificaProvvisoria ? t("La scrittura conserva il suo numero. La versione precedente resta nello storico delle revisioni.") : t("La scrittura {numero}/{esercizio} viene stornata e sostituita con questa registrazione.", { numero: String(daRettificare.numero ?? ""), esercizio: String(daRettificare.esercizio ?? "") }) : t("Registra anche stipendi, costi senza fattura, ratei, risconti e altre rilevazioni di competenza. Le righe Dare e Avere devono quadrare; il documento è facoltativo.")}</DialogDescription></DialogHeader>
         <fieldset disabled={registra.isPending} className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className={apertura ? "grid gap-2" : "grid grid-cols-2 gap-2 sm:grid-cols-4"}>
+            {!apertura && <>
             <div className="space-y-1"><Label>{t("Data")}</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
             <div className="space-y-1">
               <Label>{t("Causale")}</Label>
@@ -1089,13 +1140,15 @@ function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRetti
               <Select value={CAUSALI.includes(causale) ? causale : "__altra"} onValueChange={(v) => setCausale(v === "__altra" ? "" : v)}>
                 <SelectTrigger aria-label={t("Causale")}><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {CAUSALI.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  {/* Tradotta a video; nel giornale, che è un registro di legge, resta la parola italiana. */}
+                  {CAUSALI.map((c) => <SelectItem key={c} value={c}>{t(c)}</SelectItem>)}
                   <SelectItem value="__altra">{t("Altra causale…")}</SelectItem>
                 </SelectContent>
               </Select>
               {!CAUSALI.includes(causale) ? <Input autoFocus value={causale} onChange={(e) => setCausale(e.target.value)} placeholder={t("Scrivi la causale")} aria-label={t("Altra causale")} /> : null}
             </div>
             <div className="space-y-1"><Label>{t("Documento")}</Label><Input value={docNumero} onChange={(e) => setDocNumero(e.target.value)} placeholder="n." /></div>
+            </>}
             <div className="space-y-1"><Label>{t("Descrizione")}</Label><Input value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></div>
           </div>
           <div className="space-y-2">
@@ -1136,9 +1189,9 @@ function NuovaScrittura({ open, onOpenChange, companyId, conti, onFatto, daRetti
   );
 }
 
-function StornaScrittura({ scrittura, etichetta, onClose, onFatto }: { scrittura: Scrittura | null; etichetta?: string; onClose: () => void; onFatto: () => void }) {
+function StornaScrittura({ scrittura, esercizio, etichetta, onClose, onFatto }: { scrittura: Scrittura | null; esercizio: StatoEsercizioRiga | null | undefined; etichetta?: string; onClose: () => void; onFatto: () => void }) {
   const t = useT();
-  const [data, setData] = useState(oggi());
+  const [data, setData] = useState(() => (scrittura ? dataPropostaStorno(scrittura, esercizio, oggi()) : oggi()));
   const [motivo, setMotivo] = useState("");
   const storna = useMutation({
     mutationFn: async () => {
@@ -1154,14 +1207,15 @@ function StornaScrittura({ scrittura, etichetta, onClose, onFatto }: { scrittura
         <DialogHeader><DialogTitle>{t("Storna la scrittura {numero}", { numero: scrittura ? (etichetta ?? `${scrittura.numero}/${scrittura.esercizio}`) : "" })}</DialogTitle></DialogHeader>
         <p className="text-sm text-muted-foreground">
           {t("Una scrittura registrata non si cancella: si registra quella inversa, con la data dello storno. Poi, se serve, si registra quella giusta.")}
+          {scrittura && scrittura.origine !== "manuale" ? ` ${dopoLAnnullo(scrittura, "storno", t)}` : ""}
         </p>
         <div className="grid grid-cols-3 gap-2">
-          <div className="space-y-1"><Label>{t("Data")}</Label><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
+          <div className="space-y-1"><Label htmlFor="storno-data">{t("Data")}</Label><Input id="storno-data" type="date" min={scrittura?.data_registrazione} value={data} onChange={(e) => setData(e.target.value)} /></div>
           <div className="col-span-2 space-y-1"><Label>{t("Motivo")}</Label><Input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder={t("es. conto sbagliato")} /></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("Annulla")}</Button>
-          <Button onClick={() => storna.mutate()} disabled={storna.isPending || !motivo.trim()}>{t("Storna")}</Button>
+          <Button onClick={() => storna.mutate()} disabled={storna.isPending || !motivo.trim() || !data}>{t("Storna")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1177,9 +1231,10 @@ function intestazioneDa(a: ReturnType<typeof useAnagraficaAzienda>["data"]): Azi
 }
 
 /** Bilancio di verifica e bilancio CEE dell'esercizio, dalle scritture. */
-function Bilancio({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
+function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; anno: number; conti: ContoContabile[]; puoScrivere: boolean }) {
   const t = useT();
   const scritture = useScritture(companyId, anno);
+  const mancano = useSaldiMancanti(companyId, anno, scritture.data ?? []);
   const isMobile = useIsMobile();
   const anagrafica = useAnagraficaAzienda();
   const [stampa, setStampa] = useState<{ html: string; nome: string } | null>(null);
@@ -1197,6 +1252,8 @@ function Bilancio({ companyId, anno, conti }: { companyId: string; anno: number;
   const sezioni = bilancioASezioni(saldi, conti, { dettaglioPartitari });
   const azienda = intestazioneDa(anagrafica.data);
   const periodo = `Dal 01/01/${anno} al ${dataIt(dataBilancio)}`;
+  // Il foglio stampato esce dalla pagina senza gli avvisi: che mancano i saldi iniziali lo deve dire lui.
+  const avviso = mancano ? testoSaldiMancanti(mancano, anno, italiano) : undefined;
   const periodoVista = t("Dal 01/01/{anno} al {data}", { anno, data: dataIt(dataBilancio) });
   const sbilancio = Math.round((cee.totaleAttivo - cee.totalePassivo) * 100) / 100;
   const mesi = ricaviECostiPerMese((scritture.data ?? []).filter(s => s.data_registrazione <= dataBilancio), conti, anno);
@@ -1215,16 +1272,17 @@ function Bilancio({ companyId, anno, conti }: { companyId: string; anno: number;
               className={`rounded px-2.5 py-1 text-xs ${vista === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>{t(l)}</button>
           ))}
         </div>
-        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioSezioni({ azienda, bilancio: sezioni, periodo }), nome: "Bilancio a sezioni" })}>
+        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioSezioni({ azienda, bilancio: sezioni, periodo, avviso }), nome: "Bilancio a sezioni" })}>
           <Printer className="mr-1 h-4 w-4" />{t("Stampa stato patrimoniale e conto economico")}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioVerifica({ azienda, verifica, periodo }), nome: "Bilancio di verifica" })}>
+        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioVerifica({ azienda, verifica, periodo, avviso }), nome: "Bilancio di verifica" })}>
           <Printer className="mr-1 h-4 w-4" />{t("Stampa bilancio di verifica")}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioCee({ azienda, bilancio: cee, periodo }), nome: "Bilancio CEE" })}>
+        <Button size="sm" variant="outline" onClick={() => setStampa({ html: htmlBilancioCee({ azienda, bilancio: cee, periodo, avviso }), nome: "Bilancio CEE" })}>
           <Printer className="mr-1 h-4 w-4" />{t("Stampa bilancio CEE")}
         </Button>
       </div>
+      <AperturaMancante companyId={companyId} anno={anno} scritture={scritture.data ?? []} conti={conti} puoScrivere={puoScrivere} />
       {/* 14/11/2026: i tre numeri col colore dello stato (attivo e passivo
           ambra se non pareggiano, utile verde, perdita rossa) e ricavi e
           costi mese per mese. */}
@@ -1324,7 +1382,7 @@ function ComposizioneLato({ titolo, lato, extra }: { titolo: string; lato: LatoB
   const t = useT();
   const fermo = usePreferisceMenoMovimento();
   const positivi = lato.mastri.filter((m) => m.totale > 0).sort((a, b) => b.totale - a.totale);
-  const fette = positivi.slice(0, 5).map((m) => ({ nome: m.descrizione || m.codice || t("Senza mastro"), valore: m.totale }));
+  const fette = positivi.slice(0, 5).map((m) => ({ nome: `${m.descrizione || m.codice || t("Senza mastro")}${latoContrario(m, lato.parte, t)}`, valore: m.totale }));
   const resto = positivi.slice(5).reduce((s, m) => s + m.totale, 0);
   if (resto > 0) fette.push({ nome: t("Altri mastri"), valore: resto });
   // Il passivo si legge con l'utile, come nella tabella: così il totale torna con l'attivo.
@@ -1364,6 +1422,11 @@ function ComposizioneLato({ titolo, lato, extra }: { titolo: string; lato: LatoB
   );
 }
 
+/** « · a debito»: il conto è dell'altro lato, ma il suo saldo è di segno contrario (una banca in rosso). */
+function latoContrario(m: MastroInBilancio, parte: ParteBilancio, t: Traduttore): string {
+  return m.contrario ? ` · ${parte === "attivo" ? t("a credito") : t("a debito")}` : "";
+}
+
 function LatoDelBilancio({ titolo, lato, chiusura }: { titolo: string; lato: LatoBilancio; chiusura?: { etichetta: string; importo: number } }) {
   const t = useT();
   const totale = lato.totale + (chiusura?.importo ?? 0);
@@ -1378,7 +1441,7 @@ function LatoDelBilancio({ titolo, lato, chiusura }: { titolo: string; lato: Lat
           <li key={`${m.codice}-${m.descrizione}`}>
             <details>
               <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-1.5 font-medium hover:bg-muted/40">
-                <span className="min-w-0 truncate">{m.codice ? <span className="mr-1.5 font-mono text-xs text-muted-foreground">{m.codice}</span> : null}{m.descrizione}</span>
+                <span className="min-w-0 truncate">{m.codice ? <span className="mr-1.5 font-mono text-xs text-muted-foreground">{m.codice}</span> : null}{m.descrizione}{latoContrario(m, lato.parte, t)}</span>
                 <span className="shrink-0 tabular-nums">{euro(m.totale)}</span>
               </summary>
               <ul className="pb-1">
@@ -1492,7 +1555,7 @@ function senzaRifatte(elenco: readonly Scrittura[]): Scrittura[] {
   return elenco.filter(x => !daNascondere.has(x.id));
 }
 
-function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number; conti: ContoContabile[] }) {
+function Mastrini({ companyId, anno, conti, puoScrivere }: { companyId: string; anno: number; conti: ContoContabile[]; puoScrivere: boolean }) {
   const tTesto = useT();
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
   const nomi = useMemo(() => new Map(conti.map(c => [c.id, `${c.codice} ${c.descrizione}`])), [conti]);
@@ -1500,18 +1563,15 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const anagrafica = useAnagraficaAzienda();
   const periodo = useFiscalPeriod();
   const contoId = periodo.params.get("conto");
+  // Di chi è ogni riga di clienti e fornitori, e che cosa l'anno porta con sé da quelli prima: una lettura
+  // sola, uguale per chiunque possa vedere la contabilità.
   const identita = useQuery({
-    queryKey: chiave(companyId, "identita-partite", anno),
-    enabled: !!companyId && !!scritture.data?.some(r => r.origine_id),
+    queryKey: chiave(companyId, "partite-soggetti", anno),
+    enabled: !!companyId && (scritture.data?.length ?? 0) > 0,
     queryFn: async () => {
-      const risultato = new Map<string,string>();
-      for (let da=0; ; da+=1000) {
-        const { data,error } = await db.from("contabilita_identita_partite").select("id,soggetto_id")
-          .eq("company_id",companyId).eq("esercizio",anno).order("id").range(da,da+999);
-        if (error) throw error;
-        for (const r of data ?? []) if (r.soggetto_id) risultato.set(r.id,r.soggetto_id);
-        if ((data?.length ?? 0)<1000) return risultato;
-      }
+      const { data, error } = await db.rpc("contabilita_partite_soggetti", { p_company: companyId, p_anno: anno });
+      if (error) throw error;
+      return (data ?? null) as EsitoPartite | null;
     },
   });
   const [soggetto, setSoggetto] = useState<string | null>(null);
@@ -1521,9 +1581,9 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   const [cercaM, setCercaM] = useState("");
   // Scritture rifatte (annullata + storno): nascoste di default, il saldo non cambia.
   const [nascondiRifatte, setNascondiRifatte] = useState(true);
-  const tutte = useMemo(() => (scritture.data ?? []).map(r => ({
-    ...r, soggetto_id: identita.data?.get(r.id) ?? null,
-  })),[scritture.data,identita.data]);
+  const tutte = useMemo(() => scritture.data ?? [], [scritture.data]);
+  // Con i soggetti sulle righe: per i partitari e le schede. Il mastrino intero resta com'è nel giornale.
+  const perSoggetto = useMemo(() => conSoggetti(tutte, identita.data), [tutte, identita.data]);
   const nGiornaleM = useMemo(() => numeriGiornale(tutte), [tutte]);
   const stornateM = useMemo(() => new Set(tutte.flatMap((s) => [...(s.storno_di ? [s.storno_di] : []), ...(s.stornata ? [s.id] : [])])), [tutte]);
   const conRifatte = useMemo(() => senzaRifatte(tutte).length !== tutte.length, [tutte]);
@@ -1536,17 +1596,18 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   }
   const elencoCompleto = tutte;
   const elenco = nascondiRifatte ? senzaRifatte(tutte) : tutte;
+  const elencoSoggetti = nascondiRifatte ? senzaRifatte(perSoggetto) : perSoggetto;
   const conto = movimentati.find((c) => c.id === contoId) ?? movimentati.find((c) => contoAPartite(c)) ?? movimentati[0];
   if (!conto) return <p className="rounded-xl border p-4 text-sm text-muted-foreground">{tTesto("Nessun conto movimentato nel {anno}.", { anno })}</p>;
   const aPartite = contoAPartite(conto) && soggetto === null;
   const qm = cercaM.trim().toLowerCase();
-  const partiteTutte = contoAPartite(conto) ? partitario(elenco, conto.id) : [];
+  const partiteTutte = contoAPartite(conto) ? partitario(elencoSoggetti, conto.id) : [];
   if (contoAPartite(conto) && identita.isLoading) return <p role="status">{tTesto("Verifica delle anagrafiche in corso…")}</p>;
   const nomeSoggetto = partiteTutte.find(x=>x.chiave===soggetto)?.soggetto ?? null;
   if (contoAPartite(conto) && soggetto && !nomeSoggetto) return <Button onClick={() => setSoggetto(null)}>{tTesto("Elenco aggiornato. Torna ai soggetti")}</Button>;
   const partite = qm ? partiteTutte.filter((x) => x.soggetto.toLowerCase().includes(qm)) : partiteTutte;
   const totPartite = partite.reduce((t, x) => ({ dare: t.dare + x.dare, avere: t.avere + x.avere, saldo: t.saldo + x.saldo, movimenti: t.movimenti + x.movimenti }), { dare: 0, avere: 0, saldo: 0, movimenti: 0 });
-  const mTutto = aPartite ? null : mastrino(elenco, conto.id, soggetto ?? undefined, nGiornaleM);
+  const mTutto = aPartite ? null : mastrino(soggetto ? elencoSoggetti : elenco, conto.id, soggetto ?? undefined, nGiornaleM);
   const m = mTutto && qm
     ? { ...mTutto, movimenti: mTutto.movimenti.filter((x) => `${x.causale} ${x.descrizione ?? ""} ${x.numero}`.toLowerCase().includes(qm)) }
     : mTutto;
@@ -1559,6 +1620,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
   }
   return (
     <div className="space-y-3">
+      <AperturaMancante companyId={companyId} anno={anno} scritture={tutte} conti={conti} puoScrivere={puoScrivere} />
       {(conto.codice_standard ?? conto.codice) === "13.31" && elenco.some(s => s.origine === "cedolini" && s.contabilita_righe?.some(r => r.conto_id === conto.id)) && (
         <p className="text-sm text-muted-foreground">{tTesto("Per le righe dei cedolini, le altre trattenute sono il lordo meno contributi del dipendente, IRPEF e netto. Verifica il dettaglio nel prospetto paghe prima di attribuire il residuo.")}</p>
       )}
@@ -1594,7 +1656,7 @@ function Mastrini({ companyId, anno, conti }: { companyId: string; anno: number;
         ) : null}
         {!aPartite ? (
           <Button size="sm" variant="outline" className="ml-auto" onClick={() => setStampa(htmlMastrino({
-            azienda: intestazioneDa(anagrafica.data), scritture: elenco, numeri: nGiornaleM, conto, soggetto: nomeSoggetto ?? undefined, chiaveSoggetto: soggetto ?? undefined,
+            azienda: intestazioneDa(anagrafica.data), scritture: soggetto ? elencoSoggetti : elenco, numeri: nGiornaleM, conto, soggetto: nomeSoggetto ?? undefined, chiaveSoggetto: soggetto ?? undefined,
             dal: `${anno}-01-01`, al: `${anno}-12-31`,
           }))}><Printer className="mr-1 h-4 w-4" />{soggetto ? tTesto("Stampa scheda") : tTesto("Stampa mastrino")}</Button>
         ) : null}
@@ -1685,32 +1747,33 @@ function nomeMese(anno: number, i: number, maiuscolo = false): string {
 function periodiIva(anno: number, trimestrale: boolean, t: (testo: string, valori?: Record<string, string | number>) => string) {
   const fine = (m: number) => new Date(Date.UTC(anno, m, 0)).toISOString().slice(0, 10);
   const mm = (m: number) => String(m).padStart(2, "0");
+  // `breve` è per l'asse del grafico: tagliare il nome a tre lettere dava «1° » per ogni trimestre.
   return trimestrale
-    ? [1, 2, 3, 4].map((q) => ({ dal: `${anno}-${mm(q * 3 - 2)}-01`, al: fine(q * 3), nome: t("{q}° trimestre {anno}", { q, anno }) }))
-    : MESI.map((_, i) => ({ dal: `${anno}-${mm(i + 1)}-01`, al: fine(i + 1), nome: `${nomeMese(anno, i)} ${anno}` }));
+    ? [1, 2, 3, 4].map((q) => ({ dal: `${anno}-${mm(q * 3 - 2)}-01`, al: fine(q * 3), nome: t("{q}° trimestre {anno}", { q, anno }), breve: t("{q}° trim.", { q }) }))
+    : MESI.map((_, i) => ({ dal: `${anno}-${mm(i + 1)}-01`, al: fine(i + 1), nome: `${nomeMese(anno, i)} ${anno}`,
+        breve: new Date(Date.UTC(anno, i, 15)).toLocaleDateString(intlCampo(), { month: "short", timeZone: "UTC" }) }));
 }
-
 
 /**
  * IVA a debito (vendite) e a credito (acquisti) periodo per periodo, con la
  * riga «da versare nell'anno / a credito / periodi registrati». Dalle stesse
  * anteprime della tabella sotto: nessuna lettura in più.
  */
-function GraficoIva({ periodi, esiti }: { periodi: Array<{ nome: string; dal: string }>; esiti: EsitoLiquidazione[] }) {
+function GraficoIva({ periodi, esiti, credito }: { periodi: Array<{ nome: string; breve: string; dal: string }>; esiti: EsitoLiquidazione[]; credito: number }) {
   const t = useT();
   const id = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
   const dati = periodi.map((p, i) => ({ nome: p.nome, vendite: esiti[i]?.iva_vendite ?? 0, acquisti: esiti[i]?.iva_acquisti ?? 0 }));
   if (dati.every((d) => d.vendite === 0 && d.acquisti === 0)) return null;
   const daVersare = esiti.reduce((s, r) => s + (r.da_versare ?? 0) + (r.interessi ?? 0), 0);
-  const aCredito = esiti.length ? esiti[esiti.length - 1].a_credito ?? 0 : 0;
+  const brevi = new Map(periodi.map((p) => [p.nome, p.breve]));
   const conMovimenti = esiti.filter((r) => r.iva_vendite !== 0 || r.iva_acquisti !== 0);
   const registrati = conMovimenti.filter((r) => r.gia_liquidato).length;
   return (
     <section aria-label={t("IVA per periodo")} className="rounded-2xl border bg-card p-4 shadow-sm">
       <div className="mb-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
         <StatGrafico etichetta={t("Da versare nell'anno")} valore={euro(daVersare)} nota={t("somma dei periodi")} tono={daVersare > 0 ? "cattivo" : "neutro"} />
-        <StatGrafico etichetta={t("A credito")} valore={euro(aCredito)} nota={t("all'ultimo periodo")} tono={aCredito > 0 ? "buono" : "neutro"} />
+        <StatGrafico etichetta={t("A credito")} valore={euro(credito)} nota={t("all'ultimo periodo")} tono={credito > 0 ? "buono" : "neutro"} />
         <StatGrafico etichetta={t("Periodi registrati")} valore={t("{n} su {totale}", { n: registrati, totale: conMovimenti.length })} nota={t("con movimenti IVA")} tono={registrati === conMovimenti.length ? "buono" : "neutro"} />
       </div>
       <div className="h-[200px]">
@@ -1718,7 +1781,7 @@ function GraficoIva({ periodi, esiti }: { periodi: Array<{ nome: string; dal: st
           <BarChart data={dati} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="24%">
             {defsGrafico(id, { vendite: COLORI_GRAFICO.rosso, acquisti: COLORI_GRAFICO.verde })}
             <CartesianGrid fill={`url(#${id}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
-            <XAxis dataKey="nome" tick={TESTO_ASSE} axisLine={false} tickLine={false} tickFormatter={(v: string) => v.slice(0, 3)} />
+            <XAxis dataKey="nome" tick={TESTO_ASSE} axisLine={false} tickLine={false} tickFormatter={(v: string) => brevi.get(v) ?? v} />
             <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} width={60} tickFormatter={euroAsse} />
             <RechartsTooltip
               cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }}
@@ -1730,8 +1793,8 @@ function GraficoIva({ periodi, esiti }: { periodi: Array<{ nome: string; dal: st
                 />
               )}
             />
-            <Bar dataKey="vendite" name="IVA sulle vendite (a debito)" fill={`url(#${id}-barra-vendite)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} />
-            <Bar dataKey="acquisti" name="IVA sugli acquisti (a credito)" fill={`url(#${id}-barra-acquisti)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} animationBegin={120} />
+            <Bar dataKey="vendite" name={t("IVA sulle vendite (a debito)")} fill={`url(#${id}-barra-vendite)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} />
+            <Bar dataKey="acquisti" name={t("IVA sugli acquisti (a credito)")} fill={`url(#${id}-barra-acquisti)`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={!fermo} animationDuration={700} animationBegin={120} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -1757,7 +1820,7 @@ type SottovistaIva = (typeof SOTTOVISTE_IVA)[number][0];
  * periodica con righi VP e file LIPE, F24, ritenute e impostazioni IVA sono gli stessi componenti
  * di Fiscalità; il giroconto su Erario c/IVA è quello della partita doppia.
  */
-function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }) {
+function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; anno: number; puoScrivere: boolean }) {
   const t = useT();
   const p = useFiscalPeriod();
   const permessi = usePermissions();
@@ -1810,7 +1873,7 @@ function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }
         ) : sotto === "liquidazione" ? (
           <LiquidazioneIvaEF24 chiaveVista="iva_vista" onApriRegistro={() => p.set({ iva: "registri" })} />
         ) : (
-          <LiquidazioneIva companyId={companyId} anno={anno} senzaImporti={controllo.data?.senzaImporti ?? []}
+          <LiquidazioneIva companyId={companyId} anno={anno} puoScrivere={puoScrivere} senzaImporti={controllo.data?.senzaImporti ?? []}
             periodicita={controllo.data?.periodicita} onApriLipe={() => p.set({ iva: "liquidazione", iva_vista: "iva" })} />
         )}
       </Suspense>
@@ -1823,8 +1886,8 @@ function IvaContabilita({ companyId, anno }: { companyId: string; anno: number }
  * Un solo calcolo (23/11/2026): si registra la LIPE confermata dello stesso periodo (VP4, VP5, VP12);
  * senza LIPE la riga è un'anteprima dai saldi delle scritture e il pulsante porta a confermarla.
  */
-function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onApriLipe }: {
-  companyId: string; anno: number; senzaImporti?: readonly DocumentoSenzaImporti[];
+function LiquidazioneIva({ companyId, anno, puoScrivere, senzaImporti = [], periodicita, onApriLipe }: {
+  companyId: string; anno: number; puoScrivere: boolean; senzaImporti?: readonly DocumentoSenzaImporti[];
   /** Dalle Impostazioni IVA dell'anno: è quella della LIPE, quindi anche quella dei giroconti. */
   periodicita?: "mensile" | "trimestrale" | null;
   onApriLipe?: () => void;
@@ -1852,14 +1915,17 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
   });
   // Un periodo registrato mostra gli importi della sua scrittura: i saldi, dopo il giroconto, sono a zero.
   const mostrati = useMemo(() => esiti.data ? importiPerPeriodo(esiti.data) as EsitoLiquidazione[] : undefined, [esiti.data]);
+  // Quanta IVA dei periodi prima è ancora sui conti: senza toglierla, ogni mese pareva diverso dalla sua LIPE.
+  const arretrati = useMemo(() => arretratiIva(esiti.data ?? []), [esiti.data]);
+  const credito = useMemo(() => creditoResiduo(esiti.data ?? []), [esiti.data]);
   const registra = useMutation({
-    mutationFn: async (per: { dal: string; al: string }) => {
+    mutationFn: async (per: { dal: string; al: string; aggiorna?: boolean }) => {
       const { data, error } = await db.rpc("contabilita_liquida_iva", { p_company: companyId, p_dal: per.dal, p_al: per.al, p_anteprima: false });
       if (error) throw error;
       return data as EsitoLiquidazione;
     },
-    onSuccess: (r) => {
-      toast.success(t("Liquidazione registrata dalla LIPE"), {
+    onSuccess: (r, per) => {
+      toast.success(per.aggiorna ? t("Registrazione aggiornata alla LIPE") : t("Liquidazione registrata dalla LIPE"), {
         description: r.da_versare > 0 ? t("IVA da versare {da_versare}: il pagamento dell'F24 la chiude.", { da_versare: euro(r.da_versare) }) : t("IVA a credito {a_credito}.", { a_credito: euro(r.a_credito) }),
       });
       void qc.invalidateQueries({ queryKey: chiave(companyId) });
@@ -1870,7 +1936,7 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {periodicita ? (
-          <span className="text-muted-foreground">{t("Periodicità")} <span className="font-medium text-foreground">{periodicita}</span>, {t("dalle Impostazioni IVA")}</span>
+          <span className="text-muted-foreground">{t("Periodicità")} <span className="font-medium text-foreground">{t(periodicita)}</span>, {t("dalle Impostazioni IVA")}</span>
         ) : (
           <Select value={trimestrale ? "t" : "m"} onValueChange={(v) => setTrimestrale(v === "t")}>
             <SelectTrigger className="h-8 w-40" aria-label={t("Periodicità")}><SelectValue /></SelectTrigger>
@@ -1885,7 +1951,7 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
         </p></details>
         {mostrati && (
           <div className="ml-auto flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setStampa(htmlLiquidazioneContabile({ azienda: intestazioneDa(anagrafica.data), anno, trimestrale, righe: righeLiquidazione(periodi, esiti.data!, incompleti) }))}>
+            <Button size="sm" variant="outline" onClick={() => setStampa(htmlLiquidazioneContabile({ azienda: intestazioneDa(anagrafica.data), anno, trimestrale, credito, righe: righeLiquidazione(periodi, esiti.data!, incompleti) }))}>
               <Printer className="mr-1 h-4 w-4" />{t("Stampa liquidazioni")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => void exportXlsx({
@@ -1907,7 +1973,7 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
         <PrintPreviewModal open onOpenChange={(v) => { if (!v) setStampa(null); }} htmlContent={stampa}
           title={t("Liquidazioni IVA — anteprima di stampa")} fileName={`liquidazioni-iva-${anno}`} soloPdf />
       )}
-      {!isMobile && mostrati && <GraficoIva periodi={periodi} esiti={mostrati} />}
+      {!isMobile && mostrati && <GraficoIva periodi={periodi} esiti={mostrati} credito={credito} />}
       {esiti.isLoading || esiti.isError ? (
         <FiscalQueryState loading={esiti.isLoading} error={esiti.isError} onRetry={() => void esiti.refetch()} />
       ) : (
@@ -1923,7 +1989,7 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
                 const vuoto = r.iva_vendite === 0 && r.iva_acquisti === 0 && !r.interessi;
                 const dallaLipe = r.fonte !== "scritture";
                 // Sull'esito originale: in `r` gli importi del registrato sono già quelli della scrittura.
-                const differenza = esiti.data?.[i] ? differenzaLipe(esiti.data[i]) : "";
+                const differenza = esiti.data?.[i] ? differenzaLipe(esiti.data[i], arretrati[i], t) : "";
                 // In ordine: il credito di un periodo entra nel successivo solo se è registrato.
                 const primaInSospeso = periodi.slice(0, i).some((_, j) => {
                   const q = mostrati?.[j];
@@ -1940,6 +2006,7 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
                         <span className="block text-[11px] text-amber-700 dark:text-amber-300" title={t("Documenti col solo totale: la loro IVA non è nelle scritture")}>{t("{valore}: importi parziali nelle scritture", { valore: String(avvisoPeriodo(incompleti[i]) ?? "") })}</span>
                       ) : null}
                       {differenza ? <span className="block max-w-md text-[11px] text-amber-700 dark:text-amber-300">{differenza}</span> : null}
+                      {r.lipe_da_riconfermare ? <span className="block max-w-md text-[11px] text-amber-700 dark:text-amber-300">{t("La LIPE di questo periodo è stata riaperta: riconfermala, poi la registrazione si potrà aggiornare.")}</span> : null}
                     </td>
                     <td className="p-2 text-right tabular-nums">{euro(r.iva_vendite)}</td>
                     <td className="p-2 text-right tabular-nums">{euro(r.iva_acquisti)}</td>
@@ -1951,12 +2018,16 @@ function LiquidazioneIva({ companyId, anno, senzaImporti = [], periodicita, onAp
                     </td>
                     <td className="p-2 text-right tabular-nums">{!r.gia_liquidato && r.a_credito ? euro(r.a_credito) : ""}</td>
                     <td className="p-2 text-right">
-                      {r.gia_liquidato ? (
+                      {r.gia_liquidato && r.da_aggiornare && puoScrivere ? (
+                        <Button size="sm" variant="outline" disabled={registra.isPending} onClick={() => registra.mutate({ dal: per.dal, al: per.al, aggiorna: true })}>{t("Aggiorna la registrazione")}</Button>
+                      ) : r.gia_liquidato && r.lipe_da_riconfermare && onApriLipe ? (
+                        <Button size="sm" variant="outline" onClick={onApriLipe} title={t("La contabilità registra la liquidazione periodica confermata")}>{t("Conferma la LIPE")}</Button>
+                      ) : r.gia_liquidato ? (
                         <span className="rounded bg-emerald-50 px-1.5 text-xs text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{t("registrata")}</span>
                       ) : vuoto ? null : !dallaLipe ? (
                         onApriLipe ? <Button size="sm" variant="outline" onClick={onApriLipe} title={t("La contabilità registra la liquidazione periodica confermata")}>{t("Conferma la LIPE")}</Button>
                           : <span className="text-xs text-muted-foreground">{t("da confermare nella LIPE")}</span>
-                      ) : (
+                      ) : !puoScrivere ? <span className="text-xs text-muted-foreground">{t("da registrare")}</span> : (
                         <Button size="sm" variant="outline" disabled={registra.isPending || primaInSospeso}
                           title={primaInSospeso ? t("Prima registra i periodi precedenti") : undefined}
                           onClick={() => registra.mutate(per)}>{t("Registra")}</Button>
@@ -2024,11 +2095,20 @@ function DaGuardare({ esito }: { esito: StatoEsercizioRiga["generato_esito"] }) 
  * dell'anno prima non ci sono, e il bilancio mostra solo i flussi dell'anno senza dirlo.
  * Lo stesso vale se l'anno prima ha scritture ma non è mai stato chiuso: i saldi non sono stati riportati.
  */
-function AperturaMancante({ companyId, anno, scritture }: { companyId: string | undefined; anno: number; scritture: readonly Scrittura[] }) {
-  const tr = useT();
+type MancanoSaldi = "anno_prima_aperto" | "nessun_anno_prima" | null;
+
+/** I saldi iniziali ci sono: la riapertura della chiusura, quelli scritti col loro pulsante, o una scrittura a mano al 1° gennaio. */
+function haApertura(scritture: readonly Scrittura[], anno: number): boolean {
+  const stornate = new Set(scritture.flatMap((s) => [...(s.storno_di ? [s.storno_di] : []), ...(s.stornata ? [s.id] : [])]));
+  return scritture.some((s) => !s.storno_di && !stornate.has(s.id)
+    && (s.origine === "apertura" || (s.origine === "manuale" && s.data_registrazione === `${anno}-01-01` && /^\s*apertura/i.test(s.causale))));
+}
+
+function useSaldiMancanti(companyId: string | undefined, anno: number, scritture: readonly Scrittura[]): MancanoSaldi {
+  const manca = scritture.length > 0 && !haApertura(scritture, anno);
   const annoPrima = useQuery({
     queryKey: chiave(companyId, "scritture-anno-prima", anno),
-    enabled: !!companyId && scritture.length > 0,
+    enabled: !!companyId && manca,
     queryFn: async () => {
       const { count, error } = await db.from("contabilita_scritture").select("id", { count: "exact", head: true })
         .eq("company_id", companyId).eq("esercizio", anno - 1);
@@ -2036,13 +2116,33 @@ function AperturaMancante({ companyId, anno, scritture }: { companyId: string | 
       return count ?? 0;
     },
   });
-  if (scritture.length === 0 || annoPrima.data === undefined) return null;
-  if (scritture.some((s) => s.origine === "apertura")) return null;
+  if (!manca || annoPrima.data === undefined) return null;
+  return annoPrima.data > 0 ? "anno_prima_aperto" : "nessun_anno_prima";
+}
+
+/** Lo stesso avviso a video e sul foglio stampato: un bilancio coi soli flussi dell'anno non è un bilancio completo. */
+function testoSaldiMancanti(quale: Exclude<MancanoSaldi, null>, anno: number, t: Traduttore): string {
+  return quale === "anno_prima_aperto"
+    ? t("Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.", { anno, prima: anno - 1 })
+    : t("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno });
+}
+
+function AperturaMancante({ companyId, anno, scritture, conti, puoScrivere }: {
+  companyId: string; anno: number; scritture: readonly Scrittura[]; conti: ContoContabile[]; puoScrivere: boolean;
+}) {
+  const tr = useT();
+  const qc = useQueryClient();
+  const [apri, setApri] = useState(false);
+  const manca = useSaldiMancanti(companyId, anno, scritture);
+  if (!manca) return null;
   return (
-    <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
-      {annoPrima.data > 0
-        ? tr("Mancano i saldi iniziali del {anno}: l'esercizio {prima} non è ancora chiuso, quindi il bilancio mostra solo i movimenti del {anno}. I saldi si riportano da soli quando chiudi il {prima}.", { anno, prima: anno - 1 })
-        : tr("Manca l'apertura dell'esercizio: non ci sono scritture dell'anno prima, quindi i saldi iniziali di banca, crediti e debiti non sono in contabilità. Il bilancio mostra solo i movimenti del {anno}. Registra i saldi al 1° gennaio con una scrittura manuale.", { anno })}
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
+      <span className="min-w-0 flex-1 basis-80">{testoSaldiMancanti(manca, anno, tr)}</span>
+      {manca === "nessun_anno_prima" && puoScrivere ? (
+        <Button size="sm" variant="outline" onClick={() => setApri(true)}>{tr("Registra i saldi iniziali")}</Button>
+      ) : null}
+      {apri ? <NuovaScrittura open onOpenChange={setApri} companyId={companyId} conti={conti} apertura={anno}
+        onFatto={() => void qc.invalidateQueries({ queryKey: chiave(companyId) })} /> : null}
     </div>
   );
 }
@@ -2079,7 +2179,7 @@ function StatoEsercizio({ companyId, anno }: { companyId: string | undefined; an
     <p className="flex items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm">
       <Lock className="h-4 w-4 text-muted-foreground" />
       {e.chiuso_il
-        ? t("Esercizio {anno} chiuso il {data}: non si registra più niente con data {anno}.", { anno, data: dataIt(e.chiuso_il.slice(0, 10)) })
+        ? t("Esercizio {anno} chiuso il {data}: non si registra più niente con data {anno}.", { anno, data: dataIt(giornoItaliano(e.chiuso_il)) })
         : t("Libro giornale stampato in definitivo fino al {data}: le nuove scritture vanno dopo quel giorno.", { data: dataIt(e.stampato_fino_al!) })}
     </p>
     </>
@@ -2088,7 +2188,7 @@ function StatoEsercizio({ companyId, anno }: { companyId: string | undefined; an
 
 /** Stampa definitiva: fissa il giorno, poi apre la stampa del tratto nuovo (numeri e riporto dall'inizio dell'anno). */
 function StampaDefinitiva({ open, onOpenChange, companyId, anno, onStampa }: {
-  open: boolean; onOpenChange: (v: boolean) => void; companyId: string; anno: number; onStampa: (dal: string, al: string) => void;
+  open: boolean; onOpenChange: (v: boolean) => void; companyId: string; anno: number; onStampa: (dal: string, al: string) => void | Promise<void>;
 }) {
   const t = useT();
   const qc = useQueryClient();
@@ -2108,7 +2208,7 @@ function StampaDefinitiva({ open, onOpenChange, companyId, anno, onStampa }: {
       toast.success(t("Libro giornale stampato in definitivo"), { description: t("{scritture} scritture dal {dal} al {al}: quei giorni ora sono bloccati.", { scritture: r.scritture, dal: dataIt(r.dal), al: dataIt(r.al) }) });
       void qc.invalidateQueries({ queryKey: chiave(companyId) });
       onOpenChange(false);
-      onStampa(r.dal, r.al);
+      void onStampa(r.dal, r.al);
     },
     onError: (e) => toast.error(t("Stampa definitiva non fatta"), { description: messaggioErrore(e) }),
   });
@@ -2149,6 +2249,8 @@ interface EsitoFineAnno {
 }
 interface EsitoChiusura {
   utile: number; conti_economici: number; conti_patrimoniali: number; apertura_gia_presente: boolean;
+  /** IVA che resta sui conti a liquidazioni tutte registrate: si detrae l'anno dopo e ci passa con gli altri saldi. */
+  iva_a_nuovo?: number;
   iva_non_liquidata?: number; ammortamenti_da_registrare?: boolean; tfr_da_registrare?: boolean; conto_utili_a_nuovo?: boolean; conto_utile_da_scegliere?: boolean;
   imposte_da_stanziare?: boolean;
   /** Il primo esercizio precedente ancora aperto: gli esercizi si chiudono in ordine. */
@@ -2159,11 +2261,13 @@ interface EsitoChiusura {
  * Fine anno: ammortamenti dal registro dei cespiti (RegistroCespiti) e TFR dai
  * cedolini, poi la chiusura dell'esercizio con la riapertura dei conti al 1° gennaio.
  */
-function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
+function FineAnno({ companyId, anno, puoScrivere }: { companyId: string; anno: number; puoScrivere: boolean }) {
   const t = useT();
   const qc = useQueryClient();
   const esercizio = useEsercizio(companyId, anno);
   const chiuso = !!esercizio.data?.chiuso_il;
+  // Chi può solo leggere vede gli stessi riquadri di un esercizio chiuso: i numeri sì, i pulsanti no.
+  const bloccato = chiuso || !puoScrivere;
   const [conferma, setConferma] = useState(false);
   const [riapri, setRiapri] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -2258,17 +2362,18 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
           </button>
         ))}
       </nav>
+      {!puoScrivere && <SoloConsultazione />}
       <section id="fine-1" className="scroll-mt-20 space-y-2 border-t pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t("1. Ammortamenti e TFR al 31/12/{anno}", { anno })}</h3>
-          <Button size="sm" variant="outline" disabled={chiuso || !daRegistrare || registraFine.isPending} onClick={() => registraFine.mutate()}>
+          {puoScrivere && <Button size="sm" variant="outline" disabled={chiuso || !daRegistrare || registraFine.isPending} onClick={() => registraFine.mutate()}>
             {registraFine.isPending ? t("Registrazione…") : t("Registra")}
-          </Button>
+          </Button>}
         </div>
         <p className="text-xs text-muted-foreground">
           {t("I cespiti sono quelli del registro in Controllo di gestione: quote costanti, metà nel primo anno, fino a esaurire il costo; il fondo è la somma delle quote registrate. «Registra» scrive ammortamenti e TFR al 31/12, e li rifà se il registro cambia.")}
         </p>
-        <RegistroCespiti companyId={companyId} anno={anno} chiuso={chiuso} />
+        <RegistroCespiti companyId={companyId} anno={anno} chiuso={bloccato} />
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm font-medium">
           <span>{t("Accantonamento TFR")} {f.tfr_da_aggiornare ? <span className="text-amber-700">· {t("da aggiornare: i cedolini sono cambiati")}</span> : f.tfr_registrato ? `· ${t("registrato")}` : ""}</span>
           <span className="tabular-nums">{euro(f.tfr)}</span>
@@ -2281,7 +2386,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
             <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">{t("I cedolini del {anno} sono solo {n} su {attesi} mesi: costo del personale, contributi e TFR sono parziali. Importa i cedolini dei mesi mancanti prima di chiudere.", { anno, n, attesi })}</p>
           ) : null;
         })()}
-        <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={chiuso} />
+        <ContiPerRuolo companyId={companyId} ruoli={RUOLI_TFR.filter((r) => (f.conti_mancanti_tfr ?? []).includes(r.ruolo))} chiuso={bloccato} />
         {Number(f.tfr_mensile) > 0 && <p className="text-xs text-muted-foreground">{t("Le prime note mensili hanno già accantonato {importo}: qui c'è solo il resto dell'anno.", { importo: euro(Number(f.tfr_mensile)) })}</p>}
         <p className="text-xs text-muted-foreground">{Math.abs(Number(f.tfr) + Number(f.tfr_mensile ?? 0) - Number(f.retribuzioni) / 13.5) > 0.02
           ? t("Il TFR somma le quote del consulente nei cedolini e, dove mancano, la stima sul lordo. Con la formula di un tredicesimo e mezzo delle retribuzioni lorde ({retribuzioni}) sarebbe {formula}.", { retribuzioni: euro(f.retribuzioni), formula: euro(Math.round(Number(f.retribuzioni) / 13.5 * 100) / 100) })
@@ -2290,25 +2395,25 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
 
       <section id="fine-2" className="scroll-mt-20 space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{t("2. Rimanenze finali al 31/12/{anno}", { anno })}</h3>
-        <RimanenzeFineAnno companyId={companyId} anno={anno} chiuso={chiuso} />
+        <RimanenzeFineAnno companyId={companyId} anno={anno} chiuso={bloccato} />
       </section>
 
       <section id="fine-3" className="scroll-mt-20 space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{t("3. Ratei e risconti al 31/12/{anno}", { anno })}</h3>
-        <RateiRiscontiFineAnno companyId={companyId} anno={anno} chiuso={chiuso} />
+        <RateiRiscontiFineAnno companyId={companyId} anno={anno} chiuso={bloccato} />
       </section>
 
       <section id="fine-4" className="scroll-mt-20 space-y-2 border-t pt-3">
         <h3 className="text-sm font-semibold">{t("4. Imposte dell'esercizio (IRES e IRAP)")}</h3>
-        <ImposteFineAnno companyId={companyId} anno={anno} chiuso={chiuso} />
+        <ImposteFineAnno companyId={companyId} anno={anno} chiuso={bloccato} />
       </section>
 
       <section id="fine-5" className="scroll-mt-20 space-y-2 rounded-xl border p-4">
         <h3 className="text-sm font-semibold">{t("5. Chiusura dell'esercizio {anno}", { anno })}</h3>
         {chiuso ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span>{t("Chiuso il {data}. Costi e ricavi sono girati sull'utile, i conti sono riaperti al 01/01/{anno}.", { data: dataIt(esercizio.data!.chiuso_il!.slice(0, 10)), anno: anno + 1 })}</span>
-            <Button size="sm" variant="outline" onClick={() => setRiapri(true)}>{t("Riapri l'esercizio")}</Button>
+            <span>{t("Chiuso il {data}. Costi e ricavi sono girati sull'utile, i conti sono riaperti al 01/01/{anno}.", { data: dataIt(giornoItaliano(esercizio.data!.chiuso_il!)), anno: anno + 1 })}</span>
+            {puoScrivere && <Button size="sm" variant="outline" onClick={() => setRiapri(true)}>{t("Riapri l'esercizio")}</Button>}
           </div>
         ) : chiusura.isLoading || chiusura.isError ? (
           <FiscalQueryState loading={chiusura.isLoading} error={chiusura.isError} onRetry={() => void chiusura.refetch()} />
@@ -2320,7 +2425,7 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
               {chiusura.data!.apertura_gia_presente ? ` · ${t("il {anno} ha già la sua apertura (non se ne farà un'altra)", { anno: anno + 1 })}` : ""}.
             </p>
             {/* Senza «utili portati a nuovo» il risultato riaperto si somma a quello dell'anno dopo, nella stessa voce A.IX. */}
-            <ContiPerRuolo companyId={companyId} chiuso={chiuso}
+            <ContiPerRuolo companyId={companyId} chiuso={bloccato}
               ruoli={[...(chiusura.data!.conto_utile_da_scegliere ? [RUOLI_UTILE] : []), ...(chiusura.data!.conto_utili_a_nuovo === false ? [RUOLI_UTILI_A_NUOVO] : [])]} />
             {(chiusura.data!.iva_non_liquidata ?? 0) !== 0 || chiusura.data!.ammortamenti_da_registrare || chiusura.data!.tfr_da_registrare || chiusura.data!.esercizio_precedente_aperto || chiusura.data!.imposte_da_stanziare ? (
               <ul className="list-disc rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 py-2 pl-6 pr-3 text-amber-900">
@@ -2331,11 +2436,14 @@ function FineAnno({ companyId, anno }: { companyId: string; anno: number }) {
                 {chiusura.data!.imposte_da_stanziare ? <li>{t("Le imposte dell'esercizio (IRES e IRAP) non sono stanziate: l'utile è prima delle imposte.")}</li> : null}
               </ul>
             ) : null}
+            {(chiusura.data!.iva_a_nuovo ?? 0) !== 0 ? (
+              <p className="text-muted-foreground">{t("Restano {importo} di IVA che si liquida l'anno dopo (fatture arrivate a gennaio): passano al {anno} con gli altri saldi.", { importo: euro(chiusura.data!.iva_a_nuovo!), anno: anno + 1 })}</p>
+            ) : null}
             <PagheScoperte companyId={companyId} anno={anno} />
             <p className="text-xs text-muted-foreground">
               {t("Prima di chiudere: tutto generato dai documenti, liquidazioni IVA registrate, ammortamenti, TFR e rimanenze registrati, ratei e risconti scritti. Dopo, l'anno è bloccato: per correggere si riapre.")}
             </p>
-            <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || scoperti > 0 || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>
+            {puoScrivere && <Button size="sm" onClick={() => setConferma(true)} disabled={chiudi.isPending || scoperti > 0 || (chiusura.data!.iva_non_liquidata ?? 0) !== 0 || !!chiusura.data!.esercizio_precedente_aperto}>{t("Chiudi l'esercizio {anno}", { anno })}</Button>}
           </div>
         )}
       </section>

@@ -142,6 +142,10 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     projectionRows = filtered.length - documentedRows,
     pages = Math.max(1, Math.ceil(filtered.length / 50)),
     current = Math.min(page, pages - 1);
+  // Vendite e acquisti insieme non si sommano: una è IVA a debito, l'altra a credito.
+  const ivaDeiRisultati = side === "tutti"
+    ? (["vendite", "acquisti"] as const).map((s) => `${tr(s)} ${tr(money(fiscalTotals(filtered.filter((r) => r.side === s)).tax))}`).join(", ")
+    : tr(money(totals.tax));
   const iva = useLiquidazioneIVA();
   // Prima dei return qui sotto: un hook dopo un return anticipato manda in errore la pagina.
   const [stampa, setStampa] = useState<string | null>(null);
@@ -598,7 +602,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
             </>
           )}
           {(search || onlyIssues || selectedGroup) && (
-            <>{" "}{tr("· IVA dei risultati: {tax}", { tax: String(tr(money(totals.tax)) ?? "") })}</>
+            <>{" "}{tr("· IVA dei risultati: {tax}", { tax: ivaDeiRisultati })}</>
           )}
         </p>
         <div className="flex items-center gap-2">

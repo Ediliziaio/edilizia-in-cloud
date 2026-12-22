@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passoAttuale, percorsoIva, periodiFiniti, type DatiPercorsoIva } from "@/lib/contabilita/percorsoIva";
+import { passoAttuale, percorsoIva, periodiFiniti, TRIBUTI_IVA_PERIODICI, type DatiPercorsoIva } from "@/lib/contabilita/percorsoIva";
 
 const OGGI = "2026-11-23";
 const base: DatiPercorsoIva = {
@@ -24,6 +24,18 @@ describe("periodi finiti", () => {
 });
 
 describe("percorso guidato IVA", () => {
+  it("una LIPE senza IVA non resta «da registrare» per sempre: non ha una scrittura", () => {
+    const d = { ...base, lipe: lipe([1, 2, 3]).map((l, i) => ({ ...l, senzaIva: i === 1 })), lipeRegistrate: 2 };
+    expect(stati(d).contabilita).toBe("fatto");
+    expect(stati({ ...d, lipeRegistrate: 1 }).contabilita).toBe("da_fare");
+  });
+
+  it("i versamenti dei periodi sono mesi e trimestri: né l'acconto né il saldo annuale", () => {
+    expect(TRIBUTI_IVA_PERIODICI).toHaveLength(16);
+    expect(TRIBUTI_IVA_PERIODICI).toEqual(expect.arrayContaining(["6001", "6012", "6031", "6034"]));
+    for (const c of ["6013", "6035", "6099"]) expect(TRIBUTI_IVA_PERIODICI).not.toContain(c);
+  });
+
   it("un anno importato e mai liquidato: si parte dalle impostazioni", () => {
     const passi = percorsoIva({
       ...base, impostazioniCompilate: false, periodicita: null, acquistiSenzaRicezione: 732,

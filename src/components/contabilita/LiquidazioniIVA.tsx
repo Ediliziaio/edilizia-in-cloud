@@ -7,6 +7,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useImpostazioniIVA } from "@/hooks/useImpostazioniIVA";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { leggiImporto } from "@/lib/finance/reconciliationAnalysis";
 import { stessiRighiLipe, type RighiLipe } from "@/lib/contabilita/lipeXml";
 import { IMPORTI_A_MANO, TESTI_VERSAMENTO, prospettoLiquidazione, testoManuale, type ManualiLiquidazione, type ProspettoLiquidazione, type VoceProspetto } from "@/lib/contabilita/prospettoLiquidazione";
-import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidazioneIva, type RigaLiquidazioneIva } from "@/lib/contabilita/stampaLiquidazioneIva";
+import { COLONNE_EXCEL_LIQUIDAZIONE_IVA, htmlLiquidazioniIva, righeExcelLiquidazioneIva, risultatoStima, type RigaLiquidazioneIva } from "@/lib/contabilita/stampaLiquidazioneIva";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { ComunicazioniLipe } from "./ComunicazioniLipe";
@@ -436,8 +437,9 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   const tr = useT();
   const company = useEffectiveCompanyId();
   const qc = useQueryClient();
-  const { isAdmin, solaLettura } = usePermissions();
-  const puoScrivere = isAdmin && !solaLettura;
+  const { solaLettura } = usePermissions();
+  // Titolare, super admin e studio con accesso operativo: la stessa regola del database.
+  const puoScrivere = useContabilitaPuoScrivere(company) && !solaLettura;
   const { impostazioni, isLoading, isError, refetch } = useImpostazioniIVA(anno);
   const { data: azienda } = useAnagraficaAzienda();
   // undefined = segue il primo periodo da confermare; null = chiuso a mano.
@@ -480,7 +482,9 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
   });
   const stimaDi = new Map(periodiStima.map((p, i) => {
     const d = stime[i]?.data;
-    return [p.dal, d?.righi ? { vp2: d.righi.vp2, vp3: d.righi.vp3, vp4: d.righi.vp4, vp5: d.righi.vp5 } : d?.anteprima] as const;
+    return [p.dal, d?.righi
+      ? { vp2: d.righi.vp2, vp3: d.righi.vp3, vp4: d.righi.vp4, vp5: d.righi.vp5, risultato: d.righi.vp14_debito - d.righi.vp14_credito }
+      : d?.anteprima] as const;
   }));
 
   if (isLoading) return <p className="p-4 text-sm text-muted-foreground">{tr("Caricamento…")}</p>;
@@ -619,7 +623,7 @@ export function LiquidazioniIVA({ anno, onApriImpostazioni, onApriRegistro }: { 
                   {([c?.dati.righi?.vp2 ?? st?.vp2, c?.dati.righi?.vp3 ?? st?.vp3, c?.dati.righi?.vp4 ?? st?.vp4, c?.dati.righi?.vp5 ?? st?.vp5] as Array<number | undefined>).map((v, i) => (
                     <span key={i} title={!c && st ? tr("Stima dalle fatture, non confermata") : undefined} className={cn("hidden text-right tabular-nums text-muted-foreground md:block", !c && st && "italic opacity-70")}>{v === undefined ? "—" : formatCurrency(Number(v))}</span>
                   ))}
-                  <span className={cn("hidden text-right text-xs tabular-nums md:block", es?.cls ?? "italic text-muted-foreground")}>{es?.testo ?? (st ? tr(st.vp4 - st.vp5 >= 0 ? "Stima: da versare {importo}" : "Stima: a credito {importo}", { importo: formatCurrency(Math.abs(st.vp4 - st.vp5)) }) : "—")}</span>
+                  <span className={cn("hidden text-right text-xs tabular-nums md:block", es?.cls ?? "italic text-muted-foreground")}>{es?.testo ?? (st ? tr(risultatoStima(st) >= 0 ? "Stima: da versare {importo}" : "Stima: a credito {importo}", { importo: formatCurrency(Math.abs(risultatoStima(st))) }) : "—")}</span>
                   <span className="text-right">{c ? (
                     <Badge variant="outline" className="gap-1 border-emerald-300 font-normal text-emerald-700">
                       <CheckCircle2 className="h-3 w-3" />{tr(statoLiquidazione(c))}

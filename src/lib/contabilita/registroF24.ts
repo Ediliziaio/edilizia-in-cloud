@@ -11,6 +11,7 @@
  * sottotitolo, così non sembra l'elenco completo del periodo.
  */
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
+import { neutralizeCsvFormula } from "@/lib/csvExport";
 
 /** Una registrazione del registro F24 (`f24_entries`), come la legge la pagina. */
 export interface RigaRegistroF24 {
@@ -119,7 +120,7 @@ export function htmlRegistroF24(d: {
 /** Una cella CSV: separatore «;», decimali con la virgola, testo fra virgolette se serve. */
 const cella = (v: string | number | null | undefined): string => {
   if (v === null || v === undefined) return "";
-  const testo = typeof v === "number" ? v.toFixed(2).replace(".", ",") : String(v);
+  const testo = typeof v === "number" ? v.toFixed(2).replace(".", ",") : neutralizeCsvFormula(String(v));
   return /[";\n\r]/.test(testo) ? `"${testo.replace(/"/g, '""')}"` : testo;
 };
 

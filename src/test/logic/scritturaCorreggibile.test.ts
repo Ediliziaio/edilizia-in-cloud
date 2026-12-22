@@ -6,7 +6,13 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Scrittura } from "@/lib/contabilita/libroGiornale";
+import { readFileSync } from "node:fs";
 import {
+  dataPropostaStorno,
+  dopoLAnnullo,
+  doveSiAnnulla,
+  ORIGINI_AUTOMATICHE,
+  ORIGINI_COMANDATE,
   percheScritturaNonCorreggibile,
   percheScritturaNonRettificabile,
   scritturaProvvisoria,
@@ -55,5 +61,47 @@ describe("quando una scrittura si può correggere", () => {
 
   it("senza lo stato dell'esercizio non si rischia: vale la regola vecchia", () => {
     expect(percheScritturaNonCorreggibile(scrittura(), nessunoStorno, undefined)).toContain("nasce da un documento");
+  });
+});
+
+describe("dopo uno storno o un'eliminazione", () => {
+  const sql = readFileSync("supabase/migrations/20300115092000_contabilita_scritture_a_comando.sql", "utf8");
+  const elencoSql = (nome: string) => {
+    const corpo = sql.slice(sql.indexOf(`FUNCTION private.${nome}(`));
+    return [...corpo.slice(corpo.indexOf(" IN ("), corpo.indexOf("$function$;")).matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]).sort();
+  };
+
+  it("la pagina e il database dividono le origini allo stesso modo", () => {
+    expect([...ORIGINI_COMANDATE].sort()).toEqual(elencoSql("contabilita_origine_comandata"));
+    expect([...ORIGINI_AUTOMATICHE].sort()).toEqual(elencoSql("contabilita_origine_automatica"));
+  });
+
+  it("dice come si rimette: dal documento, dalla sua sezione, dalle chiusure di cassa", () => {
+    expect(dopoLAnnullo({ origine: "manuale" }, "storno")).toBe("");
+    expect(dopoLAnnullo({ origine: "fattura_ricevuta" }, "storno")).toContain("Documenti tenuti fuori");
+    expect(dopoLAnnullo({ origine: "ammortamenti" }, "eliminazione")).toContain("Fine anno");
+    expect(dopoLAnnullo({ origine: "accredito_pos" }, "storno")).toContain("chiusure di cassa");
+    expect(dopoLAnnullo({ origine: "accredito_pos" }, "eliminazione")).toContain("Documenti tenuti fuori");
+  });
+
+  it("cessione e riapertura dei ratei si annullano da un'altra parte", () => {
+    expect(doveSiAnnulla({ origine: "cessione_cespite" })).toContain("registro dei cespiti");
+    expect(doveSiAnnulla({ origine: "riapertura_ratei_risconti" })).toContain("31/12");
+    expect(doveSiAnnulla({ origine: "fattura_ricevuta" })).toBeNull();
+  });
+
+  it("lo storno di una scrittura di un anno ancora aperto resta in quell'anno", () => {
+    const vecchia = { esercizio: 2025, data_registrazione: "2025-09-30" };
+    expect(dataPropostaStorno(vecchia, aperto, "2026-03-10")).toBe("2025-12-31");
+    expect(dataPropostaStorno(vecchia, null, "2025-10-05")).toBe("2025-10-05");
+    // Stampato fino a ottobre: il primo giorno libero è il 1° novembre.
+    expect(dataPropostaStorno(vecchia, { chiuso_il: null, stampato_fino_al: "2025-10-31" }, "2025-10-05")).toBe("2025-11-01");
+  });
+
+  it("a esercizio chiuso o tutto stampato lo storno va ad oggi, mai prima della scrittura", () => {
+    const vecchia = { esercizio: 2025, data_registrazione: "2025-09-30" };
+    expect(dataPropostaStorno(vecchia, { chiuso_il: "2026-02-01T10:00:00Z", stampato_fino_al: null }, "2026-03-10")).toBe("2026-03-10");
+    expect(dataPropostaStorno(vecchia, { chiuso_il: null, stampato_fino_al: "2025-12-31" }, "2026-03-10")).toBe("2026-03-10");
+    expect(dataPropostaStorno({ esercizio: 2026, data_registrazione: "2026-12-31" }, aperto, "2026-12-22")).toBe("2026-12-31");
   });
 });

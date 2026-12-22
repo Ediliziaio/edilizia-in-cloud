@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { readAllPages } from "@/lib/personale/readAllPages";
 import { fiscalCommand } from "@/lib/fatturazione/fiscalCommands";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -69,8 +70,10 @@ export function useF24(anno?: number) {
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   const permissions = usePermissions();
+  // Titolare, super admin e studio con accesso operativo: la stessa regola del database.
+  const autorizzato = useContabilitaPuoScrivere(companyId);
   const canEdit =
-    permissions.isAdmin && !permissions.solaLettura && !permissions.isLoading;
+    autorizzato && !permissions.solaLettura && !permissions.isLoading;
   const annoCorrente = anno ?? new Date().getFullYear();
 
   const f24Query = useQuery({

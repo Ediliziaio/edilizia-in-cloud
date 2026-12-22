@@ -636,7 +636,9 @@ END $function$;
 -- ───────────────────────────────────────────────────────────────────────────────
 
 -- «Macchine d'ufficio» finiva fra gli impianti, «automobile» fra i mobili, e un bene senza parole note
--- andava su «Attrezzature» col fondo di «altri beni»: il fondo è sempre quello del suo conto.
+-- andava su «Attrezzature» col fondo di «altri beni»: il fondo è sempre quello del suo conto. Il tipo
+-- scelto conta prima della descrizione («Attrezzature» + «kit per autocarro» finiva fra gli automezzi).
+-- Le partecipazioni non sono beni materiali e non si ammortizzano.
 CREATE OR REPLACE FUNCTION public.contabilita_cespite_ruoli(p_categoria text, p_sottocategoria text, p_descrizione text)
  RETURNS jsonb
  LANGUAGE sql
@@ -647,19 +649,33 @@ AS $function$
     WHEN lower(coalesce(p_categoria, '')) LIKE 'immater%' THEN
       -- Le immateriali si ammortizzano in diretta: il fondo è il conto del bene.
       jsonb_build_object('bene', x.b, 'fondo', x.b, 'ammortamento', '30.20')
+    WHEN lower(coalesce(p_categoria, '')) LIKE 'finanz%' THEN
+      jsonb_build_object('bene', '03.01', 'fondo', '03.01', 'ammortamento', '30.21')
     ELSE jsonb_build_object('ammortamento', '30.21', 'bene', y.m,
       'fondo', CASE y.m WHEN '02.01' THEN '02.90' WHEN '02.02' THEN '02.91' WHEN '02.03' THEN '02.92' ELSE '02.93' END) END
-  FROM (SELECT lower(coalesce(p_sottocategoria, '') || ' ' || coalesce(p_descrizione, '') || ' ') AS t,
-               CASE WHEN lower(coalesce(p_sottocategoria, '') || ' ' || coalesce(p_descrizione, '')) ~ '(software|licenz)' THEN '01.01' ELSE '01.02' END AS b) x
-  CROSS JOIN LATERAL (SELECT CASE
-    WHEN x.t ~ '(fabbricat|immobil|capannon|terren)' THEN '02.01'
-    WHEN x.t ~ '(automezz|autocarr|autovett|automobil|motocarr|furgon|veicol|rimorchi|\mauto\M|\mcamion\M)' THEN '02.04'
-    WHEN x.t ~ 'impiant' THEN '02.02'
-    WHEN x.t ~ '(ufficio|computer|notebook|\mpc\M|stampant|arred|macchin\w* elettronic)' THEN '02.05'
-    WHEN x.t ~ '(macchin|\mgru\M|escavat|\mpala\M|betonier|gruppo elettrogen)' THEN '02.02'
-    WHEN x.t ~ '(attrezz|ponteggi|utensil|cassefor)' THEN '02.03'
-    WHEN x.t ~ 'mobil' THEN '02.05'
-    ELSE '02.03' END AS m) y;
+  FROM (SELECT CASE WHEN lower(coalesce(p_sottocategoria, '') || ' ' || coalesce(p_descrizione, '')) ~ '(software|licenz)' THEN '01.01' ELSE '01.02' END AS b) x
+  CROSS JOIN LATERAL (SELECT coalesce((
+    SELECT c.m FROM unnest(ARRAY[lower(coalesce(p_sottocategoria, '')), lower(coalesce(p_descrizione, ''))]) WITH ORDINALITY u(t, n)
+     CROSS JOIN LATERAL (SELECT CASE
+       WHEN u.t ~ '(fabbricat|immobil|capannon|terren)' THEN '02.01'
+       WHEN u.t ~ '(automezz|autocarr|autovett|automobil|motocarr|furgon|veicol|rimorchi|\mauto\M|\mcamion\M)' THEN '02.04'
+       WHEN u.t ~ 'impiant' THEN '02.02'
+       WHEN u.t ~ '(ufficio|computer|notebook|\mpc\M|stampant|arred|macchin\w* elettronic)' THEN '02.05'
+       WHEN u.t ~ '(macchin|\mgru\M|escavat|\mpala\M|betonier|gruppo elettrogen)' THEN '02.02'
+       WHEN u.t ~ '(attrezz|ponteggi|utensil|cassefor)' THEN '02.03'
+       WHEN u.t ~ 'mobil' THEN '02.05' END AS m) c
+     WHERE c.m IS NOT NULL ORDER BY u.n LIMIT 1), '02.03') AS m) y;
+$function$;
+
+-- Una partecipazione caricata con un'aliquota (il modulo proponeva 20%) entrava negli ammortamenti.
+CREATE OR REPLACE FUNCTION public.contabilita_cespite_aliquota(c public.cespiti)
+ RETURNS numeric
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  SELECT CASE WHEN lower(coalesce(c.categoria, '')) LIKE 'finanz%' THEN NULL
+    ELSE coalesce(nullif(c.aliquota_amm, 0), CASE WHEN c.vita_utile_mesi > 0 THEN round(1200.0 / c.vita_utile_mesi, 4) END) END;
 $function$;
 
 -- ───────────────────────────────────────────────────────────────────────────────

@@ -126,12 +126,24 @@ describe("contabilità: il giornale dai documenti", () => {
       const { avvisi } = await genera();
       expect(avvisi).toEqual([expect.stringMatching(/^8 uscite .* 8\.000,00 € in tutto/)]);
     });
+    // «Aggiorna adesso» non scriveva l'esito: un avviso appena sistemato restava in pagina fino al giro automatico.
+    it("ogni aggiornamento lascia scritto com'è andata; quello di un documento solo no", async () => {
+      await movimento({ n: 10, importo: 500, testo: "PAGAM.DIVERSI" });
+      const primo = await genera();
+      const letto = async () => (await q<{ e: Esito; il: string }>(`select generato_esito e, generato_il::text il from contabilita_esercizi where company_id='${az}' and anno=2026`))[0];
+      expect((await letto()).e.avvisi).toEqual(primo.avvisi);
+      await db.exec(`update prima_nota_entries set category='utenze'`);
+      await db.query(`select contabilita_genera_da_documenti('${az}',2026,'${id(999)}')`);
+      expect((await letto()).e.avvisi).toHaveLength(1);
+      await genera();
+      expect((await letto()).e.avvisi).toEqual([]);
+    });
     it("corretta o tolta da una persona, non avvisa più e resta com'è", async () => {
       await movimento({ n: 10, importo: 500 });
       await giro();
       await db.exec(`update contabilita_righe set conto_id=(select id from contabilita_conti where codice='30.04') where conto_id=(select id from contabilita_conti where codice='13.90'); update contabilita_scritture set a_mano=true`);
       expect((await genera()).avvisi).toEqual([]);
-      await db.exec(`insert into contabilita_esercizi(company_id,anno,stampato_fino_al) values('${az}',2026,'2026-06-30')`);
+      await db.exec(`insert into contabilita_esercizi(company_id,anno,stampato_fino_al) values('${az}',2026,'2026-06-30') on conflict(company_id,anno) do update set stampato_fino_al=excluded.stampato_fino_al`);
       await genera(); // anche dopo la stampa definitiva
       expect(await saldi()).toEqual({ "30.04": 500 });
     });
@@ -187,7 +199,7 @@ describe("contabilità: il giornale dai documenti", () => {
     });
     it("tolti i cedolini, la loro scrittura si annulla; dopo la stampa il mese resta quello", async () => {
       await cedolino(2);
-      await db.exec(`insert into contabilita_esercizi(company_id,anno,stampato_fino_al) values('${az}',2026,'2026-02-28')`);
+      await db.exec(`insert into contabilita_esercizi(company_id,anno,stampato_fino_al) values('${az}',2026,'2026-02-28') on conflict(company_id,anno) do update set stampato_fino_al=excluded.stampato_fino_al`);
       await genera();
       expect(await q("select data_registrazione::text d, descrizione from contabilita_scritture")).toEqual([{ d: "2026-03-01", descrizione: "1 cedolini di 02/2026" }]);
       await db.exec("update hr_cedolini set stato='bozza'");
@@ -211,7 +223,7 @@ describe("contabilità: il giornale dai documenti", () => {
       await genera();
       await db.exec(`insert into fiscalita_periodi(company_id,mese,stato) values('${az}','2026-05-01','chiuso'); update prima_nota_entries set entry_date='2026-05-20'`);
       await genera();
-      await db.exec(`insert into contabilita_esercizi(company_id,anno,chiuso_il) values('${az}',2025,now()); update prima_nota_entries set entry_date='2025-05-20'`);
+      await db.exec(`insert into contabilita_esercizi(company_id,anno,chiuso_il) values('${az}',2025,now()) on conflict(company_id,anno) do update set chiuso_il=excluded.chiuso_il; update prima_nota_entries set entry_date='2025-05-20'`);
       await genera(2025);
       expect(await q("select data_registrazione::text d from contabilita_scritture")).toEqual([{ d: "2026-03-10" }]);
     });

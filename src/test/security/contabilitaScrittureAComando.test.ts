@@ -166,6 +166,17 @@ describe("contabilità: le scritture chieste con un pulsante", () => {
           impianto: "02.02/02.91", ponteggio: "02.03/02.92", mobili: "02.05/02.93", altro: "02.03/02.92", software: "01.01/01.01",
         });
       });
+      it("il tipo scelto conta prima della descrizione; una partecipazione non si ammortizza", async () => {
+        const bene = (categoria: string, tipo: string, descrizione: string) =>
+          uno<{ bene: string }>(`select contabilita_cespite_ruoli('${categoria}','${tipo}','${descrizione}')`).then((r) => r.bene);
+        expect(await bene("materiale", "Attrezzature", "Kit per autocarro")).toBe("02.03");
+        expect(await bene("materiale", "Bene strumentale", "Autocarro usato")).toBe("02.04");
+        expect(await bene("finanziaria", "", "Quota del consorzio")).toBe("03.01");
+        await cespite(31);
+        await db.exec(`update cespiti set categoria='finanziaria' where id='${id(31)}'`);
+        const quote = await uno<{ quote: Array<{ id: string }> }>(`select contabilita_ammortamenti('${az}',2025,true)`);
+        expect(quote.quote.some((q) => q.id === id(31))).toBe(false);
+      });
     });
 
     describe("storni e date", () => {

@@ -114,12 +114,36 @@ export interface RigaCee {
 const sezioneDi = (c: ContoContabile): "SPA" | "SPP" | "CE" =>
   c.sezione_cee ?? (c.natura === "attivo" ? "SPA" : c.natura === "passivo" ? "SPP" : "CE");
 
+/**
+ * Dove si legge un saldo di segno contrario. I compensi fra partite sono vietati (art. 2423-ter c.c.): il
+ * conto in rosso è un debito verso la banca, non una disponibilità col meno; il fornitore pagato due volte è
+ * un credito. Restano dove sono i fondi ammortamento (riducono il loro bene), il netto (una perdita sta nel
+ * netto) e la cassa: contanti sotto zero sono un errore da vedere, non un debito.
+ */
+const VOCE_SE_CONTRARIO: Record<"SPA" | "SPP", Record<string, string>> = {
+  SPA: { "C.IV": "D.4", "C.IV.1": "D.4", "C.II": "D.14", "C.II.1": "D.6", "C.II.5-bis": "D.12", "C.II.5-ter": "D.12", "C.II.5-quater": "D.14" },
+  SPP: { D: "C.II.5-quater", "D.4": "C.IV.1", "D.5": "C.II.5-quater", "D.6": "C.II.1", "D.7": "C.II.5-quater", "D.10": "C.II.5-quater",
+    "D.12": "C.II.5-bis", "D.13": "C.II.5-quater", "D.14": "C.II.5-quater" },
+};
+
+/** Sezione e voce in cui si legge il saldo; `contrario` se è passato dall'altra parte. */
+function collocazione(s: SaldoConto): { sezione: "SPA" | "SPP" | "CE"; voce: string; contrario: boolean } {
+  const sezione = sezioneDi(s.conto);
+  const voce = s.conto.voce_cee?.trim() || "?";
+  const alRovescio = sezione === "SPA" ? s.saldo < 0 : sezione === "SPP" && s.saldo > 0;
+  let altra = alRovescio && sezione !== "CE" ? VOCE_SE_CONTRARIO[sezione][voce] : undefined;
+  // Un finanziamento restituito più di quanto risulta è un credito, non denaro in banca.
+  if (altra === "C.IV.1" && (s.conto.codice_standard ?? s.conto.codice) === "13.02") altra = "C.II.5-quater";
+  return altra ? { sezione: sezione === "SPA" ? "SPP" : "SPA", voce: altra, contrario: true } : { sezione, voce, contrario: false };
+}
+
 function vociDi(saldi: readonly SaldoConto[], sezione: "SPA" | "SPP" | "CE", schema: Array<[string, string]>) {
   const perVoce = new Map<string, number>();
   const contiPerVoce = new Map<string, string[]>();
   for (const s of saldi) {
-    if (sezioneDi(s.conto) !== sezione) continue;
-    const v = s.conto.voce_cee?.trim() || "?";
+    const dove = collocazione(s);
+    if (dove.sezione !== sezione) continue;
+    const v = dove.voce;
     if (cent(s.saldo) !== 0) contiPerVoce.set(v, [...(contiPerVoce.get(v) ?? []), `${s.conto.codice} ${s.conto.descrizione}`.trim()]);
     // Il segno lo decide la sezione, non la natura: nell'attivo il saldo dare,
     // nel passivo il saldo avere (un fondo ammortamento nell'attivo riduce la
@@ -131,9 +155,24 @@ function vociDi(saldi: readonly SaldoConto[], sezione: "SPA" | "SPP" | "CE", sch
   }
   const conosciute = new Set(schema.map(([c]) => c));
   // Si dice QUALI conti mancano di voce, non solo «?»: è il conto che si corregge nel piano.
-  const sconosciute = [...perVoce.keys()].filter((v) => !conosciute.has(v) && perVoce.get(v) !== 0)
-    .map((v) => { const conti = contiPerVoce.get(v) ?? []; return `${v === "?" ? "senza voce" : `voce ${v}`}${conti.length ? ` (${conti.join("; ")})` : ""}`; });
+  // Lo stesso per una voce generica («D» debiti): l'importo è nel totale, ma nessuna riga lo spiega.
+  const sconosciute = [...perVoce.keys()].filter((v) => (!conosciute.has(v) || generica(schema, v)) && perVoce.get(v) !== 0)
+    .map((v) => { const conti = contiPerVoce.get(v) ?? []; return `${v === "?" ? "senza voce" : `voce ${v}${generica(schema, v) ? " senza dettaglio" : ""}`}${conti.length ? ` (${conti.join("; ")})` : ""}`; });
   return { perVoce, sconosciute };
+}
+
+/** Una voce che nello schema è divisa in altre: da sola non dice cosa contiene. */
+const generica = (schema: Array<[string, string]>, voce: string) => schema.some(([c]) => c.startsWith(`${voce}.`));
+
+/**
+ * Le voci fra cui scegliere per un conto nuovo sotto un mastro: quelle in cui si divide la voce del mastro.
+ * Vuoto se il mastro ha già una voce precisa.
+ */
+export function vociDiDettaglio(sezione: "SPA" | "SPP" | "CE", voce: string | null | undefined): Array<{ codice: string; etichetta: string }> {
+  const v = voce?.trim();
+  if (!v) return [];
+  const schema = sezione === "SPA" ? VOCI_SPA : sezione === "SPP" ? VOCI_SPP : VOCI_CE;
+  return schema.filter(([c]) => c.startsWith(`${v}.`)).map(([codice, etichetta]) => ({ codice, etichetta }));
 }
 
 /** Le righe della sezione: ogni macrovoce col suo totale, poi le voci che hanno un importo. */
@@ -145,9 +184,9 @@ function righeSezione(perVoce: Map<string, number>, schema: Array<[string, strin
     const intestazione = schema.find(([c]) => c === radice);
     out.push({ codice: radice, etichetta: intestazione?.[1] ?? radice, valore: totale / 100, livello: "sezione" });
     for (const [c, e] of figlie) {
-      if (c === radice) continue;
       const v = perVoce.get(c);
-      if (v) out.push({ codice: c, etichetta: e, valore: v / 100, livello: "voce" });
+      if (!v || (c === radice && !generica(schema, radice))) continue;
+      out.push({ codice: c, etichetta: c === radice ? "senza voce di dettaglio" : e, valore: v / 100, livello: "voce" });
     }
   }
   return out;
@@ -190,7 +229,9 @@ export function bilancioCee(saldi: readonly SaldoConto[]): BilancioCee {
   const contoEconomico: RigaCee[] = [
     ...righeSezione(ce.perVoce, VOCI_CE, ["A", "B"]),
     { codice: "A-B", etichetta: "Differenza tra valore e costi della produzione (A - B)", valore: (valoreProduzione - costiProduzione) / 100, livello: "totale" },
-    ...righeSezione(ce.perVoce, VOCI_CE, ["C"]).map((r) => (r.codice === "C" ? { ...r, valore: (proventi - oneri) / 100 } : r)),
+    // Un conto con la sola «C» sta più sotto, fra quelli senza voce: qui il totale è proventi meno oneri.
+    ...righeSezione(ce.perVoce, VOCI_CE, ["C"]).filter((r) => r.codice !== "C" || r.livello === "sezione")
+      .map((r) => (r.codice === "C" ? { ...r, valore: (proventi - oneri) / 100 } : r)),
     ...(altreVoci !== 0
       ? [{ codice: "?", etichetta: "Conti senza una voce CEE riconosciuta (effetto sul risultato)", valore: altreVoci / 100, livello: "voce" as const }]
       : []),
@@ -213,11 +254,14 @@ export function bilancioCee(saldi: readonly SaldoConto[]): BilancioCee {
 
 const euro = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" }).format(n);
 
-export function htmlBilancioVerifica(d: { azienda: AziendaIntestazione; verifica: BilancioVerifica; periodo: string }): string {
+export function htmlBilancioVerifica(d: { azienda: AziendaIntestazione; verifica: BilancioVerifica; periodo: string; avviso?: string }): string {
   return htmlDocumentoContabile<SaldoConto>({
     titolo: "Bilancio di verifica",
     periodo: d.periodo,
-    sottotitolo: d.verifica.quadra ? "Totale dare e totale avere coincidono." : "ATTENZIONE: totale dare e totale avere non coincidono.",
+    sottotitolo: [
+      d.verifica.quadra ? "Totale dare e totale avere coincidono." : "ATTENZIONE: totale dare e totale avere non coincidono.",
+      d.avviso ?? "",
+    ].filter(Boolean).join(" "),
     azienda: d.azienda,
     colonne: [
       { intestazione: "Codice", valore: (s) => s.conto.codice, compatta: true, larghezza: "9%" },
@@ -236,7 +280,7 @@ export function htmlBilancioVerifica(d: { azienda: AziendaIntestazione; verifica
   });
 }
 
-export function htmlBilancioCee(d: { azienda: AziendaIntestazione; bilancio: BilancioCee; periodo: string }): string {
+export function htmlBilancioCee(d: { azienda: AziendaIntestazione; bilancio: BilancioCee; periodo: string; avviso?: string }): string {
   const b = d.bilancio;
   const righe: Array<RigaCee & { parte: string }> = [
     { parte: "", codice: "SPA", etichetta: "STATO PATRIMONIALE — ATTIVO", valore: b.totaleAttivo, livello: "totale" },
@@ -252,6 +296,7 @@ export function htmlBilancioCee(d: { azienda: AziendaIntestazione; bilancio: Bil
     periodo: d.periodo,
     sottotitolo: [
       "Stato patrimoniale (art. 2424 c.c.) e conto economico (art. 2425 c.c.) dalle scritture in partita doppia, in forma abbreviata.",
+      d.avviso ?? "",
       differenza !== 0 ? `ATTENZIONE: attivo e passivo differiscono di ${euro(differenza)}.` : "",
       b.vociNonIndicate.length ? `Conti senza una voce CEE riconosciuta: ${b.vociNonIndicate.join(", ")}.` : "",
     ].filter(Boolean).join(" "),
@@ -283,7 +328,14 @@ export function htmlBilancioCee(d: { azienda: AziendaIntestazione; bilancio: Bil
 export type ParteBilancio = "attivo" | "passivo" | "costi" | "ricavi";
 
 export interface ContoInBilancio { codice: string; descrizione: string; importo: number }
-export interface MastroInBilancio { codice: string; descrizione: string; totale: number; conti: ContoInBilancio[] }
+export interface MastroInBilancio {
+  codice: string;
+  descrizione: string;
+  totale: number;
+  conti: ContoInBilancio[];
+  /** Conti dell'altro lato col saldo di segno contrario: una banca in rosso fra i debiti, un fornitore a credito. */
+  contrario?: boolean;
+}
 export interface LatoBilancio { parte: ParteBilancio; mastri: MastroInBilancio[]; totale: number }
 
 export interface BilancioSezioni {
@@ -310,12 +362,14 @@ export function bilancioASezioni(saldi: readonly SaldoConto[], conti: readonly C
   const centesimi: Record<ParteBilancio, number> = { attivo: 0, passivo: 0, costi: 0, ricavi: 0 };
   for (const s of saldi) {
     if (cent(s.saldo) === 0) continue;
-    const parte = parteDi(s.conto);
+    const dove = collocazione(s);
+    const parte = dove.contrario ? (dove.sezione === "SPA" ? "attivo" : "passivo") : parteDi(s.conto);
     // Attivo e costi si leggono in dare, passivo e ricavi in avere.
     const importo = parte === "attivo" || parte === "costi" ? s.saldo : -s.saldo;
     const mastro = s.conto.mastro_id ? perId.get(s.conto.mastro_id) : undefined;
-    const chiave = mastro?.id ?? "";
-    const m = lati[parte].get(chiave) ?? { codice: mastro?.codice ?? "", descrizione: mastro?.descrizione ?? "Senza mastro", totale: 0, conti: [] };
+    const chiave = `${mastro?.id ?? ""}${dove.contrario ? ":contrario" : ""}`;
+    const m: MastroInBilancio = lati[parte].get(chiave) ?? { codice: mastro?.codice ?? "", descrizione: mastro?.descrizione ?? "Senza mastro", totale: 0, conti: [],
+      ...(dove.contrario ? { contrario: true } : {}) };
     // Il bilancio tiene i totali del raggruppamento Italia/estero del piano.
     // I singoli soggetti restano consultabili nei partitari, senza sommarli due volte.
     const aggrega = !opzioni.dettaglioPartitari && !!mastro && /\b(clienti|fornitori)\b/i.test(mastro.descrizione)
@@ -327,8 +381,9 @@ export function bilancioASezioni(saldi: readonly SaldoConto[], conti: readonly C
   }
   const lato = (parte: ParteBilancio): LatoBilancio => ({
     parte,
-    // I conti senza mastro in fondo.
-    mastri: [...lati[parte].values()].sort((a, b) => (!a.codice ? 1 : 0) - (!b.codice ? 1 : 0) || a.codice.localeCompare(b.codice, "it", { numeric: true })),
+    // In fondo i saldi venuti dall'altro lato, poi i conti senza mastro.
+    mastri: [...lati[parte].values()].sort((a, b) => (!a.codice ? 1 : 0) - (!b.codice ? 1 : 0) || Number(!!a.contrario) - Number(!!b.contrario)
+      || a.codice.localeCompare(b.codice, "it", { numeric: true })),
     totale: centesimi[parte] / 100,
   });
   const utile = centesimi.ricavi - centesimi.costi;
@@ -342,14 +397,14 @@ export function bilancioASezioni(saldi: readonly SaldoConto[], conti: readonly C
   };
 }
 
-export function htmlBilancioSezioni(d: { azienda: AziendaIntestazione; bilancio: BilancioSezioni; periodo: string }): string {
+export function htmlBilancioSezioni(d: { azienda: AziendaIntestazione; bilancio: BilancioSezioni; periodo: string; avviso?: string }): string {
   const b = d.bilancio;
   type Riga = { testo: string; importo: string; forte: boolean };
   const righe: Riga[] = [];
   const titolo = (t: string, v: number) => righe.push({ testo: t, importo: euro(v), forte: true });
   const lato = (l: LatoBilancio) => {
     for (const m of l.mastri) {
-      righe.push({ testo: `${m.codice ? `${m.codice} ` : ""}${m.descrizione}`, importo: euro(m.totale), forte: true });
+      righe.push({ testo: `${m.codice ? `${m.codice} ` : ""}${m.descrizione}${m.contrario ? ` — ${l.parte === "attivo" ? "a credito" : "a debito"}` : ""}`, importo: euro(m.totale), forte: true });
       for (const c of m.conti) righe.push({ testo: `\u00a0\u00a0\u00a0${c.codice} ${c.descrizione}`, importo: euro(c.importo), forte: false });
     }
   };
@@ -365,6 +420,7 @@ export function htmlBilancioSezioni(d: { azienda: AziendaIntestazione; bilancio:
     periodo: d.periodo,
     sottotitolo: [
       "Stato patrimoniale e conto economico dal piano dei conti, conto per conto e per mastro.",
+      d.avviso ?? "",
       b.differenzaPatrimoniale !== 0 ? `ATTENZIONE: attivo e passivo più risultato differiscono di ${euro(b.differenzaPatrimoniale)}.` : "",
     ].filter(Boolean).join(" "),
     azienda: d.azienda,

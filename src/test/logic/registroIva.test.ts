@@ -114,6 +114,21 @@ describe("Il foglio da stampare", () => {
     expect(tutti).toContain("Registro");
     expect(tutti).toContain("Acquisti");
   });
+
+  it("«tutti» non somma l'IVA delle vendite a quella degli acquisti: un totale per lato", () => {
+    const tutti = htmlRegistroIva({
+      azienda, lato: "tutti", dal: "2026-01-01", al: "2026-03-31",
+      righe: [r({ base: 100_000, tax: 22_000 }), r({ side: "acquisti", number: "A/7", base: 30_000, tax: 6_600 })],
+    });
+    expect(tutti).toContain("Totale imposta vendite");
+    expect(tutti).toContain("Totale imposta acquisti");
+    expect(tutti).toContain("Vendite · 22% — imponibile");
+    expect(tutti).toContain("Acquisti · 22% — imponibile");
+    expect(tutti).toContain("220,00");
+    expect(tutti).toContain("66,00");
+    // 220 + 66: il numero che usciva prima, senza senso.
+    expect(tutti).not.toContain("286,00");
+  });
 });
 
 describe("Il foglio Excel", () => {

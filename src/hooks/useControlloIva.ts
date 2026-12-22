@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
-import type { DatiPercorsoIva, LipeConfermata } from "@/lib/contabilita/percorsoIva";
+import { TRIBUTI_IVA_PERIODICI, type DatiPercorsoIva, type LipeConfermata } from "@/lib/contabilita/percorsoIva";
 import { leggiDocumentiIva } from "@/lib/fatturazione/leggiDocumentiIva";
 
 // Le RPC e le colonne nuove non sono tutte nei tipi generati.
@@ -28,11 +28,14 @@ const LIPE_VALIDE = new Set(["reviewed_commercialista", "submitted", "accepted_a
 async function leggiLipe(companyId: string, anno: number): Promise<{ lipe: LipeConfermata[] | null; registrate: number }> {
   const { data, error } = await db.rpc("liquidazioni_iva_anno", { p_company: companyId, p_anno: anno });
   if (error) return { lipe: null, registrate: 0 };
-  const lipe = ((data ?? []) as Array<{ dal: string; al: string; stato: string; dati?: { versamento?: { stato?: string } } }>)
+  const lipe = ((data ?? []) as Array<{ dal: string; al: string; stato: string; dati?: { versamento?: { stato?: string }; righi?: { vp4?: number; vp5?: number } } }>)
     .filter((l) => LIPE_VALIDE.has(l.stato))
-    .map((l) => ({ dal: l.dal, al: l.al, daVersare: l.dati?.versamento?.stato === "da_versare" }));
+    // Senza IVA né a debito né a credito non c'è niente da portare in contabilità.
+    .map((l) => ({ dal: l.dal, al: l.al, daVersare: l.dati?.versamento?.stato === "da_versare",
+      senzaIva: !!l.dati?.righi && !Number(l.dati.righi.vp4) && !Number(l.dati.righi.vp5) }));
   let registrate = 0;
   for (const l of lipe) {
+    if (l.senzaIva) continue;
     const { data: esito, error: e } = await db.rpc("contabilita_liquida_iva", { p_company: companyId, p_dal: l.dal, p_al: l.al, p_anteprima: true });
     if (!e && (esito as { gia_liquidato?: boolean } | null)?.gia_liquidato) registrate += 1;
   }
@@ -81,11 +84,12 @@ export function useControlloIva(companyId: string, anno: number) {
           .gte("data_fattura", dal).lte("data_fattura", al).neq("stato", "rifiutata")
           .or("imponibile_totale.is.null,iva_totale.is.null").order("data_fattura").range(da, a)),
         leggiLipe(companyId, anno),
-        // I tributi IVA: 6001-6012 mensili, 6031-6034 trimestrali, 6035 acconto.
+        // I versamenti dei periodi. Acconto (6013, 6035) e saldo annuale (6099) non sono una LIPE: contarli
+        // faceva sparire dal conteggio altrettanti F24 periodici mai preparati.
         db.from("f24_entries").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("anno", anno)
-          .like("tributo_code", "60%").eq("stato", "da_pagare"),
+          .in("tributo_code", TRIBUTI_IVA_PERIODICI).eq("stato", "da_pagare"),
         db.from("f24_entries").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("anno", anno)
-          .like("tributo_code", "60%").eq("stato", "pagato"),
+          .in("tributo_code", TRIBUTI_IVA_PERIODICI).eq("stato", "pagato"),
       ]);
       if (impostazioni.error) throw impostazioni.error;
       if (ricezione.error) throw ricezione.error;

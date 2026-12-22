@@ -141,8 +141,11 @@ export function htmlRegistroIva(d: {
       (a.registrationDate || a.periodDate).localeCompare(b.registrationDate || b.periodDate) ||
       a.number.localeCompare(b.number, "it", { numeric: true }),
   );
-  const t = totaliIva(righe);
-  const gruppi = perAliquota(righe);
+  // Vendite e acquisti insieme non si sommano: l'IVA dei due registri ha segno opposto nella liquidazione.
+  const lati = (d.lato === "tutti" ? (["vendite", "acquisti"] as const) : [d.lato]).map((lato) => {
+    const sue = d.lato === "tutti" ? righe.filter((r) => r.side === lato) : righe;
+    return { nome: d.lato === "tutti" ? ` ${lato}` : "", totali: totaliIva(sue), gruppi: perAliquota(sue) };
+  });
   const rcDaConfermare = righe.filter((r) => !r.synthetic && r.issues?.some((x) => x.startsWith("Reverse charge: aliquota di integrazione non confermata")));
   const proiezioni = righe.filter((r) => r.synthetic).length;
   // Il titolo di inapplicabilità (L17, 30/11/2026): la natura SDI non è un titolo
@@ -165,9 +168,11 @@ export function htmlRegistroIva(d: {
           : "Vendite e acquisti insieme, ordinati per data di periodo.",
     azienda: d.azienda,
     riepilogo: [
-      { etichetta: "Documenti", valore: String(t.documenti) },
-      { etichetta: "Imponibile", valore: euro(t.imponibile) },
-      { etichetta: "Imposta", valore: euro(t.imposta) },
+      { etichetta: "Documenti", valore: String(lati.reduce((s, l) => s + l.totali.documenti, 0)) },
+      ...lati.flatMap((l) => [
+        { etichetta: `Imponibile${l.nome}`, valore: euro(l.totali.imponibile) },
+        { etichetta: `Imposta${l.nome}`, valore: euro(l.totali.imposta) },
+      ]),
     ],
     colonne: [
       { intestazione: "Protocollo", valore: (r) => r.synthetic ? "Proiezione RC" : r.protocol || "Non assegnato", larghezza: conTitolo ? "10%" : "12%" },
@@ -187,12 +192,14 @@ export function htmlRegistroIva(d: {
     ],
     righe,
     totali: [
-      ...gruppi.map((g) => ({
-        etichetta: `${g.chiave} — imponibile ${euro(g.imponibile)}`,
-        valore: euro(g.imposta),
-      })),
-      { etichetta: `Totale imponibile (${t.documenti} documenti)`, valore: euro(t.imponibile) },
-      { etichetta: "Totale imposta", valore: euro(t.imposta), forte: true },
+      ...lati.flatMap((l) => [
+        ...l.gruppi.map((g) => ({
+          etichetta: `${l.nome ? `${l.nome.trim().replace(/^./, (x) => x.toUpperCase())} · ` : ""}${g.chiave} — imponibile ${euro(g.imponibile)}`,
+          valore: euro(g.imposta),
+        })),
+        { etichetta: `Totale imponibile${l.nome} (${l.totali.documenti} documenti)`, valore: euro(l.totali.imponibile) },
+        { etichetta: `Totale imposta${l.nome}`, valore: euro(l.totali.imposta), forte: true },
+      ]),
       // Nessuna riga senza imposta esce senza titolo in silenzio: se manca, si dice.
       ...(senzaTitolo.length
         ? [{

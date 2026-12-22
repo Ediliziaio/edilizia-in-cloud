@@ -91,8 +91,28 @@ describe("il quinto dei beni ammortizzabili", () => {
     expect(r?.scostamentoPunti).toBe(5);
     expect(r?.variazioneDetrazione).toBe(-880);
     // Negli anni successivi si torna al quinto e alla soglia.
-    expect(calcolaRettificaAnnuale(b, 2026, 75)?.tipo).toBe("variazione_pro_rata");
-    expect(calcolaRettificaAnnuale(b, 2026, 75)?.dovuta).toBe(false);
+    const definitive = (a: number) => (a === 2025 ? 75 : null);
+    expect(calcolaRettificaAnnuale(b, 2026, 75, definitive)?.tipo).toBe("variazione_pro_rata");
+    expect(calcolaRettificaAnnuale(b, 2026, 75, definitive)?.dovuta).toBe(false);
+  });
+
+  it("dopo la prima rettifica si confronta con l'anno di entrata in funzione, non più con l'acquisto", () => {
+    // Acquisto al 100%, in funzione nel 2025 al 60%: il 2025 restituisce tutta la differenza (17.600 × 40%).
+    // Nel 2026, ancora al 60%, non c'è niente da restituire: prima usciva un altro quinto, 1.408 €.
+    const b = bene({ dataAcquisto: "2024-11-30", dataEntrataFunzione: "2025-02-01", percentualeDetrazioneOrigine: 100 });
+    const definitive = (a: number) => (a === 2025 ? 60 : null);
+    expect(calcolaRettificaAnnuale(b, 2025, 60, definitive)?.variazioneDetrazione).toBe(-7040);
+    expect(calcolaRettificaAnnuale(b, 2026, 60, definitive)).toMatchObject({ dovuta: false, variazioneDetrazione: 0, percentualeOrigine: 60 });
+    // Al 30% nel 2027: un quinto di 30 punti, dal 60%.
+    expect(calcolaRettificaAnnuale(b, 2027, 30, definitive)?.variazioneDetrazione).toBe(-1056);
+  });
+
+  it("se manca il pro-rata definitivo dell'anno di entrata in funzione non inventa un importo", () => {
+    const b = bene({ dataAcquisto: "2024-11-30", dataEntrataFunzione: "2025-02-01" });
+    const r = calcolaRettificaAnnuale(b, 2026, 40);
+    expect(r?.variazioneDetrazione).toBeNull();
+    expect(r?.dovuta).toBe(false);
+    expect(r?.motivo).toContain("pro-rata definitivo del 2025");
   });
 });
 
@@ -264,6 +284,22 @@ describe("il prospetto dell'anno", () => {
     expect(p.righe.map((r) => r.beneId)).toEqual(["a", "b"]);
     expect(p.totale).toBe(-704);
     expect(totaleRettificaAnno(beni, 2026, 60)).toBe(-704);
+  });
+
+  it("nell'anno della vendita conta la rettifica in unica soluzione, non la quota annua", () => {
+    const venduto = bene({ stato: "ceduto", dataUscita: "2026-07-15", cessioneImponibile: true, impostaCessione: 9_000 });
+    const p = prospettoRettificheAnno([venduto], 2026, 60);
+    // La quota annua sarebbe −704; la vendita con IVA vale +2.112 per i tre anni che restano.
+    expect(p.righe[0]).toMatchObject({ tipo: "cessione", variazioneDetrazione: 2112, dovuta: true });
+    expect(p.totale).toBe(2112);
+    expect(prospettoRettificheAnno([venduto], 2027, 60).righe).toEqual([]);
+  });
+
+  it("una vendita di cui non si sa se è con IVA resta senza importo, e lo dice", () => {
+    const p = prospettoRettificheAnno([bene({ stato: "ceduto", dataUscita: "2026-07-15" })], 2026, 60);
+    expect(p.righe[0].variazioneDetrazione).toBeNull();
+    expect(p.righe[0].motivo).toContain("indica se la vendita è soggetta a IVA");
+    expect(p).toMatchObject({ totale: 0, nonCalcolabili: 1 });
   });
 
   it("senza percentuale dell'anno elenca i beni e non calcola, senza inventare zero", () => {

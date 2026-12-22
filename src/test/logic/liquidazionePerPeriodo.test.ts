@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importiPerPeriodo, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
+import { arretratiIva, creditoResiduo, differenzaLipe, importiPerPeriodo, statoLiquidazione, type EsitoLiquidazione } from "@/lib/contabilita/liquidazioneContabile";
 
 const e = (v: number, a: number, extra: Partial<EsitoLiquidazione> = {}): EsitoLiquidazione => ({
   iva_vendite: v, iva_acquisti: a, saldo: v - a, credito_precedente: 0, compensato: 0,
@@ -19,5 +19,55 @@ describe("importi della liquidazione periodo per periodo", () => {
   it("dopo un periodo registrato il saldo è già del solo periodo", () => {
     const [, ott] = importiPerPeriodo([e(0, 0, { gia_liquidato: true, registrata_iva_vendite: 70128.45, registrata_iva_acquisti: 51326.93 }), e(32815.76, 27789.76)]);
     expect(ott!.iva_vendite).toBe(32815.76);
+  });
+});
+
+// 22/12/2026: le LIPE confermate e non ancora registrate si contavano due volte.
+describe("LIPE confermate ma non ancora registrate", () => {
+  const lipe = (v: number, a: number, cumuloV: number, cumuloA: number, extra: Partial<EsitoLiquidazione> = {}) =>
+    e(v, a, { fonte: "lipe", scritture_iva_vendite: cumuloV, scritture_iva_acquisti: cumuloA, ...extra });
+
+  it("l'anteprima del mese dopo toglie anche l'IVA del mese con la LIPE confermata", () => {
+    // Gennaio: LIPE 100/40, confermata e non registrata. Febbraio: i conti contengono gennaio + febbraio.
+    const [gen, feb] = importiPerPeriodo([lipe(100, 40, 100, 40), e(160, 60)]);
+    expect(gen!.iva_vendite).toBe(100);
+    expect([feb!.iva_vendite, feb!.iva_acquisti, feb!.da_versare]).toEqual([60, 20, 40]);
+  });
+
+  it("due LIPE di fila che tornano coi conti non danno avvisi", () => {
+    const esiti = [lipe(100, 40, 100, 40), lipe(60, 20, 160, 60)];
+    const prima = arretratiIva(esiti);
+    expect(prima).toEqual([{ vendite: 0, acquisti: 0 }, { vendite: 10000, acquisti: 4000 }]);
+    expect(esiti.map((x, i) => differenzaLipe(x, prima[i]))).toEqual(["", ""]);
+    // Senza togliere gennaio, febbraio pareva diverso dalla sua LIPE.
+    expect(differenzaLipe(esiti[1])).not.toBe("");
+  });
+
+  it("una differenza vera del mese si vede, coi soli importi del mese", () => {
+    const esiti = [lipe(100, 40, 100, 40), lipe(60, 20, 175, 60)];
+    expect(differenzaLipe(esiti[1], arretratiIva(esiti)[1])).toMatch(/vendite 75,00.*acquisti 20,00/);
+  });
+
+  it("un periodo registrato non lascia niente sui conti", () => {
+    expect(arretratiIva([lipe(100, 40, 0, 0, { gia_liquidato: true }), lipe(60, 20, 60, 20)])[1]).toEqual({ vendite: 0, acquisti: 0 });
+  });
+
+  it("il credito nato in un mese non registrato copre il debito di quello dopo", () => {
+    const [gen, feb] = importiPerPeriodo([e(100, 150), e(300, 250)]);
+    expect(gen!.a_credito).toBe(50);
+    expect([feb!.saldo, feb!.compensato, feb!.da_versare]).toEqual([100, 50, 50]);
+  });
+
+  it("il credito che resta è quello dell'ultimo periodo, non la somma", () => {
+    expect(creditoResiduo([])).toBe(0);
+    expect(creditoResiduo([e(0, 50), e(30, 0, { credito_precedente: 50, compensato: 30, da_versare: 0 })])).toBe(20);
+    expect(creditoResiduo([e(0, 50), lipe(0, 0, 0, 0, { lipe_a_credito: 35.5 })])).toBe(35.5);
+  });
+
+  it("dice quando la registrazione va aggiornata o la LIPE riconfermata", () => {
+    const registrato = { gia_liquidato: true, registrata_iva_vendite: 100, registrata_iva_acquisti: 40 };
+    expect(statoLiquidazione(lipe(100, 40, 0, 0, { ...registrato, da_aggiornare: true }))).toContain("da aggiornare");
+    expect(statoLiquidazione(e(0, 0, { ...registrato, lipe_da_riconfermare: true }))).toContain("riconfermata");
+    expect(differenzaLipe(lipe(100, 40, 0, 0, { ...registrato, da_aggiornare: true }))).toContain("credito usato o gli interessi");
   });
 });

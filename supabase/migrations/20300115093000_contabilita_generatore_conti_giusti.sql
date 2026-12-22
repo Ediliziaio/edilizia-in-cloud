@@ -400,7 +400,7 @@ BEGIN
       ($a$n_rif int := 0; v_banca_f24 numeric;$a$,
        $b$n_rif int := 0; v_banca_f24 numeric;
   v_ced_mov boolean; v_ced_prec boolean; v_mese_ced date; v_esito_viva text; v_dv jsonb := '[]'::jsonb;
-  v_f24_mov jsonb := '{}'::jsonb; v_f24_usati uuid[] := '{}'::uuid[]; -- contabilita_generatore_2212$b$),
+  v_f24_mov jsonb := '{}'::jsonb; v_f24_usati uuid[] := '{}'::uuid[]; v_giro jsonb; -- contabilita_generatore_2212$b$),
       ($a$  -- Tutti i fatti dell'esercizio, in ordine di data: così anche i numeri seguono il calendario.
 $a$,
        $b$  -- Quale movimento paga quale F24, deciso una volta per tutto il giro: un versamento entra una volta sola.
@@ -918,8 +918,20 @@ $a$,
 $b$),
       ($a$to_char(r.entry_date, 'DD/MM/YYYY'), abs(r.amount), v_conto, coalesce(v_da_verificare,$a$,
        $b$to_char(r.entry_date, 'DD/MM/YYYY'), private.contabilita_euro(abs(r.amount)), v_conto, coalesce(v_da_verificare,$b$),
+      ($a$  RETURN jsonb_build_object(
+    'fatture_emesse', n_em,$a$,
+       $b$  v_giro := jsonb_build_object(
+    'fatture_emesse', n_em,$b$),
       ($a$    'avvisi', v_avvisi);$a$,
-       $b$    'avvisi', v_avvisi || private.contabilita_avvisi_da_classificare(v_dv));$b$)
+       $b$    'avvisi', v_avvisi || private.contabilita_avvisi_da_classificare(v_dv));
+  -- L'esito resta scritto anche quando si preme «Aggiorna adesso»: lo scriveva solo il giro automatico, e un avviso
+  -- appena sistemato restava nella pagina fino al giro dopo.
+  IF p_solo IS NULL THEN
+    INSERT INTO public.contabilita_esercizi (company_id, anno, generato_il, generato_esito, aggiornato_il)
+    VALUES (p_company, p_anno, now(), v_giro, now())
+    ON CONFLICT (company_id, anno) DO UPDATE SET generato_il = now(), generato_esito = EXCLUDED.generato_esito, aggiornato_il = now();
+  END IF;
+  RETURN v_giro;$b$)
     ) t(prima, dopo)
   LOOP
     IF (length(v_def) - length(replace(v_def, x.prima, ''))) / length(x.prima) <> 1 THEN

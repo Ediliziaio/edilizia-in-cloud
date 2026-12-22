@@ -13,6 +13,10 @@ const state = vi.hoisted(() => ({
   // Da dove vengono gli importi di ciascun periodo (per data d'inizio): LIPE confermata se non indicato.
   fonte: {} as Record<string, "lipe" | "scritture">,
   registrata: {} as Record<string, { vendite: number; acquisti: number }>,
+  /** Periodi registrati la cui LIPE dopo è cambiata, e quelli la cui LIPE è stata riaperta. */
+  daAggiornare: new Set<string>(),
+  daRiconfermare: new Set<string>(),
+  puoScrivere: true,
 }));
 
 const conti = [
@@ -35,10 +39,9 @@ const scritture = [
 ];
 
 function builder(table: string) {
-  const dati = table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? scritture :
-    table === "contabilita_identita_partite" ? scritture.map(s => ({ id: s.id, soggetto_id: s.numero === 3 ? "beta" : "alfa" })) : [];
+  const dati = table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? scritture : [];
   const b: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "order", "range", "limit", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
+  for (const m of ["select", "eq", "order", "range", "limit", "lt", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
   b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: dati, error: null }).then(ok);
   return b;
 }
@@ -48,6 +51,11 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (t: string) => builder(t),
     rpc: async (fn: string, args: Record<string, unknown>) => {
       state.rpc.push({ fn, args });
+      if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null };
+      if (fn === "contabilita_partite_soggetti") return { data: {
+        scritture: { s1: "id:alfa", s2: "id:alfa", s3: "id:beta" },
+        soggetti: { "id:alfa": "Cliente Alfa Srl", "id:beta": "Cliente Beta Spa" }, riporto: [],
+      }, error: null };
       if (fn !== "contabilita_liquida_iva") return { data: null, error: null };
       const gennaio = args.p_dal === "2026-01-01";
       const febbraio = args.p_dal === "2026-02-01";
@@ -57,6 +65,8 @@ vi.mock("@/integrations/supabase/client", () => ({
           credito_precedente: 0, compensato: 0, da_versare: gennaio ? 22 : febbraio ? 11 : 0, a_credito: 0,
           gia_liquidato: state.liquidati.has(String(args.p_dal)),
           fonte: state.fonte[String(args.p_dal)] ?? "lipe",
+          da_aggiornare: state.daAggiornare.has(String(args.p_dal)),
+          lipe_da_riconfermare: state.daRiconfermare.has(String(args.p_dal)),
           registrata_iva_vendite: state.registrata[String(args.p_dal)]?.vendite ?? null,
           registrata_iva_acquisti: state.registrata[String(args.p_dal)]?.acquisti ?? null,
         },
@@ -98,6 +108,9 @@ function apri(vista: string) {
 beforeEach(() => {
   state.fonte = {};
   state.registrata = {};
+  state.daAggiornare = new Set();
+  state.daRiconfermare = new Set();
+  state.puoScrivere = true;
   controllo.stato = undefined;
   accesso.fatturazione = true;
   state.rpc = [];
@@ -211,4 +224,33 @@ it("un solo calcolo: un periodo registrato con importi diversi dalla LIPE lo dic
   expect(await screen.findByText(/Registrata con importi diversi dalla LIPE/)).toBeTruthy();
   // A video gli importi della scrittura registrata, non i saldi a zero.
   expect(screen.getAllByText("30,00 €").length).toBeGreaterThan(0);
+});
+
+// 22/12/2026: LIPE rifatta dopo la registrazione. La scrittura vecchia restava e non c'era modo di allinearla.
+it("un periodo registrato la cui LIPE è cambiata si aggiorna dalla sua riga", async () => {
+  state.liquidati.add("2026-01-01");
+  state.daAggiornare.add("2026-01-01");
+  state.registrata["2026-01-01"] = { vendite: 30, acquisti: 0 };
+  apri("iva&iva=contabile");
+  fireEvent.click(await screen.findByRole("button", { name: "Aggiorna la registrazione" }));
+  await waitFor(() => expect(state.rpc.filter((c) => c.fn === "contabilita_liquida_iva" && c.args.p_anteprima === false)).toEqual([
+    { fn: "contabilita_liquida_iva", args: { p_company: "azienda-finta", p_dal: "2026-01-01", p_al: "2026-01-31", p_anteprima: false } },
+  ]));
+});
+
+it("un periodo registrato la cui LIPE è stata riaperta dice di riconfermarla", async () => {
+  state.liquidati.add("2026-01-01");
+  state.daRiconfermare.add("2026-01-01");
+  apri("iva&iva=contabile");
+  expect(await screen.findByText(/La LIPE di questo periodo è stata riaperta/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Conferma la LIPE" }));
+  expect(await screen.findByText("LIQUIDAZIONE E F24 DI FISCALITÀ (iva_vista)")).toBeTruthy();
+});
+
+it("chi può solo leggere vede le liquidazioni senza «Registra»", async () => {
+  state.puoScrivere = false;
+  apri("iva&iva=contabile");
+  expect(await screen.findByText("gennaio 2026")).toBeTruthy();
+  await waitFor(() => expect(screen.getAllByText("da registrare").length).toBeGreaterThan(0));
+  expect(screen.queryByRole("button", { name: "Registra" })).toBeNull();
 });
