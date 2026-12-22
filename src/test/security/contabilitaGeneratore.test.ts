@@ -66,7 +66,8 @@ describe("contabilità: il giornale dai documenti", () => {
         foreach n in array array['documento_registrato','storna_viva','inserisci_scrittura','data_utile','ruolo_tributo','rivedi_provvisoria'] loop
           r := replace(r,'public.contabilita_'||n||'(','private.contabilita_'||n||'('); end loop;
         execute r;
-        insert into private.commercial_rpc_versions values('contabilita_genera_da_documenti(uuid,integer,uuid)', d);
+        -- Il registro in produzione è fermo a una versione precedente: qualche punto da correggere lì non c'è.
+        insert into private.commercial_rpc_versions values('contabilita_genera_da_documenti(uuid,integer,uuid)', replace(d,'n_rif int := 0; v_banca_f24 numeric;','n_rif int := 0;'));
       end $x$;
       create or replace function public.contabilita_genera_da_documenti(p_company uuid, p_anno integer, p_solo uuid default null) returns jsonb language sql as $$ select private.commercial_raw_rpc_7(p_company,p_anno,p_solo) $$;`);
   }, 60000);
@@ -105,11 +106,14 @@ describe("contabilità: il giornale dai documenti", () => {
       await db.exec(`begin; ${sql} commit;`); // si può rilanciare
     }, 60000);
 
-    it("le tre copie della funzione restano uguali", async () => {
+    it("le tre copie della funzione restano uguali, anche se quella del registro era rimasta indietro", async () => {
       const righe = await q<{ t: string }>(`select replace(prosrc,'private.contabilita_','public.contabilita_') t from pg_proc where proname like 'commercial_r%_rpc_7'
         union select replace(substring(original_definition from position('AS $function$' in original_definition)+13),'private.contabilita_','public.contabilita_') from private.commercial_rpc_versions`);
       expect(new Set(righe.map((r) => r.t.replace(/\s*\$function\$\s*$/, "").trim())).size).toBe(1);
       expect(righe[0].t).toContain("contabilita_generatore_2212");
+      const [{ d }] = await q<{ d: string }>(`select original_definition d from private.commercial_rpc_versions`);
+      expect(d).toMatch(/^CREATE OR REPLACE FUNCTION public\.contabilita_genera_da_documenti\(/);
+      await db.exec(`begin; ${d}; rollback;`); // è ancora una definizione che si può rieseguire
     });
 
     it("quello che non si sa cosa sia si guarda; le spese della banca si riconoscono", async () => {

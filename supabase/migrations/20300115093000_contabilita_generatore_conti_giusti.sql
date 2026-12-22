@@ -377,17 +377,12 @@ BEGIN
  -- Il numero delle copie interne cambia da un database all'altro: si legge dalla funzione pubblica.
  v_n := substring(pg_get_functiondef('public.contabilita_genera_da_documenti(uuid,integer,uuid)'::regprocedure)
                   from 'commercial_[a-z]+_rpc_([0-9]+)');
- -- Le due copie della funzione e quella da cui il controllo commerciale la ricostruisce restano uguali.
+ -- Le due copie della funzione restano uguali.
  FOREACH v_dove IN ARRAY CASE WHEN v_n IS NULL THEN ARRAY['public.contabilita_genera_da_documenti(uuid,integer,uuid)']
    ELSE ARRAY[format('private.commercial_raw_rpc_%s(uuid,integer,uuid)', v_n),
-              format('private.commercial_rls_rpc_%s(uuid,integer,uuid)', v_n), 'originale'] END LOOP
-  IF v_dove = 'originale' THEN
-    SELECT original_definition INTO v_def FROM private.commercial_rpc_versions
-     WHERE signature = 'contabilita_genera_da_documenti(uuid,integer,uuid)';
-  ELSE
-    v_def := pg_get_functiondef(v_dove::regprocedure);
-  END IF;
-  IF v_def IS NULL OR strpos(v_def, 'contabilita_generatore_2212') > 0 THEN CONTINUE; END IF;
+              format('private.commercial_rls_rpc_%s(uuid,integer,uuid)', v_n)] END LOOP
+  v_def := pg_get_functiondef(v_dove::regprocedure);
+  IF strpos(v_def, 'contabilita_generatore_2212') > 0 THEN CONTINUE; END IF;
   -- La copia «rls» chiama le stesse sei funzioni dallo schema private: si confronta con un nome solo, poi si rimette.
   -- Dopo 20300115091000 nessuno passa più dalla copia «rls»: si tiene allineata solo perché un involucro rifatto
   -- potrebbe tornare a usarla. Le funzioni nuove restano senza EXECUTE per authenticated, di proposito.
@@ -944,13 +939,18 @@ $b$),
       v_def := replace(v_def, 'public.contabilita_' || v_nome || '(', 'private.contabilita_' || v_nome || '(');
     END LOOP;
   END IF;
-  IF v_dove = 'originale' THEN
-    UPDATE private.commercial_rpc_versions SET original_definition = v_def
-     WHERE signature = 'contabilita_genera_da_documenti(uuid,integer,uuid)';
-  ELSE
-    EXECUTE v_def;
-  END IF;
+  EXECUTE v_def;
  END LOOP;
+
+ -- Il testo da cui il controllo commerciale ricostruirebbe la funzione. In un database che vive da tempo è rimasto
+ -- indietro (altre correzioni hanno cambiato solo le copie vive), quindi lì i punti non si cercano: prende il corpo
+ -- della copia ufficiale appena corretta. Intestazione e impostazioni restano le sue.
+ IF v_n IS NOT NULL AND to_regclass('private.commercial_rpc_versions') IS NOT NULL THEN
+   SELECT p.prosrc INTO v_def FROM pg_proc p WHERE p.oid = to_regprocedure(format('private.commercial_raw_rpc_%s(uuid,integer,uuid)', v_n));
+   UPDATE private.commercial_rpc_versions v
+      SET original_definition = left(v.original_definition, strpos(v.original_definition, 'AS $function$') + 12) || v_def || E'$function$\n'
+    WHERE v.signature = 'contabilita_genera_da_documenti(uuid,integer,uuid)' AND strpos(v.original_definition, 'AS $function$') > 0;
+ END IF;
 END
 $contabilita_generatore$;
 
