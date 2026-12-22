@@ -136,6 +136,16 @@ describe("Sincronizzazione programmata: gestore reale con Postgres",()=>{
   await prepare();fetcher.mockResolvedValue(Response.json({error:"bank_fetch_limit_reached"},{status:429}));expect((await scheduled()).status).toBe(429);
   expect((await db.pg.query<{status:string;error_message:string}>("select status,error_message from bank_sync_runs")).rows[0]).toMatchObject({status:"failed",error_message:expect.stringContaining("limite giornaliero")});
  });
+ it("il giro automatico parte anche senza impostazioni dell'azienda e si ferma se è spento",async()=>{
+  await prepare();await db.pg.exec("delete from bank_sync_settings");
+  fetcher.mockImplementation(async url=>String(url).endsWith("/accounts")?Response.json({accounts:[]}):Response.json({complete:true,transactions:[]}));
+  expect((await scheduled()).status).toBe(200);
+  // Il giro automatico non arricchisce mai i movimenti: è quello che consuma la quota mensile.
+  expect(fetcher.mock.calls.some(([u])=>String(u).includes("enrich"))).toBe(false);
+  fetcher.mockClear();
+  await db.pg.exec(`update bank_sync_runs set status='queued';insert into bank_sync_settings values('${company}',false)`);
+  expect((await scheduled()).status).toBe(500);expect(fetcher).not.toHaveBeenCalled();
+ });
  it("rifiuta il cron senza segreto prima di consultare il provider",async()=>{
   await prepare();expect((await scheduled("wrong")).status).toBe(401);expect(fetcher).not.toHaveBeenCalled();expect((await db.pg.query<{status:string}>("select status from bank_sync_runs")).rows[0].status).toBe("queued");
  });

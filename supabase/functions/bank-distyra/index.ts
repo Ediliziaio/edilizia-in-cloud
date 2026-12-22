@@ -195,7 +195,8 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       if(!run) return jsonResponse({ok:true,skipped:true},200,corsH);
       scheduledRun=run.id; scheduledConnection=String(corpo.connection_id);
       const {data:settings,error:settingsError}=await admin.from("bank_sync_settings").select("automatic_sync").eq("company_id",companyId).maybeSingle();
-      if(settingsError || !settings?.automatic_sync) throw new Error("Aggiornamento automatico non abilitato");
+      // Senza riga vale la regola di bank_sync_automatico: automatico per tutti, salvo chi l'ha spento.
+      if(settingsError || settings?.automatic_sync===false) throw new Error("Aggiornamento automatico non abilitato");
     } else {
     const auth = await requireAuth(req, corsH);
     userId = auth.userId;

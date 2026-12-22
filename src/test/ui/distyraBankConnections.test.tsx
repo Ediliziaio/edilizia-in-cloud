@@ -4,17 +4,17 @@ vi.mock("@/components/tesoreria/BankAccountSelection",()=>({default:():null=>nul
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BankConnectionsCard from "@/components/integrations/BankConnectionsCard";
-const state=vi.hoisted(()=>({manage:true,automatico:false,erroreLettura:false,rows:[] as Record<string,unknown>[],invoke:vi.fn(),eq:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),loading:vi.fn(),info:vi.fn(),warning:vi.fn()}}));
+const state=vi.hoisted(()=>({manage:true,automatico:null as boolean|null,erroreLettura:false,rows:[] as Record<string,unknown>[],invoke:vi.fn(),eq:vi.fn(),toast:{error:vi.fn(),success:vi.fn(),loading:vi.fn(),info:vi.fn(),warning:vi.fn()}}));
 vi.mock("sonner",()=>({toast:state.toast}));
 // La scheda legge anche il piano dell’azienda prima di caricare le connessioni.
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda", subscription_plan_id: null as string | null } }) }));
 vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"azienda"}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canViewTesoreria:true,canViewBankBalances:true,canEditSettingsIntegrations:state.manage,isLoading:false})}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{functions:{invoke:(...args:unknown[])=>state.invoke(...args)},from:(table:string)=>{
-  const q:any={select:()=>q,eq:(...args:unknown[])=>{state.eq(...args);return q;},neq:()=>q,order:()=>q,maybeSingle:()=>Promise.resolve({data:table==="bank_sync_settings"&&state.automatico?{automatic_sync:true}:null,error:null}),
+  const q:any={select:()=>q,eq:(...args:unknown[])=>{state.eq(...args);return q;},neq:()=>q,order:()=>q,maybeSingle:()=>Promise.resolve({data:table==="bank_sync_settings"&&state.automatico!==null?{automatic_sync:state.automatico}:null,error:null}),
     then:(resolve:(v:unknown)=>unknown)=>Promise.resolve(state.erroreLettura&&table==="bank_connections"?{data:null,error:{message:"rete"}}:{data:table==="bank_connections"?state.rows:[],error:null}).then(resolve)};return q;
 }}}));
-beforeEach(()=>{cleanup();vi.clearAllMocks();state.manage=true;state.automatico=false;state.erroreLettura=false;state.rows=[];state.invoke.mockResolvedValue({error:null,data:{url:"https://invalid.test"}});});
+beforeEach(()=>{cleanup();vi.clearAllMocks();state.manage=true;state.automatico=null;state.erroreLettura=false;state.rows=[];state.invoke.mockResolvedValue({error:null,data:{url:"https://invalid.test"}});});
 function mount(): void {render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}})}><MemoryRouter><BankConnectionsCard /></MemoryRouter></QueryClientProvider>);}
 it("il caricamento non interroga nessun servizio bancario e seleziona solo Distyra",async()=>{
   mount();await screen.findByText(/Collega il conto corrente/);expect(state.eq).toHaveBeenCalledWith("provider_slug","distyra");expect(state.invoke).not.toHaveBeenCalled();
@@ -142,10 +142,11 @@ it("rimuove i tentativi vecchi solo dopo conferma, uno alla volta, e dice quelli
   await waitFor(()=>expect(state.toast.error).toHaveBeenCalledWith("Rimossi 1 tentativi su 2. Consenso già presente."));
   expect(state.invoke.mock.calls.map(c=>[c[1].body.action,c[1].body.connection_id])).toEqual([["discard-attempt","a"],["discard-attempt","b"]]);
 });
-it("dice quando l'aggiornamento automatico non è attivo, e tace quando lo è",async()=>{
+it("dice gli orari dell'aggiornamento automatico, o che è spento",async()=>{
   state.rows=[{id:"b",provider_slug:"distyra",status:"linked",institution_name:"UniCredit",last_sync_at:new Date().toISOString()}];
-  mount();expect(await screen.findByText(/aggiornamento automatico non è attivo/)).toBeVisible();
-  cleanup();state.automatico=true;mount();await screen.findByText("UniCredit");
-  await new Promise(r=>setTimeout(r,50));
+  mount();expect(await screen.findByText(/Aggiornamento automatico alle 7:00 e alle 18:00/)).toBeVisible();
   expect(screen.queryByText(/aggiornamento automatico non è attivo/)).toBeNull();
+  cleanup();state.automatico=false;mount();
+  expect(await screen.findByText(/aggiornamento automatico non è attivo/)).toBeVisible();
+  expect(screen.queryByText(/alle 7:00/)).toBeNull();
 });

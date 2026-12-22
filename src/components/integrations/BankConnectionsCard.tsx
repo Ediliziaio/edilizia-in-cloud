@@ -197,8 +197,8 @@ function CompanyBankConnections({
     },
   });
 
-  // L'aggiornamento delle 7 e delle 18 è acceso azienda per azienda: chi non ce l'ha deve saperlo,
-  // altrimenti aspetta movimenti che non arriveranno.
+  // L'aggiornamento delle 7 e delle 18 vale per tutti (`bank_sync_automatico`), salvo chi ce l'ha spento:
+  // quello deve saperlo, altrimenti aspetta movimenti che non arriveranno.
   const conBanca = connections.some(c => c.status === "linked");
   const automatico = useQuery({
     queryKey: ["bank-sync-automatico", companyId],
@@ -207,7 +207,8 @@ function CompanyBankConnections({
     queryFn: async () => {
       const { data, error } = await supabase.from("bank_sync_settings").select("automatic_sync").eq("company_id", companyId!).maybeSingle();
       if (error) throw error;
-      return data?.automatic_sync === true;
+      // Con la riga gli orari li mostra già la scelta dei conti, qui sopra.
+      return !data ? "tutti" as const : data.automatic_sync ? "scelti" as const : "spento" as const;
     },
   });
 
@@ -408,7 +409,8 @@ function CompanyBankConnections({
         ? tr("Nessun conto collegato.")
         : tr("Nessuna banca collegata. Collega il conto corrente dell'azienda per importare i movimenti e riconciliarli con fatture e costi.")}
     </p>}
-    {automatico.data === false && <p className="rounded-md bg-muted/50 p-2 text-sm">
+    {automatico.data === "tutti" && <p className="text-xs text-muted-foreground">{tr("Aggiornamento automatico alle 7:00 e alle 18:00 · ora italiana.")}</p>}
+    {automatico.data === "spento" && <p className="rounded-md bg-muted/50 p-2 text-sm">
       {tr("Per questa azienda l'aggiornamento automatico non è attivo: i movimenti nuovi arrivano quando premi «Aggiorna movimenti».")}
     </p>}
     {attesaAttuali>1 && <p className="text-sm text-muted-foreground">{tr("{n} collegamenti da completare. Verifica il più recente della tua banca prima di iniziarne un altro.", { n: attesaAttuali })}</p>}
