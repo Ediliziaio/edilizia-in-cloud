@@ -126,7 +126,7 @@ it("ricorda la vista dopo la chiusura del browser senza conservare il testo cerc
 });
 
 it("mantiene la disposizione ma lascia scadere il mese scelto alla chiusura", () => {
-  function Periodo() {
+  function Periodo(): null {
     useOperationalViewMemory("rapportini", ["rap_vista", "rap_mese", "rap_periodo"]);
     return null;
   }
