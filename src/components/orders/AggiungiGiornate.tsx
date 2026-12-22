@@ -87,7 +87,7 @@ export function AggiungiGiornateDialog({ sal, onChiudi }: { sal: SalInBozza; onC
                 <span className="font-medium tabular-nums">{dataIt(g.giorno)}</span>
                 {!sal.order_id && <span className="ml-2 text-xs">{g.codici.join(", ")}</span>}
                 <span className="block text-xs text-muted-foreground">
-                  {g.righe === 0 ? t("Ancora da confermare") : t("{n} righe", { n: g.righe })}
+                  {g.righe === 0 ? t("Ancora da confermare") : g.righe === 1 ? t("1 riga") : t("{n} righe", { n: g.righe })}
                   {g.senza_prezzo > 0 && ` · ${t("Completa i prezzi")}`}
                   {g.righe > 0 && g.bozze > 0 && ` · ${t("{n} da confermare restano fuori", { n: g.bozze })}`}
                 </span>
