@@ -24,7 +24,7 @@ import { requireAuth } from "../_shared/auth.ts";
 import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { preventivoFirmaAttiva } from "../_shared/preventivoFirmaAttiva.ts";
 import { renderSrPdfHtml, countSrPdfPages, type SrPdfData } from "../_shared/srHtmlTemplate.ts";
-import { coloreDelDocumento } from "../_shared/temaColori.ts";
+import { coloreDelDocumento, secondarioDelMarchio } from "../_shared/temaColori.ts";
 import { condizioniStandard } from "../_shared/condizioniStandard.ts";
 import { condizioniDelPreventivoDalServer } from "../_shared/condizioniArchivio.ts";
 import { buildMergeContext, substituteMergeTags } from "../_shared/quoteTemplateComposer.ts";
@@ -228,7 +228,7 @@ Deno.serve(async (req: Request) => {
         supabaseAdmin.from("sr_accessori_progetto").select("*").eq("progetto_id", p.progetto_id).order("position"),
         supabaseAdmin.from("sr_progetti_media").select("*").eq("progetto_id", p.progetto_id).order("position"),
         supabaseAdmin.from("sr_template_pdf").select("*").eq("company_id", prog.company_id).maybeSingle(),
-        supabaseAdmin.from("companies").select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, logo_url, brand_primary_color").eq("id", prog.company_id).maybeSingle(),
+        supabaseAdmin.from("companies").select("name, business_name, legal_address, legal_city, legal_postal_code, legal_province, phone, email, vat_number, logo_url, brand_primary_color, brand_secondary_color").eq("id", prog.company_id).maybeSingle(),
       ]);
     const nomiDati = ["serramenti", "accessori", "foto", "modello", "azienda"];
     caricati.forEach((esito, i) => {
@@ -682,6 +682,7 @@ Deno.serve(async (req: Request) => {
       azienda_logo_url: tpl.logo_url || com.logo_url,
       // Il modello rimasto al verde di fabbrica prende il colore scelto in «Brand & Azienda».
       colore_primario: coloreDelDocumento(tpl.colore_primario, com.brand_primary_color, "#2D7D5C") ?? "#2D7D5C",
+      colore_secondario: secondarioDelMarchio(tpl.colore_primario, com.brand_primary_color, com.brand_secondary_color, "#2D7D5C"),
     };
 
     // 6b. Rigenera signed URL della foto del consulente se proviene dal bucket

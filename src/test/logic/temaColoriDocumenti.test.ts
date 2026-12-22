@@ -147,7 +147,7 @@ describe("kit del marchio: una regola sola per tutti i documenti", () => {
   });
 
   it("le funzioni che generano i documenti passano dalla regola, non dal colore nudo", () => {
-    expect(leggi("supabase/functions/fv-genera-pdf/index.ts")).toMatch(/colore_primario: coloreDelDocumento\(/);
+    expect(leggi("supabase/functions/fv-genera-pdf/index.ts")).toMatch(/\.\.\.coloriFotovoltaico\(template, company\)/);
     expect(leggi("supabase/functions/sr-genera-pdf/index.ts")).toMatch(/colore_primario: coloreDelDocumento\(/);
     expect(leggi("src/components/serramenti/SerramentoPDF.tsx")).toMatch(/const primaryColor = coloreDelDocumento\(/);
   });
@@ -191,7 +191,7 @@ describe("Serramenti: la copertina del PDF segue il marchio", () => {
 
   it("l'occhiello senza colore scelto si schiarisce finché si legge (marchio nero su fondo scuro)", () => {
     expect(src).not.toContain("normalizeHexColor(tpl.pdf_cover_eyebrow_color, C.primary) ?? C.primary");
-    expect(src).toContain("testoSuScuro(C.primary, fondoSottoIlTesto, 4.5)");
+    expect(src).toContain("testoSuScuro(C.secondario, fondoSottoIlTesto, 4.5)");
     expect(contrasto(testoSuScuro("#050505", "#1F2937", 4.5), "#1F2937")).toBeGreaterThanOrEqual(4.5);
   });
 

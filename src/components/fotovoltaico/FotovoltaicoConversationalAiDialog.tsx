@@ -18,6 +18,7 @@ import { prodottoExtraConversazioneFv } from "@/lib/fotovoltaico/catalogoConvers
 import { wizardDraftFingerprint } from "@/lib/preventivi/wizardAiDraft";
 import type { WizardData } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types";
 import type { FvPdfTemplateData } from "../../../supabase/functions/_shared/fvHtmlTemplate";
+import { coloriFotovoltaico } from "../../../supabase/functions/_shared/temaColori";
 import { nativeCatalogueCandidates } from "../../../supabase/functions/_shared/quoteNative";
 import { useAziendaPerPdf } from "@/lib/serramenti/queries";
 import { useGoogleMapsDocumentoFv } from "@/hooks/useGoogleMapsDocumentoFv";
@@ -176,8 +177,9 @@ export default function FotovoltaicoConversationalAiDialog({
     () => ({
       ...template,
       logo_url: template.logo_url ?? company.data?.logo_url,
+      ...coloriFotovoltaico(template, company.data),
     }),
-    [template, company.data?.logo_url],
+    [template, company.data],
   );
   const catalogue = useMemo<FvNativeCatalogue>(
     () => ({

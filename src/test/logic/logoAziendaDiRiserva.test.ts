@@ -132,7 +132,7 @@ describe("chi usa il logo aziendale come riserva", () => {
 
   it("preventivo fotovoltaico: il logo del modello, altrimenti quello aziendale", () => {
     const sorgente = leggi("supabase/functions/fv-genera-pdf/index.ts");
-    expect(sorgente).toMatch(/\.select\("name, vat_number, pec, phone, email, website, brand_primary_color, recensioni_online, logo_url"\)/);
+    expect(sorgente).toMatch(/\.select\("name, vat_number, pec, phone, email, website, brand_primary_color, brand_secondary_color, recensioni_online, logo_url"\)/);
     expect(sorgente).toMatch(/logo_url: logoDiRiserva\(\s*template\.logo_url as string \| null \| undefined,\s*\(company as \{ logo_url\?: string \| null \}\)\.logo_url,\s*\)/);
   });
 

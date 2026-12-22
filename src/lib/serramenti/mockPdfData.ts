@@ -51,6 +51,7 @@ export async function buildMockPdfData(opts: {
   companyLogoDarkUrl?: string | null;
   /** Colore del marchio (Brand & Azienda): il PDF lo eredita se il modello è al colore di fabbrica. */
   companyBrandColor?: string | null;
+  companySecondaryColor?: string | null;
   companyIndirizzo?: string | null;
   consulenteNome?: string | null;
   consulenteFoto?: string | null;
@@ -423,6 +424,7 @@ export async function buildMockPdfData(opts: {
       logo_url: inlinedLogo ?? companyLogoUrl ?? null,
       brand_logo_dark_url: inlinedLogoDark ?? opts.companyLogoDarkUrl ?? null,
       brand_primary_color: opts.companyBrandColor ?? null,
+      brand_secondary_color: opts.companySecondaryColor ?? null,
       website: opts.moduleId ? null : "www.example.com",
       recensioni_online: votiOnline,
     },
