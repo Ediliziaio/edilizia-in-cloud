@@ -23,12 +23,14 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type DocumentoDaModello = Pick<DatiContrattoCliente, "titolo" | "sottotitolo" | "etichettaImpresa" | "etichettaControparte" | "committente" | "cantiere" | "economico" | "firme">;
 
-export default function ContrattoDaModelloDialog({ onChiudi, ambito, documento, dati, noti, nomeFile }: {
+export default function ContrattoDaModelloDialog({ onChiudi, ambito, documento, dati, noti, iniziali, nomeFile }: {
   onChiudi: () => void; ambito: "manutenzione" | "lavoro"; documento: DocumentoDaModello;
   /** Per i campi automatici ({{cliente.nome_completo}}…). */
   dati: DatiAutomatici;
   /** Quello che la scheda sa già, coi nomi di `valoriNoti` (codice fiscale…). */
   noti?: Record<string, unknown>;
+  /** I campi {{contratto.…}} che la scheda sa già riempire: si trovano scritti e si possono correggere. */
+  iniziali?: Record<string, string>;
   nomeFile: string;
 }) {
   const t = useT();
@@ -46,7 +48,7 @@ export default function ContrattoDaModelloDialog({ onChiudi, ambito, documento, 
     queryFn: () => caricaDatiSocietari(supabase, azienda!),
   });
   const [scelto, setScelto] = useState("");
-  const [valori, setValori] = useState<Record<string, string>>({});
+  const [valori, setValori] = useState<Record<string, string>>(iniziali ?? {});
   const modello = modelli.find((m) => m.id === scelto) ?? modelli[0] ?? null;
   const contratto = useMemo((): DatiContrattoCliente | null => modello ? {
     ...documento, ...articoliDelModello(modello, { dati: { ...dati, company: (effectiveCompany ?? undefined) as unknown as Record<string, unknown> | undefined }, valori, noti }),

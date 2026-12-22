@@ -59,6 +59,9 @@ describe("manutenzione e lavoro", () => {
     const impianto = { tipo_impianto: "Caldaia", marca: null as string | null, modello: null as string | null, matricola: null as string | null, customer: { first_name: "Mario", last_name: "Rossi" } };
     expect(datiContrattoManutenzione({ contratto, impianto, conImporto: true }).documento.economico.righe[0].valore).toContain("120");
     expect(datiContrattoManutenzione({ contratto, impianto, conImporto: false }).documento.economico.righe[0].valore).toBe("__________");
+    expect(datiContrattoManutenzione({ contratto, impianto, conImporto: false }).iniziali).toEqual({ data_inizio: "2027-01-10" });
+    expect(datiContrattoLavoro({ nome: "Anna", cognome: "Bianchi", codice_fiscale: "CF", data_assunzione: "2027-01-11" }).iniziali)
+      .toEqual({ codice_fiscale: "CF", codice_fiscale_lavoratore: "CF", data_assunzione: "2027-01-11", data_inizio: "2027-01-11" });
     expect(datiContrattoLavoro({ nome: "Anna", cognome: "Bianchi" }).documento.committente.nome).toBe("Anna Bianchi");
   });
 });

@@ -327,4 +327,13 @@ Non indico tempi risparmiati: non esiste una misura di partenza.
 
 Migrazione: `20291226190000_condizioni_campi_versione_salvataggio`. Va applicata **prima** del push del frontend: senza la colonna `contratto_valori` il salvataggio dei preventivatori fallisce.
 
-Resta fuori: acquisti, manutenzione e contratti di lavoro non stampano ancora da soli i modelli dell'archivio (la pagina ora lo dice). I testi non sono stati verificati da un legale.
+### Secondo giro (22/12/2026)
+
+- **Nessun campo è obbligatorio**: vuoto esce come riga da riempire. Si ferma solo una data o un numero scritto male.
+- **Dati già noti**: indirizzo, comune, provincia e CAP del cantiere arrivano dal preventivo; mai la via del cantiere col comune del cliente.
+- **Contratto da usare** nel singolo preventivo, senza il permesso di riscrivere le condizioni.
+- **Dividi in articoli** nell'editor: testo e PDF non cambiano. Il riquadro del PDF si nasconde.
+- **Collegati** `acquisto` (in coda a ordini e richieste al fornitore, col modello predefinito), `manutenzione` (scheda impianto) e `lavoro` (scheda della persona). Gli ultimi due si scaricano: non si salvano e non si mandano in firma.
+- `condizioni_per_documento`: ogni ambito lo legge chi fa quel documento; i modelli di lavoro solo chi modifica il personale o vede l'archivio.
+
+I testi non sono stati verificati da un legale.

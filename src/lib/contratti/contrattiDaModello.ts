@@ -8,7 +8,11 @@ const testo = (v: unknown): string => String(v ?? "").trim();
 const giorno = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
 const righe = (r: Array<[string, string]>): Array<[string, string]> => r.filter(([, v]) => v);
 
-interface Uscita { documento: DocumentoDaModello; dati: DatiAutomatici; noti: Record<string, unknown> }
+interface Uscita { documento: DocumentoDaModello; dati: DatiAutomatici; noti: Record<string, unknown>; iniziali: Record<string, string> }
+
+/** Solo quello che c'è: un campo vuoto resta una riga da riempire. */
+const scritti = (v: Record<string, string | null | undefined>): Record<string, string> =>
+  Object.fromEntries(Object.entries(v).map(([k, x]) => [k, testo(x)] as const).filter(([, x]) => x));
 
 export function datiContrattoManutenzione({ contratto: c, impianto: i, conImporto }: {
   contratto: { nome_contratto: string; data_inizio: string; data_scadenza: string | null; importo_canone: number; tipo_fatturazione: string | null; rinnovo_automatico: boolean | null };
@@ -29,6 +33,10 @@ export function datiContrattoManutenzione({ contratto: c, impianto: i, conImport
     },
     dati: { quote: { client_name: cliente.nome, client_address: cliente.indirizzo, created_at: undefined } },
     noti: { cliente_codice_fiscale: cliente.codiceFiscale },
+    iniziali: scritti({
+      data_inizio: c.data_inizio?.slice(0, 10), data_scadenza: c.data_scadenza?.slice(0, 10), data_fine: c.data_scadenza?.slice(0, 10),
+      matricola: i?.matricola, importo_canone: conImporto ? String(c.importo_canone ?? "") : null,
+    }),
   };
 }
 
@@ -48,5 +56,9 @@ export function datiContrattoLavoro(p: {
     },
     dati: { quote: { client_name: nome, client_address: indirizzo } },
     noti: { cliente_codice_fiscale: p.codice_fiscale },
+    iniziali: scritti({
+      codice_fiscale: p.codice_fiscale, codice_fiscale_lavoratore: p.codice_fiscale, mansione: p.mansione, luogo_nascita: p.luogo_nascita,
+      data_nascita: p.data_nascita, data_assunzione: p.data_assunzione, data_inizio: p.data_assunzione,
+    }),
   };
 }

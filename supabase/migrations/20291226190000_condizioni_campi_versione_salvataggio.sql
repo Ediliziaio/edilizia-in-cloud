@@ -226,8 +226,8 @@ returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
 declare v_utente uuid := (select auth.uid());
 begin
-  if not (public.has_permission_for_company(v_utente, 'can_view_condizioni', p_company)
-          or public.has_permission_for_company(v_utente, 'can_view_preventivi', p_company)) then
+  if not coalesce(public.has_permission_for_company(v_utente, 'can_view_condizioni', p_company)
+          or public.has_permission_for_company(v_utente, 'can_view_preventivi', p_company), false) then
     raise exception 'Non hai il permesso di vedere le condizioni di questa azienda.' using errcode = '42501';
   end if;
   return jsonb_build_object(
@@ -272,7 +272,7 @@ language plpgsql stable security definer set search_path = ''
 as $$
 declare p text;
 begin
-  if not public.has_permission_for_company((select auth.uid()), 'can_view_condizioni', p_company) then
+  if not coalesce(public.has_permission_for_company((select auth.uid()), 'can_view_condizioni', p_company), false) then
     raise exception 'Non hai il permesso di vedere le condizioni di questa azienda.' using errcode = '42501';
   end if;
   foreach p in array array['bgn','clm','ele','fv','idr','pav','pis','rst','sr','tet'] loop
