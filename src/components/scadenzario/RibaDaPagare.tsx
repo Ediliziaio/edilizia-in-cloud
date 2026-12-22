@@ -35,7 +35,7 @@ export function RibaDaPagare(props: Props) {
   const [aperto, setAperto] = useState(false);
   return <>
     <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs max-lg:h-10" onClick={() => setAperto(true)} aria-label={t("Ri.Ba. da pagare")}>
-      <Landmark aria-hidden="true" className="h-3.5 w-3.5" />Ri.Ba.<span className="max-sm:hidden"> {t("da pagare")}</span>
+      <Landmark aria-hidden="true" className="h-3.5 w-3.5" /><span>Ri.Ba.<span className="max-sm:hidden"> {t("da pagare")}</span></span>
     </Button>
     <Dialog open={aperto} onOpenChange={setAperto}>
       <DialogContent className="flex max-h-[92dvh] max-w-3xl flex-col gap-3 overflow-hidden">
