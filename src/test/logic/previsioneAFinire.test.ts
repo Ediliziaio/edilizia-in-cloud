@@ -161,7 +161,13 @@ describe("dalle righe del conto ai tre insiemi", () => {
       expect(p.vociDaStimare).toEqual(["Materiali"]);
       expect(p.costiFinaliNoti).toBe(c);
     });
-    it("gli ordini aperti sulla voce tengono il residuo a zero", () => {
+    it.each([[10_001, 1], [12_500, 500]])("consuntivo %d con %d di ordine ancora aperto: lo speso ha finito il budget, resta da stimare", (c, i) => {
+      const { voci, approssimate } = vociDaConto([voce(10_000, c)], { impegniInclusi: { materiali: i } });
+      expect(voci[0]).toMatchObject({ maturato: c - i, coperto: i, libero: null });
+      expect(approssimate).toEqual([]);
+      expect(finale(voci)).toMatchObject({ stimaCompleta: false, costiFinaliNoti: c });
+    });
+    it("se a coprire il budget sono gli ordini, e lo speso è sotto, il residuo è zero", () => {
       expect(vociDaConto([voce(15_248, 15_248)], { impegniInclusi: { materiali: 11_748 } }).voci[0])
         .toMatchObject({ maturato: 3_500, coperto: 11_748, libero: 0 });
     });
