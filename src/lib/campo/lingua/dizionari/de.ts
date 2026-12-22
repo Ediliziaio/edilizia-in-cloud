@@ -67870,6 +67870,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "Zur Preisliste Bodenbeläge",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "Im Bauwesen oft 10% (Bodenbeläge) oder 4% (Hauptwohnung).",
   "Incentivi rapidi (pavimenti):": "Schnelle Förderungen (Bodenbeläge):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "Alles freiwillig: Fülle nur aus, was du brauchst, du kannst auch so weitermachen.",
   "Dati intervento": "Daten der Maßnahme",
   "Area esterna, superficie e vincoli dell’intervento.": "Außenbereich, Fläche und Einschränkungen der Maßnahme.",
   "Tipo di intervento, materiale e superficie.": "Art der Maßnahme, Material und Fläche.",

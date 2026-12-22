@@ -67870,6 +67870,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "Ir a la tarifa de pavimentos",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "En construcción a menudo 10% (pavimentos) o 4% (primera vivienda).",
   "Incentivi rapidi (pavimenti):": "Incentivos rápidos (pavimentos):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "Todo es opcional: rellena solo lo que necesites, puedes continuar así.",
   "Dati intervento": "Datos de la intervención",
   "Area esterna, superficie e vincoli dell’intervento.": "Zona exterior, superficie y condicionantes de la intervención.",
   "Tipo di intervento, materiale e superficie.": "Tipo de intervención, material y superficie.",

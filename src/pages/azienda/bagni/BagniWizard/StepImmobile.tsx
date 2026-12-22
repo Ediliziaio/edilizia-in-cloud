@@ -9,6 +9,7 @@
  * NB: la tabella `bgn_progetti` non ha una colonna dedicata "vincoli": usiamo
  * il campo generale `note` del progetto per annotare vincoli edilizi/condominiali.
  */
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
@@ -108,6 +109,8 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
             </p>
           </div>
         </div>
+
+        <PassoFacoltativo />
 
         {rilievo && (rilievo.codice || rilievo.titoloPianta) && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-950 max-sm:rounded-none max-sm:border-x-0 max-sm:px-0 max-sm:bg-transparent">

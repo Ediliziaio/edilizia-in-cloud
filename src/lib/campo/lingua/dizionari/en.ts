@@ -67870,6 +67870,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "Go to the flooring price list",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "In construction often 10% (flooring) or 4% (first home).",
   "Incentivi rapidi (pavimenti):": "Quick incentives (flooring):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "All optional: fill in only what you need, you can continue as it is.",
   "Dati intervento": "Works data",
   "Area esterna, superficie e vincoli dell’intervento.": "Outdoor area, surface and constraints of the works.",
   "Tipo di intervento, materiale e superficie.": "Type of works, material and surface.",

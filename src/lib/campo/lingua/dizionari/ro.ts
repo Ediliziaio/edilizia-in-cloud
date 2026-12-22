@@ -67966,6 +67966,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "Mergi la lista de prețuri pentru pardoseli",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "În construcții adesea 10% (pardoseli) sau 4% (prima casă).",
   "Incentivi rapidi (pavimenti):": "Facilități rapide (pardoseli):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "Totul este opțional: completează doar ce îți trebuie, poți continua și așa.",
   "Dati intervento": "Date intervenție",
   "Area esterna, superficie e vincoli dell’intervento.": "Zona exterioară, suprafața și constrângerile intervenției.",
   "Tipo di intervento, materiale e superficie.": "Tipul intervenției, materialul și suprafața.",

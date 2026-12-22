@@ -10,6 +10,7 @@
  * NB: la tabella `idr_progetti` non ha una colonna dedicata "vincoli": usiamo
  * il campo generale `note` del progetto per annotare vincoli edilizi/condominiali.
  */
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
@@ -98,6 +99,8 @@ export default function StepImmobile({ form, onChange, model }: Props) {
             </p>
           </div>
         </div>
+
+        <PassoFacoltativo />
 
         {/* Tipo intervento + generatore */}
         <div className="grid grid-cols-12 gap-3">

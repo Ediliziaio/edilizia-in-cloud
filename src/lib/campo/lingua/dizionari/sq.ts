@@ -67966,6 +67966,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "Shko te lista e çmimeve të dyshemeve",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "Në ndërtim shpesh 10% (dysheme) ose 4% (banesa e parë).",
   "Incentivi rapidi (pavimenti):": "Incentiva të shpejta (dysheme):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "Gjithçka është opsionale: plotëso vetëm atë që të duhet, mund të vazhdosh edhe kështu.",
   "Dati intervento": "Të dhënat e ndërhyrjes",
   "Area esterna, superficie e vincoli dell’intervento.": "Zona e jashtme, sipërfaqja dhe kufizimet e ndërhyrjes.",
   "Tipo di intervento, materiale e superficie.": "Tipi i ndërhyrjes, materiali dhe sipërfaqja.",

@@ -67870,6 +67870,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "روح لقايمة أسعار الأرضيات",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "في المقاولات غالباً 10% (الأرضيات) أو 4% (أول مسكن).",
   "Incentivi rapidi (pavimenti):": "حوافز سريعة (الأرضيات):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "كل حاجة اختيارية: املا اللي محتاجه بس، وتقدر تكمّل كده.",
   "Dati intervento": "بيانات الشغل",
   "Area esterna, superficie e vincoli dell’intervento.": "المنطقة الخارجية والمساحة وقيود الشغل.",
   "Tipo di intervento, materiale e superficie.": "نوع الشغل والمادة والمساحة.",

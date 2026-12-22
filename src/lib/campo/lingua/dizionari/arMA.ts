@@ -67870,6 +67870,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "سير للائحة الأثمنة ديال الكاريلاج",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "فالبنية غالبا 10% (الكاريلاج) ولا 4% (الدار الأولى).",
   "Incentivi rapidi (pavimenti):": "التحفيزات السريعة (الكاريلاج):",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "كلشي اختياري: عمّر غير اللي محتاج، تقدر تكمّل حتى هكا.",
   "Dati intervento": "معطيات التدخل",
   "Area esterna, superficie e vincoli dell’intervento.": "المساحة البرانية، المساحة والقيود ديال التدخل.",
   "Tipo di intervento, materiale e superficie.": "نوع التدخل، المادة والمساحة.",

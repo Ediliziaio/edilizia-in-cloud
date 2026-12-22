@@ -67870,6 +67870,7 @@ const dizionario: Dizionario = {
   "Vai al listino pavimenti": "Aller au tarif revêtements de sol",
   "In edilizia spesso 10% (pavimenti) o 4% (prima casa).": "Dans le bâtiment souvent 10% (sols) ou 4% (résidence principale).",
   "Incentivi rapidi (pavimenti):": "Aides rapides (sols) :",
+  "Tutto facoltativo: compila solo ciò che ti serve, puoi andare avanti anche così.": "Tout est facultatif : remplis seulement ce qui te sert, tu peux continuer ainsi.",
   "Dati intervento": "Données de l’intervention",
   "Area esterna, superficie e vincoli dell’intervento.": "Zone extérieure, surface et contraintes de l’intervention.",
   "Tipo di intervento, materiale e superficie.": "Type d’intervention, matériau et surface.",

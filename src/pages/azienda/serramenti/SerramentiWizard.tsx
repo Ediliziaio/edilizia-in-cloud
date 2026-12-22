@@ -18,6 +18,7 @@
  * Fluidità: il cambio step salva al volo (autosave) e naviga senza modale di
  * conferma "Modifiche non salvate" — coerente col bottone "Salva e continua".
  */
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { DatiFiscaliCliente, SceltaTipoCliente } from "@/components/preventivatore/DatiFiscaliCliente";
 import { useState, useEffect, useId, useMemo, useRef } from "react";
@@ -1471,6 +1472,7 @@ function StepImmobile({
       description={t("Che lavoro è e a che piano. L'indirizzo dei lavori si scrive nel passo Contatto.")}
       icon={<Home className="h-4 w-4" />}
     >
+      <div className="mb-3"><PassoFacoltativo /></div>
       <div className="grid grid-cols-12 gap-3 max-sm:gap-2">
         <div className="col-span-12 sm:col-span-8">
           <Label className="text-xs">{t("Tipo di intervento")}</Label>

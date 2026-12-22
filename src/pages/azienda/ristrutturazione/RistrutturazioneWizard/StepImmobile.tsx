@@ -1,3 +1,4 @@
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { specializzazione } from "@/lib/moduli-vendita/settori";
 import { isSport } from "@/lib/moduli-vendita/sportCatalog";
 /**
@@ -135,6 +136,8 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
             </p>
           </div>
         </div>
+
+        <PassoFacoltativo />
 
         {rilievo && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-950">
