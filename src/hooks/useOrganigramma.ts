@@ -1,3 +1,4 @@
+import { aggiornaPresenze } from "@/lib/personale/aggiornaPresenze";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { messaggioErroreProfilo } from "@/lib/hr/erroreProfilo";
 import { supabase } from "@/integrations/supabase/client";
@@ -201,6 +202,7 @@ export function useUpdateHrProfilo() {
       queryClient.invalidateQueries({ queryKey: ["hr-profili-all"] });
       queryClient.invalidateQueries({ queryKey: ["stati-app-operai"] });
       queryClient.invalidateQueries({ queryKey: ["hr-sedi-persone"] });
+      void aggiornaPresenze(queryClient);
       toast.success("Profilo HR aggiornato");
     },
     onError: (err: any) => {

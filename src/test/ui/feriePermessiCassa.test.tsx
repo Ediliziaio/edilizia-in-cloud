@@ -6,6 +6,7 @@ import { CassaEdileSection } from '@/components/hr/CassaEdileSection';
 import type { HrProfilo } from '@/types/hr';
 const state = vi.hoisted(() => ({ save: vi.fn(), data: [] as unknown[], edit: true, error: false }));
 vi.mock('@/hooks/useRegistroPersonale', () => ({ useRegistroPersonale: () => ({ data: state.data, isLoading: false, isError: state.error, refetch: vi.fn(), save: { mutateAsync: state.save, isPending: false } }) }));
+vi.mock('@/hooks/useContrattiPersonale', () => ({ useContrattiPersonale: () => ({ data: [] as unknown[] }) }));
 vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ canEditPersone: state.edit, solaLettura: !state.edit, isLoading: false, canViewOrders: false }) }));
 vi.mock('@/components/warehouse/OrderSelectCombobox', () => ({ OrderSelectCombobox: (): null => null }));
 vi.mock('@/lib/campo/lingua/LinguaCampo', () => ({ useT: () => (s: string) => s }));
@@ -13,7 +14,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 beforeEach(() => { state.save.mockReset().mockResolvedValue({}); state.data = []; state.edit = true; state.error = false; });
 afterEach(cleanup);
 const ferie = (persona: Partial<HrProfilo> = {}) => render(<FeriePermessiSection companyId="a" profiloId="p" persona={persona} />);
-const riga = (id: string, dati: object) => ({ id, entita_id: id, revisione: 1, profilo_id: 'p', tipo: 'movimento', dati: { stato: 'consuntivata', nota: 'n', origine: null, ...dati } });
+const riga = (id: string, dati: object) => ({ id, entita_id: id, revisione: 1, profilo_id: 'p', tipo: 'movimento', dati: { stato: 'consuntivata', nota: 'n', origine: null as string | null, ...dati } });
 const partenza = riga('uno', { causale: 'ferie', tipo: 'saldo_iniziale', giorni: [{ data: '2026-01-01', minuti: 6000, orderId: null }] });
 
 it('senza conto in ore mostra i giorni che il sistema usa davvero', () => {

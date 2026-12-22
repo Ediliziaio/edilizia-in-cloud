@@ -24,6 +24,14 @@ import { workingDates } from "@/lib/personale/calendarioLavorativo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SpeseCantiereUfficio } from "@/components/personale/SpeseCantiereUfficio";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { SaldoRichiestaBox } from "@/components/personale/SaldoRichiestaBox";
+import { conSaldo } from "@/lib/personale/saldoRichiesta";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const TIPO_LABELS: Record<RichiestaTipo, string> = {
   ferie: "Ferie",
@@ -58,10 +66,6 @@ type RichiestaStatoFilter = (typeof STATO_FILTER_VALUES)[number];
 
 function isRichiestaStatoFilter(value: string): value is RichiestaStatoFilter {
   return STATO_FILTER_VALUES.includes(value as RichiestaStatoFilter);
-}
-
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Dati temporaneamente non disponibili";
 }
 
 export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
@@ -203,7 +207,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
             <AlertCircle className="mx-auto mb-3 h-10 w-10 text-amber-500" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">{t("Richieste non caricate")}</p>
             <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-              {isError ? getErrorMessage(error) : t("La risposta sta impiegando troppo tempo. Puoi riprovare senza uscire dalla pagina.")}
+              {isError ? messaggioErrore(error, t("Dati temporaneamente non disponibili")) : t("La risposta sta impiegando troppo tempo. Puoi riprovare senza uscire dalla pagina.")}
             </p>
             <Button className="mt-4" size="sm" variant="outline" onClick={() => refetch()}>
               {isFetching ? t("Forza nuovo tentativo") : t("Riprova")}
@@ -242,6 +246,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
       {richiestaAperta && (
         <DettaglioRichiestaDialog
           richiesta={richiestaAperta}
+          persona={profili.find((p) => p.id === richiestaAperta.profilo_id)}
           open
           onClose={() => { setDetailReq(null); rimuoviRichiestaIniziale?.(); }}
         />
@@ -366,6 +371,7 @@ export function RichiestaRow({
 function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]; open: boolean; onClose: () => void }) {
   const t = useT();
   const create = useCreateRichiesta();
+  const companyId = useEffectiveCompanyId();
   const calendar = useHrFestivita();
   const [profiloId, setProfiloId] = useState("");
   const [tipo, setTipo] = useState<RichiestaTipo>("ferie");
@@ -385,26 +391,7 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
       catch { calendarWarning = "Configura i giorni lavorativi della persona prima di richiedere ferie o permessi."; }
     } else durataGiorni = differenceInCalendarDays(new Date(dataFine), new Date(dataInizio)) + 1;
   }
-  const oreStimate = ore.trim()
-    ? Number(ore)
-    : durataGiorni * Number(selectedProfilo?.ore_giornaliere || 0);
-
-  const saldoHint = useMemo(() => {
-    if (!selectedProfilo || durataGiorni <= 0) return null;
-    if (tipo === "ferie" || tipo === "permesso") {
-      return { label: t(tipo === "ferie" ? "Ferie" : "Permessi retribuiti"),
-        available: t("Saldo e calendario saranno verificati all’approvazione. Consulta Contratto e saldi per le ore disponibili."),
-        requested: ore.trim() ? t("{n}h richieste", { n: Number(ore) }) : t("Giornate lavorative del periodo selezionato") };
-    }
-    if (tipo === "rol") {
-      return {
-        label: "ROL",
-        available: t("{n}h disponibili", { n: Number(selectedProfilo.rol_residuo_ore ?? 0) }),
-        requested: t("{n}h richieste", { n: oreStimate || 0 }),
-      };
-    }
-    return null;
-  }, [durataGiorni, oreStimate, ore, selectedProfilo, tipo, t]);
+  const oreValide = !ore.trim() || Number(ore) > 0;
 
   const handleSubmit = () => {
     if (!profiloId || !dataInizio || !dataFine) {
@@ -480,16 +467,8 @@ function NuovaRichiestaDialog({ profili, open, onClose }: { profili: HrProfilo[]
             <Label>{t("Ore richieste (opzionale)")}</Label>
             <Input type="number" min={0} step={0.5} value={ore} onChange={(e) => setOre(e.target.value)} placeholder={t("Es. 4")} />
           </div>
-          {saldoHint && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <div>
-                  <p className="font-medium">{saldoHint.label}: {saldoHint.requested}</p>
-                  <p className="text-amber-800">{saldoHint.available}<span className="max-sm:hidden">{tipo === "rol" ? t(". Il sistema blocca richieste sopra saldo o sovrapposte.") : ""}</span></p>
-                </div>
-              </div>
-            </div>
+          {selectedProfilo && companyId && conSaldo(tipo) && dataInizio && dataFine >= dataInizio && oreValide && (
+            <SaldoRichiestaBox companyId={companyId} persona={selectedProfilo} richiesta={{ tipo, data_inizio: dataInizio, data_fine: dataFine, ore_richieste: ore.trim() ? Number(ore) : null }} />
           )}
           {needsCalendar && <p className="text-xs text-muted-foreground">{t("Conteggio sui giorni lavorativi del profilo e sulle festività aziendali configurate. Non sono giorni di calendario.")}</p>}
           {calendarWarning && <p role="alert" className="text-sm text-amber-700">{calendarWarning}</p>}
@@ -514,8 +493,9 @@ function toastMissing(t: ReturnType<typeof useT>) {
 }
 
 /* ── Detail / approval dialog ── */
-function DettaglioRichiestaDialog({ richiesta: r, open, onClose }: { richiesta: RichiestaWithProfilo; open: boolean; onClose: () => void }) {
+function DettaglioRichiestaDialog({ richiesta: r, persona, open, onClose }: { richiesta: RichiestaWithProfilo; persona?: HrProfilo; open: boolean; onClose: () => void }) {
   const t = useT();
+  const companyId = useEffectiveCompanyId();
   const permissions=usePermissions();
   const canApprove=!permissions.isLoading && !permissions.solaLettura && permissions.isAdmin && !!r.profilo_id;
   const isMobile = useIsMobile();
@@ -571,8 +551,28 @@ function DettaglioRichiestaDialog({ richiesta: r, open, onClose }: { richiesta: 
           </div>
 
           {!r.profilo_id && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("Richiesta senza profilo HR collegato: verifica l’anagrafica prima di decidere l’esito. Nessun saldo viene modificato.")}</p>}
+          {r.stato === "approvata" && canApprove && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" className="w-full" disabled={update.isPending}>{t("Annulla approvazione")}</Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t("Annullare l'approvazione?")}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t("Le ore o i giorni tornano nel saldo e la giornata in Presenze si aggiorna. La richiesta resta nello storico come revocata.")}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t("Chiudi")}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => handleAction("revocata")}>{t("Annulla approvazione")}</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
           {r.stato === "in_attesa" && canApprove && (
             <>
+              {persona && companyId && conSaldo(r.tipo) && <SaldoRichiestaBox companyId={companyId} persona={persona} richiesta={{ ...r, tipo: r.tipo }} />}
               <div>
                 <Label>{t("Note risposta")}</Label>
                 <Textarea value={noteRisposta} onChange={(e) => setNoteRisposta(e.target.value)} rows={2} placeholder={t("Note opzionali...")} />

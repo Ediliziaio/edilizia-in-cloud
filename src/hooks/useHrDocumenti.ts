@@ -63,7 +63,7 @@ export function useHrScadenzeCounts() {
 }
 
 /**
- * Scadenze documenti di TUTTA l'azienda, con il nome della persona.
+ * Documenti di TUTTA l'azienda, con il nome della persona: anche quelli senza data, che prima non si vedevano.
  * Serve alla vista "Scadenze globali" di Personale → Documenti, che prima
  * leggeva `documenti_operai`: una tabella diversa da quella dei badge e della
  * scheda profilo, per giunta su un bucket storage mai creato.
@@ -75,7 +75,9 @@ export interface ScadenzaAzienda {
   mansione: string | null;
   categoria: string;
   titolo: string | null;
-  data_scadenza: string;
+  data_scadenza: string | null;
+  /** Nessuna data scritta e nessuno ha detto che non scade: va controllato. */
+  senzaData: boolean;
   alert_giorni_prima: number;
   stato: ReturnType<typeof calcStato>;
   file_path: string | null;
@@ -91,8 +93,7 @@ export function useHrScadenzeAzienda() {
         .from("hr_documenti")
         .select("id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima, file_path, hr_profili!inner(nome, cognome, mansione)")
         .eq("company_id", companyId!)
-        .not("data_scadenza", "is", null)
-        .order("data_scadenza", { ascending: true }).order("id").range(from, to).abortSignal(signal));
+        .order("data_scadenza", { ascending: true, nullsFirst: false }).order("id").range(from, to).abortSignal(signal));
       type Row = {
         id: string; hr_profilo_id: string; categoria: string; titolo: string | null;
         data_scadenza: string; alert_giorni_prima: number; file_path: string | null;
@@ -101,7 +102,7 @@ export function useHrScadenzeAzienda() {
       const registro=await leggiRegistroDocumentiAzienda(companyId!);
       const nomi=new Map(((data??[])as unknown as Row[]).map(d=>[d.hr_profilo_id,d.hr_profili]));
       if(registro.length){const persone=await readAllPages((from,to)=>supabase.from('hr_profili').select('id,nome,cognome,mansione').eq('company_id',companyId!).order('id').range(from,to).abortSignal(signal));for(const p of persone)nomi.set(p.id,p);}
-      return unisciDocumenti((data??[]) as unknown as HrDocumento[],registro).filter(d=>!!d.data_scadenza).map((d):ScadenzaAzienda=>({id:d.id,hr_profilo_id:d.hr_profilo_id,persona:[nomi.get(d.hr_profilo_id)?.nome,nomi.get(d.hr_profilo_id)?.cognome].filter(Boolean).join(' ')||'—',mansione:nomi.get(d.hr_profilo_id)?.mansione??null,categoria:d.categoria,titolo:d.titolo,data_scadenza:d.data_scadenza!,alert_giorni_prima:d.alert_giorni_prima,stato:calcStato(d.data_scadenza,d.alert_giorni_prima),file_path:d.file_path}));
+      return unisciDocumenti((data??[]) as unknown as HrDocumento[],registro).map((d):ScadenzaAzienda=>({id:d.id,hr_profilo_id:d.hr_profilo_id,persona:[nomi.get(d.hr_profilo_id)?.nome,nomi.get(d.hr_profilo_id)?.cognome].filter(Boolean).join(' ')||'—',mansione:nomi.get(d.hr_profilo_id)?.mansione??null,categoria:d.categoria,titolo:d.titolo,data_scadenza:d.data_scadenza,senzaData:!d.data_scadenza&&d.scadenza_tipo!=="non_prevista",alert_giorni_prima:d.alert_giorni_prima,stato:calcStato(d.data_scadenza,d.alert_giorni_prima),file_path:d.file_path}));
 
     },
     staleTime: 60 * 1000,

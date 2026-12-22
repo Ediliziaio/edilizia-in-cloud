@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrAssenza } from "@/types/hrDocumenti";
 import { toast } from "sonner";
+import { aggiornaPresenze } from "@/lib/personale/aggiornaPresenze";
+import { readAllPages } from "@/lib/personale/readAllPages";
+import type { AssenzaScheda } from "@/lib/personale/avvisiPresenze";
 import { TIPI_RICHIESTA_ASSENZA, type RichiestaAssenza } from "@/lib/personale/assenzeUnite";
 
 export function useHrAssenze(profiloId: string | null | undefined) {
@@ -46,6 +49,22 @@ export function useRichiesteAssenzaPersona(companyId: string | null | undefined,
   });
 }
 
+/** Le assenze scritte nelle schede che toccano un periodo, di tutta l'azienda: servono a Presenze. */
+export function useHrAssenzePeriodo(companyId: string | null | undefined, dal: string, al: string, enabled = true) {
+  return useQuery({
+    queryKey: ["hr-assenze", "azienda", companyId, dal, al],
+    enabled: enabled && !!companyId,
+    queryFn: ({ signal }) => readAllPages<AssenzaScheda>((from, to) => supabase
+      .from("hr_assenze_eventi")
+      .select("id, hr_profilo_id, tipo, data_inizio, data_fine")
+      .eq("company_id", companyId!)
+      .lte("data_inizio", al)
+      .or(`data_fine.gte.${dal},and(data_fine.is.null,data_inizio.gte.${dal})`)
+      .order("data_inizio").order("id").range(from, to).abortSignal(signal)),
+    staleTime: 60 * 1000,
+  });
+}
+
 export function useUpsertHrAssenza(profiloId: string) {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
@@ -68,7 +87,8 @@ export function useUpsertHrAssenza(profiloId: string) {
       }
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr-assenze", profiloId] });
+      qc.invalidateQueries({ queryKey: ["hr-assenze"] });
+      void aggiornaPresenze(qc);
       toast.success("Assenza salvata");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore salvataggio assenza"),
@@ -90,7 +110,8 @@ export function useDeleteHrAssenza(profiloId: string) {
       }
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["hr-assenze", profiloId] });
+      qc.invalidateQueries({ queryKey: ["hr-assenze"] });
+      void aggiornaPresenze(qc);
       toast.success("Assenza eliminata");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Errore eliminazione"),

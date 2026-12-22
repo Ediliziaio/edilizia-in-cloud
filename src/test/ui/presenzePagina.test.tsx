@@ -44,7 +44,7 @@ vi.mock("@/hooks/useHrMensile", () => ({
     return {
       companyId: "azienda", allowed: true, permissionsLoading: false, isAdmin: false, puoRettificare: false,
       persone: { ...q([...dalleGiornate.values()]), refetch: state.refetchPersone }, sedi: q([]), giornate: q(state.rows),
-      richieste: q([]), timbrature: q([]),
+      richieste: q([]), timbrature: q([]), assenzeScheda: q([]),
       cantiere: { allowed: true, retry: state.retryCantiere, error: null as string | null, data: { lines: state.oreCantiere }, dataUpdatedAt: 1 },
       verifiche: { data: undefined as undefined, isPending: false, isError: false },
     };

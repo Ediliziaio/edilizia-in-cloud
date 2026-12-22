@@ -4,6 +4,8 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrProfilo, HrRichiesta, RichiestaStato, RichiestaTipo } from "@/types/hr";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { toast } from "sonner";
+import { aggiornaPresenze } from "@/lib/personale/aggiornaPresenze";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { workingDates } from "@/lib/personale/calendarioLavorativo";
 import { readAllPages } from "@/lib/personale/readAllPages";
 
@@ -31,10 +33,6 @@ const BLOCKING_ABSENCE_TYPES = new Set<RichiestaTipo>([
   "smart_working",
   "trasferta",
 ]);
-
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Errore sconosciuto";
-}
 
 function isMissingRpcError(error: RpcError | null) {
   if (!error) return false;
@@ -227,7 +225,7 @@ export function useCreateRichiesta() {
 
   return useMutation({
     mutationFn: async (data: Partial<HrRichiesta>) => {
-      if (!companyId) throw new Error("companyId required");
+      if (!companyId) throw new Error("Azienda non disponibile");
       if (!data.profilo_id) throw new Error("Profilo HR obbligatorio");
       if (!data.data_inizio || !data.data_fine) throw new Error("Periodo richiesta obbligatorio");
       if (data.data_fine < data.data_inizio) {
@@ -290,7 +288,7 @@ export function useCreateRichiesta() {
       qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
       toast.success("Richiesta creata con successo");
     },
-    onError: (error: unknown) => toast.error("Errore: " + getErrorMessage(error)),
+    onError: (error: unknown) => toast.error(messaggioErrore(error, "Creazione non riuscita. Riprova.")),
   });
 }
 
@@ -300,20 +298,21 @@ export function useUpdateRichiestaStato() {
 
   return useMutation({
     mutationFn: async ({ id, stato, note_risposta }: { id: string; stato: RichiestaStato; note_risposta?: string }) => {
-      if (!companyId) throw new Error("companyId required");
+      if (!companyId) throw new Error("Azienda non disponibile");
 
       const rpcHandled = await updateRichiestaStatoRpc({ id, stato, noteRisposta: note_risposta });
       if (rpcHandled) return;
 
-      throw new Error("Servizio atomico richieste non disponibile: nessun saldo modificato. Contatta l’amministratore.");
+      throw new Error("Le richieste non si possono aggiornare adesso. Nessun saldo è cambiato.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-richieste"] });
       qc.invalidateQueries({ queryKey: ["hr-registro-personale"] });
-      qc.invalidateQueries({ queryKey: ["hr-giornate"] });
       qc.invalidateQueries({ queryKey: ["hr-profili-all"] });
+      qc.invalidateQueries({ queryKey: ["hr-organigramma"] });
+      void aggiornaPresenze(qc);
       toast.success("Stato richiesta aggiornato");
     },
-    onError: (error: unknown) => toast.error("Errore: " + getErrorMessage(error)),
+    onError: (error: unknown) => toast.error(messaggioErrore(error, "Aggiornamento non riuscito. Riprova.")),
   });
 }

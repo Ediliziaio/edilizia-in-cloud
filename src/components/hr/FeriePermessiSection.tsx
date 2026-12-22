@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContrattiPersonale, type ConfigurazioneContratto } from "@/hooks/useContrattiPersonale";
 import { useRegistroPersonale } from "@/hooks/useRegistroPersonale";
 import { formatDateShort } from "@/lib/formatters";
 import { CAUSALI_EDILI, oreInMinuti, type CausaleEdile } from "@/lib/personale/contrattoApplicabile";
@@ -39,6 +40,7 @@ export function FeriePermessiSection({ companyId, profiloId, persona, children }
   children?: ReactNode;
 }) {
   const q = useRegistroPersonale(companyId, profiloId);
+  const contratti = useContrattiPersonale(companyId, profiloId);
   const p = usePermissions();
   const modifica = !!p.canEditPersone && !p.solaLettura && !p.isLoading;
   const [modulo, setModulo] = useState<"partenza" | "movimento" | null>(null);
@@ -105,7 +107,7 @@ export function FeriePermessiSection({ companyId, profiloId, persona, children }
         </div>
       )}
       {modulo === "partenza" && daPartire.length > 0 && (
-        <SaldoDiPartenza causali={daPartire} oreGiorno={oreGiorno} save={q.save} onChiudi={() => setModulo(null)}
+        <SaldoDiPartenza contratti={contratti.data} causali={daPartire} oreGiorno={oreGiorno} save={q.save} onChiudi={() => setModulo(null)}
           proposte={{ ferie: scritto(persona.ferie_residue) && oreGiorno ? persona.ferie_residue! * oreGiorno : null, permesso_retribuito: scritto(persona.permessi_residui_ore) ? persona.permessi_residui_ore! : null }} />
       )}
       {modulo === "movimento" && <NuovoMovimento saldi={saldi} save={q.save} onChiudi={() => setModulo(null)} />}
@@ -118,8 +120,9 @@ export function FeriePermessiSection({ companyId, profiloId, persona, children }
 
 type Salvataggio = ReturnType<typeof useRegistroPersonale>["save"];
 
-function SaldoDiPartenza({ causali, oreGiorno, proposte, save, onChiudi }: {
-  causali: ConSaldo[]; oreGiorno: number | null; proposte: Record<ConSaldo, number | null>; save: Salvataggio; onChiudi: () => void;
+function SaldoDiPartenza({ contratti, causali, oreGiorno, proposte, save, onChiudi }: {
+  /** Assente finché non è stato letto: in quel caso non si avvisa. */
+  contratti?: ConfigurazioneContratto[]; causali: ConSaldo[]; oreGiorno: number | null; proposte: Record<ConSaldo, number | null>; save: Salvataggio; onChiudi: () => void;
 }) {
   const [valori, setValori] = useState<Record<ConSaldo, string>>(() => ({
     ferie: proposte.ferie === null ? "" : String(proposte.ferie),
@@ -147,6 +150,9 @@ function SaldoDiPartenza({ causali, oreGiorno, proposte, save, onChiudi }: {
   return (
     <fieldset aria-label="Conta in ore" disabled={save.isPending} className="space-y-3 rounded-lg border bg-muted/20 p-3">
       <p className="text-sm">Scrivi quante ore restano. Da quella data le richieste approvate si tolgono da sole.</p>
+      {contratti && data && !contratti.some((c) => c.valido_dal <= data) && (
+        <p role="alert" className="text-sm text-amber-800">Prima inserisci il contratto collettivo qui sopra, valido da questa data: senza, le richieste non si possono approvare.</p>
+      )}
       <GrigliaCampi>
         {causali.map((c) => {
           const minuti = minutiDa(valori[c]);

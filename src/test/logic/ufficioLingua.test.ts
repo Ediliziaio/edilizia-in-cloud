@@ -484,6 +484,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/personale/HrMonthlyReview.tsx",
     "src/components/personale/PagheWorkspace.tsx",
     "src/components/personale/PresenzeHrCalendar.tsx",
+    "src/components/personale/AvvisiPresenze.tsx",
+    "src/components/personale/SaldoRichiestaBox.tsx",
     "src/components/piscine/ComputoEditor/CapitoloSection.tsx",
     "src/components/piscine/ComputoEditor/ComputoEditor.tsx",
     "src/components/piscine/ComputoEditor/VoceRow.tsx",

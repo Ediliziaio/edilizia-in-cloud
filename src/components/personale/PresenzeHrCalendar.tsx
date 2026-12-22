@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 import { coperturaGiornata } from "@/lib/personale/assenzePresenze";
+import { avvisiPresenze } from "@/lib/personale/avvisiPresenze";
+import { AvvisiPresenze } from "@/components/personale/AvvisiPresenze";
 
 type Giornata = GiornataRilevata & { source?: string | null };
 const PAGE_SIZE = 15;
@@ -67,6 +69,9 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
   }, [griglia]);
   const rows = useMemo(() => giornateRilevate(griglia)
     .filter(g => !giornoSelezionato || g.data === giornoSelezionato), [griglia, giornoSelezionato]);
+  const avvisi = useMemo(() => avvisiPresenze(griglia, dati.assenzeScheda.data ?? [],
+    giornoSelezionato ?? giorni[0], giornoSelezionato ?? giorni[giorni.length - 1], oggi),
+  [griglia, dati.assenzeScheda.data, giornoSelezionato, giorni, oggi]);
   const fonti = [dati.persone, dati.giornate, dati.richieste, dati.timbrature];
   const query = {
     isError: fonti.some(q => q.isError) || (dati.cantiere.allowed && !!dati.cantiere.error),
@@ -193,6 +198,7 @@ export function PresenzeHrCalendar({ mese, oggi, giornoSelezionato }: { mese: st
               </div>
             ))}
           </dl>
+          <AvvisiPresenze avvisi={avvisi} erroreAssenze={dati.assenzeScheda.isError} />
           {filtered.length === 0 ? (
             <p role="status" className="p-4 text-sm text-muted-foreground">
               {rows.length ? t("Nessuna presenza corrisponde ai filtri selezionati.") : t(giornoSelezionato ? "Nessuna giornata rilevata in questo giorno." : "Nessuna giornata rilevata in questo mese.")}
